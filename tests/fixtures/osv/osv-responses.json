@@ -1,0 +1,1265 @@
+{
+ "_comment": "Real OSV.dev responses (2026-12-18) for tests/fixtures/osv/sbom.cdx.json, trimmed.",
+ "querybatch": {
+  "results": [
+   {
+    "vulns": [
+     {
+      "id": "GHSA-462w-v97r-4m45",
+      "modified": "2024-09-24T21:03:59.802687Z"
+     },
+     {
+      "id": "GHSA-cpwx-vrp4-4pq7",
+      "modified": "2026-11-18T00:45:13.756181Z"
+     },
+     {
+      "id": "GHSA-g3rq-g295-4j3m",
+      "modified": "2025-02-14T05:26:14.565160Z"
+     },
+     {
+      "id": "GHSA-h5c8-rqwp-cp95",
+      "modified": "2026-09-10T03:50:00.236017Z"
+     },
+     {
+      "id": "GHSA-h75v-3vvj-5mfj",
+      "modified": "2026-09-10T03:50:13.786450Z"
+     },
+     {
+      "id": "GHSA-q2x7-8rv6-6q7h",
+      "modified": "2026-09-10T03:50:21.662855Z"
+     },
+     {
+      "id": "PYSEC-2019-217",
+      "modified": "2023-11-08T04:00:58.644982Z"
+     },
+     {
+      "id": "PYSEC-2021-66",
+      "modified": "2023-11-08T04:03:28.543308Z"
+     },
+     {
+      "id": "PYSEC-2026-1471",
+      "modified": "2026-07-07T17:46:43.358335Z"
+     },
+     {
+      "id": "PYSEC-2026-1473",
+      "modified": "2026-07-07T17:46:13.853151Z"
+     },
+     {
+      "id": "PYSEC-2026-1474",
+      "modified": "2026-07-07T17:46:13.832160Z"
+     },
+     {
+      "id": "PYSEC-2026-1475",
+      "modified": "2026-07-07T17:46:13.842466Z"
+     }
+    ]
+   },
+   {
+    "vulns": [
+     {
+      "id": "GHSA-29mw-wpgm-hmr9",
+      "modified": "2025-09-29T21:12:31.102523Z"
+     },
+     {
+      "id": "GHSA-35jh-r3h4-6jhm",
+      "modified": "2026-10-17T02:55:38.085813Z"
+     },
+     {
+      "id": "GHSA-p6mc-m468-83gw",
+      "modified": "2025-08-12T21:56:17.174859Z"
+     },
+     {
+      "id": "GHSA-r5fr-rjxr-66jc",
+      "modified": "2026-10-17T02:56:15.633068Z"
+     },
+     {
+      "id": "GHSA-xxjr-mmjv-4gpg",
+      "modified": "2026-11-04T03:15:10.832238Z"
+     }
+    ]
+   },
+   {}
+  ]
+ },
+ "vulns": {
+  "GHSA-462w-v97r-4m45": {
+   "id": "GHSA-462w-v97r-4m45",
+   "aliases": [
+    "CVE-2019-10906",
+    "PYSEC-2019-217"
+   ],
+   "summary": "Jinja2 sandbox escape via string formatting",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:H/SI:N/SA:N"
+    }
+   ],
+   "modified": "2024-09-24T21:03:59.802687Z",
+   "published": "2019-04-10T14:30:24Z",
+   "details": "In Pallets Jinja before 2.10.1, `str.format_map` allows a sandbox escape.\n\nThe sandbox is used to restrict what code can be evaluated when rendering untrusted, user-provided templates. Due to the way string formatting works in Python, the `str.format_map` method could be used to escape the sandbox.\n",
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-693"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.10.1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2019-10906"
+    },
+    {
+     "type": "WEB",
+     "url": "https://usn.ubuntu.com/4011-2"
+    },
+    {
+     "type": "WEB",
+     "url": "https://usn.ubuntu.com/4011-1"
+    }
+   ]
+  },
+  "GHSA-cpwx-vrp4-4pq7": {
+   "id": "GHSA-cpwx-vrp4-4pq7",
+   "aliases": [
+    "CVE-2025-27516",
+    "PYSEC-2026-1471"
+   ],
+   "summary": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method",
+   "severity": [
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    }
+   ],
+   "modified": "2026-11-18T00:45:13.756181700Z",
+   "published": "2025-03-05T20:40:14Z",
+   "details": "An oversight in how the Jinja sandboxed environment interacts with the `|attr` filter allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends o",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-1336"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.6"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-cpwx-vrp4-4pq7"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27516"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/commit/90457bbf33b8662926ae65cdde4c4c32e756e403"
+    }
+   ]
+  },
+  "GHSA-g3rq-g295-4j3m": {
+   "id": "GHSA-g3rq-g295-4j3m",
+   "aliases": [
+    "CVE-2020-28493",
+    "PYSEC-2021-66",
+    "SNYK-PYTHON-JINJA2-1012994"
+   ],
+   "summary": "Regular Expression Denial of Service (ReDoS) in Jinja2",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+    }
+   ],
+   "modified": "2025-02-14T05:26:14.565160Z",
+   "published": "2021-03-19T21:28:05Z",
+   "details": "This affects the package jinja2 from 0.0.0 and before 2.11.3. The ReDOS vulnerability of the regex is mainly due to the sub-pattern [a-zA-Z0-9._-]+.[a-zA-Z0-9._-]+ This issue can be mitigated by Markdown to format user content instead of the urlize filter, or by implementing request timeouts and lim",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-400"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.11.3"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-28493"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/pull/1343"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/commit/15ef8f09b659f9100610583938005a7a10472d4d"
+    }
+   ]
+  },
+  "GHSA-h5c8-rqwp-cp95": {
+   "id": "GHSA-h5c8-rqwp-cp95",
+   "aliases": [
+    "CVE-2024-22195",
+    "PYSEC-2026-1473"
+   ],
+   "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+    }
+   ],
+   "modified": "2026-09-10T03:50:00.236017440Z",
+   "published": "2024-01-11T15:20:48Z",
+   "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing spaces. XML/HTML attributes cannot contain spaces, as each would then be interpreted as a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other use",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-79"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.3"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h5c8-rqwp-cp95"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-22195"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+    }
+   ]
+  },
+  "GHSA-h75v-3vvj-5mfj": {
+   "id": "GHSA-h75v-3vvj-5mfj",
+   "aliases": [
+    "CVE-2024-34064",
+    "PYSEC-2026-1474"
+   ],
+   "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+    }
+   ],
+   "modified": "2026-09-10T03:50:13.786450101Z",
+   "published": "2024-05-06T14:20:59Z",
+   "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing non-attribute characters. XML/HTML attributes cannot contain spaces, `/`, `>`, or `=`, as each would then be interpreted as starting a separate attribute. If an application accepts keys (as opposed to only values) as user inp",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-79"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.4"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h75v-3vvj-5mfj"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-34064"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/commit/0668239dc6b44ef38e7a6c9f91f312fd4ca581cb"
+    }
+   ]
+  },
+  "GHSA-q2x7-8rv6-6q7h": {
+   "id": "GHSA-q2x7-8rv6-6q7h",
+   "aliases": [
+    "CVE-2024-56326",
+    "PYSEC-2026-1475"
+   ],
+   "summary": "Jinja has a sandbox breakout through indirect reference to format method",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    }
+   ],
+   "modified": "2026-09-10T03:50:21.662855250Z",
+   "published": "2024-12-23T17:56:08Z",
+   "details": "An oversight in how the Jinja sandboxed environment detects calls to `str.format` allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on th",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-693"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.5"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-q2x7-8rv6-6q7h"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-56326"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/commit/48b0687e05a5466a91cd5812d604fa37ad0943b4"
+    }
+   ]
+  },
+  "PYSEC-2019-217": {
+   "id": "PYSEC-2019-217",
+   "aliases": [
+    "CVE-2019-10906",
+    "GHSA-462w-v97r-4m45"
+   ],
+   "modified": "2023-11-08T04:00:58.644982Z",
+   "published": "2019-04-07T00:29:00Z",
+   "details": "In Pallets Jinja before 2.10.1, str.format_map allows a sandbox escape.",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.10.1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ARTICLE",
+     "url": "https://palletsprojects.com/blog/jinja-2-10-1-released"
+    },
+    {
+     "type": "WEB",
+     "url": "https://lists.apache.org/thread.html/b2380d147b508bbcb90d2cad443c159e63e12555966ab4f320ee22da@%3Ccommits.airflow.apache.org%3E"
+    },
+    {
+     "type": "WEB",
+     "url": "https://lists.apache.org/thread.html/46c055e173b52d599c648a98199972dbd6a89d2b4c4647b0500f2284@%3Cdevnull.infra.apache.org%3E"
+    }
+   ]
+  },
+  "PYSEC-2021-66": {
+   "id": "PYSEC-2021-66",
+   "aliases": [
+    "CVE-2020-28493",
+    "GHSA-g3rq-g295-4j3m",
+    "SNYK-PYTHON-JINJA2-1012994"
+   ],
+   "modified": "2023-11-08T04:03:28.543308Z",
+   "published": "2021-02-01T20:15:00Z",
+   "details": "This affects the package jinja2 from 0.0.0 and before 2.11.3. The ReDoS vulnerability is mainly due to the `_punctuation_re regex` operator and its use of multiple wildcards. The last wildcard is the most exploitable as it searches for trailing punctuation. This issue can be mitigated by Markdown to",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.11.3"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/blob/ab81fd9c277900c85da0c322a2ff9d68a235b2e6/src/jinja2/utils.py%23L20"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/pull/1343"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://snyk.io/vuln/SNYK-PYTHON-JINJA2-1012994"
+    }
+   ]
+  },
+  "PYSEC-2026-1471": {
+   "id": "PYSEC-2026-1471",
+   "aliases": [
+    "CVE-2025-27516",
+    "GHSA-cpwx-vrp4-4pq7"
+   ],
+   "summary": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method",
+   "severity": [
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    }
+   ],
+   "modified": "2026-07-07T17:46:43.358335981Z",
+   "published": "2026-07-07T14:34:50.446969Z",
+   "details": "An oversight in how the Jinja sandboxed environment interacts with the `|attr` filter allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends o",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.6"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-cpwx-vrp4-4pq7"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27516"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/pallets/jinja/commit/90457bbf33b8662926ae65cdde4c4c32e756e403"
+    }
+   ]
+  },
+  "PYSEC-2026-1473": {
+   "id": "PYSEC-2026-1473",
+   "aliases": [
+    "CVE-2024-22195",
+    "GHSA-h5c8-rqwp-cp95"
+   ],
+   "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+    }
+   ],
+   "modified": "2026-07-07T17:46:13.853151947Z",
+   "published": "2026-07-07T11:45:29.949639Z",
+   "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing spaces. XML/HTML attributes cannot contain spaces, as each would then be interpreted as a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other use",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.3"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h5c8-rqwp-cp95"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-22195"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+    }
+   ]
+  },
+  "PYSEC-2026-1474": {
+   "id": "PYSEC-2026-1474",
+   "aliases": [
+    "CVE-2024-34064",
+    "GHSA-h75v-3vvj-5mfj"
+   ],
+   "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+    }
+   ],
+   "modified": "2026-07-07T17:46:13.832160246Z",
+   "published": "2026-07-07T11:45:41.875280Z",
+   "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing non-attribute characters. XML/HTML attributes cannot contain spaces, `/`, `>`, or `=`, as each would then be interpreted as starting a separate attribute. If an application accepts keys (as opposed to only values) as user inp",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.4"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h75v-3vvj-5mfj"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-34064"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/pallets/jinja/commit/0668239dc6b44ef38e7a6c9f91f312fd4ca581cb"
+    }
+   ]
+  },
+  "PYSEC-2026-1475": {
+   "id": "PYSEC-2026-1475",
+   "aliases": [
+    "CVE-2024-56326",
+    "GHSA-q2x7-8rv6-6q7h"
+   ],
+   "summary": "Jinja has a sandbox breakout through indirect reference to format method",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    }
+   ],
+   "modified": "2026-07-07T17:46:13.842466429Z",
+   "published": "2026-07-07T14:34:47.732576Z",
+   "details": "An oversight in how the Jinja sandboxed environment detects calls to `str.format` allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on th",
+   "database_specific": {},
+   "affected": [
+    {
+     "package": {
+      "name": "jinja2",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/jinja2"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.1.5"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pallets/jinja/security/advisories/GHSA-q2x7-8rv6-6q7h"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-56326"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/pallets/jinja/commit/48b0687e05a5466a91cd5812d604fa37ad0943b4"
+    }
+   ]
+  },
+  "GHSA-29mw-wpgm-hmr9": {
+   "id": "GHSA-29mw-wpgm-hmr9",
+   "aliases": [
+    "CVE-2020-28500"
+   ],
+   "summary": "Regular Expression Denial of Service (ReDoS) in lodash",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+    }
+   ],
+   "modified": "2025-09-29T21:12:31.102523Z",
+   "published": "2022-01-06T20:30:46Z",
+   "details": "All versions of package lodash prior to 4.17.21 are vulnerable to Regular Expression Denial of Service (ReDoS) via the `toNumber`, `trim` and `trimEnd` functions. \n\nSteps to reproduce (provided by reporter Liyuan Chen):\n```js\nvar lo = require('lodash');\n\nfunction build_blank(n) {\n    var ret = \"1\"\n ",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-1333",
+     "CWE-400"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "lodash",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-es",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-es"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash.trimend",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash.trimend"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "last_affected": "4.5.1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-28500"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/github/advisory-database/pull/6139"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/pull/5065"
+    }
+   ]
+  },
+  "GHSA-35jh-r3h4-6jhm": {
+   "id": "GHSA-35jh-r3h4-6jhm",
+   "aliases": [
+    "CVE-2021-23337"
+   ],
+   "summary": "Command Injection in lodash",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+    }
+   ],
+   "modified": "2026-10-17T02:55:38.085813876Z",
+   "published": "2021-05-06T16:05:51Z",
+   "details": "`lodash` versions prior to 4.17.21 are vulnerable to Command Injection via the template function.",
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-77",
+     "CWE-94"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "lodash",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-es",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-es"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash.template",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash.template"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "last_affected": "4.5.0"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-23337"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/commit/3469357cff396a26c363f8c1b5a91dde28ba4b1c"
+    },
+    {
+     "type": "WEB",
+     "url": "https://www.oracle.com/security-alerts/cpuoct2021.html"
+    }
+   ]
+  },
+  "GHSA-p6mc-m468-83gw": {
+   "id": "GHSA-p6mc-m468-83gw",
+   "aliases": [
+    "CVE-2020-8203"
+   ],
+   "summary": "Prototype Pollution in lodash",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H"
+    }
+   ],
+   "modified": "2025-08-12T21:56:17.174859Z",
+   "published": "2020-07-15T19:15:48Z",
+   "details": "Versions of lodash prior to 4.17.19 are vulnerable to Prototype Pollution. The functions `pick`, `set`, `setWith`, `update`, `updateWith`, and `zipObjectDeep` allow a malicious user to modify the prototype of Object if the property identifiers are user-supplied. Being affected by this issue requires",
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-1321",
+     "CWE-770"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "lodash",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "3.7.0"
+        },
+        {
+         "fixed": "4.17.19"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-es",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-es"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "3.7.0"
+        },
+        {
+         "fixed": "4.17.20"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash.pick",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash.pick"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "last_affected": "4.4.0"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-8203"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/issues/4744"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/issues/4874"
+    }
+   ]
+  },
+  "GHSA-r5fr-rjxr-66jc": {
+   "id": "GHSA-r5fr-rjxr-66jc",
+   "aliases": [
+    "CVE-2026-4800"
+   ],
+   "summary": "lodash vulnerable to Code Injection via `_.template` imports key names",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    }
+   ],
+   "modified": "2026-10-17T02:56:15.633068434Z",
+   "published": "2026-04-01T23:51:12Z",
+   "details": "### Impact\n\nThe fix for [CVE-2021-23337](https://github.com/advisories/GHSA-35jh-r3h4-6jhm) added validation for the `variable` option in `_.template` but did not apply the same validation to `options.imports` key names. Both paths flow into the same `Function()` constructor sink.\n\nWhen an applicati",
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-94"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "lodash",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.18.0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-es",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-es"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.18.0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-amd",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-amd"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.18.0"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/security/advisories/GHSA-r5fr-rjxr-66jc"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-4800"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/commit/3469357cff396a26c363f8c1b5a91dde28ba4b1c"
+    }
+   ]
+  },
+  "GHSA-xxjr-mmjv-4gpg": {
+   "id": "GHSA-xxjr-mmjv-4gpg",
+   "aliases": [
+    "CVE-2025-13465"
+   ],
+   "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:H/SI:H/SA:H/E:P"
+    }
+   ],
+   "modified": "2026-11-04T03:15:10.832238351Z",
+   "published": "2026-01-21T23:01:22Z",
+   "details": "### Impact\n\nThe `_.unset`, `_.omit`, and `_.pullAt` functions are vulnerable to prototype pollution. An attacker can pass crafted paths which cause Lodash to delete methods from global prototypes.\n\nThe issue permits deletion of properties but does not allow overwriting their original behavior.\n\n### ",
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-1321"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "lodash",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.23"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-amd",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-amd"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.23"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "name": "lodash-es",
+      "ecosystem": "npm",
+      "purl": "pkg:npm/lodash-es"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.23"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/security/advisories/GHSA-xxjr-mmjv-4gpg"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-13465"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/lodash/lodash/commit/edadd452146f7e4bad4ea684e955708931d84d81"
+    }
+   ]
+  }
+ }
+}

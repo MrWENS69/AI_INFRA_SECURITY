@@ -1,0 +1,53 @@
+[
+  {
+    "message": "Security group sg-0abc123 has SSH (22) open to the internet.",
+    "metadata": {"event_code": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22", "product": {"name": "Prowler", "version": "5.0.0"}},
+    "severity": "High",
+    "status_code": "FAIL",
+    "status_detail": "Security group sg-0abc123 has SSH (22) open to the internet (0.0.0.0/0).",
+    "finding_info": {"title": "Ensure no security groups allow ingress from 0.0.0.0/0 or ::/0 to SSH port 22.", "uid": "prowler-aws-ec2-1", "desc": "Security groups should not allow unrestricted SSH access."},
+    "resources": [{"uid": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-0abc123", "name": "sg-0abc123", "region": "eu-west-1", "type": "AwsEc2SecurityGroup"}],
+    "cloud": {"provider": "aws", "region": "eu-west-1", "account": {"uid": "123456789012"}},
+    "remediation": {"desc": "Restrict SSH to known CIDRs or use SSM Session Manager.", "references": ["https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"]},
+    "risk_details": "Brute force and exploitation of SSH services exposed to the internet."
+  },
+  {
+    "metadata": {"event_code": "s3_bucket_public_access"},
+    "severity": "Critical",
+    "status_code": "FAIL",
+    "status_detail": "S3 Bucket customer-exports is public.",
+    "finding_info": {"title": "Ensure there are no S3 buckets open to Everyone or Any AWS user.", "uid": "prowler-aws-s3-1"},
+    "resources": [{"uid": "arn:aws:s3:::customer-exports", "name": "customer-exports", "region": "eu-west-1"}],
+    "cloud": {"provider": "aws", "region": "eu-west-1"},
+    "remediation": {"desc": "Enable S3 Block Public Access.", "references": []}
+  },
+  {
+    "metadata": {"event_code": "iam_aws_attached_policy_no_administrative_privileges"},
+    "severity": "High",
+    "status_code": "FAIL",
+    "status_detail": "Role ci-deployer has AdministratorAccess attached.",
+    "finding_info": {"title": "Ensure IAM AWS-Managed policies that allow full \"*:*\" administrative privileges are not attached", "uid": "prowler-aws-iam-1"},
+    "resources": [{"uid": "arn:aws:iam::123456789012:role/ci-deployer", "name": "ci-deployer", "region": "global"}],
+    "cloud": {"provider": "aws"},
+    "remediation": {"desc": "Apply least privilege.", "references": []}
+  },
+  {
+    "metadata": {"event_code": "ec2_instance_imdsv2_enabled"},
+    "severity": "Medium",
+    "status_code": "FAIL",
+    "status_detail": "EC2 Instance i-0123456789abcdef0 has IMDSv2 disabled or not required.",
+    "finding_info": {"title": "Ensure Instance Metadata Service Version 2 (IMDSv2) is enabled and required.", "uid": "prowler-aws-ec2-2"},
+    "resources": [{"uid": "arn:aws:ec2:eu-west-1:123456789012:instance/i-0123456789abcdef0", "region": "eu-west-1"}],
+    "cloud": {"provider": "aws"},
+    "remediation": {"desc": "Require IMDSv2.", "references": []}
+  },
+  {
+    "metadata": {"event_code": "cloudtrail_multi_region_enabled"},
+    "severity": "High",
+    "status_code": "PASS",
+    "status_detail": "Trail org-trail is multiregion.",
+    "finding_info": {"title": "Ensure CloudTrail is enabled in all regions", "uid": "prowler-aws-ct-1"},
+    "resources": [{"uid": "arn:aws:cloudtrail:eu-west-1:123456789012:trail/org-trail", "region": "eu-west-1"}],
+    "cloud": {"provider": "aws"}
+  }
+]

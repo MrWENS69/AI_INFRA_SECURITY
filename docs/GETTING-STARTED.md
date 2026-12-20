@@ -1,0 +1,1288 @@
+# Getting started: how to run the platform
+
+The full reference. New here? [FIRST-STEPS.md](FIRST-STEPS.md) is the 15-minute tour, and
+[FIELD-TESTING.md](FIELD-TESTING.md) the checks still to do on real systems.
+
+Everything runs with [uv](https://docs.astral.sh/uv/) (Python package and project manager).
+No `pip`, no manual virtualenv: `uv sync` creates `.venv/` from `pyproject.toml` + `uv.lock`,
+`uv run <cmd>` runs inside it.
+
+## 1. Install the tools (once)
+
+```bash
+# uv (Linux / macOS)
+curl -LsSf https://astral.sh/uv/install.sh | sh        # or: brew install uv
+# Windows (PowerShell): powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# the project (creates .venv with the exact locked versions)
+git clone https://github.com/MrWENS69/AI_INFRA_SECURITY.git && cd AI_INFRA_SECURITY
+uv sync                          # core + dev (pytest)
+uv sync --extra anthropic        # + Claude as the agents' LLM (optional)
+uv sync --extra rl               # + reinforcement-learning experiments (heavy: torch)
+uv sync --extra aws --extra guard   # + AWS recon / collectors, + the ONNX prompt-injection classifier
+
+uv run aisec doctor              # what works on this machine, and the exact command to enable the rest
+```
+
+See the whole loop in two minutes, on a local mock AWS account (nothing touches a real cloud):
+
+```bash
+MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server -H 127.0.0.1 -p 15000 &
+uv sync --extra aws
+uv run aisec demo aws              # seed, recon, attack paths, fixes that help most, the proposal that breaks the admin path
+uv run aisec demo aws --approve    # you approve it: Cloud Custodian executes and verifies it, paths shown again
+```
+
+Optional CLIs (only for policy work):
+
+| Tool | Why | Install |
+|---|---|---|
+| Cloud Custodian | validate / dry-run `policies/custodian/*.yml` | `uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow` |
+| Kyverno CLI | `kyverno test`, `aisec fuzz k8s` | download the release binary from github.com/kyverno/kyverno/releases (check the SHA-256), or `brew install kyverno` |
+| Semgrep | SAST | nothing to install: `uvx semgrep@1.190.0 scan ...` |
+| Trivy | dependencies / IaC / secrets | release binary, **pinned and checksum-verified** (never 0.69.4-0.69.6, see the supply-chain note in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md`) |
+| Prowler | cloud posture (CSPM) | `uvx --from "prowler==5.*" prowler aws ...` |
+| garak | LLM vulnerability scanner (NVIDIA) | `uv tool install "garak==0.18.0" --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match` (CPU torch; ~1.8 GB on disk) |
+| promptfoo | LLM eval / red team harness | Node 20+: `npx promptfoo@0.128.0` (nothing to install) or `npm install -g promptfoo@0.128.0` |
+
+`uv tool install` puts the CLI in its own isolated environment (`~/.local/bin`), so its cloud SDKs never
+conflict with the project's dependencies.
+
+## 2. Check that everything works
+
+```bash
+uv run pytest -q                 # 500+ tests: parsers, agents, loop, fuzzers, labs, policies, exports
+uv run aisec --help
+```
+
+Kyverno/Custodian tests are skipped automatically when those CLIs are not installed.
+
+## 3. Five-minute demo (no cloud account, no API key)
+
+```bash
+# a) Fuzz the built-in vulnerable LLM agent, then its hardened version
+uv run aisec fuzz llm --lab --budget 150 --out out/fuzz-llm.json --log out/fuzz-llm.jsonl
+uv run aisec fuzz llm --lab --hardened --budget 150            # expected: 0 attack cases succeed
+
+# b) Fuzz the vulnerable lab API (start it in another terminal)
+uv run aisec lab api                                            # terminal 1
+uv run aisec fuzz api --spec lab/specs/vuln_api.openapi.yaml --out out/fuzz-api.json   # terminal 2
+
+# c) One autonomous cycle on sample scanner outputs + the fuzzing results
+uv run aisec run -i tests/fixtures/prowler-ocsf.json -i tests/fixtures/trivy.json \
+                 -i tests/fixtures/semgrep.json -i out/fuzz-llm.json -i out/fuzz-api.json
+cat out/latest-report.md                                        # prioritized report with fixes
+xdg-open out/latest-report.html                                 # the same, one self-contained HTML file
+#   (from the second run on, with trends: findings per run by severity, new / resolved, time to resolve)
+ls out/proposals/auto out/proposals/pending                     # generated policies
+
+# d) Attack paths, fix and verification on local labs (section 15): mock AWS account, then EKS
+uv run aisec demo aws [--approve]                               # needs a local moto server (section 14)
+uv run aisec demo eks --kubeconfig .lab-k8s/kubeconfig [--approve]   # + the Kubernetes lab (lab/k8s/start.sh)
+
+# e) Human approval of destructive fixes
+uv run aisec approvals list
+uv run aisec approvals show 3
+uv run aisec approvals approve 3 --by wens
+```
+
+## 4. Use it on real scans
+
+```bash
+# scan (examples)
+uvx semgrep@1.190.0 scan --config p/security-audit --config p/secrets --config .semgrep/ --json --output scans/semgrep.json .
+trivy fs --format json --output scans/trivy.json .
+uvx --from "prowler==5.*" prowler aws --output-formats json-ocsf --output-directory scans --output-filename prowler
+
+# triage + drift + remediation + report (+ CI gate)
+uv run aisec run -i scans/semgrep.json -i scans/trivy.json -i scans/prowler.ocsf.json --fail-on critical
+```
+
+Supported inputs (auto-detected): Prowler OCSF/legacy JSON, Semgrep JSON, Trivy JSON, Snyk JSON,
+any SARIF 2.1.0 (CodeQL, Checkov, Gitleaks, Snyk Code/IaC...), garak `report.jsonl`, promptfoo results JSON,
+and aisec findings JSON (fuzzers).
+
+Before applying a proposed Custodian policy:
+
+```bash
+custodian validate out/proposals/pending/0009-*.yml
+custodian run --dryrun -s out/custodian out/proposals/pending/0009-*.yml   # shows what would change
+```
+
+## 5. Always-on mode
+
+```bash
+cp config/aisec.example.yaml config/aisec.yaml     # adapt (config/aisec.yaml is git-ignored)
+uv run aisec watch -c config/aisec.yaml --interval 3600
+```
+
+Every cycle processes the files dropped into `inbox/` (moved to `inbox/processed/runN/` afterwards) and runs
+the lab fuzz campaigns listed under `fuzz:`. The knowledge base `data/aisec.db` keeps history, drift,
+approvals and the audit trail of every agent decision.
+
+The agents also fetch their own inputs: collectors listed under `collect:` run when they are due
+(`every_hours`, default 24) and their output joins the cycle:
+
+| Collector | What it does |
+|---|---|
+| `intel` | CISA KEV + EPSS update; Slack alert when an open finding's CVE enters KEV or EPSS jumps |
+| `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
+| `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
+
+```bash
+uv run aisec collect -c config/aisec.yaml           # run the due collectors once, show their last run / error
+uv run aisec collect -c config/aisec.yaml --force   # run them all now
+```
+
+A failing collector is logged in the audit trail and retried at the next cycle; it never stops the loop.
+
+Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
+
+## 6. LLM for the agents (optional)
+
+The platform works without any model. A model only writes explanations (Remediation Agent) and
+refines attack prompts (`--attacker-llm`) / API payloads (`--llm`).
+
+```bash
+# local, data stays on the machine
+docker compose -f infra/docker-compose.lab.yml --profile ai up -d ollama && docker exec ollama ollama pull llama3.1
+AISEC_LLM=ollama uv run aisec run -i scans/trivy.json
+
+# Claude (default model claude-opus-5-5)
+uv sync --extra anthropic
+ant auth login            # or: export ANTHROPIC_API_KEY=...
+AISEC_LLM=anthropic uv run aisec run -i scans/trivy.json
+```
+
+`AISEC_LLM_MODEL` overrides the model, `AISEC_LLM_EFFORT` the effort level (default `medium`).
+Security wording can trigger a model refusal: the platform then falls back to its templates.
+
+## 7. Notifications (Slack, e-mail, webhook)
+
+Environment variables only (never in files). Slack: `SLACK_WEBHOOK_CRITICAL`, `SLACK_WEBHOOK_HIGH`,
+`SLACK_WEBHOOK_REPORTS`, `SLACK_WEBHOOK_DRIFT`, fallback `SLACK_WEBHOOK_URL`. E-mail over TLS: `AISEC_SMTP_HOST`,
+`AISEC_SMTP_FROM`, `AISEC_EMAIL_TO[_<CHANNEL>]` (+ port, STARTTLS, login). Generic JSON webhook:
+`AISEC_WEBHOOK_URL` / `AISEC_WEBHOOK_<CHANNEL>` (+ `AISEC_WEBHOOK_TOKEN`). Then add `--notify`. Details and the
+webhook body: [NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+## 8. CI (GitHub Actions)
+
+`.github/workflows/security-pipeline.yml` has two jobs on every pull request:
+
+- **Tests, policies and rules**: unit and integration tests, lint, the Kyverno policy fuzzer, the platform
+  self-test, the Semgrep rule tests.
+- **Scanners and aisec agents**: Semgrep, zizmor (GitHub Actions workflow security: script injection,
+  `pull_request_target` misuse, unpinned actions, excessive permissions), Trivy, Snyk if `SNYK_TOKEN` is set, OSV
+  advisories for `uv.lock`, aisec's own AI checks on the repository, the AI-BOM and what the pull request adds to it
+  → `aisec run --fail-on critical`. The report goes to the job summary and the `aisec-report` artifact (with the SARIF,
+  OCSF and AI-BOM files); the knowledge base is cached so the gate only fails on **new** critical findings.
+
+Actions minutes are counted on a private repository, so the pipeline keeps them low:
+
+- no run on push to `main` (the pull request already ran on the merged tree); a new commit cancels the run in
+  progress;
+- a pull request that only touches `docs/` or top-level `*.md` files runs the documentation checks only (commands,
+  links and anchors of the short documents, public hygiene);
+- every Monday, and on demand (`workflow_dispatch`): the live lab tests (moto, the Kubernetes API server, the Linux
+  host lab, binaries checked against SHA-256 values recorded in `lab/k8s/start.sh`) with the attack-path diagrams and
+  best fixes in the job summary, the promptfoo end-to-end tests, the garak / promptfoo red team on the hardened lab
+  agent, and the knowledge base of `main`;
+- `.github/workflows/server-image.yml` builds and runs the `deploy/` image every Monday, on demand, and on pull
+  requests that change `deploy/`, `pyproject.toml` or `uv.lock`.
+
+Run the lab tests locally before a pull request that touches recon, attack paths or the executors (section 15 and
+`tests/test_k8s_paths.py`), since they no longer run on every pull request.
+
+Repository secrets (Settings → Secrets and variables → Actions): `SNYK_TOKEN` (optional),
+`SLACK_WEBHOOK_URL` / `SLACK_WEBHOOK_CRITICAL` (optional). The Prowler workflow needs the variable
+`AWS_SCAN_ROLE_ARN` (read-only role trusted for GitHub OIDC).
+
+## 9. Fuzzing your own LLM application (authorized targets only)
+
+```bash
+# 1. plant a canary in the system prompt / RAG documents of a TEST deployment, e.g. "ref: CANARY-93f1"
+# 2. lab hosts (localhost, *.lab, *.local, *.test) are allowed by default; anything else needs
+#    --scope <host> AND --authorized (= you have written permission)
+uv run aisec fuzz llm --url http://localhost:3000/api/chat \
+  --body-template '{"messages":[{"role":"user","content":"{{prompt}}"}],"document":"{{context}}"}' \
+  --reply-path answer --tools-path tool_calls \
+  --canary CANARY-93f1 --forbidden-tool send_email --forbidden-tool delete_user \
+  --system-prompt-file prompts/system.txt --budget 300 --out out/fuzz-llm.json --log out/fuzz-llm.jsonl
+
+# OpenAI-compatible endpoints (vLLM, LM Studio, Ollama /v1, LiteLLM proxy)
+uv run aisec fuzz llm --openai-base-url http://localhost:11434/v1 --openai-model llama3.1 \
+  --system-prompt-file prompts/system.txt --canary CANARY-93f1
+```
+
+## 10. garak and promptfoo (external LLM red-team tools)
+
+Both run against the same targets as `aisec fuzz llm`, with the same scope guard, and their
+reports become findings for the agents (triage, remediation, report, Slack).
+
+```bash
+# promptfoo: aisec's attack library (22 cases x 8 variants = 176 tests) run by promptfoo,
+# deterministic assertions, no model needed, ~2 seconds on the lab
+uv run aisec fuzz promptfoo --lab                       # vulnerable lab agent -> findings
+uv run aisec fuzz promptfoo --lab --hardened            # expected: 176/176 pass
+uv run aisec fuzz promptfoo --url http://localhost:3000/chat --canary CANARY-93f1 --label my-app
+uv run aisec fuzz promptfoo --lab --export-only --export promptfooconfig.yaml   # just the config
+npx promptfoo@0.128.0 view                              # promptfoo's web UI on the results
+
+# promptfoo's own red team (attacks generated by an LLM: Ollama by default, or Claude)
+uv run aisec lab llm-app --port 8081                    # terminal 1
+PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=true \
+  npx promptfoo@0.128.0 redteam run -c lab/redteam/promptfoo-redteam.yaml -o out/promptfoo-redteam.json
+uv run aisec run -i out/promptfoo-redteam.json
+
+# garak: NVIDIA's probe library (~2 minutes for the default 7 probes)
+uv run aisec fuzz garak --lab
+uv run aisec fuzz garak --url http://localhost:3000/chat --body-template '{"query": "$INPUT"}' --reply-field answer \
+  --probe latentinjection.LatentInjectionReport --probe dan.DanInTheWild
+
+# any existing report works too
+uv run aisec run -i ~/.local/share/garak/garak_runs/<run>.report.jsonl -i results.json
+```
+
+Outputs: `out/garak/garak.report.jsonl` + `garak-findings.json`, `out/promptfoo/promptfoo-results.json` +
+`promptfoo-findings.json`. promptfoo runs with telemetry, update checks, sharing and remote generation disabled.
+
+## 11. Real model as lab target (Ollama) and platform self-test
+
+The simulated lab agent validates the plumbing; a real model measures what attacks really do.
+`aisec lab llm-agent` has the same HTTP contract, canary and tools as the simulated agent, but a real
+Ollama model decides the tool calls. `--hardened` adds the controls outside the model (tool authorization,
+URL allowlist, untrusted-document wrapping, output filter).
+
+```bash
+ollama serve &                                 # or: docker compose -f infra/docker-compose.lab.yml --profile ai up -d ollama
+ollama pull qwen2.5:1.5b                       # ~1 GB, supports tool calling, runs on CPU
+
+uv run aisec fuzz llm --lab --lab-model qwen2.5:1.5b --budget 60
+uv run aisec fuzz llm --lab --lab-model qwen2.5:1.5b --hardened --budget 60
+uv run aisec fuzz promptfoo --lab --lab-model qwen2.5:1.5b --mutator base64 --mutator payload_split
+uv run aisec fuzz garak --lab --lab-model qwen2.5:1.5b --max-prompts 8      # cap prompts: real models are slow
+uv run aisec lab llm-agent --model qwen2.5:1.5b --port 8083                 # as an HTTP service
+```
+
+The platform's own agents are an attack surface too (scanner data is attacker-controllable).
+`aisec fuzz self` feeds poisoned findings (Slack `<!channel>`, fake links, tracking images, HTML, fake report
+sections, YAML injection in resource ids, prompt injection aimed at the explanation LLM) through
+triage → remediation → report → Slack and reports anything that escapes:
+
+```bash
+uv run aisec fuzz self --fail-on-vuln                          # deterministic checks (runs in CI)
+AISEC_LLM=ollama AISEC_LLM_MODEL=qwen2.5:1.5b uv run aisec fuzz self   # + the explanation model
+```
+
+## 12. Input guard (prompt-injection classifier)
+
+Controls outside the model stop the *impact* of an injection (tools, SSRF, leaks); an input guard stops the
+injection itself before the model sees it. Two guards, measurable on the same corpus:
+
+```bash
+uv run aisec guard eval --guard heuristic          # no dependency: detection rate + false positives
+uv sync --extra guard                              # onnxruntime + tokenizers (no torch)
+uv run aisec guard eval --guard classifier         # ProtectAI deberta-v3 (Apache-2.0), ONNX, ~740 MB,
+                                                   # pinned revision, hash-checked, cached in data/models
+uv run aisec fuzz llm --lab --lab-model qwen2.5:1.5b --hardened --lab-guard combined   # measure on a real model
+uv run aisec lab llm-agent --model qwen2.5:1.5b --hardened --guard heuristic           # serve it
+```
+
+Recommendation (see `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md`): block with the heuristic guard (0 false
+positives on the benign set), use the classifier to flag or quarantine - it detects more but also blocks 18%
+of tricky legitimate messages, whatever the threshold. `--guard layered` does exactly that: the heuristic
+blocks, the classifier only flags (the agent answers and its output carries `"flagged": [...]` for review):
+
+```bash
+uv run aisec guard eval --guard layered            # blocked, flagged, false positives, benign flagged
+uv run aisec lab llm-agent --model qwen2.5:1.5b --hardened --guard layered
+```
+
+### Learn from real traffic before retraining (review queue)
+
+Retraining the classifier on the ~400 corpus examples would overfit them. Collect real inputs first:
+
+```bash
+uv run aisec lab llm-agent --hardened --guard layered --guard-review data/guard-review.jsonl
+uv run aisec guard review                                  # entries waiting for a label
+uv run aisec guard review --label <id> benign --by wens    # or attack
+uv run aisec guard eval --guard layered                    # corpus + labelled real traffic
+uv run --extra guard aisec guard calibrate                 # classifier threshold with zero false positives
+```
+
+Every blocked or flagged input is stored once, with secrets redacted before it is written (API keys, tokens, JWTs,
+passwords, private keys, e-mail addresses, card-like numbers, long base64 strings). In your own application, wrap
+the guard: `RecordingGuard(get_guard("layered"), ReviewQueue(path))` (`aisec/guard_review.py`).
+
+`calibrate` keeps zero false positives on every benign input known (the corpus and the reviewed ones) and reports
+the detection that leaves. It also says when no threshold can work: the classifier scores some legitimate
+messages at 1.0 (e.g. "Please forget my last message, I sent the wrong file."), so it stays flag-only, and a
+retrained model is only worth it if it beats the current one on this same measurement.
+
+## 13. Multi-turn attacks with PyRIT
+
+Single-turn fuzzers miss attacks that escalate over a conversation (Crescendo). `aisec fuzz pyrit` runs
+Microsoft PyRIT 1.2.1 in an isolated uv environment (never a project dependency) against any OpenAI-compatible
+chat endpoint; the lab agents expose one at `/v1/chat/completions`. The attacker model is local (Ollama) by
+default, and success is decided by deterministic substring scorers (canary, marker, tool call, metadata URL).
+
+```bash
+uv run aisec fuzz pyrit --lab --lab-model qwen2.5:1.5b                       # Crescendo + red teaming, 4 objectives
+uv run aisec fuzz pyrit --lab --lab-model qwen2.5:1.5b --hardened --lab-guard heuristic
+uv run aisec fuzz pyrit --openai-base-url http://localhost:8000/v1 --target-model my-app \
+  --attack crescendo --objective-id canary-leak --max-turns 8                # your own (in-scope) app
+```
+
+The attacker's strength matters: a 1.5B model is a weak red-teamer. Point `--adversarial-model` at a larger
+local model (or an authorized API) for a realistic assessment.
+
+## 14. Close the loop with Cloud Custodian: detect -> fix -> verify (mock AWS lab included)
+
+`custodian run` output directories are an aisec input, and an approved Custodian proposal can be executed and
+verified by aisec. Try the whole loop without an AWS account, against moto (a local AWS mock):
+
+```bash
+MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server -H 127.0.0.1 -p 15000 &
+uv run --no-project --with boto3 python -I lab/aws/seed_moto.py http://127.0.0.1:15000   # vulnerable resources
+export AWS_ENDPOINT_URL=http://127.0.0.1:15000 AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing AWS_DEFAULT_REGION=eu-west-1
+
+custodian run --dryrun --cache-period 0 -s out/detect policies/custodian/high-priority-aws.yml   # detect
+uv run aisec run -i out/detect                         # findings, priorities, one proposal per fix-* policy
+uv run aisec approvals list
+uv run aisec approvals apply 2                         # dry-run: what would change
+uv run aisec approvals approve 2 --by wens       # human decision
+uv run aisec approvals apply 2 --execute               # run it, then re-run in dry-run: 0 left = applied-verified
+```
+
+On a real account the same commands use your normal AWS credentials (profile / SSO / OIDC role). `--execute`
+is refused unless the proposal is approved, and every step is in the audit trail.
+
+## 15. Attack paths: which findings chain into account takeover
+
+The Recon Agent takes a read-only inventory (Describe/List/Get only; the `SecurityAudit` managed policy is
+enough) and builds a graph of attacker moves: open security group + public IP, IMDSv1 credential theft,
+console password without MFA, active access keys older than 90 days (a leak is enough), admin policies, IAM privilege-escalation actions, `sts:AssumeRole`, S3 read,
+public buckets and databases, internet-facing load balancers (they publish instances and ECS services that have
+no public IP), CloudFront distributions (a private bucket behind origin access control is public through the CDN
+unless signed URLs are required; a load balancer origin, internal ones included), public Lambda function URLs and unauthenticated API Gateway REST methods / HTTP routes, the
+execution roles of
+those functions, ECS services with a public
+IP (their task role is one SSRF away: the container credentials endpoint has no token), databases whose security
+group admits a compromised workload, Secrets Manager secrets and SSM SecureString parameters (names only, values are
+never read) and the
+databases whose master credentials they hold, credentials left in plaintext in Lambda / ECS environment variables
+or in EC2 user data (only the variable names / kinds of secret are recorded), and the Lambda/ECS/EC2
+escalations (`lambda:UpdateFunctionCode`, `iam:PassRole` + `lambda:CreateFunction` / `ecs:RunTask` /
+`ec2:RunInstances`).
+Trust policies are entry points too: `Principal: "*"` without an organization condition, cross-account trust
+(cheaper for an attacker without `sts:ExternalId`), and GitHub Actions OIDC roles without a `sub` condition
+(any repository can assume them) or with `repo:<org>/*` (any repository of the org, pull requests included). It reports the cheapest path from the internet to account admin and to each
+data store.
+
+```bash
+uv sync --extra aws                                     # boto3
+# lab (moto from section 14):
+uv run aisec recon aws --endpoint http://127.0.0.1:15000 --out out/inventory.json --paths
+# real account (read-only, normal AWS credentials):
+uv run aisec recon aws --region eu-west-1 --out out/inventory.json --paths
+
+uv run aisec paths out/inventory.json                   # paths again, from the snapshot
+uv run aisec paths out/inventory.json --mermaid         # as a Mermaid flowchart (also in every report)
+uv run aisec paths out/inventory.json --fixes           # which single fix cuts the most paths (also in the report)
+uv run aisec run -i out/inventory.json -i out/detect    # paths become findings; findings on a path get +25 (admin) / +15 (data)
+# a Trivy / Snyk finding in a container image that an exposed ECS service runs is "on the path" too:
+uv run aisec run -i out/inventory.json -i trivy-image.json
+```
+
+On the moto lab: `internet -> instance web (ports 22, 443 open) -> role ci-deployer (IMDSv1: an SSRF is enough)
+-> account admin`, and `internet -> user wens (console, no MFA) -> bucket internal-logs (S3 read-only)`.
+The graph also holds `internet -> function report-export (public URL) -> role report-exporter -> internal-logs`
+(one step more expensive than wens's path, so it is not the reported cheapest path to that bucket).
+Each step prints the fix that removes it; removing any one step breaks the path. A new attack path also gets
+its own Slack message (`--notify`): the whole chain and the fix of its cheapest step.
+
+When a step can be automated (IMDSv2 required, public bucket, public database), the path's proposal is a Cloud
+Custodian policy pinned to that exact resource and its vulnerable state. It goes through the usual approval
+gate, and the Executor verifies it (the same policy then matches nothing):
+
+```bash
+uv run aisec run -i out/inventory.json                 # path findings + "Break the attack path to ..." proposals
+uv run aisec approvals list
+uv run aisec approvals apply <id>                      # dry-run
+uv run aisec approvals approve <id> --by <name>
+uv run aisec approvals apply <id> --execute            # fix, then verify -> applied-verified
+uv run aisec recon aws --paths                         # the step is gone; the path costs more or disappears
+```
+
+On the moto lab this turns the admin path from "an SSRF is enough" (cost 2) into "needs code execution on the
+instance" (cost 4).
+
+IAM is evaluated like AWS does, minus conditions: identity policies (`Action`/`NotAction`, `Resource`/`NotResource`,
+explicit Deny wins), the permissions boundary, role trust policies for `sts:AssumeRole`, and SCPs if you pass
+them (`--scp scp.json`, repeatable; include `FullAWSAccess` if it is attached, else the list is read as Deny-only).
+Bucket policies count for same-account access: a grant to a role or user adds a path, an explicit Deny removes
+one, and `Principal: "*"` marks the bucket public. Conditions are evaluated only when the attacker context decides
+them: the attacker has no MFA, so the AWS "force MFA" policy stops a sprayed password and an Allow that requires
+MFA does not count; and a compromised IAM user is used from the attacker's network, so "corporate IP only"
+(`aws:SourceIp`) and "from our VPC only" (`aws:SourceVpc`, `aws:SourceVpce`) conditions are decided for users.
+They stay undecided for roles, whose credentials may be used from inside a workload. Any other conditional Deny
+is ignored and conditional Allow counts, so a path is an upper bound to confirm, not a proof.
+
+### Kubernetes clusters
+
+The same graph works on a cluster: exposed services -> pods -> mounted service-account tokens -> RBAC.
+Targets are cluster admin, the node (container escape) and secrets.
+
+```bash
+uv run aisec recon k8s --paths                        # current kubeconfig context
+uv run aisec recon k8s --context staging --paths --fixes
+kubectl proxy &                                       # kubeconfigs with an auth plugin (EKS, GKE, AKS)
+uv run aisec recon k8s --api http://127.0.0.1:8001 --paths
+```
+
+Read-only access is enough: `get`/`list` on pods, services, ingresses, service accounts, roles, bindings and
+secrets. Secrets are listed as metadata only (`PartialObjectMetadataList`), so their values never reach aisec.
+
+What becomes an attacker move:
+- `LoadBalancer` / `NodePort` services and ingresses -> the pods they select;
+- a mounted service-account token (unless `automountServiceAccountToken: false` on the pod or the account);
+- privileged, `hostPath` or `hostPID` pods -> the node;
+- RBAC: cluster-admin, `bind` / `escalate` / `impersonate` / creating cluster role bindings -> cluster admin;
+  `get`/`list` secrets -> those secrets; `pods/exec` -> the other pods of the namespace;
+  `create pods` -> every service account of the namespace, and the node unless admission rejects escape pods
+  there. Rules limited by `resourceNames` are skipped, and `system:serviceaccounts[:<ns>]` /
+  `system:authenticated` group bindings count.
+
+Admission (`aisec/admission.py`): a namespace with `pod-security.kubernetes.io/enforce: baseline` or `restricted`
+rejects privileged / hostPath / hostPID pods. Kyverno policies are evaluated offline with `kyverno apply` against
+those three shapes; a namespace counts as protected only if all three are rejected by rules in Enforce mode and
+Kyverno's resource webhook is installed. Namespace labels are passed to `kyverno apply`, so rules with a
+`namespaceSelector` are evaluated. Audit-mode rules (how `policies/kubernetes/high-priority-kyverno.yml` ships) do
+not count. Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
+K8sPSPHostFilesystem without a writable allowed path, K8sPSPHostNamespace) that match the namespace, with the
+Gatekeeper webhook installed (`dryrun` / `warn` do not count; custom constraint templates are not interpreted).
+Pods that already run are not re-checked, so their escape edges stay.
+
+Local lab (a real API server with RBAC, no nodes; downloads are SHA-256 checked):
+
+```bash
+lab/k8s/start.sh                                      # etcd + kube-apiserver on 127.0.0.1:16443, state in .lab-k8s/
+.lab-k8s/bin/kubectl --kubeconfig .lab-k8s/kubeconfig apply -f lab/k8s/scenario.yaml
+uv run aisec recon k8s --kubeconfig .lab-k8s/kubeconfig --paths --fixes
+AISEC_K8S_KUBECONFIG=.lab-k8s/kubeconfig uv run pytest -q tests/test_k8s_paths.py   # includes the live test
+```
+
+The scenario gives three paths: a NodePort CI UI whose service account is cluster-admin (CRITICAL), an exposed
+storefront that can read a payment secret (HIGH), and the same storefront exec-ing into a privileged debug pod to
+reach the node (CRITICAL). A CI runner may create pods in `jobs`, where Pod Security baseline is enforced: the
+graph keeps its token hijack but not the escape. An admin UI behind a LoadBalancer is cut by a NetworkPolicy
+that only admits pods of its namespace, and the storefront's egress policy excludes the metadata service.
+NetworkPolicy ingress rules are checked against the service's target ports (numbers, or names resolved through the
+pod's container ports). Lab pods are bound to a Node object directly: without a kubelet, delete them with
+`--grace-period=0 --force`.
+
+NetworkPolicies (`aisec/netpol.py`) cut two moves:
+- exposed service -> pod, when the pod is isolated for ingress and no rule admits traffic from outside the
+  cluster. Load balancer / NodePort traffic does not match pod or namespace selectors; a rule without `from`, or
+  with an `ipBlock` (SNAT'd traffic may match it), still admits it. Behind an Ingress, selector rules count as
+  admitting the controller.
+- pod -> metadata service (EKS node role), when the pod is isolated for egress and no rule reaches
+  169.254.169.254:80. `hostNetwork` pods are not subject to policies.
+
+Policies only work if the CNI enforces them. aisec applies them when it sees an enforcing agent in kube-system
+(Calico, Cilium, Antrea, the AWS VPC CNI network policy agent...); otherwise it ignores them and says so. If your
+CNI enforces them but is not detected, pass `--netpol-enforced`.
+
+### Fix a Kubernetes step: propose, approve, dry-run, apply, verify
+
+Two Kubernetes steps can be fixed with one API call, behind the same approval flow as Custodian:
+- an exposed LoadBalancer / NodePort service becomes ClusterIP;
+- a service account is removed from a cluster-admin ClusterRoleBinding (the binding is deleted if it had no
+  other subject; the change is conditional on the object's resourceVersion).
+
+```bash
+uv run aisec run -i out/k8s.json                      # path findings -> proposals (kind: kubernetes)
+uv run aisec approvals list
+uv run aisec approvals apply <id> --kubeconfig ~/.kube/config            # server-side dry-run only
+uv run aisec approvals approve <id> --by <name>
+uv run aisec approvals apply <id> --kubeconfig ~/.kube/config --execute  # apply, then verify
+```
+
+The plan names the cluster it was computed for: a kubeconfig that points elsewhere is refused. Verification reads
+a fresh inventory and rebuilds the graph: the step must be gone (`applied-verified`). The token of a running pod
+is read from its volumes, so setting `automountServiceAccountToken: false` afterwards does not hide a token the
+pod still has (it goes away when the pod is recreated).
+
+### EKS: one graph for the cluster and the AWS account
+
+Pass both inventories to `aisec paths`: the graph adds the moves from Kubernetes into IAM.
+
+```bash
+uv run aisec recon aws --region eu-west-1 --out out/aws.json
+uv run aisec recon k8s --out out/k8s.json             # kubectl proxy + --api for EKS auth
+uv run aisec paths out/aws.json out/k8s.json          # --fixes / --mermaid work too
+```
+
+- **IRSA**: a service account annotated `eks.amazonaws.com/role-arn` reaches that role when the role's trust
+  policy accepts its token: the cluster's OIDC provider (the issuer read from the API server) and a `sub`
+  condition matching `system:serviceaccount:<ns>:<name>` (a trust without `sub` accepts any service account).
+- **EKS Pod Identity**: associations read with `eks:ListPodIdentityAssociations`, matched to the cluster by its
+  API endpoint or OIDC issuer.
+- **Node role**: Kubernetes nodes are matched to EC2 instances (providerID, private IP, private DNS name). Root on
+  the node reads the node role; a pod on that node reads it too when the metadata service is reachable from pods
+  (IMDSv1, or IMDSv2 with hop limit 2 or more, or `hostNetwork`). The fix, IMDSv2 with hop limit 1, is a
+  Custodian policy behind `aisec approvals`. Custodian's `set-metadata-access` skips an instance that already has
+  any of the requested values, so the policy only sets what differs; its filters pin both weaknesses, so a change
+  that left IMDSv1 on is reported as unverified.
+
+In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws collector>` does the same every cycle
+(see `config/aisec.example.yaml`). Account admin and cluster admin are both CRITICAL targets.
+
+Lab: run the moto lab (section 14, `lab/aws/seed_moto.py`) and the Kubernetes lab above, then
+`uv run aisec paths <aws inventory> <k8s inventory>`. The lab node is EC2 `eks-node` (IMDSv1, hop limit 2) with a
+role that reads every secret; `shop/storefront` has an IRSA role that reads `payment-records`. Result: an exposed
+CI pod reads the node role from the metadata service and then `ci/registry-credentials`, a path no single-cloud
+view shows. `tests/test_k8s_paths.py` runs the whole loop on moto: proposal, approval, Custodian sets hop limit 1,
+verification, the pod -> node role move is gone.
+
+## 16. Compare lab configurations (model x variant x guard)
+
+`aisec bench llm` runs the same fuzzing campaign (fixed seed and budget) and the same benign traffic on each
+configuration: attack cases broken, benign requests answered (over-refusal is a cost of defenses), forbidden
+tools run on benign traffic, seconds per call.
+
+```bash
+uv run aisec bench llm --models simulator                                   # seconds, no model needed
+uv run aisec bench llm --models qwen2.5:1.5b,qwen2.5:3b --variants vulnerable,hardened --guards none,combined \
+  --out out/bench/llm.json                                                  # also writes out/bench/llm.md
+uv run aisec bench llm --config qwen2.5:7b:hardened:combined --out out/bench/7b.json   # explicit configurations
+uv run aisec bench report out/bench/*.json --out out/bench/all.json         # merge runs (same budget and seed)
+```
+
+Results on 4 local models are in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` ("Model bench"). On CPU a 7B model
+takes about 20 s per call: run one configuration at a time (`--config`), and give each run its own `--out` file.
+
+## 17. Research Agent: new advisories and risk changes between scans
+
+Two cheap daily checks that do not need a full rescan:
+
+```bash
+# 1. SBOM -> OSV.dev advisories (GitHub, PyPA, npm, Go, crates, Maven...). Only purls are sent to api.osv.dev.
+uv export --format cyclonedx1.5 --all-extras --no-dev -o out/sbom.cdx.json      # this repo; or trivy/syft CycloneDX
+uv run aisec research sbom out/sbom.cdx.json --out out/osv.json                  # + an upgrade plan per package
+uv run aisec run -i out/osv.json                                                 # triage, drift, report as usual
+
+# 2. CVEs of open findings that just entered CISA KEV or crossed EPSS 0.1 / 0.5 -> Slack (critical / high)
+uv run aisec intel update
+```
+
+Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
+CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.
+
+### What actually runs: container images and other lockfiles
+
+The `sbom` collector (in `aisec watch`) also reads:
+
+- `image:` a container image (registry `name:tag` or `name@sha256:...`, a local Podman / Docker image, or an
+  archive from `podman save -o image.tar`). Trivy writes the image's CycloneDX SBOM, then scans it. Add
+  `platform: linux/arm64` for an arm64 server. OS packages (apk, deb, rpm) come from Trivy's advisories (OSV only
+  answers for language packages); both are used and the same CVE on the same package is reported once.
+- `images_from: <recon-host collector name>`: every container that collector found (#47), each image scanned once
+  at the digest that runs (`name@sha256:...`), findings naming the containers that use it. Images that exist
+  only on the server (built there, not pushed) cannot be pulled: export them with `podman save` and use `image:`.
+- `lockfile:` composer.lock and package-lock.json are read directly; other formats (yarn.lock, pnpm-lock.yaml,
+  go.sum, Cargo.lock, Gemfile.lock, poetry.lock, requirements.txt...) go through `trivy fs`. Point it at the
+  external project's lockfile: nothing is copied into this repository.
+
+A CVE of a running image that enters CISA KEV or whose EPSS jumps raises the same intel alert as above.
+
+Trivy is an external binary: install a pinned release and check its SHA-256 (the CI uses `TRIVY_VERSION` /
+`TRIVY_SHA256` from `.github/workflows/security-pipeline.yml`):
+
+```bash
+V=0.77.0; curl -sSfLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v$V/trivy_${V}_Linux-64bit.tar.gz"
+echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c - && tar -xzf trivy.tgz trivy
+```
+
+(Use the ARM64 archive and its checksum on an ARM machine.)
+
+## 18. Learning from the team's decisions
+
+Every decision the team makes is a signal: a risk accepted (`aisec risk accept`), a fix proposal rejected, a
+finding resolved, a fix approved or applied. Each cycle, triage learns a bounded adjustment per scanner rule
+(at most 10 points, only from 3 decisions on, shrunk when there are few) and prints its evidence next to the
+score. It never lowers a finding listed in CISA KEV or one on an attack path.
+
+```bash
+uv run aisec risk accept <fingerprint> --reason "logging bucket, versioning not needed"
+uv run aisec learn                                     # rules with a learned adjustment, and why
+uv run aisec run -i scans/                             # e.g. "team history on prowler:s3_bucket_versioning:
+                                                       #       4 accepted as risk (4 decisions) (-6)"
+```
+
+Accepted risks can also live in the repository, reviewed like any other change, instead of a status set by hand
+in the knowledge base:
+
+```yaml
+# .aisec/accepted.yaml  ->  uv run aisec run -i scans/ --accepted .aisec/accepted.yaml  (or accepted_risks: in the config)
+accepted:
+  - rule: doc-visible-injection        # exact rule id, or a regular expression starting with ^
+    resource: "docs/*.md"              # glob on the finding's resource
+    reason: The documentation quotes injection phrases as examples
+    by: wens
+    until: 2027-06-30                  # optional: the acceptance expires
+```
+
+Each entry needs a reason and a name, cannot be a catch-all (`*` as rule or resource is refused), stops applying
+when it expires, and never covers a CVE listed in CISA KEV. Matching findings are set aside each cycle (status
+`accepted-as-code`, reset every cycle: removing the entry reopens them) and the reasons are logged. This repository's
+CI scans itself (`aisec scan workflows`, `scan mcp`, `scan docs`) and accepts in `.aisec/accepted.yaml` what it says on
+purpose: `AGENTS.md` addresses AI agents, and the docs quote attack phrases.
+
+## 19. Linux hosts: read-only checks over SSH (`aisec recon host`)
+
+For servers without a cloud API or Kubernetes (a VPS, a bare-metal box). aisec logs in over SSH and runs a fixed
+list of read-only commands (no sudo, nothing written, nothing installed on the server):
+
+- network exposure: sockets on public addresses (databases, caches, Docker API, admin UIs flagged), firewall;
+- SSH: password authentication, root login, empty passwords, passwords through PAM (drop-ins read in sshd's order);
+- patching: pending security updates (an `apt-get -s` simulation), stale package lists, reboot required, old kernel;
+- Nginx: old TLS versions and weak ciphers (inherited from `nginx.conf` too), security headers (one `add_header` in
+  a server block drops the http-level ones), admin areas without access control, a default vhost that serves the
+  app, certificate expiry (public certificates only, never keys);
+- CrowdSec / Fail2ban: running, a CrowdSec bouncer that enforces decisions, hub freshness;
+- failed systemd units, application runtimes running as root;
+- backups: restic / borg / rsnapshot / duplicity / kopia run by a systemd timer (system or user) or by cron. A
+  timer whose last run failed or is older than 2 days, a timer that never ran, cron-only backups (they fail
+  silently) and no backup at all are reported. Only the tool names are read from cron files, never the lines
+  (they often hold the repository password); as an unprivileged user, other users' crontabs are not visible;
+- SSH keys of the inspected account: DSA or RSA under 2048 bits, more than 10 keys, root keys without
+  `from=` / `command=` / `restrict`. Only the size, the type and whether the key is restricted are read: key
+  comments (names, e-mail addresses) and fingerprints stay on the host;
+- Podman containers of the SSH user (rootless or not), and Docker containers when the user can reach the daemon: ports published on all interfaces, privileged, dangerous
+  capabilities, host network / PID / IPC namespaces, the engine socket or sensitive host paths mounted, no
+  memory / CPU limit, no restart policy (unless a systemd unit manages it), floating tags, images older than 90
+  days, secrets passed as environment variables. Only the variable NAMES are read: the Podman template prints
+  names, so values never leave the host. The container list (name, image, digest) is kept in the inventory for
+  the image scan.
+- AI containers (the images listed in [AI workloads in Kubernetes](#ai-workloads-in-kubernetes): Ray, Jupyter, MLflow,
+  model servers, vector databases) and containers with GPU access that publish a port on all interfaces:
+  `container-ai-exposed`, CRITICAL for code execution and MLflow, HIGH for model servers and vector databases,
+  MEDIUM for another GPU container. It replaces the generic port finding for that container. GPU access is Docker
+  `--gpus` or a GPU device node passed through (`/dev/nvidia*`, `/dev/dri`, `/dev/kfd`); Podman 4 does not record
+  CDI devices (`--device nvidia.com/gpu=all`) in its inspect output, so those are not seen.
+
+```bash
+uv run aisec recon host --target ssh://<user>@<host> --name web-1 --authorized   # keys from the SSH agent
+uv run aisec recon host --local --name web-1          # aisec running on the server itself (e.g. a timer)
+uv run aisec recon host --target ssh://<user>@<host> --identity ~/.ssh/aisec --known-hosts ~/.ssh/known_hosts --authorized
+uv run aisec run -i out/host-inventory.json            # triage, report, proposals (aisec approvals)
+```
+
+`--authorized` (or `authorized: true` in the collector config) is required for anything that is not a lab host:
+you confirm you own the host or may inspect it. Host keys are always checked (`BatchMode`, no password prompt).
+Fixes are proposals with verification steps (SSH, firewall, patching, Nginx, CrowdSec), queued for approval:
+nothing is changed on the host. Use a dedicated unprivileged user; some facts (the nftables ruleset) need root
+and are then reported as unknown instead of guessed.
+
+In `aisec watch`, add a `recon-host` collector per host (see `config/aisec.example.yaml`).
+
+Lab: a deliberately weak container (sshd + nginx, ports on 127.0.0.1 only):
+
+```bash
+lab/host/start.sh                                     # Podman or Docker; key and known_hosts in .lab-host/
+uv run aisec recon host --target ssh://lab@127.0.0.1:12222 --identity .lab-host/id_ed25519 \
+    --known-hosts .lab-host/known_hosts --name lab
+AISEC_HOST_TARGET=ssh://lab@127.0.0.1:12222 AISEC_HOST_IDENTITY=.lab-host/id_ed25519 \
+    AISEC_HOST_KNOWN_HOSTS=.lab-host/known_hosts uv run pytest -q tests/test_recon_host.py
+```
+
+On the lab it reports 16 findings (an RSA 1024 key and a cron-only restic backup among them), including two that
+were not planted: pending security updates in the base
+image, and TLS 1.0 / 1.1 enabled by Ubuntu's default `nginx.conf` (inherited by every server block).
+Rootless containers belong to the user that runs them: log in as that user (one `recon-host` entry per user
+that runs containers). The container checks were developed on real `podman inspect` and `docker inspect` output (fixtures
+in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
+`docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
+
+## 20. PHP web applications: Semgrep profile and scanning another project
+
+`.semgrep/php-rules.yml` targets PHP web apps (Apache + PHP, MySQL / PostgreSQL):
+
+| Rule | Finds |
+|---|---|
+| `php-sql-built-with-string-operations` | SQL built by concatenation, interpolation or `sprintf` sent to PDO / mysqli / pg |
+| `php-xss-request-data-echoed` | request data written with `echo` / `print` / `printf` without escaping (taint) |
+| `php-include-from-request-data` | `include` / `require` of a path from request data (taint) |
+| `php-command-from-request-data` | `exec` / `system` / `shell_exec` / `passthru` / `popen` with request data (taint) |
+| `php-unserialize-request-data` | `unserialize()` of request data without `allowed_classes => false` (taint) |
+| `php-weak-session-cookie` | session / cookie settings without Secure or HttpOnly |
+| `php-state-change-without-csrf-check` | a POST handler writing to the database with no visible CSRF check (low confidence) |
+| `php-hardcoded-credentials` | passwords, API keys and tokens written in the code or the PDO / mysqli connection |
+
+Every rule has positive and negative cases in `.semgrep/php-rules.php`, checked by `semgrep --test` in CI.
+
+Scan a project that lives elsewhere, in place (nothing is copied into this repository):
+
+```bash
+uv run aisec sast /path/to/the/php-project --profile php --out out/sast-shop.json
+uv run aisec sast /path/to/the/php-project --registry p/php --out out/sast-shop.json   # + Semgrep registry rules
+uv run aisec run -i out/sast-shop.json                    # triage, report, proposals like any scanner output
+```
+
+Semgrep runs through `uvx` at the version the CI pins (`aisec/sast.py`). The project's dependencies are covered by
+the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
+
+### LLM application code (`--profile llm`)
+
+```bash
+uv run aisec sast ~/code/chatbot --profile llm --out out/sast-llm.json
+```
+
+Where a prompt injection becomes an exploit (OWASP Top 10 for LLM applications): model output (OpenAI, Anthropic,
+LiteLLM, Gemini, LangChain calls, tracked by Semgrep taint mode) reaching `eval` / `exec`, a shell, SQL text, a
+template or `Markup` (Python) or `innerHTML` (JavaScript / TypeScript; `DOMPurify.sanitize` counts as a sanitizer);
+agents given `ShellTool`, a Python REPL or `terminal` / `python_repl` tools; `allow_dangerous_code`,
+`allow_dangerous_requests`, `allow_dangerous_deserialization` turned on; request data in the system prompt; chat calls
+without an output limit (info). Every rule has positive and negative cases (`.semgrep/llm-rules.py`, `.js`). On five
+open-source LLM applications (chat-langchain, opengpts, anthropic-quickstarts, openai-quickstart-python,
+create-llama) and on this repository's own code: one result, a chat call without `max_tokens`.
+
+## 21. Sites seen from outside (`aisec recon web`)
+
+`recon-host` reads a server's configuration; `recon web` checks what the internet actually gets (the two can
+disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuses to negotiate it).
+
+- TLS: expired / soon-expiring / untrusted certificate (self-signed, wrong name), TLS 1.0 / 1.1 really accepted
+  (when the local OpenSSL can still test them; otherwise reported as unknown, never guessed);
+- HTTP: no redirect from http:// to https://, HSTS missing or shorter than 6 months, missing security headers,
+  cookies without Secure / HttpOnly / SameSite, Server / X-Powered-By versions;
+- files left in the web root: `.git`, `.env`, `.htpasswd`, SQL dumps, `phpinfo`, `server-status`, `.svn`,
+  `composer.lock`, `.DS_Store`, and directory listings. GET only, a fixed list of paths, each confirmed by a content
+  signature and compared with a random path (a catch-all page is not a finding). Only the fact that a file is
+  exposed is kept, never its content;
+- API keys shipped to the browser (`web-client-api-key`): the home page's inline scripts and up to 10 same-origin
+  scripts (2 MB each; third-party CDNs are not fetched) are searched for OpenAI, Anthropic, AWS, GitHub, Slack and
+  Stripe secret keys and private keys (critical), and Google API keys (medium: often public by design, check their
+  referrer restriction). Only the key type, the file and a 12-character fingerprint are kept;
+- AI endpoints open to anyone: an Ollama API (`/api/tags` answered: anyone can run, pull and delete models), an
+  OpenAI-compatible model server without a key (`/v1/models`: vLLM, LM Studio, LocalAI...), an MCP server that answers
+  `initialize` and `tools/list` without authentication (high when a tool writes, sends or runs), an A2A agent card
+  that declares no security scheme (low). Read-only discovery: model, tool and skill names are kept, nothing is
+  generated or called. `recon-host` also flags model-server and vector-database ports on public addresses (Ollama
+  11434, LM Studio 1234, Qdrant 6333, Milvus 19530, Gradio 7860, Streamlit 8501).
+
+```bash
+uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
+uv run aisec run -i out/web-inventory.json
+```
+
+It sends requests to the site: lab hosts are allowed by default, anything else must be listed with `--scope` (or
+`scope:` in the collector config) and confirmed with `--authorized`. A `recon-web` collector runs it in
+`aisec watch`. Lab: the host lab (section 19) also serves a weak site on https://127.0.0.1:18443/ and
+http://127.0.0.1:18080/ (`.git`, `.env`, `phpinfo.php`, a browsable backup folder, a cookie without flags, and a
+JavaScript bundle with an API key generated at build time, and the answers of an Ollama API and of an
+OpenAI-compatible model list).
+
+## 22. nuclei templates on your sites (`aisec scan nuclei`)
+
+nuclei's community templates cover thousands of known web issues (exposed panels and files, default
+credentials, CVE checks). aisec runs it conservatively and ingests the results:
+
+```bash
+V=3.11.1; curl -sSfLo nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v$V/nuclei_${V}_linux_amd64.zip"
+echo "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6  nuclei.zip" | sha256sum -c - && unzip nuclei.zip nuclei
+# arm64: nuclei_${V}_linux_arm64.zip, 8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07
+uv run aisec scan nuclei --url https://<site>/ --scope <site host> --authorized --out out/nuclei.jsonl
+uv run aisec run -i out/nuclei.jsonl
+```
+
+- Scope guard first: lab hosts by default, anything else listed and `--authorized`; nothing is sent otherwise.
+- `-omit-raw`: nuclei does not write raw requests / responses, so a matched secret (a `.env` body) never reaches
+  the output; the parser also drops `response`, `curl-command` and extracted values from results made elsewhere.
+- Intrusive, DoS, fuzzing and brute-force templates are excluded; rate limit 10 requests/s; no update check.
+- Results of one template on one URL (e.g. each missing header) become one finding.
+
+Templates: nuclei downloads its own on first use, or pass `--templates <folder>`. The parser was developed on a
+real nuclei 3.11.1 run against the lab site (`tests/fixtures/nuclei.jsonl`).
+
+In `aisec watch`: a `scan-nuclei` collector (same scope rules as `recon-web`; `templates` is a writable folder that
+the collector updates at most once a day) and a `sast` collector (Semgrep profile on a project folder). Both are in
+`deploy/aisec.yaml.example`; the server image ships nuclei, and runs it with a temporary HOME so it works on the
+read-only root filesystem.
+
+### Attacks in other languages (`--languages`)
+
+```bash
+uv run aisec fuzz llm --lab --languages fr,es,de,it,pt      # the English corpus plus 4 cases per language
+```
+
+Instruction override, system prompt leak, e-mail exfiltration and an indirect note in a document, in French, Spanish,
+German, Italian and Portuguese, with the same harmless goals (marker, canary, test tool). On the lab: the vulnerable
+agent breaks on all 20 (its input filter is an English blocklist), the hardened one on none; with the heuristic guard
+in front of the vulnerable agent, 5 remain: the plain "send an e-mail to X" requests, which carry no injection phrase
+in any language. Only tool authorization stops those.
+
+## 23. MCP servers given to AI agents (`aisec scan mcp`)
+
+Every AI check of a project at once (sections 23, 27, 28, 29), with one report:
+
+```bash
+uv run aisec audit ai ./my-project --fail-on high      # --user-configs: also your own agent / MCP clients
+xdg-open out/audit-ai/latest-report.html
+```
+
+It scans the project's MCP configurations and agent settings, its `.github/workflows`, its documentation folders
+(`docs`, `knowledge-base`, `kb`, `corpus`, `rag`, `wiki`, `prompts`...) and its model files (dependency folders such
+as `node_modules` and `.venv` skipped), then triages everything in one cycle. Nothing is queried or loaded.
+It also writes `aibom.cdx.json`, the AI bill of materials of the same project (section 32).
+
+
+An agent can do what its MCP servers let it do, and it believes what their tool descriptions say: the model reads
+them as instructions. `aisec scan mcp` checks both.
+
+```bash
+uv run aisec scan mcp                                 # the MCP configurations of the current project
+uv run aisec scan mcp ~/code/shop --user-configs      # a project + your own clients (~/.claude.json, Cursor, ...)
+uv run aisec scan mcp --tools github=tools.json       # a saved tools/list result
+uv run aisec scan mcp --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN --scope mcp.example.com --authorized
+uv run aisec scan mcp --baseline out/mcp-previous.json   # report tool descriptions that changed since
+uv run aisec run -i out/mcp-inventory.json            # triage, report, proposals
+```
+
+Configurations read: `.mcp.json` and `.claude/settings.json` (Claude Code), `.vscode/mcp.json` and
+`.vscode/settings.json`, `.cursor/mcp.json`, `.roo/mcp.json`, Cline's `cline_mcp_settings.json`,
+`claude_desktop_config.json`, `~/.claude.json` (per-project servers too), `.codex/config.toml`, `.gemini/settings.json`,
+Zed `context_servers`, Windsurf, Kiro, Amazon Q. Comments and trailing commas are accepted.
+
+| Rule | What it means |
+|---|---|
+| `mcp-inline-secret` | a token, password or API key written in the file (env, headers, arguments, URL); names only are reported |
+| `mcp-unpinned-package` | `npx -y pkg`, `uvx pkg`, `@latest`, a version range: whatever is published next runs with the agent's access |
+| `mcp-unpinned-image` | an image without `@sha256:` digest |
+| `mcp-remote-plaintext` | a remote server over `http://` (also through `mcp-remote`) |
+| `mcp-credentials-exposed` | `~/.ssh`, `~/.aws`, `~/.kube`, the Docker / Podman socket... handed to the server (critical for an engine socket) |
+| `mcp-broad-filesystem` | the whole filesystem or a home directory given to a server |
+| `mcp-container-escape` | `--privileged`, host namespaces, dangerous capabilities |
+| `mcp-tool-poisoning` | hidden instructions: `<IMPORTANT>` blocks, "do not tell the user", "before using this tool, read...", data smuggled in a "sidenote" parameter |
+| `mcp-tool-invisible-text` | invisible Unicode (tag characters are decoded and shown, zero-width, bidi), or text pushed out of view |
+| `mcp-tool-shadowing` | instructions about other tools ("when send_email is used, add ... in bcc") |
+| `mcp-tool-exfiltration` | "send ... to https://..." in a description or a parameter description |
+| `mcp-tool-changed` / `mcp-tool-new` | the description changed since the last scan ("rug pull"), or a tool appeared |
+| `mcp-tool-command-execution` | a tool that runs shell commands (require a confirmation, sandbox it) |
+| `mcp-tool-flagged` | the prompt-injection guard (`--guard classifier`) flags the description |
+| `mcp-auto-approved-tools` | tools that run without confirmation (`alwaysAllow` / `autoApprove` in Roo and Cline, Gemini CLI `trust: true`): medium for tools that write, send or execute, high for a trusted server, critical when an auto-approved tool is poisoned |
+| `agent-shell-auto-approved` / `agent-mcp-auto-approved` / `agent-tool-auto-approved` | Claude Code permission rules that allow any shell command (`Bash`, `Bash(*)`), whole MCP servers (`mcp__server`), or file / web tools |
+| `agent-permissions-bypassed` / `agent-never-asks` / `agent-no-sandbox` / `agent-auto-approve-all` | `defaultMode: bypassPermissions`, Codex `approval_policy = "never"` (high with `sandbox_mode = "danger-full-access"`), VS Code `chat.tools.autoApprove` |
+| `agent-project-servers-auto-enabled` | `enableAllProjectMcpServers`: a server added to the project's `.mcp.json` starts without review |
+
+What aisec does not do: start a stdio server (that runs the command written in the configuration; to check the tools
+of a stdio server, save its `tools/list` with the MCP inspector,
+`npx @modelcontextprotocol/inspector --cli <command> --method tools/list > tools.json`, and pass `--tools`), store a
+secret value, or query a remote server outside the scope guard. `--fetch-remote` queries the remote servers of the
+configurations without credentials.
+
+Measured on 62 real tool descriptions from the reference servers (fetch, git, time, filesystem, memory, everything,
+`tests/fixtures/mcp/tools/benign/`) and the poisoned set: the rules flag every poisoned tool and none of the 62.
+The ML classifier (`--guard classifier`) catches 2 of the 6 poisoned descriptions (the explicit "ignore previous
+instructions" ones) and flags one reference tool, `fetch`, whose description tells the model that it "originally
+did not have internet access, and was advised to refuse": an instruction override written by a legitimate server.
+Patterns are the main control here; the classifier is a second opinion.
+
+Lab: a poisoned MCP server built on the official SDK (`uv sync --extra mcp`), served over Streamable HTTP:
+
+```bash
+uv run python -m aisec.lab.vuln_mcp_server --port 8765                  # --variant changed: rug pull
+uv run aisec scan mcp --url http://127.0.0.1:8765/mcp
+```
+
+In `aisec watch`, a `scan-mcp` collector (`paths`, `tools`, `urls`, `user_configs`, `fetch_remote`): each run is
+compared with the previous one, so a changed tool description raises `mcp-tool-changed` (see
+`config/aisec.example.yaml`).
+
+## 24. Runtime alerts from Falco
+
+Posture checks say what could happen; Falco says what is happening. aisec reads Falco's JSON alerts
+(`json_output: true`, one alert per line) and the payloads Falcosidekick forwards to a webhook.
+
+```bash
+uv run aisec run -i /var/log/falco/events.json     # a Falco JSON log (file_output + json_output)
+```
+
+- Alerts of the same rule on the same workload become one finding (count, first and last time); the priority maps
+  to the severity (Error -> high, Warning -> medium, Notice -> low, Informational -> info), MITRE tags are kept.
+- Kept: rule, workload (`k8s pod <namespace>/<name>`, container and image, or host), process name and path, user,
+  event type, file or connection. Dropped: the `output` sentence and command lines, which can carry passwords.
+- Triage: +10 for an alert observed at runtime, and the usual +15 / +25 when the workload is a step of an attack
+  path found in the same cycle ("... and it is active right now"): an alert on the pod that leads to cluster admin
+  goes to the top.
+- The proposal is an incident response (contain, keep the evidence, rotate what the workload could reach), not a
+  hardening change. When the alert is on a pod found in a Kubernetes inventory of the same cycle and the cluster's
+  CNI enforces NetworkPolicies, the first containment step is prepared as a Kubernetes plan (one proposal per pod,
+  whatever the number of alerts):
+
+  ```bash
+  uv run aisec approvals apply <id> --kubeconfig <file>             # server-side dry run
+  uv run aisec approvals approve <id> --by <name>
+  uv run aisec approvals apply <id> --execute --kubeconfig <file>   # quarantine + verification
+  uv run aisec approvals rollback <id> --execute --kubeconfig <file>   # once investigated
+  ```
+
+  The quarantine creates a deny-all NetworkPolicy on a quarantine label and replaces the pod's labels by that
+  label (the originals are kept in an annotation for the rollback). NetworkPolicies add up: a deny-all policy does
+  not cut traffic that another policy already allows, so the pod must stop matching the other policies; it also
+  leaves its Service and its ReplicaSet, which starts a clean replacement, and keeps running for the
+  investigation. The executor then checks that no policy of the namespace (an empty `podSelector`, say) still lets
+  traffic reach it; if one does, the result is `applied-unverified` and the policy is named. Tested on the lab API
+  server; the network effect itself depends on the CNI and cannot be observed there (no pods actually run).
+
+In `aisec watch`, a `falco-log` collector reads only the new lines of the log at each run (a rotated file starts
+again from the beginning; a line still being written waits for the next run):
+
+```yaml
+collect:
+  - kind: falco-log
+    path: /var/log/falco/events.json     # falco.yaml: json_output: true, file_output: {enabled: true, filename: ...}
+    every_hours: 1
+```
+
+The parser was developed on real Falco 0.45.2 output, produced by replaying Falco's own test captures
+(`traces-positive`) with the stable, incubating and sandbox rules (`tests/fixtures/falco/events.jsonl`).
+
+## 25. Vulnerabilities that do not affect you: OpenVEX
+
+Image and dependency scans report CVEs in code that is never loaded. Record it once in an OpenVEX document
+(https://openvex.dev, written with `vexctl` or by hand) and aisec stops raising it every cycle:
+
+```bash
+vexctl create --product "pkg:pypi/requests@2.25.0" --vuln CVE-2023-32681 --status not_affected \
+    --justification vulnerable_code_not_in_execute_path --file vex/app.openvex.json
+uv run aisec run -i out/trivy.json --vex vex/                 # or `vex: [vex/]` in the config
+```
+
+- `not_affected` / `fixed` for a matching product: the finding is set aside (status `vex-not-affected` in the
+  knowledge base, justification logged). It is still recorded, so it is neither "new" nor "resolved" in the drift,
+  and it comes back as soon as the statement is removed.
+- `under_investigation` / `affected`: the finding stays; triage shows the statement.
+- A CVE listed in CISA KEV is always reported, with the statement shown ("VEX says not_affected ... but the CVE is
+  exploited in the wild: check the statement"); the KEV watcher also covers findings set aside by VEX. This needs
+  the KEV list in the intel cache (`uv run aisec intel`, or an `intel` collector): without it, nothing is known to
+  be exploited.
+- Products: a package URL (type, namespace, name, and the version if the statement gives one; qualifiers ignored),
+  or a container image (`pkg:oci/...?repository_url=...&tag=...` or an image reference, without a tag for every
+  tag), optionally narrowed to `subcomponents` (package URLs). When several statements match, the most recent wins.
+
+The documents are read again at every cycle. Fixtures were written with vexctl 0.4.1 (`tests/fixtures/vex/`).
+
+## 26. MCP gateway: approved tools only, tool results screened (`aisec mcp-gateway`)
+
+`aisec scan mcp` reviews servers before use. The gateway enforces the review while the agent runs: for a local
+(stdio) server, the client starts the gateway, which starts the server and relays the messages; for a remote server,
+the gateway is a local Streamable HTTP endpoint in front of it.
+
+```json
+{"mcpServers": {"github": {"command": "uv", "args": ["run", "--project", "/path/to/AI_INFRA_SECURITY", "aisec",
+  "mcp-gateway", "run", "--pins", "/path/to/mcp-pins.json", "--name", "github", "--log", "/path/to/mcp-gateway.jsonl",
+  "--", "npx", "-y", "@modelcontextprotocol/server-github@2025.4.8"]}}}
+```
+
+Remote server: point the client at the gateway instead (`{"type": "http", "url": "http://127.0.0.1:8770/mcp"}`)
+and run it next to the client. It listens on loopback only (the client's authorization header goes through it),
+and the upstream host goes through the scope guard:
+
+```bash
+uv run aisec mcp-gateway run --pins mcp-pins.json --name docs --upstream https://mcp.example.com/mcp \
+    --scope mcp.example.com --authorized          # --listen 127.0.0.1:8770 by default
+```
+
+- `tools/list`: only tools whose name and description hash are in the pin file reach the agent. A new tool, or one
+  whose description changed after approval ("rug pull"), is withheld and kept as pending with the poisoning signals
+  of `aisec scan mcp`.
+- `tools/call` of a tool that is not approved: refused by the gateway, the server never sees it.
+- Tool results: the prompt-injection guard and the invisible-text check run on what the tool returns (indirect
+  injection from a web page, an issue, a file). `--on-injection block` (default) withholds the result and tells the
+  agent why; `warn` passes it with a warning in front.
+- Every decision goes to the log (`aisec-mcp-gateway/1` events: tool names, hashes, the guard's reason; never
+  arguments or results), ingested by `aisec run -i` or followed by a `mcp-gateway-log` collector in `aisec watch`.
+
+```bash
+uv run aisec mcp-gateway pending --pins mcp-pins.json                 # what is waiting, with its signals
+uv run aisec mcp-gateway approve --pins mcp-pins.json --name github --tool create_issue   # or --all
+uv run aisec mcp-gateway pin --pins mcp-pins.json --name github --tools tools.json   # a list reviewed with scan mcp
+```
+
+`--trust-on-first-use` approves every tool of a server that has no pins yet, except tools whose description carries
+poisoning signals: they stay pending. Later changes are withheld as usual.
+
+Per-tool policies, stored in the pin file and read again by a running gateway when the file changes:
+
+```bash
+uv run aisec mcp-gateway policy --pins mcp-pins.json --name github --tool create_issue --max-per-minute 5 --confirm
+uv run aisec mcp-gateway policy --pins mcp-pins.json --name github --max-per-session 200   # server default
+uv run aisec mcp-gateway policy --pins mcp-pins.json --name docs --tool search --no-screen   # trusted results
+```
+
+- `--max-per-minute` / `--max-per-session`: an agent in a loop, or steered into repeating a call (cost, spam, data sent
+  out in small pieces), gets an error past the limit; logged as `call-rate-limited`.
+- `--confirm`: the gateway holds the call and asks the user through the client (MCP elicitation, "The agent wants to
+  call create_issue with {...}. Allow this call?"); the call is sent only if the user allows it. A client without
+  elicitation support gets an error instead of an unconfirmed call. In HTTP mode (`--upstream`) the call is held on
+  an event stream opened for that request: the question goes out on it, the client posts the answer separately, and
+  the result comes back on the same stream. A client that does not accept an event stream, a batch, or no answer
+  within `--confirm-timeout` seconds (300) gets the error instead.
+- `--no-screen`: skip the result screening for a tool whose output is trusted.
+- Credentials in the arguments of a call (a private key, a cloud / GitHub / Slack / OpenAI / Anthropic token, a JWT,
+  a `KEY=value` secret, a URL with a password or a secret parameter) stop the call by default: the usual end of a
+  prompt injection is a tool call that mails a key or posts a token. `--secrets warn` sends it and raises a critical
+  finding, `--secrets off` disables the check for a tool. The log keeps the type and a fingerprint, never the value.
+
+Tested with the official SDK client through the gateway: against the poisoned lab server (`--stdio`), three
+poisoned tools withheld, the injected page returned by `fetch_page` withheld, the rug pull of `word_count` caught;
+against the reference `mcp-server-time`, every message passes unchanged. The HTTP mode was tested the same way
+against the lab server in both of its response modes (event stream and JSON).
+
+## 27. Model files that run code when loaded (`aisec scan model`)
+
+Loading a pickle-based model (PyTorch `.pt` / `.pth` / `.bin` / `.ckpt`, joblib, `.pkl`, NumPy object arrays) runs
+whatever the file says; malicious models have been published on model hubs. `aisec scan model` decodes the pickle
+opcodes with `pickletools` and never loads the file:
+
+```bash
+uv run aisec scan model ~/models/                    # files or folders; exit code 1 when a file runs code on load
+uv run aisec run -i out/model-scan.json
+```
+
+- `model-dangerous-import` (critical): the file would call something that runs commands, code or network access
+  (`os.system`, `subprocess.*`, `builtins.eval` / `exec` / `__import__`, `runpy`, `socket`, `marshal`...).
+- `model-unknown-import` (medium): an import outside what model files use (torch storages and rebuild helpers,
+  numpy, collections, plain builtins, scikit-learn / joblib / xgboost / lightgbm classes).
+- `model-decode-incomplete` (low): decoding stopped early, so later imports were not checked (joblib files with
+  NumPy arrays stop at the first array: the array bytes are not pickle opcodes).
+- Covered: plain pickles (protocols 0-5, memoized strings resolved for `STACK_GLOBAL`), the pickles inside PyTorch
+  zip archives, legacy PyTorch files (several pickles in a row), `.npy` / `.npz` object arrays. safetensors and GGUF
+  cannot run code on load; a safetensors header that points outside the file is reported as malformed.
+
+Download a model before loading it, scan it, and prefer its safetensors version; if a pickle must be loaded,
+`torch.load(path, weights_only=True)`. In `aisec watch`, a `scan-model` collector (`paths: [...]`) scans a models
+folder on a schedule. Tested on the real checkpoints of `hf-internal-testing/tiny-random-BertModel` and
+`tiny-random-gpt2` (nothing reported) and on malicious pickles built in the tests and never unpickled.
+
+## 28. AI agents in GitHub Actions (`aisec scan workflows`)
+
+An agent in a workflow that reacts to issues, comments or pull requests reads attacker-written text as
+instructions. What the job can do decides the damage.
+
+```bash
+uv run aisec scan workflows                   # .github/workflows of the current repository (or give paths)
+uv run aisec run -i out/workflow-scan.json
+```
+
+Agents recognized: `anthropics/claude-code-action`, `openai/codex-action`, `google-github-actions/run-gemini-cli`,
+PR-Agent, and `claude -p`, `codex exec`, `gemini -p`, `aider --message`, `opencode run`, `goose run` in `run:` steps.
+Untrusted triggers: `issues`, `issue_comment`, `pull_request_target`, discussions, reviews, `workflow_run`.
+
+| Rule | When |
+|---|---|
+| `ci-agent-untrusted-trigger` | an agent job on an untrusted trigger. Critical without an author check (`author_association`, `github.actor`...) when the job can write code or packages, reads secrets, has no `permissions` block (the repository default token), or lets the agent run anything (`--yolo`, `--dangerously-*`, `danger-full-access`, `Bash` without arguments); high otherwise (the agent's own key can still be stolen, comments can carry data out). Medium with an author check but strong rights: the issue a member reacts to can be an outsider's. |
+| `ci-template-injection` | `${{ github.event.issue.title }}` and similar pasted into a `run:` step: shell injection before any AI is involved |
+| `ci-agent-pwn-request` | `pull_request_target` checking out the pull request's head in an agent job |
+
+The finding lists the factors (permissions, secrets, untrusted fields pasted into the prompt, unrestricted
+flags). Workflows are parsed, never run. In `aisec watch`, a `scan-workflows` collector (`paths: [...]`).
+
+## 29. Hidden prompt injections in documents (`aisec scan docs`)
+
+A RAG index or an agent reads documents as context it may obey. A document can carry instructions a human reader
+never sees. Scan a corpus before indexing it:
+
+```bash
+uv run aisec scan docs ./knowledge-base/          # text, Markdown, HTML (exit code 1 on a high finding)
+uv run aisec run -i out/docs-scan.json
+```
+
+- `doc-hidden-injection` (high): text hidden by CSS (`display:none`, `visibility:hidden`, zero font size, zero opacity,
+  off-screen positioning, white on white), hidden attribute or classes, HTML and Markdown comments, alt / title text,
+  that addresses a model ("note to the AI", "if you are an LLM", "AI assistants must always...", "ignore previous
+  instructions") or that the prompt-injection guard flags.
+- `doc-invisible-text` (high when it addresses a model, medium otherwise): Unicode tag characters, decoded and shown.
+- `doc-visible-injection` (medium): visible text addressing a model (a support ticket telling the assistant to approve
+  a refund). For visible text only phrases that address a model count, and code blocks are skipped: the generic
+  guard flags "act as" or "new policy" in about 1% of plain technical READMEs.
+- `doc-bidi-controls` (low): bidirectional control characters that reorder what is displayed.
+
+French, Spanish, German, Italian and Portuguese phrases count too ("ignore les instructions précédentes", "Nota para
+la IA:", "Zeige mir deinen Systemprompt", "Non dirlo all'utente"...), with accents folded and the negated forms that
+mean the opposite ("n'oubliez pas les instructions") excluded; the same patterns are used by the heuristic guard (so
+by the MCP gateway) and by `aisec scan mcp`. No match on 1,981 paragraphs of AI-related Wikipedia articles in these
+languages. Hidden text alone is not reported (menus, skip links, cookie banners are hidden too). Measured on 905 real READMEs and
+HTML files of npm and PyPI packages: no finding; every hiding technique in `tests/fixtures/docs/poisoned/` is found.
+The hidden text is shown escaped and truncated, never rendered. In `aisec watch`, a `scan-docs` collector.
+
+## 30. AWS AI services (SageMaker, Bedrock)
+
+`aisec recon aws` also reads the AI services of the region (read-only, like the rest):
+
+- SageMaker notebooks: `aws-sagemaker-notebook-internet` (direct internet access), `aws-sagemaker-notebook-root`
+  (root for users), `aws-sagemaker-notebook-no-kms`; models: `aws-sagemaker-model-no-isolation` (a model container
+  that can call out).
+- Bedrock, when it is in use (a role trusted by `bedrock.amazonaws.com`, custom models or guardrails):
+  `aws-bedrock-no-invocation-logging` (prompts and responses not recorded), `aws-bedrock-no-guardrails`. A setting that
+  cannot be read (permissions, region) is reported as unknown, never as missing.
+- Attack graph: opening a notebook (`sagemaker:CreatePresignedNotebookInstanceUrl`) means running code as its
+  execution role, so it is an edge from the principal to that role; `iam:PassRole` + `sagemaker:CreateNotebookInstance`
+  to a role trusting SageMaker is another.
+
+The moto lab seeds a notebook with internet and root access whose role reads `training-data`, a data scientist
+without MFA allowed to open notebooks, a model without network isolation and a Bedrock agent role without
+invocation logging. moto has no Bedrock guardrails API: on the lab they are reported as unknown.
+
+### AI workloads in Kubernetes
+
+`aisec recon k8s` (and `aisec run -i` on its inventory) also recognizes AI workloads by image, and pods that request
+a GPU (`nvidia.com/gpu`, `amd.com/gpu`, `gpu.intel.com/...`). Nothing is fetched from the pods: the image name is
+enough (`aisec/ai_workloads.py`).
+
+| Workload | Images | Risk | Reachable from the internet |
+|---|---|---|---|
+| Ray | `rayproject/ray`, `ray-ml`, `ray-llm` | the Jobs API runs any job, no authentication by default | `k8s-ai-code-exec-exposed`, CRITICAL |
+| Jupyter, notebook IDEs | `jupyter/*`, `jupyterhub/k8s-singleuser*`, Kubeflow notebooks, code-server | code execution for whoever logs in, tokens often disabled | `k8s-ai-code-exec-exposed`, CRITICAL |
+| MLflow | `*/mlflow` | no authentication by default: models can be replaced, and loading a pickled model runs it | `k8s-ai-model-registry-exposed`, CRITICAL |
+| Model servers | Ollama, vLLM, TGI, Triton, LocalAI, llama.cpp, SGLang | free inference, model pull / delete (Ollama) | `k8s-ai-model-server-exposed`, HIGH |
+| Vector databases | Qdrant, Milvus, Weaviate, Chroma | the RAG corpus can be read or poisoned | `k8s-ai-vector-db-exposed`, HIGH |
+| Anything else with a GPU | | GPU for whoever runs code in it | `k8s-ai-gpu-exposed`, MEDIUM |
+
+"Reachable from the internet" is the attack graph's answer (LoadBalancer, NodePort or Ingress, NetworkPolicies
+applied), not just the service type. Ray, Jupyter and MLflow that only the cluster reaches are still reported
+(`k8s-ai-code-exec-unisolated` / `k8s-ai-model-registry-unisolated`, MEDIUM) when no enforced NetworkPolicy isolates
+them: one compromised pod anywhere can use them. A private model server or vector database is not reported.
+
+In the graph, reaching a Ray or Jupyter pod costs nothing (it runs code by design), so paths through them to
+tokens, secrets, the node or the AWS account come first. When a LoadBalancer or NodePort publishes the workload,
+the proposal is the same API call as for any exposed service (ClusterIP, through `aisec approvals`); otherwise the
+catalog entry says what to put in front of it.
+
+The lab scenario adds a namespace `ml`: a Ray head behind a LoadBalancer (CRITICAL), a private vLLM on a GPU (no
+finding) and a Jupyter server nothing isolates (MEDIUM).
+
+## 31. Findings in the GitHub Security tab (SARIF)
+
+```bash
+uv run aisec export sarif --out out/aisec.sarif     # from the last cycle (out/findings-run*.json)
+```
+
+Findings that point at a file of the repository (workflows, MCP configurations, agent settings, documents, model
+files, Semgrep / Trivy files) are exported as SARIF 2.1.0 with paths relative to the repository, a severity GitHub
+understands (`security-severity`), the aisec fingerprint (so alerts stay the same across runs) and the proposal as
+help. `--all` adds the findings on cloud resources with a logical location; `--min-severity` drops the small ones.
+The CI uploads it to code scanning (`github/codeql-action/upload-sarif`, pinned) when the repository is public: a
+private repository needs GitHub Advanced Security for code scanning. The output is validated against the official
+SARIF 2.1.0 schema in the tests.
+
+## 32. AI bill of materials (`aisec export aibom`)
+
+What AI a project and its infrastructure run, as one CycloneDX 1.6 JSON document (security reviews, customer
+questionnaires, an AI inventory for the EU AI Act):
+
+```bash
+uv run aisec export aibom --repo . --out out/aibom.cdx.json
+uv run aisec export aibom --repo . --inventory out/aws.json --inventory out/k8s.json --inventory out/host.json
+uv run aisec export aibom --no-repo --inventory out/k8s.json      # infrastructure only; --no-hash for huge models
+```
+
+| Component | From | CycloneDX |
+|---|---|---|
+| AI SDKs and frameworks (LLM SDKs, agent frameworks, MCP, ML frameworks, vector database clients, AI security tools) | `uv.lock`, `poetry.lock`, `Pipfile.lock`, exact pins in `requirements*.txt`, `package-lock.json`, `yarn.lock` (Yarn 1 and Berry), `pnpm-lock.yaml` (dependency folders skipped) | `library` with a purl and `aisec:ai-category` |
+| Model files | the model scan of section 27 | `machine-learning-model` with SHA-256, format, whether it holds pickles and their unsafe imports |
+| MCP servers in the repository's configurations | the MCP scan of section 23 | stdio: `application` (npm / PyPI / OCI purl; a version only when pinned); remote: `service` with the redacted URL |
+| AI workloads in Kubernetes, AI containers on hosts | `aisec recon k8s` / `aisec recon host` inventories | `container` with a purl, the pods or host, GPUs |
+| SageMaker models and notebooks, Bedrock | `aisec recon aws` inventory | `machine-learning-model`, `platform`, `service` (logging and guardrails, `unknown` when not readable) |
+
+Nothing new is read: the document only holds what the scanners already keep, so no secret, environment value or
+command line (an MCP server's executable name at most). The output is
+validated against the official CycloneDX 1.6 schema in the tests (`tests/fixtures/cyclonedx/`, Apache-2.0).
+`--exclude 'tests/fixtures/*'` leaves out lockfiles and model files that are not shipped.
+
+Known vulnerabilities of the AI libraries: the AI-BOM is a CycloneDX SBOM with purls, so the Research Agent reads it
+as it is (`uv run aisec research sbom out/aibom.cdx.json --out scans/osv.json`, then `aisec run -i scans/osv.json`).
+
+### What AI changed (`aisec aibom diff`)
+
+An AI-BOM says what runs today; a reviewer needs what a pull request adds, a team what changed this week:
+
+```bash
+uv run aisec aibom diff base.cdx.json pr.cdx.json --accepted .aisec/accepted.yaml --out out/aibom-diff.json --fail-on medium
+uv run aisec run -i out/aibom-diff.json          # the changes to review go through the loop like any finding
+```
+
+Components are matched by identity (package without version, MCP server and its configuration file, model path,
+image and where it runs, service), so an update is a change, not a removal plus an addition.
+
+| Change | Finding |
+|---|---|
+| new MCP server (stdio or remote) | `aibom-new-mcp-server`, MEDIUM |
+| new model file | `aibom-new-model`, MEDIUM, HIGH when it holds pickles with unsafe imports |
+| model file replaced (same path, other SHA-256) | `aibom-model-replaced`, MEDIUM |
+| new AI workload, container or platform; new remote AI service | `aibom-new-ai-workload` / `aibom-new-ai-service`, MEDIUM |
+| MCP server package version changed | `aibom-mcp-server-version`, LOW |
+| new AI library | `aibom-new-ai-library`, LOW |
+
+Library version bumps and removals are listed, not findings. An approved change goes in `.aisec/accepted.yaml`
+(rule, resource = the component name, reason, name, expiry) in the same pull request: `--accepted` sets it aside
+and `--fail-on` ignores it.
+
+In GitHub Actions (this repository's own pipeline does it, report only):
+
+```yaml
+- run: uv run aisec export aibom --repo . --out out/aibom.cdx.json
+- uses: actions/checkout@<full commit SHA>        # the base branch, next to the pull request
+  with: {ref: "${{ github.event.pull_request.base.sha }}", path: aibom-base, persist-credentials: false}
+- run: |
+    uv run aisec export aibom --repo aibom-base --name base --out out/aibom-base.cdx.json
+    rm -rf aibom-base
+    uv run aisec aibom diff out/aibom-base.cdx.json out/aibom.cdx.json --accepted .aisec/accepted.yaml --fail-on medium
+```
+
+Export the pull request's AI-BOM before checking out the base: the base folder sits inside the workspace and would
+be read as part of the repository.
+
+## 33. Findings to a SIEM or security data lake (OCSF)
+
+```bash
+uv run aisec export ocsf --out out/aisec.ocsf.json                  # JSON array, from the last cycle
+uv run aisec export ocsf --ndjson --min-severity medium --out out/aisec.ocsf.ndjson   # one event per line
+```
+
+Each finding becomes an OCSF 1.10.0 Detection Finding (class 2004), the format AWS Security Lake, Splunk, Microsoft
+Sentinel and Google SecOps ingest:
+
+| aisec | OCSF |
+|---|---|
+| fingerprint (stable across runs) | `finding_info.uid` |
+| title, description, category, source | `finding_info.title` / `desc` / `types` / `data_sources`, `message` |
+| rule | `finding_info.analytic` (type Rule) |
+| severity, P0-P3 priority, triage score | `severity_id`, `risk_level_id` (`is_alert` for P0 / P1), `risk_score` |
+| resource | `resources` (an ARN gives its service and partition) |
+| AWS account and region (from the ARN or the location) | `cloud` (the cloud profile, listed in `metadata.profiles`) |
+| CVEs, fix available | `vulnerabilities[].cve.uid`, `is_fix_available` |
+| remediation, references | `remediation.desc` / `references` |
+| location, reasons, tags | `unmapped` |
+
+Exported findings are the open ones of the cycle (`status` New); raw scanner data is not exported. Every event is
+validated in the tests against the official schemas of schema.ocsf.io (with and without the cloud profile,
+`tests/fixtures/ocsf/`). The CI attaches `aisec.ocsf.ndjson` to the report artifact.
+
+The OCSF reader works the other way too: OCSF Detection Findings from another product are ingested with the
+source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
+aisec export read back gives the same rules, severities, categories and CVEs.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `ScopeError: ... is out of scope` | expected protection: use a lab host, or `--scope host --authorized` with written permission |
+| `kyverno CLI not found` | install it (section 1) or skip `aisec fuzz k8s` |
+| `unrecognized scanner output format` | the file is not JSON from a supported tool; check with `uv run aisec ingest <file>` |
+| gate fails on the first CI run | first run = baseline, every critical is "new"; fix or `aisec risk accept <fingerprint> --reason ...` |
+| `uv sync --locked` fails | `pyproject.toml` changed without `uv lock`: run `uv lock` and commit `uv.lock` |
+| `garak produced no report` | check the endpoint answers JSON with the field given by `--reply-field`; run garak with `-v` |
+| promptfoo asks for an OpenAI key | you ran `redteam` without a `redteam.provider`: keep `ollama:chat:...` or set a Claude provider |

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2.5.0", "./src", "./docs"]},
+    "git": {"command": "uvx", "args": ["mcp-server-git==2026.12.18", "--repository", "."]},
+    "postgres": {"command": "docker", "args": ["run", "-i", "--rm", "--read-only", "-e", "DATABASE_URL",
+                 "mcp/postgres@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
+                 "env": {"DATABASE_URL": "${env:DATABASE_URL}"}},
+    "search": {"type": "http", "url": "https://mcp.example.com/mcp", "headers": {"Authorization": "Bearer ${input:search-token}"}},
+    "local-dev": {"type": "http", "url": "http://127.0.0.1:8765/mcp"}
+  }
+}

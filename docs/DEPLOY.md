@@ -1,0 +1,80 @@
+# Running aisec on a server
+
+aisec can watch your servers and sites from a small rootless container on one of them (or on any machine that
+reaches them): collectors on a schedule, triage, reports, notifications, fixes waiting for your approval.
+
+## 1. Build the image
+
+```bash
+git clone https://github.com/MrWENS69/AI_INFRA_SECURITY.git && cd AI_INFRA_SECURITY
+podman build -f deploy/Containerfile -t localhost/aisec:latest .
+podman run --rm localhost/aisec:latest doctor          # what is available inside the image
+```
+
+The image: pinned base images (digests), uv and the locked dependencies (`--extra aws --extra anthropic`), Trivy
+pinned and checked against its SHA-256 for amd64 and arm64 (`--build-arg WITH_TRIVY=0` to leave it out), nuclei
+pinned the same way (`WITH_NUCLEI=0`; its templates live in the data volume, `/data/nuclei-templates`), an SSH
+client and OpenSSL for `recon-host` / `recon-web`, a non-root user (uid 10001). Semgrep runs through `uvx` when
+`aisec sast` needs it.
+
+## 2. Configure
+
+```bash
+mkdir -p ~/.config/aisec/ssh && chmod 700 ~/.config/aisec
+cp deploy/aisec.yaml.example ~/.config/aisec/aisec.yaml      # collectors: recon-host, recon-web, sbom, intel
+cp deploy/aisec.env.example ~/.config/aisec/aisec.env && chmod 600 ~/.config/aisec/aisec.env
+ssh-keygen -t ed25519 -N "" -f ~/.config/aisec/ssh/id_ed25519   # a key for a dedicated, unprivileged user
+ssh-keyscan -H <host> > ~/.config/aisec/ssh/known_hosts         # check the fingerprint out of band
+```
+
+Fill `aisec.yaml` (`<...>` placeholders) and the variables you use in `aisec.env` (notifications, LLM). On the
+inspected hosts, create an unprivileged user with the public key; for its containers to be visible, it must be the
+user that runs them (rootless Podman), or a member of the group that reaches the Docker daemon.
+
+## 3. Run it
+
+Either continuously (Podman quadlet, `aisec watch`):
+
+```bash
+mkdir -p ~/.config/containers/systemd && cp deploy/aisec.container ~/.config/containers/systemd/
+systemctl --user daemon-reload && systemctl --user start aisec
+loginctl enable-linger "$USER"                                  # keeps user services running after logout
+journalctl --user -u aisec -f
+```
+
+or once a day (systemd timer, one cycle per run):
+
+```bash
+cp deploy/aisec-cycle.service deploy/aisec-cycle.timer ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now aisec-cycle.timer
+systemctl --user list-timers aisec-cycle.timer
+```
+
+Both run the container read-only, with every capability dropped, `no-new-privileges`, and the config and SSH
+material mounted read-only. Secrets stay in `aisec.env` on the server (or Podman secrets: see the commented
+`Secret=` line in the quadlet), never in the repository.
+
+## 4. Read the results
+
+The named volume `aisec-data` holds the knowledge base and the reports:
+
+Each run writes `latest-report.md` and a self-contained `latest-report.html` (no external resource, opens offline;
+`AISEC_EMAIL_ATTACH_REPORT=1` sends it with the daily `reports` mail):
+
+```bash
+podman run --rm -v aisec-data:/data --entrypoint cat localhost/aisec:latest /data/out/latest-report.html > report.html
+podman run --rm -v aisec-data:/data --entrypoint cat localhost/aisec:latest /data/out/latest-report.md
+podman run --rm -v aisec-data:/data localhost/aisec:latest approvals list --kb /data/aisec.db
+podman run --rm -v aisec-data:/data localhost/aisec:latest approvals approve <id> --by wens --kb /data/aisec.db
+```
+
+Fixes for hosts and sites are proposals with verification steps: aisec never changes the inspected servers.
+
+## 5. Update
+
+```bash
+git pull && podman build -f deploy/Containerfile -t localhost/aisec:latest .
+systemctl --user restart aisec        # or wait for the next timer run
+```
+
+The CI builds this image and runs `aisec doctor` and a cycle on a sample report in it on every PR.

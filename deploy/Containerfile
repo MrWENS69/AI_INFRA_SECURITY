@@ -1,0 +1,56 @@
+# aisec on a server: rootless, non-root user, pinned base images and tools (digests / SHA-256 below).
+#   podman build -f deploy/Containerfile -t localhost/aisec:latest .
+# Then run it with the quadlet (deploy/aisec.container) or the timer (deploy/aisec-cycle.*). Docs: docs/DEPLOY.md
+FROM ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c AS uv
+
+FROM docker.io/library/python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
+ARG WITH_TRIVY=1
+ARG TRIVY_VERSION=0.77.0
+ARG TRIVY_SHA256_AMD64=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+ARG TRIVY_SHA256_ARM64=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+ARG WITH_NUCLEI=1
+ARG NUCLEI_VERSION=3.11.1
+ARG NUCLEI_SHA256_AMD64=ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6
+ARG NUCLEI_SHA256_ARM64=8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07
+# ssh: recon-host; openssl: certificate dates (recon-host, recon-web); curl: the Trivy download below
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client openssl ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN if [ "$WITH_TRIVY" = "1" ]; then \
+      case "$(dpkg --print-architecture)" in \
+        amd64) f=Linux-64bit; sum="$TRIVY_SHA256_AMD64" ;; \
+        arm64) f=Linux-ARM64; sum="$TRIVY_SHA256_ARM64" ;; \
+        *) echo "no pinned Trivy for this architecture" >&2; exit 1 ;; \
+      esac; \
+      curl -sSfLo /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${f}.tar.gz" \
+      && echo "${sum}  /tmp/trivy.tgz" | sha256sum -c - \
+      && tar -xzf /tmp/trivy.tgz -C /usr/local/bin trivy && rm /tmp/trivy.tgz; \
+    fi
+# nuclei (aisec scan nuclei / scan-nuclei collector); its templates live in the data volume, not in the image
+RUN if [ "$WITH_NUCLEI" = "1" ]; then \
+      case "$(dpkg --print-architecture)" in \
+        amd64) f=linux_amd64; sum="$NUCLEI_SHA256_AMD64" ;; \
+        arm64) f=linux_arm64; sum="$NUCLEI_SHA256_ARM64" ;; \
+        *) echo "no pinned nuclei for this architecture" >&2; exit 1 ;; \
+      esac; \
+      curl -sSfLo /tmp/nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_${f}.zip" \
+      && echo "${sum}  /tmp/nuclei.zip" | sha256sum -c - \
+      && python3 -c "import zipfile; zipfile.ZipFile('/tmp/nuclei.zip').extract('nuclei', '/usr/local/bin')" \
+      && chmod 755 /usr/local/bin/nuclei && rm /tmp/nuclei.zip; \
+    fi
+COPY --from=uv /uv /uvx /usr/local/bin/
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON_DOWNLOADS=never \
+    PATH=/app/.venv/bin:$PATH
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-install-project --no-dev --extra aws --extra anthropic
+COPY aisec ./aisec
+COPY .semgrep ./.semgrep
+COPY policies ./policies
+COPY config ./config
+RUN uv sync --locked --no-dev --extra aws --extra anthropic \
+ && useradd --uid 10001 --create-home --shell /usr/sbin/nologin aisec \
+ && mkdir -p /data /config /ssh && chown aisec:aisec /data
+USER 10001
+WORKDIR /data
+ENTRYPOINT ["aisec"]
+CMD ["watch", "-c", "/config/aisec.yaml"]

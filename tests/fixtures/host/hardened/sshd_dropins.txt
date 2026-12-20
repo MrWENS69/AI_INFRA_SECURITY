@@ -1,0 +1,4 @@
+# FILE /etc/ssh/sshd_config.d/50-cloud-init.conf
+PasswordAuthentication no
+# FILE /etc/ssh/sshd_config.d/60-hardening.conf
+PermitRootLogin no

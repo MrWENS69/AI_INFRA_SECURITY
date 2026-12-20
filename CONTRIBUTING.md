@@ -1,0 +1,41 @@
+# Contributing
+
+Contributions are welcome, from people and from AI coding assistants. AI coding agents: read `AGENTS.md` first.
+
+## Setup
+
+```bash
+uv sync --extra aws --extra mcp --extra guard   # uv only: never pip or a manual venv
+uv run pytest -q                                # must stay green; labs and optional tools are skipped when absent
+uvx ruff@0.8.4 check aisec tests --select E,F,W --ignore E501,E741
+```
+
+Add a dependency with `uv add <pkg>` (`--dev`, `--optional <extra>`) and commit `uv.lock` with `pyproject.toml`.
+The labs that the tests use when they are running (mock AWS, a Kubernetes API server, a weak Linux host, local
+models) are described in `docs/GETTING-STARTED.md` with the environment variables that enable their tests.
+
+## How to contribute
+
+1. **Scanner parsers** (`aisec/ingest/`): every output becomes an `aisec.models.Finding`; add a real output sample
+   in `tests/fixtures/` (anonymized) and a test. Never keep secret values, command lines or tool results.
+2. **Detections** (scanners, Semgrep rules, guard patterns): give positive and negative cases, and measure the noise
+   on a real corpus before proposing; say how in the pull request.
+3. **Remediations** (`aisec/data/remediations.yaml`): one entry per kind of finding, with verification steps; place
+   specific entries before the generic ones (the first match wins). Custodian policies must pass
+   `custodian validate`.
+4. **Kyverno** (`policies/kubernetes/`): run `uv run aisec fuzz k8s` (0 gaps) and regenerate the test suite with
+   `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`.
+5. **Fuzzers** (`aisec/fuzz/`): new attack cases need a harmless, measurable goal (marker, canary, tool call) and a
+   lab target behaviour that proves the oracle works. Fuzzers only target lab hosts unless written authorization
+   exists (`aisec/scope.py`); do not weaken this.
+6. **Documentation** (`docs/`): update it with the capability, in English.
+
+## Rules
+
+- Never commit secrets; webhooks and API keys come from environment variables or CI secrets.
+- Nothing about a person or an environment in the repository: use placeholders (`wens`, `example.com`,
+  `123456789012`, RFC 5737 addresses). `tests/test_public_hygiene.py` checks the generic part.
+- Destructive remediations are never auto-applied: they go through `aisec approvals`.
+- Pin GitHub Actions to commit SHAs and verify downloaded binaries with SHA-256.
+- One change per pull request, linked to its issue; the CI (tests, Semgrep, zizmor, Trivy, aisec's own triage) must
+  pass.

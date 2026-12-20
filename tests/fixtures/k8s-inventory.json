@@ -1,0 +1,829 @@
+{
+ "format": "aisec-inventory",
+ "cloud": "kubernetes",
+ "cluster": "lab-apiserver:16443",
+ "namespaces": [
+  {
+   "name": "ci",
+   "labels": {
+    "kubernetes.io/metadata.name": "ci"
+   }
+  },
+  {
+   "name": "jobs",
+   "labels": {
+    "kubernetes.io/metadata.name": "jobs",
+    "pod-security.kubernetes.io/enforce": "baseline"
+   }
+  },
+  {
+   "name": "shop",
+   "labels": {
+    "kubernetes.io/metadata.name": "shop"
+   }
+  }
+ ],
+ "network_policies": [
+  {
+   "namespace": "shop",
+   "name": "admin-same-namespace-only",
+   "pod_selector": {
+    "matchLabels": {
+     "app": "admin"
+    }
+   },
+   "policy_types": [
+    "Ingress"
+   ],
+   "ingress": [
+    {
+     "from": [
+      {
+       "podSelector": {}
+      }
+     ]
+    }
+   ],
+   "egress": []
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront-no-metadata",
+   "pod_selector": {
+    "matchLabels": {
+     "app": "storefront"
+    }
+   },
+   "policy_types": [
+    "Egress"
+   ],
+   "ingress": [],
+   "egress": [
+    {
+     "to": [
+      {
+       "ipBlock": {
+        "cidr": "0.0.0.0/0",
+        "except": [
+         "169.254.169.254/32"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "network_policy_enforcer": "Calico",
+ "kyverno_policies": [],
+ "kyverno_webhook": false,
+ "pods": [
+  {
+   "namespace": "ci",
+   "name": "builder",
+   "labels": {
+    "app": "builder"
+   },
+   "service_account": "ci-bot",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "images": [
+    "jenkins/jenkins:2.479"
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "admin",
+   "labels": {
+    "app": "admin"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "images": [
+    "nginx:1.27"
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "debug",
+   "labels": {
+    "app": "debug"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": true,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "images": [
+    "busybox:1.36"
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "reports",
+   "labels": {
+    "app": "reports"
+   },
+   "service_account": "reports",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": false,
+   "images": [
+    "python:3.13-slim"
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "labels": {
+    "app": "storefront"
+   },
+   "service_account": "storefront",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "images": [
+    "nginx:1.27"
+   ]
+  }
+ ],
+ "services": [
+  {
+   "namespace": "ci",
+   "name": "builder-ui",
+   "type": "NodePort",
+   "selector": {
+    "app": "builder"
+   },
+   "ingress": "",
+   "exposed": true
+  },
+  {
+   "namespace": "default",
+   "name": "kubernetes",
+   "type": "ClusterIP",
+   "selector": {},
+   "ingress": "",
+   "exposed": false
+  },
+  {
+   "namespace": "shop",
+   "name": "admin-ui",
+   "type": "LoadBalancer",
+   "selector": {
+    "app": "admin"
+   },
+   "ingress": "",
+   "exposed": true
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "type": "LoadBalancer",
+   "selector": {
+    "app": "storefront"
+   },
+   "ingress": "",
+   "exposed": true
+  }
+ ],
+ "service_accounts": [
+  {
+   "namespace": "ci",
+   "name": "ci-bot",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "ci",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "jobs",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "jobs",
+   "name": "runner",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "reports",
+   "automount": false,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "automount": null,
+   "role_arn": "arn:aws:iam::123456789012:role/storefront-irsa"
+  }
+ ],
+ "nodes": [
+  {
+   "name": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "provider_id": "",
+   "addresses": [
+    "172.31.0.10",
+    "ip-172-31-0-10.eu-west-1.compute.internal"
+   ]
+  }
+ ],
+ "oidc_issuer": "https://oidc.eks.eu-west-1.amazonaws.com/id/AISECLAB00000000000000000000000",
+ "roles": [
+  {
+   "namespace": "jobs",
+   "name": "pod-creator",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-public",
+   "name": "system:controller:bootstrap-signer",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "cluster-info"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "extension-apiserver-authentication-reader",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "extension-apiserver-authentication"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-controller-manager",
+   "rules": [
+    {
+     "verbs": [
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kube-controller-manager"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leasecandidates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-scheduler",
+   "rules": [
+    {
+     "verbs": [
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kube-scheduler"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leasecandidates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:bootstrap-signer",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:cloud-provider",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:token-cleaner",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "secret-reader",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/exec"
+     ]
+    }
+   ]
+  }
+ ],
+ "cluster_roles": [
+  {
+   "namespace": "",
+   "name": "cluster-admin",
+   "rules": [
+    {
+     "verbs": [
+      "*"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "*"
+     ],
+     "nonResourceURLs": [
+      "*"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:basic-user",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "selfsubjectaccessreviews",
+      "selfsubjectrulesreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "selfsubjectreviews"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:discovery",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/api",
+      "/api/*",
+      "/apis",
+      "/apis/*",
+      "/healthz",
+      "/livez",
+      "/openapi",
+      "/openapi/*",
+      "/readyz",
+      "/version",
+      "/version/"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:public-info-viewer",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/healthz",
+      "/livez",
+      "/readyz",
+      "/version",
+      "/version/"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:service-account-issuer-discovery",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/.well-known/openid-configuration",
+      "/.well-known/openid-configuration/",
+      "/openid/v1/jwks",
+      "/openid/v1/jwks/"
+     ]
+    }
+   ]
+  }
+ ],
+ "role_bindings": [
+  {
+   "namespace": "jobs",
+   "name": "runner-pod-creator",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "pod-creator"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "runner",
+     "namespace": "jobs"
+    }
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront-secrets",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "secret-reader"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "storefront",
+     "namespace": "shop"
+    }
+   ]
+  }
+ ],
+ "cluster_role_bindings": [
+  {
+   "namespace": "",
+   "name": "ci-bot-admin",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "cluster-admin"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "ci-bot",
+     "namespace": "ci"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:basic-user",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:basic-user"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:discovery",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:discovery"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:public-info-viewer",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:public-info-viewer"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    },
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:unauthenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:service-account-issuer-discovery",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:service-account-issuer-discovery"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:serviceaccounts"
+    }
+   ]
+  }
+ ],
+ "secrets": [
+  {
+   "namespace": "shop",
+   "name": "payment-api-key"
+  }
+ ],
+ "admission": {
+  "jobs": "Pod Security 'baseline' enforced"
+ },
+ "admission_notes": []
+}

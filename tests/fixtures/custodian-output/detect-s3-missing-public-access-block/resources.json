@@ -1,0 +1,81 @@
+[
+  {
+    "Name": "customer-exports",
+    "CreationDate": "2026-12-18T23:28:59+00:00",
+    "Location": {
+      "LocationConstraint": "eu-west-1"
+    },
+    "Tags": [],
+    "Policy": null,
+    "Acl": {
+      "Owner": {
+        "DisplayName": "webfile",
+        "ID": "75aa57f09aa0c8caeab4f8c24e99d10f8e7faeebf76c078efc7c6caea54ba06a"
+      },
+      "Grants": [
+        {
+          "Grantee": {
+            "ID": "75aa57f09aa0c8caeab4f8c24e99d10f8e7faeebf76c078efc7c6caea54ba06a",
+            "Type": "CanonicalUser"
+          },
+          "Permission": "FULL_CONTROL"
+        },
+        {
+          "Grantee": {
+            "Type": "Group",
+            "URI": "http://acs.amazonaws.com/groups/global/AllUsers"
+          },
+          "Permission": "READ"
+        }
+      ]
+    },
+    "Replication": null,
+    "Versioning": {},
+    "Website": null,
+    "Logging": {},
+    "Notification": {},
+    "Lifecycle": null,
+    "c7n:PublicAccessBlock": {
+      "BlockPublicPolicy": false,
+      "BlockPublicAcls": false,
+      "IgnorePublicAcls": false,
+      "RestrictPublicBuckets": false
+    }
+  },
+  {
+    "Name": "internal-logs",
+    "CreationDate": "2026-12-18T23:28:59+00:00",
+    "Location": {
+      "LocationConstraint": "eu-west-1"
+    },
+    "Tags": [],
+    "Policy": null,
+    "Acl": {
+      "Owner": {
+        "DisplayName": "webfile",
+        "ID": "75aa57f09aa0c8caeab4f8c24e99d10f8e7faeebf76c078efc7c6caea54ba06a"
+      },
+      "Grants": [
+        {
+          "Grantee": {
+            "ID": "75aa57f09aa0c8caeab4f8c24e99d10f8e7faeebf76c078efc7c6caea54ba06a",
+            "Type": "CanonicalUser"
+          },
+          "Permission": "FULL_CONTROL"
+        }
+      ]
+    },
+    "Replication": null,
+    "Versioning": {},
+    "Website": null,
+    "Logging": {},
+    "Notification": {},
+    "Lifecycle": null,
+    "c7n:PublicAccessBlock": {
+      "BlockPublicPolicy": false,
+      "BlockPublicAcls": false,
+      "IgnorePublicAcls": false,
+      "RestrictPublicBuckets": false
+    }
+  }
+]

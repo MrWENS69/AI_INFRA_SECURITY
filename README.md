@@ -1,0 +1,73 @@
+# aisec - AI Cloud Security Platform
+
+Self-hosted security platform for cloud, Kubernetes, servers and AI systems: it finds what is exposed, ranks it by
+real exploitability, proposes fixes, applies them only after a human approves, and checks that they worked. It also
+covers the new attack surface that AI brings: agents, their tools (MCP), their documents, their models and the CI
+jobs that run them.
+
+## Quick start
+
+```bash
+uv sync                                   # Python dependencies (uv only: docs/GETTING-STARTED.md)
+uv run aisec audit ai .                   # every AI check of a project, one report
+uv run aisec doctor                       # what works on this machine, and how to enable the rest
+```
+
+`aisec audit ai` writes `out/audit-ai/latest-report.html`: MCP configurations and agent settings, AI agents in
+GitHub Actions, documents meant for a RAG pipeline, model files. Nothing is sent anywhere, no model is loaded.
+
+The whole autonomous loop on local labs (nothing touches a real cloud):
+
+```bash
+MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server -H 127.0.0.1 -p 15000 &
+uv run aisec demo aws                     # attack paths -> proposal -> approval -> fix -> verification
+```
+
+## What it covers
+
+| Area | Commands | What it finds |
+|---|---|---|
+| AI agents and MCP | `aisec scan mcp`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; a gateway that only lets approved tools through and screens tool results for prompt injection |
+| AI supply chain | `aisec scan docs`, `aisec scan model`, `aisec scan workflows` | hidden instructions in RAG documents (CSS, comments, invisible Unicode, five languages besides English), model files that run code on load, CI agents anyone can steer through an issue |
+| LLM applications | `aisec sast --profile llm`, `aisec fuzz llm` | model output reaching eval / a shell / SQL / HTML, agents with a shell or a REPL; a lab fuzzer (OWASP LLM 2025) with garak, promptfoo and PyRIT bridges, input guards |
+| Cloud | `aisec recon aws`, `aisec paths` | the cheapest attack path from the internet to admin, data and secrets (IAM evaluated like AWS), SageMaker / Bedrock posture, the single fix that cuts most paths |
+| Kubernetes | `aisec recon k8s`, `aisec fuzz k8s` | exposed services, service-account tokens, RBAC escalation, privileged pods, EKS paths into the AWS account, exposed AI workloads (Ray, Jupyter, MLflow, model servers, vector databases); Kyverno policies checked against risky pod shapes |
+| Servers and sites | `aisec recon host`, `aisec recon web`, `aisec scan nuclei` | SSH, patching, Nginx / TLS, backups, containers (read-only over SSH); what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers |
+| Code and dependencies | `aisec sast`, `aisec research sbom` | Semgrep profiles (PHP, LLM apps), OSV advisories for SBOMs, images and lockfiles |
+| Runtime | Falco log, MCP gateway log | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
+| The loop | `aisec run`, `aisec watch`, `aisec approvals` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, SARIF and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
+
+## Safe by design
+
+- **Scope guard**: active checks (fuzzers, nuclei, web checks, remote MCP servers) only target lab hosts unless a
+  host is listed and `--authorized` confirms written permission.
+- **Human approval**: destructive remediations are proposals; they run only after `aisec approvals approve`, with a
+  dry run first and a verification after.
+- **Nothing executed that you did not write**: stdio MCP servers are never started by the scanners, model files are
+  decoded without being loaded, workflows and documents are parsed, never run.
+- **No secret kept**: inventories hold variable and header names, key types and fingerprints, never values; command
+  lines and tool results are not logged.
+- **Supply chain of its own**: GitHub Actions pinned by commit SHA, downloaded binaries checked against SHA-256, uv
+  lockfile, and the CI runs aisec on this repository.
+
+## Documentation
+
+- [First steps](docs/FIRST-STEPS.md): install, a first report and the whole loop on local labs in about 15 minutes.
+- [Getting started](docs/GETTING-STARTED.md): every feature with the commands to run it, by section.
+- [Field testing](docs/FIELD-TESTING.md): the checks still to do on real systems, and what to report back.
+- [Deploy on a server](docs/DEPLOY.md): rootless container (Podman quadlet) or systemd timer.
+- [Notifications](docs/NOTIFICATIONS.md): Slack, e-mail, webhook.
+- [Architecture, measured results and opinions](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md).
+
+## Project layout
+
+- `aisec/`: the platform (agents, orchestrator, ingestion, attack paths, scanners, gateway, fuzzers, lab targets)
+- `tests/`: the pytest suite and real scanner / cloud fixtures (`uv run pytest -q`)
+- `policies/`: Cloud Custodian and Kyverno policies with their tests
+- `lab/`: deliberately weak lab targets (mock AWS seed, Kubernetes API server, Linux host, OpenAPI specs)
+- `deploy/`: server image and units; `config/`: configuration examples; `docs/`: documentation
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); rules for AI coding agents are in [AGENTS.md](AGENTS.md). To report a
+vulnerability, see [SECURITY.md](SECURITY.md). Everything in the repository is in English.

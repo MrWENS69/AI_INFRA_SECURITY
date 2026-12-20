@@ -1,0 +1,8 @@
+[mcp_servers.k8s]
+command = "npx"
+args = ["-y", "mcp-server-kubernetes@latest"]
+env = { KUBECONFIG = "/home/wens/.kube/config" }
+
+[mcp_servers.tracker]
+url = "https://tracker.example.com/mcp"
+bearer_token_env_var = "TRACKER_TOKEN"

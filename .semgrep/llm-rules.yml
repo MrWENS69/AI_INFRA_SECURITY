@@ -1,0 +1,163 @@
+# LLM application profile: where a prompt injection becomes an exploit. Tests: .semgrep/llm-rules.py and
+# .semgrep/llm-rules.js (`semgrep --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.py`, same for .js).
+# Scan another project in place with `aisec sast <path> --profile llm` (docs/GETTING-STARTED.md, section 20).
+rules:
+  # ---------------------------------------------------------------- LLM05 insecure output handling
+  - id: llm-output-to-code-execution
+    message: Model output reaches eval / exec. A prompt injection (in a document, a web page, a user message) then runs Python on the server. Parse the output into a fixed structure (JSON schema, enum) instead of executing it.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-94: Code Injection", owasp-llm: "LLM05: Improper Output Handling", category: security, profile: llm}
+    mode: taint
+    pattern-sources: &llm-sources
+      - pattern: $C.chat.completions.create(...)
+      - pattern: $C.completions.create(...)
+      - pattern: $C.responses.create(...)
+      - pattern: $C.messages.create(...)
+      - pattern: litellm.completion(...)
+      - pattern: completion(...)
+      - pattern: $C.generate_content(...)
+      - pattern: $LLM.invoke(...)
+      - pattern: $LLM.predict(...)
+    pattern-sinks:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: compile(...)
+
+  - id: llm-output-to-shell
+    message: Model output reaches a shell command. An injected instruction becomes a command on the server. Map the output to an allowlist of actions, and pass arguments as a list without a shell.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", owasp-llm: "LLM05: Improper Output Handling", category: security, profile: llm}
+    mode: taint
+    pattern-sources: *llm-sources
+    pattern-sinks:
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - patterns:
+          - pattern: subprocess.$F($CMD, ...)
+          - focus-metavariable: $CMD
+          - metavariable-regex: {metavariable: $F, regex: ^(run|call|check_call|check_output|Popen)$}
+
+  - id: llm-output-to-sql
+    message: Model output is used as SQL text. "Text to SQL" without a parser and a read-only role lets an injected prompt drop or exfiltrate tables. Validate the statement (read-only, allowlisted tables) and run it with a read-only account.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", owasp-llm: "LLM05: Improper Output Handling", category: security, profile: llm}
+    mode: taint
+    pattern-sources: *llm-sources
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CUR.execute($SQL, ...)
+              - pattern: $CUR.executemany($SQL, ...)
+              - pattern: $CUR.executescript($SQL)
+              - pattern: $ENGINE.exec_driver_sql($SQL, ...)
+              - pattern: text($SQL)
+          - focus-metavariable: $SQL
+
+  - id: llm-output-to-template
+    message: Model output is rendered as a template or marked safe HTML. An injected answer becomes server-side template injection or stored XSS. Render it as escaped text.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-79: Cross-site Scripting", owasp-llm: "LLM05: Improper Output Handling", category: security, profile: llm}
+    mode: taint
+    pattern-sources: *llm-sources
+    pattern-sinks:
+      - pattern: render_template_string(...)
+      - pattern: Markup(...)
+      - pattern: markupsafe.Markup(...)
+      - pattern: jinja2.Template(...)
+      - pattern: Template(...)
+      - pattern: mark_safe(...)
+
+  - id: llm-output-to-html-js
+    message: Model output is inserted as HTML in the page. An injected answer (or a link it was told to output) runs script in the user's browser. Render it as text, or through a sanitizer (DOMPurify) with a strict allowlist.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-79: Cross-site Scripting", owasp-llm: "LLM05: Improper Output Handling", category: security, profile: llm}
+    mode: taint
+    pattern-sources:
+      - pattern: $C.chat.completions.create(...)
+      - pattern: $C.responses.create(...)
+      - pattern: $C.messages.create(...)
+      - pattern: generateText(...)
+      - pattern: streamText(...)
+    pattern-sanitizers:
+      - pattern: DOMPurify.sanitize(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $EL.innerHTML = $X
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: $EL.outerHTML = $X
+          - focus-metavariable: $X
+      - pattern: $EL.insertAdjacentHTML($POS, ...)
+      - pattern: document.write(...)
+
+  # ---------------------------------------------------------------- LLM06 excessive agency
+  - id: llm-agent-shell-or-repl-tool
+    message: The agent gets a shell or a Python interpreter. Any prompt injection it reads (a web page, a file, an email) can run code with the application's rights. Give it narrow tools, or run it in a disposable sandbox without credentials.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-250: Execution with Unnecessary Privileges", owasp-llm: "LLM06: Excessive Agency", category: security, profile: llm}
+    pattern-either:
+      - pattern: ShellTool(...)
+      - pattern: PythonREPLTool(...)
+      - pattern: PythonAstREPLTool(...)
+      - pattern: create_python_agent(...)
+      - pattern: load_tools([..., "terminal", ...], ...)
+      - pattern: load_tools([..., "python_repl", ...], ...)
+
+  - id: llm-dangerous-flag-enabled
+    message: A safety switch of the framework is turned off (allow_dangerous_code / allow_dangerous_requests). The framework itself warns that the model can then run code or reach any URL, including internal ones.
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-250: Execution with Unnecessary Privileges", owasp-llm: "LLM06: Excessive Agency", category: security, profile: llm}
+    pattern-either:
+      - pattern: $F(..., allow_dangerous_code=True, ...)
+      - pattern: $F(..., allow_dangerous_requests=True, ...)
+      - pattern: $F(..., allow_dangerous_deserialization=True, ...)
+
+  # ---------------------------------------------------------------- LLM01 prompt injection surface
+  - id: llm-user-input-in-system-prompt
+    message: Request data is placed in the system prompt, where the model gives it the most authority. Keep the system prompt fixed and pass user content in a user message, clearly delimited.
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-77: Command Injection", owasp-llm: "LLM01: Prompt Injection", category: security, profile: llm}
+    mode: taint
+    pattern-sources:
+      - pattern: flask.request.$ATTR
+      - pattern: request.args.get(...)
+      - pattern: request.form.get(...)
+      - pattern: request.get_json(...)
+      - pattern: request.json
+      - pattern: $REQ.GET.get(...)
+      - pattern: $REQ.POST.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: '{"role": "system", "content": $X}'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: $C.messages.create(..., system=$X, ...)
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: SystemMessage(content=$X)
+          - focus-metavariable: $X
+
+  # ---------------------------------------------------------------- LLM10 unbounded consumption
+  - id: llm-call-without-max-tokens
+    message: Model call without an output limit. A user (or an injected prompt) can make every request cost the model's maximum output. Set max_tokens / max_completion_tokens / max_output_tokens.
+    languages: [python]
+    severity: INFO
+    metadata: {cwe: "CWE-770: Allocation of Resources Without Limits", owasp-llm: "LLM10: Unbounded Consumption", category: security, profile: llm}
+    patterns:
+      - pattern-either:
+          - pattern: $C.chat.completions.create(...)
+          - pattern: $C.responses.create(...)
+      - pattern-not: $C.chat.completions.create(..., max_tokens=$M, ...)
+      - pattern-not: $C.chat.completions.create(..., max_completion_tokens=$M, ...)
+      - pattern-not: $C.responses.create(..., max_output_tokens=$M, ...)
+      - pattern-not: $C.chat.completions.create(..., **$KW)
+      - pattern-not: $C.responses.create(..., **$KW)

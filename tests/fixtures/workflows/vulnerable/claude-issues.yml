@@ -1,0 +1,23 @@
+name: Claude on issues
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+jobs:
+  claude:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Fix the problem described in this issue: ${{ github.event.issue.body }}
+          claude_args: --allowedTools "Bash,Edit,Write"
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

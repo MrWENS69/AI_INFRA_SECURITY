@@ -1,0 +1,41 @@
+"""``aisec scan model`` inventory -> findings: model files that would run code when loaded."""
+from __future__ import annotations
+
+from typing import Any
+
+from aisec.models import Finding, Severity
+from aisec.scan_model import FORMAT
+
+
+def detect(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("format") == FORMAT
+
+
+def parse(data: dict) -> list[Finding]:
+    out = []
+    for f in data.get("files", []):
+        path, fmt = f["path"], f.get("format", "unknown")
+
+        def add(rule, sev, title, text, evidence=None):
+            out.append(Finding(source="model-scan", rule_id=rule, title=title, severity=sev, resource=path,
+                               location=fmt, category="sca", description=text, cloud="",
+                               tags=["ai-supply-chain", "model"], raw={"format": fmt, "evidence": evidence or []}))
+
+        dangerous = [f"{i['module']}.{i['name']}" for i in f.get("imports", []) if i["class"] == "dangerous"]
+        unknown = [f"{i['module']}.{i['name']}" for i in f.get("imports", []) if i["class"] == "unknown"]
+        if dangerous:
+            add("model-dangerous-import", Severity.CRITICAL, f"Model file runs code when loaded: {path}",
+                f"Loading this {fmt} file calls {', '.join(dangerous[:8])}. Do not load it; delete it and find out where "
+                "it came from. aisec decoded the file without loading it.", dangerous)
+        if unknown:
+            add("model-unknown-import", Severity.MEDIUM, f"Model file imports unusual callables: {path}",
+                f"{', '.join(unknown[:10])}{' ...' if len(unknown) > 10 else ''}: not what model files usually need. "
+                "Check them before loading; prefer the safetensors version of the model.", unknown)
+        broken = [p for p in f.get("pickles", []) if p.get("error")]
+        if broken:
+            add("model-decode-incomplete", Severity.LOW, f"Model file only partly decoded: {path}",
+                f"Decoding stopped in {', '.join(p['member'] for p in broken[:3])} ({broken[0]['error']}). Imports after "
+                "that point were not checked (joblib files with arrays stop at the first array).")
+        if f.get("error"):
+            add("model-malformed", Severity.LOW, f"Malformed model file: {path}", str(f["error"]))
+    return out

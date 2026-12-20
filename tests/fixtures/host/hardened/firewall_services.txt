@@ -1,0 +1,4 @@
+nftables active
+ufw inactive
+firewalld inactive
+netfilter-persistent inactive

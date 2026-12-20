@@ -1,0 +1,3 @@
+crowdsec 
+crowdsec-firewall-bouncer 
+fail2ban 

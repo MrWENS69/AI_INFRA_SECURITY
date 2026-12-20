@@ -1,0 +1,9 @@
+{
+  "numStartups": 12,
+  "mcpServers": {"memory": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory@2.2.4"]}},
+  "projects": {
+    "/home/wens/shop": {"mcpServers": {"sentry": {"type": "sse", "url": "https://mcp.sentry.example.com/sse",
+                                                    "headers": {"Authorization": "Bearer lab-only-not-a-real-token-0003"}}}},
+    "/home/wens/blog": {"mcpServers": {}}
+  }
+}

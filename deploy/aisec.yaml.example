@@ -1,0 +1,42 @@
+# aisec configuration for the container (deploy/Containerfile): copy to ~/.config/aisec/aisec.yaml and edit.
+# Placeholders only: <...> values are yours, secrets go in aisec.env (variable names in deploy/aisec.env.example).
+kb_path: /data/aisec.db
+out_dir: /data/out
+inbox: /data/inbox
+intel_dir: /data/intel
+notify: true                    # transports from aisec.env (docs/NOTIFICATIONS.md); none configured = dry run
+fail_on: ""
+
+collect:
+  - kind: intel                 # CISA KEV + EPSS, alerts when an open finding's risk changes
+    every_hours: 24
+  - kind: recon-host            # read-only checks over SSH, Podman / Docker containers included
+    name: <server name>
+    target: ssh://<user>@<host>
+    identity: /ssh/id_ed25519
+    known_hosts: /ssh/known_hosts
+    authorized: true
+    every_hours: 24
+  - kind: recon-web             # what the internet sees of your sites
+    name: <site name>
+    urls: [https://<site>/]
+    scope: [<site host>]
+    authorized: true
+    every_hours: 24
+  - kind: sbom                  # CVEs of the images that run (Trivy is in the image)
+    name: runtime
+    images_from: <server name>
+    platform: linux/arm64       # remove on amd64 servers
+    every_hours: 24
+  - kind: scan-nuclei           # nuclei templates on your sites (in the image; templates kept in the data volume)
+    name: nuclei
+    urls: [https://<site>/]
+    scope: [<site host>]
+    authorized: true
+    templates: /data/nuclei-templates
+    every_hours: 24
+  # - kind: sast                # Semgrep PHP profile on a checkout mounted read-only into the container
+  #   name: shop-code
+  #   path: /code/<project>
+  #   profile: php
+  #   every_hours: 24

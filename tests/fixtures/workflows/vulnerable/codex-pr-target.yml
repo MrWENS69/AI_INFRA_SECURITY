@@ -1,0 +1,14 @@
+name: Codex review
+on: pull_request_target
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: npm install -g @openai/codex
+      - run: codex exec --dangerously-bypass-approvals-and-sandbox "Review this pull request and fix what you find"
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

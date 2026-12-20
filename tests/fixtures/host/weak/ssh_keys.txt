@@ -1,0 +1,3 @@
+256 (ED25519) plain
+1024 (RSA) plain
+256 (ED25519) restricted

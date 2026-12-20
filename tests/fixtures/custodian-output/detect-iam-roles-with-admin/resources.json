@@ -1,0 +1,35 @@
+[
+  {
+    "Path": "/",
+    "RoleName": "ci-deployer",
+    "RoleId": "AROARZPUZDIKM4XX4MBLU",
+    "Arn": "arn:aws:iam::123456789012:role/ci-deployer",
+    "CreateDate": "2026-12-18T23:28:59.404687+00:00",
+    "AssumeRolePolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "MaxSessionDuration": 3600,
+    "RoleLastUsed": {},
+    "c7n:AttachedPolicies": [
+      {
+        "PolicyName": "AdministratorAccess",
+        "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+      }
+    ],
+    "c7n:MatchedPolicies": [
+      {
+        "PolicyName": "AdministratorAccess",
+        "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+      }
+    ]
+  }
+]

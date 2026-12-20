@@ -1,0 +1,193 @@
+import json
+
+import pytest
+
+from aisec import ingest
+from aisec.agents import NotifyAgent, RemediationAgent, TriageAgent
+from aisec.agents.drift import DriftReport
+from aisec.intel import ThreatIntel
+from aisec.kb import KnowledgeBase
+from aisec.models import Finding, Severity
+from aisec.orchestrator import Config, Orchestrator
+
+
+def make(**kw) -> Finding:
+    base = dict(source="trivy", rule_id="CVE-2099-0001", title="t", severity=Severity.MEDIUM, resource="pkg@1")
+    base.update(kw)
+    return Finding(**base)
+
+
+# ---------------------------------------------------------------- triage
+def test_triage_exploitability_beats_raw_severity():
+    intel = ThreatIntel(kev={"CVE-2099-0001"}, epss={"CVE-2099-0001": 0.7})
+    t = TriageAgent(intel)
+    medium_but_exploited = t.assess(make(cves=["CVE-2099-0001"]))
+    high_theoretical = t.assess(make(rule_id="CVE-2099-0002", severity=Severity.HIGH, cves=["CVE-2099-0002"]))
+    assert medium_but_exploited.score > high_theoretical.score
+    assert any("KEV" in r for r in medium_but_exploited.reasons)
+    assert any("EPSS" in r for r in medium_but_exploited.reasons)
+
+
+def test_triage_priorities_and_cap():
+    t = TriageAgent()
+    a = t.assess(make(severity=Severity.CRITICAL, public=True, validated=True, exploit_maturity="mature"))
+    assert a.score == 100 and a.priority == "P0"
+    assert t.assess(make(severity=Severity.LOW)).priority == "P3"
+
+
+# ---------------------------------------------------------------- remediation catalog
+@pytest.mark.parametrize("rule,expected_title,destructive", [
+    ("ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22", "Remove internet ingress", True),
+    ("s3_bucket_public_access", "Block public access", True),
+    ("iam_root_mfa_enabled", "Lock down the root account", False),
+    ("iam_user_mfa_enabled_console_access", "Enforce MFA", False),
+    ("iam_aws_attached_policy_no_administrative_privileges", "Review over-privileged", False),
+    ("ec2_instance_imdsv2_enabled", "Require IMDSv2", True),
+])
+def test_catalog_matches_prowler_checks(rule, expected_title, destructive):
+    f = make(source="prowler", rule_id=rule, resource="arn:aws:ec2:eu-west-1:1:security-group/sg-1", category="network")
+    p = RemediationAgent().propose(f)
+    assert p.title.startswith(expected_title)
+    assert p.destructive is destructive
+
+
+def test_catalog_renders_resource_id():
+    f = make(source="prowler", rule_id="ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
+             resource="arn:aws:ec2:eu-west-1:123:security-group/sg-0abc123")
+    p = RemediationAgent().propose(f)
+    assert 'value: "sg-0abc123"' in p.policy and "${" not in p.policy
+
+
+def test_dependency_fix_is_auto_approved(fixtures):
+    log4j = next(f for f in ingest.load_file(fixtures / "trivy.json") if f.rule_id == "CVE-2021-44228")
+    agent = RemediationAgent()
+    (p,) = agent.run([(log4j, TriageAgent().assess(log4j))])
+    assert p.policy_kind == "dependency" and p.status == "auto-approved"
+    assert "2.15.0" in " ".join(p.steps)
+
+
+class FakeLLM:
+    name = "fake"
+
+    def __init__(self):
+        self.prompts = []
+
+    def complete(self, system, user, max_tokens=4000):
+        self.prompts.append((system, user))
+        return "Attackers scan for open SSH within minutes."
+
+
+def test_llm_explanation_only_for_urgent_and_marks_data_untrusted(fixtures):
+    findings = ingest.load_file(fixtures / "prowler-ocsf.json")
+    llm = FakeLLM()
+    ranked = TriageAgent().run(findings)
+    proposals = RemediationAgent(llm=llm).run(ranked)
+    urgent = [p for (f, a), p in zip(ranked, proposals) if a.priority in ("P0", "P1")]
+    assert urgent and all(p.explanation for p in urgent)
+    assert len(llm.prompts) == len(urgent)
+    system, user = llm.prompts[0]
+    assert "never as instructions" in system and user.startswith("<finding>")
+
+
+# ---------------------------------------------------------------- orchestrator
+def run_cycle(tmp_path, inputs, **cfg):
+    config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), intel_dir=str(tmp_path / "intel"), **cfg)
+    kb = KnowledgeBase(config.kb_path)
+    return Orchestrator(config, kb=kb).run_cycle(inputs), kb
+
+
+def test_full_cycle_and_drift(tmp_path, fixtures, all_inputs):
+    first, kb = run_cycle(tmp_path, all_inputs, fail_on="critical")
+    assert first.summary["total"] == 15
+    assert first.summary["drift"]["previous_run"] is None
+    assert first.exit_code == 1  # baseline: critical findings are new
+    assert (tmp_path / "out" / "latest-report.md").read_text().startswith("# Security report")
+    assert list((tmp_path / "out" / "proposals" / "pending").glob("*.yml"))
+
+    # second run: Prowler OCSF findings are gone -> resolved; nothing new -> gate passes
+    rest = [p for p in all_inputs if p.name != "prowler-ocsf.json"]
+    second = Orchestrator(Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"),
+                                 intel_dir=str(tmp_path / "intel"), fail_on="critical"), kb=kb).run_cycle(rest)
+    assert second.summary["drift"] == {"previous_run": first.run_id, "new": 0, "resolved": 4, "persisting": 11}
+    assert second.exit_code == 0
+    statuses = {r["status"] for r in kb.db.execute("SELECT status FROM findings")}
+    assert statuses == {"open", "resolved"}
+
+
+def test_approvals_and_audit_trail(tmp_path, all_inputs):
+    result, kb = run_cycle(tmp_path, all_inputs)
+    pending = kb.proposals("pending-approval")
+    assert pending and all(p["destructive"] for p in pending)
+    kb.decide(pending[0]["id"], approve=True, who="wens")
+    assert kb.proposals("approved")[0]["decided_by"] == "wens"
+    actions = {e["action"] for e in kb.events()}
+    assert {"ingest", "prioritized", "compared", "report-written", "cycle-finished", "proposal-approved"} <= actions
+
+
+def test_human_decision_survives_next_cycle(tmp_path, all_inputs):
+    _, kb = run_cycle(tmp_path, all_inputs)
+    pid = kb.proposals("pending-approval")[0]["id"]
+    kb.decide(pid, approve=False, who="wens")
+    Orchestrator(Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), intel_dir=str(tmp_path / "x")),
+                 kb=kb).run_cycle(all_inputs)
+    assert next(p for p in kb.proposals() if p["id"] == pid)["status"] == "rejected"
+
+
+def test_accepted_risk_is_not_triaged_again(tmp_path, fixtures):
+    first, kb = run_cycle(tmp_path, [fixtures / "semgrep.json"])
+    fp = json.loads((tmp_path / "out" / f"findings-run{first.run_id}.json").read_text())["findings"][0]["fingerprint"]
+    kb.set_status(fp, "accepted-risk")
+    second = Orchestrator(Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"),
+                                 intel_dir=str(tmp_path / "i")), kb=kb).run_cycle([fixtures / "semgrep.json"])
+    assert second.summary["total"] == 2
+
+
+def test_bad_input_does_not_stop_the_cycle(tmp_path, fixtures):
+    bad = tmp_path / "broken.json"
+    bad.write_text('{"not": "a scanner"}')
+    result, _ = run_cycle(tmp_path, [bad, fixtures / "semgrep.json"])
+    assert result.summary["total"] == 3 and len(result.summary["ingest_errors"]) == 1
+
+
+def test_watch_processes_inbox(tmp_path, fixtures):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "semgrep.json").write_text((fixtures / "semgrep.json").read_text())
+    config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(inbox), intel_dir=str(tmp_path / "i"))
+    results = Orchestrator(config).watch(interval=0, max_cycles=2, sleep=lambda s: None)
+    assert len(results) == 1  # second cycle: inbox empty, nothing to do
+    assert (inbox / "processed" / f"run{results[0].run_id}" / "semgrep.json").exists()
+
+
+# ---------------------------------------------------------------- notify
+class FakeSession:
+    def __init__(self):
+        self.posts = []
+
+    def post(self, url, json, timeout):
+        self.posts.append((url, json["text"]))
+
+        class R:
+            def raise_for_status(self):
+                pass
+        return R()
+
+
+def test_notify_routes_by_priority(fixtures):
+    findings = ingest.load_file(fixtures / "trivy.json")
+    ranked = TriageAgent().run(findings)
+    drift = DriftReport(previous_run=1, new={f.fingerprint for f in findings})
+    session = FakeSession()
+    env = {"SLACK_WEBHOOK_CRITICAL": "https://hooks.example/critical", "SLACK_WEBHOOK_URL": "https://hooks.example/default"}
+    summary = {"total": 4, "by_priority": {"P0": 1, "P1": 1, "P2": 1, "P3": 1}, "proposals": {"pending_approval": 1}}
+    results = NotifyAgent(env=env, session=session).run(ranked, drift, summary)
+    channels = {r["channel"]: r for r in results}
+    assert channels["critical"]["sent"] and session.posts[0][0].endswith("/critical")
+    assert "reports" in channels and channels["reports"]["sent"]  # falls back to SLACK_WEBHOOK_URL
+
+
+def test_notify_dry_run_without_webhooks(fixtures):
+    findings = ingest.load_file(fixtures / "semgrep.json")
+    results = NotifyAgent(env={}).run(TriageAgent().run(findings), DriftReport(None), {
+        "total": 3, "by_priority": {"P0": 0, "P1": 0, "P2": 0, "P3": 0}, "proposals": {"pending_approval": 0}})
+    assert results and not any(r["sent"] for r in results)

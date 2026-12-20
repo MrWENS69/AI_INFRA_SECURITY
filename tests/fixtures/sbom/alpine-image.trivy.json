@@ -1,0 +1,540 @@
+{
+ "SchemaVersion": 2,
+ "Trivy": {
+  "Version": "0.77.0"
+ },
+ "ReportID": "01a290eb-54da-7854-bf4c-bf74ec1c70ef",
+ "CreatedAt": "2026-12-20T00:47:51.514547849Z",
+ "ArtifactName": "alpine.cdx.json",
+ "ArtifactType": "cyclonedx",
+ "Metadata": {
+  "OS": {
+   "Family": "alpine",
+   "Name": "3.20.10",
+   "EOSL": true
+  },
+  "ImageID": "sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+  "DiffIDs": [
+   "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+  ],
+  "RepoTags": [
+   "docker.io/library/alpine:3.20"
+  ],
+  "Reference": "docker.io/library/alpine:3.20"
+ },
+ "Results": [
+  {
+   "Target": "alpine.cdx.json (alpine 3.20.10)",
+   "Class": "os-pkgs",
+   "Type": "alpine",
+   "Packages": [
+    {
+     "ID": "alpine-baselayout@3.6.5-r0",
+     "Name": "alpine-baselayout",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/alpine-baselayout@3.6.5-r0?arch=x86_64&distro=3.20.10",
+      "UID": "6243311f5851d3b4",
+      "BOMRef": "pkg:apk/alpine/alpine-baselayout@3.6.5-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "3.6.5-r0",
+     "Arch": "x86_64",
+     "SrcName": "alpine-baselayout",
+     "SrcVersion": "3.6.5-r0",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "alpine-baselayout-data@3.6.5-r0",
+      "busybox-binsh@1.36.1-r31"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:a8a719fa3db7c6cb005e681086438ef1d1e76d6c",
+     "Digests": [
+      {
+       "Digest": "sha1:a8a719fa3db7c6cb005e681086438ef1d1e76d6c",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "alpine-baselayout-data@3.6.5-r0",
+     "Name": "alpine-baselayout-data",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/alpine-baselayout-data@3.6.5-r0?arch=x86_64&distro=3.20.10",
+      "UID": "1f2455209cdbec69",
+      "BOMRef": "pkg:apk/alpine/alpine-baselayout-data@3.6.5-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "3.6.5-r0",
+     "Arch": "x86_64",
+     "SrcName": "alpine-baselayout",
+     "SrcVersion": "3.6.5-r0",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:ee68a6fb02f7e62304b428b0404a2fc1e2fc353d",
+     "Digests": [
+      {
+       "Digest": "sha1:ee68a6fb02f7e62304b428b0404a2fc1e2fc353d",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "alpine-keys@2.4-r1",
+     "Name": "alpine-keys",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/alpine-keys@2.4-r1?arch=x86_64&distro=3.20.10",
+      "UID": "d2e6ea1e7ae8b159",
+      "BOMRef": "pkg:apk/alpine/alpine-keys@2.4-r1?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "2.4-r1",
+     "Arch": "x86_64",
+     "SrcName": "alpine-keys",
+     "SrcVersion": "2.4-r1",
+     "Licenses": [
+      "MIT"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:78ab5150a3919e474204e0f91972d1cf0a344f9d",
+     "Digests": [
+      {
+       "Digest": "sha1:78ab5150a3919e474204e0f91972d1cf0a344f9d",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "apk-tools@2.14.4-r1",
+     "Name": "apk-tools",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/apk-tools@2.14.4-r1?arch=x86_64&distro=3.20.10",
+      "UID": "b4336d2574fdbd49",
+      "BOMRef": "pkg:apk/alpine/apk-tools@2.14.4-r1?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "2.14.4-r1",
+     "Arch": "x86_64",
+     "SrcName": "apk-tools",
+     "SrcVersion": "2.14.4-r1",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "ca-certificates-bundle@20260413-r0",
+      "libcrypto3@3.3.7-r0",
+      "libssl3@3.3.7-r0",
+      "musl@1.2.5-r3",
+      "zlib@1.3.2-r0"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:fdf8628c985a91660f2e8d740f19ac50b9372f98",
+     "Digests": [
+      {
+       "Digest": "sha1:fdf8628c985a91660f2e8d740f19ac50b9372f98",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "busybox@1.36.1-r31",
+     "Name": "busybox",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/busybox@1.36.1-r31?arch=x86_64&distro=3.20.10",
+      "UID": "f684d9f42be7f4d0",
+      "BOMRef": "pkg:apk/alpine/busybox@1.36.1-r31?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.36.1-r31",
+     "Arch": "x86_64",
+     "SrcName": "busybox",
+     "SrcVersion": "1.36.1-r31",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:d31d128961abed64e4a6b51cf4497cc59290ab6f",
+     "Digests": [
+      {
+       "Digest": "sha1:d31d128961abed64e4a6b51cf4497cc59290ab6f",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "busybox-binsh@1.36.1-r31",
+     "Name": "busybox-binsh",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/busybox-binsh@1.36.1-r31?arch=x86_64&distro=3.20.10",
+      "UID": "ad189688f91f3a96",
+      "BOMRef": "pkg:apk/alpine/busybox-binsh@1.36.1-r31?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.36.1-r31",
+     "Arch": "x86_64",
+     "SrcName": "busybox",
+     "SrcVersion": "1.36.1-r31",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "busybox@1.36.1-r31"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:5aac36483023241e1795a7686462f6b28e50eae4",
+     "Digests": [
+      {
+       "Digest": "sha1:5aac36483023241e1795a7686462f6b28e50eae4",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "ca-certificates-bundle@20260413-r0",
+     "Name": "ca-certificates-bundle",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/ca-certificates-bundle@20260413-r0?arch=x86_64&distro=3.20.10",
+      "UID": "5f6a6d8b61500fb1",
+      "BOMRef": "pkg:apk/alpine/ca-certificates-bundle@20260413-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "20260413-r0",
+     "Arch": "x86_64",
+     "SrcName": "ca-certificates",
+     "SrcVersion": "20260413-r0",
+     "Licenses": [
+      "MPL-2.0",
+      "MIT"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:4bff6ffd55a997d4ce4aec4ac2054151e227b58c",
+     "Digests": [
+      {
+       "Digest": "sha1:4bff6ffd55a997d4ce4aec4ac2054151e227b58c",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "libcrypto3@3.3.7-r0",
+     "Name": "libcrypto3",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/libcrypto3@3.3.7-r0?arch=x86_64&distro=3.20.10",
+      "UID": "4b41861b894fda99",
+      "BOMRef": "pkg:apk/alpine/libcrypto3@3.3.7-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "3.3.7-r0",
+     "Arch": "x86_64",
+     "SrcName": "openssl",
+     "SrcVersion": "3.3.7-r0",
+     "Licenses": [
+      "Apache-2.0"
+     ],
+     "DependsOn": [
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:14d1b2e3948c9dc3ca33fb92436f233f862266a3",
+     "Digests": [
+      {
+       "Digest": "sha1:14d1b2e3948c9dc3ca33fb92436f233f862266a3",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "libssl3@3.3.7-r0",
+     "Name": "libssl3",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/libssl3@3.3.7-r0?arch=x86_64&distro=3.20.10",
+      "UID": "36ec3f61a050bafd",
+      "BOMRef": "pkg:apk/alpine/libssl3@3.3.7-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "3.3.7-r0",
+     "Arch": "x86_64",
+     "SrcName": "openssl",
+     "SrcVersion": "3.3.7-r0",
+     "Licenses": [
+      "Apache-2.0"
+     ],
+     "DependsOn": [
+      "libcrypto3@3.3.7-r0",
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:c3ccf231144932ef14f2e8f5dc7717ac95f14325",
+     "Digests": [
+      {
+       "Digest": "sha1:c3ccf231144932ef14f2e8f5dc7717ac95f14325",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "musl@1.2.5-r3",
+     "Name": "musl",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/musl@1.2.5-r3?arch=x86_64&distro=3.20.10",
+      "UID": "fdd964ac36b37124",
+      "BOMRef": "pkg:apk/alpine/musl@1.2.5-r3?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.2.5-r3",
+     "Arch": "x86_64",
+     "SrcName": "musl",
+     "SrcVersion": "1.2.5-r3",
+     "Licenses": [
+      "MIT"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:1ca0327465ac1efde07397747fdb3a93e065c8d6",
+     "Digests": [
+      {
+       "Digest": "sha1:1ca0327465ac1efde07397747fdb3a93e065c8d6",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "musl-utils@1.2.5-r3",
+     "Name": "musl-utils",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=x86_64&distro=3.20.10",
+      "UID": "3a94516db1ceac72",
+      "BOMRef": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.2.5-r3",
+     "Arch": "x86_64",
+     "SrcName": "musl",
+     "SrcVersion": "1.2.5-r3",
+     "Licenses": [
+      "MIT",
+      "BSD-2-Clause",
+      "GPL-2.0-or-later"
+     ],
+     "DependsOn": [
+      "musl@1.2.5-r3",
+      "scanelf@1.3.7-r2"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:dd4f7b212810d2abf9bd7f2d40737e46ccb10f9b",
+     "Digests": [
+      {
+       "Digest": "sha1:dd4f7b212810d2abf9bd7f2d40737e46ccb10f9b",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "scanelf@1.3.7-r2",
+     "Name": "scanelf",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/scanelf@1.3.7-r2?arch=x86_64&distro=3.20.10",
+      "UID": "f60ffbf82a649488",
+      "BOMRef": "pkg:apk/alpine/scanelf@1.3.7-r2?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.3.7-r2",
+     "Arch": "x86_64",
+     "SrcName": "pax-utils",
+     "SrcVersion": "1.3.7-r2",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:c84b0b49111485cb08744822f9b34a9fa9524fcc",
+     "Digests": [
+      {
+       "Digest": "sha1:c84b0b49111485cb08744822f9b34a9fa9524fcc",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "ssl_client@1.36.1-r31",
+     "Name": "ssl_client",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/ssl_client@1.36.1-r31?arch=x86_64&distro=3.20.10",
+      "UID": "7c20ceb27a6aeb8b",
+      "BOMRef": "pkg:apk/alpine/ssl_client@1.36.1-r31?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.36.1-r31",
+     "Arch": "x86_64",
+     "SrcName": "busybox",
+     "SrcVersion": "1.36.1-r31",
+     "Licenses": [
+      "GPL-2.0-only"
+     ],
+     "DependsOn": [
+      "libcrypto3@3.3.7-r0",
+      "libssl3@3.3.7-r0",
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:56edf897d342e00d137848365554473e1e97dce8",
+     "Digests": [
+      {
+       "Digest": "sha1:56edf897d342e00d137848365554473e1e97dce8",
+       "Source": "apk-installed-db"
+      }
+     ]
+    },
+    {
+     "ID": "zlib@1.3.2-r0",
+     "Name": "zlib",
+     "Identifier": {
+      "PURL": "pkg:apk/alpine/zlib@1.3.2-r0?arch=x86_64&distro=3.20.10",
+      "UID": "d156a4a055b1c74a",
+      "BOMRef": "pkg:apk/alpine/zlib@1.3.2-r0?arch=x86_64&distro=3.20.10"
+     },
+     "Version": "1.3.2-r0",
+     "Arch": "x86_64",
+     "SrcName": "zlib",
+     "SrcVersion": "1.3.2-r0",
+     "Licenses": [
+      "Zlib"
+     ],
+     "DependsOn": [
+      "musl@1.2.5-r3"
+     ],
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "Digest": "sha1:406c55e964e715d0587ff6089bd5999204660d16",
+     "Digests": [
+      {
+       "Digest": "sha1:406c55e964e715d0587ff6089bd5999204660d16",
+       "Source": "apk-installed-db"
+      }
+     ]
+    }
+   ],
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2026-107891",
+     "PkgID": "musl@1.2.5-r3",
+     "PkgName": "musl",
+     "PkgIdentifier": {
+      "PURL": "pkg:apk/alpine/musl@1.2.5-r3?arch=x86_64&distro=3.20.10",
+      "UID": "fdd964ac36b37124",
+      "BOMRef": "pkg:apk/alpine/musl@1.2.5-r3?arch=x86_64&distro=3.20.10"
+     },
+     "InstalledVersion": "1.2.5-r3",
+     "FixedVersion": "1.2.5-r4",
+     "Status": "fixed",
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-107891",
+     "DataSource": {
+      "ID": "alpine",
+      "Name": "Alpine Secdb",
+      "URL": "https://secdb.alpinelinux.org/"
+     },
+     "Fingerprint": "sha256:f05ef24e9c12ab0428f2fc5180db2177c91b0bc41a2e3a4fd2e4bb9b3d14da9d",
+     "Title": "musl: musl: Arbitrary code execution via integer overflow in regcomp",
+     "Description": "musl libc before 1.2.7, when an untrusted regular expression is used with regcomp, has multiple integer overflows, possibly leading to incorrect allocation sizes and out-of-bounds heap writes.",
+     "Severity": "HIGH",
+     "CweIDs": [
+      "CWE-190"
+     ],
+     "VendorSeverity": {
+      "redhat": 3
+     },
+     "CVSS": {
+      "redhat": {
+       "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "V3Score": 8.1
+      }
+     },
+     "References": [
+      "http://www.openwall.com/lists/oss-security/2026/10/21/18",
+      "https://access.redhat.com/security/cve/CVE-2026-107891",
+      "https://git.musl-libc.org/cgit/musl/commit/?id=7813e9119eb5fe681b6750b8a033a0490bca0941",
+      "https://musl.libc.org",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-107891",
+      "https://www.cve.org/CVERecord?id=CVE-2026-107891",
+      "https://www.openwall.com/lists/musl/2026/10/21/1"
+     ],
+     "PublishedDate": "2026-11-05T16:17:32.15Z",
+     "LastModifiedDate": "2026-11-12T22:09:39.233Z"
+    },
+    {
+     "VulnerabilityID": "CVE-2026-107891",
+     "PkgID": "musl-utils@1.2.5-r3",
+     "PkgName": "musl-utils",
+     "PkgIdentifier": {
+      "PURL": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=x86_64&distro=3.20.10",
+      "UID": "3a94516db1ceac72",
+      "BOMRef": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=x86_64&distro=3.20.10"
+     },
+     "InstalledVersion": "1.2.5-r3",
+     "FixedVersion": "1.2.5-r4",
+     "Status": "fixed",
+     "Layer": {
+      "DiffID": "sha256:08bc4e534116aa76b16015484b82eac51f9a593416feae9296c8a2d4bb7aa4a2"
+     },
+     "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-107891",
+     "DataSource": {
+      "ID": "alpine",
+      "Name": "Alpine Secdb",
+      "URL": "https://secdb.alpinelinux.org/"
+     },
+     "Fingerprint": "sha256:834eab2074b305e5f7d795b84b5b633bd6a6a0de7c4832429803e8505f8cdcb0",
+     "Title": "musl: musl: Arbitrary code execution via integer overflow in regcomp",
+     "Description": "musl libc before 1.2.7, when an untrusted regular expression is used with regcomp, has multiple integer overflows, possibly leading to incorrect allocation sizes and out-of-bounds heap writes.",
+     "Severity": "HIGH",
+     "CweIDs": [
+      "CWE-190"
+     ],
+     "VendorSeverity": {
+      "redhat": 3
+     },
+     "CVSS": {
+      "redhat": {
+       "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "V3Score": 8.1
+      }
+     },
+     "References": [
+      "http://www.openwall.com/lists/oss-security/2026/10/21/18",
+      "https://access.redhat.com/security/cve/CVE-2026-107891",
+      "https://git.musl-libc.org/cgit/musl/commit/?id=7813e9119eb5fe681b6750b8a033a0490bca0941",
+      "https://musl.libc.org",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-107891",
+      "https://www.cve.org/CVERecord?id=CVE-2026-107891",
+      "https://www.openwall.com/lists/musl/2026/10/21/1"
+     ],
+     "PublishedDate": "2026-11-05T16:17:32.15Z",
+     "LastModifiedDate": "2026-11-12T22:09:39.233Z"
+    }
+   ]
+  }
+ ]
+}

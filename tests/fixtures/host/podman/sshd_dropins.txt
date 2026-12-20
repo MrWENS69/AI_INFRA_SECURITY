@@ -1,0 +1,3 @@
+# FILE /etc/ssh/sshd_config.d/10-lab.conf
+PasswordAuthentication yes
+PermitRootLogin yes

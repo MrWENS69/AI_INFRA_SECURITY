@@ -1,0 +1,14 @@
+# One aisec cycle (due collectors, triage, report, notifications), started by aisec-cycle.timer.
+#   cp deploy/aisec-cycle.service deploy/aisec-cycle.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now aisec-cycle.timer
+[Unit]
+Description=aisec - one security cycle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman run --rm --name aisec-cycle --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges --userns keep-id:uid=10001,gid=10001 \
+    -v %h/.config/aisec:/config:ro,Z -v %h/.config/aisec/ssh:/ssh:ro,Z -v aisec-data:/data:Z \
+    --env-file %h/.config/aisec/aisec.env localhost/aisec:latest watch -c /config/aisec.yaml --max-cycles 1

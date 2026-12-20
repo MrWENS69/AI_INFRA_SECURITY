@@ -1,0 +1,42 @@
+# Deliberately weak Linux host for `aisec recon host` (lab only: bind its ports to 127.0.0.1, see start.sh).
+# Weaknesses: SSH passwords + root login, TLS 1.0/1.1, a certificate that expires in 5 days, no security headers,
+# an admin vhost without access control, a default vhost that serves the app, a "Redis" port on all interfaces,
+# an application runtime running as root, no firewall, no CrowdSec / Fail2ban; seen from outside: .git and .env
+# in the web root, a directory listing, a session cookie without flags, version banners; a backup run from cron
+# (no run status, its line holds the repository password), an old 1024-bit RSA key in authorized_keys; an API key
+# in the site's JavaScript bundle (random, generated at build time); answers of an Ollama API and of an
+# OpenAI-compatible model list, without authentication.
+FROM docker.io/library/ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openssh-server nginx-light openssl iproute2 netcat-openbsd python3 ca-certificates \
+ && useradd -m -s /bin/bash lab && mkdir -p /home/lab/.ssh /run/sshd && chmod 700 /home/lab/.ssh \
+ && ssh-keygen -A
+RUN printf 'PasswordAuthentication yes\nPermitRootLogin yes\n' > /etc/ssh/sshd_config.d/10-lab.conf \
+ && openssl req -x509 -newkey rsa:2048 -nodes -days 5 -subj "/CN=shop.lab" \
+      -keyout /etc/ssl/private/lab.key -out /etc/ssl/certs/lab.crt 2>/dev/null \
+ && rm -f /etc/nginx/sites-enabled/default
+# files left in the web root (found by `aisec recon web`), a browsable backup folder
+RUN mkdir -p /var/www/html/.git /var/www/html/backup \
+ && mkdir -p /var/www/html/static \
+ && echo '<h1>shop.lab</h1><script src="/static/app.js"></script>' > /var/www/html/index.html \
+ && printf 'const client = new OpenAI({apiKey: "sk-proj-%s"});\n' \
+      "$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)" > /var/www/html/static/app.js \
+ && echo 'ref: refs/heads/main' > /var/www/html/.git/HEAD \
+ && printf 'APP_ENV=production\nDB_PASSWORD=lab-only-not-a-real-secret\n' > /var/www/html/.env \
+ && echo '<?php phpinfo(); ?>' > /var/www/html/phpinfo.php \
+ && echo 'lab' > /var/www/html/backup/shop-2026-12-01.sql.gz \
+ && mkdir -p /var/www/html/api /var/www/html/v1 \
+ && echo '{"models": [{"name": "llama3.2:3b"}]}' > /var/www/html/api/tags \
+ && echo '{"object": "list", "data": [{"id": "mistral-small"}]}' > /var/www/html/v1/models
+# a backup from cron whose line carries a password (aisec must never collect it) and extra authorized keys:
+# an old RSA 1024 key with a personal comment, a restricted automation key
+RUN printf '30 2 * * * root RESTIC_PASSWORD=lab-only-backup-password restic -r /srv/backup backup /var/www\n' \
+      > /etc/cron.d/backup \
+ && ssh-keygen -q -t rsa -b 1024 -N "" -C "old-laptop wens@example.com" -f /tmp/old && mv /tmp/old.pub /etc/lab-old.pub \
+ && ssh-keygen -q -t ed25519 -N "" -C "ci" -f /tmp/ci \
+ && printf 'from="192.0.2.10",command="/usr/local/bin/backup",restrict %s\n' "$(cat /tmp/ci.pub)" > /etc/lab-ci.pub \
+ && rm -f /tmp/old /tmp/ci /tmp/ci.pub
+COPY nginx-lab.conf /etc/nginx/sites-enabled/lab.conf
+COPY entrypoint.sh /entrypoint.sh
+EXPOSE 22 80 443
+ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]

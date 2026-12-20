@@ -1,0 +1,12 @@
+# Accepted risks as code (aisec run --accepted .aisec/accepted.yaml): reviewed like any other change.
+accepted:
+  - rule: doc-visible-injection
+    resource: AGENTS.md
+    reason: AGENTS.md is written for AI coding agents; addressing them is its purpose
+    by: wens
+    until: 2027-06-30
+  - rule: doc-visible-injection
+    resource: "docs/*.md"
+    reason: The documentation quotes injection phrases as examples of what the scanners detect
+    by: wens
+    until: 2027-06-30

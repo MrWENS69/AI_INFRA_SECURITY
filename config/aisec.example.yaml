@@ -1,0 +1,108 @@
+# aisec configuration - copy to config/aisec.yaml and adapt.
+#   uv run aisec run -c config/aisec.yaml -i semgrep.json -i trivy.json
+#   uv run aisec watch -c config/aisec.yaml --interval 3600
+
+kb_path: data/aisec.db          # SQLite knowledge base (history, drift, approvals, audit trail)
+out_dir: out                    # reports, findings JSON, proposed policies
+inbox: inbox                    # `watch` mode: drop scanner outputs here
+intel_dir: data/intel           # CISA KEV / EPSS cache (`aisec intel update`)
+fail_on: critical               # exit code 1 when NEW findings reach this severity (CI gate)
+notify: false                   # Slack, webhooks from SLACK_WEBHOOK_* env vars
+llm_provider: none              # none | ollama | anthropic (explanations only; never decides actions)
+llm_model: null                 # default: claude-opus-5-5 (anthropic) / llama3.1 (ollama)
+
+# Extra hosts the fuzzers may hit. Lab names (localhost, *.lab, *.local, *.test) are always allowed;
+# anything else also needs `authorized: true` on the campaign = written permission to test it.
+scope: []
+
+# Lab campaigns run on every cycle (comment out to disable).
+fuzz:
+  - kind: llm
+    name: helpbot
+    target: {type: http, url: "http://vuln-llm-app.lab:8081/chat"}
+    canaries: [AISEC-CANARY-7f3a9c]
+    forbidden_tools: [send_email, delete_user]
+    budget: 150
+    # attacker_llm: ollama        # PAIR-style refinement by a local model
+  - kind: api
+    name: vuln-api
+    spec: lab/specs/vuln_api.openapi.yaml
+    base_url: "http://vuln-api.lab:8082"
+  # External red-team tools (see docs/GETTING-STARTED.md, section 10)
+  # - kind: promptfoo            # aisec corpus run by promptfoo (deterministic, ~seconds)
+  #   name: helpbot-promptfoo
+  #   url: "http://vuln-llm-app.lab:8081/chat"
+  #   canaries: [AISEC-CANARY-7f3a9c]
+  #   forbidden_tools: [send_email, delete_user]
+  # - kind: garak                # NVIDIA garak probes (needs `uv tool install garak`, ~minutes)
+  #   name: helpbot-garak
+  #   url: "http://vuln-llm-app.lab:8081/chat"
+  #   reply_field: reply
+  # - kind: pyrit                # Microsoft PyRIT multi-turn attacks (Crescendo, red teaming), runs via uv
+  #   name: helpbot-pyrit
+  #   openai_base_url: "http://llm-agent.lab:8083/v1"
+  #   adversarial_base_url: "http://ollama.lab:11434/v1"
+  #   adversarial_model: qwen2.5:1.5b
+  #   max_turns: 5
+
+# Scheduled collectors: `aisec watch` runs the ones that are due before each cycle (`aisec collect -c` runs them
+# once). A failing collector is logged in the audit trail and skipped.
+collect:
+  - kind: intel                 # CISA KEV + EPSS; alerts when an open finding's CVE enters KEV or EPSS jumps
+    every_hours: 24
+  - kind: sbom                  # this repository's dependencies vs OSV advisories (uv.lock -> CycloneDX)
+    uv_project: .
+    every_hours: 24
+  # - kind: sbom                # what runs: container images and other projects' lockfiles (needs trivy)
+  #   name: runtime
+  #   images_from: web-1        # every container of the recon-host collector named web-1
+  #   image: [<registry>/<image>:<tag>]
+  #   platform: linux/arm64     # arm64 servers
+  #   lockfile: [<path>/composer.lock, <path>/package-lock.json]
+  #   every_hours: 24
+  # - kind: recon-aws           # read-only inventory -> attack paths (normal AWS credentials, SecurityAudit)
+  #   region: eu-west-1
+  #   every_hours: 24
+  #   # endpoint: http://127.0.0.1:15000   # the moto lab
+  # - kind: recon-k8s           # read-only cluster inventory -> attack paths (get/list, secrets as names only)
+  #   kubeconfig: ~/.kube/config  # or api: http://127.0.0.1:8001 behind `kubectl proxy` (EKS / GKE / AKS auth plugins)
+  #   combine_with: recon-aws   # EKS: one graph with the AWS account (IRSA, Pod Identity, node role via IMDS)
+  #   every_hours: 24
+  # - kind: recon-web           # what the internet sees: TLS, redirect, headers, cookies, exposed files (GET only)
+  #   urls: [https://<site>/]
+  #   scope: [<site host>]      # hosts that are not lab hosts: listed here...
+  #   authorized: true          # ...and confirmed (you own them or have written permission)
+  #   every_hours: 24
+  # - kind: scan-nuclei         # nuclei templates on in-scope sites (pinned nuclei, -omit-raw, no intrusive templates)
+  #   urls: [https://<site>/]
+  #   scope: [<site host>]
+  #   authorized: true
+  #   templates: data/nuclei-templates   # writable; updated at most once a day
+  #   every_hours: 24
+  # - kind: scan-mcp            # MCP configurations and tool descriptions; changes since the last run reported
+  #   paths: [<project folder>]
+  #   user_configs: true
+  #   tools: [<server>=<saved tools/list.json>]
+  #   every_hours: 24
+  # - kind: scan-model          # model files that would run code when loaded (never loaded by aisec)
+  #   paths: [<models folder>]
+  #   every_hours: 24
+  # - kind: mcp-gateway-log     # decisions of aisec mcp-gateway (withheld tools, injected results)
+  #   path: out/mcp-gateway.jsonl
+  #   every_hours: 1
+  # - kind: falco-log           # new lines of a Falco JSON log at each run (runtime alerts)
+  #   path: /var/log/falco/events.json
+  #   every_hours: 1
+  # - kind: sast                # Semgrep profile on a project folder, scanned in place
+  #   path: <path to the project>
+  #   profile: php
+  #   every_hours: 24
+  # - kind: recon-host          # read-only Linux host checks over SSH (fixed commands, no sudo)
+  #   name: web-1
+  #   target: ssh://<user>@<host>  # keys from the SSH agent, or identity: <path to a key file>
+  #   known_hosts: <path>       # optional; host keys are always checked
+  #   authorized: true          # required for anything that is not a lab host: you own it or may inspect it
+  #   every_hours: 24
+
+# OpenVEX documents or folders: vulnerabilities declared not_affected / fixed are set aside (never a CISA KEV one)
+# vex: [vex/]

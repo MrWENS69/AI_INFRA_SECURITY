@@ -1,0 +1,50 @@
+{
+ "policy": {
+  "name": "fix-sg-internet-ingress-sensitive-ports-ipv6",
+  "resource": "aws.security-group",
+  "metadata": {
+   "severity": "high",
+   "category": "network"
+  },
+  "filters": [
+   {
+    "type": "ingress",
+    "CidrV6": {
+     "value": "::/0"
+    },
+    "Ports": [
+     22,
+     3389,
+     5432,
+     3306,
+     1433,
+     27017,
+     6379,
+     9200,
+     5601,
+     2375,
+     2379,
+     10250
+    ]
+   }
+  ],
+  "actions": [
+   {
+    "type": "remove-permissions",
+    "ingress": "matched"
+   }
+  ]
+ },
+ "version": "0.9.53",
+ "execution": {
+  "id": "56cafa40-f4a4-48b8-a093-93b6e80375a5",
+  "start": 1797636540.37572,
+  "end_time": 1797636540.3886108,
+  "duration": 0.012890815734863281
+ },
+ "config": {
+  "region": "eu-west-1",
+  "dryrun": true,
+  "account_id": "123456789012"
+ }
+}

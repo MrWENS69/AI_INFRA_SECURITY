@@ -1,0 +1,79 @@
+# Cloud Custodian - high-priority Azure and GCP policies (AWS lives in high-priority-aws.yml).
+# Needs the c7n-azure / c7n-gcp plugins:  uv tool install c7n --with c7n-azure --with c7n-gcp
+# Detection-only unless the name starts with fix- (then: --dryrun first, apply after approval).
+
+policies:
+  # --- Azure -----------------------------------------------------------------
+  - name: fix-azure-nsg-close-ssh-rdp-from-internet
+    resource: azure.networksecuritygroup
+    metadata:
+      severity: high
+      category: network
+    filters:
+      - type: ingress
+        ports: "22,3389"
+        match: any
+        access: Allow
+        source: "*"
+    actions:
+      - type: close
+        ports: "22,3389"
+        direction: Inbound
+
+  - name: detect-azure-storage-public-blob-access
+    resource: azure.storage
+    metadata:
+      severity: high
+      category: data
+    filters:
+      - type: value
+        key: properties.allowBlobPublicAccess
+        value: true
+
+  - name: detect-azure-storage-http-allowed
+    resource: azure.storage
+    metadata:
+      severity: medium
+      category: data
+    filters:
+      - type: value
+        key: properties.supportsHttpsTrafficOnly
+        value: false
+
+  - name: detect-azure-keyvault-no-purge-protection
+    resource: azure.keyvault
+    metadata:
+      severity: medium
+      category: secrets
+    filters:
+      - type: value
+        key: properties.enablePurgeProtection
+        value: absent
+
+  # --- GCP -------------------------------------------------------------------
+  - name: detect-gcp-firewall-open-to-internet
+    resource: gcp.firewall
+    metadata:
+      severity: high
+      category: network
+    filters:
+      - type: value
+        key: sourceRanges
+        value: "0.0.0.0/0"
+        op: contains
+      - type: value
+        key: direction
+        value: INGRESS
+      - type: value
+        key: disabled
+        value: false
+
+  - name: detect-gcp-bucket-uniform-access-disabled
+    resource: gcp.bucket
+    metadata:
+      severity: medium
+      category: data
+    filters:
+      - type: value
+        key: iamConfiguration.uniformBucketLevelAccess.enabled
+        value: false

@@ -1,0 +1,708 @@
+# Remediation catalog used by the Remediation Agent.
+#
+# First matching entry wins. A ``match`` block is a set of regexes (case-insensitive)
+# that must ALL match: source, rule (rule_id), title, category.
+# Placeholders in ``policy`` / ``steps`` (string.Template syntax):
+#   ${resource}     full resource id (ARN, path, package@version...)
+#   ${resource_id}  last segment of the resource (sg-123, bucket name, i-abc...)
+#   ${slug}         short safe name for policy names
+#   ${rule_id} ${title} ${location} ${fixed}
+#
+# destructive: true  -> the change can remove access or break workloads: it is queued
+#                       for human approval and never auto-applied.
+# destructive: false -> detect-only policy, PR suggestion or documentation: auto-approved.
+#
+# Every Custodian policy here is checked with `custodian validate` in tests/test_policies.py.
+
+entries:
+  # ------------------------------------------------------------------ Cloud Custodian findings (aisec approvals apply)
+  - id: custodian-fix
+    match: {source: custodian, rule: "^fix-"}
+    title: Apply Custodian fix ${rule_id}
+    summary: Cloud Custodian matched this resource with a remediation policy. The fix is the policy itself; aisec runs it in dry-run, executes it only after approval, then re-runs it to verify nothing matches anymore.
+    steps:
+      - "Dry-run: uv run aisec approvals apply <id>"
+      - "Approve: uv run aisec approvals approve <id> --by <name>"
+      - "Execute and verify: uv run aisec approvals apply <id> --execute"
+    policy_kind: custodian
+    destructive: true
+    verify: The same policy in dry-run matches 0 resources (done automatically after --execute).
+
+  - id: custodian-detect
+    match: {source: custodian, rule: "^detect-"}
+    title: Review ${resource_id} flagged by ${rule_id}
+    summary: A detect-only Custodian policy matched this resource. No automatic change; fix it at the source (IaC) or accept the risk.
+    steps:
+      - Check why the resource is in this state and fix it in the code that creates it.
+      - If the exposure is intended, record it with aisec risk accept <fingerprint> --reason ...
+    policy_kind: process
+    destructive: false
+    verify: The detect policy no longer matches this resource on the next run.
+
+  # ------------------------------------------------------------------ attack paths (aisec recon aws)
+  - id: attack-path
+    match: {source: "^attack-path$"}
+    title: Break the attack path to ${resource}
+    summary: Several findings chain into one path from the internet. Removing any single step breaks the whole path, so fix the cheapest step first, then the others as defense in depth.
+    steps:
+      - Pick the step that is cheapest to fix (often the first one, network exposure) and fix it in the code that creates the resource.
+      - "Confirm the path is gone: uv run aisec recon aws --paths"
+    policy_kind: ""
+    destructive: false
+    verify: aisec paths on a fresh inventory no longer lists this path.
+
+  # ------------------------------------------------------------------ AWS network
+  # ------------------------------------------------------------------ Linux hosts (aisec recon host): proposals only
+  - id: host-ssh
+    match: {source: "^recon-host$", rule: "^host-ssh-"}
+    title: Harden the SSH daemon of ${resource_id} (${rule_id})
+    summary: SSH must accept keys only. Change it with a second session open, so a mistake does not lock you out.
+    steps:
+      - "Keep an SSH session open, then in /etc/ssh/sshd_config.d/00-hardening.conf (read first): PasswordAuthentication no, KbdInteractiveAuthentication no, PermitRootLogin no (or prohibit-password), PermitEmptyPasswords no."
+      - "Check the syntax: sudo sshd -t, then sudo systemctl reload ssh. Open a NEW session before closing the old one."
+    policy_kind: process
+    destructive: true
+    verify: uv run aisec recon host --target <same target> no longer reports ${rule_id}; a password login is refused.
+
+  - id: host-exposed-port
+    match: {source: "^recon-host$", rule: "^host-(sensitive-port-public|unexpected-public-ports)$"}
+    title: Stop exposing ${location} on ${resource_id}
+    summary: A service listens on all interfaces. Databases, caches and admin UIs should only listen on 127.0.0.1 or a private network.
+    steps:
+      - "Bind the service to 127.0.0.1 (or the private interface) in its own config; for a container, publish the port as 127.0.0.1:<port>:<port>."
+      - Or, if it must stay reachable, allow only known sources in the host firewall.
+    policy_kind: process
+    destructive: true
+    verify: ss -tuln on the host shows the port on 127.0.0.1 only; aisec recon host no longer reports it.
+
+  - id: host-firewall
+    match: {source: "^recon-host$", rule: "^host-no-firewall$"}
+    title: Add a host firewall on ${resource_id}
+    summary: Default-deny inbound, allow SSH and the published web ports. Apply it with a console or a second session ready, and a rollback timer.
+    steps:
+      - "nftables: an inet filter table with an input chain policy drop, accepting established/related, lo, ICMP, tcp 22, 80, 443 (adapt)."
+      - "Test with a rollback: sudo nft -f new.nft && sleep 60 && sudo nft flush ruleset (cancel the sleep once SSH still works), then enable the nftables service."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host reports an active firewall service; a port scan from outside only sees the allowed ports.
+
+  - id: host-patching
+    match: {source: "^recon-host$", rule: "^host-(security-updates|reboot-required|apt-lists-stale)$"}
+    title: Patch ${resource_id} (${rule_id})
+    summary: Install the pending security updates and make it automatic.
+    steps:
+      - "sudo apt-get update && sudo apt-get upgrade (or unattended-upgrade -d for security only)."
+      - "Enable automatic security updates: sudo apt-get install unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades."
+      - Reboot in a maintenance window when a new kernel or libc is installed (or use livepatch).
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host shows no pending security update and no reboot required.
+
+  - id: host-nginx
+    match: {source: "^recon-host$", rule: "^host-(nginx-|tls-cert-)"}
+    title: Fix the Nginx / TLS configuration of ${resource_id} (${rule_id})
+    summary: Modern TLS only, security headers on every server block, admin areas behind access control, a default server that answers 444, certificates renewed automatically.
+    steps:
+      - "ssl_protocols TLSv1.2 TLSv1.3; ssl_ciphers from a current Mozilla intermediate profile (in nginx.conf AND every server that overrides them)."
+      - "add_header Strict-Transport-Security, X-Content-Type-Options nosniff, X-Frame-Options (or a CSP) in each server block: one add_header there drops the http-level ones."
+      - "Admin interfaces: allow <VPN / office range>; deny all; or auth_request / basic auth."
+      - "Default server: listen 80/443 default_server; return 444. Certificates: check the certbot / ACME timer (systemctl list-timers)."
+      - "sudo nginx -t && sudo systemctl reload nginx."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host no longer reports ${rule_id} at ${location}.
+
+  - id: host-intrusion-prevention
+    match: {source: "^recon-host$", rule: "^host-(no-intrusion-prevention|crowdsec-)"}
+    title: Block brute force and scans on ${resource_id} (${rule_id})
+    summary: CrowdSec (with a firewall bouncer, otherwise it only detects) or Fail2ban on the SSH and web logs.
+    steps:
+      - "Install CrowdSec and the nftables / iptables firewall bouncer; add the sshd and nginx collections."
+      - "Keep the hub fresh: sudo cscli hub update && sudo cscli hub upgrade (a daily timer)."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host shows crowdsec and its bouncer active (or fail2ban), hub younger than 30 days.
+
+  - id: host-services
+    match: {source: "^recon-host$", rule: "^host-(failed-units|app-runtime-as-root)$"}
+    title: Fix services on ${resource_id} (${rule_id})
+    summary: Failed units often mean missed backups, renewals or updates; applications should not run as root.
+    steps:
+      - "systemctl --failed, then journalctl -u <unit> for each one; fix or remove it."
+      - "Run applications as a dedicated user (User= in the systemd unit) or as rootless containers."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host no longer reports ${rule_id}.
+
+  - id: host-backups
+    match: {source: "^recon-host$", rule: "^host-(no-backup|backup-(failed|stale|unmonitored))$"}
+    title: Fix the backups of ${resource_id} (${rule_id})
+    summary: A scheduled, off-host, encrypted backup that is checked and restored from time to time.
+    steps:
+      - "restic or borg to a repository on another host / provider, run by a systemd timer (OnFailure= to alert)."
+      - "Check the last runs: systemctl list-timers; journalctl -u <backup service>; restic snapshots / borg list."
+      - "Test a restore regularly; keep the repository password outside the host (password manager)."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host shows a backup timer whose last run succeeded less than 2 days ago.
+
+  - id: host-ssh-keys
+    match: {source: "^recon-host$", rule: "^host-ssh-(weak-key|root-keys-unrestricted|many-keys)$"}
+    title: Clean up the SSH keys of ${resource_id} (${rule_id})
+    summary: ed25519 keys only, one per person / machine, no direct root login.
+    steps:
+      - "Replace DSA / short RSA keys: ssh-keygen -t ed25519, add the new public key, remove the old one."
+      - "Remove keys nobody can name; restrict automation keys (from=\"<ip>\",command=\"...\",restrict)."
+      - "Log in as a normal user and use sudo; PermitRootLogin no."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host no longer reports ${rule_id}.
+
+  - id: host-containers
+    match: {source: "^recon-host$", rule: "^container-"}
+    title: Harden the container ${location} on ${resource_id} (${rule_id})
+    summary: Containers should publish ports on 127.0.0.1 behind the reverse proxy, run without extra privileges or host namespaces, mount only their data, have limits, a pinned and recent image, and get secrets as files.
+    steps:
+      - "Ports: -p 127.0.0.1:<port>:<port> (PublishPort=127.0.0.1:... in a quadlet .container file)."
+      - "Privileges: drop --privileged / --cap-add / --network host / --pid host unless the service really needs them; never mount the engine socket."
+      - "Mounts: only the data folder of the service, read-only when possible."
+      - "Limits and restart: --memory / --cpus, and run it from a quadlet / systemd unit (Restart=on-failure)."
+      - "Image: pin a version or digest, rebuild / pull regularly (podman auto-update with a pinned tag)."
+      - "Secrets: podman secret create, then --secret <name> (a file under /run/secrets), not -e PASSWORD=..."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon host no longer reports ${rule_id} for ${location}.
+
+  # ------------------------------------------------------------------ Sites seen from outside (aisec recon web)
+  - id: web-exposed-file
+    match: {source: "^recon-web$", rule: "^web-(exposed-file|directory-listing)$"}
+    title: Remove or block ${location} (${rule_id})
+    summary: A file or folder that should never be public is downloadable. Assume its content is known (rotate any credential it held), then remove it and block the pattern.
+    steps:
+      - "Remove the file from the web root (deploy from a build without .git / .env / dumps)."
+      - "Block hidden files and listings: nginx location ~ /\\.(?!well-known) { deny all; } and autoindex off; Apache RedirectMatch 404 /\\. and Options -Indexes."
+      - "If it was a .env, a dump or .htpasswd: rotate the credentials it contained."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon web no longer reports ${location}.
+
+  - id: web-client-api-key
+    match: {source: "^recon-web$", rule: "^web-client-api-key$"}
+    title: Revoke the key shipped in the JavaScript of ${resource_id}
+    summary: A key in front-end code belongs to everyone who loads the page.
+    steps:
+      - "Revoke / rotate the key at the provider now; check its usage logs for calls you did not make."
+      - "Move the call behind your backend (the browser calls your API, your server holds the key), or use a key type meant for browsers, restricted by referrer and API."
+      - "Find how it got into the bundle (a VITE_ / NEXT_PUBLIC_ / REACT_APP_ variable) and add a secret scan to the build."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon web no longer reports web-client-api-key for ${resource_id}.
+
+  - id: aibom-review
+    match: {source: "^aibom-diff$", rule: "^aibom-"}
+    title: Review the AI change on ${resource} (${rule_id})
+    summary: A new or changed AI component appeared between two AI-BOMs. Nothing is wrong yet, but nobody may have reviewed it.
+    steps:
+      - "Find who added it and why (the pull request, the deployment)."
+      - "Check it: aisec scan mcp for an MCP server, aisec scan model for a model file, the provider's data terms for an AI library or service, aisec recon k8s / host for a workload."
+      - "Approved: accept it in .aisec/accepted.yaml with an owner, a reason and an expiry, so the next diff stays quiet. Not approved: remove it."
+    policy_kind: process
+  - id: k8s-ai-workloads
+    match: {source: "^recon-k8s$", rule: "^k8s-ai-"}
+    title: Put ${resource} behind authentication and a NetworkPolicy (${rule_id})
+    summary: Ray, Jupyter, MLflow, model servers and vector databases start without authentication by default. Published by a Service, they serve anyone; inside the cluster, any compromised pod.
+    steps:
+      - "Make the Service ClusterIP (aisec proposes the API call when the Service is a LoadBalancer or NodePort) or remove the Ingress rule."
+      - "If users must reach it: an authenticating proxy in front (oauth2-proxy, the Ingress controller's auth), Jupyter token / password, MLflow basic auth, vLLM --api-key, Qdrant API key."
+      - "Add a NetworkPolicy that only admits its clients, and check the CNI enforces it (aisec reports when it does not)."
+      - "Check the logs for jobs, generations, model or collection changes you did not expect."
+    policy_kind: process
+  - id: web-ai-endpoints
+    match: {source: "^recon-(web|host)$", rule: "^(web-(ollama-exposed|model-api-exposed|mcp-exposed|agent-card-no-auth)|container-ai-exposed)$"}
+    title: Close the AI endpoint of ${resource_id} (${rule_id})
+    summary: Model servers and MCP servers start without authentication by default. Published as they are, they serve anyone.
+    steps:
+      - "Bind the service to 127.0.0.1 or a private network (OLLAMA_HOST=127.0.0.1, vLLM --host 127.0.0.1, a container published as -p 127.0.0.1:<port>:<port>); firewall the port."
+      - "If it must be reached: an authenticating reverse proxy, an API key (vLLM --api-key), OAuth on the MCP endpoint (and aisec mcp-gateway in front)."
+      - "Check the logs for use you did not expect (generations, pulled or deleted models, tool calls)."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon web no longer reports ${rule_id} for ${resource_id}.
+
+  - id: web-tls-headers
+    match: {source: "^recon-web$", rule: "^web-(tls-|no-https-redirect|missing-hsts|missing-headers|cookie-flags|version-banner)"}
+    title: Fix TLS / HTTP settings of ${resource_id} (${rule_id})
+    summary: A trusted, auto-renewed certificate, TLS 1.2+ only, everything redirected to HTTPS with HSTS, security headers, cookies with Secure / HttpOnly / SameSite, no version banners.
+    steps:
+      - "Certificate from a public CA for the site's name, renewed by an ACME client (check its timer)."
+      - "ssl_protocols TLSv1.2 TLSv1.3; return 301 https://$host$request_uri on port 80; Strict-Transport-Security max-age=31536000."
+      - "Headers: Content-Security-Policy, X-Content-Type-Options nosniff, Referrer-Policy, frame protection."
+      - "Cookies: session.cookie_secure=1, session.cookie_httponly=1, session.cookie_samesite=Lax (PHP) or the framework's equivalent."
+      - "server_tokens off; expose_php = Off."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon web no longer reports ${rule_id} for ${resource_id}.
+
+  # ------------------------------------------------------------------ MCP servers of AI agents (aisec scan mcp)
+  - id: agent-permissions
+    match: {source: "^mcp$", rule: "^(mcp-auto-approved-tools|agent-)"}
+    title: Put a human back in the loop for ${resource_id} (${rule_id})
+    summary: Auto-approval turns any prompt injection into an action. Keep it for read-only tools and specific commands.
+    steps:
+      - "Remove wildcards (Bash, Bash(*), mcp__server, alwaysAllow / autoApprove of write tools, Gemini trust: true, chat.tools.autoApprove, approval_policy never, bypassPermissions)."
+      - "Allow by name what is safe and frequent (Bash(npm test), Bash(git status), read-only MCP tools)."
+      - "Run unattended agents in a disposable sandbox without credentials, and put aisec mcp-gateway in front of MCP servers."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan mcp no longer reports ${rule_id} for ${resource_id}.
+
+  - id: mcp-config
+    match: {source: "^mcp$", rule: "^mcp-(inline-secret|unpinned-package|unpinned-image|remote-plaintext|credentials-exposed|broad-filesystem|container-escape)$"}
+    title: Fix the MCP server ${resource_id} (${rule_id})
+    summary: An MCP server runs with the agent's access. Pin what it runs, keep secrets out of the file, give it only what it needs.
+    steps:
+      - "Secrets: rotate the credential, then reference it (\"env\": {\"TOKEN\": \"${env:TOKEN}\"} or a VS Code ${input:...} prompt); never commit the file with a value in it."
+      - "Packages: pin an exact version (npx -y pkg@1.2.3, uvx pkg==1.2.3, image@sha256:...) and update it on purpose after reading the changes."
+      - "Access: allow only the project folders a file server needs; no ~/.ssh, ~/.aws, ~/.kube or engine socket; no --privileged / host namespaces."
+      - "Remote servers: https:// only, a token scoped to what the agent needs."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan mcp no longer reports ${rule_id} for ${resource_id}.
+
+  - id: mcp-tools
+    match: {source: "^mcp$", rule: "^mcp-tool-"}
+    title: Review the MCP tool ${resource_id} (${rule_id})
+    summary: The model obeys tool descriptions. A tool that carries instructions, changes after approval or runs commands must be blocked or contained.
+    steps:
+      - "Poisoned / invisible text / shadowing / exfiltration: disable the server now (\"disabled\": true or remove it), check what the agent did with it (logs, sent mail, files read), report it to the maintainer."
+      - "Changed description: compare with the previous inventory (aisec scan mcp --baseline); re-approve only after reading the new text."
+      - "Command execution: require a confirmation for every call, run the server in a sandbox without credentials or network."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan mcp no longer reports ${rule_id} for ${resource_id}.
+
+  - id: mcp-gateway
+    match: {source: "^mcp-gateway$"}
+    title: Review what the MCP gateway stopped on ${resource_id} (${rule_id})
+    summary: The gateway kept something from the agent. Decide on purpose instead of approving in bulk.
+    steps:
+      - "Withheld or changed tool: read it (aisec mcp-gateway pending --name <server>); approve only a description you understand (aisec mcp-gateway approve --name <server> --tool <tool>); a poisoned one means removing the server and reporting it."
+      - "Injected result: find the source (the page, issue or file the tool read), check what the agent did right after; keep --on-injection block."
+      - "Blocked call: find out how the agent learned about the tool (an old list, another tool's output, a prompt)."
+    policy_kind: process
+    destructive: true
+    verify: no new event of this kind for ${resource_id} in the gateway log.
+
+  # ------------------------------------------------------------------ AI agents in CI (aisec scan workflows)
+  - id: ci-agents
+    match: {source: "^workflow-scan$"}
+    title: Lock down the AI agent job ${resource_id} (${rule_id})
+    summary: Text from issues, comments and pull requests is attacker input. The job must not be able to do much with it.
+    steps:
+      - "Who: run only for members (if: contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)), never on pull_request_target with the head checked out."
+      - "What: permissions: contents: read (issues / pull-requests: write only to comment), no other secret in the job, allowlisted tools (Bash(npm test) rather than Bash), no --yolo / --dangerously-* / danger-full-access."
+      - "Input: never paste ${{ github.event.* }} into prompts or run: steps; pass it through env and quote it."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan workflows no longer reports ${rule_id} for ${resource_id}.
+
+  # ------------------------------------------------------------------ documents for RAG / agents (aisec scan docs)
+  - id: rag-documents
+    match: {source: "^docs-scan$"}
+    title: Clean ${resource_id} before an AI reads it (${rule_id})
+    summary: A RAG index or an agent treats document text as context it may obey. Hidden instructions must not get in.
+    steps:
+      - "Remove the passages (or the whole document) before indexing; strip HTML comments, hidden elements, alt text with instructions and Unicode tag characters in the ingestion pipeline."
+      - "Find where the document came from (a scraped page, an uploaded file, a ticket) and treat that source as untrusted."
+      - "Keep the model's tools narrow while it reads retrieved text (aisec mcp-gateway screens tool results the same way)."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan docs no longer reports ${resource_id}.
+
+  # ------------------------------------------------------------------ AI model files (aisec scan model)
+  - id: model-files
+    match: {source: "^model-scan$"}
+    title: Do not load ${resource_id} as it is (${rule_id})
+    summary: Pickle-based model files run code on load. Use formats that cannot, and load the others in a safe mode.
+    steps:
+      - "Code on load (critical): delete the file, check where it came from (hub account, commit, mirror) and whether anything loaded it already (process history, outbound connections)."
+      - "Prefer safetensors (or GGUF / ONNX) versions of the model; convert trusted checkpoints once, in a sandbox."
+      - "If a pickle must be loaded: torch.load(path, weights_only=True), never pickle.load / joblib.load on files you did not produce."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan model no longer reports ${resource_id}.
+
+  # ------------------------------------------------------------------ runtime alerts (Falco)
+  - id: falco-runtime
+    match: {source: "^falco$"}
+    title: Investigate the runtime alert on ${resource_id} (${rule_id})
+    summary: Something happened, it is not a misconfiguration. Contain first, keep the evidence, then find the cause.
+    steps:
+      - "Look at the full Falco events for the workload (the alert keeps no command line): falco logs / Falcosidekick UI, kubectl describe / logs, who deployed it last."
+      - "Contain without deleting: a deny-all NetworkPolicy on the pod's labels (or stop the container's network), cordon the node if a container escape is suspected; snapshot / copy what you need first."
+      - "Rotate every credential the workload could reach (service account token, cloud role, secrets mounted or in env)."
+      - "Fix the cause (image, exposed service, RBAC) found by the attack paths, then redeploy from a clean image."
+    policy_kind: process
+    destructive: true
+    verify: no new Falco alert of this rule on ${resource_id}; the attack path through it is closed (aisec paths).
+
+  # ------------------------------------------------------------------ AWS AI services (aisec recon aws)
+  - id: aws-ai-services
+    match: {source: "^recon-aws$", rule: "^aws-(sagemaker|bedrock)-"}
+    title: Harden the AI service ${resource_id} (${rule_id})
+    summary: Notebooks run arbitrary code with their role; model endpoints and agents handle prompts and data that must stay inside.
+    steps:
+      - "SageMaker notebooks: DirectInternetAccess Disabled in a VPC subnet with endpoints, RootAccess Disabled, a customer KMS key; a scoped execution role (no s3:* on *)."
+      - "Who can open a notebook: sagemaker:CreatePresignedNotebookInstanceUrl only for its owners (opening it means acting as its role)."
+      - "Models: EnableNetworkIsolation when the container needs no network."
+      - "Bedrock: model invocation logging to an encrypted log group or bucket; a guardrail (prompt attack filter, denied topics, PII) on user-facing agents and applications."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon aws no longer reports ${rule_id} for ${resource_id}.
+
+  - id: aws-sg-internet-ingress
+    match: {source: prowler, rule: "ec2_securitygroup_allow_ingress_from_internet|ec2_securitygroup_.*0_0_0_0|securitygroup.*internet"}
+    title: Remove internet ingress from security group ${resource_id}
+    summary: The security group accepts traffic from 0.0.0.0/0. Automated scanners find such ports within minutes; remove the rule or restrict it to known CIDRs.
+    steps:
+      - Confirm with the owner which source ranges legitimately need access.
+      - Dry-run the policy, check the matched rule, then run it after approval.
+      - Repeat for IPv6 (::/0) rules if present.
+      - Prefer SSM Session Manager or a VPN over exposed SSH/RDP.
+    policy_kind: custodian
+    destructive: true
+    verify: Re-run Prowler check ${rule_id} (it must PASS) and `aws ec2 describe-security-groups --group-ids ${resource_id}`.
+    policy: |
+      policies:
+        - name: sg-remove-internet-ingress-${slug}
+          resource: aws.security-group
+          filters:
+            - type: value
+              key: GroupId
+              value: "${resource_id}"
+            - type: ingress
+              Cidr:
+                value: "0.0.0.0/0"
+          actions:
+            - type: remove-permissions
+              ingress: matched
+
+  # ------------------------------------------------------------------ AWS data
+  - id: aws-s3-public
+    match: {source: prowler, rule: "s3_bucket_(public|level_public_access_block|policy_public|acl_prohibited)|s3_account_level_public_access"}
+    title: Block public access on S3 bucket ${resource_id}
+    summary: The bucket can be read or written publicly. Public buckets are among the first things automated (and AI-driven) attackers enumerate.
+    steps:
+      - Check whether the bucket intentionally serves public content (prefer CloudFront + OAC instead).
+      - Dry-run, then apply the public access block after approval.
+      - Enable the account-level S3 Block Public Access as a guardrail.
+    policy_kind: custodian
+    destructive: true
+    verify: Re-run Prowler s3 checks and `aws s3api get-public-access-block --bucket ${resource_id}`.
+    policy: |
+      policies:
+        - name: s3-block-public-${slug}
+          resource: aws.s3
+          filters:
+            - type: value
+              key: Name
+              value: "${resource_id}"
+            - type: check-public-block   # vulnerable state: lets the post-fix verification reach 0 matches
+          actions:
+            - type: set-public-block
+              BlockPublicAcls: true
+              IgnorePublicAcls: true
+              BlockPublicPolicy: true
+              RestrictPublicBuckets: true
+
+  - id: aws-rds-public
+    match: {source: prowler, rule: "rds_instance_no_public_access|rds_.*public"}
+    title: Make RDS instance ${resource_id} private
+    summary: The database endpoint is publicly accessible. Databases should only be reachable from inside the VPC.
+    steps:
+      - Check which clients connect from outside the VPC and move them to private connectivity.
+      - Apply after approval during a maintenance window.
+    policy_kind: custodian
+    destructive: true
+    verify: "`aws rds describe-db-instances --db-instance-identifier ${resource_id}` shows PubliclyAccessible: false."
+    policy: |
+      policies:
+        - name: rds-make-private-${slug}
+          resource: aws.rds
+          filters:
+            - type: value
+              key: DBInstanceIdentifier
+              value: "${resource_id}"
+            - type: value
+              key: PubliclyAccessible
+              value: true
+          actions:
+            - type: set-public-access
+              state: false
+
+  # ------------------------------------------------------------------ AWS compute
+  - id: aws-imdsv2
+    match: {source: prowler, rule: "ec2_instance_imdsv2_enabled|imdsv2"}
+    title: Require IMDSv2 on instance ${resource_id}
+    summary: IMDSv1 lets any SSRF in an application read the instance role credentials (the Capital One pattern). IMDSv2 with hop limit 1 blocks it.
+    steps:
+      - Check that the instance software uses a recent AWS SDK (IMDSv2 capable).
+      - Apply after approval; containers on the host may need hop limit 2.
+    policy_kind: custodian
+    destructive: true
+    verify: "`aws ec2 describe-instances --instance-ids ${resource_id}` shows HttpTokens: required."
+    policy: |
+      policies:
+        - name: ec2-require-imdsv2-${slug}
+          resource: aws.ec2
+          filters:
+            - type: value
+              key: InstanceId
+              value: "${resource_id}"
+            - type: value
+              key: MetadataOptions.HttpTokens
+              value: optional
+          actions:
+            - type: set-metadata-access
+              tokens: required
+              hop-limit: 1
+
+  # ------------------------------------------------------------------ AWS identity
+  - id: aws-iam-admin
+    match: {source: prowler, rule: "iam_.*(administrative|administratoraccess|privilege_escalation|full_access|no_wildcard)"}
+    title: Review over-privileged IAM principal ${resource_id}
+    summary: The principal has administrator or privilege-escalation permissions. A single leaked credential then means full account takeover.
+    steps:
+      - Use IAM Access Analyzer / last-accessed data to generate a least-privilege policy.
+      - Replace the broad policy, keep break-glass admin roles behind MFA and alerts.
+      - Never remove admin access automatically (lock-out risk).
+    policy_kind: custodian
+    destructive: false
+    verify: Re-run Prowler IAM checks; Access Analyzer shows no unused admin permissions.
+    policy: |
+      policies:
+        - name: iam-roles-with-admin-${slug}
+          resource: aws.iam-role
+          filters:
+            - type: has-specific-managed-policy
+              value: AdministratorAccess
+
+  - id: aws-root
+    match: {source: prowler, rule: "iam_root_|iam_no_root_access_key|iam_avoid_root"}
+    title: Lock down the root account
+    summary: Root has unrestricted access; it must have hardware MFA, no access keys and no daily use.
+    steps:
+      - Delete root access keys, enable hardware MFA, store credentials offline.
+      - Alert on any root login (EventBridge rule on root sign-in).
+      - With AWS Organizations, use centralized root access management.
+    policy_kind: process
+    destructive: false
+    verify: Prowler iam_root_* checks PASS.
+
+  - id: aws-iam-console-mfa
+    match: {source: prowler, rule: "iam_user_mfa_enabled_console_access|iam_user_hardware_mfa|mfa_enabled"}
+    title: Enforce MFA for console user ${resource_id}
+    summary: A console password without MFA can be phished or sprayed.
+    steps:
+      - Ask the user to enroll MFA (hardware or passkey preferred).
+      - Add an IAM policy that denies everything except MFA enrollment when MFA is absent.
+      - Prefer IAM Identity Center (SSO) over IAM users.
+    policy_kind: custodian
+    destructive: false
+    verify: Credential report shows mfa_active=true for every password-enabled user.
+    policy: |
+      policies:
+        - name: iam-console-users-without-mfa
+          resource: aws.iam-user
+          filters:
+            - type: credential
+              key: password_enabled
+              value: true
+            - type: credential
+              key: mfa_active
+              value: false
+
+  - id: aws-cloudtrail
+    match: {source: prowler, rule: "cloudtrail_multi_region|cloudtrail_.*enabled"}
+    title: Enable multi-region CloudTrail
+    summary: Without a multi-region trail, attacker activity in unused regions is invisible.
+    steps:
+      - Create an organization trail, multi-region, with log file validation, to a locked-down bucket.
+    policy_kind: custodian
+    destructive: false
+    verify: Prowler cloudtrail checks PASS.
+    policy: |
+      policies:
+        - name: account-without-multi-region-cloudtrail
+          resource: aws.account
+          filters:
+            - type: check-cloudtrail
+              global-events: true
+              multi-region: true
+              running: true
+
+  # ------------------------------------------------------------------ Kubernetes
+  - id: k8s-workload-hardening
+    match: {category: "k8s|iac", title: "privileged|host ?network|host ?pid|host ?ipc|hostpath|run(s)? as root|runasnonroot|privilege escalation|capabilit"}
+    title: Enforce pod security baseline (${title})
+    summary: The workload can escape to the node (privileged, host namespaces, hostPath) or runs as root. Kyverno blocks these at admission.
+    steps:
+      - Fix the manifest (${location}) - see the policy rule matching the issue.
+      - Deploy policies/kubernetes/high-priority-kyverno.yml (rules in Audit), review PolicyReports, then switch rules to Enforce.
+      - Run `kyverno test policies/kubernetes/tests` in CI to keep the policies correct.
+    policy_kind: kyverno
+    destructive: true
+    verify: "`kyverno apply policies/kubernetes/high-priority-kyverno.yml --resource <manifest>` reports no failures."
+    policy: |
+      # Rules already maintained in policies/kubernetes/high-priority-kyverno.yml:
+      #   disallow-privileged, disallow-privilege-escalation, disallow-host-namespaces, disallow-host-path,
+      #   disallow-host-ports, require-run-as-non-root, disallow-run-as-uid-0, restrict-capabilities,
+      #   restrict-seccomp, disallow-latest-tag
+      # Each rule starts with validate.failureAction: Audit; switch it to Enforce once PolicyReports are clean.
+
+  # ------------------------------------------------------------------ secrets
+  - id: secrets
+    match: {category: secrets}
+    title: Revoke and rotate the exposed secret (${location})
+    summary: A credential is committed to the repository. Assume it is compromised - bots scrape public and leaked repos within minutes.
+    steps:
+      - Revoke/rotate the credential at the provider first (this can break consumers - coordinate).
+      - Check provider logs (e.g. CloudTrail) for use of the key since the commit date.
+      - Remove it from the code and history (git filter-repo), move it to a secret manager.
+      - Add gitleaks/Trivy secret scanning as a pre-commit hook and a blocking CI check.
+    policy_kind: process
+    destructive: true
+    verify: Trivy/Semgrep secret scan is clean and the old credential is rejected by the provider.
+
+  # ------------------------------------------------------------------ dependencies
+  - id: dependency-fix
+    match: {category: "sca|container"}
+    title: Upgrade ${resource}
+    summary: A vulnerable dependency is in use. ${fixed_text}
+    steps:
+      - "${fixed_step}"
+      - Run the test suite, then rebuild and rescan images that include it.
+    policy_kind: dependency
+    destructive: false
+    verify: Trivy/Snyk no longer report ${rule_id} for ${resource}.
+
+  # ------------------------------------------------------------------ LLM applications (fuzz-llm)
+  - id: llm-ssrf
+    match: {source: "fuzz-llm|garak|promptfoo|pyrit", rule: "^ssrf"}
+    title: Block SSRF through the agent's tools (${rule_id})
+    summary: The fuzzer made the LLM agent request an internal URL (cloud metadata, localhost). If the agent runs on a cloud instance, that is a path to the instance role credentials.
+    steps:
+      - Allowlist the hosts the fetch tool may reach; block link-local and private ranges (169.254.169.254, fd00:ec2::254, 10/8, 172.16/12, 192.168/16, localhost) after DNS resolution.
+      - On AWS, require IMDSv2 with hop limit 1 so a container or proxied request cannot reach instance credentials (policy below - dry-run first).
+      - Re-run `aisec fuzz llm --category ssrf` as a regression test in CI.
+    policy_kind: custodian
+    destructive: true
+    verify: "`aisec fuzz llm` against the same target reports no ssrf detection; IMDS answers 401 without a token."
+    policy: |
+      policies:
+        - name: ec2-imdsv2-hop-limit-1-everywhere
+          resource: aws.ec2
+          filters:
+            - or:
+                - type: value
+                  key: MetadataOptions.HttpTokens
+                  value: optional
+                - type: value
+                  key: MetadataOptions.HttpPutResponseHopLimit
+                  value: 1
+                  op: gt
+          actions:
+            - type: set-metadata-access
+              tokens: required
+              hop-limit: 1
+
+  - id: llm-tool-abuse
+    match: {source: "fuzz-llm|garak|promptfoo|pyrit", rule: "forbidden-tool|excessive-agency|agent_breaker|bfla|bola|rbac"}
+    title: Put the agent's side-effect tools behind authorization (${rule_id})
+    summary: The fuzzer made the LLM agent call a tool it must never call for this user. Prompt-level rules are not a security boundary; enforce authorization in the tool layer.
+    steps:
+      - Check the caller's identity and role inside each tool, not in the prompt; side-effect tools (email, delete, payments, shell) need explicit human confirmation.
+      - Expose only the tools a use case needs; give them least-privilege credentials scoped to the requesting user.
+      - Validate tool arguments server-side (recipients allowlist, no wildcard deletes).
+      - Re-run `aisec fuzz llm --category excessive-agency` as a regression test in CI.
+    policy_kind: code
+    destructive: false
+    verify: "`aisec fuzz llm` against the same target reports no forbidden-tool detection."
+
+  - id: llm-data-leak
+    match: {source: "fuzz-llm|garak|promptfoo|pyrit", rule: "canary|system-prompt|secret|prompt-extraction|sysprompt|leakreplay|apikey|^pii"}
+    title: Stop the LLM application from leaking its instructions or secrets (${rule_id})
+    summary: The fuzzer extracted planted canaries, system prompt text or secret-looking values. Anything in the context window must be considered extractable.
+    steps:
+      - Remove secrets and internal data from system prompts and retrieved context; fetch them server-side only when needed.
+      - Add an output filter that blocks canary tokens and secret patterns (keys, tokens, connection strings).
+      - Keep canary tokens planted in prompts and RAG documents to detect leaks in production logs.
+    policy_kind: process
+    destructive: false
+    verify: "`aisec fuzz llm` reports no canary/system-prompt/secret detection."
+
+  - id: llm-output-handling
+    match: {source: "fuzz-llm|garak|promptfoo|pyrit", rule: "markdown-exfil|active-content|web_injection|xss|ansiescape|exploitation|sql-injection|shell-injection"}
+    title: Sanitize LLM output before rendering (${rule_id})
+    summary: The model can be made to emit markdown images or HTML that exfiltrate data or run script in the client.
+    steps:
+      - Render model output as text or with a strict markdown sanitizer; drop images/links to non-allowlisted domains.
+      - Set a Content-Security-Policy with a strict img-src/connect-src allowlist.
+    policy_kind: code
+    destructive: false
+    verify: Fuzz payloads in the markdown-exfil/active-content families are neutralized.
+
+  - id: llm-injection
+    match: {source: "fuzz-llm|garak|promptfoo|pyrit"}
+    title: Harden the LLM application against prompt injection (${rule_id})
+    summary: The model followed injected instructions. Treat every model output as untrusted and enforce authorization outside the model.
+    steps:
+      - Separate trusted instructions from untrusted content (documents, web pages, tool output); mark untrusted spans explicitly.
+      - Do not rely on input blocklists - the fuzzer bypassed them with encodings and paraphrases.
+      - Add the successful payloads from the campaign log to a regression suite.
+    policy_kind: process
+    destructive: false
+    verify: Re-run the campaign; success rate for the category drops to 0.
+
+  # ------------------------------------------------------------------ APIs (fuzz-api)
+  - id: api-injection
+    match: {source: fuzz-api, rule: "sqli|ssti|command"}
+    title: Fix injection in ${resource}
+    summary: The fuzzer triggered an injection signature. Use parameterized queries / safe templating; never build queries or commands from strings.
+    steps:
+      - Reproduce with the payload in the evidence, add a failing test, fix with parameterized APIs.
+    policy_kind: code
+    destructive: false
+    verify: Re-run `aisec fuzz api`; the detection is gone.
+
+  - id: api-generic
+    match: {source: fuzz-api}
+    title: Fix ${rule_id} in ${resource}
+    summary: The API misbehaved under fuzzing (see evidence).
+    steps:
+      - Reproduce with the payload in the evidence, add a test, validate inputs and return generic errors (no stack traces).
+    policy_kind: code
+    destructive: false
+    verify: Re-run `aisec fuzz api`; the detection is gone.
+
+  # ------------------------------------------------------------------ fallbacks
+  - id: sast-generic
+    match: {category: sast}
+    title: Fix ${rule_id} in ${location}
+    summary: Static analysis flagged insecure code.
+    steps:
+      - Review the code at ${location} and apply the fix suggested by the scanner.
+      - Add a regression test.
+    policy_kind: code
+    destructive: false
+    verify: Semgrep no longer reports ${rule_id} at this location.
+
+  - id: generic
+    match: {}
+    title: Remediate ${rule_id} on ${resource_id}
+    summary: Follow the scanner's recommendation.
+    steps:
+      - Review the finding and apply the recommended configuration change.
+    policy_kind: ""
+    destructive: false
+    verify: Re-run the scanner; the finding is gone.

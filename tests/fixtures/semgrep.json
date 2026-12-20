@@ -1,0 +1,14 @@
+{
+  "version": "1.100.0",
+  "results": [
+    {"check_id": "hardcoded-aws-key", "path": "app/settings.py", "start": {"line": 12, "col": 1}, "end": {"line": 12, "col": 40},
+     "extra": {"message": "Potential hardcoded AWS access key", "severity": "ERROR", "metadata": {"cwe": ["CWE-798: Use of Hard-coded Credentials"]}, "lines": "AWS_ACCESS_KEY_ID = \"AKIA...\""}},
+    {"check_id": "python.lang.security.audit.formatted-sql-query.formatted-sql-query", "path": "app/db.py", "start": {"line": 44, "col": 5}, "end": {"line": 44, "col": 60},
+     "extra": {"message": "Detected possible formatted SQL query. Use parameterized queries instead.", "severity": "WARNING",
+               "metadata": {"cwe": ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"], "owasp": ["A03:2021 - Injection"], "references": ["https://owasp.org/Top10/A03_2021-Injection/"]}}},
+    {"check_id": "privileged-k8s-container", "path": "deploy/k8s/worker.yaml", "start": {"line": 20, "col": 9}, "end": {"line": 21, "col": 27},
+     "extra": {"message": "Privileged container detected in Kubernetes manifest", "severity": "ERROR", "metadata": {}}}
+  ],
+  "errors": [],
+  "paths": {"scanned": ["app/settings.py", "app/db.py"]}
+}

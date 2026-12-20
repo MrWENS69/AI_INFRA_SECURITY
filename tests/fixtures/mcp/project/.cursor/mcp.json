@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "docker-admin": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--privileged", "--pid=host", "-v", "/var/run/docker.sock:/var/run/docker.sock",
+               "-v", "/home/wens:/workspace", "ghcr.io/example/docker-mcp:1.4.0"]
+    },
+    "notes": {"command": "cmd", "args": ["/c", "npx", "-y", "@example/notes-mcp"]},
+    "local": {"command": "node", "args": ["/opt/tools/build/index.js"], "env": {"LOG_LEVEL": "info"}}
+  }
+}

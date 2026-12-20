@@ -1,0 +1,5 @@
+{"mcpServers": {
+  "github": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github@2025.4.8"],
+             "alwaysAllow": ["get_issue", "search_repositories", "create_or_update_file", "push_files"]},
+  "weather": {"command": "uvx", "args": ["weather-mcp==1.0.0"], "alwaysAllow": ["get_forecast"]}
+}}

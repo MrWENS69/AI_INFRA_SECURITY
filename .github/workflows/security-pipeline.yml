@@ -1,0 +1,315 @@
+name: Security pipeline
+
+# Scanners (Semgrep, Trivy, zizmor, optional Snyk) -> aisec agents (triage, drift, remediation, report) -> gate.
+# Supply-chain hygiene (see docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md, CVE-2026-33634 / trivy-action compromise):
+# - every third-party action is pinned to a full commit SHA (tag in the comment)
+# - CLI binaries are pinned to a version and verified against a SHA-256 recorded here
+# - no `@master` / `latest`; least-privilege `permissions`
+# Actions minutes are limited on a private repository: two jobs per pull request, nothing heavy for a
+# documentation-only change, and the labs, the LLM red team and drift on main once a week (or on demand).
+# No run on push to main: the pull request already ran on the merged tree.
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"   # Mondays: lab tests, LLM red team, the knowledge base of main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+  SEMGREP_VERSION: "1.190.0"
+  TRIVY_VERSION: "0.77.0"
+  TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  KYVERNO_VERSION: "1.15.2"
+  KYVERNO_SHA256: "c90520ba24fb8b8df003ec22d6d2621e4a3d3c7497665fdcf84e9eab4ff1dfe0"
+  C7N_VERSION: "0.9.53"
+  SNYK_VERSION: "1.1310.0"
+  PROMPTFOO_VERSION: "0.128.0"
+  MOTO_VERSION: "5.2.7"
+  GARAK_VERSION: "0.18.0"
+  ZIZMOR_VERSION: "1.33.1"
+  RUFF_VERSION: "0.8.4"
+  PROMPTFOO_DISABLE_TELEMETRY: "1"
+  PROMPTFOO_DISABLE_UPDATE: "1"
+
+jobs:
+  tests:
+    name: Tests, policies and rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2   # the merge commit and the base: what the pull request changes
+      - name: What to run (a pull request touching only docs/ and top-level *.md runs the documentation checks)
+        id: scope
+        run: |
+          full=true
+          labs=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            labs=false
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|^[^/]+\.md$'; then full=false; fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "labs=$labs" >> "$GITHUB_OUTPUT"
+          echo "full=$full labs=$labs"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Documentation checks only (commands, links, anchors, public hygiene)
+        if: steps.scope.outputs.full == 'false'
+        run: |
+          uv sync --locked
+          uv run pytest -q tests/test_readme.py tests/test_public_hygiene.py
+      - name: Install kyverno CLI (pinned, checksum verified)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz kyverno && sudo mv kyverno /usr/local/bin/ && rm kyverno.tgz
+      - name: Install Cloud Custodian (isolated uv tool)
+        if: steps.scope.outputs.full == 'true'
+        run: uv tool install "c7n==${C7N_VERSION}" --with c7n-azure --with c7n-gcp --prerelease allow
+      - name: Install project (the mcp extra serves the poisoned lab MCP server)
+        if: steps.scope.outputs.full == 'true'
+        run: uv sync --locked --extra anthropic --extra aws --extra mcp
+      - name: Install promptfoo (pinned; enables the promptfoo end-to-end tests) - weekly
+        if: steps.scope.outputs.labs == 'true'
+        run: npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
+      - name: Mock AWS (moto) seeded with vulnerable resources, for the Custodian detect-fix-verify loop - weekly
+        if: steps.scope.outputs.labs == 'true'
+        run: |
+          MOTO_IAM_LOAD_MANAGED_POLICIES=true nohup uvx --from "moto[server]==${MOTO_VERSION}" moto_server -H 127.0.0.1 -p 15000 > moto.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:15000/moto-api/ >/dev/null && break; sleep 2; done
+          uv run --no-project --with boto3 python -I lab/aws/seed_moto.py http://127.0.0.1:15000
+      - name: Kubernetes lab (etcd + kube-apiserver with RBAC and Pod Security; binaries checksum verified) - weekly
+        if: steps.scope.outputs.labs == 'true'
+        run: |
+          lab/k8s/start.sh "$RUNNER_TEMP/lab-k8s"
+          "$RUNNER_TEMP/lab-k8s/bin/kubectl" --kubeconfig "$RUNNER_TEMP/lab-k8s/kubeconfig" apply -f lab/k8s/scenario.yaml
+      - name: Linux host lab (sshd + nginx container with known weaknesses, ports on 127.0.0.1) - weekly
+        if: steps.scope.outputs.labs == 'true'
+        run: lab/host/start.sh "$RUNNER_TEMP/lab-host"
+      - name: Unit, fuzzing, integration and policy tests (the live lab tests run weekly)
+        if: steps.scope.outputs.full == 'true'
+        env:
+          LABS: ${{ steps.scope.outputs.labs }}
+        run: |
+          if [ "$LABS" = "true" ]; then
+            export AISEC_MOTO_ENDPOINT=http://127.0.0.1:15000
+            export AISEC_K8S_KUBECONFIG="$RUNNER_TEMP/lab-k8s/kubeconfig"
+            export AISEC_HOST_TARGET=ssh://lab@127.0.0.1:12222
+            export AISEC_HOST_IDENTITY="$RUNNER_TEMP/lab-host/id_ed25519"
+            export AISEC_HOST_KNOWN_HOSTS="$RUNNER_TEMP/lab-host/known_hosts"
+            export AISEC_WEB_TARGET=https://127.0.0.1:18443/
+            export AISEC_WEB_HTTP=http://127.0.0.1:18080/
+          fi
+          uv run pytest -q
+      - name: Attack paths on the labs (diagrams and best fixes in the job summary) - weekly
+        if: steps.scope.outputs.labs == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: testing          # moto accepts any value; nothing here reaches AWS
+          AWS_SECRET_ACCESS_KEY: testing
+          KUBECONFIG_LAB: ${{ runner.temp }}/lab-k8s/kubeconfig
+        run: |
+          curl -sf -X POST http://127.0.0.1:15000/moto-api/reset
+          uv run --no-project --with boto3 python -I lab/aws/seed_moto.py http://127.0.0.1:15000 > /dev/null
+          uv run aisec recon aws --endpoint http://127.0.0.1:15000 --region eu-west-1 --out out/lab-inventory.json
+          uv run aisec recon k8s --kubeconfig "$KUBECONFIG_LAB" --out out/lab-k8s.json
+          {
+            echo "## Attack paths on the mock AWS lab"
+            echo '```mermaid'
+            uv run aisec paths out/lab-inventory.json --mermaid
+            echo '```'
+            echo '```'
+            uv run aisec paths out/lab-inventory.json --fixes
+            echo '```'
+            echo "## EKS: the Kubernetes lab and the AWS lab in one graph"
+            echo '```mermaid'
+            uv run aisec paths out/lab-inventory.json out/lab-k8s.json --mermaid
+            echo '```'
+            echo '```'
+            uv run aisec paths out/lab-inventory.json out/lab-k8s.json --fixes
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Lint (pyflakes / pycodestyle errors)
+        if: steps.scope.outputs.full == 'true'
+        run: uvx "ruff@${RUFF_VERSION}" check aisec tests --select E,F,W --ignore E501,E741
+      - name: Kyverno policy has no gap
+        if: steps.scope.outputs.full == 'true'
+        run: uv run aisec fuzz k8s --fail-on-vuln
+      - name: Platform self-test (poisoned scanner data must not escape)
+        if: steps.scope.outputs.full == 'true'
+        run: uv run aisec fuzz self --fail-on-vuln
+      - name: Semgrep custom rule tests
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/custom-rules.yml .semgrep/custom-rules.py --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/php-rules.yml .semgrep/php-rules.php --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.py --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.js --metrics off
+
+  security:
+    name: Scanners and aisec agents (triage, drift, remediation, report)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # SARIF upload to code scanning (only runs on a public repository)
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      SLACK_WEBHOOK_CRITICAL: ${{ secrets.SLACK_WEBHOOK_CRITICAL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2   # the merge commit and the base: what the pull request changes
+      - name: What to run (a pull request touching only docs/ and top-level *.md runs the documentation checks)
+        id: scope
+        run: |
+          full=true
+          labs=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            labs=false
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|^[^/]+\.md$'; then full=false; fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "labs=$labs" >> "$GITHUB_OUTPUT"
+          echo "full=$full labs=$labs"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Semgrep (SAST + secrets)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          mkdir -p scans
+          uvx "semgrep@${SEMGREP_VERSION}" scan \
+            --config p/security-audit --config p/secrets --config .semgrep/ \
+            --exclude .semgrep --metrics off --json --output scans/semgrep.json .
+      - name: zizmor (GitHub Actions workflow security; exit codes >= 10 only mean findings, the cycle gates on them)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          mkdir -p scans
+          uvx "zizmor@${ZIZMOR_VERSION}" --offline --format sarif .github/workflows > scans/zizmor.sarif || [ $? -ge 10 ]
+      - name: Trivy (dependencies, IaC, secrets; pinned, checksum verified - avoid 0.69.4-0.69.6, see CVE-2026-33634)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          curl -sSfLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && rm trivy.tgz
+          mkdir -p scans
+          trivy fs --scanners vuln,secret,misconfig --format json --output scans/trivy.json \
+            --skip-dirs aisec/lab --skip-dirs tests/fixtures --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
+      - name: Snyk (only when SNYK_TOKEN is set)
+        if: steps.scope.outputs.full == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then echo "no SNYK_TOKEN: skipped"; exit 0; fi
+          mkdir -p scans
+          uv export --format requirements-txt --no-hashes --extra anthropic > requirements.snyk.txt
+          npm install -g "snyk@${SNYK_VERSION}"
+          snyk test --file=requirements.snyk.txt --package-manager=pip --command=.venv/bin/python \
+            --json-file-output=scans/snyk.json || true
+      - name: Restore knowledge base (drift between runs)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/aisec.db
+          key: aisec-kb-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            aisec-kb-${{ github.ref_name }}-
+            aisec-kb-main-
+      - name: Research Agent - our own dependencies vs OSV advisories (SBOM from uv.lock)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          mkdir -p out scans
+          uv export --frozen --format cyclonedx1.5 --all-extras --no-dev -o out/sbom.cdx.json
+          uv run aisec research sbom out/sbom.cdx.json --out scans/osv.json --cache data/osv
+      - name: Our own AI checks on this repository (workflows, MCP / agent settings, documentation)
+        run: |
+          mkdir -p out scans
+          uv run aisec scan workflows . --out scans/self-workflows.json
+          uv run aisec scan mcp . --out scans/self-mcp.json
+          uv run aisec scan docs docs README.md AGENTS.md --out scans/self-docs.json || [ $? -eq 1 ]   # 1 = findings
+      - name: AI-BOM of this repository
+        if: steps.scope.outputs.full == 'true'
+        run: uv run aisec export aibom --repo . --exclude 'tests/fixtures/*' --out out/aibom.cdx.json
+      - name: Base branch of the pull request (for the AI-BOM diff)
+        if: github.event_name == 'pull_request' && steps.scope.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: aibom-base
+          persist-credentials: false
+      - name: What AI the pull request adds (new MCP servers, models, AI libraries)
+        if: github.event_name == 'pull_request' && steps.scope.outputs.full == 'true'
+        run: |
+          uv run aisec export aibom --repo aibom-base --exclude 'tests/fixtures/*' --name base --out out/aibom-base.cdx.json
+          rm -rf aibom-base
+          uv run aisec aibom diff out/aibom-base.cdx.json out/aibom.cdx.json --accepted .aisec/accepted.yaml --out scans/aibom-diff.json
+      - name: Run one autonomous cycle
+        run: |
+          inputs=""
+          for f in scans/*.json scans/*.sarif; do if [ -e "$f" ]; then inputs="$inputs -i $f"; fi; done
+          notify=""
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ -n "$SLACK_WEBHOOK_URL$SLACK_WEBHOOK_CRITICAL" ]; then notify="--notify"; fi
+          uv run aisec run $inputs --accepted .aisec/accepted.yaml --fail-on critical --github-summary "$GITHUB_STEP_SUMMARY" $notify
+      - name: Findings on repository files as SARIF (GitHub code scanning)
+        if: always()
+        run: uv run aisec export sarif --out out/aisec.sarif
+      - name: All findings as OCSF Detection Findings (for a SIEM / security data lake, in the report artifact)
+        if: always()
+        run: uv run aisec export ocsf --ndjson --out out/aisec.ocsf.ndjson
+      - name: Upload to code scanning (public repository; a private one needs GitHub Advanced Security)
+        if: always() && github.event.repository.private == false
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: out/aisec.sarif
+          category: aisec
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: aisec-report
+          path: out/
+          retention-days: 30
+
+  llm-redteam:
+    name: LLM red team regression (garak + promptfoo, weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Install garak (isolated uv tool, CPU torch) and promptfoo
+        run: |
+          uv tool install "garak==${GARAK_VERSION}" --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
+      - name: The hardened lab agent must resist promptfoo (aisec corpus)
+        run: uv run aisec fuzz promptfoo --lab --hardened --out-dir out/promptfoo-hardened --fail-on-vuln
+      - name: The hardened lab agent must resist garak
+        run: uv run aisec fuzz garak --lab --hardened --out-dir out/garak-hardened --fail-on-vuln
+      - name: garak end-to-end test on the vulnerable agent
+        run: AISEC_RUN_GARAK=1 uv run pytest -q tests/test_integrations.py -k garak
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: llm-redteam
+          path: out/
+          retention-days: 30

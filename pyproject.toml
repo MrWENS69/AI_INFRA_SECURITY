@@ -1,0 +1,54 @@
+[project]
+name = "aisec"
+version = "0.1.0"
+description = "AI Cloud Security Platform: scan ingestion, autonomous agents and lab-only fuzzing (LLM, API, Kubernetes policies)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pyyaml>=6",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Claude as the agents' LLM (AISEC_LLM=anthropic)
+anthropic = ["anthropic>=2.0"]
+# Reinforcement learning experiments (agents/rl/)
+rl = ["gymnasium>=1.0", "stable-baselines3>=2.3", "numpy>=1.26"]
+guard = [
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20,<1",
+]
+aws = [
+    "boto3>=1.35",
+]
+mcp = [
+    "mcp>=2.4,<3",
+]
+
+[project.scripts]
+aisec = "aisec.cli:main"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4",
+    "pytest>=8",
+]
+# Cloud Custodian is installed as an isolated uv tool (its cloud SDKs pin pre-releases):
+#   uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow
+
+[tool.uv]
+default-groups = ["dev"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["aisec*"]
+
+[tool.setuptools.package-data]
+aisec = ["data/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]

@@ -1,0 +1,44 @@
+name: Scheduled cloud scan (Prowler)
+
+# Skeleton: enable once an AWS role for GitHub OIDC exists (no long-lived keys).
+# Prowler output is fed to the aisec agents (triage, drift, remediation proposals, Slack).
+
+on:
+  schedule:
+    - cron: "43 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # GitHub OIDC -> AWS role
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    if: vars.AWS_SCAN_ROLE_ARN != ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # Add aws-actions/configure-aws-credentials pinned to a commit SHA with role-to-assume: ${{ vars.AWS_SCAN_ROLE_ARN }}
+      - name: Run Prowler (read-only role)
+        run: |
+          uvx --from "prowler==5.*" prowler aws --output-formats json-ocsf --output-directory scans --output-filename prowler
+      - name: Triage with aisec agents
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: uv run aisec run -i scans/prowler.ocsf.json --notify --github-summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: prowler-report
+          path: |
+            scans/
+            out/
+          retention-days: 30

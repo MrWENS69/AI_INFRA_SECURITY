@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [{
+    "tool": {"driver": {"name": "Checkov", "rules": [
+      {"id": "CKV_AWS_20", "shortDescription": {"text": "S3 Bucket has an ACL defined which allows public READ access."}, "helpUri": "https://docs.prismacloud.io/", "properties": {"security-severity": "8.1", "tags": ["terraform"]}, "help": {"text": "Remove the public-read ACL."}}
+    ]}},
+    "results": [
+      {"ruleId": "CKV_AWS_20", "level": "error", "message": {"text": "S3 Bucket has an ACL defined which allows public READ access."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "infra/s3.tf"}, "region": {"startLine": 5}}}]}
+    ]
+  }]
+}

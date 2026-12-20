@@ -1,0 +1,28 @@
+{
+ "policy": {
+  "name": "detect-s3-missing-public-access-block",
+  "resource": "aws.s3",
+  "metadata": {
+   "severity": "medium",
+   "category": "data"
+  },
+  "description": "Buckets where at least one Block Public Access setting is off.",
+  "filters": [
+   {
+    "type": "check-public-block"
+   }
+  ]
+ },
+ "version": "0.9.53",
+ "execution": {
+  "id": "21b5b9ca-55fd-4950-be87-68a4275ccdd8",
+  "start": 1797636540.560206,
+  "end_time": 1797636540.8399215,
+  "duration": 0.27971553802490234
+ },
+ "config": {
+  "region": "eu-west-1",
+  "dryrun": true,
+  "account_id": "123456789012"
+ }
+}

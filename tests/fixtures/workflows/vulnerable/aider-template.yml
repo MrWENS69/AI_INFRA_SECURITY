@@ -1,0 +1,14 @@
+name: aider on new issues
+on:
+  issues:
+    types: [opened]
+jobs:
+  aider:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: aider --yes --message "${{ github.event.issue.title }}"
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

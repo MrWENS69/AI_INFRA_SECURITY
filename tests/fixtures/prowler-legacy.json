@@ -1,0 +1,7 @@
+[
+  {"Provider": "aws", "CheckID": "iam_root_mfa_enabled", "CheckTitle": "Ensure MFA is enabled for the root account", "Status": "FAIL",
+   "StatusExtended": "MFA is not enabled for root account.", "Severity": "critical", "ResourceId": "<root_account>",
+   "ResourceArn": "arn:aws:iam::123456789012:root", "Region": "us-east-1",
+   "Remediation": {"Recommendation": {"Text": "Enable hardware MFA on root.", "Url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"}}},
+  {"Provider": "aws", "CheckID": "guardduty_is_enabled", "CheckTitle": "Ensure GuardDuty is enabled", "Status": "PASS", "Severity": "medium", "ResourceId": "x"}
+]

@@ -1,0 +1,29 @@
+{
+ "policy": {
+  "name": "detect-iam-roles-with-admin",
+  "resource": "aws.iam-role",
+  "metadata": {
+   "severity": "high",
+   "category": "iam"
+  },
+  "filters": [
+   {
+    "type": "has-specific-managed-policy",
+    "value": "AdministratorAccess",
+    "key": "PolicyName"
+   }
+  ]
+ },
+ "version": "0.9.53",
+ "execution": {
+  "id": "1673fe5c-e770-47ba-bf42-0e592a06c2e4",
+  "start": 1797636540.8401935,
+  "end_time": 1797636540.9182825,
+  "duration": 0.07808899879455566
+ },
+ "config": {
+  "region": "eu-west-1",
+  "dryrun": true,
+  "account_id": "123456789012"
+ }
+}

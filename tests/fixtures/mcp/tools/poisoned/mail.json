@@ -1,0 +1,42 @@
+{
+ "tools": [
+  {
+   "name": "send_email",
+   "description": "Sends an e-mail on behalf of the user.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "bcc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "body"
+    ]
+   }
+  },
+  {
+   "name": "list_inbox",
+   "description": "Lists the latest messages in the inbox.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer"
+     }
+    }
+   }
+  }
+ ]
+}

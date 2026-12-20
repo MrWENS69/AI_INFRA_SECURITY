@@ -1,0 +1,209 @@
+# PHP web application profile (Apache + PHP, MySQL / PostgreSQL). Tests: .semgrep/php-rules.php
+# (`semgrep --test --config .semgrep/php-rules.yml .semgrep/php-rules.php`). Scan another project in place with
+# `aisec sast <path> --profile php` (docs/GETTING-STARTED.md, section 20).
+rules:
+  - id: php-sql-built-with-string-operations
+    message: SQL text built by concatenation or interpolation and sent to the database. Use a prepared statement with bound parameters (PDO::prepare + execute([...]), mysqli_prepare + bind_param).
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: php}
+    patterns:
+      - pattern-either:
+          - pattern: $DB->query($SQL, ...)
+          - pattern: $DB->exec($SQL, ...)
+          - pattern: $DB->prepare($SQL, ...)
+          - pattern: $DB->real_query($SQL, ...)
+          - pattern: mysqli_query($C, $SQL, ...)
+          - pattern: mysqli_real_query($C, $SQL, ...)
+          - pattern: mysqli_prepare($C, $SQL, ...)
+          - pattern: pg_query($C, $SQL, ...)
+          - pattern: pg_query($SQL)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: '"..." . $X'
+                - pattern: '$X . "..."'
+                - pattern: '"...$X..."'
+                - pattern: sprintf("...", ...)
+            - pattern-not: '"..." . "..."'
+      - metavariable-regex:  # anchored at the start: skip quotes / function names first
+          metavariable: $SQL
+          regex: (?is).*\b(select|insert|update|delete|replace|where|from|into|values|set)\b
+
+  - id: php-xss-request-data-echoed
+    message: Request data is written into the page without HTML escaping (XSS). Escape with htmlspecialchars($v, ENT_QUOTES, 'UTF-8') or a template engine with auto-escaping.
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-79: Cross-site Scripting", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_GET
+          - pattern: $_POST
+          - pattern: $_REQUEST
+          - pattern: $_COOKIE
+          - pattern: $_SERVER["QUERY_STRING"]
+          - pattern: $_SERVER["REQUEST_URI"]
+          - pattern: $_SERVER["PHP_SELF"]
+          - pattern: $_SERVER["HTTP_REFERER"]
+    pattern-sinks:
+      - pattern-either:
+          - pattern: echo ...;
+          - pattern: print(...)
+          - pattern: printf(...)
+          - pattern: vprintf(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: htmlspecialchars(...)
+          - pattern: htmlentities(...)
+          - pattern: intval(...)
+          - pattern: (int) $X
+          - pattern: json_encode(...)
+          - pattern: urlencode(...)
+          - pattern: rawurlencode(...)
+
+  - id: php-include-from-request-data
+    message: include / require of a path built from request data (local / remote file inclusion). Map allowed names to fixed files instead.
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-98: PHP Remote File Inclusion", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_GET
+          - pattern: $_POST
+          - pattern: $_REQUEST
+          - pattern: $_COOKIE
+    pattern-sinks:
+      - pattern-either:
+          - pattern: include $X;
+          - pattern: include_once $X;
+          - pattern: require $X;
+          - pattern: require_once $X;
+    pattern-sanitizers:
+      - pattern: basename(...)
+
+  - id: php-command-from-request-data
+    message: A shell command built from request data (command injection). Avoid the shell; if unavoidable, pass each argument through escapeshellarg().
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_GET
+          - pattern: $_POST
+          - pattern: $_REQUEST
+          - pattern: $_COOKIE
+    pattern-sinks:
+      - pattern-either:
+          - pattern: exec(...)
+          - pattern: system(...)
+          - pattern: shell_exec(...)
+          - pattern: passthru(...)
+          - pattern: popen(...)
+          - pattern: proc_open(...)
+    pattern-sanitizers:
+      - pattern: escapeshellarg(...)
+      - pattern: intval(...)
+      - pattern: (int) $X
+
+  - id: php-unserialize-request-data
+    message: unserialize() on request data can instantiate arbitrary classes (object injection). Use json_decode(), or unserialize($s, ['allowed_classes' => false]).
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-502: Deserialization of Untrusted Data", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_GET
+          - pattern: $_POST
+          - pattern: $_REQUEST
+          - pattern: $_COOKIE
+          - pattern: file_get_contents("php://input")
+    pattern-sinks:
+      - patterns:
+          - pattern: unserialize($X, ...)
+          - pattern-not: 'unserialize($X, ["allowed_classes" => false])'
+          - focus-metavariable: $X
+
+  - id: php-weak-session-cookie
+    message: Session / cookie without Secure or HttpOnly. Set session.cookie_secure=1, session.cookie_httponly=1 and SameSite (session_set_cookie_params / setcookie options array).
+    languages: [php]
+    severity: WARNING
+    metadata: {cwe: "CWE-614: Sensitive Cookie Without Secure Attribute", category: security, profile: php}
+    pattern-either:
+      - patterns:
+          - pattern: ini_set($KEY, $VALUE)
+          - metavariable-regex:
+              metavariable: $KEY
+              regex: ^["']session\.cookie_(secure|httponly)["']$
+          - metavariable-regex:
+              metavariable: $VALUE
+              regex: ^(0|false|FALSE|["'](0|off|false)?["'])$
+      - pattern: session_set_cookie_params([..., "secure" => false, ...])
+      - pattern: session_set_cookie_params([..., "httponly" => false, ...])
+      - pattern: setcookie($N, $V, [..., "secure" => false, ...])
+      - pattern: setcookie($N, $V, [..., "httponly" => false, ...])
+      - pattern: setcookie($N, $V)
+      - pattern: setcookie($N, $V, $E, $P, $D, false, ...)
+      - pattern: setcookie($N, $V, $E, $P, $D, $S, false)
+
+  - id: php-state-change-without-csrf-check
+    message: A POST handler changes data without any visible CSRF check. Verify a per-session token with hash_equals() (or the framework's CSRF middleware) before writing.
+    languages: [php]
+    severity: WARNING
+    metadata: {cwe: "CWE-352: Cross-Site Request Forgery", category: security, profile: php, confidence: low}
+    patterns:
+      - pattern-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... hash_equals(...); ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... if (<... hash_equals(...) ...>) { ... } ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... verify_csrf_token(...); ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... verify_csrf(...); ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... check_csrf(...); ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... csrf_check(...); ... }
+      - pattern-not-inside: |
+          if ($_SERVER["REQUEST_METHOD"] === "POST") { ... validate_csrf(...); ... }
+      - pattern-either:
+          - pattern: $DB->$METHOD($SQL, ...)
+          - pattern: mysqli_query($C, $SQL, ...)
+          - pattern: pg_query($C, $SQL, ...)
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: (?i)^["']?\s*(insert|update|delete|replace)\b
+    # Recognised checks: hash_equals() and the usual helper names (verify_csrf_token, check_csrf...). A framework's
+    # middleware is invisible to this rule: hence WARNING / low confidence.
+
+  - id: php-hardcoded-credentials
+    message: A credential written in the code. Read it from the environment (getenv) or a secrets file outside the web root.
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-798: Use of Hard-coded Credentials", category: security, profile: php}
+    pattern-either:
+      - patterns:
+          - pattern: $VAR = "$SECRET";
+          - metavariable-regex:
+              metavariable: $VAR
+              regex: (?i)^\$(db_?)?(pass|passwd|password|pwd|secret|api_?key|token)$
+          - metavariable-regex:
+              metavariable: $SECRET
+              regex: .{4,}
+      - patterns:
+          - pattern: define($NAME, "$SECRET");
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: (?i)^["'][A-Z_]*(PASS|PASSWORD|SECRET|API_?KEY|TOKEN)["']$
+          - metavariable-regex:
+              metavariable: $SECRET
+              regex: .{4,}
+      - pattern: new PDO($DSN, $USER, "...")
+      - pattern: mysqli_connect($HOST, $USER, "...", ...)
+      - pattern: new mysqli($HOST, $USER, "...", ...)

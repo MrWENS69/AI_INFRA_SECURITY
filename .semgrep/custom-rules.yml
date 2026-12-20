@@ -1,0 +1,54 @@
+rules:
+  - id: hardcoded-aws-key
+    patterns:
+      - pattern-either:
+          - pattern: |
+              aws_access_key_id = "..."
+          - pattern: |
+              AWS_ACCESS_KEY_ID = "..."
+    message: Potential hardcoded AWS access key
+    languages: [python, javascript, typescript, go, java]
+    severity: ERROR
+
+  - id: privileged-k8s-container
+    patterns:
+      - pattern-inside: |
+          containers:
+            ...
+      - pattern: |
+          securityContext:
+            privileged: true
+    message: Privileged container detected in Kubernetes manifest
+    languages: [yaml]
+    severity: ERROR
+
+  - id: public-s3-acl
+    patterns:
+      - pattern: |
+          acl = "public-read"
+    message: S3 bucket or object with public-read ACL
+    languages: [terraform, hcl]
+    severity: ERROR
+
+  - id: weak-crypto-md5
+    patterns:
+      - pattern: hashlib.md5(...)
+    message: Use of weak MD5 hash
+    languages: [python]
+    severity: WARNING
+
+  - id: python-sql-built-with-fstring
+    # Registry rules (p/python, p/security-audit) missed this pattern in aisec/lab/vuln_api.py;
+    # the API fuzzer found it dynamically. Keep both layers.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute(f"...", ...)
+          - pattern: $DB.execute("..." + $X, ...)
+          - pattern: $DB.execute("..." + $X + "...", ...)
+          - pattern: $DB.execute("..." % $X, ...)
+          - pattern: $DB.execute("...".format(...), ...)
+    message: SQL query built from a string. Use parameters (execute("... = ?", (value,))).
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]

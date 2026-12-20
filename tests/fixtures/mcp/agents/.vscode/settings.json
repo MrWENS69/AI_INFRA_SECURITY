@@ -1,0 +1,5 @@
+{
+  // agent mode with every tool auto-approved
+  "chat.tools.autoApprove": true,
+  "editor.fontSize": 14,
+}

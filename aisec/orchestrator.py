@@ -1,0 +1,252 @@
+"""Coordinator of the autonomous loop.
+
+One cycle:  ingest -> (lab fuzzing) -> record -> triage -> drift -> remediation
+            -> approval gate -> report -> notify -> CI gate
+
+Non-destructive work runs without asking. Destructive remediations are only
+written to ``out/proposals/pending`` and recorded for human approval; this
+module never changes cloud resources itself. Every step is logged to the
+knowledge base audit trail.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+import yaml
+
+from aisec import attack_path, ingest, vex
+from aisec.ingest import falco
+from aisec.agents import DriftAgent, NotifyAgent, RemediationAgent, ReportingAgent, TriageAgent
+from aisec.agents.remediation import _slug, load_catalog
+from aisec.collect import run_collectors
+from aisec.feedback import Feedback
+from aisec.intel import ThreatIntel
+from aisec.kb import KnowledgeBase
+from aisec.llm import get_llm
+from aisec.models import Finding, Proposal, Severity
+
+log = logging.getLogger(__name__)
+
+INBOX_PATTERNS = ("*.json", "*.sarif", "*.ndjson")
+
+
+@dataclass
+class Config:
+    kb_path: str = "data/aisec.db"
+    out_dir: str = "out"
+    inbox: str = "inbox"
+    intel_dir: str = "data/intel"
+    fail_on: str | None = None          # fail the cycle when NEW findings reach this severity
+    llm_provider: str | None = None     # none | ollama | anthropic (env AISEC_LLM otherwise)
+    llm_model: str | None = None
+    notify: bool = False
+    catalog: str | None = None
+    fuzz: list[dict] = field(default_factory=list)   # lab campaigns run every cycle (see config example)
+    scope: list[str] = field(default_factory=list)   # extra hosts allowed for fuzzing (lab only)
+    collect: list[dict] = field(default_factory=list)  # scheduled collectors run by `watch` (aisec/collect.py)
+    vex: list[str] = field(default_factory=list)      # OpenVEX documents / folders (aisec/vex.py)
+    accepted_risks: str | None = None                  # accepted risks as code (aisec/accepted.py)
+
+    @classmethod
+    def load(cls, path: str | Path | None) -> "Config":
+        if not path:
+            return cls()
+        data = yaml.safe_load(Path(path).read_text()) or {}
+        known = set(cls.__dataclass_fields__)
+        unknown = set(data) - known
+        if unknown:
+            raise ValueError(f"unknown config keys: {sorted(unknown)}")
+        return cls(**data)
+
+
+@dataclass
+class CycleResult:
+    run_id: int
+    summary: dict
+    report_path: Path
+    exit_code: int
+    proposals: list[Proposal]
+
+
+class Orchestrator:
+    def __init__(self, config: Config, kb: KnowledgeBase | None = None, notifier: NotifyAgent | None = None,
+                 fuzz_runner: Callable[[Config], list[Finding]] | None = None):
+        self.config = config
+        self.kb = kb or KnowledgeBase(config.kb_path)
+        self.out = Path(config.out_dir)
+        self.triage = TriageAgent(ThreatIntel.load(config.intel_dir))
+        self.inventories: list[dict] = []
+        self.remediation = RemediationAgent(get_llm(config.llm_provider, config.llm_model),
+                                            load_catalog(config.catalog) if config.catalog else None)
+        self.reporting = ReportingAgent()
+        self.notifier = notifier or NotifyAgent()
+        self.fuzz_runner = fuzz_runner
+
+    # ------------------------------------------------------------------
+    def ingest(self, paths: list[Path]) -> tuple[list[Finding], list[str]]:
+        findings: list[Finding] = []
+        errors: list[str] = []
+        self.inventories = []
+        for path in paths:
+            try:
+                batch = ingest.load_file(path)
+                findings.extend(batch)
+                if path.is_file() and path.suffix == ".json":  # inventories: kept for what needs more than findings
+                    data = ingest.read_json_any(path)
+                    if isinstance(data, dict) and data.get("format") == attack_path.FORMAT:
+                        self.inventories.append(data)
+                log.info("ingested %d findings from %s", len(batch), path)
+            except Exception as exc:  # one bad file must not stop the loop
+                errors.append(f"{path}: {exc}")
+                log.warning("cannot ingest %s: %s", path, exc)
+        return findings, errors
+
+    def run_cycle(self, paths: list[str | Path]) -> CycleResult:
+        paths = [Path(p) for p in paths]
+        self.triage.intel = ThreatIntel.load(self.config.intel_dir)  # a collector may have refreshed KEV / EPSS
+        findings, errors = self.ingest(paths)
+        if self.config.fuzz and self.fuzz_runner:
+            findings.extend(self.fuzz_runner(self.config))
+
+        # de-duplicate (same issue reported twice in one cycle)
+        unique: dict[str, Finding] = {}
+        for f in findings:
+            unique.setdefault(f.fingerprint, f)
+        findings = list(unique.values())
+        chained = attack_path.annotate(findings)  # needs every finding of the cycle, so after de-duplication
+        falco.link_kubernetes(findings, self.inventories)  # runtime alerts -> the cluster they happen in
+        sources = {f.source.split(":")[0] for f in findings} or {"none"}
+        vex_result = None
+        if self.config.vex:  # reloaded each cycle: a statement added or removed applies right away
+            vex_result = vex.apply(findings, vex.load_documents(self.config.vex), self.triage.intel.is_kev)
+
+        run_id = self.kb.start_run(sources)
+        self.kb.log(run_id, "orchestrator", "ingest", {"files": [str(p) for p in paths], "findings": len(findings),
+                                                       "on_attack_paths": chained, "errors": errors})
+        self.kb.record_findings(run_id, findings)
+
+        accepted = self.kb.accepted_risks()
+        if vex_result:
+            for f in vex_result.suppressed:
+                self.kb.set_status(f.fingerprint, "vex-not-affected")
+            accepted |= {f.fingerprint for f in vex_result.suppressed}
+            self.kb.log(run_id, "vex", "applied", {
+                **vex_result.summary(),
+                "not_affected": [{"fingerprint": f.fingerprint, "vulnerability": (f.cves or [f.rule_id])[0],
+                                  "resource": f.resource, **f.raw["vex"]} for f in vex_result.suppressed],
+                "kev_override": [{"fingerprint": f.fingerprint, "vulnerability": (f.cves or [f.rule_id])[0]}
+                                 for f in vex_result.kev_override]})
+        accepted_as_code: list[Finding] = []
+        if self.config.accepted_risks:
+            from aisec import accepted as accepted_mod
+
+            accepted_as_code, expired = accepted_mod.apply(findings, accepted_mod.load(self.config.accepted_risks),
+                                                           is_kev=self.triage.intel.is_kev)
+            for f in accepted_as_code:
+                self.kb.set_status(f.fingerprint, accepted_mod.STATUS)
+            accepted |= {f.fingerprint for f in accepted_as_code}
+            self.kb.log(run_id, "accepted", "applied", {
+                "accepted": [{"fingerprint": f.fingerprint, "rule": f.rule_id, "resource": f.resource,
+                              **f.raw["accepted"]} for f in accepted_as_code],
+                "expired": [{"rule": e.rule, "resource": e.resource, "until": str(e.until)} for e in expired]})
+        active = [f for f in findings if f.fingerprint not in accepted]
+        self.triage.feedback = Feedback.from_kb(self.kb)  # decisions made since the last cycle count right away
+        ranked = self.triage.run(active)
+        self.kb.save_assessments([a for _, a in ranked])
+        self.kb.log(run_id, "triage", "prioritized", {
+            "P0": sum(a.priority == "P0" for _, a in ranked), "P1": sum(a.priority == "P1" for _, a in ranked),
+            "accepted_risk_skipped": len(findings) - len(active)})
+
+        drift = DriftAgent(self.kb).run(run_id, sources)
+        self.kb.log(run_id, "drift", "compared", drift.summary())
+
+        proposals = self.remediation.run(ranked)
+        self._write_proposals(run_id, proposals)
+
+        summary = self.reporting.summary(ranked, drift, proposals)
+        summary["run_id"] = run_id
+        summary["ingest_errors"] = errors
+        if vex_result:
+            summary["vex"] = vex_result.summary()
+        if self.config.accepted_risks:
+            summary["accepted_as_code"] = len(accepted_as_code)
+        report = self.reporting.markdown(ranked, drift, proposals, run_id)
+        self.out.mkdir(parents=True, exist_ok=True)
+        report_path = self.out / f"report-run{run_id}.md"
+        report_path.write_text(report)
+        (self.out / "latest-report.md").write_text(report)
+        from aisec.trends import compute as trends  # findings per run, new / resolved, time to resolve
+
+        html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb))  # self-contained, offline
+        (self.out / f"report-run{run_id}.html").write_text(html)
+        (self.out / "latest-report.html").write_text(html)
+        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
+        (self.out / f"findings-run{run_id}.json").write_text(json.dumps(
+            {"format": "aisec-findings", "run_id": run_id,
+             "findings": [dict(f.to_dict(), score=a.score, priority=a.priority, reasons=a.reasons) for f, a in ranked]},
+            indent=1))
+        self.kb.log(run_id, "reporting", "report-written", {"path": str(report_path)})
+
+        if self.config.notify:
+            sent = self.notifier.run(ranked, drift, summary, attachments={"reports": self.out / "latest-report.html"})
+            self.kb.log(run_id, "notify", "slack", {"messages": len(sent), "sent": sum(m["sent"] for m in sent)})
+
+        exit_code = self._gate(ranked, drift)
+        summary["gate"] = {"fail_on": self.config.fail_on, "failed": bool(exit_code)}
+        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
+        self.kb.finish_run(run_id, summary)
+        self.kb.log(run_id, "orchestrator", "cycle-finished", {"exit_code": exit_code})
+        return CycleResult(run_id, summary, report_path, exit_code, proposals)
+
+    def _gate(self, ranked, drift) -> int:
+        if not self.config.fail_on:
+            return 0
+        threshold = Severity.parse(self.config.fail_on)
+        blocking = [f for f, _ in ranked if f.fingerprint in drift.new and f.severity >= threshold]
+        return 1 if blocking else 0
+
+    def _write_proposals(self, run_id: int, proposals: list[Proposal]) -> None:
+        written: set[str] = set()  # the same policy text proposed for several findings is written once
+        for p in proposals:
+            pid = self.kb.save_proposal(run_id, p)
+            self.kb.log(run_id, "remediation", p.status, {"proposal_id": pid, "title": p.title,
+                                                          "destructive": p.destructive})
+            if not p.policy or p.policy in written:
+                continue
+            written.add(p.policy)
+            folder = self.out / "proposals" / ("pending" if p.status == "pending-approval" else "auto")
+            folder.mkdir(parents=True, exist_ok=True)
+            ext = "yml" if p.policy_kind in ("custodian", "kyverno") else "txt"
+            header = (f"# {p.title}\n# proposal {pid} - {'REQUIRES APPROVAL' if p.destructive else 'non-destructive'}\n"
+                      f"# verify: {p.verify}\n# dry-run first: custodian run --dryrun -s out/custodian <this file>\n")
+            (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n")
+
+    # ------------------------------------------------------------------
+    def watch(self, interval: float = 3600, max_cycles: int | None = None, sleep: Callable[[float], None] = time.sleep) -> list[CycleResult]:
+        """Always-on mode: every ``interval`` seconds, run the collectors that are due and process their output
+        together with the new files dropped in the inbox."""
+        inbox = Path(self.config.inbox)
+        inbox.mkdir(parents=True, exist_ok=True)
+        results: list[CycleResult] = []
+        cycles = 0
+        while max_cycles is None or cycles < max_cycles:
+            files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern))
+            collected = run_collectors(self.config, self.kb, notifier=self.notifier if self.config.notify else None)
+            if files or collected or self.config.fuzz:
+                result = self.run_cycle(files + collected)
+                results.append(result)
+                done = inbox / "processed" / f"run{result.run_id}"
+                done.mkdir(parents=True, exist_ok=True)
+                for f in files:
+                    shutil.move(str(f), done / f.name)
+                log.info("cycle %d done: %s", result.run_id, result.summary["by_priority"])
+            cycles += 1
+            if max_cycles is None or cycles < max_cycles:
+                sleep(interval)
+        return results

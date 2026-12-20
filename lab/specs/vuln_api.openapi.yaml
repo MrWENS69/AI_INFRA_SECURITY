@@ -1,0 +1,46 @@
+openapi: 3.0.3
+info:
+  title: aisec lab - deliberately vulnerable API
+  version: "1.0"
+servers:
+  - url: http://127.0.0.1:8082
+paths:
+  /api/items:
+    get:
+      parameters:
+        - {name: id, in: query, schema: {type: string}, example: "1"}
+  /api/files:
+    get:
+      parameters:
+        - {name: name, in: query, schema: {type: string}, example: readme.txt}
+  /api/search:
+    get:
+      parameters:
+        - {name: q, in: query, schema: {type: string}, example: widget}
+  /api/greet:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, example: wens}
+  /api/users:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, example: wens}
+                age: {type: integer, example: 30}
+  /api/fetch:
+    get:
+      parameters:
+        - {name: url, in: query, schema: {type: string}, example: "https://docs.example.com/page"}
+  /api/ping:
+    get:
+      parameters:
+        - {name: host, in: query, schema: {type: string}, example: example.com}

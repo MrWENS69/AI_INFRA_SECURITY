@@ -1,0 +1,95 @@
+"""Scanner output parsers. ``load_file`` detects the format automatically.
+
+Supported:
+- Prowler: OCSF JSON (v4/v5 default), legacy JSON / NDJSON (v3)
+- Semgrep: ``semgrep --json``
+- Trivy:   ``trivy ... --format json`` (vulnerabilities, misconfigurations, secrets)
+- Snyk:    ``snyk test --json`` (single or multi-project)
+- SARIF 2.1.0 from any tool (CodeQL, Checkov, Gitleaks, Snyk Code/IaC, Semgrep --sarif...)
+- garak:    ``report.jsonl`` (LLM vulnerability scanner)
+- promptfoo: ``promptfoo eval -o results.json`` (aisec suite or promptfoo red team)
+- PyRIT:    results of ``aisec fuzz pyrit`` (multi-turn attacks)
+- Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
+- aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
+- aisec findings JSON (what ``aisec fuzz ... --out`` writes)
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Callable
+
+from aisec import attack_path
+from aisec.models import Finding
+
+from . import (aws_ai, custodian, docs, falco, garak, host, k8s_ai, mcp, mcp_gateway, model_scan, nuclei, prowler, promptfoo, pyrit, sarif,
+               semgrep, snyk, trivy, web, workflows)
+
+
+def _is_aisec(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("format") == "aisec-findings"
+
+
+def _parse_aisec(data: dict) -> list[Finding]:
+    return [Finding.from_dict(item) for item in data.get("findings", [])]
+
+
+DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]]] = [
+    ("aisec", _is_aisec, _parse_aisec),
+    ("garak", garak.detect, garak.parse),
+    ("promptfoo", promptfoo.detect, promptfoo.parse),
+    ("pyrit", pyrit.detect, pyrit.parse),
+    ("inventory", lambda d: isinstance(d, dict) and d.get("format") == attack_path.FORMAT,
+     lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + k8s_ai.parse(inv)),
+    ("host", host.detect, host.parse),
+    ("web", web.detect, web.parse),
+    ("nuclei", nuclei.detect, nuclei.parse),
+    ("mcp", mcp.detect, mcp.parse),
+    ("falco", falco.detect, falco.parse),
+    ("mcp-gateway", mcp_gateway.detect, mcp_gateway.parse),
+    ("model-scan", model_scan.detect, model_scan.parse),
+    ("workflow-scan", workflows.detect, workflows.parse),
+    ("docs-scan", docs.detect, docs.parse),
+    ("sarif", sarif.detect, sarif.parse),
+    ("semgrep", semgrep.detect, semgrep.parse),
+    ("trivy", trivy.detect, trivy.parse),
+    ("snyk", snyk.detect, snyk.parse),
+    ("prowler", prowler.detect, prowler.parse),
+]
+
+
+class UnknownFormatError(ValueError):
+    pass
+
+
+def read_json_any(path: str | Path) -> Any:
+    """Read JSON, or NDJSON (one object per line) as a list."""
+    text = Path(path).read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # split on "\n" only: str.splitlines() also breaks on U+2028, \x1c... that JSON strings may contain
+        return [json.loads(line) for line in text.split("\n") if line.strip()]
+
+
+def detect_format(data: Any) -> str:
+    for name, detect, _ in DETECTORS:
+        if detect(data):
+            return name
+    raise UnknownFormatError("unrecognized scanner output format")
+
+
+def parse(data: Any, fmt: str | None = None) -> list[Finding]:
+    fmt = fmt or detect_format(data)
+    for name, _, parser in DETECTORS:
+        if name == fmt:
+            return parser(data)
+    raise UnknownFormatError(f"unsupported format: {fmt}")
+
+
+def load_file(path: str | Path, fmt: str | None = None) -> list[Finding]:
+    if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
+        return custodian.parse_dir(path)
+    return parse(read_json_any(path), fmt)

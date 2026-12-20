@@ -1,0 +1,248 @@
+# Deliberately vulnerable Kubernetes objects for the attack-path lab (local API server only, see lab/k8s/start.sh).
+# Nothing runs: there is no kubelet, pods stay Pending; only the API objects matter for the analysis.
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: ci}
+---
+# the worker node is EC2 instance "eks-node" of the moto lab (private IP 172.31.0.10); no kubelet runs
+apiVersion: v1
+kind: Node
+metadata: {name: ip-172-31-0-10.eu-west-1.compute.internal}
+status:
+  addresses: [{type: InternalIP, address: 172.31.0.10}, {type: Hostname, address: ip-172-31-0-10.eu-west-1.compute.internal}]
+---
+# no controller-manager in the lab: the "default" service accounts are created explicitly
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: shop}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: ci}
+---
+# 1. internet -> LoadBalancer -> storefront pod -> its service account can read the namespace's secrets
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storefront
+  namespace: shop
+  annotations: {eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/storefront-irsa"}  # IRSA (moto lab)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: secret-reader, namespace: shop}
+rules:
+  - {apiGroups: [""], resources: [secrets], verbs: [get, list]}
+  - {apiGroups: [""], resources: [pods/exec], verbs: [create]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: storefront-secrets, namespace: shop}
+subjects: [{kind: ServiceAccount, name: storefront, namespace: shop}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: secret-reader}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: payment-api-key, namespace: shop}
+type: Opaque
+stringData: {key: lab-only-not-a-real-key}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: storefront, namespace: shop, labels: {app: storefront}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal  # bound to the node directly (no scheduler in the lab)
+  serviceAccountName: storefront
+  containers: [{name: web, image: "nginx:1.27", ports: [{containerPort: 8080}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: storefront, namespace: shop}
+spec:
+  type: LoadBalancer
+  selector: {app: storefront}
+  ports: [{port: 443, targetPort: 8080}]
+---
+# 2. a privileged debug pod in the same namespace: exec into it (pods/exec above) = container escape to the node
+apiVersion: v1
+kind: Pod
+metadata: {name: debug, namespace: shop, labels: {app: debug}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal  # bound to the node directly (no scheduler in the lab)
+  containers:
+    - name: shell
+      image: "busybox:1.36"
+      securityContext: {privileged: true}
+      volumeMounts: [{name: host, mountPath: /host}]
+  volumes: [{name: host, hostPath: {path: /}}]
+---
+# 3. a CI service account bound to cluster-admin, its pod exposed through a NodePort
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ci-bot, namespace: ci}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ci-bot-admin}
+subjects: [{kind: ServiceAccount, name: ci-bot, namespace: ci}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: builder, namespace: ci, labels: {app: builder}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal  # bound to the node directly (no scheduler in the lab)
+  serviceAccountName: ci-bot
+  containers: [{name: ui, image: "jenkins/jenkins:2.479", ports: [{containerPort: 8080}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: builder-ui, namespace: ci}
+spec:
+  type: NodePort
+  selector: {app: builder}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+# 4. a private, well-behaved pod: no token mounted, not exposed (must not be on any path)
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: reports, namespace: shop}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: reports, namespace: shop, labels: {app: reports}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal  # bound to the node directly (no scheduler in the lab)
+  serviceAccountName: reports
+  containers: [{name: job, image: "python:3.13-slim"}]
+---
+# 5. a CI runner may create pods in "jobs", but Pod Security "baseline" is enforced there: privileged / hostPath
+#    pods are rejected at admission, so `create pods` does not lead to the node (it still hijacks jobs' tokens)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jobs
+  labels: {pod-security.kubernetes.io/enforce: baseline}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: jobs}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: runner, namespace: jobs}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pod-creator, namespace: jobs}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [create, get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: runner-pod-creator, namespace: jobs}
+subjects: [{kind: ServiceAccount, name: runner, namespace: jobs}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pod-creator}
+---
+# 6. NetworkPolicies. The CNI agent's DaemonSet tells aisec that policies are enforced (nothing runs in the lab).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: calico-node, namespace: kube-system}
+spec:
+  selector: {matchLabels: {k8s-app: calico-node}}
+  template:
+    metadata: {labels: {k8s-app: calico-node}}
+    spec:
+      containers: [{name: calico-node, image: "calico/node:v3.29.1"}]
+---
+# the storefront may call anything but the metadata service: its pod -> node role move is cut
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: storefront-no-metadata, namespace: shop}
+spec:
+  podSelector: {matchLabels: {app: storefront}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]
+---
+# an admin UI behind a LoadBalancer, but its pod only admits traffic from pods of its namespace: not reachable
+apiVersion: v1
+kind: Pod
+metadata: {name: admin, namespace: shop, labels: {app: admin}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal  # bound to the node directly (no scheduler in the lab)
+  containers: [{name: ui, image: "nginx:1.27", ports: [{containerPort: 8080}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: admin-ui, namespace: shop}
+spec:
+  type: LoadBalancer
+  selector: {app: admin}
+  ports: [{port: 443, targetPort: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: admin-same-namespace-only, namespace: shop}
+spec:
+  podSelector: {matchLabels: {app: admin}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {}}]
+---
+# AI workloads: a Ray head published by a LoadBalancer (code execution for anyone: critical), a private vLLM on a
+# GPU (ClusterIP: no finding, a model server inside the cluster is expected) and a Jupyter server that every pod of
+# the cluster can reach (medium)
+apiVersion: v1
+kind: Namespace
+metadata: {name: ml}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: default, namespace: ml}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: ray-head, namespace: ml, labels: {app: ray-head}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal
+  containers: [{name: ray, image: "rayproject/ray:2.40.0", ports: [{containerPort: 8265, name: dashboard}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ray-dashboard, namespace: ml}
+spec:
+  type: LoadBalancer
+  selector: {app: ray-head}
+  ports: [{port: 8265, targetPort: 8265}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: vllm, namespace: ml, labels: {app: vllm}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal
+  containers:
+    - name: vllm
+      image: "vllm/vllm-openai:v0.6.4"
+      ports: [{containerPort: 8000}]
+      resources: {limits: {nvidia.com/gpu: 1}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: vllm, namespace: ml}
+spec:
+  selector: {app: vllm}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: notebook, namespace: ml, labels: {app: notebook}}
+spec:
+  nodeName: ip-172-31-0-10.eu-west-1.compute.internal
+  containers: [{name: jupyter, image: "quay.io/jupyter/scipy-notebook:2024-12-09", ports: [{containerPort: 8888}]}]

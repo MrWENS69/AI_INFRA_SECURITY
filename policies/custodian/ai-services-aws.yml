@@ -1,0 +1,76 @@
+# Cloud Custodian - AI services on AWS (Bedrock, SageMaker).
+# AI services are a new attack surface: notebooks with internet access and root,
+# custom models trained on unencrypted data, roles that can invoke or change models.
+# Detection-only except where noted. Validate: custodian validate policies/custodian/ai-services-aws.yml
+
+policies:
+  - name: detect-sagemaker-notebook-direct-internet
+    resource: aws.sagemaker-notebook
+    metadata:
+      severity: high
+      category: ai
+    description: Notebook instances with direct internet access (data exfiltration path).
+    filters:
+      - type: value
+        key: DirectInternetAccess
+        value: Enabled
+
+  - name: detect-sagemaker-notebook-root-access
+    resource: aws.sagemaker-notebook
+    metadata:
+      severity: medium
+      category: ai
+    filters:
+      - type: value
+        key: RootAccess
+        value: Enabled
+
+  - name: detect-sagemaker-notebook-no-kms
+    resource: aws.sagemaker-notebook
+    metadata:
+      severity: medium
+      category: ai
+    filters:
+      - type: value
+        key: KmsKeyId
+        value: absent
+
+  - name: detect-bedrock-custom-model-no-cmk
+    resource: aws.bedrock-custom-model
+    metadata:
+      severity: medium
+      category: ai
+    description: Custom models not encrypted with a customer-managed KMS key.
+    filters:
+      - type: value
+        key: modelKmsKeyArn
+        value: absent
+
+  - name: detect-roles-that-can-change-bedrock-models
+    resource: aws.iam-role
+    metadata:
+      severity: medium
+      category: ai
+    description: Roles allowed to create, customize or delete Bedrock models and guardrails.
+    filters:
+      - type: check-permissions
+        match: allowed
+        actions:
+          - bedrock:CreateModelCustomizationJob
+          - bedrock:DeleteCustomModel
+          - bedrock:DeleteGuardrail
+          - bedrock:UpdateGuardrail
+
+  - name: detect-roles-that-can-invoke-any-model
+    resource: aws.iam-role
+    metadata:
+      severity: low
+      category: ai
+    filters:
+      - type: check-permissions
+        match: allowed
+        actions:
+          - bedrock:InvokeModel
+          - bedrock:InvokeModelWithResponseStream
+
+# Next: Vertex AI (gcp), Azure OpenAI (azure.cognitiveservice), exposed model endpoints, guardrail coverage.

@@ -1,0 +1,45 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://example.com/vex/alpine-2026-002",
+  "author": "Platform team",
+  "version": 2,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107891"
+      },
+      "products": [
+        {
+          "@id": "alpine.cdx.json",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/musl@1.2.5-r3"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "timestamp": "2026-12-20T03:50:13.850473034Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-107891"
+      },
+      "products": [
+        {
+          "@id": "alpine.cdx.json",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/musl-utils@1.2.5-r3"
+            }
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "timestamp": "2026-12-20T03:50:14.876395062Z"
+    }
+  ],
+  "timestamp": "2026-12-20T03:50:13Z",
+  "last_updated": "2026-12-20T03:50:14Z"
+}

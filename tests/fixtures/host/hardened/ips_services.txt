@@ -1,0 +1,3 @@
+crowdsec active
+crowdsec-firewall-bouncer active
+fail2ban inactive

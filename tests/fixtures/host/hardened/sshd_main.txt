@@ -1,0 +1,8 @@
+# Ubuntu layout: the drop-ins are included first, so their values win
+Include /etc/ssh/sshd_config.d/*.conf
+KbdInteractiveAuthentication no
+UsePAM yes
+X11Forwarding yes
+PasswordAuthentication yes
+Match User deploy
+    PermitRootLogin yes

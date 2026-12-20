@@ -1,0 +1,14 @@
+name: Gemini triage
+on:
+  issues:
+    types: [opened, edited]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/run-gemini-cli@v0
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: "Label this issue. Title: ${{ github.event.issue.title }}"
+          settings: '{"tools": {"autoAccept": true}}'
+          gemini_cli_args: --yolo

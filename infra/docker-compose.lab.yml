@@ -1,0 +1,95 @@
+# Lab environment - AI Cloud Security Platform
+# Isolated network only. Never point the fuzzers at production without written authorization.
+#
+#   docker compose -f infra/docker-compose.lab.yml --profile lab up --build     # vulnerable targets + always-on loop
+#   docker compose -f infra/docker-compose.lab.yml --profile scan run prowler    # cloud posture scan
+#   docker compose -f infra/docker-compose.lab.yml --profile ai up -d ollama     # local LLM
+
+name: aisec-lab
+
+x-aisec: &aisec
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile
+  networks: [lab]
+
+services:
+  # --- deliberately vulnerable targets (lab only) -----------------------------
+  vuln-llm-app:
+    <<: *aisec
+    command: ["lab", "llm-app", "--host", "0.0.0.0", "--port", "8081"]
+    networks:
+      lab:
+        aliases: [vuln-llm-app.lab]
+    profiles: ["lab"]
+
+  # real model with real tool calling (needs the ollama service and `ollama pull qwen2.5:1.5b`)
+  llm-agent:
+    <<: *aisec
+    command: ["lab", "llm-agent", "--host", "0.0.0.0", "--port", "8083", "--model", "qwen2.5:1.5b"]
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    networks:
+      lab:
+        aliases: [llm-agent.lab]
+    profiles: ["ai"]
+
+  vuln-api:
+    <<: *aisec
+    command: ["lab", "api", "--host", "0.0.0.0", "--port", "8082"]
+    networks:
+      lab:
+        aliases: [vuln-api.lab]
+    profiles: ["lab"]
+
+  # --- always-on agent loop: inbox -> triage -> drift -> remediation -> report ---
+  aisec:
+    <<: *aisec
+    command: ["watch", "-c", "config/aisec.example.yaml", "--interval", "3600"]
+    environment:
+      - AISEC_LLM=${AISEC_LLM:-none}
+      - OLLAMA_HOST=http://ollama:11434
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+    volumes:
+      - ../inbox:/app/inbox
+      - ../out:/app/out
+      - ../data:/app/data
+    depends_on: [vuln-llm-app, vuln-api]
+    profiles: ["lab"]
+
+  # --- scanners -------------------------------------------------------------
+  prowler:
+    image: prowlercloud/prowler:5   # pin a digest for production use
+    volumes:
+      - ../inbox:/home/prowler/output
+      - ~/.aws:/home/prowler/.aws:ro
+    environment:
+      - AWS_PROFILE=${AWS_PROFILE:-default}
+    command: ["aws", "--output-formats", "json-ocsf", "--output-directory", "/home/prowler/output"]
+    profiles: ["scan"]
+
+  custodian:
+    image: cloudcustodian/c7n:0.9.53
+    volumes:
+      - ../policies/custodian:/home/custodian/policies:ro
+      - ../out/custodian:/home/custodian/output
+      - ~/.aws:/home/custodian/.aws:ro
+    environment:
+      - AWS_PROFILE=${AWS_PROFILE:-default}
+    command: ["run", "--dryrun", "-s", "/home/custodian/output", "/home/custodian/policies/high-priority-aws.yml"]
+    profiles: ["enforce"]
+
+  # --- optional local LLM ------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [ollama_data:/root/.ollama]
+    networks: [lab]
+    profiles: ["ai"]
+
+networks:
+  lab:
+    internal: false
+
+volumes:
+  ollama_data:

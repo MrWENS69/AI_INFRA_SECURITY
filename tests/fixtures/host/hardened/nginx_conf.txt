@@ -1,0 +1,39 @@
+# FILE /etc/nginx/nginx.conf
+user www-data;
+events { worker_connections 768; }
+http {
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers 'ECDHE+AESGCM:!aNULL:!MD5:!RC4';
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    include /etc/nginx/sites-enabled/*;
+}
+# FILE /etc/nginx/sites-enabled/default
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_certificate /etc/letsencrypt/live/shop.example.com/fullchain.pem;
+    return 444;
+}
+# FILE /etc/nginx/sites-enabled/shop
+server {
+    listen 443 ssl;
+    server_name shop.example.com;
+    ssl_certificate /etc/letsencrypt/live/shop.example.com/fullchain.pem;
+    add_header Strict-Transport-Security "max-age=31536000" always;   # replaces the http-level headers
+    location / { proxy_pass http://127.0.0.1:8000; }
+    location /admin/ {
+        allow 10.8.0.0/24;
+        deny all;
+        proxy_pass http://127.0.0.1:8000;
+    }
+}
+# FILE /etc/nginx/sites-enabled/grafana
+server {
+    listen 443 ssl;
+    server_name grafana.example.com;
+    ssl_certificate "/etc/ssl/certs/x.pem; touch /tmp/pwned";
+    auth_request /oauth2/auth;
+    location / { proxy_pass http://127.0.0.1:3000; }
+}

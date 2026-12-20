@@ -1,0 +1,6 @@
+root systemd
+root sshd
+root nginx
+www-data nginx
+app node
+root crowdsec

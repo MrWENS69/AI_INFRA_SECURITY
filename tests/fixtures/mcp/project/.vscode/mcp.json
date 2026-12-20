@@ -1,0 +1,14 @@
+{
+  // VS Code: "servers", inputs prompted at start, comments and trailing commas allowed
+  "inputs": [{"type": "promptString", "id": "jira-token", "description": "Jira token", "password": true}],
+  "servers": {
+    "jira": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "mcp-atlassian==0.11.9", "mcp-atlassian"],
+      "env": {"JIRA_API_TOKEN": "${input:jira-token}", "JIRA_URL": "https://jira.example.com"},
+    },
+    /* a remote server reached through the mcp-remote bridge */
+    "wiki": {"command": "npx", "args": ["-y", "mcp-remote@0.1.29", "http://wiki.example.com/mcp", "--allow-http"]},
+  },
+}

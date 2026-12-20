@@ -1,0 +1,47 @@
+{
+ "policy": {
+  "name": "fix-s3-public-acl",
+  "resource": "aws.s3",
+  "metadata": {
+   "severity": "critical",
+   "category": "data"
+  },
+  "description": "Buckets granting access to AllUsers / AuthenticatedUsers through ACLs.",
+  "filters": [
+   {
+    "type": "global-grants",
+    "permissions": [
+     "READ",
+     "WRITE",
+     "READ_ACP",
+     "WRITE_ACP",
+     "FULL_CONTROL"
+    ]
+   }
+  ],
+  "actions": [
+   {
+    "type": "set-public-block",
+    "BlockPublicAcls": true,
+    "IgnorePublicAcls": true,
+    "BlockPublicPolicy": true,
+    "RestrictPublicBuckets": true
+   },
+   {
+    "type": "delete-global-grants"
+   }
+  ]
+ },
+ "version": "0.9.53",
+ "execution": {
+  "id": "7ae129eb-0688-4e0c-8040-6b2cec69d4d1",
+  "start": 1797636540.3889089,
+  "end_time": 1797636540.559944,
+  "duration": 0.1710350513458252
+ },
+ "config": {
+  "region": "eu-west-1",
+  "dryrun": true,
+  "account_id": "123456789012"
+ }
+}

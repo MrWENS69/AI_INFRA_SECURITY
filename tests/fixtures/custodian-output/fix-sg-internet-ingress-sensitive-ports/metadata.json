@@ -1,0 +1,52 @@
+{
+ "policy": {
+  "name": "fix-sg-internet-ingress-sensitive-ports",
+  "resource": "aws.security-group",
+  "metadata": {
+   "severity": "high",
+   "category": "network"
+  },
+  "description": "Removes 0.0.0.0/0 ingress on admin/database ports (keeps the security group and other rules).",
+  "filters": [
+   {
+    "type": "ingress",
+    "Cidr": {
+     "value": "0.0.0.0/0",
+     "key": "CidrIp"
+    },
+    "Ports": [
+     22,
+     3389,
+     5432,
+     3306,
+     1433,
+     27017,
+     6379,
+     9200,
+     5601,
+     2375,
+     2379,
+     10250
+    ]
+   }
+  ],
+  "actions": [
+   {
+    "type": "remove-permissions",
+    "ingress": "matched"
+   }
+  ]
+ },
+ "version": "0.9.53",
+ "execution": {
+  "id": "57515a1b-a3a7-4b83-b08f-c7f98fd88f53",
+  "start": 1797636540.2411141,
+  "end_time": 1797636540.3753264,
+  "duration": 0.13421225547790527
+ },
+ "config": {
+  "region": "eu-west-1",
+  "dryrun": true,
+  "account_id": "123456789012"
+ }
+}

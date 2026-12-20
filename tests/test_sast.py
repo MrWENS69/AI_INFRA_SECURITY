@@ -1,0 +1,90 @@
+"""PHP profile: Semgrep rules in .semgrep/php-rules.yml (each with positive / negative cases in php-rules.php,
+checked by `semgrep --test` in CI) and `aisec sast` for projects that live elsewhere. Fixture: the real Semgrep
+output of the profile on its own test file (paths anonymised)."""
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from aisec import ingest, sast
+from aisec.cli import main
+
+FIX = Path(__file__).resolve().parent / "fixtures"
+RULES = {"php-sql-built-with-string-operations": 4, "php-xss-request-data-echoed": 2, "php-include-from-request-data": 2,
+         "php-command-from-request-data": 2, "php-unserialize-request-data": 2, "php-weak-session-cookie": 3,
+         "php-state-change-without-csrf-check": 1, "php-hardcoded-credentials": 3}
+
+
+def test_semgrep_command_scans_in_place(tmp_path):
+    cmd = sast.semgrep_command(tmp_path, tmp_path / "out.json", "php", registry=["p/php"])
+    assert cmd[:2] == ["uvx", f"semgrep@{sast.SEMGREP_VERSION}"] and "--metrics" in cmd
+    assert str(sast.PROFILES["php"]) in cmd and cmd[-1] == str(tmp_path.resolve()) and "p/php" in cmd
+    with pytest.raises(ValueError):
+        sast.semgrep_command(tmp_path, "o", "cobol")
+    with pytest.raises(ValueError):
+        sast.semgrep_command(tmp_path, "o", "php", registry=["https://evil.example.com/rules.yml"])
+    ci = (Path(sast.ROOT) / ".github/workflows/security-pipeline.yml").read_text()
+    assert f'SEMGREP_VERSION: "{sast.SEMGREP_VERSION}"' in ci  # the CLI and the CI pin the same version
+
+
+def test_php_findings_are_ingested_triaged_and_reported(tmp_path, capsys):
+    findings = ingest.load_file(FIX / "semgrep-php.json")
+    counts = {}
+    for f in findings:
+        counts[f.rule_id.rsplit(".", 1)[-1]] = counts.get(f.rule_id.rsplit(".", 1)[-1], 0) + 1
+    assert counts == RULES
+    sqli = next(f for f in findings if f.rule_id.endswith("php-sql-built-with-string-operations"))
+    assert sqli.cwes == ["CWE-89"] and sqli.severity.label == "high" and sqli.location == "app/index.php:7"
+    assert next(f for f in findings if "hardcoded" in f.rule_id).category == "secrets"
+    assert main(["run", "-i", str(FIX / "semgrep-php.json"), "--kb", str(tmp_path / "kb.db"),
+                 "--out", str(tmp_path / "out")]) == 0
+    report = (tmp_path / "out" / "latest-report.md").read_text()
+    assert "php-sql-built-with-string-operations" in report or "SQL text built by concatenation" in report
+
+
+@pytest.mark.skipif(not (os.getenv("AISEC_RUN_SEMGREP") and shutil.which("uvx")),
+                    reason="set AISEC_RUN_SEMGREP=1 (runs semgrep through uvx)")
+def test_aisec_sast_on_an_external_folder(tmp_path):
+    app = tmp_path / "app"
+    app.mkdir()
+    shutil.copy(Path(sast.ROOT) / ".semgrep/php-rules.php", app / "index.php")
+    report = sast.scan(app, tmp_path / "sast.json")
+    found = {}
+    for r in report["results"]:
+        found[r["check_id"].rsplit(".", 1)[-1]] = found.get(r["check_id"].rsplit(".", 1)[-1], 0) + 1
+    assert found == RULES
+
+
+LLM_RULES = {"llm-output-to-code-execution": 2, "llm-output-to-shell": 3, "llm-output-to-sql": 1,
+             "llm-output-to-template": 2, "llm-agent-shell-or-repl-tool": 3, "llm-dangerous-flag-enabled": 2,
+             "llm-user-input-in-system-prompt": 3, "llm-call-without-max-tokens": 1, "llm-output-to-html-js": 2}
+
+
+def test_llm_profile_is_registered_and_its_rules_carry_owasp_llm_ids():
+    import yaml
+
+    rules = yaml.safe_load((Path(sast.ROOT) / ".semgrep/llm-rules.yml").read_text())["rules"]
+    assert sast.PROFILES["llm"].name == "llm-rules.yml" and {r["id"] for r in rules} == set(LLM_RULES)
+    assert all(r["metadata"]["owasp-llm"].startswith("LLM") for r in rules)
+
+
+@pytest.mark.skipif(not (os.getenv("AISEC_RUN_SEMGREP") and shutil.which("uvx")),
+                    reason="set AISEC_RUN_SEMGREP=1 (runs semgrep through uvx)")
+def test_llm_profile_on_an_external_folder(tmp_path):
+    app = tmp_path / "llm-app"
+    app.mkdir()
+    shutil.copy(Path(sast.ROOT) / ".semgrep/llm-rules.py", app / "app.py")
+    shutil.copy(Path(sast.ROOT) / ".semgrep/llm-rules.js", app / "chat.js")
+    report = sast.scan(app, tmp_path / "sast.json", profile="llm")
+    found = {}
+    for r in report["results"]:
+        rule = r["check_id"].rsplit(".", 1)[-1]
+        found[rule] = found.get(rule, 0) + 1
+    # a scan reports one result per matched range: `exec(compile(...))` and a shell call matched by two sink
+    # patterns count twice, unlike `semgrep --test` which compares lines
+    assert set(found) == set(LLM_RULES) and all(found[r] >= n for r, n in LLM_RULES.items())
+    from aisec.ingest import semgrep
+
+    severities = {f.rule_id.rsplit(".", 1)[-1]: f.severity.label for f in semgrep.parse(report)}
+    assert severities["llm-output-to-shell"] == "high" and severities["llm-call-without-max-tokens"] in ("low", "info")

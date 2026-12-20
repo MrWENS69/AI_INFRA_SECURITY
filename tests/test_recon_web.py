@@ -1,0 +1,231 @@
+"""External web checks (aisec recon web): a fake site for the HTTP logic, the host lab container for the real
+thing (TLS, nginx, exposed files)."""
+import json
+import os
+
+import pytest
+
+from aisec.agents.recon_web import WebRecon
+from aisec.ingest import web
+
+
+class Resp:
+    def __init__(self, status=200, body=b"", headers=None, cookies=()):
+        self.status_code, self.content, self.headers = status, body, headers or {}
+
+        class Raw:
+            def __init__(self, data, cookie_list):
+                self.data, self.headers = data, self
+
+            def read(self, n, decode_content=True):
+                return self.data[:n]
+
+        self.raw = Raw(body, cookies)
+        self.raw.headers = type("H", (), {"getlist": lambda _, name: list(cookies) if name == "Set-Cookie" else []})()
+
+
+class FakeSite:
+    """A PHP site with a catch-all 200 page, an exposed .env and a listing; records every request."""
+
+    def __init__(self, catch_all=True):
+        self.urls, self.catch_all = [], catch_all
+
+    def get(self, url, **kw):
+        self.urls.append((url, kw.get("allow_redirects"), kw.get("verify")))
+        path = url.split("/", 3)[3] if url.count("/") >= 3 else ""
+        pages = {
+            "": Resp(200, b"<h1>shop</h1>", {"Server": "Apache/2.4.58", "X-Powered-By": "PHP/8.1.2",
+                                              "Strict-Transport-Security": "max-age=600"},
+                     cookies=["PHPSESSID=abc; path=/; HttpOnly"]),
+            ".env": Resp(200, b"APP_KEY=base64:lab\nDB_PASSWORD=lab-only-not-a-real-secret\n"),
+            "uploads/": Resp(200, b"<html><title>Index of /uploads</title></html>"),
+        }
+        if path in pages:
+            return pages[path]
+        return Resp(200, b"<h1>shop</h1>") if self.catch_all else Resp(404, b"not found")
+
+
+def test_http_checks_on_a_fake_site():
+    site = FakeSite()
+    recon = WebRecon("http://shop.lab/", session=site)
+    inv = recon.collect()
+    assert "lab-only-not-a-real-secret" not in json.dumps(inv)  # only the fact that it is exposed is kept
+    assert [e["path"] for e in inv["exposed"]] == [".env"]  # the catch-all page matched nothing else
+    assert inv["listings"] == ["uploads/"]
+    assert all(allow is False for _, allow, _ in site.urls)  # never follows redirects
+    rules = {f.rule_id: f for f in web.parse(inv)}
+    assert rules["web-exposed-file"].severity.label == "critical" and rules["web-exposed-file"].category == "secrets"
+    assert {"web-directory-listing", "web-version-banner", "web-missing-headers", "web-cookie-flags"} <= set(rules)
+    assert "web-missing-hsts" not in rules  # plain-http site: HSTS is not judged without TLS
+
+
+def test_tls_judgement_and_redirect():
+    inv = {"format": "aisec-web-inventory", "url": "https://shop.example.com/", "collected_at": 1_000_000,
+           "tls": {"reachable": True, "verified": False, "error": "Hostname mismatch", "self_signed": False,
+                   "not_after": 1_000_000 + 5 * 86400, "protocols": {"TLSv1": True, "TLSv1.1": None}},
+           "http_redirect": {"status": 301, "location": "https://shop.example.com/"},
+           "home": {"status": 200, "headers": {"strict-transport-security": "max-age=600"}, "cookies": []}}
+    rules = {f.rule_id: f for f in web.parse(inv)}
+    assert rules["web-tls-cert-expiring"].title == "TLS certificate expires in 5 day(s)"
+    assert "Hostname mismatch" in rules["web-tls-cert-untrusted"].description
+    assert rules["web-tls-old-protocols"].title == "Old TLS versions accepted (TLSv1)"  # TLSv1.1 unknown: not claimed
+    assert "web-no-https-redirect" not in rules and "web-missing-hsts" in rules  # max-age=600 is too short
+    assert all(f.source == "recon-web" and f.public for f in web.parse(inv))
+
+
+def test_scope_guard_and_collector(tmp_path, monkeypatch):
+    from aisec import collect
+    from aisec.cli import main
+    from aisec.kb import KnowledgeBase
+    from aisec.orchestrator import Config
+
+    assert main(["recon", "web", "--url", "https://203.0.113.10/", "--out", str(tmp_path / "w.json")]) == 2
+    monkeypatch.setattr("aisec.agents.recon_web.tls_facts", lambda *a, **k: {"reachable": False, "protocols": {}})
+    monkeypatch.setattr("aisec.agents.recon_web.requests.Session", lambda: FakeSite(catch_all=False))
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"), collect=[
+                     {"kind": "recon-web", "name": "lab", "urls": ["https://shop.lab/"]},
+                     {"kind": "recon-web", "name": "prod", "urls": ["https://203.0.113.10/"], "scope": ["203.0.113.10"]}])
+    kb = KnowledgeBase(cfg.kb_path)
+    produced = collect.run_collectors(cfg, kb)
+    assert len(produced) == 1 and any(f["rule_id"] == "web-exposed-file" for f in json.loads(produced[0].read_text())["findings"])
+    assert any(e["action"] == "prod:error" and "authorized" in e["detail"] for e in kb.events())  # scope without --authorized
+
+
+@pytest.mark.skipif(not os.getenv("AISEC_WEB_TARGET"), reason="set AISEC_WEB_TARGET (+ AISEC_WEB_HTTP) to the host lab")
+def test_recon_web_against_the_lab():
+    inv = WebRecon(os.environ["AISEC_WEB_TARGET"], http_url=os.getenv("AISEC_WEB_HTTP")).collect()
+    assert "lab-only-not-a-real-secret" not in json.dumps(inv)
+    rules = {f.rule_id for f in web.parse(inv)}
+    assert {"web-tls-cert-untrusted", "web-tls-cert-expiring", "web-no-https-redirect", "web-missing-hsts",
+            "web-cookie-flags", "web-version-banner", "web-exposed-file", "web-directory-listing"} <= rules
+    assert {e["path"] for e in inv["exposed"]} == {".git/HEAD", ".env", "phpinfo.php"}
+    assert [k["type"] for k in inv["client_keys"]] == ["OpenAI API key"]       # generated in the lab's bundle
+    assert {e["kind"] for e in inv["ai_endpoints"]} == {"ollama", "openai-compatible"}
+    assert "sk-proj-" not in json.dumps(inv)
+
+
+class ScriptSite(FakeSite):
+    """Home page with an inline script, a same-origin bundle and a third-party script (never fetched)."""
+
+    def __init__(self, keys):
+        super().__init__(catch_all=False)
+        self.keys = keys
+
+    def get(self, url, **kw):
+        self.urls.append((url, kw.get("allow_redirects"), kw.get("verify")))
+        home = (f'<html><script>window.MAPS = "{self.keys["google"]}";</script>'
+                '<script src="/static/app.js"></script><script src="https://cdn.example.com/lib.js"></script>'
+                '<script type="module" src="static/app.js?v=2"></script></html>').encode()
+        pages = {"http://shop.lab/": home,
+                 "http://shop.lab/static/app.js": f'const client = new OpenAI({{apiKey: "{self.keys["openai"]}"}});'.encode(),
+                 "http://shop.lab/static/app.js?v=2": b"console.log(1)"}
+        return Resp(200, pages[url]) if url in pages else Resp(404, b"not found")
+
+
+def test_api_keys_in_the_sites_javascript():
+    keys = {"openai": "sk-proj-" + "Ab1" * 16, "google": "AIza" + "B2c" * 11 + "Dd"}   # built here, not in the repo
+    site = ScriptSite(keys)
+    inv = WebRecon("http://shop.lab/", session=site).collect()
+    assert not any(k in json.dumps(inv) for k in keys.values())                          # type + fingerprint only
+    assert {(k["type"], k["file"]) for k in inv["client_keys"]} == {
+        ("OpenAI API key", "/static/app.js"), ("Google API key", "/ (inline script)")}
+    assert not any("cdn.example.com" in u for u, _, _ in site.urls)                     # third-party not fetched
+    found = {f.title: f for f in web.parse(inv) if f.rule_id == "web-client-api-key"}
+    openai = next(f for t, f in found.items() if t.startswith("OpenAI"))
+    assert openai.severity.label == "critical" and openai.category == "secrets"
+    assert next(f for t, f in found.items() if t.startswith("Google")).severity.label == "medium"
+    from aisec.agents.remediation import RemediationAgent
+
+    assert next(e for e in RemediationAgent().catalog if e.matches(openai)).id == "web-client-api-key"
+
+
+def test_inventory_is_an_ingest_format(tmp_path):
+    from aisec import ingest
+
+    inv = WebRecon("http://shop.lab/", session=FakeSite()).collect()
+    path = tmp_path / "web.json"
+    path.write_text(json.dumps(inv))
+    assert {f.source for f in ingest.load_file(path)} == {"recon-web"}
+
+
+def test_every_host_and_web_rule_gets_its_own_proposal():
+    """First matching catalog entry wins: generic category entries (secrets, container...) must not catch the
+    findings of recon-host / recon-web (they once did: .env got a git-history fix, containers a dependency fix)."""
+    from aisec.agents.remediation import RemediationAgent
+    from aisec.models import Finding, Severity
+
+    rules = {"recon-web": ["web-exposed-file", "web-directory-listing", "web-tls-cert-expired", "web-tls-old-protocols",
+                           "web-no-https-redirect", "web-missing-hsts", "web-cookie-flags", "web-version-banner",
+                           "web-ollama-exposed", "web-model-api-exposed", "web-mcp-exposed", "web-agent-card-no-auth"],
+             "recon-host": ["host-ssh-password-auth", "host-sensitive-port-public", "host-no-firewall",
+                            "host-security-updates", "host-nginx-weak-tls", "host-tls-cert-expiring",
+                            "host-no-intrusion-prevention", "host-failed-units", "container-privileged",
+                            "container-secret-in-env", "container-port-public", "container-old-image",
+                            "host-no-backup", "host-backup-failed", "host-backup-stale", "host-backup-unmonitored",
+                            "host-ssh-weak-key", "host-ssh-root-keys-unrestricted", "host-ssh-many-keys"]}
+    agent = RemediationAgent()
+    for source, ids in rules.items():
+        for rule in ids:
+            for category in ("secrets", "container", "web", "network", "data", "iam"):
+                f = Finding(source=source, rule_id=rule, title=rule, severity=Severity.HIGH, resource="x",
+                            category=category)
+                entry = next(e for e in agent.catalog if e.matches(f))
+                assert entry.id.startswith(("host-", "web-")), (source, rule, category, entry.id)
+
+
+class AISite(FakeSite):
+    """An Ollama API, an OpenAI-compatible model list and an A2A agent card, all without authentication."""
+
+    def get(self, url, **kw):
+        self.urls.append((url, kw.get("allow_redirects"), kw.get("verify")))
+        pages = {"http://ai.lab/api/tags": json.dumps({"models": [{"name": "llama3.2:3b"}, {"name": "qwen2.5:7b"}]}),
+                 "http://ai.lab/v1/models": json.dumps({"object": "list", "data": [{"id": "mistral-small"}]}),
+                 "http://ai.lab/.well-known/agent.json": json.dumps({
+                     "name": "Support agent", "skills": [{"id": "refund", "name": "Issue refunds"}]})}
+        return Resp(200, pages[url].encode()) if url in pages else Resp(404, b"not found")
+
+
+def test_exposed_ai_endpoints():
+    inv = WebRecon("http://ai.lab/", session=AISite()).collect()
+    kinds = {e["kind"]: e for e in inv["ai_endpoints"]}
+    assert kinds["ollama"]["models"] == ["llama3.2:3b", "qwen2.5:7b"]
+    assert kinds["openai-compatible"]["models"] == ["mistral-small"] and kinds["a2a-agent-card"]["authentication"] is False
+    found = {f.rule_id: f.severity.label for f in web.parse(inv)}
+    assert found["web-ollama-exposed"] == "high" and found["web-model-api-exposed"] == "high"
+    assert found["web-agent-card-no-auth"] == "low" and "web-mcp-exposed" not in found
+    plain = WebRecon("http://shop.lab/", session=FakeSite(catch_all=True)).collect()
+    assert plain["ai_endpoints"] == []                                   # a catch-all HTML page is not an AI API
+
+
+def test_exposed_mcp_server_on_the_lab():
+    pytest.importorskip("mcp.server", reason="uv sync --extra mcp")
+    import socket
+    import subprocess
+    import sys
+    import time
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen([sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--port", str(port)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            with socket.socket() as s:
+                if s.connect_ex(("127.0.0.1", port)) == 0:
+                    break
+            time.sleep(0.1)
+        inv = WebRecon(f"http://127.0.0.1:{port}/").collect()
+        mcp = next(e for e in inv["ai_endpoints"] if e["kind"] == "mcp")
+        assert mcp["server"]["name"] == "aisec-lab-poisoned" and "word_count" in mcp["tools"]
+        assert {f.rule_id for f in web.parse(inv)} >= {"web-mcp-exposed"}
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def test_ai_ports_on_hosts():
+    from aisec.ingest.host import SENSITIVE_PORTS
+
+    assert SENSITIVE_PORTS[11434][0] == "Ollama API" and "vector database" in SENSITIVE_PORTS[6333][0]

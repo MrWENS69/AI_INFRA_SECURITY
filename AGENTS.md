@@ -1,0 +1,46 @@
+# Instructions for AI coding agents
+
+The single source of rules for every AI coding agent working on this repository (Claude Code, Codex,
+Copilot, Cursor, Gemini CLI, Grok...). Tool-specific files (`CLAUDE.md`) only point here. Personal instructions of a
+maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
+
+## Rules
+
+1. **Python = uv, always.** Never `pip install`, never a manual venv, never `requirements.txt`.
+   - add a dependency: `uv add <pkg>` (dev: `uv add --dev <pkg>`, optional: `uv add --optional <extra> <pkg>`)
+   - run anything: `uv run <cmd>` (tests: `uv run pytest -q`), one-off CLIs: `uvx <tool>@<version>`
+   - standalone CLIs with heavy deps (Cloud Custodian, garak): `uv tool install ...` (garak: CPU torch index)
+   - Node tools (promptfoo) are pinned: `npx promptfoo@<version>`
+   - commit `uv.lock` with every `pyproject.toml` change; CI uses `uv sync --locked`.
+   - when converting old instructions or scripts, translate them to uv.
+2. **Everything in the repository is in English.**
+3. **Tickets = GitHub Issues** of this repository.
+   - Before starting work, read the open issues (`gh api "repos/{owner}/{repo}/issues?state=open"`): maintainers
+     leave tickets there. Work on them in priority order, and comment on a ticket when it is blocked.
+   - Every feature, fix or roadmap item gets an issue, labelled `type:*` (feature, bug, chore, refactor),
+     `priority:*` and `status:*` (plus `security` / `kubernetes` when relevant).
+   - Status flow: `status:to-do` -> `status:in-progress` when work starts -> once the PR is merged on `main` with
+     a green CI, the agent validates it (acceptance criteria checked), comments how it was verified, sets
+     `status:done` and closes the ticket. `status:blocked` + a comment when waiting on access or a decision.
+   - Something found along the way that is not done now becomes a new issue instead of a note in a PR.
+4. **This repository is public.** Never commit anything about a maintainer or their environment: names (the only
+   name used in examples is `wens`), e-mail addresses, servers, hostnames, IP addresses and local paths, private
+   links (chat sessions, internal wikis, internal URLs), other projects, account ids other than documentation
+   placeholders (AWS 123456789012, RFC 5737 IPs, `example.com`). `tests/test_public_hygiene.py` enforces it.
+
+## Project conventions
+
+- Read `docs/GETTING-STARTED.md` (how to run) and `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` (architecture, status).
+- Every scanner output becomes an `aisec.models.Finding`; new parsers go in `aisec/ingest/` with a fixture in `tests/fixtures/`.
+- Remediations live in `aisec/data/remediations.yaml`; every Custodian policy there and in `policies/custodian/`
+  must pass `custodian validate` (tests do it when the CLI is installed).
+- Kyverno: after changing `policies/kubernetes/high-priority-kyverno.yml` or `aisec/fuzz/k8s.py`, run
+  `uv run aisec fuzz k8s` (must report 0 gaps) and `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`.
+- Fuzzers only target lab hosts unless the target's owner gives written authorization (`aisec/scope.py`). Do not
+  weaken this.
+- Destructive remediations are never auto-applied: they go through `aisec approvals`.
+- GitHub Actions: pin third-party actions to full commit SHAs, verify downloaded binaries with SHA-256.
+- CI minutes can be limited: group related tickets in one pull request instead of one pull request per small
+  change, run the full suite and the lab tests locally before pushing, and do not add jobs or scheduled runs
+  without saying what they cost.
+- Never commit secrets; webhooks and API keys come from environment variables / CI secrets.

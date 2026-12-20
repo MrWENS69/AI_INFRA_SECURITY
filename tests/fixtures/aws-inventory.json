@@ -1,0 +1,141 @@
+{
+ "format": "aisec-inventory",
+ "cloud": "aws",
+ "account": "123456789012",
+ "region": "eu-west-1",
+ "security_groups": [
+  {
+   "id": "sg-662df26679e0ec400",
+   "name": "default",
+   "ingress": []
+  },
+  {
+   "id": "sg-c7bf614a86e54af8b",
+   "name": "web-open",
+   "ingress": [
+    {
+     "proto": "tcp",
+     "from": 22,
+     "to": 22,
+     "cidrs": [
+      "0.0.0.0/0"
+     ]
+    },
+    {
+     "proto": "tcp",
+     "from": 443,
+     "to": 443,
+     "cidrs": [
+      "0.0.0.0/0"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sg-100a69bc41f13faa5",
+   "name": "admin-vpn",
+   "ingress": [
+    {
+     "proto": "tcp",
+     "from": 22,
+     "to": 22,
+     "cidrs": [
+      "10.0.0.0/8"
+     ]
+    }
+   ]
+  }
+ ],
+ "instances": [
+  {
+   "id": "i-7ffbb39f038fa004a",
+   "name": "web",
+   "security_groups": [
+    "sg-c7bf614a86e54af8b"
+   ],
+   "public_ip": "203.0.113.28",
+   "imds_v1": true,
+   "role": "ci-deployer"
+  },
+  {
+   "id": "i-73413bf004c465c29",
+   "name": "worker",
+   "security_groups": [
+    "sg-100a69bc41f13faa5"
+   ],
+   "public_ip": "203.0.113.25",
+   "imds_v1": false,
+   "role": "app-reader"
+  }
+ ],
+ "roles": [
+  {
+   "name": "app-reader",
+   "arn": "arn:aws:iam::123456789012:role/app-reader",
+   "policy_names": [],
+   "statements": [
+    {
+     "Effect": "Allow",
+     "Action": "s3:GetObject",
+     "Resource": "arn:aws:s3:::internal-logs/*"
+    }
+   ]
+  },
+  {
+   "name": "ci-deployer",
+   "arn": "arn:aws:iam::123456789012:role/ci-deployer",
+   "policy_names": [
+    "AdministratorAccess"
+   ],
+   "statements": [
+    {
+     "Action": "*",
+     "Effect": "Allow",
+     "Resource": "*"
+    }
+   ]
+  }
+ ],
+ "users": [
+  {
+   "name": "wens",
+   "arn": "arn:aws:iam::123456789012:user/wens",
+   "console": true,
+   "mfa": false,
+   "policy_names": [
+    "AmazonS3ReadOnlyAccess"
+   ],
+   "statements": [
+    {
+     "Action": [
+      "s3:Get*",
+      "s3:List*",
+      "s3:Describe*",
+      "s3-object-lambda:Get*",
+      "s3-object-lambda:List*"
+     ],
+     "Effect": "Allow",
+     "Resource": "*"
+    }
+   ]
+  }
+ ],
+ "buckets": [
+  {
+   "name": "customer-exports",
+   "public": true
+  },
+  {
+   "name": "internal-logs",
+   "public": false
+  }
+ ],
+ "databases": [
+  {
+   "id": "orders-db",
+   "arn": "arn:aws:rds:eu-west-1:123456789012:db:orders-db",
+   "public": true,
+   "engine": "postgres"
+  }
+ ]
+}

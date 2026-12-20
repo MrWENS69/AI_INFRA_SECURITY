@@ -1,0 +1,528 @@
+{
+ "version": "1.190.0",
+ "results": [
+  {
+   "check_id": "semgrep.php-sql-built-with-string-operations",
+   "path": "app/index.php",
+   "start": {
+    "line": 7,
+    "col": 5,
+    "offset": 263
+   },
+   "end": {
+    "line": 7,
+    "col": 57,
+    "offset": 315
+   },
+   "extra": {
+    "message": "SQL text built by concatenation or interpolation and sent to the database. Use a prepared statement with bound parameters (PDO::prepare + execute([...]), mysqli_prepare + bind_param).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-sql-built-with-string-operations",
+   "path": "app/index.php",
+   "start": {
+    "line": 9,
+    "col": 5,
+    "offset": 373
+   },
+   "end": {
+    "line": 9,
+    "col": 62,
+    "offset": 430
+   },
+   "extra": {
+    "message": "SQL text built by concatenation or interpolation and sent to the database. Use a prepared statement with bound parameters (PDO::prepare + execute([...]), mysqli_prepare + bind_param).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-sql-built-with-string-operations",
+   "path": "app/index.php",
+   "start": {
+    "line": 11,
+    "col": 5,
+    "offset": 488
+   },
+   "end": {
+    "line": 11,
+    "col": 80,
+    "offset": 563
+   },
+   "extra": {
+    "message": "SQL text built by concatenation or interpolation and sent to the database. Use a prepared statement with bound parameters (PDO::prepare + execute([...]), mysqli_prepare + bind_param).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-sql-built-with-string-operations",
+   "path": "app/index.php",
+   "start": {
+    "line": 13,
+    "col": 5,
+    "offset": 621
+   },
+   "end": {
+    "line": 13,
+    "col": 68,
+    "offset": 684
+   },
+   "extra": {
+    "message": "SQL text built by concatenation or interpolation and sent to the database. Use a prepared statement with bound parameters (PDO::prepare + execute([...]), mysqli_prepare + bind_param).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-xss-request-data-echoed",
+   "path": "app/index.php",
+   "start": {
+    "line": 25,
+    "col": 5,
+    "offset": 1088
+   },
+   "end": {
+    "line": 25,
+    "col": 35,
+    "offset": 1118
+   },
+   "extra": {
+    "message": "Request data is written into the page without HTML escaping (XSS). Escape with htmlspecialchars($v, ENT_QUOTES, 'UTF-8') or a template engine with auto-escaping.",
+    "metadata": {
+     "cwe": "CWE-79: Cross-site Scripting",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-xss-request-data-echoed",
+   "path": "app/index.php",
+   "start": {
+    "line": 28,
+    "col": 5,
+    "offset": 1191
+   },
+   "end": {
+    "line": 28,
+    "col": 28,
+    "offset": 1214
+   },
+   "extra": {
+    "message": "Request data is written into the page without HTML escaping (XSS). Escape with htmlspecialchars($v, ENT_QUOTES, 'UTF-8') or a template engine with auto-escaping.",
+    "metadata": {
+     "cwe": "CWE-79: Cross-site Scripting",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-include-from-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 38,
+    "col": 5,
+    "offset": 1513
+   },
+   "end": {
+    "line": 38,
+    "col": 36,
+    "offset": 1544
+   },
+   "extra": {
+    "message": "include / require of a path built from request data (local / remote file inclusion). Map allowed names to fixed files instead.",
+    "metadata": {
+     "cwe": "CWE-98: PHP Remote File Inclusion",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-include-from-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 41,
+    "col": 5,
+    "offset": 1620
+   },
+   "end": {
+    "line": 41,
+    "col": 38,
+    "offset": 1653
+   },
+   "extra": {
+    "message": "include / require of a path built from request data (local / remote file inclusion). Map allowed names to fixed files instead.",
+    "metadata": {
+     "cwe": "CWE-98: PHP Remote File Inclusion",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-command-from-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 52,
+    "col": 5,
+    "offset": 1978
+   },
+   "end": {
+    "line": 52,
+    "col": 33,
+    "offset": 2006
+   },
+   "extra": {
+    "message": "A shell command built from request data (command injection). Avoid the shell; if unavoidable, pass each argument through escapeshellarg().",
+    "metadata": {
+     "cwe": "CWE-78: OS Command Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-command-from-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 54,
+    "col": 5,
+    "offset": 2057
+   },
+   "end": {
+    "line": 54,
+    "col": 57,
+    "offset": 2109
+   },
+   "extra": {
+    "message": "A shell command built from request data (command injection). Avoid the shell; if unavoidable, pass each argument through escapeshellarg().",
+    "metadata": {
+     "cwe": "CWE-78: OS Command Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-unserialize-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 64,
+    "col": 25,
+    "offset": 2392
+   },
+   "end": {
+    "line": 64,
+    "col": 41,
+    "offset": 2408
+   },
+   "extra": {
+    "message": "unserialize() on request data can instantiate arbitrary classes (object injection). Use json_decode(), or unserialize($s, ['allowed_classes' => false]).",
+    "metadata": {
+     "cwe": "CWE-502: Deserialization of Untrusted Data",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-unserialize-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 66,
+    "col": 25,
+    "offset": 2479
+   },
+   "end": {
+    "line": 66,
+    "col": 57,
+    "offset": 2511
+   },
+   "extra": {
+    "message": "unserialize() on request data can instantiate arbitrary classes (object injection). Use json_decode(), or unserialize($s, ['allowed_classes' => false]).",
+    "metadata": {
+     "cwe": "CWE-502: Deserialization of Untrusted Data",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-weak-session-cookie",
+   "path": "app/index.php",
+   "start": {
+    "line": 75,
+    "col": 1,
+    "offset": 2786
+   },
+   "end": {
+    "line": 75,
+    "col": 38,
+    "offset": 2823
+   },
+   "extra": {
+    "message": "Session / cookie without Secure or HttpOnly. Set session.cookie_secure=1, session.cookie_httponly=1 and SameSite (session_set_cookie_params / setcookie options array).",
+    "metadata": {
+     "cwe": "CWE-614: Sensitive Cookie Without Secure Attribute",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-weak-session-cookie",
+   "path": "app/index.php",
+   "start": {
+    "line": 77,
+    "col": 1,
+    "offset": 2860
+   },
+   "end": {
+    "line": 77,
+    "col": 84,
+    "offset": 2943
+   },
+   "extra": {
+    "message": "Session / cookie without Secure or HttpOnly. Set session.cookie_secure=1, session.cookie_httponly=1 and SameSite (session_set_cookie_params / setcookie options array).",
+    "metadata": {
+     "cwe": "CWE-614: Sensitive Cookie Without Secure Attribute",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-weak-session-cookie",
+   "path": "app/index.php",
+   "start": {
+    "line": 79,
+    "col": 1,
+    "offset": 2980
+   },
+   "end": {
+    "line": 79,
+    "col": 30,
+    "offset": 3009
+   },
+   "extra": {
+    "message": "Session / cookie without Secure or HttpOnly. Set session.cookie_secure=1, session.cookie_httponly=1 and SameSite (session_set_cookie_params / setcookie options array).",
+    "metadata": {
+     "cwe": "CWE-614: Sensitive Cookie Without Secure Attribute",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-state-change-without-csrf-check",
+   "path": "app/index.php",
+   "start": {
+    "line": 89,
+    "col": 5,
+    "offset": 3393
+   },
+   "end": {
+    "line": 89,
+    "col": 50,
+    "offset": 3438
+   },
+   "extra": {
+    "message": "A POST handler changes data without any visible CSRF check. Verify a per-session token with hash_equals() (or the framework's CSRF middleware) before writing.",
+    "metadata": {
+     "cwe": "CWE-352: Cross-Site Request Forgery",
+     "category": "security",
+     "profile": "php",
+     "confidence": "low"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-hardcoded-credentials",
+   "path": "app/index.php",
+   "start": {
+    "line": 106,
+    "col": 1,
+    "offset": 3910
+   },
+   "end": {
+    "line": 106,
+    "col": 35,
+    "offset": 3944
+   },
+   "extra": {
+    "message": "A credential written in the code. Read it from the environment (getenv) or a secrets file outside the web root.",
+    "metadata": {
+     "cwe": "CWE-798: Use of Hard-coded Credentials",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-hardcoded-credentials",
+   "path": "app/index.php",
+   "start": {
+    "line": 108,
+    "col": 1,
+    "offset": 3982
+   },
+   "end": {
+    "line": 108,
+    "col": 43,
+    "offset": 4024
+   },
+   "extra": {
+    "message": "A credential written in the code. Read it from the environment (getenv) or a secrets file outside the web root.",
+    "metadata": {
+     "cwe": "CWE-798: Use of Hard-coded Credentials",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-hardcoded-credentials",
+   "path": "app/index.php",
+   "start": {
+    "line": 110,
+    "col": 8,
+    "offset": 4069
+   },
+   "end": {
+    "line": 110,
+    "col": 78,
+    "offset": 4139
+   },
+   "extra": {
+    "message": "A credential written in the code. Read it from the environment (getenv) or a secrets file outside the web root.",
+    "metadata": {
+     "cwe": "CWE-798: Use of Hard-coded Credentials",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  }
+ ],
+ "errors": [],
+ "paths": {
+  "scanned": [
+   "app/index.php"
+  ]
+ },
+ "engine_requested": "OSS",
+ "skipped_rules": [],
+ "profiling_results": []
+}

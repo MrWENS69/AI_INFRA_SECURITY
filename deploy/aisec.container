@@ -1,0 +1,32 @@
+# Podman quadlet: aisec watch as a rootless systemd user service.
+#   mkdir -p ~/.config/containers/systemd && cp deploy/aisec.container ~/.config/containers/systemd/
+#   systemctl --user daemon-reload && systemctl --user start aisec && journalctl --user -u aisec -f
+#   loginctl enable-linger "$USER"     # keep it running after you log out
+[Unit]
+Description=aisec - continuous security watch
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/aisec:latest
+ContainerName=aisec
+Exec=watch -c /config/aisec.yaml --interval 3600
+# config (aisec.yaml) and SSH material for recon-host, read-only; knowledge base and reports in a named volume
+Volume=%h/.config/aisec:/config:ro,Z
+Volume=%h/.config/aisec/ssh:/ssh:ro,Z
+Volume=aisec-data:/data:Z
+# variable NAMES only in the repo: values live in this file on the server (chmod 600) or in Podman secrets
+EnvironmentFile=%h/.config/aisec/aisec.env
+# Secret=aisec-smtp-password,type=env,target=AISEC_SMTP_PASSWORD
+UserNS=keep-id:uid=10001,gid=10001
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+RestartSec=300
+
+[Install]
+WantedBy=default.target

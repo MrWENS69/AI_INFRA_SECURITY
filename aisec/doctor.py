@@ -1,0 +1,119 @@
+"""`aisec doctor`: what works on this machine, and the exact command to enable what does not.
+
+Read-only checks: tools on PATH, optional Python extras, local services (Ollama, moto), configuration files and
+which credentials are present. Secret values are never printed (only whether a variable is set).
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import requests
+
+
+@dataclass
+class Check:
+    area: str
+    name: str
+    ok: bool
+    detail: str = ""
+    fix: str = ""
+
+
+def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--version",)) -> Check:
+    path = shutil.which(name)
+    if not path:
+        return Check(area, name, False, "not on PATH", fix)
+    try:
+        out = subprocess.run([path, *version_args], capture_output=True, text=True, timeout=30)
+        version = (out.stdout or out.stderr).strip().splitlines()[0][:60] if (out.stdout or out.stderr) else ""
+    except (OSError, subprocess.SubprocessError):
+        version = ""
+    return Check(area, name, True, version or path)
+
+
+def _extra(module: str, extra: str, area: str, what: str) -> Check:
+    ok = importlib.util.find_spec(module) is not None
+    return Check(area, f"{module} ({what})", ok, "installed" if ok else "missing",
+                 "" if ok else f"uv sync --extra {extra}")
+
+
+def _http(url: str, timeout: float = 3) -> bool:
+    try:
+        return requests.get(url, timeout=timeout).status_code < 500
+    except requests.RequestException:
+        return False
+
+
+def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) -> list[Check]:
+    env = dict(os.environ) if env is None else env
+    checks = [
+        _tool("uv", "curl -LsSf https://astral.sh/uv/install.sh | sh", "core"),
+        _tool("custodian", "uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow", "cloud fixes",
+              ("version",)),
+        _tool("kyverno", "see docs/GETTING-STARTED.md (Kyverno CLI binary, checksum verified)", "kubernetes",
+              ("version",)),
+        _tool("trivy", "see docs/GETTING-STARTED.md (pinned Trivy binary, checksum verified)", "scanners"),
+        _tool("garak", "uv tool install garak --index https://download.pytorch.org/whl/cpu", "llm red team"),
+        _tool("promptfoo", "npm install -g promptfoo@<pinned version>", "llm red team"),
+        _extra("boto3", "aws", "cloud recon", "aisec recon aws, collectors"),
+        _extra("onnxruntime", "guard", "llm guard", "classifier / combined / layered guards"),
+        _extra("anthropic", "anthropic", "agents", "Claude explanations (AISEC_LLM=anthropic)"),
+        _extra("mcp", "mcp", "ai agents", "poisoned lab MCP server, gateway live tests"),
+        _tool("uvx", "comes with uv", "scanners"),
+        _tool("nuclei", "see docs/GETTING-STARTED.md section 22 (pinned nuclei binary, checksum verified)", "scanners",
+              ("-version",)),
+        _tool("npx", "install Node.js (MCP inspector, promptfoo, npm-based MCP servers)", "ai agents"),
+    ]
+    checks.append(Check("scanners", "Semgrep profiles (php, llm)", bool(shutil.which("uvx")),
+                        "run through uvx at the pinned version" if shutil.which("uvx") else "uvx missing",
+                        "install uv (uvx runs semgrep without installing it)"))
+    from aisec.guard import MODEL_REPO, MODEL_REVISION
+
+    model = Path(env.get("AISEC_MODELS_DIR") or "data/models") / MODEL_REPO.replace("/", "__") / MODEL_REVISION
+    checks.append(Check("llm guard", "classifier model (ONNX)", model.is_dir(),
+                        "downloaded" if model.is_dir() else "not downloaded yet",
+                        "uv sync --extra guard, then any `--guard classifier` run downloads it (pinned, hash-checked)"))
+    engine = shutil.which("podman") or shutil.which("docker")
+    checks.append(Check("labs", "container engine (host lab, image)", bool(engine), engine or "none",
+                        "install Podman (rootless) or Docker"))
+    ollama = (env.get("OLLAMA_HOST") or "http://127.0.0.1:11434").rstrip("/")
+    ollama = ollama if ollama.startswith("http") else f"http://{ollama}"
+    checks.append(Check("llm lab", "Ollama", _http(f"{ollama}/api/tags"), ollama,
+                        "install Ollama, then `ollama serve` and `ollama pull qwen2.5:1.5b`"))
+    moto = env.get("AISEC_MOTO_ENDPOINT")
+    checks.append(Check("cloud lab", "moto (mock AWS)", bool(moto) and _http(f"{moto}/moto-api/"), moto or "not set",
+                        'MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]" moto_server -p 15000 & '
+                        "export AISEC_MOTO_ENDPOINT=http://127.0.0.1:15000"))
+    cfg = Path(config_path)
+    checks.append(Check("config", str(cfg), cfg.exists(), "found" if cfg.exists() else "missing",
+                        f"cp config/aisec.example.yaml {cfg}"))
+    kev = Path("data/intel/kev.json")
+    age = (time.time() - kev.stat().st_mtime) / 86400 if kev.exists() else None
+    checks.append(Check("threat intel", "CISA KEV cache", age is not None and age < 7,
+                        f"{age:.0f} day(s) old" if age is not None else "never downloaded", "uv run aisec intel update"))
+    aws = any(env.get(k) for k in ("AWS_ACCESS_KEY_ID", "AWS_PROFILE", "AWS_WEB_IDENTITY_TOKEN_FILE")) or \
+        Path(env.get("HOME", "~"), ".aws").exists()
+    checks.append(Check("cloud recon", "AWS credentials", aws, "present (values not shown)" if aws else "none found",
+                        "a read-only role (SecurityAudit) via profile, SSO or OIDC"))
+    slack = sorted(k for k in env if k.startswith("SLACK_WEBHOOK_") and env[k])
+    checks.append(Check("alerts", "Slack webhooks", bool(slack), ", ".join(slack) or "none set",
+                        "export SLACK_WEBHOOK_URL=... (CI: repository secret)"))
+    return checks
+
+
+def render(checks: list[Check]) -> str:
+    lines = []
+    for c in checks:
+        mark = "ok " if c.ok else "-- "
+        lines.append(f"  {mark} {c.area:<13} {c.name:<48} {c.detail}")
+        if not c.ok and c.fix:
+            lines.append(f"      {'':<13} enable: {c.fix}")
+    ready = sum(c.ok for c in checks)
+    lines.append(f"{ready}/{len(checks)} ready. Everything marked -- is optional: aisec runs without it.")
+    return "\n".join(lines)

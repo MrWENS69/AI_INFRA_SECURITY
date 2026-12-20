@@ -1,0 +1,172 @@
+# Cloud Custodian - high-priority AWS policies.
+# Goal: close the paths an automated / AI-driven attacker tries first.
+#
+# Two kinds of policies:
+#   detect-*  : no action, only report matching resources (safe to run anytime)
+#   fix-*     : modify resources. ALWAYS run with --dryrun first, apply only after approval.
+#
+#   custodian validate policies/custodian/high-priority-aws.yml
+#   custodian run --dryrun -s out/custodian policies/custodian/high-priority-aws.yml
+#
+# Notifications: route results through `aisec run` (Slack routing by severity) or
+# add c7n-mailer `notify` actions once a mailer queue exists (notify needs `to` + `transport`).
+# Validated with `custodian validate` in tests/test_policies.py.
+
+policies:
+  # 1. Security groups open to the internet on sensitive ports -> remove only the offending rules
+  - name: fix-sg-internet-ingress-sensitive-ports
+    resource: aws.security-group
+    metadata:
+      severity: high
+      category: network
+    description: Removes 0.0.0.0/0 ingress on admin/database ports (keeps the security group and other rules).
+    filters:
+      - type: ingress
+        Cidr:
+          value: "0.0.0.0/0"
+        Ports: [22, 3389, 5432, 3306, 1433, 27017, 6379, 9200, 5601, 2375, 2379, 10250]
+    actions:
+      - type: remove-permissions
+        ingress: matched
+
+  - name: fix-sg-internet-ingress-sensitive-ports-ipv6
+    resource: aws.security-group
+    metadata:
+      severity: high
+      category: network
+    filters:
+      - type: ingress
+        CidrV6:
+          value: "::/0"
+        Ports: [22, 3389, 5432, 3306, 1433, 27017, 6379, 9200, 5601, 2375, 2379, 10250]
+    actions:
+      - type: remove-permissions
+        ingress: matched
+
+  # 2. Public S3 buckets
+  - name: fix-s3-public-acl
+    resource: aws.s3
+    metadata:
+      severity: critical
+      category: data
+    description: Buckets granting access to AllUsers / AuthenticatedUsers through ACLs.
+    filters:
+      - type: global-grants
+        permissions: [READ, WRITE, READ_ACP, WRITE_ACP, FULL_CONTROL]
+    actions:
+      - type: set-public-block
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      # remove the public grants themselves: the block alone leaves them in place (and the bucket keeps
+      # matching this policy - found by the verification step of `aisec approvals apply`)
+      - type: delete-global-grants
+
+  - name: detect-s3-missing-public-access-block
+    resource: aws.s3
+    metadata:
+      severity: medium
+      category: data
+    description: Buckets where at least one Block Public Access setting is off.
+    filters:
+      - type: check-public-block
+
+  # 3. Over-privileged identities (never auto-fixed: lock-out risk)
+  - name: detect-iam-roles-with-admin
+    resource: aws.iam-role
+    metadata:
+      severity: high
+      category: iam
+    filters:
+      - type: has-specific-managed-policy
+        value: AdministratorAccess
+
+  - name: detect-iam-users-with-admin
+    resource: aws.iam-user
+    metadata:
+      severity: high
+      category: iam
+    filters:
+      - type: policy
+        key: PolicyName
+        value: AdministratorAccess
+
+  # 4. Console users without MFA
+  - name: detect-console-users-without-mfa
+    resource: aws.iam-user
+    metadata:
+      severity: high
+      category: iam
+    filters:
+      - type: credential
+        key: password_enabled
+        value: true
+      - type: credential
+        key: mfa_active
+        value: false
+
+  # 5. Old access keys (leaked keys stay valid until rotated)
+  - name: detect-access-keys-older-than-90-days
+    resource: aws.iam-user
+    metadata:
+      severity: medium
+      category: iam
+    filters:
+      - type: credential
+        key: access_keys.active
+        value: true
+      - type: credential
+        key: access_keys.last_rotated
+        value_type: age
+        value: 90
+        op: greater-than
+
+  # 6. IMDSv1 -> SSRF can steal instance credentials
+  - name: fix-ec2-require-imdsv2
+    resource: aws.ec2
+    metadata:
+      severity: medium
+      category: compute
+    filters:
+      - type: value
+        key: MetadataOptions.HttpTokens
+        value: optional
+    actions:
+      - type: set-metadata-access
+        tokens: required
+
+  # 7. Public RDS instances
+  - name: fix-rds-not-public
+    resource: aws.rds
+    metadata:
+      severity: high
+      category: data
+    filters:
+      - type: value
+        key: PubliclyAccessible
+        value: true
+    actions:
+      - type: set-public-access
+        state: false
+
+  # 8. EBS snapshots shared publicly / cross-account
+  - name: detect-ebs-snapshots-shared
+    resource: aws.ebs-snapshot
+    metadata:
+      severity: high
+      category: data
+    filters:
+      - type: cross-account
+
+  # 9. No multi-region CloudTrail -> attacker activity in unused regions is invisible
+  - name: detect-account-without-multi-region-cloudtrail
+    resource: aws.account
+    metadata:
+      severity: high
+      category: logging
+    filters:
+      - type: check-cloudtrail
+        global-events: true
+        multi-region: true
+        running: true

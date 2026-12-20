@@ -1,0 +1,39 @@
+name: Server image
+
+# The deploy/ image builds and runs. Weekly, on demand, and on pull requests that change what goes into it.
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/server-image.yml"
+  schedule:
+    - cron: "37 5 * * 1"   # Mondays
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Server image (deploy/Containerfile) builds and runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build (pinned base images, Trivy checksum verified)
+        run: docker build -f deploy/Containerfile -t aisec:ci .
+      - name: doctor and one cycle in a read-only container, all capabilities dropped
+        run: |
+          docker run --rm aisec:ci doctor
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/fixtures:/fixtures:ro" aisec:ci \
+            run -i /fixtures/trivy.json -i /fixtures/semgrep-php.json --kb /tmp/kb.db --out /tmp/out
+          docker run --rm aisec:ci recon web --url https://203.0.113.10/ && exit 1 || echo "scope guard refused, as expected"

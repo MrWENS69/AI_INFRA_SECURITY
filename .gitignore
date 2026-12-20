@@ -1,0 +1,28 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# Runtime data at the repo root only (knowledge base, reports, inbox, intel cache, models).
+# Anchored with a leading slash: aisec/data/ (remediation catalog) must stay tracked.
+/data/
+/out/
+/inbox/
+/output/
+/models/
+*.db
+
+# Local config with secrets
+config/aisec.yaml
+.env
+.pytest_cache/
+
+# Personal instructions and settings of a maintainer (never committed)
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.local.md
+.lab-k8s/
+.lab-host/
