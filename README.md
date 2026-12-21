@@ -55,7 +55,7 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 - [First steps](docs/FIRST-STEPS.md): install, a first report and the whole loop on local labs in about 15 minutes.
 - [Getting started](docs/GETTING-STARTED.md): every feature with the commands to run it, by section.
 - [Field testing](docs/FIELD-TESTING.md): the checks still to do on real systems, and what to report back.
-- [Deploy on a server](docs/DEPLOY.md): rootless container (Podman quadlet) or systemd timer.
+- [Deploy on a server or in a cluster](docs/DEPLOY.md): rootless container (Podman quadlet), systemd timer, or the Helm chart.
 - [Notifications](docs/NOTIFICATIONS.md): Slack, e-mail, webhook.
 - [Architecture](docs/ARCHITECTURE.md): the package layers, what may import what, and where new code goes.
 - [Design notes, measured results and opinions](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md).

@@ -4,8 +4,11 @@ GET requests only, on the API server: namespaces, pods, services, ingresses, ser
 bindings, and the *names* of secrets (listed as metadata only, so secret data never leaves the cluster).
 
 Access, in this order: ``api`` (a URL such as ``kubectl proxy``'s http://127.0.0.1:8001, which handles any auth
-plugin), or a kubeconfig with a token or a client certificate. A read-only ClusterRole is enough (``view`` does not
-cover secrets metadata or RBAC objects; use a role with get/list on those resources).
+plugin), the pod's own service account when aisec runs in the cluster (``in_cluster``, also used when no kubeconfig
+exists and the pod environment is there), or a kubeconfig with a token or a client certificate. A read-only
+ClusterRole is enough (``view`` does not cover RBAC objects; ``deploy/helm/aisec`` ships one). Listing secret names
+needs ``list`` on secrets, which Kubernetes cannot restrict to metadata: without it, the secrets are left out and the
+rest of the inventory is kept.
 """
 from __future__ import annotations
 
@@ -71,16 +74,28 @@ def _token_mounted(spec: dict) -> bool:
     return False
 
 
+SERVICE_ACCOUNT_DIR = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+
+
+def in_cluster_available(sa_dir: Path = SERVICE_ACCOUNT_DIR) -> bool:
+    return bool(os.getenv("KUBERNETES_SERVICE_HOST")) and (sa_dir / "token").is_file()
+
+
 class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
-                 session: requests.Session | None = None, netpol_enforced: bool = False):
+                 session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
+                 sa_dir: Path = SERVICE_ACCOUNT_DIR):
         self.session = session or requests.Session()
         self.netpol_enforced = netpol_enforced  # the CNI enforces NetworkPolicies (when it is not detected)
         self.verify: bool | str = True  # passed on every request: REQUESTS_CA_BUNDLE would override a session setting
         if api:
             self.server = api.rstrip("/")
             return
-        cfg = yaml.safe_load(Path(kubeconfig or os.getenv("KUBECONFIG") or "~/.kube/config").expanduser().read_text())
+        default = Path(os.getenv("KUBECONFIG") or "~/.kube/config").expanduser()
+        if in_cluster or (not kubeconfig and not default.is_file() and in_cluster_available(sa_dir)):
+            self._in_cluster(sa_dir)
+            return
+        cfg = yaml.safe_load(Path(kubeconfig or default).expanduser().read_text())
         ctx_name = context or cfg.get("current-context")
         ctx = next(c["context"] for c in cfg["contexts"] if c["name"] == ctx_name)
         cluster = next(c["cluster"] for c in cfg["clusters"] if c["name"] == ctx["cluster"])
@@ -98,6 +113,15 @@ class K8sRecon:
             self.session.cert = (self._tmp(user["client-certificate-data"]), self._tmp(user["client-key-data"]))
         elif user.get("exec") or user.get("auth-provider"):
             raise ValueError("this kubeconfig uses an auth plugin: run `kubectl proxy` and pass --api http://127.0.0.1:8001")
+
+    def _in_cluster(self, sa_dir: Path) -> None:
+        """The pod's service account: API server from the environment Kubernetes injects, its CA and token."""
+        host, port = os.getenv("KUBERNETES_SERVICE_HOST"), os.getenv("KUBERNETES_SERVICE_PORT", "443")
+        if not host or not (sa_dir / "token").is_file():
+            raise ValueError("not running in a Kubernetes pod with a service-account token (in_cluster)")
+        self.server = f"https://[{host}]:{port}" if ":" in host else f"https://{host}:{port}"
+        self.verify = str(sa_dir / "ca.crt") if (sa_dir / "ca.crt").is_file() else True
+        self.session.headers["Authorization"] = f"Bearer {(sa_dir / 'token').read_text().strip()}"
 
     @staticmethod
     def _tmp(data_b64: str) -> str:
@@ -236,11 +260,12 @@ class K8sRecon:
         return inv
 
 
-@register("recon-k8s", keys={"kubeconfig", "api", "context", "combine_with"})
+@register("recon-k8s", keys={"kubeconfig", "api", "context", "combine_with", "in_cluster"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws collector>`` adds the
     pod -> IAM role moves of EKS (IRSA, Pod Identity, node role)."""
-    inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context")).collect()
+    inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context"),
+                   in_cluster=bool(spec.get("in_cluster"))).collect()
     aws = last_output(ctx.kb, spec["combine_with"]) if spec.get("combine_with") else None
     if spec.get("combine_with") and aws is None:
         logging.getLogger(__name__).warning("collector %s: no output of %s yet, Kubernetes graph only", ctx.name,

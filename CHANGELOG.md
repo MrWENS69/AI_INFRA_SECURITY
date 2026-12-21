@@ -11,6 +11,9 @@ minor version may change Python import paths, never the command line without a n
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
   (`--ghsa`); +5 for CVEs used in ransomware campaigns (CISA KEV). (#74)
+- Helm chart `deploy/helm/aisec`: `aisec watch` as a Deployment or one cycle as a CronJob, read-only ClusterRole
+  (secret names opt-in), restricted pods, NetworkPolicy, knowledge base on a volume; installed on a kind cluster in
+  CI. `aisec recon k8s --in-cluster` (automatic in a pod): the pod's service account. (#80)
 - Container image on `ghcr.io/mrwens69/aisec` for amd64 and arm64: `edge` from `main`, the version, `<major>.<minor>`
   and `latest` with each release; scanned with Trivy before the push, signed with cosign (keyless), SBOM and build
   provenance attached and attested. (#77)
