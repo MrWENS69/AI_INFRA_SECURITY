@@ -37,6 +37,8 @@ BUILTIN = {
     "scan-docs": "aisec.collectors.ai.scanners",
     "scan-workflows": "aisec.collectors.ai.scanners",
     "scan-model": "aisec.collectors.ai.scanners",
+    "scan-image": "aisec.collectors.images.trivy",
+    "scan-iac": "aisec.collectors.images.trivy",
     "falco-log": "aisec.collectors.logs.jsonl",
     "mcp-gateway-log": "aisec.collectors.logs.jsonl",
     "llm-gateway-log": "aisec.collectors.logs.jsonl",

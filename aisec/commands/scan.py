@@ -109,6 +109,29 @@ def cmd_scan_workflows(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_trivy(args) -> int:
+    from aisec.collectors.images import trivy
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import trivy as trivy_parser
+
+    findings = []
+    try:
+        for n, target in enumerate(args.targets):
+            raw = Path(args.out).with_suffix(f".{n}.trivy.json")
+            report = trivy.scan_image(target, raw) if args.kind == "image" else trivy.scan_iac(target, raw)
+            findings += trivy_parser.parse(report)
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    _write_findings(args.out, findings)
+    what = "image(s)" if args.kind == "image" else "folder(s)"
+    print(f"Trivy on {len(args.targets)} {what}: {len(findings)} finding(s)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_zap(args) -> int:
     from aisec.collectors.web import zap
     from aisec.core import sanitize
@@ -127,7 +150,7 @@ def cmd_scan_zap(args) -> int:
     from aisec.commands._common import _write_findings
 
     _write_findings(args.out, findings)
-    print(f"ZAP baseline on {args.url}: {len(findings)} alert(s) -> {args.out} (feed it to `aisec run -i`)")
+    print(f"ZAP baseline on {args.url}: {len(findings)} alert(s)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
     return _status(findings, args.fail_on, 0)
@@ -314,6 +337,17 @@ def register(sub) -> None:
     swf.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
+
+    for kind, help_text, target_help in (
+            ("image", "container images with Trivy: vulnerabilities, secrets and misconfigurations (pulled, never run)",
+             "image references, e.g. nginx:1.27 or ghcr.io/org/app@sha256:..."),
+            ("iac", "infrastructure as code with Trivy: Dockerfiles, Kubernetes, Helm, Terraform, CloudFormation",
+             "folders or files, read in place")):
+        st = scs.add_parser(kind, help=help_text)
+        st.add_argument("targets", nargs="+", help=target_help)
+        st.add_argument("--out", default=f"out/{kind}-findings.json")
+        st.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+        st.set_defaults(fn=cmd_scan_trivy, kind=kind)
 
     szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
     szap.add_argument("url", help="site to scan (lab hosts by default)")

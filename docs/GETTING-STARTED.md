@@ -722,6 +722,21 @@ entries without a test. On ATLAS 2026.11: 22 of 158 techniques covered. The summ
 `--atlas-issues <dir>`, a technique that appeared since the last run and that nothing covers gets an issue file. The
 daily run of this repository opens one `atlas-coverage` issue for each.
 
+### Container images and infrastructure as code (`aisec scan image`, `aisec scan iac`)
+
+```bash
+uv run aisec scan image nginx:1.27 ghcr.io/<org>/<app>@sha256:<digest>   # pulled, never run
+uv run aisec scan iac deploy/ infra/terraform/                             # Dockerfiles, Kubernetes, Helm, Terraform
+uv run aisec run -i out/image-findings.json -i out/iac-findings.json
+```
+
+Trivy finds the vulnerabilities of the OS packages and language dependencies, secrets and misconfigurations baked
+into an image, and the misconfigurations of manifests, charts and Terraform; aisec then ranks them with CISA KEV, EPSS
+and public exploits, and raises the images that a running workload uses (attack paths). Trivy is not a Python package:
+the server image ships it, pinned and checksum-verified; elsewhere put Trivy 0.77.0 on the PATH (the release tarball's
+SHA-256 is in `.github/workflows/security-pipeline.yml`). The compromised releases 0.69.4 to 0.69.6 are refused. The
+`scan-image` (`images: [...]`) and `scan-iac` (`paths: [...]`) collectors run them in `aisec watch`.
+
 ### What actually runs: container images and other lockfiles
 
 The `sbom` collector (in `aisec watch`) also reads:

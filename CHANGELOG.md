@@ -13,6 +13,9 @@ minor version may change Python import paths, never the command line without a n
 - OWASP ZAP baseline: `aisec scan zap` and the `zap-baseline` collector run ZAP's passive scan in its pinned image
   (scope guard first), and ZAP's JSON report becomes findings (fixture recorded from ZAP 2.17.1 on the CMS lab); the
   CI runs it on the CMS lab. Real PHP lab containers and CMS version advisories: #142. (#132)
+- `aisec scan image` and `aisec scan iac` run Trivy (the CI's pinned version; 0.69.4-0.69.6 refused) on container
+  images and on Dockerfiles / Kubernetes / Helm / Terraform, with the `scan-image` and `scan-iac` collectors; fixture
+  recorded from Trivy 0.77.0 on the Helm chart. (#145)
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the
