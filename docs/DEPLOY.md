@@ -3,7 +3,23 @@
 aisec can watch your servers and sites from a small rootless container on one of them (or on any machine that
 reaches them): collectors on a schedule, triage, reports, notifications, fixes waiting for your approval.
 
-## 1. Build the image
+## 1. Get the image
+
+Published images (amd64 and arm64) are on GitHub's registry: `ghcr.io/mrwens69/aisec:<version>` for each release
+(`latest` for the newest, `<major>.<minor>` for the newest patch), `edge` for the last commit of `main`. Each one is
+scanned with Trivy before it is pushed, signed with cosign (keyless) and carries its SBOM and build provenance.
+Check it before you run it:
+
+```bash
+podman pull ghcr.io/mrwens69/aisec:latest
+cosign verify ghcr.io/mrwens69/aisec:latest \
+  --certificate-identity-regexp '^https://github.com/MrWENS69/AI_INFRA_SECURITY/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/mrwens69/aisec:latest --repo MrWENS69/AI_INFRA_SECURITY
+```
+
+Then use `ghcr.io/mrwens69/aisec:<version>` (better: `@sha256:<digest>`) wherever the steps below say
+`localhost/aisec:latest`. Or build it yourself:
 
 ```bash
 git clone https://github.com/MrWENS69/AI_INFRA_SECURITY.git && cd AI_INFRA_SECURITY

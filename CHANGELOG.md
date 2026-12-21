@@ -10,6 +10,14 @@ minor version may change Python import paths, never the command line without a n
 - CI: every pull request runs the live labs and the tests on Python 3.11, 3.12, 3.13 and 3.14; main runs the
   pipeline too; the LLM red team runs when the AI or red team code changes. (#72)
 
+## Unreleased
+
+### Added
+
+- Container image on `ghcr.io/mrwens69/aisec` for amd64 and arm64: `edge` from `main`, the version, `<major>.<minor>`
+  and `latest` with each release; scanned with Trivy before the push, signed with cosign (keyless), SBOM and build
+  provenance attached and attested. (#77)
+
 ## v0.2.0 - 2026-12-21 - modular architecture
 
 Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and
