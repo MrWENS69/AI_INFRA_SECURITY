@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
+
+Helm chart 0.2.4 (appVersion 0.3.4).
+
 ### Added
 
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
