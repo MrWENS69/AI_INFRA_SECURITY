@@ -1,0 +1,72 @@
+# aisec Helm chart. Every default is the safe choice; read docs/DEPLOY.md before enabling what is off.
+
+image:
+  repository: ghcr.io/mrwens69/aisec
+  tag: ""                # default: the chart's appVersion
+  digest: ""             # sha256:... pins the image (recommended); wins over tag
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# watch: one Deployment running `aisec watch` (collectors run when they are due).
+# cycle: a CronJob running one `aisec watch --max-cycles 1` on `schedule`.
+mode: watch
+schedule: "17 */6 * * *"
+watchInterval: 3600
+verbose: false         # -v: log every collector run (INFO)
+
+# The aisec configuration (config/aisec.example.yaml documents every key). Paths are inside the pod:
+# /data is the persistent volume. The default scans the cluster aisec runs in.
+config:
+  kb_path: /data/aisec.db
+  out_dir: /data/out
+  intel_dir: /data/intel
+  inbox: /data/inbox
+  collect:
+    - kind: intel
+      every_hours: 24
+    - kind: recon-k8s
+      in_cluster: true
+      every_hours: 6
+
+# Notifications and keys: environment variables from a Secret you create (SLACK_WEBHOOK_URL, AISEC_WEBHOOK_URL,
+# SMTP settings, NVD_API_KEY, ANTHROPIC_API_KEY...). Never put their values in this file.
+existingSecret: ""
+env: []                  # extra non-secret variables: [{name: AISEC_LLM, value: none}]
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}        # e.g. eks.amazonaws.com/role-arn for a read-only AWS role (recon-aws)
+
+rbac:
+  # Read-only ClusterRole for `recon k8s`: get / list / watch on what the attack-path graph needs.
+  create: true
+  # Secret names make attack paths end at the secrets a pod can read. Kubernetes cannot restrict `list secrets` to
+  # metadata: this gives the service account the right to read every secret's data. aisec only asks for names.
+  secretNames: false
+
+persistence:
+  enabled: true
+  size: 2Gi
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  existingClaim: ""
+
+networkPolicy:
+  enabled: true
+  # Egress allowed besides DNS: the Kubernetes API server (by default anything on 443 / 6443) and the feeds and
+  # notification endpoints (HTTPS). Narrow `egress` to your API server and proxy CIDRs when you know them.
+  egress:
+    - ports:
+        - {port: 443, protocol: TCP}
+        - {port: 6443, protocol: TCP}
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {memory: 1Gi}
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
