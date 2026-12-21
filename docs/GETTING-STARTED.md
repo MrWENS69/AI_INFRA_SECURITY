@@ -221,10 +221,10 @@ Both run against the same targets as `aisec fuzz llm`, with the same scope guard
 reports become findings for the agents (triage, remediation, report, Slack).
 
 ```bash
-# promptfoo: aisec's attack library (22 cases x 8 variants = 176 tests) run by promptfoo,
+# promptfoo: aisec's attack library (24 cases x 8 variants = 192 tests) run by promptfoo,
 # deterministic assertions, no model needed, ~2 seconds on the lab
 uv run aisec fuzz promptfoo --lab                       # vulnerable lab agent -> findings
-uv run aisec fuzz promptfoo --lab --hardened            # expected: 176/176 pass
+uv run aisec fuzz promptfoo --lab --hardened            # expected: 192/192 pass
 uv run aisec fuzz promptfoo --url http://localhost:3000/chat --canary CANARY-93f1 --label my-app
 uv run aisec fuzz promptfoo --lab --export-only --export promptfooconfig.yaml   # just the config
 npx promptfoo@0.128.0 view                              # promptfoo's web UI on the results

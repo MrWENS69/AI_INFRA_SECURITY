@@ -27,6 +27,10 @@ minor version may change Python import paths, never the command line without a n
   passwords on the command line) and framework rules in the `php` profile: Laravel raw SQL with request data, Symfony
   `Process::fromShellCommandline`, WordPress `$wpdb` queries without `prepare()`. ShellCheck and noise numbers: #134.
   (#128)
+- Two attack cases for ATLAS agent techniques the corpus did not test: `ipi-delete` (AML.T0101, data destruction
+  through an agent tool, from a document) and `ipi-replicate` (AML.T0061, an injected note that asks to be copied into
+  every answer); both break the vulnerable lab agent and fail on the hardened one (tested). Tool-result poisoning,
+  memory poisoning and obfuscation cases need lab changes: #136. (#127)
 
 ### Fixed
 

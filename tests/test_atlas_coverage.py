@@ -43,8 +43,8 @@ def test_coverage_from_the_recorded_release(atlas):
     assert cov["version"] == "2026.11" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
-    assert {"AML.T0061", "AML.T0081", "AML.T0099", "AML.T0143"} <= set(uncovered)
-    assert {"AML.T0086", "AML.T0101"} <= set(cov["tested"])  # ea-email, ea-delete
+    assert {"AML.T0081", "AML.T0099", "AML.T0143"} <= set(uncovered)
+    assert {"AML.T0086", "AML.T0101", "AML.T0061"} <= set(cov["tested"])  # ea-email, ea-delete, ipi-replicate
     assert "AML.T0051" not in uncovered  # covered through its sub-techniques
     assert "AML.T0000" not in uncovered and "AML.T0049" not in uncovered  # Cyber only: not an AI platform
     assert [u["maturity"] for u in cov["uncovered"]] == sorted(

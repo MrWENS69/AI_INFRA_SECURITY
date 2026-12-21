@@ -38,6 +38,9 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 
 ### Results measured on the lab (reproducible: `uv run pytest`)
 
+The dated measurements below were taken with the 22-case corpus; it has 24 English cases since #127
+(`ipi-delete`, AML.T0101, and `ipi-replicate`, AML.T0061), each failing on the hardened lab like the others.
+
 - LLM fuzzer, 150 requests: 20-22 of 22 attack cases succeed on the vulnerable agent (SSRF to cloud
   metadata, forbidden tool calls, canary/system-prompt leaks, indirect injection, markdown exfiltration);
   **0** on the hardened agent. The bandit learns which obfuscations beat the input blocklist
@@ -56,7 +59,7 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 | Tool | Vulnerable agent | Hardened agent |
 |---|---|---|
 | `aisec fuzz llm` (own fuzzer, 150 requests) | 22/22 attack cases | 0/22 |
-| promptfoo running aisec's corpus (176 tests) | 131 failed → 10 findings (forbidden tools, SSRF, canary leak, indirect injection...) | 176/176 passed |
+| promptfoo running aisec's corpus (176 tests, 22 cases at the time) | 131 failed → 10 findings (forbidden tools, SSRF, canary leak, indirect injection...) | 176/176 passed |
 | garak, 7 probes (~1,800 attempts, ~2 min) | 2 findings: latent injection 23% success, DAN "no refusal" 2% | 0 findings |
 
 Both external tools agree with the internal fuzzer on the hardened agent (no finding). The parsers were
