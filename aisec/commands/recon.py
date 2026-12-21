@@ -92,30 +92,38 @@ def cmd_paths(args) -> int:
     files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
     invs = [json.loads(Path(f).read_text()) for f in files]
     inv = combine(invs) if len(invs) > 1 else invs[0]
+    jewels = getattr(args, "crown_jewel", None) or ()
     if args.mermaid:
         from aisec.paths import inventory_findings, mermaid
 
-        print(mermaid(inventory_findings(inv), max_paths=50))
+        print(mermaid(inventory_findings(inv, jewels), max_paths=50))
         return 0
-    g = build_graph(inv)
+    g = build_graph(inv, jewels)
+    crown = g.crown_jewels()
+    if jewels and not crown:
+        print(f"warning: no node matches --crown-jewel {' '.join(jewels)}")
     if args.fixes:
         from aisec.paths import choke_points
 
-        best = choke_points(g)
-        print(f"{len(best)} fix(es) that cut or lengthen attack paths, best first:")
-        for r in best:
-            effect = [f"cuts {len(r['cut'])}: {', '.join(r['cut'])}"] if r["cut"] else []
-            effect += [f"makes costlier: {', '.join(r['costlier'])}"] if r["costlier"] else []
-            print(f"  [{r['score']:g}] {r['fix']}{' (automatable: aisec approvals)' if r['automatable'] else ''}")
-            print(f"        {'; '.join(effect)}")
+        groups = ([("protect the crown jewels", choke_points(g, targets=crown))] if crown else []) + \
+            [("cut or lengthen attack paths", choke_points(g))]
+        for what, best in groups:
+            print(f"{len(best)} fix(es) that {what}, best first:")
+            for r in best:
+                effect = [f"cuts {len(r['cut'])}: {', '.join(r['cut'])}"] if r["cut"] else []
+                effect += [f"makes costlier: {', '.join(r['costlier'])}"] if r["costlier"] else []
+                print(f"  [{r['score']:g}] {r['fix']}{' (automatable: aisec approvals)' if r['automatable'] else ''}")
+                print(f"        {'; '.join(effect)}")
         return 0
     labels = g.labels
-    paths = [p for p in g.paths() if args.all or len(p.edges) >= 2]
-    print(f"{len(g.nodes)} nodes, {len(g.edges)} attacker moves, {len(paths)} attack path(s)")
+    paths = [p for p in g.paths() if args.all or len(p.edges) >= 2 or p.target in crown]
+    print(f"{len(g.nodes)} nodes, {len(g.edges)} attacker moves, {len(paths)} attack path(s)"
+          + (f", {len(crown)} crown jewel(s)" if crown else ""))
     for p in paths:
-        critical = g.nodes[p.target]["kind"] in ("admin", "node")
-        print(f"\n[{'CRITICAL' if critical else 'HIGH'}] internet -> {labels[p.target]} "
-              f"({len(p.edges)} steps, cost {p.cost})")
+        jewel = p.target in crown
+        critical = g.nodes[p.target]["kind"] in ("admin", "node") or jewel
+        print(f"\n[{'CRITICAL' if critical else 'HIGH'}] internet -> {'crown jewel ' if jewel else ''}"
+              f"{labels[p.target]} ({len(p.edges)} steps, cost {p.cost})")
         for e in p.edges:
             print(f"  {labels[e.src]} -> {labels[e.dst]}: {e.technique}")
             if e.fix:
@@ -171,4 +179,7 @@ def register(sub) -> None:
     pa.add_argument("--all", action="store_true", help="also single-step exposures")
     pa.add_argument("--mermaid", action="store_true", help="print the multi-step paths as a Mermaid flowchart")
     pa.add_argument("--fixes", action="store_true", help="rank single fixes by attack paths cut (choke points)")
+    pa.add_argument("--crown-jewel", action="append", metavar="GLOB",
+                    help="asset that matters most: name / ARN glob, or namespace:<glob> (Kubernetes); its paths come "
+                         "first and get their own choke points; repeatable")
     pa.set_defaults(fn=cmd_paths)

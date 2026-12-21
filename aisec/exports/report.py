@@ -83,6 +83,14 @@ class ReportingAgent:
                                        ([f"costlier: {', '.join(c['costlier'])}"] if c["costlier"] else []))
                     lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
                                  f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
+            crown = next((f.raw.get("crown_choke_points") for f, _ in ranked if f.raw.get("crown_choke_points")), None)
+            if crown:
+                lines += ["", "**Fixes that protect the crown jewels** (paths to them only):", "",
+                          "| Fix | Effect | Automatable |", "|---|---|---|"]
+                for c in crown:
+                    effect = f"cuts {', '.join(c['cut'])}" if c["cut"] else f"costlier: {', '.join(c['costlier'])}"
+                    lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
+                                 f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
 
         if s["ai_taxonomy"]:
             lines += ["", "## AI risks", "",
@@ -210,6 +218,13 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
             out.append(f'<li><span class="sev {f.severity.label}">{f.severity.label}</span> {chain} '
                        f'<span class="muted">(cost {_h(f.raw.get("cost", "?"))})</span></li>')
         out.append("</ul>")
+        crown = next((f.raw.get("crown_choke_points") for f in paths if f.raw.get("crown_choke_points")), None)
+        if crown:
+            out.append("<p><b>Fixes that protect the crown jewels</b></p><table><tr><th>Fix</th><th>Cuts</th>"
+                       "<th>Automatable</th></tr>" + "".join(
+                           f"<tr><td>{_h(c['fix'])}</td><td>{_h(', '.join(c['cut']) or ', '.join(c['costlier']))}</td>"
+                           f"<td>{'yes (aisec approvals)' if c['automatable'] else 'no'}</td></tr>" for c in crown)
+                       + "</table>")
         chokes = next((f.raw.get("choke_points") for f in paths if f.raw.get("choke_points")), None)
         if chokes:
             out.append("<p><b>Fixes that help most</b></p><table><tr><th>Fix</th><th>Effect</th><th>Automatable</th></tr>")

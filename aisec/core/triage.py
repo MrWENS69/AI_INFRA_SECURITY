@@ -70,6 +70,9 @@ class TriageAgent:
             to_admin = f.raw.get("attack_path_critical") or any(t.startswith("account admin") for t in f.raw["attack_paths"])
             runtime = " - and it is active right now" if f.source == "falco" else ""
             add(25 if to_admin else 15, f"step of an attack path from the internet to {targets}{runtime}")
+        if f.raw.get("crown_jewel") or f.raw.get("attack_path_crown"):
+            add(15, "reaches a crown jewel (crown_jewels in the configuration)" if f.raw.get("crown_jewel")
+                else "on an attack path to a crown jewel")
         if f.source in ("fuzz-llm", "garak", "promptfoo", "pyrit") and re.search(r"forbidden-tool|ssrf|excessive-agency|agent_breaker", f.rule_id):
             add(10, "LLM agent can be driven to take actions / reach internal endpoints")
 

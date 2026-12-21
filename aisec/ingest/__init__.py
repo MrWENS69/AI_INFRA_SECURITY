@@ -104,9 +104,12 @@ def detect_format(data: Any) -> str:
     raise UnknownFormatError("unrecognized scanner output format")
 
 
-def parse(data: Any, fmt: str | None = None) -> list[Finding]:
-    """Findings of a scanner output; AI findings get their OWASP LLM / agentic and MITRE ATLAS tags."""
+def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
+    """Findings of a scanner output; AI findings get their OWASP LLM / agentic and MITRE ATLAS tags. Crown jewels
+    (configuration) are added to an inventory's own, so its attack paths to them rank first."""
     fmt = fmt or detect_format(data)
+    if crown_jewels and fmt == "inventory":
+        data = {**data, "crown_jewels": [*data.get("crown_jewels", []), *crown_jewels]}
     for name, _, parser in DETECTORS:
         if name == fmt:
             findings = parser(data)
@@ -115,7 +118,7 @@ def parse(data: Any, fmt: str | None = None) -> list[Finding]:
     raise UnknownFormatError(f"unsupported format: {fmt}")
 
 
-def load_file(path: str | Path, fmt: str | None = None) -> list[Finding]:
+def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
     if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
         return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
-    return parse(read_json_any(path), fmt)
+    return parse(read_json_any(path), fmt, crown_jewels)

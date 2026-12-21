@@ -395,6 +395,26 @@ uv run aisec run -i out/inventory.json -i out/detect    # paths become findings;
 uv run aisec run -i out/inventory.json -i trivy-image.json
 ```
 
+### Crown jewels: the assets that matter most
+
+Not every bucket or role matters the same. Name the ones that do (a glob on a name, an ARN or a label, or
+`namespace:<glob>` for every Kubernetes resource of a namespace) and their paths come first:
+
+```bash
+uv run aisec paths out/inventory.json --crown-jewel 'customer-*' --crown-jewel 'namespace:payments'
+uv run aisec paths out/inventory.json --crown-jewel 'customer-*' --fixes   # fixes that protect them, then all
+```
+
+```yaml
+# config/aisec.yaml: applied to every inventory aisec run / watch reads
+crown_jewels: ["customer-*", "arn:aws:rds:*:*:db:orders-*", "namespace:payments"]
+```
+
+A path to a crown jewel is critical and tagged `crown-jewel`, even when the jewel is one step from the internet; it
+gets +15 in triage, and so does every scanner finding on such a path. The report adds a table of the fixes that
+protect the crown jewels (choke points computed on their paths only), and `aisec export bloodhound --crown-jewel`
+marks them (`crown_jewel: true`) for BloodHound CE.
+
 ### Explore the graph in BloodHound CE
 
 ```bash

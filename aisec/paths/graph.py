@@ -3,6 +3,7 @@ choke points, the findings on a path, and the Mermaid drawing.
 """
 from __future__ import annotations
 
+import fnmatch
 import heapq
 import re
 from dataclasses import dataclass, field
@@ -20,6 +21,8 @@ K8S_ADMIN = "k8s-admin"  # cluster admin when a cluster and an AWS account share
 
 
 OPEN_CIDRS = {"0.0.0.0/0", "::/0"}
+
+DATA_KINDS = ("bucket", "database", "secret", "node")  # targets besides admin
 
 
 @dataclass
@@ -96,27 +99,54 @@ class AttackGraph:
     def admins(self) -> set[str]:
         return {n for n, d in self.nodes.items() if d["kind"] == "admin"}
 
+    def crown_jewels(self) -> set[str]:
+        return {n for n, d in self.nodes.items() if d.get("crown")}
+
+    def mark_crown_jewels(self, patterns: list[str] | tuple[str, ...]) -> set[str]:
+        """Mark the nodes that matter most (BloodHound's tier zero, for data): a pattern is a glob on the node id,
+        its label or one of its keys (name, ARN, ``k8s:namespace/name``), or ``namespace:<glob>`` for every
+        Kubernetes resource of matching namespaces. Returns the marked nodes."""
+        marked = set()
+        for nid, d in self.nodes.items():
+            if d["kind"] in ("internet", "admin"):
+                continue
+            names = [nid, d["label"], *d["keys"]]
+            namespaces = [k[4:].split("/")[0] for k in d["keys"] if k.startswith("k8s:")]
+            for pat in patterns:
+                if pat.startswith("namespace:"):
+                    hit = any(fnmatch.fnmatchcase(ns, pat[len("namespace:"):]) for ns in namespaces)
+                else:
+                    hit = any(fnmatch.fnmatchcase(v, pat) for v in names if v)
+                if hit:
+                    d["crown"] = True
+                    marked.add(nid)
+                    break
+        return marked
+
     def paths(self) -> list[AttackPath]:
+        """The cheapest path to admin and to each data store or crown jewel (without going through admin);
+        crown jewels first, then admin, then by cost."""
         found = []
-        admins = self.admins()
+        admins, crown = self.admins(), self.crown_jewels()
         for nid in sorted(admins):
             p = self.shortest(nid)
             if p:
                 found.append(p)
         for nid, d in self.nodes.items():
-            if d["kind"] in ("bucket", "database", "secret", "node"):
+            if d["kind"] in DATA_KINDS or (nid in crown and nid not in admins):
                 p = self.shortest(nid, avoid=admins)  # the route that does not need admin first
                 if p:
                     found.append(p)
-        return sorted(found, key=lambda p: (p.target not in admins, p.cost, len(p.edges)))
+        return sorted(found, key=lambda p: (p.target not in crown, p.target not in admins, p.cost, len(p.edges)))
 
 
-def choke_points(g: AttackGraph, top: int = 10) -> list[dict]:
+def choke_points(g: AttackGraph, top: int = 10, targets: set[str] | None = None) -> list[dict]:
     """Which single fix helps most? Remove the moves one fix removes, recompute every path, and rank the fixes by
     paths cut (admin counts 3) and paths made more expensive. Computed on the whole graph, so alternative routes
-    are taken into account (a fix on a step that has a detour cuts nothing)."""
+    are taken into account (a fix on a step that has a detour cuts nothing). ``targets`` limits the ranking to
+    the paths to these nodes (the crown jewels)."""
     labels = g.labels
-    before = {p.target: p for p in g.paths()}
+    before = {p.target: p for p in g.paths() if targets is None or p.target in targets}
     groups: dict[str, list[Edge]] = {}
     for e in g.edges:
         if e.fix:
@@ -166,18 +196,22 @@ def annotate(findings: list[Finding]) -> int:
     for f in findings:
         if f.source == "attack-path":
             continue
-        hits, critical = [], False
+        hits, critical, crown = [], False, False
         for p in paths:
             for node, keys in p.raw.get("keys", {}).items():
                 if node not in (INTERNET, ADMIN, K8S_ADMIN) and any(_on(k, f) for k in keys):
                     hits.append(p.resource)
-                    critical |= p.severity == Severity.CRITICAL  # account/cluster admin or node takeover
+                    critical |= p.severity == Severity.CRITICAL  # account/cluster admin, node takeover, crown jewel
+                    crown |= bool(p.raw.get("crown_jewel"))
                     break
         if hits:
             if "attack-path" not in f.tags:
                 f.tags.append("attack-path")
+            if crown and "crown-jewel" not in f.tags:
+                f.tags.append("crown-jewel")
             f.raw["attack_paths"] = sorted(set(hits))
             f.raw["attack_path_critical"] = critical
+            f.raw["attack_path_crown"] = crown
             n += 1
     return n
 
