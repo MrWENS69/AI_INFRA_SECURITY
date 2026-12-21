@@ -3,6 +3,15 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## v0.3.2 - 2026-12-21 - attack paths in BloodHound
+
+### Added
+
+- `aisec export bloodhound <inventory...>`: the attack graph (AWS, Kubernetes, EKS) as a BloodHound OpenGraph
+  payload for BloodHound CE: `AISec<Kind>` nodes, one relationship per attacker move with its technique, cost and
+  fix, the cheapest paths and the choke points kept as properties. Inspired by BloodHound's OpenGraph collectors.
+  (#115)
+
 ## v0.3.0 - 2026-12-21 - up to date every day, deployable everywhere
 
 The public-repository release: aisec refreshes its threat intelligence and re-runs its labs and red team every day,
