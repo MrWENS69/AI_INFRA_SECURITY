@@ -3,6 +3,15 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## Unreleased
+
+### Added
+
+- Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
+  Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
+  open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
+  (`--ghsa`); +5 for CVEs used in ransomware campaigns (CISA KEV). (#74)
+
 ## v0.2.0 - 2026-12-21 - modular architecture
 
 Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and

@@ -125,7 +125,7 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 
 | Collector | What it does |
 |---|---|
-| `intel` | CISA KEV + EPSS update; Slack alert when an open finding's CVE enters KEV or EPSS jumps |
+| `intel` | CISA KEV + EPSS, public exploit index (Metasploit, Exploit-DB, nuclei); `nvd: true` CVE records, `ghsa: true` GitHub advisories; alert when an open finding's CVE enters KEV, gets a weaponized exploit or its EPSS jumps |
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
 
@@ -572,9 +572,27 @@ uv export --format cyclonedx1.5 --all-extras --no-dev -o out/sbom.cdx.json      
 uv run aisec research sbom out/sbom.cdx.json --out out/osv.json                  # + an upgrade plan per package
 uv run aisec run -i out/osv.json                                                 # triage, drift, report as usual
 
-# 2. CVEs of open findings that just entered CISA KEV or crossed EPSS 0.1 / 0.5 -> Slack (critical / high)
+# 2. CVEs of open findings that just entered CISA KEV, got a Metasploit exploit module, or crossed EPSS 0.1 / 0.5
+#    -> Slack (critical / high). Also refreshes the public exploit index (Metasploit, Exploit-DB, nuclei templates).
 uv run aisec intel update
+uv run aisec intel update --nvd --ghsa        # + CVE records (CVSS, CWE) of open findings, GitHub advisories
 ```
+
+### Public exploits and CVE records
+
+`aisec intel update` keeps, in `data/intel/`:
+
+| File | Source | Used for |
+|---|---|---|
+| `kev.json` | CISA KEV | +25 "exploited in the wild"; +5 when CISA marks the CVE as used in ransomware campaigns |
+| `epss.json` | FIRST EPSS (CVEs of open findings) | +10 / +20 above 0.1 / 0.5 |
+| `exploits.json` | Metasploit module metadata, Exploit-DB, nuclei templates (metadata only, no exploit code) | a Metasploit exploit module is a mature exploit (+20, the module named in the reasons); an Exploit-DB entry, a nuclei template or a Metasploit auxiliary module is a public proof of concept (+10) |
+| `nvd.json` | NVD CVE API 2.0, `--nvd` (CVEs of open findings, once each) | CVSS, vector and CWE of CVEs that package advisories do not cover (servers, appliances) |
+| `ghsa.json` | GitHub reviewed advisories, `--ghsa` (incremental) | CVSS and CWE of package CVEs, the base of the daily detection-gap check |
+
+Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
+`NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
+A source that fails keeps its previous cache; the others still update.
 
 Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
 CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.

@@ -1,0 +1,6 @@
+[{"ghsa_id": "GHSA-aaaa-bbbb-cccc", "cve_id": "CVE-2025-3333", "summary": "Prototype pollution in example-lib",
+  "severity": "high", "updated_at": "2026-12-19T08:00:00Z",
+  "identifiers": [{"type": "GHSA", "value": "GHSA-aaaa-bbbb-cccc"}, {"type": "CVE", "value": "CVE-2025-3333"}],
+  "cvss_severities": {"cvss_v3": {"vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N", "score": 9.1}, "cvss_v4": {"vector_string": null, "score": null}},
+  "cwes": [{"cwe_id": "CWE-1321", "name": "Prototype pollution"}],
+  "vulnerabilities": [{"package": {"ecosystem": "npm", "name": "example-lib"}}]}]

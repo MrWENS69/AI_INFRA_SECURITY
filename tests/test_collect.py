@@ -51,10 +51,11 @@ def test_a_failing_collector_does_not_stop_the_others(tmp_path, fake_osv):
 def test_intel_collector_uses_update_intel(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr("aisec.collectors.images.research.update_intel",
-                        lambda d, kb, notifier=None: calls.append(d) or {"kev": 1, "events": []})
-    cfg = _cfg(tmp_path, [{"kind": "intel"}])
+                        lambda d, kb, notifier=None, **feeds: calls.append((d, feeds)) or {"kev": 1, "events": []})
+    cfg = _cfg(tmp_path, [{"kind": "intel"}, {"kind": "intel", "name": "full", "nvd": True, "ghsa": True}])
     assert collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path)) == []  # nothing to ingest, cache refreshed
-    assert calls == [cfg.intel_dir]
+    assert calls == [(cfg.intel_dir, {"exploits": True, "nvd": False, "ghsa": False}),
+                     (cfg.intel_dir, {"exploits": True, "nvd": True, "ghsa": True})]
 
 
 def test_recon_k8s_collector_combines_with_the_aws_inventory(tmp_path, monkeypatch):
