@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.3 - 2026-12-21 - AI taxonomies, agent frameworks, ATLAS coverage, code scanning, GitLab
+
+Helm chart 0.2.3 (appVersion 0.3.3).
+
 ### Added
 
 - `aisec sast --profile mcp`: Semgrep rules for MCP server code (Python mcp / FastMCP, TypeScript SDK): tool
