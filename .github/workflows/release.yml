@@ -1,0 +1,116 @@
+name: Release
+
+# A new version on main (the version of pyproject.toml has no tag yet) becomes an annotated tag and a GitHub release:
+# sdist and wheel built with uv and checked by running the installed command, build provenance attested (Sigstore
+# through GitHub OIDC), notes taken from the CHANGELOG.md section of that version. Every tag gets its release.
+# Nothing happens when the tag already exists. To release: bump the version (pyproject.toml, aisec/__init__.py,
+# uv.lock) and add its CHANGELOG.md section in a pull request; merging it publishes the release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pyproject.toml"
+      - "CHANGELOG.md"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  release:
+    name: Tag and release the version of main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # the tag and the release
+      id-token: write        # Sigstore signature of the build provenance
+      attestations: write    # store the attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Version of main, and whether its tag exists
+        id: version
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          code=$(python3 -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('aisec/__init__.py').read()).group(1))")
+          if [ "$version" != "$code" ]; then echo "pyproject.toml says $version, aisec/__init__.py says $code" >&2; exit 1; fi
+          tag="v$version"
+          exists=false
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then exists=true; fi
+          previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          { echo "version=$version"; echo "tag=$tag"; echo "exists=$exists"; echo "previous=$previous"; } >> "$GITHUB_OUTPUT"
+          echo "version $version, tag $tag exists: $exists, previous tag: ${previous:-none}"
+      - name: Release notes from CHANGELOG.md (the section of this version must exist)
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          version, previous = os.environ["VERSION"], os.environ["PREVIOUS"]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## v{re.escape(version)}\b([^\n]*)\n(.*?)(?=^## v|\Z)", text, re.M | re.S)
+          if not m:
+              sys.exit(f"CHANGELOG.md has no '## v{version}' section")
+          heading = m.group(1).strip(" -")
+          title = f"v{version}"
+          parts = [p.strip() for p in heading.split(" - ")]
+          if len(parts) > 1 and parts[-1]:
+              title += f": {parts[-1]}"
+          notes = m.group(2).strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          notes = re.sub(r"\]\((?!https?://)([^)#]+)", rf"](https://github.com/{repo}/blob/v{version}/\1", notes)
+          if previous:
+              notes += f"\n\n**Full changelog**: https://github.com/{repo}/compare/{previous}...v{version}"
+          open("release-notes.md", "w", encoding="utf-8").write(notes + "\n")
+          open("release-title.txt", "w", encoding="utf-8").write(title)
+          print(title)
+          PY
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.version.outputs.exists == 'false'
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Build sdist and wheel, then run the installed command from the wheel
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          uv build
+          ls -l dist
+          uvx --from "$(ls dist/*.whl)" aisec --help > /dev/null
+          uvx --from "$(ls dist/*.whl)" aisec doctor > /dev/null
+      - name: Attest the build provenance of the artifacts
+        if: steps.version.outputs.exists == 'false'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Annotated tag on this commit
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          title=$(cat release-title.txt)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$TAG" -f message="$title" -f object="$GITHUB_SHA" -f type=commit --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$sha" --jq .ref
+      - name: GitHub release with the artifacts
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/* --verify-tag --latest --title "$(cat release-title.txt)" --notes-file release-notes.md
+          {
+            echo "## Released $TAG"
+            echo
+            echo "Verify an artifact: \`gh attestation verify dist/<file> --repo $GITHUB_REPOSITORY\`"
+          } >> "$GITHUB_STEP_SUMMARY"
