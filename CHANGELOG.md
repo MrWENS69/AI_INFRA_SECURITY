@@ -12,6 +12,11 @@ minor version may change Python import paths, never the command line without a n
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
   (`--ghsa`); +5 for CVEs used in ransomware campaigns (CISA KEV). (#74)
 
+### Changed
+
+- CI: every pull request runs the live labs and the tests on Python 3.11, 3.12, 3.13 and 3.14; main runs the
+  pipeline too; the LLM red team runs when the AI or red team code changes. (#72)
+
 ## v0.2.0 - 2026-12-21 - modular architecture
 
 Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and
