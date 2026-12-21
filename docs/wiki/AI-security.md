@@ -15,3 +15,16 @@
 
 All of it in one command and one report: `aisec audit ai <project>`, also available as a GitHub Action
 ([[CI integration]]).
+
+## OWASP and MITRE ATLAS ids on every AI finding
+
+Each AI finding carries the ids of three public taxonomies, as tags:
+
+- `owasp-llm01` ... `owasp-llm10`: OWASP Top 10 for LLM Applications (2025);
+- `owasp-asi01` ... `owasp-asi10`: OWASP Top 10 for Agentic Applications (ASI01 Agent Goal Hijack ... ASI10 Rogue Agents);
+- `atlas-aml.t0051.001` and the like: MITRE ATLAS techniques.
+
+The report has an **AI risks** section that counts findings per id, and each urgent finding lists its ids. SARIF
+(GitHub code scanning) keeps them as rule tags, and OCSF puts them in `finding_info.types`. The table that maps
+every AI rule is `aisec/core/taxonomy.py`; a test fails when a new AI rule has no entry.
+

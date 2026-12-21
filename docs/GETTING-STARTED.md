@@ -1399,6 +1399,22 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
 
+## 35. OWASP and MITRE ATLAS ids on AI findings
+
+Every AI finding (MCP, agent settings, gateways, documents, model files, workflows, exposed AI services, LLM and MCP
+code, red team results) carries the ids of three public taxonomies as tags:
+
+| Tag | Taxonomy |
+|---|---|
+| `owasp-llm01` ... `owasp-llm10` | OWASP Top 10 for LLM Applications (2025) |
+| `owasp-asi01` ... `owasp-asi10` | OWASP Top 10 for Agentic Applications (Agent Goal Hijack ... Rogue Agents) |
+| `atlas-aml.t0051.001`, `atlas-aml.t0053`... | MITRE ATLAS techniques |
+
+The report counts findings per id in its **AI risks** section and lists the ids of each urgent finding, the JSON
+summary has them under `ai_taxonomy`, SARIF keeps them as rule tags (filter on them in GitHub code scanning) and OCSF
+puts them in `finding_info.types` (`OWASP-LLM01`, `MITRE-ATLAS-AML.T0051.001`). The mapping is one table,
+`aisec/core/taxonomy.py`: garak, promptfoo and PyRIT results are mapped from the OWASP tag they already carry.
+
 ## Troubleshooting
 
 | Symptom | Fix |

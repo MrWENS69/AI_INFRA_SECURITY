@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from aisec import paths as attack_path
+from aisec.core import taxonomy
 from aisec.core.models import Finding
 
 from . import (
@@ -104,14 +105,17 @@ def detect_format(data: Any) -> str:
 
 
 def parse(data: Any, fmt: str | None = None) -> list[Finding]:
+    """Findings of a scanner output; AI findings get their OWASP LLM / agentic and MITRE ATLAS tags."""
     fmt = fmt or detect_format(data)
     for name, _, parser in DETECTORS:
         if name == fmt:
-            return parser(data)
+            findings = parser(data)
+            taxonomy.annotate(findings)
+            return findings
     raise UnknownFormatError(f"unsupported format: {fmt}")
 
 
 def load_file(path: str | Path, fmt: str | None = None) -> list[Finding]:
     if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
-        return custodian.parse_dir(path)
+        return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
     return parse(read_json_any(path), fmt)

@@ -24,7 +24,7 @@ from aisec import ingest
 from aisec import paths as attack_path
 from aisec.collect import run_collectors
 from aisec.collectors import base as collectors
-from aisec.core import vex
+from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
 from aisec.core.intel import ThreatIntel
@@ -120,7 +120,9 @@ class Orchestrator:
         self.triage.intel = ThreatIntel.load(self.config.intel_dir)  # a collector may have refreshed KEV / EPSS
         findings, errors = self.ingest(paths)
         if self.config.fuzz and self.fuzz_runner:
-            findings.extend(self.fuzz_runner(self.config))
+            fuzzed = self.fuzz_runner(self.config)
+            taxonomy.annotate(fuzzed)  # fuzz results do not go through ingest
+            findings.extend(fuzzed)
 
         # de-duplicate (same issue reported twice in one cycle)
         unique: dict[str, Finding] = {}

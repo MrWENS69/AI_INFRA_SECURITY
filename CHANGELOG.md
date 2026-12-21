@@ -10,6 +10,10 @@ minor version may change Python import paths, never the command line without a n
 - `aisec sast --profile mcp`: Semgrep rules for MCP server code (Python mcp / FastMCP, TypeScript SDK): tool
   arguments reaching a shell, `eval`, SQL, file paths or URLs; secrets returned in tool results; computed tool
   descriptions; servers listening on every interface. Inspired by Cisco's MCP scanner. (#116)
+- OWASP Top 10 for LLM Applications, OWASP Top 10 for Agentic Applications and MITRE ATLAS ids on every AI
+  finding (`owasp-llm01`, `owasp-asi02`, `atlas-aml.t0051.001` tags), from one table (`aisec/core/taxonomy.py`).
+  Red team results get theirs from their OWASP tag. The report has an "AI risks" section, SARIF keeps the ids as rule
+  tags and OCSF puts them in `finding_info.types`. (#118)
 
 ### Changed
 
