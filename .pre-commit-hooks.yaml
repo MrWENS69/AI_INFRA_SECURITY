@@ -1,0 +1,25 @@
+# aisec checks for pre-commit (https://pre-commit.com). In your .pre-commit-config.yaml:
+#   - repo: https://github.com/MrWENS69/AI_INFRA_SECURITY
+#     rev: v0.3.0
+#     hooks: [{id: aisec-scan-workflows}, {id: aisec-scan-mcp}, {id: aisec-scan-docs}, {id: aisec-scan-model}]
+# Each hook checks the staged files only, writes nothing (--out -) and fails on a high or critical finding.
+- id: aisec-scan-workflows
+  name: aisec - AI agents in GitHub Actions that untrusted people can trigger
+  entry: aisec scan workflows --out - --fail-on high
+  language: python
+  files: ^\.github/workflows/[^/]+\.ya?ml$
+- id: aisec-scan-mcp
+  name: aisec - MCP server configurations and agent settings
+  entry: aisec scan mcp --out - --fail-on high
+  language: python
+  files: (^|/)(\.mcp\.json|mcp\.json|mcp_config\.json|claude_desktop_config\.json|settings(\.local)?\.json|config\.toml)$
+- id: aisec-scan-docs
+  name: aisec - hidden prompt injections in documents
+  entry: aisec scan docs --out - --fail-on high
+  language: python
+  types_or: [markdown, html, text]
+- id: aisec-scan-model
+  name: aisec - model files that run code when loaded
+  entry: aisec scan model --out - --fail-on high
+  language: python
+  files: \.(pt|pth|bin|ckpt|pkl|pickle|joblib|npy|npz)$

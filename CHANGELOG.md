@@ -17,6 +17,9 @@ minor version may change Python import paths, never the command line without a n
 - Container image on `ghcr.io/mrwens69/aisec` for amd64 and arm64: `edge` from `main`, the version, `<major>.<minor>`
   and `latest` with each release; scanned with Trivy before the push, signed with cosign (keyless), SBOM and build
   provenance attached and attested. (#77)
+- Reusable GitHub Action (`uses: MrWENS69/AI_INFRA_SECURITY@<version>`): every AI check, SARIF to code
+  scanning, a job summary; pre-commit hooks for workflows, MCP configurations, documents and model files;
+  `--out -` and `--fail-on` on `aisec scan mcp|workflows|docs|model`. (#81)
 
 ### Changed
 

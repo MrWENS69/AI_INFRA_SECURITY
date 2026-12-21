@@ -1,0 +1,89 @@
+name: aisec AI security checks
+description: >-
+  Every AI check of a repository in one step: MCP configurations and agent settings, AI agents in GitHub Actions
+  that untrusted people can trigger, hidden prompt injections in documents, model files that run code on load, and an
+  AI bill of materials. Findings go to code scanning (SARIF) and the job summary.
+author: wens
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Folder to check (default the repository root).
+    default: "."
+  fail-on:
+    description: Fail the step when a finding reaches this severity (info, low, medium, high, critical; empty never fails).
+    default: high
+  upload-sarif:
+    description: Upload the SARIF file to code scanning (needs `security-events write` in the calling job).
+    default: "true"
+  sarif-category:
+    description: Code scanning category, to tell several runs apart.
+    default: aisec
+  out-dir:
+    description: Where the inventories, the report and the SARIF file are written.
+    default: aisec-out
+
+outputs:
+  findings:
+    description: Number of findings.
+    value: ${{ steps.audit.outputs.findings }}
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.audit.outputs.sarif }}
+  report:
+    description: Path of the HTML report.
+    value: ${{ steps.audit.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.11.32"
+    - name: Install aisec (the version of this action, locked dependencies)
+      shell: bash
+      run: uv sync --project "$GITHUB_ACTION_PATH" --locked --no-dev --quiet
+    - name: aisec audit ai
+      id: audit
+      shell: bash
+      env:
+        CHECK_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        OUT_DIR: ${{ inputs.out-dir }}
+      run: |
+        aisec() { uv run --project "$GITHUB_ACTION_PATH" --no-sync aisec "$@"; }
+        mkdir -p "$OUT_DIR"
+        status=0
+        aisec audit ai "$CHECK_PATH" --out "$OUT_DIR" ${FAIL_ON:+--fail-on "$FAIL_ON"} > "$OUT_DIR/audit.txt" || status=$?
+        cat "$OUT_DIR/audit.txt"
+        aisec export sarif --out-dir "$OUT_DIR" --out "$OUT_DIR/aisec.sarif" --root "$CHECK_PATH" > /dev/null
+        findings=$(python3 -c "import json, glob, sys; f = sorted(glob.glob(sys.argv[1] + '/findings-run*.json')); print(len(json.load(open(f[-1]))['findings']) if f else 0)" "$OUT_DIR")
+        {
+          echo "findings=$findings"
+          echo "sarif=$OUT_DIR/aisec.sarif"
+          echo "report=$OUT_DIR/latest-report.html"
+          echo "status=$status"
+        } >> "$GITHUB_OUTPUT"
+        {
+          echo "## aisec AI security checks: $findings finding(s)"
+          echo '```'
+          cat "$OUT_DIR/audit.txt"
+          echo '```'
+          echo "Full report: the \`$OUT_DIR/latest-report.html\` file of this job."
+        } >> "$GITHUB_STEP_SUMMARY"
+    - name: Upload to code scanning
+      if: inputs.upload-sarif == 'true' && always()
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.audit.outputs.sarif }}
+        category: ${{ inputs.sarif-category }}
+    - name: Fail on findings at or above the threshold
+      if: steps.audit.outputs.status != '0'
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        echo "::error::aisec found issues at or above '$FAIL_ON' (see the job summary and code scanning)"
+        exit 1
