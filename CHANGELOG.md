@@ -42,6 +42,9 @@ minor version may change Python import paths, never the command line without a n
 - Kubescape results (`kubescape scan ... --format json`): one finding per failed control and resource, severity from the
   score factor, resources named like the Kubernetes graph so findings on an attack path are raised. Fixture recorded
   from Kubescape 4.0.23 on the Kubernetes lab. (#139)
+- TruffleHog results (`trufflehog ... --json`, git / filesystem / GitHub sources): verified credentials critical,
+  unverified high, the secret itself never kept; fixture recorded from TruffleHog 3.100.2 on a throwaway repository.
+  (#140)
 
 ### Fixed
 

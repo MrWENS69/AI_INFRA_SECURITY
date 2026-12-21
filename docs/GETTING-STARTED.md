@@ -1145,6 +1145,19 @@ One finding per item and threat (`cisco-mcp-prompt-injection`, `cisco-mcp-tool-p
 `cisco-mcp-data-exfiltration`, `cisco-mcp-credential-harvesting`...), with Cisco's AITech ids as tags and the OWASP /
 ATLAS ids of section 35. Items the scanner calls safe are skipped.
 
+### Secrets in the git history: TruffleHog
+
+[TruffleHog](https://github.com/trufflesecurity/trufflehog) (AGPL-3.0, run as a separate tool) scans files and every
+commit, deleted files included, and can ask the provider whether a credential still works. aisec reads its JSON lines:
+
+```bash
+trufflehog git file://. --json --no-update > out/trufflehog.jsonl     # add --no-verification to stay offline
+uv run aisec run -i out/trufflehog.jsonl
+```
+
+A verified credential is critical (it works right now), an unverified one high (rotate it anyway). The secret is never
+stored: aisec keeps the detector, the file, the line, the commit and the rotation guide when TruffleHog has one.
+
 ### Kubernetes posture from Kubescape
 
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
