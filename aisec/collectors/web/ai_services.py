@@ -1,6 +1,6 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI, n8n and ComfyUI,
-with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI, n8n, ComfyUI and
+the model servers vLLM, Text Generation Inference and Triton, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -209,6 +209,67 @@ def comfyui(get: Get) -> dict | None:
     return hit
 
 
+def _model_names(items: Any, key: str) -> list[str]:
+    """Model names only (never prompts or anything else), at most ten."""
+    names = [str(x.get(key)) for x in items if isinstance(x, dict) and x.get(key)] if isinstance(items, list) else []
+    return names[:10]
+
+
+def vllm(get: Get) -> dict | None:
+    """From vLLM 0.35.0's source (it needs a GPU): /version is never behind --api-key (only /v1, /v2, /inference and
+    /cohere are), /v1/models lists the served models (``owned_by: vllm``) or answers 401 ``{"error": "Unauthorized"}``
+    when a key is set."""
+    status, _, text = get("/version")
+    data = _json(text)
+    if status != 200 or not isinstance(data, dict) or set(data) != {"version"}:
+        return None
+    m_status, _, m_text = get("/v1/models")
+    models = _json(m_text)
+    cards = models.get("data") if isinstance(models, dict) else None
+    if m_status == 200 and isinstance(cards, list) and all(isinstance(c, dict) and c.get("owned_by") == "vllm"
+                                                          for c in cards) and models.get("object") == "list":
+        return {"service": "vllm", "version": str(data["version"]), "open": True, "models": _model_names(cards, "id"),
+                "evidence": "/v1/models"}
+    if m_status == 401 and _json(m_text) == {"error": "Unauthorized"}:
+        return {"service": "vllm", "version": str(data["version"]), "open": False, "evidence": "/v1/models"}
+    return None
+
+
+def tgi(get: Get) -> dict | None:
+    """From Text Generation Inference's router source: /info (model, version) stays public; --api-key protects only
+    the generation routes, which are POST, so whether it asks for a key is not visible here (``open`` is None)."""
+    status, _, text = get("/info")
+    data = _json(text)
+    if status != 200 or not isinstance(data, dict) or data.get("router") != "text-generation-router" or \
+            "model_id" not in data:
+        return None
+    return {"service": "tgi", "version": str(data.get("version") or ""), "open": None,
+            "models": [str(data["model_id"])], "evidence": "/info"}
+
+
+def triton(get: Get) -> dict | None:
+    """From Triton's server and core source: /v2 gives the name (``triton`` unless --id), the version and the protocol
+    extensions; /v2/models/stats lists the loaded models unless the statistics API is restricted
+    (--http-restricted-api), which answers 403 "This API is restricted, expecting header ..."."""
+    status, _, text = get("/v2")
+    data = _json(text)
+    restricted = "this api is restricted, expecting header" in (text or "").lower()
+    if status == 403 and restricted:
+        return {"service": "triton", "version": "", "open": False, "evidence": "/v2"}
+    extensions = data.get("extensions") if isinstance(data, dict) else None
+    if status != 200 or not isinstance(extensions, list) or not {"model_repository", "binary_tensor_data"} & set(
+            map(str, extensions)) or "version" not in data:
+        return None
+    s_status, _, s_text = get("/v2/models/stats")
+    stats = _json(s_text)
+    hit = {"service": "triton", "version": str(data["version"]), "open": None, "evidence": "/v2/models/stats"}
+    if s_status == 200 and isinstance(stats, dict) and "model_stats" in stats:
+        hit.update(open=True, models=sorted(set(_model_names(stats["model_stats"], "name"))))
+    elif s_status == 403 and "this api is restricted" in (s_text or "").lower():
+        hit["open"] = False
+    return hit
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -221,7 +282,7 @@ def langflow(get: Get) -> dict | None:
 
 
 FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n,
-                comfyui)
+                comfyui, vllm, tgi, triton)
 
 
 def fingerprint(get: Get) -> list[dict]:

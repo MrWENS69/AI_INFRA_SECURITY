@@ -52,12 +52,25 @@ AI_SERVICES = {
                 "generated images and its logs, and uses every installed custom node, some of which run code",
                 "Put authentication in front (a reverse proxy), keep ComfyUI on localhost or a private network, and "
                 "install only the custom nodes you need."),
+    "vllm": ("vLLM model server", Severity.HIGH, "anyone runs the served models on its GPUs (cost, capacity) and can "
+             "query them at will", "Start vLLM with --api-key (VLLM_API_KEY from a secret), keep the port private, and "
+             "put an authenticating gateway in front of shared servers."),
+    "tgi": ("Text Generation Inference", Severity.MEDIUM, "its model information answers anyone; whether the generation "
+            "routes ask for a key is not visible from a GET (they do only with --api-key)", "Start it with --api-key "
+            "and keep the port private; Text Generation Inference is in maintenance, so plan a move to a maintained "
+            "server."),
+    "triton": ("Triton Inference Server", Severity.HIGH, "anyone runs the deployed models and reads their names, "
+               "configuration and statistics (and, with explicit model control, loads and unloads models)",
+               "Restrict the APIs (--http-restricted-api) or put an authenticating proxy in front, and keep the HTTP "
+               "and gRPC ports private."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
 }
 
 
+# services whose protection is not visible from a GET: reported as reachable, not as asking for credentials
+REACHABLE_ONLY = {"tgi"}
 # what a fingerprint saw beyond open / asks for credentials: (rule, severity, title end, what it means, fix)
 STATES = {
     ("open-webui", "auth-off"): (
@@ -110,9 +123,15 @@ def _ai_service(add, e: dict, site: str) -> None:
             f"The {name} answered a read-only request ({e.get('evidence')}): {meaning}.", location=where,
             category="llm", remediation=state_fix, tags=["ai", "ai-service", e["service"], e["state"]])
         return
+    models = f" Models served: {', '.join(e['models'][:10])}." if e.get("models") else ""
+    if e.get("open") is None and e["service"] in REACHABLE_ONLY:
+        add(f"web-ai-service-reachable:{e['service']}", severity, f"{name}{version} reachable",
+            f"The {name} answered a read-only request ({e.get('evidence')}): {what}.{models}", location=where,
+            category="llm", remediation=fix, tags=["ai", "ai-service", e["service"]])
+        return
     if e.get("open"):
         add(f"web-ai-service-open:{e['service']}", severity, f"{name}{version} answers without credentials",
-            f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.",
+            f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.{models}",
             location=where, category="llm", remediation=fix, tags=["ai", "ai-service", e["service"]])
     else:
         add(f"web-ai-service-exposed:{e['service']}", Severity.LOW if e["service"] in ("jupyter", "ray") else

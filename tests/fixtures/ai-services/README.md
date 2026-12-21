@@ -8,6 +8,11 @@ and started with `WEBUI_AUTH=False` (`/api/config` cut to its version and the au
 n8n 2.50.17 before and after its owner account was set up (`/rest/settings` cut to its user-management flags, the
 page cut to its `n8n:config` meta tags and title).
 ComfyUI 0.49.0 on CPU, alone and with comfyui-manager 4.7 (`--enable-manager`; `/system_stats` cut to its versions,
-without the command line, memory or paths). The two `langflow` entries are not recordings:
+without the command line, memory or paths).
+The `vllm-*`, `tgi` and `triton-*` entries are not recordings (these servers need a GPU or a container engine): their
+shape comes from the sources, with the versions they declare: vLLM 0.35.0 (`vllm/entrypoints/serve/instrumentator/
+basic.py`, `serve/middleware/authenticate.py`, `serve/engine/protocol.py`), Text Generation Inference 3.3.6-dev0
+(`router/src/server.rs`, `router/src/lib.rs`), Triton 2.77.0dev (`src/http_server.cc` and the core's
+`src/server.cc`, `src/tritonserver.cc`). The model names are public Hugging Face and Triton example models. The two `langflow` entries are not recordings:
 their shape comes from langflow-base 1.14.1's source (`langflow/utils/version.py`), with an old and a current version.
 `lab/web/ai_services_lab.py` replays them.

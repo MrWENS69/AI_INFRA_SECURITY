@@ -28,6 +28,8 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "open-webui-signup": ("open-webui", False, "0.14.3"), "open-webui-auth-off": ("open-webui", True, "0.14.3"),
     "n8n-no-owner": ("n8n", True, "2.50.17"), "n8n": ("n8n", False, "2.50.17"),
     "comfyui": ("comfyui", True, "0.49.0"), "comfyui-manager": ("comfyui", True, "0.49.0"),
+    "vllm-open": ("vllm", True, "0.35.0"), "vllm-key": ("vllm", False, "0.35.0"), "tgi": ("tgi", None, "3.3.6-dev0"),
+    "triton-open": ("triton", True, "2.77.0dev"), "triton-restricted": ("triton", False, "2.77.0dev"),
 }
 
 
@@ -293,3 +295,45 @@ def test_add_advisories_reads_the_catalog_of_the_intel_dir(tmp_path, monkeypatch
     assert "CVE-2025-68613" in seen["kev"]
     web_recon.add_advisories({"url": "http://127.0.0.1:15678/", "ai_endpoints": []}, tmp_path / "empty" / "cms")
     assert seen["kev"] == set()
+
+
+@pytest.mark.parametrize("name,rule,severity", [
+    ("vllm-open", "web-ai-service-open:vllm", "high"),
+    ("vllm-key", "web-ai-service-exposed:vllm", "info"),
+    ("tgi", "web-ai-service-reachable:tgi", "medium"),
+    ("triton-open", "web-ai-service-open:triton", "high"),
+    ("triton-restricted", "web-ai-service-exposed:triton", "info"),
+])
+def test_model_servers(name, rule, severity):
+    """vLLM, Text Generation Inference and Triton, answers built from their sources (they need a GPU)."""
+    found = {f.rule_id: f for f in web.parse({"url": "http://127.0.0.1:18000/",
+                                               "ai_endpoints": ai_services.fingerprint(replay(name))})}
+    assert set(found) == {rule} and found[rule].severity.label == severity
+    if name in ("vllm-open", "tgi"):
+        assert "Qwen/Qwen2.5-0.5B-Instruct" in found[rule].description
+    if name == "triton-open":
+        assert "densenet_onnx" in found[rule].description
+
+
+def test_model_server_lookalikes_are_not_recognized():
+    """A bare {"version"} (Jupyter's /api answers the same) or a 401 without vLLM's body is not vLLM."""
+    def get(path):
+        return {"/version": (200, "application/json", '{"version": "1.0"}'),
+                "/v1/models": (401, "application/json", '{"detail": "Not authenticated"}'),
+                "/info": (200, "application/json", '{"model_id": "x", "version": "1"}'),
+                "/v2": (200, "application/json", '{"name": "x", "version": "1", "extensions": []}')}.get(
+            path, (404, "text/plain", ""))
+    assert ai_services.vllm(get) is None and ai_services.tgi(get) is None and ai_services.triton(get) is None
+
+
+def test_triton_with_restricted_metadata():
+    def get(path):
+        return (403, "application/json", '{"error":"This API is restricted, expecting header \'admin-key\'"}')
+    assert ai_services.triton(get) == {"service": "triton", "version": "", "open": False, "evidence": "/v2"}
+
+
+def test_vllm_version_is_looked_up_on_pypi():
+    session = NoVulnsOsv()
+    adv.ai_services([{"kind": "ai-service", "service": "vllm", "version": "0.6.4", "open": True}],
+                    "http://127.0.0.1:18000/", osv=OsvClient(session=session))
+    assert "pkg:pypi/vllm@0.6.4" in json.dumps(session.sent)

@@ -1137,17 +1137,21 @@ and tells an API that answered without credentials from one that asked for them 
 | Open WebUI (`/api/config`, public by design) | critical with authentication off (`WEBUI_AUTH=False`: anyone is the admin, who runs Python through functions and tools) or without an admin account yet (`web-ai-service-unclaimed:open-webui`: the first sign-up becomes the admin); medium with sign-up open (`web-ai-service-signup-open:open-webui`) | info |
 | n8n (`/rest/settings` and the page's meta tags, public by design) | critical without an owner account (`web-ai-service-unclaimed:n8n`: the first visitor becomes the owner and runs workflows) | info |
 | ComfyUI (`/system_stats`, `/queue`; no authentication at all) | high; critical with ComfyUI-Manager (`/api/v2/manager/version`, `web-ai-service-manager-open:comfyui`: at its default security level it installs registry custom nodes, third-party Python, for anyone) | - |
+| vLLM (`/version`, `/v1/models`) | high: the served models run for anyone (their names are listed) | info (`--api-key`) |
+| Text Generation Inference (`/info`) | medium, `web-ai-service-reachable:tgi`: `/info` is public and the key (`--api-key`) only guards POST routes, so a GET cannot tell | - |
+| Triton (`/v2`, `/v2/models/stats`) | high: models listed and runnable | info (`--http-restricted-api`) |
 | Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
 
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
 MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 open and with API keys,
 Open WebUI 0.14.3 in four states, n8n 2.50.17 before and after its owner account, ComfyUI 0.49.0
-alone and with comfyui-manager 4.7;
+alone and with comfyui-manager 4.7; vLLM, Text Generation Inference and Triton
+from their sources, as they need a GPU;
 recorded in `tests/fixtures/ai-services/`; Langflow's answer comes from its source), and
 `lab/web/ai_services_lab.py --service <name>` replays them. A Weaviate that asks for credentials still shows its
 `/v1` links, so it is recognized without its version. With `--advisories`, the versions of Jupyter Server, Ray,
-MLflow, Gradio, LiteLLM, Langflow, Open WebUI and ComfyUI-Manager (PyPI), n8n (npm) and Weaviate (Go) are
-looked up in OSV (ComfyUI itself is not in OSV): one
+MLflow, Gradio, LiteLLM, Langflow, Open WebUI, ComfyUI-Manager and vLLM (PyPI), n8n (npm) and Weaviate (Go)
+are looked up in OSV (ComfyUI itself is not in OSV): one
 `ai-service-vulnerable-version` finding per service, like the CMS components below.
 
 ### Known vulnerabilities of the CMS versions (`--advisories`)

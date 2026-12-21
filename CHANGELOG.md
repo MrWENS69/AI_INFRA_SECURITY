@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` recognizes the model servers vLLM (open: high, with the served model names; with `--api-key`:
+  info), Text Generation Inference (reachable: medium, since its key only guards POST routes) and Triton (open: high,
+  with the loaded models; restricted APIs: info); `--advisories` looks vLLM up in OSV (PyPI). Written from their
+  sources (they need a GPU), said in the fixture README. (#174)
 - `--advisories` flags the CMS and AI service versions with a CISA KEV vulnerability as exploited in the wild, from
   the KEV catalog of the intel cache (no download): those advisories first, the finding critical with a `kev` tag and
   mature exploit. With the 2026-12-18 catalog this flags Langflow versions the old `< 1.3.0` rule missed, and Ray,
