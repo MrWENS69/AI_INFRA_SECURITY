@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.7 - 2026-12-21 - AI apps and model servers from outside, OpenAI-compatible fallback, SIEM detections for exposed services
+
+Helm chart 0.2.7 (appVersion 0.3.7).
+
 ### Added
 
 - Sigma rules (log source `category: webserver`) for abuse of an exposed Ollama: models pulled, pushed or created
