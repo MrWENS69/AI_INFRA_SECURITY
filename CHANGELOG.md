@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.6 - 2026-12-21 - AI services seen from outside, AI workloads started unsafely, model and image supply chain
+
+Helm chart 0.2.6 (appVersion 0.3.6).
+
 ### Added
 
 - The `hf-models` collector (and `aisec scan model hf:... --state <file>`) remembers each repository's commit and
