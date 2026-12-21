@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon net <target>`: adaptive discovery — the scope-gated TCP connect scan, then a web/AI-service/MCP
+  fingerprint of every open HTTP(S) port, so it adapts to what it finds (Ollama, vLLM, Jupyter, Qdrant, a CMS...) and
+  reports those services next to the open ports. `--no-fingerprint` lists ports only. The first piece of the
+  universal-adaptive-scan work (#208); active scanning stays behind the authorization scope guard. (#208)
+
 ### Changed
 
 - The daily detection-gap check (`aisec research gaps`) is scope-aware: a KEV CVE opens a `detection-gap` issue only

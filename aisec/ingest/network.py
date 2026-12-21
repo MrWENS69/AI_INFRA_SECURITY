@@ -44,9 +44,16 @@ def detect(data: Any) -> bool:
 
 
 def parse(inv: dict) -> list[Finding]:
+    from aisec.ingest import web  # same layer: turn a fingerprinted HTTP port into web/AI-service findings
+
     out: list[Finding] = []
     for h in inv.get("hosts", []):
         for p in h.get("open", []):
+            fp = p.get("web")
+            if fp:  # aisec recon net fingerprinted this HTTP(S) port
+                out += web.parse({"format": web.FORMAT, "url": fp.get("url") or f"http://{h['ip']}:{p['port']}/",
+                                  "ai_endpoints": fp.get("ai_endpoints") or [], "cms": fp.get("cms") or {},
+                                  "exposed": fp.get("exposed") or []})
             sev, why = RISKY.get(p["service"], (Severity.INFO, "an open port"))
             if not h.get("public") and sev > Severity.LOW:
                 sev = Severity(sev - 1)  # a private or loopback address: one step lower

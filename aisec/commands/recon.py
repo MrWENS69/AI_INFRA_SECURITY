@@ -90,6 +90,47 @@ def cmd_recon_web(args) -> int:
     return 0
 
 
+def cmd_recon_net(args) -> int:
+    """Adaptive discovery: scope-gated TCP connect scan, then fingerprint every open HTTP(S) port with the web /
+    AI-service / MCP engine, so the scan adapts to what it finds (Ollama, vLLM, Jupyter, a CMS...)."""
+    from aisec.collectors.network.scan import HTTPS_PORTS, NetworkScan, parse_ports
+    from aisec.collectors.web.recon import WebRecon
+    from aisec.core.scope import ScopeError
+    from aisec.ingest import network
+
+    try:
+        ns = NetworkScan(args.target, parse_ports(args.ports), tuple(args.scope), args.authorized,
+                         max_hosts=args.max_hosts)
+    except (ScopeError, ValueError) as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    inv = ns.scan()
+    fingerprinted = 0
+    if not args.no_fingerprint:
+        for h in inv["hosts"]:
+            for port in h["open"]:
+                scheme = "https" if port["port"] in HTTPS_PORTS else "http"
+                url = f"{scheme}://{h['ip']}:{port['port']}/"
+                try:
+                    web_inv = WebRecon(url, scope=tuple(args.scope), authorized=args.authorized,
+                                       timeout=args.timeout).collect()
+                except Exception as exc:  # noqa: BLE001 - a port that is not really HTTP: skip it, keep the open port
+                    port["web_error"] = str(exc)[:120]
+                    continue
+                keep = {k: web_inv.get(k) for k in ("url", "ai_endpoints", "cms", "exposed") if web_inv.get(k)}
+                if keep.get("ai_endpoints") or keep.get("cms"):
+                    port["web"] = keep
+                    fingerprinted += 1
+    write_inventory(args.out, inv, indent=1)
+    findings = network.parse(inv)
+    print(f"inventory: {len(inv['hosts'])} host(s) answering, "
+          f"{sum(len(h['open']) for h in inv['hosts'])} open port(s), {fingerprinted} fingerprinted service(s) "
+          f"-> {args.out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:40]:
+        print(f"  [{f.severity.label}] {f.title}")
+    return 0
+
+
 def cmd_recon_github(args) -> int:
     from aisec.collectors.github import posture
     from aisec.core import sanitize
@@ -244,6 +285,18 @@ def register(sub) -> None:
     rh.add_argument("--authorized", action="store_true", help="you own this host or may inspect it (non-lab hosts)")
     rh.add_argument("--out", default="out/host-inventory.json")
     rh.set_defaults(fn=cmd_recon_host)
+
+    rn = rcs.add_parser("net", help="adaptive discovery: TCP connect scan, then fingerprint open HTTP(S) services "
+                                    "(authorized / lab targets only)")
+    rn.add_argument("target", nargs="+", help="host, address or CIDR range (lab hosts by default)")
+    rn.add_argument("--ports", help="e.g. 22,80,8000-8010 (default: common services, admin and AI ports)")
+    rn.add_argument("--scope", action="append", default=[], help="a host, address or CIDR you are authorized to scan")
+    rn.add_argument("--authorized", action="store_true", help="confirm written permission for in-scope targets")
+    rn.add_argument("--no-fingerprint", action="store_true", help="only list open ports, do not fingerprint HTTP")
+    rn.add_argument("--max-hosts", type=int, default=1024)
+    rn.add_argument("--timeout", type=int, default=10)
+    rn.add_argument("--out", default="out/net.json")
+    rn.set_defaults(fn=cmd_recon_net)
 
     pa = sub.add_parser("paths", help="attack paths (internet -> admin / data) from an inventory snapshot")
     pa.add_argument("inventory", nargs="+", help="one inventory, or an AWS and a Kubernetes one (EKS: pod -> IAM role)")
