@@ -54,6 +54,15 @@ The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `
 | Runtime | Falco log, MCP gateway log | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
 | The loop | `aisec run`, `aisec watch`, `aisec approvals` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, SARIF and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
 
+## Up to date every day
+
+A scheduled run refreshes the threat intelligence every morning (CISA KEV, EPSS, public exploits from Metasploit,
+Exploit-DB and nuclei, NVD records, GitHub advisories) and opens or updates one `daily-intel` issue when a CVE of an
+open finding enters KEV, gets a weaponized exploit or becomes likely to be exploited, and one `detection-gap`
+issue for each newly exploited CVE that aisec cannot detect yet (closed once it can). An hour later the whole pipeline
+runs with the latest scanner rules (Semgrep registry, Trivy database, nuclei templates), the live labs and the LLM red
+team, so a regression or a new risk shows up the same day. `aisec watch` does the same on your own systems.
+
 ## Safe by design
 
 - **Scope guard**: active checks (fuzzers, nuclei, web checks, remote MCP servers) only target lab hosts unless a
@@ -68,6 +77,8 @@ The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `
   lockfile, and the CI runs aisec on this repository.
 
 ## Documentation
+
+The [wiki](https://github.com/MrWENS69/AI_INFRA_SECURITY/wiki) is the map; the guides below are the reference.
 
 - [First steps](docs/FIRST-STEPS.md): install, a first report and the whole loop on local labs in about 15 minutes.
 - [Getting started](docs/GETTING-STARTED.md): every feature with the commands to run it, by section.
