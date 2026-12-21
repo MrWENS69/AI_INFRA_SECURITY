@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon web` recognizes Open WebUI from its public `/api/config`: critical with authentication off (anyone
+  gets an admin token, checked) or before the first sign-up (the first account is the admin), medium with sign-up
+  open, info otherwise; `--advisories` looks its version up in OSV (PyPI `open-webui`). Written from Open WebUI 0.14.3
+  run locally in those four states. (#170)
+
 ## v0.3.6 - 2026-12-21 - AI services seen from outside, AI workloads started unsafely, model and image supply chain
 
 Helm chart 0.2.6 (appVersion 0.3.6).

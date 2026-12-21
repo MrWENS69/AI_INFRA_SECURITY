@@ -195,7 +195,7 @@ def osv_component(what: str, version: str, purl: str, site: str, tags: list[str]
 # AI service -> its package in OSV (PyPI, or Go for Weaviate)
 AI_SERVICE_PACKAGES = {"jupyter": "pkg:pypi/jupyter-server", "ray": "pkg:pypi/ray", "mlflow": "pkg:pypi/mlflow",
                        "gradio": "pkg:pypi/gradio", "litellm": "pkg:pypi/litellm", "langflow": "pkg:pypi/langflow",
-                       "weaviate": "pkg:golang/github.com/weaviate/weaviate"}
+                       "weaviate": "pkg:golang/github.com/weaviate/weaviate", "open-webui": "pkg:pypi/open-webui"}
 
 
 def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,

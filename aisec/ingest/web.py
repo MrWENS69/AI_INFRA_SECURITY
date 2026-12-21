@@ -41,9 +41,32 @@ AI_SERVICES = {
                  "Python for anyone through /api/v1/validate/code (CVE-2025-3248, in CISA KEV, used by ransomware "
                  "crews)", "Update Langflow (1.3.0 or later), turn authentication on (LANGFLOW_AUTO_LOGIN=false) and "
                  "keep it off the internet."),
+    "open-webui": ("Open WebUI", Severity.CRITICAL, "whoever opens it uses the models and the connected tools as "
+                   "the admin, who runs Python on the server through functions and tools", "Keep authentication on "
+                   "(WEBUI_AUTH=True), create the admin account before publishing it, and keep sign-up off unless the "
+                   "instance is meant to be public."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
+}
+
+
+# what a fingerprint saw beyond open / asks for credentials: (rule, severity, title end, what it means, fix)
+STATES = {
+    ("open-webui", "auth-off"): (
+        "web-ai-service-open:open-webui", Severity.CRITICAL, "with authentication off",
+        "whoever opens it is signed in as the admin (WEBUI_AUTH=False), and the admin runs Python on the server "
+        "through functions and tools", "Turn authentication back on (WEBUI_AUTH=True, the default), create the admin "
+        "account, and keep the instance off the internet."),
+    ("open-webui", "no-admin"): (
+        "web-ai-service-unclaimed:open-webui", Severity.CRITICAL, "without an admin account",
+        "the first person to sign up becomes the admin, who runs Python on the server through functions and tools",
+        "Create the admin account now, or take the instance offline until it is set up."),
+    ("open-webui", "signup-open"): (
+        "web-ai-service-signup-open:open-webui", Severity.MEDIUM, "with sign-up open",
+        "anyone can create an account; new accounts wait for an admin's approval by default (DEFAULT_USER_ROLE "
+        "pending), unless that default was changed", "Turn sign-up off (ENABLE_SIGNUP=False, or in the admin "
+        "settings) unless the instance is meant to be public, and keep DEFAULT_USER_ROLE=pending."),
 }
 
 
@@ -63,6 +86,12 @@ def _ai_service(add, e: dict, site: str) -> None:
             f"{name}{version} reachable" + (" (before 1.3.0: CVE-2025-3248, known exploited)" if exploited else ""),
             f"The {name} API answered ({e.get('evidence')}): {what}.", location=where, category="llm",
             remediation=fix, tags=["ai", "ai-service", "langflow"] + (["kev"] if exploited else []))
+        return
+    if (e["service"], e.get("state") or "") in STATES:
+        rule, sev, how, meaning, state_fix = STATES[(e["service"], e["state"])]
+        add(rule, sev, f"{name}{version} reachable {how}",
+            f"The {name} answered a read-only request ({e.get('evidence')}): {meaning}.", location=where,
+            category="llm", remediation=state_fix, tags=["ai", "ai-service", e["service"], e["state"]])
         return
     if e.get("open"):
         add(f"web-ai-service-open:{e['service']}", severity, f"{name}{version} answers without credentials",

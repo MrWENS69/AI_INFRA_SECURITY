@@ -24,6 +24,8 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "qdrant": ("qdrant", True, "1.20.4"), "chroma": ("chroma", True, "1.0.0"),
     "langflow-old": ("langflow", None, "1.2.0"), "langflow": ("langflow", None, "1.14.1"),
     "weaviate-open": ("weaviate", True, "1.41.3"), "weaviate-key": ("weaviate", False, ""),
+    "open-webui": ("open-webui", False, "0.14.3"), "open-webui-no-admin": ("open-webui", True, "0.14.3"),
+    "open-webui-signup": ("open-webui", False, "0.14.3"), "open-webui-auth-off": ("open-webui", True, "0.14.3"),
 }
 
 
@@ -162,3 +164,24 @@ def test_weaviate_version_is_looked_up_as_a_go_package():
     endpoints = [{"kind": "ai-service", "service": "weaviate", "version": "1.25.0", "open": True}]
     assert adv.ai_services(endpoints, "http://127.0.0.1:18080/", osv=OsvClient(session=session)) == []
     assert "pkg:golang/github.com/weaviate/weaviate@1.25.0" in json.dumps(session.sent)
+
+
+@pytest.mark.parametrize("name,rule,severity", [
+    ("open-webui-auth-off", "web-ai-service-open:open-webui", "critical"),
+    ("open-webui-no-admin", "web-ai-service-unclaimed:open-webui", "critical"),
+    ("open-webui-signup", "web-ai-service-signup-open:open-webui", "medium"),
+    ("open-webui", "web-ai-service-exposed:open-webui", "info"),
+])
+def test_open_webui_states(name, rule, severity):
+    """Recorded from Open WebUI 0.14.3: authentication off, no admin yet, sign-up reopened, and set up."""
+    found = web.parse({"url": "http://127.0.0.1:18081/", "ai_endpoints": ai_services.fingerprint(replay(name))})
+    by_rule = {f.rule_id: f for f in found}
+    assert set(by_rule) == {rule} and by_rule[rule].severity.label == severity
+    assert "0.14.3" in by_rule[rule].title and (severity == "info" or by_rule[rule].remediation)
+
+
+def test_open_webui_version_is_looked_up_on_pypi():
+    session = NoVulnsOsv()
+    endpoints = [{"kind": "ai-service", "service": "open-webui", "version": "0.6.5", "open": False, "state": ""}]
+    adv.ai_services(endpoints, "http://127.0.0.1:18081/", osv=OsvClient(session=session))
+    assert "pkg:pypi/open-webui@0.6.5" in json.dumps(session.sent)

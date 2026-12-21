@@ -1,5 +1,5 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant, Chroma, Weaviate and Langflow, with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma, Weaviate, Langflow and Open WebUI, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -135,6 +135,22 @@ def weaviate(get: Get) -> dict | None:
     return None
 
 
+def open_webui(get: Get) -> dict | None:
+    """/api/config is public (the sign-in page reads it): the version, whether authentication is on (WEBUI_AUTH),
+    whether an admin account exists yet (``onboarding``) and whether sign-up is open. Checked on Open WebUI 0.14.3:
+    with authentication off, anyone gets an admin token; before the first sign-up, the first account is the admin."""
+    status, _, text = get("/api/config")
+    data = _json(text)
+    features = data.get("features") if isinstance(data, dict) else None
+    if status != 200 or not isinstance(features, dict) or "version" not in data or \
+            not {"auth", "enable_signup", "enable_login_form"} <= set(features):
+        return None
+    state = "auth-off" if features.get("auth") is False else "no-admin" if data.get("onboarding") is True else \
+        "signup-open" if features.get("enable_signup") is True else ""
+    return {"service": "open-webui", "version": str(data.get("version") or ""), "open": state in ("auth-off", "no-admin"),
+            "state": state, "evidence": "/api/config"}
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -146,7 +162,7 @@ def langflow(get: Get) -> dict | None:
             "evidence": "/api/v1/version"}
 
 
-FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow)
+FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui)
 
 
 def fingerprint(get: Get) -> list[dict]:
