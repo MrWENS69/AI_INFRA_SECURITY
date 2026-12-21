@@ -280,7 +280,9 @@ jobs:
           for i in $(seq 1 30); do wpcli wp db check > /dev/null 2>&1 && break; sleep 2; done
           wpcli wp core install --url=http://127.0.0.1:18080 --title=lab --admin_user=wens \
             --admin_password="$admin_pw" --admin_email=wens@example.com --skip-email
-          wpcli wp plugin install contact-form-7 --version=5.8.4 --activate
+          # wordpress.org answers 502 now and then: a few tries before failing the job
+          for i in 1 2 3 4 5; do wpcli wp plugin install contact-form-7 --version=5.8.4 --activate && break; sleep $((i * 10)); done
+          wpcli wp plugin is-active contact-form-7
           wpcli wp core version
       - name: aisec recon web --advisories finds the versions and their advisories (WPVulnerability)
         run: |
