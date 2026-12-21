@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from aisec.core.intel import ThreatIntel
+from aisec.core.intel import MATURITY_RANK, ThreatIntel
 from aisec.core.models import Assessment, Finding, Severity
 
 BASE = {Severity.CRITICAL: 70, Severity.HIGH: 50, Severity.MEDIUM: 30, Severity.LOW: 12, Severity.INFO: 3}
@@ -39,10 +39,16 @@ class TriageAgent:
             add(20, f"EPSS {epss:.2f}: exploitation very likely in the next 30 days")
         elif epss >= 0.1:
             add(10, f"EPSS {epss:.2f}: exploitation plausible")
-        if f.exploit_maturity == "mature":
-            add(20, "mature public exploit")
-        elif f.exploit_maturity == "poc":
-            add(10, "public proof-of-concept exploit")
+        maturity, evidence = f.exploit_maturity, ""
+        known = self.intel.exploit(f.cves) if f.cves else ("", "")
+        if MATURITY_RANK.get(known[0], 0) > MATURITY_RANK.get(maturity, 0):
+            maturity, evidence = known
+        if maturity == "mature":
+            add(20, "mature public exploit" + (f": {evidence}" if evidence else ""))
+        elif maturity == "poc":
+            add(10, "public proof-of-concept exploit" + (f": {evidence}" if evidence else ""))
+        if f.cves and self.intel.is_ransomware(f.cves):
+            add(5, "used in ransomware campaigns (CISA KEV)")
         if f.validated:
             add(20, "confirmed dynamically (fuzzing / lab validation)")
         if f.public:
