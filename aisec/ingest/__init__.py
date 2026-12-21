@@ -19,8 +19,8 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
+from aisec import paths as attack_path
 from aisec.core.models import Finding
-from aisec.paths import graph as attack_path
 
 from . import (
     aws_ai,

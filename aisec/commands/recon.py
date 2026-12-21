@@ -1,0 +1,172 @@
+"""Read-only recon (AWS, Kubernetes, Linux hosts, websites) and attack paths."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def cmd_recon_aws(args) -> int:
+    try:
+        from aisec.collectors.cloud.aws import AwsRecon
+    except ImportError:
+        print("boto3 is missing: uv sync --extra aws", file=sys.stderr)
+        return 2
+    scps = [json.loads(Path(f).read_text()) for f in args.scp or []]
+    inv = AwsRecon(region=args.region, endpoint=args.endpoint, scps=scps).collect()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(inv, indent=1))
+    print(f"inventory: {len(inv['instances'])} instances, {len(inv['roles'])} roles, {len(inv['users'])} users, "
+          f"{len(inv['buckets'])} buckets, {len(inv['databases'])} databases, {len(inv.get('functions', []))} functions, "
+          f"{len(inv.get('services', []))} ECS services, {len(inv.get('load_balancers', []))} load balancers, "
+          f"{len(inv.get('apis', []))} REST APIs"
+          f" -> {args.out}")
+    return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
+
+
+def cmd_recon_k8s(args) -> int:
+    from aisec.collectors.kubernetes.recon import K8sRecon
+
+    inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
+                   netpol_enforced=args.netpol_enforced).collect()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(inv, indent=1))
+    print(f"inventory: {len(inv['pods'])} pods, {len(inv['services'])} services, {len(inv['service_accounts'])} "
+          f"service accounts, {len(inv['role_bindings']) + len(inv['cluster_role_bindings'])} bindings, "
+          f"{len(inv['secrets'])} secrets (names only) -> {args.out}")
+    for ns, why in sorted(inv["admission"].items()):
+        print(f"admission: new escape pods rejected in {ns} ({why})")
+    for note in inv["admission_notes"]:
+        print(f"admission: {note}")
+    return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=args.fixes)) if args.paths else 0
+
+
+def cmd_recon_host(args) -> int:
+    from aisec.collectors.host.linux import HostRecon, LocalRunner, SshRunner
+    from aisec.ingest import host
+
+    if not args.target and not args.local:
+        print("give --target ssh://user@host or --local", file=sys.stderr)
+        return 2
+    runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
+                                                        known_hosts=args.known_hosts, authorized=args.authorized)
+    inv = HostRecon(runner, args.name or runner.host).collect()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(inv, indent=1))
+    findings = host.parse(inv)
+    print(f"host {inv['host']}: {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity)):
+        print(f"  [{f.severity.label}] {f.title}")
+    return 0
+
+
+def cmd_recon_web(args) -> int:
+    from aisec.collectors.web.recon import WebRecon
+    from aisec.core.scope import ScopeError, check_target
+    from aisec.ingest import web
+
+    docs = []
+    for url in args.url:
+        try:
+            check_target(url, args.scope, args.authorized)
+        except ScopeError as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+        docs.append(WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect())
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
+        f.to_dict() for d in docs for f in web.parse(d)]}, indent=1, default=str))
+    for d in docs:
+        findings = web.parse(d)
+        print(f"{d['url']}: {len(findings)} finding(s)")
+        for f in sorted(findings, key=lambda f: -int(f.severity)):
+            print(f"  [{f.severity.label}] {f.title}")
+    print(f"-> {args.out} (feed it to `aisec run -i`)")
+    return 0
+
+
+def cmd_paths(args) -> int:
+    from aisec.paths import build_graph, combine
+
+    files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
+    invs = [json.loads(Path(f).read_text()) for f in files]
+    inv = combine(invs) if len(invs) > 1 else invs[0]
+    if args.mermaid:
+        from aisec.paths import inventory_findings, mermaid
+
+        print(mermaid(inventory_findings(inv), max_paths=50))
+        return 0
+    g = build_graph(inv)
+    if args.fixes:
+        from aisec.paths import choke_points
+
+        best = choke_points(g)
+        print(f"{len(best)} fix(es) that cut or lengthen attack paths, best first:")
+        for r in best:
+            effect = [f"cuts {len(r['cut'])}: {', '.join(r['cut'])}"] if r["cut"] else []
+            effect += [f"makes costlier: {', '.join(r['costlier'])}"] if r["costlier"] else []
+            print(f"  [{r['score']:g}] {r['fix']}{' (automatable: aisec approvals)' if r['automatable'] else ''}")
+            print(f"        {'; '.join(effect)}")
+        return 0
+    labels = g.labels
+    paths = [p for p in g.paths() if args.all or len(p.edges) >= 2]
+    print(f"{len(g.nodes)} nodes, {len(g.edges)} attacker moves, {len(paths)} attack path(s)")
+    for p in paths:
+        critical = g.nodes[p.target]["kind"] in ("admin", "node")
+        print(f"\n[{'CRITICAL' if critical else 'HIGH'}] internet -> {labels[p.target]} "
+              f"({len(p.edges)} steps, cost {p.cost})")
+        for e in p.edges:
+            print(f"  {labels[e.src]} -> {labels[e.dst]}: {e.technique}")
+            if e.fix:
+                print(f"      fix: {e.fix}")
+    return 0
+
+
+def register(sub) -> None:
+    rc = sub.add_parser("recon", help="read-only cloud inventory for the attack-path graph")
+    rcs = rc.add_subparsers(dest="cloud", required=True)
+    ra = rcs.add_parser("aws", help="AWS (Describe/List/Get only; SecurityAudit is enough)")
+    ra.add_argument("--region", default="eu-west-1")
+    ra.add_argument("--endpoint", help="custom endpoint, e.g. the moto lab http://127.0.0.1:15000")
+    ra.add_argument("--out", default="out/inventory.json")
+    ra.add_argument("--paths", action="store_true", help="print the attack paths right away")
+    ra.add_argument("--scp", action="append",
+                    help="SCP JSON document that applies to the account (repeatable; include FullAWSAccess if attached)")
+    ra.set_defaults(fn=cmd_recon_aws)
+
+    rk = rcs.add_parser("k8s", help="Kubernetes (GET only; secrets listed as metadata, never their data)")
+    rk.add_argument("--kubeconfig", help="default: $KUBECONFIG or ~/.kube/config (token or client certificate)")
+    rk.add_argument("--context")
+    rk.add_argument("--api", help="API URL without auth, e.g. `kubectl proxy` at http://127.0.0.1:8001 (any auth plugin)")
+    rk.add_argument("--out", default="out/k8s-inventory.json")
+    rk.add_argument("--paths", action="store_true", help="print the attack paths right away")
+    rk.add_argument("--fixes", action="store_true", help="with --paths: the fixes that cut the most paths")
+    rk.add_argument("--netpol-enforced", action="store_true",
+                    help="apply NetworkPolicies even if no enforcing CNI is detected (you know yours enforces them)")
+    rk.set_defaults(fn=cmd_recon_k8s)
+
+    rw = rcs.add_parser("web", help="what the internet sees of a site: TLS, headers, exposed files (GET only)")
+    rw.add_argument("--url", action="append", required=True, help="https://site/ (repeatable)")
+    rw.add_argument("--http-url", help="where plain HTTP answers, to check the redirect (default http://host/ on 443)")
+    rw.add_argument("--scope", action="append", default=[], help="non-lab host you may test (needs --authorized)")
+    rw.add_argument("--authorized", action="store_true", help="you own these sites or have written permission")
+    rw.add_argument("--out", default="out/web-inventory.json")
+    rw.set_defaults(fn=cmd_recon_web)
+
+    rh = rcs.add_parser("host", help="Linux host over SSH (fixed read-only commands, no sudo)")
+    rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")
+    rh.add_argument("--local", action="store_true", help="check this machine (aisec running on the server)")
+    rh.add_argument("--name", help="name in reports (default: the host)")
+    rh.add_argument("--identity", help="SSH private key file")
+    rh.add_argument("--known-hosts", help="known_hosts file to use (default: yours; host keys are checked)")
+    rh.add_argument("--authorized", action="store_true", help="you own this host or may inspect it (non-lab hosts)")
+    rh.add_argument("--out", default="out/host-inventory.json")
+    rh.set_defaults(fn=cmd_recon_host)
+
+    pa = sub.add_parser("paths", help="attack paths (internet -> admin / data) from an inventory snapshot")
+    pa.add_argument("inventory", nargs="+", help="one inventory, or an AWS and a Kubernetes one (EKS: pod -> IAM role)")
+    pa.add_argument("--all", action="store_true", help="also single-step exposures")
+    pa.add_argument("--mermaid", action="store_true", help="print the multi-step paths as a Mermaid flowchart")
+    pa.add_argument("--fixes", action="store_true", help="rank single fixes by attack paths cut (choke points)")
+    pa.set_defaults(fn=cmd_paths)

@@ -7,7 +7,7 @@ connection. The ``output`` sentence and the command lines are dropped: a command
 (``mysql -pS3cret``, ``curl -H "Authorization: ..."``).
 
 A pod is reported as ``k8s pod <namespace>/<name>`` and a container with its image, so alerts on a workload that
-is a step of an attack path are tagged by ``aisec.paths.graph.annotate`` and raised in triage.
+is a step of an attack path are tagged by ``aisec.paths.annotate`` and raised in triage.
 """
 from __future__ import annotations
 

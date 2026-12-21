@@ -9,7 +9,7 @@ import pytest
 
 from aisec import ingest
 from aisec.core.models import Severity
-from aisec.paths.graph import ADMIN, FORMAT, build_graph, choke_points, inventory_findings
+from aisec.paths import ADMIN, FORMAT, build_graph, choke_points, inventory_findings
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "k8s-inventory.json"
 NODE = "node:cluster"
@@ -200,7 +200,7 @@ def test_recon_against_the_lab_api_server():
 def test_triage_bonus_for_findings_on_k8s_paths(inv):
     from aisec.core.models import Finding
     from aisec.core.triage import TriageAgent
-    from aisec.paths.graph import annotate
+    from aisec.paths import annotate
 
     paths = inventory_findings(inv)
     on_path = Finding(source="kyverno", rule_id="disallow-privileged", title="privileged pod", severity=Severity.HIGH,
@@ -240,7 +240,7 @@ def _aws(hop_limit=2, sub="system:serviceaccount:shop:storefront", tokens_requir
 
 
 def test_eks_bridge_irsa_and_node_role(inv):
-    from aisec.paths.graph import K8S_ADMIN, combine
+    from aisec.paths import K8S_ADMIN, combine
 
     g = build_graph(combine([_aws(), inv]))
     edges = {(e.src, e.dst): e for e in g.edges}
@@ -258,7 +258,7 @@ def test_eks_bridge_irsa_and_node_role(inv):
 
 
 def test_eks_bridge_needs_a_matching_trust_and_a_reachable_metadata_service(inv):
-    from aisec.paths.graph import combine, irsa_trust
+    from aisec.paths import combine, irsa_trust
 
     other_sa = build_graph(combine([_aws(sub="system:serviceaccount:shop:reports"), inv]))
     assert ("sa:shop/storefront", "role:storefront-irsa") not in {(e.src, e.dst) for e in other_sa.edges}
@@ -284,7 +284,7 @@ def test_eks_bridge_needs_a_matching_trust_and_a_reachable_metadata_service(inv)
 
 
 def test_eks_pod_identity_association(inv):
-    from aisec.paths.graph import combine
+    from aisec.paths import combine
 
     aws = _aws(sub="system:serviceaccount:other:sa")
     aws["eks_clusters"] = [{"name": "shop", "endpoint": "https://lab-apiserver:16443", "oidc_issuer": "",
@@ -303,7 +303,7 @@ def test_imds_remedy_is_a_valid_custodian_policy(inv, tmp_path):
     import shutil
     import subprocess
 
-    from aisec.paths.graph import combine, custodian_policy
+    from aisec.paths import combine, custodian_policy
 
     path = next(f for f in inventory_findings(combine([_aws(), inv])) if f.resource == "secret orders-db-master")
     fix, policy = custodian_policy(path)
@@ -325,7 +325,7 @@ def test_break_the_pod_to_node_role_path_on_moto(inv, tmp_path, monkeypatch):
 
     from aisec.collectors.cloud.aws import AwsRecon
     from aisec.core.kb import KnowledgeBase
-    from aisec.paths.graph import combine
+    from aisec.paths import combine
     from aisec.remediations.custodian import CustodianExecutor
     from aisec.remediations.proposals import RemediationAgent
 
@@ -359,7 +359,7 @@ def test_break_the_pod_to_node_role_path_on_moto(inv, tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- NetworkPolicies
 def test_network_policies_cut_service_and_metadata_moves(inv):
-    from aisec.paths.graph import combine
+    from aisec.paths import combine
 
     assert inv["network_policy_enforcer"] == "Calico"  # detected from the kube-system DaemonSet
     edges = {(e.src, e.dst) for e in build_graph(combine([_aws(), inv])).edges}
@@ -403,7 +403,7 @@ def test_network_policy_rules():
 
 # ---------------------------------------------------------------- Kubernetes fix loop
 def test_kubernetes_plans_from_paths(inv):
-    from aisec.paths.graph import custodian_policy, kubernetes_plan
+    from aisec.paths import custodian_policy, kubernetes_plan
     from aisec.remediations.proposals import RemediationAgent
 
     admin = next(f for f in inventory_findings(inv) if f.resource.startswith("cluster admin"))

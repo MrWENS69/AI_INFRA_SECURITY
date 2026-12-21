@@ -1,7 +1,7 @@
 """Recon Agent: read-only inventory of an AWS account, written as an ``aisec-inventory`` snapshot.
 
 Covers EC2, security groups, load balancers, CloudFront, API Gateway, IAM, S3, RDS, Secrets Manager (names only), Lambda and ECS. Only Describe/List/Get calls are made (the same read-only access a CSPM such as Prowler needs:
-the ``SecurityAudit`` managed policy is enough). The snapshot feeds ``aisec.paths.graph``.
+the ``SecurityAudit`` managed policy is enough). The snapshot feeds ``aisec.paths``.
 
     uv sync --extra aws
     uv run aisec recon aws --region eu-west-1 --out out/inventory.json                 # real account (read-only)
@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from aisec.collectors.base import Context, register
-from aisec.paths.graph import FORMAT
+from aisec.paths import FORMAT
 
 log = logging.getLogger(__name__)
 PUBLIC_GRANTEES = ("http://acs.amazonaws.com/groups/global/AllUsers",

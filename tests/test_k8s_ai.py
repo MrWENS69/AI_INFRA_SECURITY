@@ -10,7 +10,7 @@ from aisec import ingest
 from aisec.ai.workloads import classify, repository
 from aisec.core.models import Severity
 from aisec.ingest import k8s_ai
-from aisec.paths.graph import build_graph
+from aisec.paths import build_graph
 from aisec.remediations.proposals import RemediationAgent
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "k8s-inventory.json"
