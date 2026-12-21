@@ -21,6 +21,9 @@ minor version may change Python import paths, never the command line without a n
 - `aisec doctor` checks TruffleHog, Kubescape, ShellCheck and sigma-cli, each with its install hint (release checksum
   files, the CI pins), lists every Semgrep profile, and shows the version line of tools that print a banner first.
   Install commands for TruffleHog and Kubescape in the getting-started guide. (#166)
+- `aisec recon web` recognizes Weaviate: high when anonymous access is on (its collections answer without
+  credentials), info when it asks for API keys or OIDC (recognized from its `/v1` links); `--advisories` looks its
+  version up in OSV as a Go package. Written from Weaviate 1.41.3 run locally both ways, replayed by the lab. (#167)
 - `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
   proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
   for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services

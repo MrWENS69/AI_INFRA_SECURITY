@@ -1132,14 +1132,16 @@ and tells an API that answered without credentials from one that asked for them 
 | Ray dashboard (`/api/version`, `/api/jobs/`) | critical: the jobs API runs commands (ShadowRay) | low (recent Ray asks for a token by default) |
 | MLflow (`/version`, experiments search) | high: experiments, registered models and artifacts readable and writable | info |
 | LiteLLM proxy (`/openapi.json`, `/v1/models`) | high: the provider keys it holds are usable by anyone | info (a master key is required by recent versions) |
-| Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`) | high: the RAG collections can be read, changed or deleted | info |
+| Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`), Weaviate (`/v1/meta`, `/v1/schema`, `/v1`) | high: the RAG collections can be read, changed or deleted | info |
 | Gradio (`/config`) | low: the app's functions are callable through its API | - |
 | Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
 
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
-MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0; recorded in
-`tests/fixtures/ai-services/`; Langflow's answer comes from its source), and `lab/web/ai_services_lab.py --service <name>` replays them. With `--advisories`, the
-versions of Jupyter Server, Ray, MLflow, Gradio, LiteLLM and Langflow are looked up in OSV (PyPI): one
+MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 open and with API keys;
+recorded in `tests/fixtures/ai-services/`; Langflow's answer comes from its source), and
+`lab/web/ai_services_lab.py --service <name>` replays them. A Weaviate that asks for credentials still shows its
+`/v1` links, so it is recognized without its version. With `--advisories`, the versions of Jupyter Server, Ray,
+MLflow, Gradio, LiteLLM and Langflow (PyPI) and Weaviate (Go) are looked up in OSV: one
 `ai-service-vulnerable-version` finding per service, like the CMS components below.
 
 ### Known vulnerabilities of the CMS versions (`--advisories`)

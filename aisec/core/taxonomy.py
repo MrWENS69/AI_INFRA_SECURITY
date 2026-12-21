@@ -118,7 +118,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # AI services open to anyone (aisec recon web)
     (r"^web-ai-service-open:(jupyter|ray)$", (), ("ASI05",), ("AML.T0049",)),
     (r"^web-ai-service-open:litellm$", ("LLM10",), (), ("AML.T0034",)),
-    (r"^web-ai-service-open:(qdrant|chroma)$", ("LLM08",), (), ("AML.T0070",)),
+    (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070",)),
     (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
