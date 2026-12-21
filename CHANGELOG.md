@@ -5,6 +5,12 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The model-scanner test suite (`tests/test_scan_model.py`) carries targeted `# nosemgrep: ...avoid-pickle` markers:
+  it builds pickles on purpose to test the pickle-malware scanner, so Semgrep's avoid-pickle findings there were
+  code-scanning noise. Every other rule still runs on the file. (#201)
+
 ### Added
 
 - `aisec scan model` no longer crashes on a truncated or malformed `.npy`/`.npz` (an uncaught `IndexError`); such a

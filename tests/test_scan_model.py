@@ -1,5 +1,7 @@
 """aisec scan model: pickles are decoded, never loaded. `tiny-bert-pickle-only.pt` is the real PyTorch checkpoint of
 hf-internal-testing/tiny-random-BertModel with its tensor files removed (the pickle is unchanged)."""
+# This file is the test suite of the pickle-malware scanner, so it builds pickles on purpose; the
+# `# nosemgrep: ...avoid-pickle` markers below say so (every other Semgrep rule still runs on this file).
 import json
 import os
 import pickle
@@ -34,7 +36,7 @@ def _rules(path) -> dict[str, list]:
 
 def test_real_checkpoint_and_safe_files_give_nothing(tmp_path):
     assert _rules(FIX / "tiny-bert-pickle-only.pt") == {}
-    (tmp_path / "plain.pkl").write_bytes(pickle.dumps({"weights": [1.0, 2.0], "names": {"a", "b"}}, protocol=4))
+    (tmp_path / "plain.pkl").write_bytes(pickle.dumps({"weights": [1.0, 2.0], "names": {"a", "b"}}, protocol=4))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     header = json.dumps({"w": {"dtype": "F32", "shape": [2], "data_offsets": [0, 8]}}).encode()
     (tmp_path / "w.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\x00" * 8)
     (tmp_path / "m.gguf").write_bytes(b"GGUF" + b"\x00" * 20)
@@ -45,19 +47,19 @@ def test_real_checkpoint_and_safe_files_give_nothing(tmp_path):
 def test_command_execution_is_found_and_never_run(tmp_path, protocol):
     marker = tmp_path / "PWNED"
     evil = tmp_path / "model.pkl"
-    evil.write_bytes(pickle.dumps({"w": [1], "x": _Payload(os.system, f"touch {marker}")}, protocol=protocol))
+    evil.write_bytes(pickle.dumps({"w": [1], "x": _Payload(os.system, f"touch {marker}")}, protocol=protocol))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     rules = _rules(evil)
     assert any(c.endswith(".system") for c in rules["model-dangerous-import"])  # posix.system / nt.system
     assert not marker.exists()
 
 
 def test_payloads_inside_pytorch_archives_and_numpy(tmp_path):
-    data = pickle.dumps(_Payload(eval, "__import__('os').getcwd()"), protocol=2)
+    data = pickle.dumps(_Payload(eval, "__import__('os').getcwd()"), protocol=2)  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     with zipfile.ZipFile(tmp_path / "pytorch_model.bin", "w") as z:
         z.writestr("archive/data.pkl", data)
         z.writestr("archive/version", "3\n")
     assert _rules(tmp_path / "pytorch_model.bin")["model-dangerous-import"] == ["builtins.eval"]
-    legacy = pickle.dumps(0x1950A86A20F9469CFC6C, protocol=2) + pickle.dumps(1001, protocol=2) + data + b"\x00" * 16
+    legacy = pickle.dumps(0x1950A86A20F9469CFC6C, protocol=2) + pickle.dumps(1001, protocol=2) + data + b"\x00" * 16  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     (tmp_path / "old.pt").write_bytes(legacy)                       # legacy PyTorch: several pickles in a row
     assert _rules(tmp_path / "old.pt")["model-dangerous-import"] == ["builtins.eval"]
     header = b"{'descr': '|O', 'fortran_order': False, 'shape': (1,), }"
@@ -73,13 +75,13 @@ def test_memo_indirection_and_unknown_imports(tmp_path):
                b"h\x00h\x01\x93" b"\x8c\x02id\x94\x85R.")
     (tmp_path / "crafted.pkl").write_bytes(crafted)
     assert _rules(tmp_path / "crafted.pkl")["model-dangerous-import"] == ["subprocess.Popen"]
-    odd = pickle.dumps(_Payload(json.loads, "[]"), protocol=4)
+    odd = pickle.dumps(_Payload(json.loads, "[]"), protocol=4)  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     (tmp_path / "odd.pkl").write_bytes(odd)
     assert _rules(tmp_path / "odd.pkl") == {"model-unknown-import": ["json.loads"]}
 
 
 def test_broken_and_malformed_files_are_reported(tmp_path):
-    (tmp_path / "cut.pkl").write_bytes(pickle.dumps(list(range(50)), protocol=4)[:30])
+    (tmp_path / "cut.pkl").write_bytes(pickle.dumps(list(range(50)), protocol=4)[:30])  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     assert "model-decode-incomplete" in _rules(tmp_path / "cut.pkl")
     (tmp_path / "bad.safetensors").write_bytes(struct.pack("<Q", 10**6) + b"{}")
     assert "model-malformed" in _rules(tmp_path / "bad.safetensors")
@@ -90,7 +92,7 @@ def test_cli_collector_and_ingest(tmp_path):
 
     evil = tmp_path / "models" / "evil.pkl"
     evil.parent.mkdir()
-    evil.write_bytes(pickle.dumps(_Payload(os.system, "true")))
+    evil.write_bytes(pickle.dumps(_Payload(os.system, "true")))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     assert main(["scan", "model", str(evil.parent), "--out", str(tmp_path / "scan.json")]) == 1
     assert {f.source for f in ingest.load_file(tmp_path / "scan.json")} == {"model-scan"}
     cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
@@ -110,7 +112,7 @@ def test_large_pytorch_archive_is_read_from_its_index(tmp_path, monkeypatch):
     monkeypatch.setattr(scan_model, "MAX_PICKLE", 4096)
     with zipfile.ZipFile(tmp_path / "big.pt", "w") as z:
         z.writestr("archive/data/0", os.urandom(64 * 1024))          # tensor bytes, larger than the cap
-        z.writestr("archive/data.pkl", pickle.dumps(_Payload(os.system, "true"), protocol=2))
+        z.writestr("archive/data.pkl", pickle.dumps(_Payload(os.system, "true"), protocol=2))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     assert (tmp_path / "big.pt").stat().st_size > 4096
     rules = _rules(tmp_path / "big.pt")
     assert any(c.endswith(".system") for c in rules["model-dangerous-import"]) and "model-malformed" not in rules
@@ -166,7 +168,7 @@ def test_zip_slip_member_is_flagged(tmp_path):
     """A model zip whose member escapes the extraction directory (zip-slip): the index is read, nothing extracted."""
     m = tmp_path / "evil.pt"
     with zipfile.ZipFile(m, "w") as z:
-        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))
+        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
         z.writestr("../../etc/evil.txt", "x")
     rules = _rules(m)
     assert rules.get("model-archive-path-traversal") == ["../../etc/evil.txt"]
@@ -183,7 +185,7 @@ def test_absolute_member_is_flagged(tmp_path):
 def test_normal_archive_has_no_traversal(tmp_path):
     m = tmp_path / "ok.pt"
     with zipfile.ZipFile(m, "w") as z:
-        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))
+        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
         z.writestr("archive/weights/0", b"\x00\x01\x02")
     assert "model-archive-path-traversal" not in _rules(m)
 
