@@ -1662,7 +1662,7 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-mcp-call-to-unapproved-tool` | MCP gateway (`call-blocked`) | medium | AML.T0053 |
 | `aisec-mcp-rate-limited` | MCP gateway (`call-rate-limited`) | medium | AML.T0034 |
 | `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
-| `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 |
+| `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
 
 The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking

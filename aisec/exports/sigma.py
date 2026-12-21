@@ -80,7 +80,7 @@ RULES: list[dict[str, Any]] = [
                     "which hides model abuse (LLMjacking) and leaked data.",
      "detection": {"selection": {"eventSource": "bedrock.amazonaws.com",
                                  "eventName": "DeleteModelInvocationLoggingConfiguration"}, "condition": "selection"},
-     "atlas": ["AML.T0034"], "attack": ["attack.defense-evasion", "attack.t1562.008"],
+     "atlas": ["AML.T0034"], "attack": ["attack.defense-impairment", "attack.t1685.002"],  # ATT&CK v19+: was T1562.008
      "falsepositives": ["Logging moved to another destination by an administrator"]},
 ]
 
