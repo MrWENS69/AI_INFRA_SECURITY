@@ -67,7 +67,9 @@ change, announced in its own ticket.
 2. Merge it. `.github/workflows/release.yml` builds the sdist and wheel, checks the installed command, attests the
    build provenance, creates the annotated tag `vX.Y.Z` and the GitHub release with the changelog section as notes.
    Every tag gets its release; the workflow does nothing when the tag already exists.
-3. Check an artifact: `gh attestation verify <file> --repo MrWENS69/AI_INFRA_SECURITY`.
+3. Check an artifact: `gh attestation verify <file> --repo MrWENS69/AI_INFRA_SECURITY`; each release also carries
+   the attestation's Sigstore bundle (`aisec-<version>.sigstore.json`) for offline checks
+   (`gh attestation verify <file> --bundle aisec-<version>.sigstore.json --repo MrWENS69/AI_INFRA_SECURITY`).
 
 ## Rules
 

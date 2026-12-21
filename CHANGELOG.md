@@ -19,6 +19,16 @@ minor version may change Python import paths, never the command line without a n
   address, CIDR scopes, a size limit, bounded concurrency and rate, passive banners), findings by service, and ports
   that answer on an instance's public address although its security groups do not open them; those become moves from
   the internet in the attack graph. (#85)
+- Property-based tests (Hypothesis) on the code that handles untrusted text and decides scope: Markdown / code /
+  Mermaid / Slack escaping, terminal control characters, the scope guard on random addresses and ranges, format
+  detection and the taxonomy on random input. (#133)
+- Each release carries the Sigstore bundle of its build provenance (`aisec-<version>.sigstore.json`). (#133)
+
+### Fixed
+
+- osv-scanner (and OpenSSF Scorecard) counted the deliberately vulnerable test lockfiles and SBOMs as the project's
+  vulnerabilities (51 found, 0 in `uv.lock`): each fixture folder has an `osv-scanner.toml` that ignores them, and a
+  test keeps it that way. (#133)
 
 ## v0.3.3 - 2026-12-21 - AI taxonomies, agent frameworks, ATLAS coverage, code scanning, GitLab
 
