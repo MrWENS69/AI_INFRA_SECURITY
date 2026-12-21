@@ -8,14 +8,16 @@ name: Security pipeline
 # Public repository: GitHub-hosted runners are free, so every pull request runs everything that can catch a
 # regression (the live labs included, Python 3.11 to 3.14, the LLM red team when the AI / red team code changes).
 # A documentation-only change runs the documentation checks. Push to main: the same, plus the knowledge base of
-# main (drift) and the code scanning upload on the default branch.
+# main (drift) and the code scanning upload on the default branch. Every day: the whole pipeline with the threat
+# intelligence that daily-intel.yml refreshed an hour earlier.
 
 on:
   pull_request:
   push:
     branches: [main]
   schedule:
-    - cron: "17 5 * * 1"   # Mondays: the LLM red team on main even when nothing changed
+    - cron: "17 5 * * *"   # every day, after the daily threat intelligence: fresh scanner rules (Semgrep registry,
+                           # Trivy DB, nuclei templates), labs, LLM red team, drift on main
   workflow_dispatch:
 
 concurrency:
@@ -253,6 +255,12 @@ jobs:
           restore-keys: |
             aisec-kb-${{ github.ref_name }}-
             aisec-kb-main-
+      - name: Threat intelligence refreshed by the daily run (KEV, EPSS, public exploits), read only
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/intel
+          key: aisec-intel-${{ github.run_id }}
+          restore-keys: aisec-intel-
       - name: Research Agent - our own dependencies vs OSV advisories (SBOM from uv.lock)
         if: steps.scope.outputs.full == 'true'
         run: |

@@ -37,6 +37,14 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 | Runtime | Falco log, MCP gateway log | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
 | The loop | `aisec run`, `aisec watch`, `aisec approvals` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, SARIF and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
 
+## Up to date every day
+
+A scheduled run refreshes the threat intelligence every morning (CISA KEV, EPSS, public exploits from Metasploit,
+Exploit-DB and nuclei, NVD records, GitHub advisories) and opens or updates one `daily-intel` issue when a CVE of an
+open finding enters KEV, gets a weaponized exploit or becomes likely to be exploited. An hour later the whole pipeline
+runs with the latest scanner rules (Semgrep registry, Trivy database, nuclei templates), the live labs and the LLM red
+team, so a regression or a new risk shows up the same day. `aisec watch` does the same on your own systems.
+
 ## Safe by design
 
 - **Scope guard**: active checks (fuzzers, nuclei, web checks, remote MCP servers) only target lab hosts unless a

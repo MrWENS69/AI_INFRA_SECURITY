@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
+  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
+  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
+  `aisec intel update --summary --json-out`. (#73)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
