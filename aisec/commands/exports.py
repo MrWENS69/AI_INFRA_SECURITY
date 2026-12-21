@@ -39,7 +39,7 @@ def cmd_export_sigma(args) -> int:
     from aisec.exports import sigma
 
     paths = sigma.export(args.out)
-    print(f"{len(paths)} Sigma rules -> {args.out} (MCP gateway log, Kubernetes audit, Bedrock in CloudTrail; convert "
+    print(f"{len(paths)} Sigma rules -> {args.out} (MCP gateway log, Kubernetes audit, Bedrock in CloudTrail, web access logs; convert "
           "them with sigma-cli for your SIEM)")
     return 0
 
@@ -157,7 +157,7 @@ def register(sub) -> None:
     exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])
     exo.add_argument("--ndjson", action="store_true", help="one event per line (log shippers) instead of a JSON array")
     exo.set_defaults(fn=cmd_export_ocsf)
-    exsg = exs.add_parser("sigma", help="Sigma rules for AI attacks at runtime (MCP gateway log, Kubernetes audit, "
+    exsg = exs.add_parser("sigma", help="Sigma rules for AI attacks at runtime (MCP gateway log, Kubernetes audit, web access logs, "
                                         "Bedrock LLMjacking in CloudTrail), for any SIEM")
     exsg.add_argument("--out", default="detections/sigma", help="folder for the rule files")
     exsg.set_defaults(fn=cmd_export_sigma)

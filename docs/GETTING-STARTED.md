@@ -1855,11 +1855,16 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-k8s-shell-in-ai-workload` | Kubernetes audit (exec, attach or port-forward into a pod named like a model server or a notebook, or in an ML namespace) | medium | (ATT&CK T1609) |
 | `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
 | `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
+| `aisec-langflow-code-execution` | Web log (POST `/api/v1/validate/code`) | high | CVE-2025-3248 (ATT&CK T1190) |
+| `aisec-n8n-owner-account-takeover` | Web log (POST `/rest/owner/setup`) | high | (ATT&CK T1136) |
+| `aisec-open-webui-first-admin-takeover` | Web log (POST `/api/v1/auths/signup`) | medium | (ATT&CK T1136) |
 
 The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
 (stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
-for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
+for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. The web rules
+use the standard `category: webserver` log source (`cs-method`, `cs-uri-stem`): point it at your reverse-proxy or
+web access logs, and read them alongside the `web-ai-service-*` findings that say the service is exposed. Each gateway rule is
 tested against events the gateway itself wrote, and fires on that event only; the Kubernetes rules are tested on
 audit events written by a real API server (the lab, `tests/fixtures/k8s-audit/`: the AI key read by a service account
 and the sessions in the model server and the notebook fire, the other secret and the CI pod do not); the CI runs `sigma check` (ATT&CK tags

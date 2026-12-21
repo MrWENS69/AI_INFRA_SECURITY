@@ -89,17 +89,17 @@ def test_each_gateway_rule_fires_on_its_event_only(tmp_path):
                 "aisec-mcp-call-to-unapproved-tool": "call-blocked",
                 "aisec-mcp-rate-limited": "call-rate-limited"}
     for rule in sigma.RULES:
-        if rule["logsource"]["product"] != "aisec":
+        if rule["logsource"].get("product") != "aisec":
             continue
         doc = sigma.to_sigma(rule)
         hits = {e["event"] for e in events if sigma.matches(doc, e)}
         assert hits == {expected[rule["name"]]}, (rule["name"], hits)
     assert not any(sigma.matches(sigma.to_sigma(r), e) for r in sigma.RULES for e in CLOUDTRAIL
-                   if r["logsource"]["product"] == "aisec")
+                   if r["logsource"].get("product") == "aisec")
 
 
 def test_bedrock_rules_on_cloudtrail_events():
-    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"]["product"] == "aws"}
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"].get("product") == "aws"}
     access = [e["eventName"] for e in CLOUDTRAIL if sigma.matches(docs["aisec-bedrock-model-access-enabled"], e)]
     logging = [e["eventName"] for e in CLOUDTRAIL if sigma.matches(docs["aisec-bedrock-invocation-logging-deleted"], e)]
     assert access == ["PutUseCaseForModelAccess", "CreateFoundationModelAgreement"]
@@ -110,7 +110,7 @@ def test_kubernetes_rules_on_real_audit_events():
     """Events written by a Kubernetes API server (the lab, Metadata level): the AI key read by a service account and
     the sessions opened in the model server and the notebook fire; the other secret and the CI pod do not."""
     events = [json.loads(line) for line in (FIXTURES / "k8s-audit" / "audit.jsonl").read_text().splitlines()]
-    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"]["product"] == "kubernetes"}
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"].get("product") == "kubernetes"}
 
     def hits(name):
         return sorted({(e["objectRef"].get("namespace"), e["objectRef"].get("name"), e["user"]["username"])
@@ -120,6 +120,29 @@ def test_kubernetes_rules_on_real_audit_events():
     assert hits("aisec-k8s-shell-in-ai-workload") == [("ml", "notebook", "lab-admin"), ("ml", "vllm", "lab-admin")]
     assert not any(sigma.matches(d, e) for d in docs.values() for e in events if e["user"]["username"] == "system:apiserver")
     assert "value-" not in (FIXTURES / "k8s-audit" / "audit.jsonl").read_text()     # Metadata level: no secret data
+
+
+WEB_LOGS = [
+    {"cs-method": "POST", "cs-uri-stem": "/api/v1/validate/code"},                 # langflow RCE
+    {"cs-method": "POST", "cs-uri-stem": "/rest/owner/setup"},                     # n8n takeover
+    {"cs-method": "POST", "cs-uri-stem": "/api/v1/auths/signup"},                  # open webui admin
+    {"cs-method": "GET", "cs-uri-stem": "/api/v1/validate/code"},                  # not a POST: no rule
+    {"cs-method": "POST", "cs-uri-stem": "/rest/login"},                           # ordinary login: no rule
+    {"cs-method": "GET", "cs-uri-stem": "/"},                                      # home page: no rule
+]
+
+
+def test_web_rules_fire_on_their_request_only():
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"].get("category") == "webserver"}
+    assert set(docs) >= {"aisec-langflow-code-execution", "aisec-n8n-owner-account-takeover",
+                         "aisec-open-webui-first-admin-takeover"}
+    fired = {name: [e["cs-uri-stem"] for e in WEB_LOGS if sigma.matches(doc, e)] for name, doc in docs.items()}
+    assert fired["aisec-langflow-code-execution"] == ["/api/v1/validate/code"]
+    assert fired["aisec-n8n-owner-account-takeover"] == ["/rest/owner/setup"]
+    assert fired["aisec-open-webui-first-admin-takeover"] == ["/api/v1/auths/signup"]
+    # the GET to validate/code and the ordinary login must not fire any web rule
+    assert not any(sigma.matches(doc, WEB_LOGS[3]) or sigma.matches(doc, WEB_LOGS[4]) or sigma.matches(doc, WEB_LOGS[5])
+                   for doc in docs.values())
 
 
 def test_condition_evaluation():

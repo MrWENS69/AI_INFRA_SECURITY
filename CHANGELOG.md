@@ -7,6 +7,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Sigma rules (log source `category: webserver`) for exploitation of the AI services `aisec recon web` finds
+  exposed: Langflow pre-auth code execution (`/api/v1/validate/code`, CVE-2025-3248), n8n owner-account takeover
+  (`/rest/owner/setup`) and Open WebUI first-admin takeover (`/api/v1/auths/signup`). Keyed on the HTTP method and
+  URI path only, each grounded on a published CVE or a verified endpoint. (#179)
+
+### Added
+
 - `aisec recon web` recognizes Flowise from its public `/api/v1/version` and page title (reachable: medium, since the
   API routes are authenticated); `--advisories` looks the version up in OSV (npm `flowise`), which flags the many
   auth-bypass and RCE advisories of older versions (2.2.8: 91). Written from Flowise 2.2.8 and 3.1.4 run locally. (#172)
