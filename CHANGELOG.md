@@ -21,6 +21,12 @@ minor version may change Python import paths, never the command line without a n
   loaded without a commit-pinned revision, and with `--hub` their repositories checked on the Hub; listed in the
   AI-BOM as `pkg:huggingface/...`. (#160)
 
+### Changed
+
+- `config/aisec.example.yaml` shows every collector kind (13 were missing: github-posture, hf-models, kev-match,
+  llm-gateway-log, otel-genai-log, scan-docs, scan-iac, scan-image, scan-kubescape, scan-network, scan-secrets,
+  scan-workflows, zap-baseline); a test fails when a kind has no example or an example uses an unknown key. (#161)
+
 ### Fixed
 
 - The WordPress CI job retries the plugin download (wordpress.org answered 502 once). (#142)
