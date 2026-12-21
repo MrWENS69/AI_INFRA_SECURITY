@@ -3,6 +3,13 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## Unreleased
+
+### Changed
+
+- CI: every pull request runs the live labs and the tests on Python 3.11, 3.12, 3.13 and 3.14; main runs the
+  pipeline too; the LLM red team runs when the AI or red team code changes. (#72)
+
 ## v0.2.0 - 2026-12-21 - modular architecture
 
 Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and
