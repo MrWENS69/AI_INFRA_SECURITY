@@ -18,6 +18,9 @@ minor version may change Python import paths, never the command line without a n
   key, Jupyter with an empty token, Ollama and the Ray dashboard on every interface (flag names only, never values),
   with a higher severity when the attack graph reaches the pod from the internet; home-made images count too. The lab
   `ml` namespace now starts vLLM and Jupyter that way; checked on the lab API server. (#165)
+- `aisec doctor` checks TruffleHog, Kubescape, ShellCheck and sigma-cli, each with its install hint (release checksum
+  files, the CI pins), lists every Semgrep profile, and shows the version line of tools that print a banner first.
+  Install commands for TruffleHog and Kubescape in the getting-started guide. (#166)
 - `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
   proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
   for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services

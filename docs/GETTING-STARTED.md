@@ -1345,6 +1345,16 @@ uv run aisec scan secrets . --out out/secrets.json        # add --no-verificatio
 trufflehog git file://. --json --no-update > out/trufflehog.jsonl && uv run aisec run -i out/trufflehog.jsonl
 ```
 
+Install it from its GitHub release, checked against the release's checksum file (`aisec doctor` says whether it is
+on the PATH):
+
+```bash
+V=3.100.2   # the release you install
+curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_linux_amd64.tar.gz"
+curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_checksums.txt"
+sha256sum -c --ignore-missing "trufflehog_${V}_checksums.txt" && tar xzf "trufflehog_${V}_linux_amd64.tar.gz"
+```
+
 The command drops `Raw`, `RawV2`, `Redacted` and `SecretParts` before anything is written (tested), and the collector
 `scan-secrets` (`paths`, `verify`) runs it on a schedule.
 
@@ -1356,6 +1366,13 @@ stored: aisec keeps the detector, the file, the line, the commit and the rotatio
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
 ATT&CK Kubernetes frameworks. `aisec scan kubescape` runs it with `--keep-local` (nothing leaves the machine), or run it
 yourself and ingest the report:
+
+```bash
+V=4.0.23   # the release you install; checked against the release's checksum file before it runs
+curl -sSfLO "https://github.com/kubescape/kubescape/releases/download/v$V/kubescape_${V}_linux_amd64"
+curl -sSfLO "https://github.com/kubescape/kubescape/releases/download/v$V/checksums.sha256"
+sha256sum -c --ignore-missing checksums.sha256 && install -m 755 "kubescape_${V}_linux_amd64" ~/.local/bin/kubescape
+```
 
 ```bash
 uv run aisec scan kubescape --framework nsa --framework cis-v1.10.0 --kubeconfig ~/.kube/config --out out/kubescape.json
