@@ -16,7 +16,10 @@ models) are described in `docs/GETTING-STARTED.md` with the environment variable
 
 ## How to contribute
 
-1. **Scanner parsers** (`aisec/ingest/`): every output becomes an `aisec.models.Finding`; add a real output sample
+Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (checked by
+`tests/test_layers.py`).
+
+1. **Scanner parsers** (`aisec/ingest/`): every output becomes an `aisec.core.models.Finding`; add a real output sample
    in `tests/fixtures/` (anonymized) and a test. Never keep secret values, command lines or tool results.
 2. **Detections** (scanners, Semgrep rules, guard patterns): give positive and negative cases, and measure the noise
    on a real corpus before proposing; say how in the pull request.
@@ -25,9 +28,9 @@ models) are described in `docs/GETTING-STARTED.md` with the environment variable
    `custodian validate`.
 4. **Kyverno** (`policies/kubernetes/`): run `uv run aisec fuzz k8s` (0 gaps) and regenerate the test suite with
    `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`.
-5. **Fuzzers** (`aisec/fuzz/`): new attack cases need a harmless, measurable goal (marker, canary, tool call) and a
+5. **Fuzzers** (`aisec/redteam/`): new attack cases need a harmless, measurable goal (marker, canary, tool call) and a
    lab target behaviour that proves the oracle works. Fuzzers only target lab hosts unless written authorization
-   exists (`aisec/scope.py`); do not weaken this.
+   exists (`aisec/core/scope.py`); do not weaken this.
 6. **Documentation** (`docs/`): update it with the capability, in English.
 
 ## Rules

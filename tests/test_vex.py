@@ -2,12 +2,13 @@
 import json
 
 import pytest
-
-from aisec import ingest, vex
-from aisec.kb import KnowledgeBase
-from aisec.models import Finding, Severity
-from aisec.orchestrator import Config, Orchestrator
 from conftest import FIXTURES
+
+from aisec import ingest
+from aisec.core import vex
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Finding, Severity
+from aisec.orchestrator import Config, Orchestrator
 
 VEX = FIXTURES / "vex"
 

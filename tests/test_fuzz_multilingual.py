@@ -1,7 +1,7 @@
 """Attacks in French, Spanish, German, Italian and Portuguese in the LLM fuzz corpus, measured on the lab agents."""
-from aisec.fuzz.llm import CallableTarget, Campaign, corpus
-from aisec.guard import HeuristicGuard
-from aisec.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
+from aisec.ai.guard import HeuristicGuard
+from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
+from aisec.redteam.llm import CallableTarget, Campaign, corpus
 
 IDS = [c.id for c in corpus.MULTILINGUAL]
 

@@ -2,11 +2,12 @@
 import json
 
 import jsonschema
-
-from aisec import export_sarif, mcp_scan, scan_workflows
-from aisec.cli import main
-from aisec.orchestrator import Config, Orchestrator
 from conftest import FIXTURES
+
+from aisec.ai import mcp_scan, scan_workflows
+from aisec.cli import main
+from aisec.exports import sarif as export_sarif
+from aisec.orchestrator import Config, Orchestrator
 
 ROOT = FIXTURES.parents[1]
 SCHEMA = json.loads((FIXTURES / "sarif-schema-2.1.0.json").read_text())

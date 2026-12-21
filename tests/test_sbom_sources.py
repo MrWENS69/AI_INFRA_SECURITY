@@ -9,10 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from aisec import collect, sbom_sources
-from aisec.agents.research import intel_changes
-from aisec.intel import ThreatIntel
-from aisec.kb import KnowledgeBase
+from aisec import collect
+from aisec.collectors.images import sbom as sbom_sources
+from aisec.collectors.images.research import intel_changes
+from aisec.core.intel import ThreatIntel
+from aisec.core.kb import KnowledgeBase
 from aisec.orchestrator import Config
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -58,7 +59,7 @@ shutil.copy(src, out)
 def fake_osv(monkeypatch):
     from test_research import FakeOsv
 
-    monkeypatch.setattr("aisec.agents.research.requests.Session", FakeOsv)
+    monkeypatch.setattr("aisec.collectors.images.research.requests.Session", FakeOsv)
 
 
 def _cfg(tmp_path, collectors):
@@ -86,7 +87,7 @@ def test_image_and_lockfile_sources(tmp_path, fake_trivy, fake_osv):
 def test_images_from_a_recon_host_inventory(tmp_path, fake_trivy, fake_osv):
     from test_recon_host import FixtureRunner
 
-    from aisec.agents.recon_host import HostRecon
+    from aisec.collectors.host.linux import HostRecon
 
     trivy, log = fake_trivy
     inv = tmp_path / "host.json"
@@ -101,7 +102,7 @@ def test_images_from_a_recon_host_inventory(tmp_path, fake_trivy, fake_osv):
     assert any(f["location"].startswith("containers shop-web, shop-admin, shop-db") for f in findings)
 
     # a CVE of a running image entering CISA KEV raises the existing intel alert
-    from aisec.models import Finding
+    from aisec.core.models import Finding
 
     running = [Finding.from_dict(f) for f in findings]
     events = intel_changes(ThreatIntel(kev=set(), epss={}), ThreatIntel(kev={"CVE-2026-107891"}, epss={}), running)

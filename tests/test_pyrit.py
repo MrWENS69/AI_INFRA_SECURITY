@@ -6,13 +6,13 @@ import threading
 
 import pytest
 import requests
+from conftest import FIXTURES
 
 from aisec import ingest
-from aisec.integrations import pyrit
-from aisec.lab.vuln_llm_app import serve
-from aisec.models import Severity
-from aisec.scope import ScopeError
-from conftest import FIXTURES
+from aisec.core.models import Severity
+from aisec.core.scope import ScopeError
+from aisec.redteam.integrations import pyrit
+from aisec.redteam.lab.vuln_llm_app import serve
 
 
 def test_driver_is_standalone():
@@ -84,7 +84,7 @@ def test_lab_exposes_openai_compatible_chat_with_history():
 
 
 def test_real_model_agent_receives_history():
-    from aisec.lab.llm_agent import OllamaAgent
+    from aisec.redteam.lab.llm_agent import OllamaAgent
 
     sent = {}
 

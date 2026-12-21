@@ -9,13 +9,14 @@ import sys
 
 import pytest
 import yaml
+from conftest import FIXTURES, ROOT
 
 from aisec import ingest
-from aisec.agents import RemediationAgent, TriageAgent
-from aisec.agents.executor import CustodianExecutor, ExecutionRefused
-from aisec.kb import KnowledgeBase
-from aisec.models import Severity
-from conftest import FIXTURES, ROOT
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Severity
+from aisec.core.triage import TriageAgent
+from aisec.remediations.custodian import CustodianExecutor, ExecutionRefused
+from aisec.remediations.proposals import RemediationAgent
 
 OUTPUT = FIXTURES / "custodian-output"
 

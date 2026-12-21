@@ -6,10 +6,10 @@ from string import Template
 
 import pytest
 import yaml
-
-from aisec.agents.remediation import load_catalog
-from aisec.fuzz import k8s
 from conftest import ROOT
+
+from aisec.collectors.kubernetes import policies as k8s
+from aisec.remediations.proposals import load_catalog
 
 POLICY = ROOT / "policies" / "kubernetes" / "high-priority-kyverno.yml"
 TESTS = ROOT / "policies" / "kubernetes" / "tests"

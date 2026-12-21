@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 LEVEL = {"error": Severity.HIGH, "warning": Severity.MEDIUM, "note": Severity.LOW, "none": Severity.INFO}
 

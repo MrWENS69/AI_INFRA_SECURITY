@@ -1,10 +1,12 @@
 """HTML report: self-contained, readable offline, every scanner value escaped."""
 import re
 
-from aisec.agents import RemediationAgent, ReportingAgent, TriageAgent
-from aisec.agents.drift import DriftReport
-from aisec.fuzz import selftest
-from aisec.models import Finding, Severity
+from aisec.core.drift import DriftReport
+from aisec.core.models import Finding, Severity
+from aisec.core.triage import TriageAgent
+from aisec.exports.report import ReportingAgent
+from aisec.redteam import selftest
+from aisec.remediations.proposals import RemediationAgent
 
 
 def _report(findings):

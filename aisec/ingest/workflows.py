@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
-from aisec.scan_workflows import FORMAT, STRONG_WRITES
-
+from aisec.ai.scan_workflows import FORMAT, STRONG_WRITES
+from aisec.core.models import Finding, Severity
 
 ACTIONS = {"issues": "open an issue", "issue_comment": "comment", "pull_request_target": "open a pull request",
            "pull_request_review": "review a pull request", "pull_request_review_comment": "review a pull request",

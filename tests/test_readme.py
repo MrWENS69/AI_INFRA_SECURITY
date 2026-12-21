@@ -3,9 +3,9 @@ import re
 import shlex
 
 import pytest
+from conftest import FIXTURES
 
 from aisec.cli import build_parser
-from conftest import FIXTURES
 
 ROOT = FIXTURES.parents[1]
 README = (ROOT / "README.md").read_text()

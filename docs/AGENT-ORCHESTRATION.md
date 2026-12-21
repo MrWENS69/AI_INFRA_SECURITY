@@ -75,6 +75,6 @@ Orchestration turns individual agents into a coherent, always-on security system
 ## Implementation status
 
 The minimal coordinator loop exists: `aisec/orchestrator.py` (custom Python orchestrator, no framework).
-Shared message schema = `aisec.models.Finding` / `Assessment` / `Proposal`; shared knowledge base and audit
-trail = SQLite (`aisec/kb.py`); human-in-the-loop gate = `aisec approvals`; Slack output = `NotifyAgent`.
+Shared message schema = `aisec.core.models.Finding` / `Assessment` / `Proposal`; shared knowledge base and audit
+trail = SQLite (`aisec/core/kb.py`); human-in-the-loop gate = `aisec approvals`; Slack output = `NotifyAgent`.
 Run once with `uv run aisec run`, or always-on with `uv run aisec watch` (see `docs/GETTING-STARTED.md`).

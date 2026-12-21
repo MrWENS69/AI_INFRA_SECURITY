@@ -2,11 +2,11 @@ import json
 import time
 
 import pytest
-
-from aisec.fuzz.api import ApiFuzzer, load_spec
-from aisec.fuzz.api.fuzzer import Response
-from aisec.lab.vuln_api import VulnApi
 from conftest import ROOT
+
+from aisec.redteam.api import ApiFuzzer, load_spec
+from aisec.redteam.api.fuzzer import Response
+from aisec.redteam.lab.vuln_api import VulnApi
 
 SPEC = ROOT / "lab" / "specs" / "vuln_api.openapi.yaml"
 
@@ -53,7 +53,7 @@ def test_hardened_api_is_clean():
 
 def test_baseline_differential_avoids_false_positive():
     # an endpoint that always returns a stack trace is reported once by nobody: signature is in the baseline
-    from aisec.fuzz.api.fuzzer import Payload
+    from aisec.redteam.api.fuzzer import Payload
     hits = ApiFuzzer.oracles(Payload("sqli", "'"), Response(500, "Traceback (most recent call last)", "text/plain", 0.01),
                              Response(500, "Traceback (most recent call last)", "text/plain", 0.01))
     assert hits == []
@@ -61,6 +61,6 @@ def test_baseline_differential_avoids_false_positive():
 
 def test_out_of_scope_base_url_refused():
     _, ops = load_spec(SPEC)
-    from aisec.scope import ScopeError
+    from aisec.core.scope import ScopeError
     with pytest.raises(ScopeError):
         ApiFuzzer("https://api.example.com", ops)

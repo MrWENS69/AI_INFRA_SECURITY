@@ -4,9 +4,10 @@ import os
 import pickle
 import shutil
 
+from conftest import FIXTURES
+
 from aisec.audit import audit_ai
 from aisec.cli import main
-from conftest import FIXTURES
 
 
 class _Payload:

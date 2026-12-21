@@ -8,7 +8,7 @@ import pytest
 
 from aisec import collect
 from aisec.cli import main
-from aisec.kb import KnowledgeBase
+from aisec.core.kb import KnowledgeBase
 from aisec.orchestrator import Config, Orchestrator
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -18,7 +18,7 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 def fake_osv(monkeypatch):
     from test_research import FakeOsv
 
-    monkeypatch.setattr("aisec.agents.research.requests.Session", FakeOsv)
+    monkeypatch.setattr("aisec.collectors.images.research.requests.Session", FakeOsv)
 
 
 def _cfg(tmp_path, collectors):
@@ -50,7 +50,7 @@ def test_a_failing_collector_does_not_stop_the_others(tmp_path, fake_osv):
 
 def test_intel_collector_uses_update_intel(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr("aisec.agents.research.update_intel",
+    monkeypatch.setattr("aisec.collectors.images.research.update_intel",
                         lambda d, kb, notifier=None: calls.append(d) or {"kev": 1, "events": []})
     cfg = _cfg(tmp_path, [{"kind": "intel"}])
     assert collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path)) == []  # nothing to ingest, cache refreshed
@@ -60,11 +60,11 @@ def test_intel_collector_uses_update_intel(tmp_path, monkeypatch):
 def test_recon_k8s_collector_combines_with_the_aws_inventory(tmp_path, monkeypatch):
     from test_k8s_paths import _aws
 
-    from aisec.attack_path import build_graph
+    from aisec.paths.graph import build_graph
 
     k8s = json.loads((FIX / "k8s-inventory.json").read_text())
-    monkeypatch.setattr("aisec.agents.recon_k8s.K8sRecon.__init__", lambda self, **kw: None)
-    monkeypatch.setattr("aisec.agents.recon_k8s.K8sRecon.collect", lambda self, kyverno=None: k8s)
+    monkeypatch.setattr("aisec.collectors.kubernetes.recon.K8sRecon.__init__", lambda self, **kw: None)
+    monkeypatch.setattr("aisec.collectors.kubernetes.recon.K8sRecon.collect", lambda self, kyverno=None: k8s)
     cfg = _cfg(tmp_path, [{"kind": "recon-k8s", "name": "eks", "combine_with": "aws"}])
     kb = KnowledgeBase(cfg.kb_path)
     alone = json.loads(collect.run_collectors(cfg, kb)[0].read_text())

@@ -210,7 +210,7 @@ jobs:
           tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && rm trivy.tgz
           mkdir -p scans
           trivy fs --scanners vuln,secret,misconfig --format json --output scans/trivy.json \
-            --skip-dirs aisec/lab --skip-dirs tests/fixtures --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
+            --skip-dirs aisec/redteam/lab --skip-dirs tests/fixtures --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
       - name: Snyk (only when SNYK_TOKEN is set)
         if: steps.scope.outputs.full == 'true'
         env:

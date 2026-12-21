@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from aisec import collect
-from aisec.kb import KnowledgeBase
+from aisec.core.kb import KnowledgeBase
 from aisec.orchestrator import Config
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -62,7 +62,7 @@ def test_sast_collector(tmp_path, monkeypatch):
         Path(out).write_text((FIX / "semgrep-php.json").read_text())
         return json.loads(Path(out).read_text())
 
-    monkeypatch.setattr("aisec.sast.scan", fake_scan)
+    monkeypatch.setattr("aisec.collectors.sast.semgrep.scan", fake_scan)
     cfg = _cfg(tmp_path, [{"kind": "sast", "name": "shop", "path": str(tmp_path), "registry": "p/php"}])
     produced = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path))
     from aisec import ingest

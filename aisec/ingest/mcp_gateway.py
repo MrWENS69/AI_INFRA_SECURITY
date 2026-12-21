@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.mcp_gateway import EVENT_FORMAT, POISONING
-from aisec.models import Finding, Severity
+from aisec.ai.mcp_gateway import EVENT_FORMAT, POISONING
+from aisec.core.models import Finding, Severity
 
 
 def detect(data: Any) -> bool:

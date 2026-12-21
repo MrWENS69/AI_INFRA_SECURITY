@@ -1,7 +1,7 @@
 import pytest
 
 from aisec import ingest
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 
 @pytest.mark.parametrize("name,fmt,count", [

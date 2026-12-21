@@ -1,5 +1,5 @@
 # Deliberately vulnerable lab targets (they exist to be found by the fuzzers)
-aisec/lab/
+aisec/redteam/lab/
 tests/fixtures/
 .venv/
 policies/kubernetes/tests/

@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from aisec.sanitize import terminal
+from aisec.core.sanitize import terminal
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "lab" / "aws" / "seed_moto.py"
@@ -30,11 +30,11 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
     out = out or sys.stdout
     if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost"):
         raise SystemExit("refusing: the demo only runs against a local moto server")
-    from aisec.agents.executor import CustodianExecutor
-    from aisec.agents.recon import AwsRecon
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.attack_path import build_graph, choke_points, inventory_findings
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.cloud.aws import AwsRecon
+    from aisec.core.kb import KnowledgeBase
+    from aisec.paths.graph import build_graph, choke_points, inventory_findings
+    from aisec.remediations.custodian import CustodianExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     for k, v in {"AWS_ENDPOINT_URL": endpoint, "AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing",
                  "AWS_DEFAULT_REGION": "eu-west-1"}.items():
@@ -95,12 +95,12 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
     out = out or sys.stdout
     if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost"):
         raise SystemExit("refusing: the demo only runs against a local moto server")
-    from aisec.agents.executor_k8s import KubernetesExecutor
-    from aisec.agents.recon import AwsRecon
-    from aisec.agents.recon_k8s import K8sRecon
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.attack_path import build_graph, choke_points, combine, inventory_findings
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.cloud.aws import AwsRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.core.kb import KnowledgeBase
+    from aisec.paths.graph import build_graph, choke_points, combine, inventory_findings
+    from aisec.remediations.kubernetes import KubernetesExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     recon_k8s = K8sRecon(kubeconfig=kubeconfig)
     if urlparse(recon_k8s.server).hostname not in ("127.0.0.1", "localhost"):

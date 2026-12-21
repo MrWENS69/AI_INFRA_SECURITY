@@ -1,38 +1,66 @@
 # Architecture
 
-Full detection → enforcement → validation → reporting → continuous improvement loop.
+aisec is one Python package, `aisec/`, organized in layers. A package only imports the packages below it;
+`tests/test_layers.py` checks every import, lazy ones included, so the layout cannot drift.
+
+## The loop
+
+```text
+collectors / external scanners  ->  inventories and scanner outputs (JSON, SARIF, JSONL...)
+        ingest                  ->  one Finding per issue (aisec.core.models)
+        core                    ->  knowledge base, triage (KEV, EPSS, exposure, feedback), drift, accepted risks, VEX
+        paths                   ->  attack paths from the inventories; findings on a path are ranked up
+        remediations            ->  proposals; destructive ones wait for `aisec approvals approve`,
+                                    then dry run -> execute -> verify (Cloud Custodian, Kubernetes)
+        exports + core.notify   ->  Markdown / HTML report, SARIF, OCSF, AI-BOM; Slack / e-mail / webhook
+```
+
+`aisec run` does one cycle (`aisec/orchestrator.py`); `aisec watch` repeats it and lets the collectors fetch their
+own inputs (`aisec/collect.py`).
 
 ## Layers
 
-1. **Detection**
-   - Prowler continuous scans
-   - Custom checks
-   - CVE feeds integration
+From the bottom up. "May import" lists the other packages a package may use; it can always import itself.
 
-2. **Enforcement**
-   - Cloud Custodian policies (event-driven + pull)
-   - Kyverno for Kubernetes
+| Package | Contents | May import |
+|---|---|---|
+| `aisec/core/` | `models` (Finding, Proposal, Severity), `kb` (SQLite knowledge base and audit trail), `scope` (scope guard for active tests), `sanitize`, `llm`, `intel` (CISA KEV, EPSS), `multilingual`, `deobfuscate`, and the loop agents that only need findings: `triage`, `drift`, `feedback`, `accepted`, `vex`, `notify` | nothing |
+| `aisec/ai/` | AI security: `mcp_scan` (MCP configurations and tool descriptions), `scan_docs` (hidden injections in RAG documents), `scan_model` (model files that run code on load), `scan_workflows` (AI agents in CI), `workloads` (AI workload catalog), and the runtime defenses `guard`, `guard_review`, `mcp_gateway` | `core` |
+| `aisec/paths/` | attack-path engine: `graph` (one graph for AWS, Kubernetes and EKS, IAM evaluation, cheapest paths, choke points, Mermaid), `netpol` (NetworkPolicy evaluation) | `core`, `ai` |
+| `aisec/collectors/` | read-only collectors by target: `cloud/aws`, `kubernetes/{recon, admission, policies}`, `host/linux`, `web/{recon, nuclei}`, `images/{sbom, research}`, `sast/semgrep` | `core`, `ai`, `paths` |
+| `aisec/ingest/` | one parser per scanner output (Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, Falco, garak, promptfoo, PyRIT, nuclei, aisec inventories...) | `core`, `ai`, `paths` |
+| `aisec/remediations/` | `proposals` (catalog `aisec/data/remediations.yaml` and attack-path fixes), `custodian` and `kubernetes` (executors behind the approval gate) | `core`, `ai`, `paths` |
+| `aisec/exports/` | `report` (Markdown / HTML report) and `trends`, `sarif`, `ocsf`, `aibom` (CycloneDX 1.6) | `core`, `ai`, `paths`, `ingest` |
+| `aisec/redteam/` | lab-only: `llm/` and `api/` fuzzers, `runner`, `integrations/` (garak, promptfoo, PyRIT), `lab/` (vulnerable targets), `selftest`, `bench`, `guard_eval` | every package above |
+| top-level modules | `cli`, `orchestrator`, `collect`, `audit`, `demo`, `doctor`: the application layer that wires the packages together | anything |
 
-3. **Validation**
-   - Lab-based verification
-   - Agent-driven confirmation of exploitability
+Rules that follow from the table:
 
-4. **Reporting**
-   - Structured reports with explanations, impact and proposals
-   - Evidence and verification steps
+- `core` depends on nothing else: it can be reused or split out on its own.
+- No package imports the application layer, and nothing outside it imports `redteam`: the attack tooling can be
+  left out of a deployment that only defends.
+- A collector only imports its own target folder (`collectors/kubernetes/recon` uses `collectors/kubernetes/admission`,
+  never `collectors/cloud/aws`) and never the parsers: a collector writes a file, `ingest` reads it. That file is the
+  contract, so a collector can also run elsewhere (a server, a CI job) and its output be ingested here.
 
-5. **Learning & Improvement**
-   - Reinforcement Learning agents
-   - Web research and CVE enrichment
-   - Continuous policy and check generation
+## Where new code goes
 
-## Agents
+| You add | Put it in | With |
+|---|---|---|
+| a parser for a scanner's output | `aisec/ingest/<tool>.py`, registered in `aisec/ingest/__init__.py` | a real (anonymized) sample in `tests/fixtures/` |
+| a collector for a new kind of target | `aisec/collectors/<target>/`, a `collect:` entry in `aisec/collect.py` | read-only access, scope guard for active checks |
+| an AI-specific scanner or runtime control | `aisec/ai/` | positive and negative cases |
+| a new attacker move | `aisec/paths/graph.py` | the fix that removes the edge |
+| a fix | `aisec/data/remediations.yaml` (Custodian policies must pass `custodian validate`) | verification steps |
+| an output format | `aisec/exports/` | a schema check in the tests |
+| an attack case or a lab target | `aisec/redteam/` | a harmless, measurable goal (marker, canary, tool call) |
+| a command | `aisec/cli.py` | the docs in `docs/GETTING-STARTED.md` |
 
-- Recon Agent
-- Vulnerability Agent
-- Remediation Agent
-- Reporting Agent
-- Research Agent
-- Continuous Improvement Agent
+## Safety boundaries in the code
 
-All agents are self-hosted where possible and operate in a permanent autonomous loop for non-destructive actions.
+- Active checks (fuzzers, nuclei, web checks, remote MCP servers) call `aisec.core.scope.check_target`: only lab
+  hosts, unless a host is listed and `--authorized` confirms written permission.
+- Executors only run proposals approved in the knowledge base, with a dry run before and a verification after.
+- Untrusted text (scanner output, model replies) goes through `aisec.core.sanitize` before any human-facing
+  channel; `aisec fuzz self` attacks the platform's own agents to prove it.
+- Inventories keep names, types and fingerprints, never secret values.

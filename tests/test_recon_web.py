@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from aisec.agents.recon_web import WebRecon
+from aisec.collectors.web.recon import WebRecon
 from aisec.ingest import web
 
 
@@ -76,12 +76,12 @@ def test_tls_judgement_and_redirect():
 def test_scope_guard_and_collector(tmp_path, monkeypatch):
     from aisec import collect
     from aisec.cli import main
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
     from aisec.orchestrator import Config
 
     assert main(["recon", "web", "--url", "https://203.0.113.10/", "--out", str(tmp_path / "w.json")]) == 2
-    monkeypatch.setattr("aisec.agents.recon_web.tls_facts", lambda *a, **k: {"reachable": False, "protocols": {}})
-    monkeypatch.setattr("aisec.agents.recon_web.requests.Session", lambda: FakeSite(catch_all=False))
+    monkeypatch.setattr("aisec.collectors.web.recon.tls_facts", lambda *a, **k: {"reachable": False, "protocols": {}})
+    monkeypatch.setattr("aisec.collectors.web.recon.requests.Session", lambda: FakeSite(catch_all=False))
     cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
                  intel_dir=str(tmp_path / "intel"), collect=[
                      {"kind": "recon-web", "name": "lab", "urls": ["https://shop.lab/"]},
@@ -135,7 +135,7 @@ def test_api_keys_in_the_sites_javascript():
     openai = next(f for t, f in found.items() if t.startswith("OpenAI"))
     assert openai.severity.label == "critical" and openai.category == "secrets"
     assert next(f for t, f in found.items() if t.startswith("Google")).severity.label == "medium"
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     assert next(e for e in RemediationAgent().catalog if e.matches(openai)).id == "web-client-api-key"
 
@@ -152,8 +152,8 @@ def test_inventory_is_an_ingest_format(tmp_path):
 def test_every_host_and_web_rule_gets_its_own_proposal():
     """First matching catalog entry wins: generic category entries (secrets, container...) must not catch the
     findings of recon-host / recon-web (they once did: .env got a git-history fix, containers a dependency fix)."""
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.models import Finding, Severity
+    from aisec.core.models import Finding, Severity
+    from aisec.remediations.proposals import RemediationAgent
 
     rules = {"recon-web": ["web-exposed-file", "web-directory-listing", "web-tls-cert-expired", "web-tls-old-protocols",
                            "web-no-https-redirect", "web-missing-hsts", "web-cookie-flags", "web-version-banner",
@@ -208,7 +208,7 @@ def test_exposed_mcp_server_on_the_lab():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    proc = subprocess.Popen([sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--port", str(port)],
+    proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(port)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):

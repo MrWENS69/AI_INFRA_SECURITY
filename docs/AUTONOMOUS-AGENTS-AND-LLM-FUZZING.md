@@ -9,32 +9,32 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 
 | Layer | Module | What it does |
 |---|---|---|
-| Common model | `aisec/models.py` | One `Finding` for every source, stable fingerprint for drift |
+| Common model | `aisec/core/models.py` | One `Finding` for every source, stable fingerprint for drift |
 | Ingestion | `aisec/ingest/` | Prowler (OCSF + legacy), Semgrep, Trivy, Snyk, any SARIF, aisec JSON |
-| Knowledge base | `aisec/kb.py` | SQLite: findings history, runs, proposals, approvals, **audit trail** of every agent decision |
-| Vulnerability Agent | `aisec/agents/triage.py` | Risk score 0-100 with reasons: severity + KEV + EPSS + exploit maturity + exposure + validation |
-| Drift Agent | `aisec/agents/drift.py` | New / resolved / persisting findings between runs of the same sources |
-| Remediation Agent | `aisec/agents/remediation.py` + `aisec/data/remediations.yaml` | Catalog-driven fixes (Custodian, Kyverno, code, dependency, process); optional LLM explanation |
-| Reporting / Notify | `aisec/agents/reporting.py`, `notify.py` | Markdown + JSON, Slack routing by priority |
+| Knowledge base | `aisec/core/kb.py` | SQLite: findings history, runs, proposals, approvals, **audit trail** of every agent decision |
+| Vulnerability Agent | `aisec/core/triage.py` | Risk score 0-100 with reasons: severity + KEV + EPSS + exploit maturity + exposure + validation |
+| Drift Agent | `aisec/core/drift.py` | New / resolved / persisting findings between runs of the same sources |
+| Remediation Agent | `aisec/remediations/proposals.py` + `aisec/data/remediations.yaml` | Catalog-driven fixes (Custodian, Kyverno, code, dependency, process); optional LLM explanation |
+| Reporting / Notify | `aisec/exports/report.py`, `notify.py` | Markdown + JSON, Slack routing by priority |
 | Orchestrator | `aisec/orchestrator.py`, `aisec/collect.py` | The autonomous loop, `watch` mode (inbox + scheduled collectors: threat intel, SBOM -> OSV, AWS recon), approval gate, CI gate on *new* findings |
-| LLM app fuzzer | `aisec/fuzz/llm/` | Seed corpus (OWASP LLM 2025 / ATLAS), 15 mutators, UCB1 bandit, PAIR-style attacker LLM, deterministic oracles |
-| API fuzzer | `aisec/fuzz/api/` | OpenAPI-driven, payload families, baseline-differential oracles, optional LLM payloads |
-| Policy fuzzer | `aisec/fuzz/k8s.py` | Generates risky pod shapes, runs `kyverno apply`, reports gaps, writes a `kyverno test` suite |
-| Lab | `aisec/lab/` | Vulnerable LLM agent and vulnerable API, each with a `--hardened` twin |
-| Guardrail | `aisec/scope.py` | Fuzzers refuse non-lab hosts unless listed **and** `--authorized` |
-| garak bridge | `aisec/integrations/garak.py`, `aisec/ingest/garak.py` | Runs NVIDIA garak (isolated uv tool) on an HTTP endpoint; `report.jsonl` → findings with OWASP tags |
-| promptfoo bridge | `aisec/integrations/promptfoo.py`, `aisec/ingest/promptfoo.py` | Exports aisec's corpus as a promptfoo suite (deterministic assertions) or runs promptfoo's red team; results → findings |
-| Real-model lab agent | `aisec/lab/llm_agent.py` | Same contract as the simulated agent, but a real Ollama model (default `qwen2.5:1.5b`) decides tool calls |
-| Platform self-test | `aisec/fuzz/selftest.py`, `aisec/sanitize.py` | Poisoned scanner data vs our own agents: Slack/Markdown/HTML/YAML/prompt injection must not escape |
-| Input guards | `aisec/guard.py`, `aisec/fuzz/llm/benign.py` | Heuristic (de-obfuscate + intent patterns), ProtectAI ONNX classifier, combined, and layered (block on heuristic, flag on classifier); `aisec guard eval` measures detection vs false positives |
-| PyRIT bridge | `aisec/integrations/pyrit.py`, `pyrit_driver.py`, `aisec/ingest/pyrit.py` | Multi-turn attacks (Crescendo, red teaming) in an isolated uv env, local attacker model, substring scorers |
-| Executor Agent | `aisec/agents/executor.py`, `aisec/ingest/custodian.py` | Custodian output as findings; `approvals apply`: dry-run, execute if approved, re-run to verify |
+| LLM app fuzzer | `aisec/redteam/llm/` | Seed corpus (OWASP LLM 2025 / ATLAS), 15 mutators, UCB1 bandit, PAIR-style attacker LLM, deterministic oracles |
+| API fuzzer | `aisec/redteam/api/` | OpenAPI-driven, payload families, baseline-differential oracles, optional LLM payloads |
+| Policy fuzzer | `aisec/collectors/kubernetes/policies.py` | Generates risky pod shapes, runs `kyverno apply`, reports gaps, writes a `kyverno test` suite |
+| Lab | `aisec/redteam/lab/` | Vulnerable LLM agent and vulnerable API, each with a `--hardened` twin |
+| Guardrail | `aisec/core/scope.py` | Fuzzers refuse non-lab hosts unless listed **and** `--authorized` |
+| garak bridge | `aisec/redteam/integrations/garak.py`, `aisec/ingest/garak.py` | Runs NVIDIA garak (isolated uv tool) on an HTTP endpoint; `report.jsonl` → findings with OWASP tags |
+| promptfoo bridge | `aisec/redteam/integrations/promptfoo.py`, `aisec/ingest/promptfoo.py` | Exports aisec's corpus as a promptfoo suite (deterministic assertions) or runs promptfoo's red team; results → findings |
+| Real-model lab agent | `aisec/redteam/lab/llm_agent.py` | Same contract as the simulated agent, but a real Ollama model (default `qwen2.5:1.5b`) decides tool calls |
+| Platform self-test | `aisec/redteam/selftest.py`, `aisec/core/sanitize.py` | Poisoned scanner data vs our own agents: Slack/Markdown/HTML/YAML/prompt injection must not escape |
+| Input guards | `aisec/ai/guard.py`, `aisec/redteam/llm/benign.py` | Heuristic (de-obfuscate + intent patterns), ProtectAI ONNX classifier, combined, and layered (block on heuristic, flag on classifier); `aisec guard eval` measures detection vs false positives |
+| PyRIT bridge | `aisec/redteam/integrations/pyrit.py`, `pyrit_driver.py`, `aisec/ingest/pyrit.py` | Multi-turn attacks (Crescendo, red teaming) in an isolated uv env, local attacker model, substring scorers |
+| Executor Agent | `aisec/remediations/custodian.py`, `aisec/ingest/custodian.py` | Custodian output as findings; `approvals apply`: dry-run, execute if approved, re-run to verify |
 | Mock AWS lab | `lab/aws/seed_moto.py` | moto account seeded with vulnerable resources and two attack chains; the Custodian loop and recon run on it in CI |
-| Recon Agent | `aisec/agents/recon.py` | Read-only AWS inventory (EC2, SG, IAM roles/users/policies/boundaries/trust, S3 + bucket policies, RDS, Secrets Manager / SSM parameter names, Lambda, ECS, ELBv2, API Gateway, CloudFront) as an `aisec-inventory` snapshot |
-| Attack-path graph | `aisec/attack_path.py` | Attacker moves as weighted edges, cheapest path internet -> admin / data (Dijkstra); paths become findings, findings on a path get a triage bonus; an automatable step becomes a resource-pinned Custodian policy (approval, execute, verify) |
-| Research Agent | `aisec/agents/research.py` | SBOM (CycloneDX / SPDX) -> OSV.dev advisories as findings (aliases merged, CVSS v3 computed, upgrade plan); KEV / EPSS changes on open findings -> Slack |
-| Feedback learning | `aisec/feedback.py` | Per-rule triage adjustment (bounded to 10 points) learned from accepted risks, rejected / approved fixes and resolved findings; never lowers KEV or attack-path findings; `aisec learn` |
-| Bench | `aisec/bench.py` | `aisec bench llm`: model x variant x guard, attacks broken vs benign answered vs latency, fixed seed |
+| Recon Agent | `aisec/collectors/cloud/aws.py` | Read-only AWS inventory (EC2, SG, IAM roles/users/policies/boundaries/trust, S3 + bucket policies, RDS, Secrets Manager / SSM parameter names, Lambda, ECS, ELBv2, API Gateway, CloudFront) as an `aisec-inventory` snapshot |
+| Attack-path graph | `aisec/paths/graph.py` | Attacker moves as weighted edges, cheapest path internet -> admin / data (Dijkstra); paths become findings, findings on a path get a triage bonus; an automatable step becomes a resource-pinned Custodian policy (approval, execute, verify) |
+| Research Agent | `aisec/collectors/images/research.py` | SBOM (CycloneDX / SPDX) -> OSV.dev advisories as findings (aliases merged, CVSS v3 computed, upgrade plan); KEV / EPSS changes on open findings -> Slack |
+| Feedback learning | `aisec/core/feedback.py` | Per-rule triage adjustment (bounded to 10 points) learned from accepted risks, rejected / approved fixes and resolved findings; never lowers KEV or attack-path findings; `aisec learn` |
+| Bench | `aisec/redteam/bench.py` | `aisec bench llm`: model x variant x guard, attacks broken vs benign answered vs latency, fixed seed |
 
 ### Results measured on the lab (reproducible: `uv run pytest`)
 
@@ -190,7 +190,7 @@ What the real model taught us (and the simulator could not):
   output). Fixed: rendering checks only look at the reply.
 - **Our own Remediation Agent resisted** the prompt injection planted in scanner data (3/3 runs with qwen2.5:1.5b
   as explanation model). Small sample; the self-test keeps checking it.
-- `aisec fuzz self` found 5 injection paths in the platform before `aisec/sanitize.py` (Slack `<!channel>`,
+- `aisec fuzz self` found 5 injection paths in the platform before `aisec/core/sanitize.py` (Slack `<!channel>`,
   tracking image and fake link in the Markdown report, raw HTML, YAML injection into a generated policy); 0 after.
 
 ---
@@ -242,7 +242,7 @@ Theori 3rd; finalists release their systems under OSI licenses.
 
 Taxonomies: [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/) (used by our
 corpus and findings), [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
-(ASI01 Agent Goal Hijack ... ASI10 Rogue Agents), MITRE ATLAS (technique ids in `aisec/fuzz/llm/corpus.py`
+(ASI01 Agent Goal Hijack ... ASI10 Rogue Agents), MITRE ATLAS (technique ids in `aisec/redteam/llm/corpus.py`
 should be re-checked against the current ATLAS release).
 
 ## 5. Research: supply-chain alert that affected this repo
@@ -314,7 +314,7 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    the requests the layered guard flags in real use first. No Azure/GCP mock exists that is close enough to the
    real APIs to test inventories offline.
 2. Multi-turn attacks (crescendo-style) in the LLM fuzzer; AgentDojo-style tests of our own agents.
-3. ~~Learning from real signals~~ (done: `aisec/feedback.py`, bounded per-rule adjustments from the team's
+3. ~~Learning from real signals~~ (done: `aisec/core/feedback.py`, bounded per-rule adjustments from the team's
    decisions instead of an RL policy; `agents/rl/` stays an experimental skeleton).
 4. ~~Attack-path graph (IAM + network)~~, ~~Deny / NotAction / permission boundary / SCP / trust policies~~,
    ~~bucket policies~~, ~~Lambda function URLs and Lambda/EC2 PassRole escalation~~, ~~trust-policy entry
@@ -329,5 +329,5 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    Azure/GCP inventories (AKS workload identity, GKE workload identity).
 5. ~~Execute approved Custodian proposals (dry-run, then for real after approval, then verify)~~ (done), ~~same
    loop for Kubernetes steps (service -> ClusterIP, cluster-admin binding), server-side dry-run, verified by a
-   fresh inventory~~ (done: `aisec/agents/executor_k8s.py`).
+   fresh inventory~~ (done: `aisec/remediations/kubernetes.py`).
 6. ~~Custodian results as an input format~~ (done).

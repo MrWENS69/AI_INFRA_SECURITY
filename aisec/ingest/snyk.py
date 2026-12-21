@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 MATURITY = {"mature": "mature", "proof of concept": "poc", "functional": "mature", "high": "mature",
             "no known exploit": "none", "not defined": "", "unproven": "none"}

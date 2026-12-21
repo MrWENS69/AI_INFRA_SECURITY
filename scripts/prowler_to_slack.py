@@ -8,8 +8,10 @@ Usage:           uv run scripts/prowler_to_slack.py <prowler-output.json>
 import sys
 
 from aisec import ingest
-from aisec.agents import NotifyAgent, ReportingAgent, TriageAgent
-from aisec.agents.drift import DriftReport
+from aisec.core.drift import DriftReport
+from aisec.core.notify import NotifyAgent
+from aisec.core.triage import TriageAgent
+from aisec.exports.report import ReportingAgent
 
 
 def main() -> int:

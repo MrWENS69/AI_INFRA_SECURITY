@@ -20,16 +20,21 @@ from typing import Callable
 
 import yaml
 
-from aisec import attack_path, ingest, vex
-from aisec.ingest import falco
-from aisec.agents import DriftAgent, NotifyAgent, RemediationAgent, ReportingAgent, TriageAgent
-from aisec.agents.remediation import _slug, load_catalog
+from aisec import ingest
 from aisec.collect import run_collectors
-from aisec.feedback import Feedback
-from aisec.intel import ThreatIntel
-from aisec.kb import KnowledgeBase
-from aisec.llm import get_llm
-from aisec.models import Finding, Proposal, Severity
+from aisec.core import vex
+from aisec.core.drift import DriftAgent
+from aisec.core.feedback import Feedback
+from aisec.core.intel import ThreatIntel
+from aisec.core.kb import KnowledgeBase
+from aisec.core.llm import get_llm
+from aisec.core.models import Finding, Proposal, Severity
+from aisec.core.notify import NotifyAgent
+from aisec.core.triage import TriageAgent
+from aisec.exports.report import ReportingAgent
+from aisec.ingest import falco
+from aisec.paths import graph as attack_path
+from aisec.remediations.proposals import RemediationAgent, _slug, load_catalog
 
 log = logging.getLogger(__name__)
 
@@ -50,8 +55,8 @@ class Config:
     fuzz: list[dict] = field(default_factory=list)   # lab campaigns run every cycle (see config example)
     scope: list[str] = field(default_factory=list)   # extra hosts allowed for fuzzing (lab only)
     collect: list[dict] = field(default_factory=list)  # scheduled collectors run by `watch` (aisec/collect.py)
-    vex: list[str] = field(default_factory=list)      # OpenVEX documents / folders (aisec/vex.py)
-    accepted_risks: str | None = None                  # accepted risks as code (aisec/accepted.py)
+    vex: list[str] = field(default_factory=list)      # OpenVEX documents / folders (aisec/core/vex.py)
+    accepted_risks: str | None = None                  # accepted risks as code (aisec/core/accepted.py)
 
     @classmethod
     def load(cls, path: str | Path | None) -> "Config":
@@ -144,7 +149,7 @@ class Orchestrator:
                                  for f in vex_result.kev_override]})
         accepted_as_code: list[Finding] = []
         if self.config.accepted_risks:
-            from aisec import accepted as accepted_mod
+            from aisec.core import accepted as accepted_mod
 
             accepted_as_code, expired = accepted_mod.apply(findings, accepted_mod.load(self.config.accepted_risks),
                                                            is_kev=self.triage.intel.is_kev)
@@ -181,7 +186,7 @@ class Orchestrator:
         report_path = self.out / f"report-run{run_id}.md"
         report_path.write_text(report)
         (self.out / "latest-report.md").write_text(report)
-        from aisec.trends import compute as trends  # findings per run, new / resolved, time to resolve
+        from aisec.exports.trends import compute as trends  # findings per run, new / resolved, time to resolve
 
         html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb))  # self-contained, offline
         (self.out / f"report-run{run_id}.html").write_text(html)

@@ -4,11 +4,11 @@ import os
 import subprocess
 
 import pytest
+from conftest import FIXTURES
 
 from aisec import ingest
-from aisec.attack_path import build_graph
 from aisec.ingest import aws_ai
-from conftest import FIXTURES
+from aisec.paths.graph import build_graph
 
 ROOT = FIXTURES.parents[1]
 
@@ -59,7 +59,7 @@ def test_posture_findings_and_bedrock_use():
 
 
 def test_inventory_ingest_includes_ai_findings_and_proposals(tmp_path):
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     path = tmp_path / "inv.json"
     path.write_text(json.dumps(_inventory()))
@@ -73,7 +73,7 @@ def test_recon_reads_ai_services_on_moto(monkeypatch):
     pytest.importorskip("boto3")
     import requests
 
-    from aisec.agents.recon import AwsRecon
+    from aisec.collectors.cloud.aws import AwsRecon
 
     endpoint = os.environ["AISEC_MOTO_ENDPOINT"]
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()

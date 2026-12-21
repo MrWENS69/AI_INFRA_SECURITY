@@ -1,0 +1,267 @@
+"""External web checks (``aisec recon web``, collector kind ``recon-web``): what the internet sees of a site.
+
+- TLS: certificate validity (expiry, hostname, trusted chain), old protocol versions offered (TLS 1.0 / 1.1, when the
+  local OpenSSL can still negotiate them; otherwise reported as unknown).
+- HTTP: redirect from http:// to https://, security headers, cookie flags, version banners.
+- Files left in the web root: a fixed list of paths, GET only, each confirmed by a content signature and compared
+  with the answer to a random path (a catch-all page that answers 200 everywhere is not a finding). Only the fact
+  that a file is exposed is kept, never its content.
+
+Active requests: targets go through the scope guard (``aisec/core/scope.py``): lab hosts by default, anything else listed
+in the scope and confirmed with ``--authorized``.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import secrets
+import socket
+import ssl
+import subprocess
+import time
+import warnings
+from urllib.parse import urljoin, urlparse
+
+import requests
+
+FORMAT = "aisec-web-inventory"
+MAX_BYTES = 65536
+# path -> (what, content signature, severity label)
+PATHS = {
+    ".git/HEAD": ("Git repository (source code and history)", r"^ref: refs/|^[0-9a-f]{40}\s*$", "high"),
+    ".git/config": ("Git repository configuration", r"\[core\]", "high"),
+    ".env": ("environment file (usually credentials)", r"(?m)^[A-Z][A-Z0-9_]{2,}=", "critical"),
+    ".env.local": ("environment file (usually credentials)", r"(?m)^[A-Z][A-Z0-9_]{2,}=", "critical"),
+    "phpinfo.php": ("phpinfo() page (configuration, paths, environment)", r"phpinfo\(\)|PHP Version", "medium"),
+    "info.php": ("phpinfo() page (configuration, paths, environment)", r"phpinfo\(\)|PHP Version", "medium"),
+    "server-status": ("Apache server-status (live requests, client IPs)", r"Apache Server Status|Server Version:", "medium"),
+    ".svn/entries": ("Subversion metadata", r"^(\d+\s*$|dir\s*$)", "high"),
+    ".htpasswd": ("password hashes", r"(?m)^[^:\s]+:(\$apr1\$|\$2[aby]\$|\{SHA\}|\$[156]\$)", "critical"),
+    "backup.sql": ("database dump", r"(CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump)", "critical"),
+    "dump.sql": ("database dump", r"(CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump)", "critical"),
+    "composer.lock": ("dependency lock file (exact versions for attackers)", r'"packages"\s*:', "low"),
+    ".DS_Store": ("macOS folder index (file names)", r"Bud1", "low"),
+}
+LISTING_DIRS = ["", "uploads/", "backup/", "backups/", "files/", "storage/"]
+LISTING = re.compile(r"<title>\s*Index of /|<h1>\s*Index of /|Directory listing for /", re.I)
+
+
+def _fetch(session, url: str, verify: bool = False, timeout: int = 10,
+           max_bytes: int = MAX_BYTES) -> requests.Response | None:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # certificate problems are reported by the TLS checks, not here
+            resp = session.get(url, allow_redirects=False, verify=verify, timeout=timeout, stream=True,
+                               headers={"User-Agent": "aisec-recon-web"})
+            resp._content = resp.raw.read(max_bytes, decode_content=True) or b""
+            return resp
+    except (requests.RequestException, OSError):
+        return None
+
+
+# API keys that must never ship to a browser. Google "AIza" keys are often public by design (restricted by referrer):
+# reported lower, with that note. Only the type, the file and a short hash are kept, never the key.
+CLIENT_KEYS = [
+    ("OpenAI API key", re.compile(r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{32,}"), "high"),
+    ("Anthropic API key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{32,}"), "high"),
+    ("AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "high"),
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})"), "high"),
+    ("Slack token", re.compile(r"\bxox[abpre]-[A-Za-z0-9-]{10,}"), "high"),
+    ("Stripe secret key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{20,}"), "high"),
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "critical"),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), "medium"),
+]
+MAX_SCRIPTS = 10
+MAX_SCRIPT_BYTES = 2 * 1024 * 1024
+SCRIPT_SRC = re.compile(r"<script\b[^>]*\bsrc\s*=\s*[\"']([^\"'#]+)", re.I)
+INLINE_SCRIPT = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.I | re.S)
+
+
+def client_keys(text: str, where: str) -> list[dict]:
+    found, seen = [], set()
+    for kind, pattern, severity in CLIENT_KEYS:
+        for m in pattern.finditer(text):
+            digest = hashlib.sha256(m.group(0).encode()).hexdigest()[:12]
+            if digest not in seen:
+                seen.add(digest)
+                found.append({"type": kind, "file": where, "sha256": digest, "severity": severity})
+    return found
+
+
+def _cookies(resp: requests.Response) -> list[dict]:
+    raw = resp.raw.headers.getlist("Set-Cookie") if hasattr(resp.raw.headers, "getlist") else \
+        [resp.headers["Set-Cookie"]] if "Set-Cookie" in resp.headers else []
+    out = []
+    for header in raw:
+        name = header.split("=", 1)[0].strip()
+        flags = {p.strip().split("=", 1)[0].lower() for p in header.split(";")[1:]}
+        same = re.search(r"samesite=(\w+)", header, re.I)
+        out.append({"name": name, "secure": "secure" in flags, "httponly": "httponly" in flags,
+                    "samesite": same.group(1).lower() if same else ""})
+    return out
+
+
+def tls_facts(host: str, port: int, server_name: str, timeout: int = 10) -> dict:
+    facts: dict = {"reachable": False, "verified": False, "error": "", "not_after": None, "protocols": {}}
+    try:
+        pem = ssl.get_server_certificate((host, port), timeout=timeout)
+        facts["reachable"] = True
+    except (OSError, ssl.SSLError) as exc:
+        facts["error"] = str(exc)[:200]
+        return facts
+    out = subprocess.run(["openssl", "x509", "-noout", "-enddate", "-subject", "-issuer"], input=pem,
+                         capture_output=True, text=True, timeout=30).stdout
+    m = re.search(r"notAfter=(.+)", out)
+    if m:
+        try:
+            import calendar
+            facts["not_after"] = calendar.timegm(time.strptime(" ".join(m.group(1).replace("GMT", "").split()),
+                                                               "%b %d %H:%M:%S %Y"))
+        except ValueError:
+            pass
+    subject = re.search(r"subject=(.*)", out)
+    issuer = re.search(r"issuer=(.*)", out)
+    facts["self_signed"] = bool(subject and issuer and subject.group(1).strip() == issuer.group(1).strip())
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            with ctx.wrap_socket(sock, server_hostname=server_name) as tls:
+                facts["verified"], facts["negotiated"] = True, tls.version()
+    except ssl.SSLCertVerificationError as exc:
+        facts["error"] = exc.verify_message or str(exc)[:200]
+    except (OSError, ssl.SSLError) as exc:
+        facts["error"] = str(exc)[:200]
+    for name, version in (("TLSv1", ssl.TLSVersion.TLSv1), ("TLSv1.1", ssl.TLSVersion.TLSv1_1)):
+        try:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+            ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+            ctx.minimum_version = ctx.maximum_version = version
+        except (ValueError, ssl.SSLError):
+            facts["protocols"][name] = None  # this OpenSSL cannot test it
+            continue
+        try:
+            with socket.create_connection((host, port), timeout=timeout) as sock:
+                with ctx.wrap_socket(sock, server_hostname=server_name):
+                    facts["protocols"][name] = True
+        except ssl.SSLError as exc:
+            # "no protocols available" / "unsupported protocol" from our side means it cannot be tested
+            local = "no protocols available" in str(exc) or "NO_PROTOCOLS_AVAILABLE" in str(exc)
+            facts["protocols"][name] = None if local else False
+        except OSError:
+            facts["protocols"][name] = False
+    return facts
+
+
+class WebRecon:
+    def __init__(self, url: str, session: requests.Session | None = None, timeout: int = 10,
+                 http_url: str | None = None, scope: tuple[str, ...] = (), authorized: bool = False):
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            raise ValueError("url must look like https://host[:port]/")
+        self.url, self.host, self.timeout = url.rstrip("/") + "/", u.hostname, timeout
+        self.https = u.scheme == "https"
+        self.port = u.port or (443 if self.https else 80)
+        self.session = session or requests.Session()
+        # where plain HTTP is served (to check the redirect): http://host/ by default for a site on port 443
+        self.http_url = http_url or (f"http://{u.hostname}/" if self.https and self.port == 443 else None)
+        self.scope, self.authorized = tuple(scope), authorized   # for the MCP probe (it checks the scope again)
+
+    def _json(self, url: str):
+        resp = _fetch(self.session, url, timeout=self.timeout)
+        if resp is None or resp.status_code != 200:
+            return None
+        try:
+            return json.loads(resp.content.decode("utf-8", "replace"))
+        except ValueError:
+            return None
+
+    def _ai_endpoints(self, base: str) -> list[dict]:
+        """AI endpoints answered without authentication (read-only discovery: model lists, MCP tools/list, agent
+        cards). Names are kept (models, tools, skills), never prompts or outputs."""
+        found: list[dict] = []
+        tags = self._json(base + "api/tags")
+        if isinstance(tags, dict) and isinstance(tags.get("models"), list):
+            names = [str(m.get("name", "")) for m in tags["models"] if isinstance(m, dict)][:20]
+            found.append({"kind": "ollama", "path": "/api/tags", "models": names})
+        models = self._json(base + "v1/models")
+        if isinstance(models, dict) and models.get("object") == "list" and isinstance(models.get("data"), list):
+            ids = [str(m.get("id", "")) for m in models["data"] if isinstance(m, dict)][:20]
+            found.append({"kind": "openai-compatible", "path": "/v1/models", "models": ids})
+        for path in (".well-known/agent.json", ".well-known/agent-card.json"):
+            card = self._json(base + path)
+            if isinstance(card, dict) and card.get("name") and isinstance(card.get("skills"), list):
+                auth = bool(card.get("securitySchemes") or card.get("security") or card.get("authentication"))
+                found.append({"kind": "a2a-agent-card", "path": "/" + path, "name": str(card["name"])[:100],
+                              "skills": [str(k.get("name") or k.get("id") or "") for k in card["skills"]
+                                         if isinstance(k, dict)][:20], "authentication": auth})
+                break
+        from aisec.ai.mcp_scan import fetch_tools
+
+        for path in ("mcp", "mcp/"):
+            try:
+                result = fetch_tools(base + path, scope=self.scope, authorized=self.authorized, timeout=self.timeout,
+                                     session=self.session)
+            except Exception:  # noqa: BLE001 - not an MCP endpoint, or it asks for authentication: nothing to report
+                continue
+            found.append({"kind": "mcp", "path": "/" + path, "server": result["server_info"],
+                          "tools": [str(t.get("name", "")) for t in result["tools"]][:50]})
+            break
+        return found
+
+    def _client_keys(self, base: str, home) -> list[dict]:
+        """Keys in the home page's inline scripts and in its same-origin scripts (GET only, size-capped)."""
+        if home is None or home.status_code != 200:
+            return []
+        page = home.content.decode("utf-8", "replace")
+        found = [k for block in INLINE_SCRIPT.findall(page) for k in client_keys(block, "/ (inline script)")]
+        origin = urlparse(base)
+        scripts = []
+        for src in SCRIPT_SRC.findall(page):
+            url = urljoin(base, src.strip())
+            u = urlparse(url)
+            if (u.scheme, u.hostname, u.port) == (origin.scheme, origin.hostname, origin.port) and url not in scripts:
+                scripts.append(url)                      # same origin only: third-party CDNs are not the site's
+        for url in scripts[:MAX_SCRIPTS]:
+            resp = _fetch(self.session, url, timeout=self.timeout, max_bytes=MAX_SCRIPT_BYTES)
+            if resp is not None and resp.status_code == 200:
+                found += client_keys(resp.content.decode("utf-8", "replace"), urlparse(url).path or "/")
+        unique = {k["sha256"]: k for k in found}
+        return list(unique.values())
+
+    def collect(self) -> dict:
+        base = self.url
+        inv: dict = {"format": FORMAT, "url": base, "host": self.host, "collected_at": int(time.time())}
+        if self.https:
+            inv["tls"] = tls_facts(self.host, self.port, self.host, self.timeout)
+            plain = _fetch(self.session, self.http_url, timeout=self.timeout) if self.http_url else None
+            inv["http_redirect"] = None if plain is None else {
+                "status": plain.status_code, "location": plain.headers.get("Location", "")}
+        home = _fetch(self.session, base, timeout=self.timeout)
+        inv["home"] = None if home is None else {
+            "status": home.status_code,
+            "headers": {k.lower(): v for k, v in home.headers.items()
+                        if k.lower() in ("strict-transport-security", "content-security-policy", "x-frame-options",
+                                         "x-content-type-options", "referrer-policy", "server", "x-powered-by")},
+            "cookies": _cookies(home)}
+        random_path = f"aisec-{secrets.token_hex(6)}"
+        baseline = _fetch(self.session, base + random_path, timeout=self.timeout)
+        baseline_hash = hashlib.sha256(baseline.content).hexdigest() if baseline is not None and \
+            baseline.status_code == 200 else None
+        exposed = []
+        for path, (what, signature, severity) in PATHS.items():
+            resp = _fetch(self.session, base + path, timeout=self.timeout)
+            if resp is None or resp.status_code != 200 or not resp.content:
+                continue
+            if baseline_hash and hashlib.sha256(resp.content).hexdigest() == baseline_hash:
+                continue
+            if re.search(signature, resp.content.decode("utf-8", "replace")):
+                exposed.append({"path": path, "what": what, "severity": severity})  # the content is not kept
+        inv["exposed"] = exposed
+        inv["client_keys"] = self._client_keys(base, home)
+        inv["ai_endpoints"] = self._ai_endpoints(base)
+        inv["listings"] = [d or "/" for d in LISTING_DIRS
+                           if (r := _fetch(self.session, base + d, timeout=self.timeout)) is not None
+                           and r.status_code == 200 and LISTING.search(r.content.decode("utf-8", "replace"))]
+        return inv

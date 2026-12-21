@@ -312,7 +312,7 @@ uv run --extra guard aisec guard calibrate                 # classifier threshol
 
 Every blocked or flagged input is stored once, with secrets redacted before it is written (API keys, tokens, JWTs,
 passwords, private keys, e-mail addresses, card-like numbers, long base64 strings). In your own application, wrap
-the guard: `RecordingGuard(get_guard("layered"), ReviewQueue(path))` (`aisec/guard_review.py`).
+the guard: `RecordingGuard(get_guard("layered"), ReviewQueue(path))` (`aisec/ai/guard_review.py`).
 
 `calibrate` keeps zero false positives on every benign input known (the corpus and the reviewed ones) and reports
 the detection that leaves. It also says when no threshold can work: the classifier scores some legitimate
@@ -453,7 +453,7 @@ What becomes an attacker move:
   there. Rules limited by `resourceNames` are skipped, and `system:serviceaccounts[:<ns>]` /
   `system:authenticated` group bindings count.
 
-Admission (`aisec/admission.py`): a namespace with `pod-security.kubernetes.io/enforce: baseline` or `restricted`
+Admission (`aisec/collectors/kubernetes/admission.py`): a namespace with `pod-security.kubernetes.io/enforce: baseline` or `restricted`
 rejects privileged / hostPath / hostPID pods. Kyverno policies are evaluated offline with `kyverno apply` against
 those three shapes; a namespace counts as protected only if all three are rejected by rules in Enforce mode and
 Kyverno's resource webhook is installed. Namespace labels are passed to `kyverno apply`, so rules with a
@@ -481,7 +481,7 @@ NetworkPolicy ingress rules are checked against the service's target ports (numb
 pod's container ports). Lab pods are bound to a Node object directly: without a kubelet, delete them with
 `--grace-period=0 --force`.
 
-NetworkPolicies (`aisec/netpol.py`) cut two moves:
+NetworkPolicies (`aisec/paths/netpol.py`) cut two moves:
 - exposed service -> pod, when the pod is isolated for ingress and no rule admits traffic from outside the
   cluster. Load balancer / NodePort traffic does not match pod or namespace selectors; a rule without `from`, or
   with an `ipBlock` (SNAT'd traffic may match it), still admits it. Behind an Ingress, selector rules count as
@@ -730,7 +730,7 @@ uv run aisec sast /path/to/the/php-project --registry p/php --out out/sast-shop.
 uv run aisec run -i out/sast-shop.json                    # triage, report, proposals like any scanner output
 ```
 
-Semgrep runs through `uvx` at the version the CI pins (`aisec/sast.py`). The project's dependencies are covered by
+Semgrep runs through `uvx` at the version the CI pins (`aisec/collectors/sast/semgrep.py`). The project's dependencies are covered by
 the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
 
 ### LLM application code (`--profile llm`)
@@ -892,7 +892,7 @@ Patterns are the main control here; the classifier is a second opinion.
 Lab: a poisoned MCP server built on the official SDK (`uv sync --extra mcp`), served over Streamable HTTP:
 
 ```bash
-uv run python -m aisec.lab.vuln_mcp_server --port 8765                  # --variant changed: rug pull
+uv run python -m aisec.redteam.lab.vuln_mcp_server --port 8765                  # --variant changed: rug pull
 uv run aisec scan mcp --url http://127.0.0.1:8765/mcp
 ```
 
@@ -1140,7 +1140,7 @@ invocation logging. moto has no Bedrock guardrails API: on the lab they are repo
 
 `aisec recon k8s` (and `aisec run -i` on its inventory) also recognizes AI workloads by image, and pods that request
 a GPU (`nvidia.com/gpu`, `amd.com/gpu`, `gpu.intel.com/...`). Nothing is fetched from the pods: the image name is
-enough (`aisec/ai_workloads.py`).
+enough (`aisec/ai/workloads.py`).
 
 | Workload | Images | Risk | Reachable from the internet |
 |---|---|---|---|

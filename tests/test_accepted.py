@@ -3,12 +3,13 @@ import json
 from datetime import date
 
 import pytest
-
-from aisec import accepted, scan_docs
-from aisec.kb import KnowledgeBase
-from aisec.models import Finding, Severity
-from aisec.orchestrator import Config, Orchestrator
 from conftest import FIXTURES
+
+from aisec.ai import scan_docs
+from aisec.core import accepted
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Finding, Severity
+from aisec.orchestrator import Config, Orchestrator
 
 ROOT = FIXTURES.parents[1]
 

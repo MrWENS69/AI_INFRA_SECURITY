@@ -57,11 +57,15 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 - [Field testing](docs/FIELD-TESTING.md): the checks still to do on real systems, and what to report back.
 - [Deploy on a server](docs/DEPLOY.md): rootless container (Podman quadlet) or systemd timer.
 - [Notifications](docs/NOTIFICATIONS.md): Slack, e-mail, webhook.
-- [Architecture, measured results and opinions](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md).
+- [Architecture](docs/ARCHITECTURE.md): the package layers, what may import what, and where new code goes.
+- [Design notes, measured results and opinions](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md).
 
 ## Project layout
 
-- `aisec/`: the platform (agents, orchestrator, ingestion, attack paths, scanners, gateway, fuzzers, lab targets)
+- `aisec/`: the platform, in layers ([architecture](docs/ARCHITECTURE.md)): `core/` (findings, knowledge base,
+  triage, drift, notifications), `ai/` (MCP, documents, models, CI agents, guard, MCP gateway), `paths/` (attack
+  paths), `collectors/` (cloud, Kubernetes, hosts, web, images, code), `ingest/` (scanner parsers), `remediations/`
+  (proposals and executors), `exports/` (report, SARIF, OCSF, AI-BOM), `redteam/` (lab-only fuzzers and targets)
 - `tests/`: the pytest suite and real scanner / cloud fixtures (`uv run pytest -q`)
 - `policies/`: Cloud Custodian and Kyverno policies with their tests
 - `lab/`: deliberately weak lab targets (mock AWS seed, Kubernetes API server, Linux host, OpenAPI specs)
