@@ -1,0 +1,98 @@
+# Documentation site (GitHub Pages): built from docs/ with MkDocs Material, pinned in .github/workflows/docs.yml.
+#   uvx --from mkdocs==1.6.1 --with mkdocs-material==9.8.3 mkdocs serve      # local preview
+site_name: aisec
+site_description: Self-hosted security for cloud, Kubernetes, servers and AI systems
+site_url: https://mrwens69.github.io/AI_INFRA_SECURITY/
+repo_url: https://github.com/MrWENS69/AI_INFRA_SECURITY
+repo_name: MrWENS69/AI_INFRA_SECURITY
+edit_uri: edit/main/docs/
+docs_dir: docs
+exclude_docs: |
+  wiki/
+strict: true
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: info
+    unrecognized_links: warn
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+nav:
+  - Home: index.md
+  - Guides:
+      - First steps (15 minutes): FIRST-STEPS.md
+      - Getting started (every command): GETTING-STARTED.md
+      - Deploy on a server or in a cluster: DEPLOY.md
+      - Notifications: NOTIFICATIONS.md
+      - Dashboards: DASHBOARDS.md
+      - Reports, proposals and explanations: REPORTING-AND-EXPLANATIONS.md
+      - Field testing: FIELD-TESTING.md
+  - Design:
+      - Architecture: ARCHITECTURE.md
+      - Autonomous agents and LLM fuzzing: AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md
+      - Attack paths and defense: ATTACK-PATHS-AND-DEFENSE.md
+      - Coverage matrix: COVERAGE-MATRIX.md
+  - Background notes:
+      - About these notes: background.md
+      - AI and agents:
+          - Adversarial AI: ADVERSARIAL-AI.md
+          - AI attack vectors: AI-ATTACK-VECTORS.md
+          - Agent orchestration: AGENT-ORCHESTRATION.md
+          - Agents and skills: AGENTS-AND-SKILLS.md
+          - AI agents exploration: AI-AGENTS-EXPLORATION.md
+          - Autonomous loop: AUTONOMOUS-LOOP.md
+          - Continuous updates: CONTINUOUS.md
+          - Self-updating agents: SELF-UPDATING-AGENTS.md
+          - Reinforcement learning: REINFORCEMENT-LEARNING.md
+          - Next level: NEXT-LEVEL.md
+          - Ultimate tool: ULTIMATE-TOOL.md
+      - Fuzzing:
+          - Fuzzing techniques: FUZZING-TECHNIQUES.md
+          - LLM-based fuzzing: LLM-BASED-FUZZING.md
+          - Model-based fuzzing: MODEL-BASED-FUZZING.md
+      - Scanners:
+          - SAST scanning: SAST-SCANNING.md
+          - Semgrep in CI/CD: SEMGREP-CICD.md
+          - Custom Semgrep rules: SEMGREP-CUSTOM-RULES.md
+          - Semgrep rule syntax: SEMGREP-RULE-SYNTAX.md
+          - Trivy integration: TRIVY-INTEGRATION.md
+          - Trivy and Docker images: TRIVY-DOCKER-IMAGES.md
+          - Trivy severity: TRIVY-SEVERITY.md
+          - Snyk integration: SNYK-INTEGRATION.md
+          - Prowler controls: PROWLER-CONTROLS.md
+          - Prowler and Slack: PROWLER-SLACK.md
+          - Slack channels: SLACK-CHANNELS.md
+      - Vulnerabilities and detection:
+          - Critical vulnerabilities: CRITICAL-VULNERABILITIES.md
+          - CVE exploitation: CVE-EXPLOITATION.md
+          - CVE feeds: CVE-FEEDS.md
+          - Vulnerability catalog: VULNERABILITY-CATALOG.md
+          - Specific attack vectors: SPECIFIC-ATTACK-VECTORS.md
+          - Countermeasures: COUNTERMEASURES.md
+          - Detection methods: DETECTION-METHODS.md
+          - Drift detection: DRIFT-DETECTION.md
+      - Infrastructure:
+          - Database security: DATABASE-SECURITY.md
+          - Full network coverage: FULL-NETWORK-COVERAGE.md
+          - Kubernetes and Git: KUBERNETES-AND-GIT.md
+          - Kubernetes containers: KUBERNETES-CONTAINERS.md

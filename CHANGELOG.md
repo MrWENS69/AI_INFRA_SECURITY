@@ -36,6 +36,9 @@ minor version may change Python import paths, never the command line without a n
 - GitLab: `aisec export gitlab-sast` (SAST report 15.2.5, validated against the published schema, stable ids, CVE / CWE
   / OWASP / ATLAS identifiers) and `ci/gitlab/aisec.gitlab-ci.yml`, a job template running `aisec audit ai` in the
   published image with the report under `artifacts: reports: sast`. (#98)
+- Documentation site: MkDocs Material built from `docs/` (`mkdocs build --strict`: a broken link fails), deployed to
+  GitHub Pages from `main`; guides, design pages and the early exploration notes (marked as such) in the navigation,
+  every page reachable (tested). (#106)
 
 ### Fixed
 
