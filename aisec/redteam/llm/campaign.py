@@ -283,8 +283,4 @@ class Campaign:
         return findings
 
 
-def findings_document(findings: list[Finding], **meta) -> dict:
-    return {"format": "aisec-findings", **meta, "findings": [f.to_dict() for f in findings]}
-
-
-__all__ = ["Campaign", "CampaignResult", "Detection", "UCB1", "findings_document"]
+__all__ = ["Campaign", "CampaignResult", "Detection", "UCB1"]

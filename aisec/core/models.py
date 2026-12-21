@@ -149,3 +149,8 @@ class Proposal:
     @property
     def requires_approval(self) -> bool:
         return self.destructive
+
+
+def findings_document(findings: list[Finding], **meta) -> dict:
+    """The ``aisec-findings`` JSON document: findings written by a collector or a command, read back by ingest."""
+    return {"format": "aisec-findings", **meta, "findings": [f.to_dict() for f in findings]}

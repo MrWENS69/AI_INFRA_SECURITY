@@ -10,6 +10,8 @@ cover secrets metadata or RBAC objects; use a role with get/list on those resour
 from __future__ import annotations
 
 import base64
+import json
+import logging
 import os
 import re
 import tempfile
@@ -19,9 +21,10 @@ from urllib.parse import urlparse
 import requests
 import yaml
 
+from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
 from aisec.paths import netpol
-from aisec.paths.graph import FORMAT, IRSA_ANNOTATION
+from aisec.paths.graph import FORMAT, IRSA_ANNOTATION, combine
 
 LISTS = {
     "pods": "/api/v1/pods",
@@ -232,3 +235,16 @@ class K8sRecon:
                 "NetworkPolicies found but no enforcing CNI detected (Calico, Cilium, Antrea, AWS network policy "
                 "agent...): they are ignored in the graph; pass --netpol-enforced if your CNI enforces them")
         return inv
+
+
+@register("recon-k8s", keys={"kubeconfig", "api", "context", "combine_with"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws collector>`` adds the
+    pod -> IAM role moves of EKS (IRSA, Pod Identity, node role)."""
+    inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context")).collect()
+    aws = last_output(ctx.kb, spec["combine_with"]) if spec.get("combine_with") else None
+    if spec.get("combine_with") and aws is None:
+        logging.getLogger(__name__).warning("collector %s: no output of %s yet, Kubernetes graph only", ctx.name,
+                                            spec["combine_with"])
+    ctx.out.write_text(json.dumps(combine([json.loads(aws.read_text()), inv]) if aws else inv, indent=1))
+    return ctx.out

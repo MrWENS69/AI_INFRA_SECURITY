@@ -22,6 +22,7 @@ import yaml
 
 from aisec import ingest
 from aisec.collect import run_collectors
+from aisec.collectors import base as collectors
 from aisec.core import vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
@@ -67,6 +68,8 @@ class Config:
         unknown = set(data) - known
         if unknown:
             raise ValueError(f"unknown config keys: {sorted(unknown)}")
+        for spec in data.get("collect") or []:   # a typo must not silently turn a collector off
+            collectors.check(spec)
         return cls(**data)
 
 

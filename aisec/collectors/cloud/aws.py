@@ -14,9 +14,11 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from aisec.collectors.base import Context, register
 from aisec.paths.graph import FORMAT
 
 log = logging.getLogger(__name__)
@@ -465,3 +467,12 @@ class AwsRecon:
             return bool(s3.get_bucket_policy_status(Bucket=name)["PolicyStatus"]["IsPublic"])
         except Exception:  # noqa: BLE001 - no bucket policy
             return False
+
+
+@register("recon-aws", keys={"region", "endpoint", "scps"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-aws``: read-only AWS inventory -> attack paths (``endpoint`` for the moto lab, ``scps`` files)."""
+    inv = AwsRecon(region=spec.get("region", "eu-west-1"), endpoint=spec.get("endpoint"),
+                   scps=[json.loads(Path(f).read_text()) for f in spec.get("scps", [])]).collect()
+    ctx.out.write_text(json.dumps(inv, indent=1))
+    return ctx.out

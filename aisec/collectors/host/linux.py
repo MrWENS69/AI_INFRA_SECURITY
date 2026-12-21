@@ -24,7 +24,10 @@ import subprocess
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlparse
+
+from aisec.collectors.base import Context, register
 
 FORMAT = "aisec-host-inventory"
 
@@ -301,12 +304,6 @@ def parse_docker(containers: str, images: str, info: str) -> dict | None:
             "containers": [_container(c, *known.get(c.get("image_id", ""), (None, ""))) for c in lines]}
 
 
-def running_images(inv: dict) -> list[dict]:
-    """(name, image, digest) of every container (Podman and Docker): the input of the image scan collector."""
-    return [{"container": c["name"], "image": c["image"], "digest": c["digest"]}
-            for engine in ("podman", "docker") for c in ((inv.get(engine) or {}).get("containers") or [])]
-
-
 def parse_ssh_keys(text: str) -> list[dict]:
     """Lines "<bits> (<TYPE>) restricted|plain"; bits 0 / UNKNOWN when ssh-keygen could not read the key."""
     out = []
@@ -508,3 +505,12 @@ class HostRecon:
             "podman": parse_podman(raw["podman_containers"], raw["podman_images"], raw["podman_rootless"]),
             "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
         }
+
+
+@register("recon-host", keys={"target", "identity", "known_hosts", "authorized"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts)."""
+    runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
+                       authorized=bool(spec.get("authorized")))
+    ctx.out.write_text(json.dumps(HostRecon(runner, spec.get("name") or runner.host).collect(), indent=1))
+    return ctx.out

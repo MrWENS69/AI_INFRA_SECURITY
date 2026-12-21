@@ -27,8 +27,8 @@ From the bottom up. "May import" lists the other packages a package may use; it 
 | `aisec/core/` | `models` (Finding, Proposal, Severity), `kb` (SQLite knowledge base and audit trail), `scope` (scope guard for active tests), `sanitize`, `llm`, `intel` (CISA KEV, EPSS), `multilingual`, `deobfuscate`, and the loop agents that only need findings: `triage`, `drift`, `feedback`, `accepted`, `vex`, `notify` | nothing |
 | `aisec/ai/` | AI security: `mcp_scan` (MCP configurations and tool descriptions), `scan_docs` (hidden injections in RAG documents), `scan_model` (model files that run code on load), `scan_workflows` (AI agents in CI), `workloads` (AI workload catalog), and the runtime defenses `guard`, `guard_review`, `mcp_gateway` | `core` |
 | `aisec/paths/` | attack-path engine: `graph` (one graph for AWS, Kubernetes and EKS, IAM evaluation, cheapest paths, choke points, Mermaid), `netpol` (NetworkPolicy evaluation) | `core`, `ai` |
-| `aisec/collectors/` | read-only collectors by target: `cloud/aws`, `kubernetes/{recon, admission, policies}`, `host/linux`, `web/{recon, nuclei}`, `images/{sbom, research}`, `sast/semgrep` | `core`, `ai`, `paths` |
 | `aisec/ingest/` | one parser per scanner output (Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, Falco, garak, promptfoo, PyRIT, nuclei, aisec inventories...) | `core`, `ai`, `paths` |
+| `aisec/collectors/` | read-only collectors by target: `cloud/aws`, `kubernetes/{recon, admission, policies}`, `host/linux`, `web/{recon, nuclei}`, `images/{sbom, research}`, `sast/semgrep`, `ai/scanners`, `logs/jsonl`; `base` holds the `Collector` registry | `core`, `ai`, `paths`, `ingest` |
 | `aisec/remediations/` | `proposals` (catalog `aisec/data/remediations.yaml` and attack-path fixes), `custodian` and `kubernetes` (executors behind the approval gate) | `core`, `ai`, `paths` |
 | `aisec/exports/` | `report` (Markdown / HTML report) and `trends`, `sarif`, `ocsf`, `aibom` (CycloneDX 1.6) | `core`, `ai`, `paths`, `ingest` |
 | `aisec/redteam/` | lab-only: `llm/` and `api/` fuzzers, `runner`, `integrations/` (garak, promptfoo, PyRIT), `lab/` (vulnerable targets), `selftest`, `bench`, `guard_eval` | every package above |
@@ -39,16 +39,18 @@ Rules that follow from the table:
 - `core` depends on nothing else: it can be reused or split out on its own.
 - No package imports the application layer, and nothing outside it imports `redteam`: the attack tooling can be
   left out of a deployment that only defends.
-- A collector only imports its own target folder (`collectors/kubernetes/recon` uses `collectors/kubernetes/admission`,
-  never `collectors/cloud/aws`) and never the parsers: a collector writes a file, `ingest` reads it. That file is the
-  contract, so a collector can also run elsewhere (a server, a CI job) and its output be ingested here.
+- A collector only imports its own target folder and `collectors/base` (`collectors/kubernetes/recon` uses
+  `collectors/kubernetes/admission`, never `collectors/cloud/aws`). It may use a parser to turn raw tool output
+  into findings, but it always writes a file that `ingest` reads: that file is the contract, so a collector can also
+  run elsewhere (a server, a CI job) and its output be ingested here.
 
 ## Where new code goes
 
 | You add | Put it in | With |
 |---|---|---|
 | a parser for a scanner's output | `aisec/ingest/<tool>.py`, registered in `aisec/ingest/__init__.py` | a real (anonymized) sample in `tests/fixtures/` |
-| a collector for a new kind of target | `aisec/collectors/<target>/`, a `collect:` entry in `aisec/collect.py` | read-only access, scope guard for active checks |
+| a scheduled collector | `aisec/collectors/<target>/`: a function `scheduled(spec, ctx)` decorated with `@register("<kind>", keys={...})`, and the kind in `BUILTIN` of `aisec/collectors/base.py` | read-only access, scope guard for active checks (`SCOPE_KEYS`) |
+| a collector in another package | an entry point in the `aisec.collectors` group, named after the kind, pointing at the module that registers it | the same contract |
 | an AI-specific scanner or runtime control | `aisec/ai/` | positive and negative cases |
 | a new attacker move | `aisec/paths/graph.py` | the fix that removes the edge |
 | a fix | `aisec/data/remediations.yaml` (Custodian policies must pass `custodian validate`) | verification steps |

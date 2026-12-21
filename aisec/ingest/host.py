@@ -345,3 +345,9 @@ def _container_checks(add, c: dict, rootless: bool, now: int) -> None:
         add("container-secret-in-env", Severity.MEDIUM, f"{name} gets secrets as plain environment variables",
             "Variable names (values were not read): " + ", ".join(secrets) + ". Plain env vars show up in inspect, "
             "/proc and crash dumps: use podman secrets (mounted files).", where, category="secrets")
+
+
+def running_images(inv: dict) -> list[dict]:
+    """(name, image, digest) of every container (Podman and Docker): the input of the image scan collector."""
+    return [{"container": c["name"], "image": c["image"], "digest": c["digest"]}
+            for engine in ("podman", "docker") for c in ((inv.get(engine) or {}).get("containers") or [])]

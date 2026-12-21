@@ -13,6 +13,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from aisec.collectors.base import Context, as_list, register
+
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
 PROFILES = {"php": ROOT / ".semgrep" / "php-rules.yml", "llm": ROOT / ".semgrep" / "llm-rules.yml"}
@@ -40,3 +42,10 @@ def scan(path: str | Path, out: str | Path, profile: str = "php", registry: list
     if proc.returncode not in (0, 1):  # 1 = findings with --error, not a failure
         raise RuntimeError(f"semgrep failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
     return json.loads(Path(out).read_text())
+
+
+@register("sast", keys={"path", "profile", "registry"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``sast``: a Semgrep profile on a project folder, scanned in place."""
+    scan(spec["path"], ctx.out, profile=spec.get("profile", "php"), registry=as_list(spec.get("registry")))
+    return ctx.out
