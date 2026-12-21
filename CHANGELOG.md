@@ -3,6 +3,18 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## Unreleased
+
+### Added
+
+- `aisec sast --profile mcp`: Semgrep rules for MCP server code (Python mcp / FastMCP, TypeScript SDK): tool
+  arguments reaching a shell, `eval`, SQL, file paths or URLs; secrets returned in tool results; computed tool
+  descriptions; servers listening on every interface. Inspired by Cisco's MCP scanner. (#116)
+
+### Changed
+
+- Releases group several merged tickets again (no version per pull request). (#116)
+
 ## v0.3.1 - 2026-12-21 - one updater per pin
 
 ### Fixed

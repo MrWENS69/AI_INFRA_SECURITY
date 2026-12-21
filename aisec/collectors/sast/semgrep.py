@@ -17,7 +17,8 @@ from aisec.collectors.base import Context, as_list, register
 
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
-PROFILES = {"php": ROOT / ".semgrep" / "php-rules.yml", "llm": ROOT / ".semgrep" / "llm-rules.yml"}
+PROFILES = {"php": ROOT / ".semgrep" / "php-rules.yml", "llm": ROOT / ".semgrep" / "llm-rules.yml",
+            "mcp": ROOT / ".semgrep" / "mcp-rules.yml"}
 
 
 def semgrep_command(path: str | Path, out: str | Path, profile: str, registry: list[str] | None = None) -> list[str]:

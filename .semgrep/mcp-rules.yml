@@ -1,0 +1,215 @@
+# MCP server profile: what the code behind a tool does with the arguments the model sends. The model fills tool
+# arguments from whatever it read (a web page, a document, a user message): treat them like request data.
+# Tests: .semgrep/mcp-rules.py and .semgrep/mcp-rules.ts (`semgrep --test --config .semgrep/mcp-rules.yml <file>`).
+# Scan an MCP server's repository in place: `aisec sast <path> --profile mcp` (docs/GETTING-STARTED.md).
+rules:
+  # ---------------------------------------------------------------- Python (mcp SDK, FastMCP)
+  - id: mcp-tool-argument-to-shell
+    message: A tool argument reaches a shell or eval / exec. Whoever steers the model (a prompt injection in anything it reads) runs commands on the MCP server's host. Map the argument to an allowlist and pass a list of arguments without a shell.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: &py-tool-args
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$S.tool(...)
+                  def $F(..., $ARG, ...):
+                    ...
+              - pattern-inside: |
+                  @$S.tool(...)
+                  async def $F(..., $ARG, ...):
+                    ...
+              - pattern-inside: |
+                  @$S.call_tool()
+                  async def $F(..., $ARG, ...):
+                    ...
+          - focus-metavariable: $ARG
+    pattern-sinks:
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: subprocess.$CALL(..., shell=True, ...)
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - patterns:
+          - pattern: asyncio.create_subprocess_shell($CMD, ...)
+          - focus-metavariable: $CMD
+
+  - id: mcp-tool-argument-to-sql
+    message: A tool argument is built into a SQL query. The model, or whoever injects instructions into it, can read or change any table. Use query parameters.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: *py-tool-args
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CUR.execute($Q, ...)
+              - pattern: $CUR.executemany($Q, ...)
+              - pattern: $CUR.executescript($Q)
+          - focus-metavariable: $Q
+          - pattern-either:
+              - pattern: f"..."
+              - pattern: $A + $B
+              - pattern: $A % $B
+              - pattern: $A.format(...)
+
+  - id: mcp-tool-argument-to-file-path
+    message: A tool argument is used as a file path without being confined to an allowed folder. "../../.ssh/id_rsa" or an absolute path reads or overwrites any file the server can reach. Resolve the path and check it stays under the allowed root (Path.resolve() then is_relative_to()).
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-22: Path Traversal", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: *py-tool-args
+    pattern-sanitizers:
+      - by-side-effect: true          # `if not target.is_relative_to(ROOT): raise` confines target from then on
+        patterns:
+          - pattern-either:
+              - pattern: $P.is_relative_to(...)
+              - pattern: os.path.commonpath([..., $P, ...])
+          - focus-metavariable: $P
+      - pattern: safe_join(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($PATH, ...)
+              - pattern: pathlib.Path($PATH, ...)
+              - pattern: Path($PATH, ...)
+              - pattern: os.remove($PATH)
+              - pattern: os.unlink($PATH)
+              - pattern: shutil.rmtree($PATH, ...)
+              - pattern: shutil.copy($PATH, ...)
+          - focus-metavariable: $PATH
+
+  - id: mcp-tool-argument-to-url-fetch
+    message: The server fetches a URL that comes from a tool argument. The model can be steered to reach internal services or the cloud metadata endpoint (169.254.169.254) through the MCP server. Check the host against an allowlist before fetching.
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-918: Server-Side Request Forgery", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: *py-tool-args
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.$M($URL, ...)
+              - pattern: httpx.$M($URL, ...)
+              - pattern: $CLIENT.get($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+          - focus-metavariable: $URL
+
+  - id: mcp-secret-in-tool-result
+    message: A tool returns a value read from the environment. Tool results go into the model's context and from there to whoever talks to the model. Never return credentials; return what the call achieved.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-200: Exposure of Sensitive Information", owasp-llm: "LLM02: Sensitive Information Disclosure", category: security, profile: mcp}
+    mode: taint
+    pattern-sources:
+      - pattern: os.environ[...]
+      - pattern: os.environ.get(...)
+      - pattern: os.getenv(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$S.tool(...)
+                  def $F(...):
+                    ...
+              - pattern-inside: |
+                  @$S.tool(...)
+                  async def $F(...):
+                    ...
+          - pattern: return $X
+          - focus-metavariable: $X
+
+  - id: mcp-tool-description-not-constant
+    message: The tool description is computed. The model reads descriptions as instructions; text that reaches it from a file, the network or user data can poison the tool (and change after users approved it). Keep descriptions as literal strings.
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-1427: Improper Neutralization of Input Used for LLM Prompting", owasp-llm: "LLM01: Prompt Injection", category: security, profile: mcp}
+    patterns:
+      - pattern: |
+          @$S.tool(..., description=$D, ...)
+          def $F(...):
+            ...
+      - pattern-not: |
+          @$S.tool(..., description="...", ...)
+          def $F(...):
+            ...
+
+  - id: mcp-server-listens-on-all-interfaces
+    message: The MCP server listens on every interface. Without authentication in front of it, anyone who reaches the host can list and call its tools. Bind to 127.0.0.1, or put it behind an authenticating proxy (or the aisec MCP gateway).
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-1327: Binding to an Unrestricted IP Address", category: security, profile: mcp}
+    pattern-either:
+      - pattern: FastMCP(..., host="0.0.0.0", ...)
+      - pattern: $M.run(..., host="0.0.0.0", ...)
+      - pattern: $M.settings.host = "0.0.0.0"
+
+  # ---------------------------------------------------------------- TypeScript / JavaScript (@modelcontextprotocol/sdk)
+  - id: mcp-ts-tool-argument-to-shell
+    message: A tool argument reaches a shell command or eval. Whoever steers the model runs commands on the MCP server's host. Use execFile / spawn with an argument list and an allowlist of commands.
+    languages: [typescript, javascript]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: &ts-tool-args
+      - patterns:
+          - pattern-either:
+              - pattern-inside: $S.tool(..., async ($ARGS) => { ... })
+              - pattern-inside: $S.tool(..., ($ARGS) => { ... })
+              - pattern-inside: $S.registerTool(..., async ($ARGS) => { ... })
+              - pattern-inside: $S.registerTool(..., ($ARGS) => { ... })
+          - focus-metavariable: $ARGS
+    pattern-sinks:
+      - pattern: exec(...)
+      - pattern: execSync(...)
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: mcp-ts-tool-argument-to-file-path
+    message: A tool argument is used as a file path without being confined to an allowed folder. Resolve it and check it stays under the allowed root before reading or writing.
+    languages: [typescript, javascript]
+    severity: WARNING
+    metadata: {cwe: "CWE-22: Path Traversal", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: *ts-tool-args
+    pattern-sanitizers:
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $P.startsWith(...)
+              - pattern: isInside($P, ...)
+          - focus-metavariable: $P
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fs.readFile($PATH, ...)
+              - pattern: fs.readFileSync($PATH, ...)
+              - pattern: fs.writeFile($PATH, ...)
+              - pattern: fs.writeFileSync($PATH, ...)
+              - pattern: fs.promises.readFile($PATH, ...)
+              - pattern: readFile($PATH, ...)
+              - pattern: writeFile($PATH, ...)
+              - pattern: fs.rm($PATH, ...)
+              - pattern: fs.unlink($PATH, ...)
+          - focus-metavariable: $PATH
+
+  - id: mcp-ts-tool-argument-to-fetch
+    message: The server fetches a URL that comes from a tool argument (SSRF through the MCP server). Check the host against an allowlist before fetching.
+    languages: [typescript, javascript]
+    severity: WARNING
+    metadata: {cwe: "CWE-918: Server-Side Request Forgery", owasp-llm: "LLM06: Excessive Agency", category: security, profile: mcp}
+    mode: taint
+    pattern-sources: *ts-tool-args
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL, ...)
+              - pattern: axios.get($URL, ...)
+              - pattern: axios($URL, ...)
+          - focus-metavariable: $URL

@@ -160,6 +160,8 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/php-rules.yml .semgrep/php-rules.php --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.py --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.js --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/mcp-rules.yml .semgrep/mcp-rules.py --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/mcp-rules.yml .semgrep/mcp-rules.ts --metrics off
 
   python-versions:
     name: Tests on Python ${{ matrix.python }}
