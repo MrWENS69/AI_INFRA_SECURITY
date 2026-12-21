@@ -7,9 +7,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
-- AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
-  high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
-  caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
+- Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
+  request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
@@ -23,6 +22,9 @@ minor version may change Python import paths, never the command line without a n
 - Reusable GitHub Action (`uses: MrWENS69/AI_INFRA_SECURITY@<version>`): every AI check, SARIF to code
   scanning, a job summary; pre-commit hooks for workflows, MCP configurations, documents and model files;
   `--out -` and `--fail-on` on `aisec scan mcp|workflows|docs|model`. (#81)
+- AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
+  high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
+  caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
 
 ### Changed
 
