@@ -114,3 +114,49 @@ def test_large_pytorch_archive_is_read_from_its_index(tmp_path, monkeypatch):
     assert (tmp_path / "big.pt").stat().st_size > 4096
     rules = _rules(tmp_path / "big.pt")
     assert any(c.endswith(".system") for c in rules["model-dangerous-import"]) and "model-malformed" not in rules
+
+
+def _keras_file(path, lambda_name="unsafe_lambda"):
+    """A minimal Keras 3 .keras archive (a zip of config.json + metadata.json) with one Lambda layer. The Lambda's
+    serialized code is a harmless base64 marker: aisec flags the Lambda layer itself, never runs or decodes it."""
+    import base64
+
+    config = {"module": "keras", "class_name": "Sequential", "config": {"name": "seq", "layers": [
+        {"module": "keras.layers", "class_name": "Dense", "config": {"name": "dense", "units": 1}},
+        {"module": "keras.layers", "class_name": "Lambda", "config": {
+            "name": lambda_name,
+            "function": {"class_name": "__lambda__", "config": {
+                "code": base64.b64encode(b"AISEC-LAB-MARKER-not-real-code").decode()}}}}]}}
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("metadata.json", json.dumps({"keras_version": "3.5.0"}))
+        z.writestr("config.json", json.dumps(config))
+
+
+def test_keras_lambda_layer_is_flagged(tmp_path):
+    m = tmp_path / "model.keras"
+    _keras_file(m)
+    rules = _rules(m)
+    assert "model-keras-lambda" in rules and rules["model-keras-lambda"] == ["unsafe_lambda"]
+    entry = scan_model.scan_file(m)
+    assert entry["format"] == "keras" and "AISEC-LAB-MARKER" not in json.dumps(entry)  # the code is never kept
+
+
+def test_keras_without_lambda_is_clean(tmp_path):
+    m = tmp_path / "safe.keras"
+    with zipfile.ZipFile(m, "w") as z:
+        z.writestr("metadata.json", json.dumps({"keras_version": "3.5.0"}))
+        z.writestr("config.json", json.dumps({"class_name": "Sequential", "config": {"layers": [
+            {"class_name": "Dense", "config": {"name": "d", "units": 2}}]}}))
+    assert _rules(m) == {}
+
+
+def test_legacy_h5_keras_lambda_heuristic(tmp_path):
+    """A byte blob with the HDF5 magic and a model_config attribute carrying a Lambda layer: the header scan finds it
+    without an HDF5 library (this is the heuristic the scanner uses for .h5)."""
+    m = tmp_path / "old.h5"
+    config = json.dumps({"class_name": "Sequential", "config": {"layers": [
+        {"class_name": "Lambda", "config": {"name": "h5_lambda"}}]}})
+    blob = b"\x89HDF\r\n\x1a\n" + b"\x00" * 64 + b"model_config" + b"\x00\x00" + config.encode() + b"\x00" * 16
+    m.write_bytes(blob)
+    rules = _rules(m)
+    assert rules.get("model-keras-lambda") == ["h5_lambda"]

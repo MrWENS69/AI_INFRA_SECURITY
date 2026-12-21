@@ -5,6 +5,12 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec scan model` detects Keras Lambda-layer code execution: a `.keras` (zip) or legacy `.h5`/HDF5 model with a
+  Lambda layer runs arbitrary Python when loaded (Keras's `safe_mode` blocks it), reported as `model-keras-lambda`
+  (high). The layer configuration is read as JSON; Keras is never loaded and the serialized code is never decoded. (#187)
+
 ## v0.3.7 - 2026-12-21 - AI apps and model servers from outside, OpenAI-compatible fallback, SIEM detections for exposed services
 
 Helm chart 0.2.7 (appVersion 0.3.7).

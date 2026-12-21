@@ -10,6 +10,8 @@ row) and ``.npy`` / ``.npz`` object arrays.
   ``exec`` / ``__import__``, ``runpy``, ``socket``...) is reported as critical.
 - An import outside what model files legitimately use (torch storages and rebuild helpers, numpy, collections,
   plain builtins...) is reported for review.
+- Keras models (`.keras` zip, legacy `.h5`/HDF5) run arbitrary Python on load when they carry a Lambda layer;
+  the layer configuration is read (JSON, never Keras) and reported.
 - safetensors and GGUF cannot run code on load; their header is checked for sanity.
 
 Nothing here imports torch, numpy or the pickled modules.
@@ -27,7 +29,7 @@ from pathlib import Path
 
 FORMAT = "aisec-model-scan/1"
 EXTENSIONS = {".pkl", ".pickle", ".joblib", ".pt", ".pth", ".bin", ".ckpt", ".npy", ".npz", ".safetensors", ".gguf",
-              ".dat", ".model", ".sav"}
+              ".dat", ".model", ".sav", ".keras", ".h5", ".hdf5"}
 PY2_NAMES = {"__builtin__": "builtins", "copy_reg": "copyreg", "exceptions": "builtins", "cPickle": "pickle",
              "commands": "subprocess", "urllib2": "urllib.request", "httplib": "http.client"}
 PICKLE_SUFFIXES = {".pkl", ".pickle", ".joblib", ".pt", ".pth", ".bin", ".ckpt", ".dat", ".model", ".sav"}
@@ -165,8 +167,64 @@ def _read(path: Path) -> bytes:
         return fh.read(MAX_PICKLE)
 
 
+def _keras_lambdas(config: bytes) -> list[str]:
+    """Names of the Lambda layers in a Keras model config (JSON). A Lambda layer carries serialized Python that Keras
+    runs when the model is loaded (``safe_mode=False``); its presence is the signal, whatever the code does."""
+    try:
+        doc = json.loads(config)
+    except (ValueError, TypeError):
+        return []
+    found: list[str] = []
+    stack = [doc]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if node.get("class_name") == "Lambda":
+                name = ""
+                cfg = node.get("config")
+                if isinstance(cfg, dict):
+                    name = str(cfg.get("name") or "")
+                found.append(name or "lambda")
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return found
+
+
+def _hdf5_keras_lambdas(data: bytes) -> list[str]:
+    """Legacy Keras ``.h5``: the model architecture is stored as a ``model_config`` JSON attribute. Without an HDF5
+    parser, find that JSON by its braces and read the Lambda layers from it (a bounded, best-effort scan)."""
+    marker = data.find(b"model_config")
+    if marker == -1:
+        return []
+    start = data.find(b"{", marker)
+    if start == -1:
+        return []
+    depth, end, in_str, esc = 0, -1, False, False
+    for i in range(start, min(len(data), start + 8 * 1024 * 1024)):
+        c = data[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif c == 0x5C:
+                esc = True
+            elif c == 0x22:
+                in_str = False
+        elif c == 0x22:
+            in_str = True
+        elif c == 0x7B:
+            depth += 1
+        elif c == 0x7D:
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                break
+    return _keras_lambdas(data[start:end]) if end != -1 else []
+
+
 def scan_file(path: Path) -> dict:
-    entry: dict = {"path": str(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None}
+    entry: dict = {"path": str(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None,
+                   "keras_lambda": []}
     with path.open("rb") as fh:
         head = fh.read(16)
     blobs: list[tuple[str, bytes]] = []
@@ -176,8 +234,11 @@ def scan_file(path: Path) -> dict:
             # multi-GB checkpoint is analyzed without being held in memory
             with zipfile.ZipFile(path) as z:
                 names = z.namelist()
+                is_keras = path.suffix == ".keras" or "config.json" in names and "metadata.json" in names
                 entry["format"] = ("pytorch-zip" if any(n.endswith("/data.pkl") or n == "data.pkl" for n in names)
-                                   else "npz" if path.suffix == ".npz" else "zip")
+                                   else "keras" if is_keras else "npz" if path.suffix == ".npz" else "zip")
+                if is_keras and "config.json" in names and z.getinfo("config.json").file_size <= MAX_PICKLE:
+                    entry["keras_lambda"] = _keras_lambdas(z.read("config.json"))
                 for n in names:
                     info = z.getinfo(n)
                     if info.file_size > MAX_PICKLE:
@@ -197,6 +258,10 @@ def scan_file(path: Path) -> dict:
             blobs.append((path.name, inner))
     elif head[:4] == b"GGUF":
         entry["format"] = "gguf"
+    elif head[:8] == b"\x89HDF\r\n\x1a\n":
+        entry["format"] = "keras-hdf5"
+        with path.open("rb") as fh:
+            entry["keras_lambda"] = _hdf5_keras_lambdas(fh.read(16 * 1024 * 1024))  # model_config lives in the header
     elif path.suffix == ".safetensors":
         entry["format"] = "safetensors"
         entry["error"] = _safetensors(path)
