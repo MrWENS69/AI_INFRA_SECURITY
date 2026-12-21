@@ -1,0 +1,51 @@
+{{- if .Values.rbac.create }}
+# Read-only: what `aisec recon k8s` lists for the attack-path graph. No write verb anywhere.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "aisec.fullname" . }}-recon
+  labels:
+    {{- include "aisec.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, serviceaccounts, namespaces, nodes]
+    verbs: [get, list, watch]
+  {{- if .Values.rbac.secretNames }}
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [list]
+  {{- end }}
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, clusterroles, rolebindings, clusterrolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [daemonsets]
+    verbs: [get, list]
+  - apiGroups: [kyverno.io]
+    resources: [clusterpolicies, policies]
+    verbs: [get, list]
+  - apiGroups: [constraints.gatekeeper.sh]
+    resources: ["*"]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "aisec.fullname" . }}-recon
+  labels:
+    {{- include "aisec.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "aisec.fullname" . }}-recon
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "aisec.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

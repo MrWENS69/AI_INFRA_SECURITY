@@ -3,6 +3,14 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## Unreleased
+
+### Added
+
+- Helm chart `deploy/helm/aisec`: `aisec watch` as a Deployment or one cycle as a CronJob, read-only ClusterRole
+  (secret names opt-in), restricted pods, NetworkPolicy, knowledge base on a volume; installed on a kind cluster in
+  CI. `aisec recon k8s --in-cluster` (automatic in a pod): the pod's service account. (#80)
+
 ## v0.2.0 - 2026-12-21 - modular architecture
 
 Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and

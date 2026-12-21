@@ -622,3 +622,24 @@ def test_recon_reads_gatekeeper_constraints():
     assert inv["gatekeeper_webhook"] and inv["gatekeeper_constraints"] == [{
         "kind": "K8sPSPPrivilegedContainer", "name": "no-priv", "enforcement_action": "warn",
         "match": {"namespaces": ["shop"]}, "parameters": {}}]
+
+
+def test_in_cluster_service_account(tmp_path, monkeypatch):
+    from aisec.collectors.kubernetes.recon import K8sRecon, in_cluster_available
+
+    sa = tmp_path / "sa"
+    sa.mkdir()
+    monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
+    assert not in_cluster_available(sa)
+    with pytest.raises(ValueError, match="not running in a Kubernetes pod"):
+        K8sRecon(in_cluster=True, sa_dir=sa)
+    (sa / "token").write_text("tok-123\n")
+    (sa / "ca.crt").write_text("ca")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.96.0.1")
+    monkeypatch.setenv("KUBERNETES_SERVICE_PORT", "443")
+    monkeypatch.setenv("KUBECONFIG", str(tmp_path / "missing"))
+    r = K8sRecon(sa_dir=sa)                      # no kubeconfig anywhere: the pod's service account
+    assert r.server == "https://10.96.0.1:443" and r.verify == str(sa / "ca.crt")
+    assert r.session.headers["Authorization"] == "Bearer tok-123"
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "fd00::1")
+    assert K8sRecon(in_cluster=True, sa_dir=sa).server == "https://[fd00::1]:443"

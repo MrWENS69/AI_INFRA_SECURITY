@@ -1,4 +1,4 @@
-# Running aisec on a server
+# Running aisec on a server or in a cluster
 
 aisec can watch your servers and sites from a small rootless container on one of them (or on any machine that
 reaches them): collectors on a schedule, triage, reports, notifications, fixes waiting for your approval.
@@ -78,3 +78,29 @@ systemctl --user restart aisec        # or wait for the next timer run
 ```
 
 The CI builds this image and runs `aisec doctor` and a cycle on a sample report in it on every PR.
+
+## 6. In a Kubernetes cluster (Helm)
+
+The chart in `deploy/helm/aisec` runs the same image in a cluster and scans the cluster it runs in, read-only:
+
+```bash
+kubectl create namespace aisec
+kubectl -n aisec create secret generic aisec-env --from-literal=SLACK_WEBHOOK_URL=...   # optional, never in values
+helm install aisec deploy/helm/aisec -n aisec --set existingSecret=aisec-env
+helm install aisec deploy/helm/aisec -n aisec --set mode=cycle --set schedule="17 */6 * * *"   # or one cycle per run
+```
+
+| What | Default | Why |
+|---|---|---|
+| `mode` | `watch`: a Deployment running `aisec watch` | `cycle`: a CronJob running one cycle on `schedule` (one writer of the knowledge base either way) |
+| `config` | `intel` and `recon-k8s` with `in_cluster: true` | the whole `aisec.yaml` (see `config/aisec.example.yaml`), mounted read-only; paths under `/data` |
+| pods | non-root (uid 10001), read-only root filesystem, no capabilities, seccomp `RuntimeDefault`, no privilege escalation | passes the restricted Pod Security profile and this repository's Kyverno policies |
+| `rbac` | a ClusterRole with get / list / watch on what the attack graph needs, nothing else | `rbac.secretNames=true` adds `list secrets` so paths can end at the secrets a pod reads. Kubernetes cannot limit that to metadata: it also lets the service account read secret data (aisec only asks for names) |
+| `networkPolicy` | no ingress; egress to DNS and TCP 443 / 6443 | narrow `networkPolicy.egress` to your API server and proxy |
+| `persistence` | a 2 GiB PersistentVolumeClaim for `/data` (knowledge base, reports, intel cache) | `persistence.existingClaim` to reuse one |
+| `image` | `ghcr.io/mrwens69/aisec:<appVersion>` | `image.digest=sha256:...` pins it |
+| `serviceAccount.annotations` | none | e.g. `eks.amazonaws.com/role-arn` of a read-only role to add `recon-aws` (EKS: one graph for the cluster and the account) |
+
+The reports are on the volume (`/data/out/latest-report.html`). In `cycle` mode, run one now with
+`kubectl -n aisec create job --from=cronjob/aisec aisec-now`. The CI installs the chart on a kind cluster with the
+image of each change and checks that a cycle sees the cluster (`.github/workflows/kubernetes-deploy.yml`).

@@ -29,7 +29,7 @@ def cmd_recon_k8s(args) -> int:
     from aisec.collectors.kubernetes.recon import K8sRecon
 
     inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
-                   netpol_enforced=args.netpol_enforced).collect()
+                   netpol_enforced=args.netpol_enforced, in_cluster=args.in_cluster).collect()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(inv, indent=1))
     print(f"inventory: {len(inv['pods'])} pods, {len(inv['services'])} services, {len(inv['service_accounts'])} "
@@ -139,6 +139,8 @@ def register(sub) -> None:
     rk.add_argument("--kubeconfig", help="default: $KUBECONFIG or ~/.kube/config (token or client certificate)")
     rk.add_argument("--context")
     rk.add_argument("--api", help="API URL without auth, e.g. `kubectl proxy` at http://127.0.0.1:8001 (any auth plugin)")
+    rk.add_argument("--in-cluster", action="store_true",
+                    help="use the pod's service account (automatic in a pod when no kubeconfig exists)")
     rk.add_argument("--out", default="out/k8s-inventory.json")
     rk.add_argument("--paths", action="store_true", help="print the attack paths right away")
     rk.add_argument("--fixes", action="store_true", help="with --paths: the fixes that cut the most paths")
