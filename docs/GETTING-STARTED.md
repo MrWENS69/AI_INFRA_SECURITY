@@ -1664,6 +1664,38 @@ uv run aisec run -i out/agent-scan.json
 
 Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
 
+## 37. GitHub repository settings (`aisec recon github`)
+
+A pipeline is only as safe as the repository settings around it: who can push to the default branch, what the Actions
+token may do, which keys and webhooks exist. `aisec recon github` reads them through the REST API (GET only) and turns
+the gaps into findings.
+
+```bash
+export GITHUB_TOKEN=...        # fine-grained, read-only: Administration, Webhooks, Secret scanning / Dependabot / Code scanning alerts
+uv run aisec recon github --repo wens/app --repo wens/site --out out/github-posture.json
+uv run aisec run -i out/github-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `gh-branch-unprotected`, `gh-branch-force-push` | high | no rules on the default branch, or force pushes allowed |
+| `gh-branch-no-pull-request`, `gh-branch-no-required-checks`, `gh-branch-deletion` | medium | direct pushes, CI not required, branch deletable |
+| `gh-branch-no-review`, `gh-ruleset-bypass` | low | no approval needed, a role that always bypasses the rules |
+| `gh-actions-token-write`, `gh-actions-can-approve` | high | `GITHUB_TOKEN` writes by default, Actions may approve pull requests |
+| `gh-actions-all-allowed`, `gh-actions-sha-pinning-off` | medium / low | any action may run, tags allowed instead of commit SHAs |
+| `gh-deploy-key-write`, `gh-deploy-key-stale` | high / low | deploy keys that can push, keys unused for 90 days |
+| `gh-webhook-http`, `gh-webhook-insecure-ssl`, `gh-webhook-no-secret` | high / medium | webhooks in clear, without TLS checks or without a signature secret |
+| `gh-secret-alert` | critical when still valid | open secret-scanning alerts |
+| `gh-dependabot-*`, `gh-code-scanning-*` | the alert's | open Dependabot and code-scanning alerts |
+| `gh-secret-scanning-off`, `gh-push-protection-off`, `gh-no-private-vuln-reporting` | high to low | security features left off |
+
+Whatever the token cannot read is listed in one `gh-posture-unreadable` finding instead of failing, so the report says
+what was not checked; with no token, a public repository still shows its branch rules and rulesets. Nothing secret is
+kept: deploy keys lose their key, webhooks their secret and the query string of their URL, secret-scanning alerts
+their secret. The collector `github-posture` (`repos`, `api`) runs it on a schedule; `--api https://host/api/v3`
+reads GitHub Enterprise Server (https only, the token is sent there). Workflow files themselves are better checked by
+[zizmor](https://github.com/zizmorcore/zizmor) (its SARIF goes through `aisec run -i`) and `aisec scan workflows`.
+
 ## Troubleshooting
 
 | Symptom | Fix |

@@ -85,6 +85,28 @@ def cmd_recon_web(args) -> int:
     return 0
 
 
+def cmd_recon_github(args) -> int:
+    from aisec.collectors.github import posture
+    from aisec.core import sanitize
+    from aisec.ingest import github_posture
+
+    try:
+        docs = posture.collect(args.repo, api=args.api)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
+        f.to_dict() for d in docs for f in github_posture.parse(d)]}, indent=1, default=str))
+    for d in docs:
+        findings = github_posture.parse(d)
+        print(f"{d['repo']}: {len(findings)} finding(s)")
+        for f in sorted(findings, key=lambda f: -int(f.severity)):
+            print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    print(f"-> {args.out} (feed it to `aisec run -i`)")
+    return 0
+
+
 def cmd_paths(args) -> int:
     from aisec.paths import build_graph, combine
 
@@ -196,6 +218,13 @@ def register(sub) -> None:
     rw.add_argument("--authorized", action="store_true", help="you own these sites or have written permission")
     rw.add_argument("--out", default="out/web-inventory.json")
     rw.set_defaults(fn=cmd_recon_web)
+
+    rg = rcs.add_parser("github", help="GitHub repository settings: branch rules, Actions token, deploy keys, "
+                                       "webhooks, open alerts (read-only; token from GITHUB_TOKEN / GH_TOKEN)")
+    rg.add_argument("--repo", action="append", required=True, help="owner/name (repeatable)")
+    rg.add_argument("--api", default="https://api.github.com", help="GitHub Enterprise Server: https://host/api/v3")
+    rg.add_argument("--out", default="out/github-posture.json")
+    rg.set_defaults(fn=cmd_recon_github)
 
     rh = rcs.add_parser("host", help="Linux host over SSH (fixed read-only commands, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

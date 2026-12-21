@@ -20,6 +20,10 @@ minor version may change Python import paths, never the command line without a n
   and drops the raw secret fields before anything is written (tested); collector `scan-secrets`. (#146)
 - `aisec scan kubescape` runs Kubescape frameworks (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`, checked against a
   fixed list) with `--keep-local`, optionally on a given kubeconfig; collector `scan-kubescape`. (#147)
+- `aisec recon github` (collector `github-posture`): a repository's settings through the REST API, read-only:
+  default branch rules and ruleset bypasses, the Actions token's default permissions and PR approval, allowed
+  actions, deploy keys that can push, webhooks without TLS or secret, open secret-scanning / Dependabot /
+  code-scanning alerts; what the token cannot read is reported, nothing secret is kept. (#4)
 
 ## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
 
