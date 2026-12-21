@@ -4,7 +4,6 @@ Skeleton for fetching CVE feeds (NVD).
 To be extended with filtering, normalization and agent integration.
 """
 import json
-from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -12,7 +11,7 @@ import requests
 NVD_RECENT = "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=20"
 
 def fetch_recent_cves(output_path: str = "data/cve_recent.json"):
-    print(f"Fetching recent CVEs from NVD...")
+    print("Fetching recent CVEs from NVD...")
     try:
         resp = requests.get(NVD_RECENT, timeout=30)
         resp.raise_for_status()

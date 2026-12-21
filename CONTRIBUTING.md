@@ -47,6 +47,14 @@ that closes it.
 
 Milestones group the tickets of the next version.
 
+## Dependencies and pinned tools
+
+- Python packages, GitHub Actions and base images: Dependabot, weekly and grouped (`.github/dependabot.yml`).
+- Scanners pinned in workflows and `deploy/Containerfile`: `uv run --no-project --with requests python
+  scripts/update_pins.py` reports newer releases, `--write` applies them (a release is taken once it is 3 days old,
+  with the checksum from the project's published file; known-bad releases are denied). The weekly
+  `pinned-tools` workflow does it and pushes `automation/pinned-tools`.
+
 ## Releasing
 
 1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the

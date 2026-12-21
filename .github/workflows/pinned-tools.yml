@@ -1,0 +1,65 @@
+name: Pinned tools
+
+# Weekly: newer releases of the scanners pinned in workflows and deploy/Containerfile (Trivy, nuclei, Kyverno, helm,
+# kind, uv, Semgrep, zizmor, ruff, garak, moto, Cloud Custodian, promptfoo, Snyk). A release is only taken once it is
+# 3 days old, checksums come from the projects' published checksum files, known-bad releases are denied
+# (scripts/update_pins.py). The changes go to the branch automation/pinned-tools and one issue labelled
+# `dependencies` links them; the pull request is opened from that branch (the job token cannot open one).
+
+on:
+  schedule:
+    - cron: "11 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: pinned-tools
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  update:
+    name: Newer pinned tools, with published checksums
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push the automation/pinned-tools branch
+      issues: write          # the issue that links it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Plan and apply the updates
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          uv run --no-project --with requests python scripts/update_pins.py --write --json out/pins.json > out/pins.md
+          cat out/pins.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Branch and issue when something changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "every pinned tool is current"; exit 0; fi
+          branch=automation/pinned-tools
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$branch"
+          git commit -qam "chore(deps): newer pinned tools (checksums from the published files)"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" push -q --force origin "$branch"
+          {
+            cat out/pins.md
+            echo
+            echo "Branch: [\`$branch\`](https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch). Open a pull request from it: the CI checks every new version."
+          } > issue.md
+          gh label create dependencies --color 0366D6 --force --description "Dependency and pinned tool updates"
+          number=$(gh issue list --label dependencies --state open --search "Pinned tools in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then gh issue comment "$number" --body-file issue.md
+          else gh issue create --title "Pinned tools: updates available" --label dependencies --body-file issue.md; fi
