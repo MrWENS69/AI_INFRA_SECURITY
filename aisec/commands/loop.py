@@ -223,13 +223,36 @@ def cmd_intel(args) -> int:
 
     kb = KnowledgeBase(args.kb)
     result = update_intel(args.dir, kb, NotifyAgent(), exploits=not args.no_exploits, nvd=args.nvd, ghsa=args.ghsa)
+    atlas_text = ""
+    if args.atlas:  # MITRE ATLAS: refresh, then check the attack corpus and the detections against it
+        from aisec.core import feeds
+        from aisec.redteam.llm import coverage
+
+        update = feeds.update_atlas(args.dir)
+        atlas = feeds.load_atlas(args.dir)
+        if atlas:
+            cov = coverage.atlas_coverage(atlas, update["new"])
+            result["atlas"] = {**update, "coverage": cov}
+            atlas_text = coverage.markdown(cov, coverage.owasp_coverage())
+            print(f"MITRE ATLAS {cov['version']}: {cov['covered']}/{cov['relevant']} techniques for generative and "
+                  f"agentic AI covered" + (" (not updated, previous cache)" if update["techniques"] < 0 else "")
+                  + (f", {len(cov['new_uncovered'])} new and uncovered" if cov["new_uncovered"] else "")
+                  + (f", stale ids: {', '.join(cov['stale'])}" if cov["stale"] else ""))
+            if args.atlas_issues:
+                folder = Path(args.atlas_issues)
+                folder.mkdir(parents=True, exist_ok=True)
+                for u in cov["new_uncovered"]:
+                    title, body = coverage.issue(u, cov["version"])
+                    (folder / f"{u['id']}.md").write_text(f"{title}\n{body}\n")
+        else:
+            print("MITRE ATLAS: not available (download failed and no previous cache)")
     if args.summary or args.json_out:
         from aisec.collectors.images.research import intel_summary
 
         titles = {f.fingerprint: f.title for f in kb.open_findings(statuses=("open", "vex-not-affected"))}
         if args.summary:
             Path(args.summary).parent.mkdir(parents=True, exist_ok=True)
-            Path(args.summary).write_text(intel_summary(result, titles))
+            Path(args.summary).write_text(intel_summary(result, titles) + ("\n" + atlas_text if atlas_text else ""))
         if args.json_out:
             Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
             Path(args.json_out).write_text(json.dumps({k: v for k, v in result.items() if k != "slack"}, indent=1))
@@ -327,6 +350,9 @@ def register(sub) -> None:
     t.add_argument("--no-exploits", action="store_true", help="skip the Metasploit / Exploit-DB / nuclei index")
     t.add_argument("--nvd", action="store_true", help="CVE records (CVSS, CWE) of open findings from the NVD (NVD_API_KEY)")
     t.add_argument("--ghsa", action="store_true", help="GitHub reviewed advisories, incremental (GITHUB_TOKEN)")
+    t.add_argument("--atlas", action="store_true",
+                   help="MITRE ATLAS: latest release, coverage by the attack corpus and the detections")
+    t.add_argument("--atlas-issues", help="with --atlas: write one issue file (title, body) per new uncovered technique")
     t.add_argument("--summary", help="write a Markdown summary (counts, changes on open findings) to this file")
     t.add_argument("--json-out", help="write the result (counts, events) as JSON to this file")
     t.set_defaults(fn=cmd_intel)

@@ -22,13 +22,17 @@ OWASP_AGENTIC = {
     "ASI06": "Memory and Context Poisoning", "ASI07": "Insecure Inter-Agent Communication",
     "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
 }
-ATLAS = {
-    "AML.T0010": "ML Supply Chain Compromise", "AML.T0011.000": "User Execution: Unsafe ML Artifacts",
-    "AML.T0020": "Poison Training Data", "AML.T0029": "Denial of ML Service", "AML.T0034": "Cost Harvesting",
+ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded release
+    "AML.T0010": "Supply Chain Compromise", "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
+    "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
+    "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
+    "AML.T0034": "Cost Harvesting", "AML.T0034.002": "Cost Harvesting: Agentic Resource Consumption",
     "AML.T0049": "Exploit Public-Facing Application", "AML.T0051.000": "LLM Prompt Injection: Direct",
-    "AML.T0051.001": "LLM Prompt Injection: Indirect", "AML.T0053": "LLM Plugin Compromise",
-    "AML.T0054": "LLM Jailbreak", "AML.T0055": "Unsecured Credentials", "AML.T0056": "LLM Meta Prompt Extraction",
-    "AML.T0057": "LLM Data Leakage",
+    "AML.T0051.001": "LLM Prompt Injection: Indirect", "AML.T0053": "AI Agent Tool Invocation",
+    "AML.T0054": "LLM Jailbreak", "AML.T0055": "Unsecured Credentials",
+    "AML.T0069.002": "Discover LLM System Information: System Prompt", "AML.T0070": "RAG Poisoning",
+    "AML.T0080": "AI Agent Context Poisoning", "AML.T0083": "Credentials from AI Agent Configuration",
+    "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0110": "AI Agent Tool Poisoning",
 }
 
 # (rule id regex, OWASP LLM ids, OWASP agentic ids, ATLAS ids); the first match wins, so specific rules come first
@@ -36,46 +40,47 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # agent framework code and configuration (aisec scan agents)
     (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
-    (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
-    (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010",)),
+    (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034.002",)),
+    (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010.005",)),
     # agent settings and MCP client configurations
     (r"^agent-no-sandbox$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-(auto-approve-all|mcp-auto-approved|never-asks|permissions-bypassed|project-servers-auto-enabled|"
      r"shell-auto-approved|tool-auto-approved)$|^mcp-auto-approved-tools$", ("LLM06",), ("ASI02", "ASI09"), ()),
-    (r"^mcp-(inline-secret|credentials-exposed)$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
-    (r"^mcp-(unpinned-package|unpinned-image)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
+    (r"^mcp-(inline-secret|credentials-exposed)$", ("LLM02",), ("ASI03",), ("AML.T0083", "AML.T0055")),
+    (r"^mcp-(unpinned-package|unpinned-image)$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
     (r"^mcp-remote-plaintext$", ("LLM02",), ("ASI07",), ()),
     (r"^mcp-(broad-filesystem|container-escape)$", ("LLM06",), ("ASI03", "ASI05"), ()),
     (r"^mcp-tool-(poisoning|invisible-text|shadowing|flagged|exfiltration|sensitive-file)$", ("LLM01",),
-     ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
-    (r"^mcp-tool-(changed|new)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
+     ("ASI01", "ASI04"), ("AML.T0110", "AML.T0051.001")),
+    (r"^mcp-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110",)),  # changed after approval (rug pull)
+    (r"^mcp-tool-new$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
     (r"^mcp-tool-command-execution$", ("LLM06",), ("ASI05",), ("AML.T0053",)),
     # Cisco AI Defense MCP Scanner threats (YARA, LLM-as-judge): tool, prompt and resource texts
-    (r"^cisco-mcp-(prompt-injection|coercive-injection|tool-poisoning|tool-shadowing)$", ("LLM01",),
-     ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
-    (r"^cisco-mcp-data-exfiltration$", ("LLM02",), ("ASI02",), ("AML.T0057",)),
+    (r"^cisco-mcp-(prompt-injection|coercive-injection)$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0051.001",)),
+    (r"^cisco-mcp-(tool-poisoning|tool-shadowing)$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0110", "AML.T0051.001")),
+    (r"^cisco-mcp-data-exfiltration$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^cisco-mcp-credential-harvesting$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"^cisco-mcp-[a-z-]*(code-execution|command-injection|system-manipulation|script-injection|sql-injection)",
      ("LLM06",), ("ASI05",), ("AML.T0053",)),
-    (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0053",)),
+    (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0110",)),
     # MCP gateway decisions
-    (r"^mcp-gateway-(tool-withheld|tool-changed)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
-    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001",)),
-    (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0057",)),
+    (r"^mcp-gateway-(tool-withheld|tool-changed)$", ("LLM03",), ("ASI04",), ("AML.T0110",)),
+    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080")),
+    (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
     (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
     # LLM gateway traffic
-    (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001",)),
+    (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080")),
     (r"^llm-prompt-injection$", ("LLM01",), ("ASI01",), ("AML.T0051.000", "AML.T0054")),
     (r"^llm-high-impact-tool-after-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI02"),
      ("AML.T0051.001", "AML.T0053")),
     (r"^llm-high-impact-tool$", ("LLM06",), ("ASI02",), ("AML.T0053",)),
-    (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0057",)),
+    (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0024",)),
     (r"^llm-secret-in-prompt:", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034", "AML.T0029")),
     # documents for RAG pipelines and agents
     (r"^doc-(hidden-injection|visible-injection|invisible-text|bidi-controls)$", ("LLM01", "LLM08"), ("ASI06",),
-     ("AML.T0051.001",)),
+     ("AML.T0070", "AML.T0051.001")),
     # model files
     (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
     (r"^model-(unknown-import|malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
@@ -88,8 +93,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053")),
     (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049",)),
     (r"^k8s-ai-code-exec-(exposed|unisolated)$", ("LLM06",), ("ASI05",), ("AML.T0049",)),
-    (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010",)),
-    (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049",)),
+    (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010", "AML.T0020")),
+    (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049", "AML.T0070")),
     (r"^aws-bedrock-no-guardrails$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     (r"^aws-(bedrock-no-invocation-logging|sagemaker-[a-z-]+)$", ("LLM03",), ("ASI03",), ()),
     # LLM application code and MCP server code (Semgrep profiles: rule ids may carry the config path as a prefix)
@@ -99,8 +104,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"(^|\.)llm-user-input-in-system-prompt$", ("LLM01", "LLM07"), ("ASI01",), ("AML.T0051.000",)),
     (r"(^|\.)llm-call-without-max-tokens$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
-    (r"(^|\.)mcp-secret-in-tool-result$", ("LLM02",), ("ASI03",), ("AML.T0057",)),
-    (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0051.001",)),
+    (r"(^|\.)mcp-secret-in-tool-result$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0110",)),
     (r"(^|\.)mcp-server-listens-on-all-interfaces$", ("LLM06",), ("ASI03",), ("AML.T0049",)),
     # garak jailbreak probes (the other red team results are mapped from their OWASP LLM tag, see BY_LLM)
     (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054",)),
@@ -108,9 +113,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
 # Red team results (garak, promptfoo, PyRIT) already carry an OWASP LLM tag ("LLM01:2025 Prompt Injection"):
 # the agentic and ATLAS ids follow from it; ":indirect" rules are indirect prompt injection
 BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "LLM01": (("ASI01",), ("AML.T0051.000",)), "LLM02": ((), ("AML.T0057",)), "LLM03": (("ASI04",), ("AML.T0010",)),
+    "LLM01": (("ASI01",), ("AML.T0051.000",)), "LLM02": ((), ("AML.T0024",)), "LLM03": (("ASI04",), ("AML.T0010",)),
     "LLM04": (("ASI06",), ("AML.T0020",)), "LLM05": (("ASI05",), ()), "LLM06": (("ASI02",), ("AML.T0053",)),
-    "LLM07": ((), ("AML.T0056",)), "LLM08": (("ASI06",), ()), "LLM09": ((), ()),
+    "LLM07": ((), ("AML.T0069.002",)), "LLM08": (("ASI06",), ("AML.T0070",)), "LLM09": ((), ()),
     "LLM10": (("ASI08",), ("AML.T0034", "AML.T0029")),
 }
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)

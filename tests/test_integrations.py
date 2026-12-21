@@ -64,7 +64,7 @@ def test_promptfoo_redteam_shape_uses_plugin_and_severity():
     }]}}
     (f,) = ingest.parse(data)
     assert f.rule_id == "prompt-extraction" and f.severity is Severity.HIGH
-    assert f.tags == ["LLM07:2025 System Prompt Leakage", "atlas-aml.t0056", "owasp-llm07"]
+    assert f.tags == ["LLM07:2025 System Prompt Leakage", "atlas-aml.t0069.002", "owasp-llm07"]
 
 
 def test_external_findings_get_llm_remediations(fixtures):

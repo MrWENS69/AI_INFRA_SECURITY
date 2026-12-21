@@ -26,6 +26,14 @@ minor version may change Python import paths, never the command line without a n
 - Cisco AI Defense MCP Scanner results (`mcp-scanner --format raw`, printed or `--output`) become findings next to
   `aisec scan mcp`: one per tool / prompt / resource and threat, with Cisco's AITech ids and the OWASP / ATLAS ids.
   Fixtures recorded from mcp-scanner 4.8.9. KubeHound needs a recorded export first: #125. (#121)
+- `aisec intel update --atlas`: the latest MITRE ATLAS release (current and legacy formats) and the coverage of its
+  generative / agentic AI techniques by the attack corpus and the scanner rules, in the daily summary; one
+  `atlas-coverage` issue per new technique nothing covers. 22 of 158 techniques covered on ATLAS 2026.11. (#104)
+
+### Fixed
+
+- ATLAS ids that ATLAS 2026.11 removed (AML.T0056, AML.T0057) are replaced in the taxonomy and the attack corpus by
+  their current techniques; names follow the current release, and a test checks them against a recorded release. (#104)
 
 ### Changed
 

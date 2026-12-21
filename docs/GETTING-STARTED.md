@@ -637,6 +637,7 @@ uv run aisec run -i out/osv.json                                                
 #    -> Slack (critical / high). Also refreshes the public exploit index (Metasploit, Exploit-DB, nuclei templates).
 uv run aisec intel update
 uv run aisec intel update --nvd --ghsa        # + CVE records (CVSS, CWE) of open findings, GitHub advisories
+uv run aisec intel update --atlas             # + MITRE ATLAS: which AI techniques aisec tests / detects
 ```
 
 ### New exploited CVEs: do they run here, can aisec see them?
@@ -669,6 +670,7 @@ The `kev-match` collector does the matching in `aisec watch` with the last inven
 | `exploits.json` | Metasploit module metadata, Exploit-DB, nuclei templates (metadata only, no exploit code) | a Metasploit exploit module is a mature exploit (+20, the module named in the reasons); an Exploit-DB entry, a nuclei template or a Metasploit auxiliary module is a public proof of concept (+10) |
 | `nvd.json` | NVD CVE API 2.0, `--nvd` (CVEs of open findings, once each) | CVSS, vector and CWE of CVEs that package advisories do not cover (servers, appliances) |
 | `ghsa.json` | GitHub reviewed advisories, `--ghsa` (incremental) | CVSS and CWE of package CVEs, the base of the daily detection-gap check |
+| `atlas.json` | MITRE ATLAS, `--atlas` (the latest release of `mitre-atlas/atlas-data`) | coverage: the generative and agentic AI techniques that no attack corpus case tests and no scanner rule detects, ids aisec uses that ATLAS removed or renamed |
 
 Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
 `NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
@@ -676,6 +678,15 @@ A source that fails keeps its previous cache; the others still update.
 
 Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
 CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.
+
+### MITRE ATLAS and OWASP coverage
+
+`aisec intel update --atlas` downloads the latest MITRE ATLAS release and checks aisec against it: the techniques for
+generative and agentic AI that a case of the attack corpus tests or a scanner rule detects (section 35), the ones
+nothing covers (seen in the wild first), the ids aisec uses that ATLAS no longer has, and the OWASP LLM / Agentic
+entries without a test. On ATLAS 2026.11: 22 of 158 techniques covered. The summary goes to `--summary`; with
+`--atlas-issues <dir>`, a technique that appeared since the last run and that nothing covers gets an issue file. The
+daily run of this repository opens one `atlas-coverage` issue for each.
 
 ### What actually runs: container images and other lockfiles
 

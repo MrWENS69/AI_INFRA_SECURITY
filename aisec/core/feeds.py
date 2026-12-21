@@ -8,6 +8,8 @@ Downloaded by ``aisec intel update`` into the intel cache, then read offline by 
   the NVD CVE API 2.0. Only CVEs of open findings are fetched, once each; ``NVD_API_KEY`` raises the rate limit.
 - ``ghsa.json``      CVE -> reviewed GitHub security advisory (id, severity, CVSS, CWE ids, ecosystems), refreshed
   incrementally (advisories updated since the last run); ``GITHUB_TOKEN`` raises the rate limit.
+- ``atlas.json``     MITRE ATLAS techniques (id -> name, maturity, platforms) of the latest published release, so the
+  attack corpus and the detections can be checked against it (``aisec.redteam.llm.coverage``).
 
 Each source is optional: a source that fails keeps its previous cache and the others still update. Nothing here
 runs exploit code: only metadata (module names, entry ids, template ids) is kept.
@@ -25,6 +27,7 @@ from pathlib import Path
 from typing import Iterable
 
 import requests
+import yaml
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +36,8 @@ EXPLOITDB_URL = "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_
 NUCLEI_CVES_URL = "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json"
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 GHSA_URL = "https://api.github.com/advisories"
+# the latest ATLAS data in its current format (a link in the repository to the dated release file)
+ATLAS_URL = "https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/dist/v6/ATLAS-latest.yaml"
 
 CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.I)
 NVD_MAX_PER_RUN = 200        # bounded: without a key the NVD allows 5 requests per 30 seconds
@@ -215,3 +220,56 @@ def update_ghsa(cache_dir: str | Path, token: str | None = None, timeout: float 
     state["since"] = newest
     path.write_text(json.dumps(state, indent=0, sort_keys=True))
     return seen
+
+
+# ---------------------------------------------------------------- MITRE ATLAS techniques
+def parse_atlas(doc: dict) -> dict:
+    """{"version", "techniques": {id: {"name", "maturity", "platforms"}}} from ATLAS data: the current format
+    (``techniques`` keyed by id, ``collection.version``) or the legacy one (``matrices[0].techniques`` list).
+    Sub-techniques are named with their parent: "LLM Prompt Injection: Indirect"."""
+    if isinstance(doc.get("techniques"), dict):
+        raw, version = list(doc["techniques"].values()), str((doc.get("collection") or {}).get("version", ""))
+    else:
+        matrix = (doc.get("matrices") or [{}])[0]
+        raw, version = matrix.get("techniques") or doc.get("techniques") or [], str(doc.get("version", ""))
+    by_id = {str(t["id"]): t for t in raw if isinstance(t, dict) and t.get("id")}
+    techniques = {}
+    for tid, t in by_id.items():
+        parent = by_id.get(tid.rsplit(".", 1)[0]) if tid.count(".") == 2 else None
+        name = f"{parent['name']}: {t['name']}" if parent else str(t.get("name", ""))
+        techniques[tid] = {"name": name, "maturity": str(t.get("maturity", "")),
+                           "platforms": sorted(str(p) for p in t.get("platforms") or [])}
+    if not techniques:
+        raise ValueError("no ATLAS technique found")
+    return {"version": version, "techniques": techniques}
+
+
+def _atlas_document(url: str, timeout: float) -> dict:
+    text = _get(url, timeout).text
+    line = text.strip()
+    if "\n" not in line and line.endswith(".yaml") and len(line) < 200:  # a git link: fetch the file it names
+        text = _get(url.rsplit("/", 1)[0] + "/" + line.rsplit("/", 1)[-1], timeout).text
+    return yaml.safe_load(text)
+
+
+def update_atlas(cache_dir: str | Path, timeout: float = 120, url: str = ATLAS_URL) -> dict:
+    """Refresh atlas.json; returns {"version", "techniques": n, "new": [ids not in the previous cache],
+    "first_time": bool}. A failed download keeps the previous cache (``techniques`` is then -1)."""
+    path = Path(cache_dir) / "atlas.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    previous = json.loads(path.read_text()) if path.is_file() else None
+    try:
+        atlas = parse_atlas(_atlas_document(url, timeout))
+    except (requests.RequestException, yaml.YAMLError, ValueError, KeyError, TypeError) as exc:
+        log.warning("MITRE ATLAS not updated: %s", exc)
+        return {"version": (previous or {}).get("version", ""), "techniques": -1, "new": [], "first_time": False}
+    path.write_text(json.dumps(atlas, indent=0, sort_keys=True))
+    new = sorted(set(atlas["techniques"]) - set((previous or {}).get("techniques", {}))) if previous else []
+    return {"version": atlas["version"], "techniques": len(atlas["techniques"]), "new": new,
+            "first_time": previous is None}
+
+
+def load_atlas(cache_dir: str | Path) -> dict | None:
+    path = Path(cache_dir) / "atlas.json"
+    return json.loads(path.read_text()) if path.is_file() else None
+
