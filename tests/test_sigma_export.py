@@ -133,6 +133,8 @@ WEB_LOGS = [
     {"cs-method": "POST", "cs-uri-stem": "/api/push"},                             # ollama model push
     {"cs-method": "DELETE", "cs-uri-stem": "/api/delete"},                         # ollama model delete
     {"cs-method": "GET", "cs-uri-stem": "/api/pull"},                              # a GET: no rule
+    {"cs-method": "POST", "cs-uri-stem": "/api/2.0/mlflow/registered-models/create"},   # mlflow register
+    {"cs-method": "POST", "cs-uri-stem": "/api/2.0/mlflow/model-versions/transition-stage"},  # mlflow repoint
 ]
 
 
@@ -156,6 +158,15 @@ def test_ollama_abuse_rules():
     delete = [e for e in WEB_LOGS if sigma.matches(docs["aisec-ollama-model-deleted"], e)]
     assert pull == ["/api/pull", "/api/push"]           # POSTs to the management routes, not the GET
     assert delete == [{"cs-method": "DELETE", "cs-uri-stem": "/api/delete"}]
+
+
+def test_mlflow_registry_rules():
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["name"].startswith("aisec-mlflow-")}
+    assert set(docs) == {"aisec-mlflow-model-registered", "aisec-mlflow-model-repointed"}
+    reg = [e["cs-uri-stem"] for e in WEB_LOGS if sigma.matches(docs["aisec-mlflow-model-registered"], e)]
+    rep = [e["cs-uri-stem"] for e in WEB_LOGS if sigma.matches(docs["aisec-mlflow-model-repointed"], e)]
+    assert reg == ["/api/2.0/mlflow/registered-models/create"]
+    assert rep == ["/api/2.0/mlflow/model-versions/transition-stage"]
 
 
 def test_condition_evaluation():
