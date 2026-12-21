@@ -41,9 +41,65 @@ AI_SERVICES = {
                  "Python for anyone through /api/v1/validate/code (CVE-2025-3248, in CISA KEV, used by ransomware "
                  "crews)", "Update Langflow (1.3.0 or later), turn authentication on (LANGFLOW_AUTO_LOGIN=false) and "
                  "keep it off the internet."),
+    "open-webui": ("Open WebUI", Severity.CRITICAL, "whoever opens it uses the models and the connected tools as "
+                   "the admin, who runs Python on the server through functions and tools", "Keep authentication on "
+                   "(WEBUI_AUTH=True), create the admin account before publishing it, and keep sign-up off unless the "
+                   "instance is meant to be public."),
+    "n8n": ("n8n", Severity.HIGH, "its workflows run code and hold the credentials of every connected service",
+            "Keep n8n behind a VPN or an authenticating proxy, update it (several advisories are known exploited), and "
+            "set up the owner account before publishing it."),
+    "comfyui": ("ComfyUI", Severity.HIGH, "it has no authentication: anyone queues workflows on its GPU, reads the "
+                "generated images and its logs, and uses every installed custom node, some of which run code",
+                "Put authentication in front (a reverse proxy), keep ComfyUI on localhost or a private network, and "
+                "install only the custom nodes you need."),
+    "vllm": ("vLLM model server", Severity.HIGH, "anyone runs the served models on its GPUs (cost, capacity) and can "
+             "query them at will", "Start vLLM with --api-key (VLLM_API_KEY from a secret), keep the port private, and "
+             "put an authenticating gateway in front of shared servers."),
+    "tgi": ("Text Generation Inference", Severity.MEDIUM, "its model information answers anyone; whether the generation "
+            "routes ask for a key is not visible from a GET (they do only with --api-key)", "Start it with --api-key "
+            "and keep the port private; Text Generation Inference is in maintenance, so plan a move to a maintained "
+            "server."),
+    "triton": ("Triton Inference Server", Severity.HIGH, "anyone runs the deployed models and reads their names, "
+               "configuration and statistics (and, with explicit model control, loads and unloads models)",
+               "Restrict the APIs (--http-restricted-api) or put an authenticating proxy in front, and keep the HTTP "
+               "and gRPC ports private."),
+    "flowise": ("Flowise", Severity.MEDIUM, "its flows run code and hold the credentials of every connected service, "
+                "and several versions have known authentication-bypass and remote-code-execution advisories",
+                "Keep Flowise behind an authenticating proxy or VPN, update it, and never expose it to the internet."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
+}
+
+
+# services whose protection is not visible from a GET: reported as reachable, not as asking for credentials
+REACHABLE_ONLY = {"tgi", "flowise"}
+# what a fingerprint saw beyond open / asks for credentials: (rule, severity, title end, what it means, fix)
+STATES = {
+    ("open-webui", "auth-off"): (
+        "web-ai-service-open:open-webui", Severity.CRITICAL, "with authentication off",
+        "whoever opens it is signed in as the admin (WEBUI_AUTH=False), and the admin runs Python on the server "
+        "through functions and tools", "Turn authentication back on (WEBUI_AUTH=True, the default), create the admin "
+        "account, and keep the instance off the internet."),
+    ("open-webui", "no-admin"): (
+        "web-ai-service-unclaimed:open-webui", Severity.CRITICAL, "without an admin account",
+        "the first person to sign up becomes the admin, who runs Python on the server through functions and tools",
+        "Create the admin account now, or take the instance offline until it is set up."),
+    ("open-webui", "signup-open"): (
+        "web-ai-service-signup-open:open-webui", Severity.MEDIUM, "with sign-up open",
+        "anyone can create an account; new accounts wait for an admin's approval by default (DEFAULT_USER_ROLE "
+        "pending), unless that default was changed", "Turn sign-up off (ENABLE_SIGNUP=False, or in the admin "
+        "settings) unless the instance is meant to be public, and keep DEFAULT_USER_ROLE=pending."),
+    ("n8n", "no-owner"): (
+        "web-ai-service-unclaimed:n8n", Severity.CRITICAL, "without an owner account",
+        "the owner account is not set up, so the first visitor creates it and then runs workflows, with code nodes "
+        "and every credential added later, on the server", "Set up the owner account now, or take the instance "
+        "offline until it is set up."),
+    ("comfyui", "manager"): (
+        "web-ai-service-manager-open:comfyui", Severity.CRITICAL, "with ComfyUI-Manager",
+        "anyone can queue workflows and, through ComfyUI-Manager at its default security level, install custom nodes "
+        "from the registry: third-party Python that then runs in the server", "Put authentication in front, keep "
+        "ComfyUI off the internet, and set ComfyUI-Manager's security_level to strong (it then refuses installs)."),
 }
 
 
@@ -64,9 +120,21 @@ def _ai_service(add, e: dict, site: str) -> None:
             f"The {name} API answered ({e.get('evidence')}): {what}.", location=where, category="llm",
             remediation=fix, tags=["ai", "ai-service", "langflow"] + (["kev"] if exploited else []))
         return
+    if (e["service"], e.get("state") or "") in STATES:
+        rule, sev, how, meaning, state_fix = STATES[(e["service"], e["state"])]
+        add(rule, sev, f"{name}{version} reachable {how}",
+            f"The {name} answered a read-only request ({e.get('evidence')}): {meaning}.", location=where,
+            category="llm", remediation=state_fix, tags=["ai", "ai-service", e["service"], e["state"]])
+        return
+    models = f" Models served: {', '.join(e['models'][:10])}." if e.get("models") else ""
+    if e.get("open") is None and e["service"] in REACHABLE_ONLY:
+        add(f"web-ai-service-reachable:{e['service']}", severity, f"{name}{version} reachable",
+            f"The {name} answered a read-only request ({e.get('evidence')}): {what}.{models}", location=where,
+            category="llm", remediation=fix, tags=["ai", "ai-service", e["service"]])
+        return
     if e.get("open"):
         add(f"web-ai-service-open:{e['service']}", severity, f"{name}{version} answers without credentials",
-            f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.",
+            f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.{models}",
             location=where, category="llm", remediation=fix, tags=["ai", "ai-service", e["service"]])
     else:
         add(f"web-ai-service-exposed:{e['service']}", Severity.LOW if e["service"] in ("jupyter", "ray") else

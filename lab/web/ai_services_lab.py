@@ -4,7 +4,9 @@ so `aisec recon web` can be tried on them without installing anything. One servi
     uv run python lab/web/ai_services_lab.py --service jupyter-open --port 18888
 
 Services: jupyter-open, jupyter-token, ray-open, ray-auth, mlflow, gradio, litellm-open, litellm-key, qdrant, chroma,
-weaviate-open, weaviate-key.
+weaviate-open, weaviate-key, open-webui, open-webui-no-admin, open-webui-signup, open-webui-auth-off,
+n8n, n8n-no-owner, comfyui, comfyui-manager, vllm-open, vllm-key, tgi, triton-open,
+triton-restricted, flowise, flowise-v2.
 Static answers only: nothing runs.
 """
 from __future__ import annotations
