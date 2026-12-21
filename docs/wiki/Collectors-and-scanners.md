@@ -5,7 +5,7 @@ together. In `aisec watch` they run on a schedule (`collect:` in the configurati
 
 | Target | Command / collector | What it finds |
 |---|---|---|
-| AWS | `aisec recon aws` / `recon-aws` | the cheapest attack paths from the internet to admin, data and secrets (IAM evaluated like AWS), crown jewels first (`--crown-jewel`, `crown_jewels:`), SageMaker / Bedrock posture; explore them in BloodHound CE with `aisec export bloodhound` |
+| AWS | `aisec recon aws` / `recon-aws` | the cheapest attack paths from the internet to admin, data and secrets (IAM evaluated like AWS), crown jewels first (`--crown-jewel`, `crown_jewels:`), proven step by step on the labs (`aisec paths --validate`), SageMaker / Bedrock posture; explore them in BloodHound CE with `aisec export bloodhound` |
 | Kubernetes | `aisec recon k8s` / `recon-k8s` | exposed services, service-account tokens, RBAC escalation, node escape (admission control), NetworkPolicies, exposed AI workloads; EKS paths into the AWS account |
 | Linux hosts | `aisec recon host` / `recon-host` | SSH, patching, Nginx / TLS, backups, Docker and Podman containers (read-only over SSH) |
 | Websites | `aisec recon web`, `aisec scan nuclei` | TLS, headers, exposed `.git` / `.env`, keys in JavaScript, open model APIs and MCP servers, nuclei templates |

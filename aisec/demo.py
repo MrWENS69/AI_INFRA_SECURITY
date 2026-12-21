@@ -57,8 +57,16 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
         effect = f"cuts {', '.join(c['cut'])}" if c["cut"] else f"costlier: {', '.join(c['costlier'])}"
         _say(out, f"   - {c['fix']} -> {effect}{' [automatable]' if c['automatable'] else ''}")
 
+    from aisec.redteam.validate import AwsLab, validate
+
+    lab = AwsLab(endpoint)
+    replay = {r.target: r for r in validate(inv, aws=lab)[0]}
+    if "admin" in replay:
+        _say(out, "   Replayed on the lab, step by step: "
+                  + ("validated" if replay["admin"].validated else f"broken at step {replay['admin'].failed_at + 1}"))
     admin = next((f for f in inventory_findings(inv) if f.rule_id == "path-to-admin"), None)
-    result = {"paths_before": len(paths), "admin_cost_before": admin.raw["cost"] if admin else None}
+    result = {"paths_before": len(paths), "admin_cost_before": admin.raw["cost"] if admin else None,
+              "admin_validated_before": bool(replay.get("admin") and replay["admin"].validated)}
     if not admin:
         _say(out, "No path to admin: nothing to break.")
         return result
@@ -79,7 +87,12 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
     _say(out, "6. Admin path after the fix: "
               + (f"{admin_after.render(after.labels)} (cost {result['admin_cost_before']} -> {admin_after.cost})"
                  if admin_after else "gone"))
-    result.update(status=applied["status"], admin_cost_after=admin_after.cost if admin_after else None)
+    again = next((r for r in validate(inv, aws=lab)[0] if r.target == "admin"), None)
+    if again and not again.validated:
+        step = again.steps[again.failed_at]
+        _say(out, f"7. Same replay after the fix: broken at step {again.failed_at + 1} ({terminal(step.technique)})")
+    result.update(status=applied["status"], admin_cost_after=admin_after.cost if admin_after else None,
+                  admin_broken_at=again.failed_at if again and not again.validated else None)
     return result
 
 

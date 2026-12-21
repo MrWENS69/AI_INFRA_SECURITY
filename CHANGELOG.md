@@ -43,6 +43,10 @@ minor version may change Python import paths, never the command line without a n
   off, request data in eval / paths / HTML, unsafe deserialization and XML parsers, weak randomness for secrets, JWTs
   without verification; positive and negative cases run by `semgrep --test` in CI. `aisec sast --profile auto` picks
   the profiles from the project's files. Shell, PHP frameworks and noise measurements: #128. (#83)
+- `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
+  labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
+  privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the
+  replay shows the path broken at the fixed step (`aisec demo aws`). (#120)
 
 ### Fixed
 

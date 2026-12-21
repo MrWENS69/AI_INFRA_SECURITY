@@ -98,6 +98,8 @@ def cmd_paths(args) -> int:
 
         print(mermaid(inventory_findings(inv, jewels), max_paths=50))
         return 0
+    if getattr(args, "validate", False):
+        return _validate_paths(args, inv, tuple(jewels))
     g = build_graph(inv, jewels)
     crown = g.crown_jewels()
     if jewels and not crown:
@@ -128,6 +130,39 @@ def cmd_paths(args) -> int:
             print(f"  {labels[e.src]} -> {labels[e.dst]}: {e.technique}")
             if e.fix:
                 print(f"      fix: {e.fix}")
+    return 0
+
+
+def _validate_paths(args, inv: dict, jewels: tuple[str, ...]) -> int:
+    from aisec.core.scope import ScopeError
+    from aisec.redteam.validate import CONFIG, CONFIRMED, AwsLab, K8sLab, validate
+
+    try:
+        aws = AwsLab(args.endpoint, region=args.region) if args.endpoint else None
+        k8s = K8sLab(kubeconfig=args.kubeconfig, api=args.api) if (args.kubeconfig or args.api) else None
+        results, fresh = validate(inv, aws=aws, k8s=k8s, crown_jewels=jewels, all_paths=args.all)
+    except (ScopeError, ValueError) as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    mark = {CONFIRMED: "confirmed", CONFIG: "config", "refuted": "BROKEN"}
+    for r in results:
+        verdict = (f"VALIDATED, {r.exercised}/{len(r.steps)} step(s) exercised" if r.dynamic else
+                   "HOLDS on the live configuration (no step exercised)" if r.validated else
+                   f"broken at step {r.failed_at + 1}")
+        print(f"\n[{verdict}] {' -> '.join(r.nodes)}")
+        for s in r.steps:
+            print(f"  [{mark.get(s.status, s.status)}] {s.src} -> {s.dst}: {s.technique}")
+            print(f"        {s.evidence}")
+        if r.other_route_cost is not None:
+            print(f"  the lab still reaches {r.target} another way (cost {r.other_route_cost}): `aisec paths` on a "
+                  "fresh inventory shows it")
+    print(f"\n{sum(r.dynamic for r in results)}/{len(results)} path(s) validated on the lab (exercised), "
+          f"{sum(r.validated and not r.dynamic for r in results)} holding on the live configuration only, "
+          f"{sum(not r.validated for r in results)} broken")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(fresh, indent=1))
+        print(f"fresh inventory with the results -> {args.out} (`aisec run -i`: validated paths get +20 in triage)")
     return 0
 
 
@@ -179,6 +214,13 @@ def register(sub) -> None:
     pa.add_argument("--all", action="store_true", help="also single-step exposures")
     pa.add_argument("--mermaid", action="store_true", help="print the multi-step paths as a Mermaid flowchart")
     pa.add_argument("--fixes", action="store_true", help="rank single fixes by attack paths cut (choke points)")
+    pa.add_argument("--validate", action="store_true",
+                    help="replay each path step by step on the labs (lab endpoints only): --endpoint and/or --kubeconfig")
+    pa.add_argument("--endpoint", help="with --validate: the moto lab, e.g. http://127.0.0.1:15000")
+    pa.add_argument("--region", default="eu-west-1", help="with --validate --endpoint")
+    pa.add_argument("--kubeconfig", help="with --validate: kubeconfig of the lab API server")
+    pa.add_argument("--api", help="with --validate: lab API server URL (kubectl proxy)")
+    pa.add_argument("--out", help="with --validate: write the fresh inventory and the results here")
     pa.add_argument("--crown-jewel", action="append", metavar="GLOB",
                     help="asset that matters most: name / ARN glob, or namespace:<glob> (Kubernetes); its paths come "
                          "first and get their own choke points; repeatable")

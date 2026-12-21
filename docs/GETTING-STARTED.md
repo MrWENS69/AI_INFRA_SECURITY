@@ -395,6 +395,29 @@ uv run aisec run -i out/inventory.json -i out/detect    # paths become findings;
 uv run aisec run -i out/inventory.json -i trivy-image.json
 ```
 
+### Prove a path on the labs (`--validate`)
+
+On the labs only (the moto mock of section 14, the local Kubernetes API server), aisec replays each path step by step
+against the lab as it is now:
+
+```bash
+uv run aisec paths out/inventory.json --validate --endpoint http://127.0.0.1:15000 --out out/validated.json
+uv run aisec paths out/lab-k8s.json --validate --kubeconfig .lab-k8s/kubeconfig
+uv run aisec run -i out/validated.json     # paths validated on the lab get +20 ("confirmed dynamically")
+```
+
+Every step must still be in the graph of a fresh read-only recon (the live configuration). Where the lab can decide,
+an active probe exercises it with the lab's own credentials, read-only or dry-run: STS issues the stolen role's
+credentials (IMDSv1, a compromised host, ECS task or Lambda execution roles), the console password still has no MFA,
+the Kubernetes API server answers a SubjectAccessReview for the service account (cluster-admin, escalation verbs,
+secret reads, exec) and admits or rejects a privileged hostPath pod in a server-side dry run made as that service
+account (Pod Security admission decides; nothing is created). A path is **validated** when every step holds and at
+least one was exercised; otherwise it "holds on the live configuration" (no +20) or is **broken at step N**, with the
+cost of any other route that still reaches the target. moto does not enforce IAM policies, so AWS permission steps
+are checked on the live configuration. After an approved fix, the same replay shows the path broken at the fixed
+step: `aisec demo aws --approve` does it. Any endpoint that is not a lab host (loopback, `*.lab`, `*.local`, `*.test`)
+is refused.
+
 ### Crown jewels: the assets that matter most
 
 Not every bucket or role matters the same. Name the ones that do (a glob on a name, an ARN or a label, or
