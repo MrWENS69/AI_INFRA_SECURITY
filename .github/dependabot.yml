@@ -1,6 +1,7 @@
 # Weekly, grouped updates; security updates come at once. GitHub Actions stay pinned to commit SHAs (Dependabot moves
 # the SHA and the version comment). The CLI tools pinned in workflows and in deploy/Containerfile are updated by
-# .github/workflows/pinned-tools.yml (checksums from the projects' own files, a few days after each release).
+# .github/workflows/pinned-tools.yml (checksums from the projects' own files, a few days after each release), and so
+# is the uv image of deploy/Containerfile, which must stay on the same uv as the workflows.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,8 +14,15 @@ updates:
     schedule: {interval: weekly, day: monday}
     groups:
       python: {patterns: ["*"]}
+    ignore:
+      - dependency-name: tokenizers      # 1.x removes the API the guard classifier uses (#113)
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: ["/deploy", "/infra", "/lab/host"]
     schedule: {interval: weekly, day: monday}
     groups:
       base-images: {patterns: ["*"]}
+    ignore:
+      - dependency-name: ghcr.io/astral-sh/uv   # moves with the uv of the workflows (scripts/update_pins.py)
+      - dependency-name: ubuntu                 # the host lab's weaknesses are tied to its LTS: change it by hand
+        update-types: ["version-update:semver-major"]
