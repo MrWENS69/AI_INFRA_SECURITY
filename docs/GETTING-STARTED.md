@@ -613,6 +613,17 @@ its code scanning, the summary in the job summary, the HTML report in the `out-d
 
 Outputs: `findings` (count), `sarif`, `report`. Pin it to a commit SHA, as for any action.
 
+GitLab CI does not read SARIF: `ci/gitlab/aisec.gitlab-ci.yml` is a job template (`include: remote`, pinned to a tag or
+a commit) that runs `aisec audit ai` in the published image and hands GitLab a SAST report (`artifacts: reports: sast`):
+
+```bash
+uv run aisec export gitlab-sast --out gl-sast-report.json   # from the last cycle; schema 15.2.5, validated in the tests
+```
+
+Variables: `AISEC_IMAGE` (pin it), `AISEC_PATH`, `AISEC_FAIL_ON` (empty: never fail), `AISEC_EXCLUDE` (globs, space
+separated). Each vulnerability keeps a stable id across pipelines and lists the aisec rule, CVE, CWE, OWASP and ATLAS
+ids.
+
 pre-commit (`.pre-commit-config.yaml`), on the staged files only, nothing written, failing on high or critical:
 
 ```yaml

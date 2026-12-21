@@ -33,6 +33,9 @@ minor version may change Python import paths, never the command line without a n
   security-extended) and OpenSSF Scorecard (weekly, badge in the README). (#79)
 - Scorecard items in our hands: the scheduled Prowler scan asks for `id-token: write` in its job only and pins Prowler
   (updated by the pinned-tools workflow); the lab image (`infra/Dockerfile`) pins its base images by digest. (#79)
+- GitLab: `aisec export gitlab-sast` (SAST report 15.2.5, validated against the published schema, stable ids, CVE / CWE
+  / OWASP / ATLAS identifiers) and `ci/gitlab/aisec.gitlab-ci.yml`, a job template running `aisec audit ai` in the
+  published image with the report under `artifacts: reports: sast`. (#98)
 
 ### Fixed
 
