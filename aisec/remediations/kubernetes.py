@@ -25,7 +25,7 @@ import json
 from urllib.parse import urlparse
 
 from aisec.core.kb import KnowledgeBase
-from aisec.paths.graph import K8S_OPERATIONS, build_graph
+from aisec.paths import K8S_OPERATIONS, build_graph
 from aisec.paths.netpol import selector_matches
 from aisec.remediations.custodian import ExecutionRefused
 

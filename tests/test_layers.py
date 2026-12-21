@@ -22,6 +22,7 @@ ALLOWED = {
     "redteam": {*LOWER, "collectors", "ingest", "remediations", "exports", "redteam"},
 }
 APP = {"cli", "orchestrator", "collect", "audit", "demo", "doctor", "__main__"}
+APP_PACKAGES = {"commands"}   # the commands of each area, assembled by aisec.cli
 
 
 def _module_name(path: Path) -> str:
@@ -38,6 +39,8 @@ def _layer(dotted: str) -> str:
     parts = dotted.split(".")
     if len(parts) == 1:
         return "root"   # ``aisec`` itself: only __version__
+    if parts[1] in APP_PACKAGES:
+        return "app"
     return "app" if len(parts) == 2 and parts[1] not in ALLOWED else parts[1]
 
 
@@ -70,7 +73,7 @@ def violations(files: dict[Path, str]) -> list[str]:
         layer = _layer(mod)
         if layer == "root":
             continue
-        if layer == "app" and mod.split(".")[1] not in APP:
+        if layer == "app" and mod.split(".")[1] not in APP | APP_PACKAGES:
             problems.append(f"{mod}: top-level module not declared in tests/test_layers.py (APP or a package)")
             continue
         for line, target in _imports(path, source):
@@ -94,7 +97,7 @@ def test_packages_only_depend_downward():
 
 def test_every_layer_exists_and_top_level_is_only_the_application():
     packages = {p.name for p in PKG.iterdir() if (p / "__init__.py").is_file()}
-    assert packages == set(ALLOWED)
+    assert packages == set(ALLOWED) | APP_PACKAGES
     assert {p.stem for p in PKG.glob("*.py")} - {"__init__"} == APP
 
 
@@ -104,7 +107,7 @@ def test_the_rule_fires():
     files = {
         core: "def f():\n    from aisec.redteam.llm import corpus\n",          # lazy import, still a dependency
         ai: "from aisec import ingest\nfrom ..paths import graph\n",           # ``from aisec import``, relative
-        PKG / "ingest" / "fake.py": "import aisec.cli\n",                      # the application layer
+        PKG / "ingest" / "fake.py": "import aisec.cli\nfrom aisec.commands import scan\n",  # the application layer
         PKG / "newthing.py": "x = 1\n",                                        # undeclared top-level module
         PKG / "remediations" / "ok.py": "from aisec.core.models import Finding\nfrom aisec import __version__\n",
         PKG / "collectors" / "web" / "fake.py": ("from aisec.collectors.cloud import aws\nfrom . import recon\n"
@@ -116,6 +119,7 @@ def test_the_rule_fires():
     assert any(p.startswith("aisec.ai.fake:1") and "aisec.ingest" in p for p in found)
     assert any(p.startswith("aisec.ai.fake:2") and "aisec.paths.graph" in p for p in found)
     assert any("aisec.ingest.fake:1 imports the application module aisec.cli" in p for p in found)
+    assert any("aisec.ingest.fake:2 imports the application module aisec.commands.scan" in p for p in found)
     assert any(p.startswith("aisec.newthing:") for p in found)
     assert not any("remediations.ok" in p for p in found)
     assert any(p.startswith("aisec.collectors.web.fake:1") and "own target folder" in p for p in found)

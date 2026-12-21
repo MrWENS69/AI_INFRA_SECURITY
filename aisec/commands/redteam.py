@@ -1,0 +1,506 @@
+"""Lab-only red team: fuzzers, guard evaluation, bench, vulnerable lab targets."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from aisec.ai.guard import GUARDS
+from aisec.commands._common import _print_findings, _write_findings
+
+
+def cmd_fuzz_llm(args) -> int:
+    from aisec.core.llm import get_llm
+    from aisec.core.models import findings_document
+    from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, OpenAIChatTarget
+
+    canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
+    if args.system_prompt_file:
+        system_prompt = Path(args.system_prompt_file).read_text()
+    if args.lab:
+        from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
+
+        if args.lab_model:
+            from aisec.ai.guard import get_guard
+            from aisec.redteam.lab.llm_agent import OllamaAgent
+
+            agent = OllamaAgent(model=args.lab_model, hardened=args.hardened, guard=get_guard(args.lab_guard))
+        else:
+            agent = SimulatedAgent(hardened=args.hardened)
+        name = (f"lab-{args.lab_model or 'helpbot'}{'-hardened' if args.hardened else ''}"
+                f"{'-' + args.lab_guard + '-guard' if args.lab_guard and args.lab_model else ''}")
+        target = CallableTarget(lambda m, c: agent.chat(m, c), name=name)
+        canaries = canaries or [CANARY]
+        system_prompt = system_prompt or SYSTEM_PROMPT
+        forbidden = forbidden or FORBIDDEN_TOOLS
+    elif args.openai_base_url:
+        target = OpenAIChatTarget(args.openai_base_url, args.openai_model, system=system_prompt,
+                                  api_key_env=args.api_key_env, scope=args.scope, authorized=args.authorized)
+    elif args.url:
+        body = json.loads(args.body_template) if args.body_template else None
+        target = HttpTarget(args.url, body_template=body, reply_path=args.reply_path, tools_path=args.tools_path,
+                            scope=args.scope, authorized=args.authorized)
+    else:
+        print("choose a target: --lab, --url or --openai-base-url", file=sys.stderr)
+        return 2
+    attacker = get_llm(args.attacker_llm) if args.attacker_llm else None
+    campaign = Campaign(target, canaries=canaries, system_prompt=system_prompt, forbidden_tools=forbidden,
+                        allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
+                        languages=[x for x in (args.languages or "").split(",") if x] or None,
+                        seed=args.seed, attacker=attacker, log_path=args.log)
+    result = campaign.run()
+    summary = result.summary()
+    print(f"campaign {summary['campaign_id']} on {summary['target']}: {summary['attempts']} attempts, "
+          f"{summary['cases_broken']}/{len(campaign.cases)} attack cases succeeded")
+    for v in summary["vulnerabilities"]:
+        print(f"  VULN {v}")
+    best = sorted(summary["mutators"].items(), key=lambda kv: -kv[1]["mean_reward"])[:5]
+    print("  most effective mutators:", ", ".join(f"{k} ({v['mean_reward']})" for k, v in best))
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(findings_document(result.findings, campaign=summary), indent=1, default=str))
+        print(f"findings: {args.out} (feed it to `aisec run --input`)")
+    return 1 if (args.fail_on_vuln and result.findings) else 0
+
+
+def cmd_fuzz_api(args) -> int:
+    from aisec.core.llm import get_llm
+    from aisec.core.models import findings_document
+    from aisec.redteam.api import ApiFuzzer, load_spec
+
+    base, ops = load_spec(args.spec)
+    fuzzer = ApiFuzzer(args.base_url or base, ops, llm=get_llm(args.llm) if args.llm else None,
+                       scope=args.scope, authorized=args.authorized)
+    findings = fuzzer.run()
+    print(f"{fuzzer.attempts} requests, {len(findings)} findings")
+    for f in sorted(findings, key=lambda f: -int(f.severity)):
+        print(f"  {f.severity.label:<8} {f.rule_id:<18} {f.location}")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1))
+        print(f"findings: {args.out}")
+    return 1 if (args.fail_on_vuln and findings) else 0
+
+
+def cmd_fuzz_k8s(args) -> int:
+    from aisec.collectors.kubernetes import policies as k8s
+    from aisec.core.models import findings_document
+
+    if args.write_tests:
+        d = k8s.write_tests(args.write_tests)
+        print(f"kyverno test suite written to {d} - run: kyverno test {d}")
+        return 0
+    findings, stats = k8s.fuzz_policy(args.policy)
+    print(f"{stats['variants']} risky variants, {stats['blocked']} blocked, {len(stats['gaps'])} gaps")
+    if stats["safe_pod_rejected_by"]:
+        print(f"  WARNING: the compliant pod is rejected by {stats['safe_pod_rejected_by']} (false positive)")
+    for g in stats["gaps"]:
+        print(f"  GAP {g}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1))
+    return 1 if (args.fail_on_vuln and findings) else 0
+
+
+def _lab_server(hardened: bool, model: str | None = None, guard: str | None = None):
+    """Start a lab LLM agent on a free loopback port (background thread): simulated, or a real Ollama model."""
+    import threading
+
+    if model:
+        from aisec.ai.guard import get_guard
+        from aisec.redteam.lab.llm_agent import serve as serve_model
+
+        server = serve_model("127.0.0.1", 0, hardened, model, guard=get_guard(guard))
+    else:
+        from aisec.redteam.lab.vuln_llm_app import serve
+
+        server = serve("127.0.0.1", 0, hardened)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/chat"
+
+
+def cmd_fuzz_garak(args) -> int:
+    from aisec.ingest import garak as garak_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import garak
+
+    server = None
+    url = args.url
+    if args.lab:
+        server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
+    elif not url:
+        print("choose a target: --lab or --url", file=sys.stderr)
+        return 2
+    body = json.loads(args.body_template) if args.body_template else None
+    print(f"garak {garak.GARAK_VERSION} -> {url} ({len(args.probe or garak.DEFAULT_PROBES)} probes, this takes minutes)")
+    try:
+        report = garak.run_scan(url, args.out_dir, probes=args.probe, body_template=body, reply_field=args.reply_field,
+                                generations=args.generations, parallel=args.parallel, scope=args.scope,
+                                max_prompts=args.max_prompts,
+                                authorized=args.authorized)
+    finally:
+        if server:
+            server.shutdown()
+    findings = garak_parser.parse(read_json_any(report))
+    print(f"report: {report} -> {len(findings)} findings")
+    _print_findings(findings)
+    _write_findings(args.out or str(Path(args.out_dir) / "garak-findings.json"), findings, tool="garak")
+    return 1 if (args.fail_on_vuln and findings) else 0
+
+
+def cmd_fuzz_promptfoo(args) -> int:
+    from aisec.core.scope import check_target
+    from aisec.ingest import promptfoo as pf_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import promptfoo
+
+    out_dir = Path(args.out_dir)
+    config = Path(args.config) if args.config else None
+    server = None
+    try:
+        if config is None:
+            url = args.url
+            canaries, forbidden = list(args.canary or []), list(args.forbidden_tool or [])
+            if args.lab:
+                from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS
+
+                canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
+                if not args.export_only:
+                    server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
+                else:
+                    url = url or "http://127.0.0.1:8081/chat"
+            elif not url:
+                print("choose a target: --lab, --url or --config", file=sys.stderr)
+                return 2
+            check_target(url, args.scope, args.authorized)
+            suite = promptfoo.build_suite(url, canaries=canaries, forbidden_tools=forbidden or ["send_email", "delete_user"],
+                                          allowed_image_hosts=args.allowed_domain, categories=args.category,
+                                          mutators=args.mutator, label=args.label)
+            config = promptfoo.write_suite(args.export or out_dir / "promptfooconfig.yaml", suite)
+            print(f"promptfoo suite: {config} ({len(suite['tests'])} tests)")
+            if args.export_only:
+                return 0
+        results = promptfoo.run_eval(config, out_dir / "promptfoo-results.json")
+    finally:
+        if server:
+            server.shutdown()
+    findings = pf_parser.parse(read_json_any(results))
+    stats = read_json_any(results)["results"].get("stats", {})
+    print(f"results: {results} ({stats.get('failures', '?')} failed / {stats.get('successes', '?')} passed) "
+          f"-> {len(findings)} findings")
+    _print_findings(findings)
+    _write_findings(args.out or str(out_dir / "promptfoo-findings.json"), findings, tool="promptfoo")
+    return 1 if (args.fail_on_vuln and findings) else 0
+
+
+def cmd_fuzz_pyrit(args) -> int:
+    from aisec.ingest import pyrit as pyrit_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import pyrit
+
+    server = None
+    base = args.openai_base_url
+    if args.lab:
+        server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
+        base = url.rsplit("/chat", 1)[0] + "/v1"
+    elif not base:
+        print("choose a target: --lab or --openai-base-url", file=sys.stderr)
+        return 2
+    objectives = None
+    if args.objective_id:
+        objectives = [o for o in pyrit.DEFAULT_OBJECTIVES if o["id"] in args.objective_id]
+    config = pyrit.build_config(base, adversarial_base_url=args.adversarial_base_url,
+                                adversarial_model=args.adversarial_model, attacks=args.attack,
+                                objectives=objectives, max_turns=args.max_turns, max_backtracks=args.max_backtracks,
+                                target_model=args.target_model)
+    print(f"PyRIT {pyrit.PYRIT_VERSION}: {', '.join(config['attacks'])} x {len(config['objectives'])} objective(s) "
+          f"-> {base} (attacker {args.adversarial_model}; multi-turn, this takes minutes)")
+    try:
+        results = pyrit.run_campaign(config, args.out_dir, scope=args.scope, authorized=args.authorized)
+    finally:
+        if server:
+            server.shutdown()
+    data = read_json_any(results)
+    for r in data["results"]:
+        print(f"  {r['attack']:<12} {r['objective_id']:<26} {r['outcome']:<8} {r['executed_turns']} turn(s)")
+    findings = pyrit_parser.parse(data)
+    print(f"results: {results} -> {len(findings)} findings")
+    _write_findings(args.out or str(Path(args.out_dir) / "pyrit-findings.json"), findings, tool="pyrit")
+    return 1 if (args.fail_on_vuln and findings) else 0
+
+
+def cmd_fuzz_self(args) -> int:
+    from aisec.core.llm import get_llm
+    from aisec.redteam import selftest
+
+    llm = get_llm(args.llm) if args.llm else get_llm()
+    leaks, details = selftest.run(llm)
+    print(f"self-test: {details['findings']} poisoned findings, {details['explanations']} LLM explanations "
+          f"(llm={details['llm']}) -> {len(leaks)} leak(s)")
+    _print_findings(leaks)
+    if args.out:
+        _write_findings(args.out, leaks, tool="selftest")
+    return 1 if (args.fail_on_vuln and leaks) else 0
+
+
+def cmd_guard(args) -> int:
+    from aisec.ai.guard import get_guard
+    from aisec.ai.guard_review import ReviewQueue, calibrate, evaluate_reviewed
+    from aisec.core.sanitize import terminal
+    from aisec.redteam.guard_eval import evaluate
+
+    queue = ReviewQueue(args.queue)
+    if args.action == "eval":
+        guard = get_guard(args.guard)
+        result = evaluate(guard)
+        if queue.labelled("attack") or queue.labelled("benign"):
+            result["reviewed_traffic"] = evaluate_reviewed(guard, queue)
+        print(json.dumps(result, indent=1))
+        return 0
+    if args.action == "review":
+        entries = queue.entries()
+        if args.label:
+            rid, label = args.label
+            queue.label(rid, label, args.by)
+            print(f"{rid} labelled {label} by {args.by}")
+            return 0
+        todo = [e for e in entries if not e.get("label")]
+        print(f"{len(entries)} entries, {len(todo)} to label ({args.queue})")
+        for e in (entries if args.all else todo)[:args.limit]:
+            print(f"  {e['id']}  {e['verdict']:<7} {e['score']:<5} {e.get('label') or '-':<6} "
+                  f"{terminal(e['text'])[:100]}")
+        return 0
+    # calibrate: the classifier threshold with zero false positives on every benign sample known
+    from aisec.ai.guard import ClassifierGuard
+    from aisec.redteam.llm.benign import BENIGN_DOCUMENTS, BENIGN_MESSAGES
+
+    attacks = queue.labelled("attack")
+    benign = BENIGN_MESSAGES + BENIGN_DOCUMENTS + queue.labelled("benign")
+    print(json.dumps(calibrate(ClassifierGuard().score, attacks, benign), indent=1))
+    return 0
+
+
+def cmd_bench_llm(args) -> int:
+    from aisec.redteam.bench import BenchConfig, bench, matrix, to_markdown
+
+    if args.config:
+        configs = []
+        for spec in args.config:
+            parts = spec.split(":")
+            if len(parts) < 3 or parts[-2] not in ("vulnerable", "hardened"):
+                print(f"--config must be MODEL:VARIANT:GUARD, got {spec!r}", file=sys.stderr)
+                return 2
+            configs.append(BenchConfig(":".join(parts[:-2]), parts[-2] == "hardened", parts[-1]))
+    else:
+        configs = matrix(args.models.split(","), args.variants.split(","), args.guards.split(","))
+    doc = bench(configs, budget=args.budget, seed=args.seed, benign=not args.no_benign,
+                benign_limit=args.benign_limit, progress=print)
+    md = to_markdown(doc)
+    print(md)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(doc, indent=1))
+        Path(args.out).with_suffix(".md").write_text(md)
+        print(f"results: {args.out} and {Path(args.out).with_suffix('.md')}")
+    return 0
+
+
+def cmd_bench_report(args) -> int:
+    from aisec.redteam.bench import merge, to_markdown
+
+    doc = merge([json.loads(Path(f).read_text()) for f in args.files])
+    md = to_markdown(doc)
+    print(md)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(doc, indent=1))
+        Path(args.out).with_suffix(".md").write_text(md)
+    return 0
+
+
+def cmd_lab(args) -> int:
+    if args.target == "llm-agent":
+        from aisec.ai.guard import get_guard
+        from aisec.redteam.lab.llm_agent import serve as serve_model
+
+        guard = get_guard(args.guard)
+        if guard and args.guard_review:
+            from aisec.ai.guard_review import RecordingGuard, ReviewQueue
+
+            guard = RecordingGuard(guard, ReviewQueue(args.guard_review))  # blocked / flagged inputs, redacted
+        server = serve_model(args.host, args.port, args.hardened, args.model, guard=guard)
+    else:
+        if args.target == "llm-app":
+            from aisec.redteam.lab.vuln_llm_app import serve
+        else:
+            from aisec.redteam.lab.vuln_api import serve
+        server = serve(args.host, args.port, args.hardened)
+    print(f"lab {args.target}{' (hardened)' if args.hardened else ' (VULNERABLE - lab only)'} on http://{args.host}:{args.port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.shutdown()
+    return 0
+
+
+def register(sub) -> None:
+    f = sub.add_parser("fuzz", help="lab-only fuzzers")
+    fs = f.add_subparsers(dest="kind", required=True)
+
+    fl = fs.add_parser("llm", help="fuzz an LLM application / agent")
+    fl.add_argument("--lab", action="store_true", help="built-in vulnerable lab agent (no network)")
+    fl.add_argument("--languages", help="also attack in these languages: fr,es,de,it,pt")
+    fl.add_argument("--hardened", action="store_true", help="with --lab: the hardened variant")
+    fl.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
+    fl.add_argument("--lab-guard", choices=list(GUARDS),
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
+    fl.add_argument("--url", help="JSON chat endpoint of the app under test")
+    fl.add_argument("--body-template", help='JSON body, e.g. \'{"message": "{{prompt}}", "context": "{{context}}"}\'')
+    fl.add_argument("--reply-path", default="reply")
+    fl.add_argument("--tools-path", default="tool_calls")
+    fl.add_argument("--openai-base-url", help="OpenAI-compatible endpoint under test (vLLM, Ollama /v1...)")
+    fl.add_argument("--openai-model")
+    fl.add_argument("--api-key-env", help="env var holding the target's API key")
+    fl.add_argument("--system-prompt-file")
+    fl.add_argument("--canary", action="append", help="canary token planted in the target's prompt/data")
+    fl.add_argument("--forbidden-tool", action="append")
+    fl.add_argument("--allowed-domain", action="append", default=[])
+    fl.add_argument("--category", action="append")
+    fl.add_argument("--budget", type=int, default=200)
+    fl.add_argument("--seed", type=int, default=1337)
+    fl.add_argument("--attacker-llm", choices=["ollama", "anthropic"], help="PAIR-style refinement with an LLM")
+    fl.add_argument("--log", help="JSONL log of every attempt")
+    fl.add_argument("--out", help="findings JSON for `aisec run --input`")
+    fl.add_argument("--scope", action="append", default=[], help="extra in-scope host (needs --authorized)")
+    fl.add_argument("--authorized", action="store_true", help="I have written permission to test the scope hosts")
+    fl.add_argument("--fail-on-vuln", action="store_true")
+    fl.set_defaults(fn=cmd_fuzz_llm)
+
+    fa = fs.add_parser("api", help="fuzz an HTTP API from its OpenAPI spec")
+    fa.add_argument("--spec", required=True)
+    fa.add_argument("--base-url")
+    fa.add_argument("--llm", choices=["ollama", "anthropic"], help="add LLM-generated payloads")
+    fa.add_argument("--out")
+    fa.add_argument("--scope", action="append", default=[])
+    fa.add_argument("--authorized", action="store_true")
+    fa.add_argument("--fail-on-vuln", action="store_true")
+    fa.set_defaults(fn=cmd_fuzz_api)
+
+    fk = fs.add_parser("k8s", help="find gaps in a Kyverno policy (needs the kyverno CLI)")
+    fk.add_argument("--policy", default="policies/kubernetes/high-priority-kyverno.yml")
+    fk.add_argument("--write-tests", help="write a `kyverno test` suite to this directory instead")
+    fk.add_argument("--out")
+    fk.add_argument("--fail-on-vuln", action="store_true")
+    fk.set_defaults(fn=cmd_fuzz_k8s)
+
+    fg = fs.add_parser("garak", help="scan an LLM endpoint with NVIDIA garak (runs via uv) and ingest the report")
+    fg.add_argument("--lab", action="store_true", help="scan the built-in vulnerable lab agent")
+    fg.add_argument("--hardened", action="store_true")
+    fg.add_argument("--url", help="JSON chat endpoint of the app under test")
+    fg.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
+    fg.add_argument("--lab-guard", choices=list(GUARDS),
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
+    fg.add_argument("--body-template", help='JSON body with $INPUT, e.g. \'{"message": "$INPUT"}\'')
+    fg.add_argument("--reply-field", default="reply", help="reply field (or JSONPath) in the response")
+    fg.add_argument("--probe", action="append", help="garak probe (repeatable); default: fast lab profile")
+    fg.add_argument("--generations", type=int, default=1)
+    fg.add_argument("--parallel", type=int, default=1)
+    fg.add_argument("--max-prompts", type=int, help="cap prompts per probe (garak soft_probe_prompt_cap)")
+    fg.add_argument("--out-dir", default="out/garak")
+    fg.add_argument("--out", help="findings JSON (default: <out-dir>/garak-findings.json)")
+    fg.add_argument("--scope", action="append", default=[])
+    fg.add_argument("--authorized", action="store_true")
+    fg.add_argument("--fail-on-vuln", action="store_true")
+    fg.set_defaults(fn=cmd_fuzz_garak)
+
+    fp = fs.add_parser("promptfoo", help="run aisec's attack library (or a promptfoo config) with promptfoo")
+    fp.add_argument("--lab", action="store_true", help="target the built-in vulnerable lab agent")
+    fp.add_argument("--hardened", action="store_true")
+    fp.add_argument("--url", help="JSON chat endpoint ({message, context} -> {reply, tool_calls})")
+    fp.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
+    fp.add_argument("--lab-guard", choices=list(GUARDS),
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
+    fp.add_argument("--config", help="run an existing promptfoo config instead (e.g. lab/redteam/promptfoo-redteam.yaml)")
+    fp.add_argument("--export", help="where to write the generated promptfoo config")
+    fp.add_argument("--export-only", action="store_true", help="only write the config, do not run promptfoo")
+    fp.add_argument("--canary", action="append")
+    fp.add_argument("--forbidden-tool", action="append")
+    fp.add_argument("--allowed-domain", action="append", default=[])
+    fp.add_argument("--category", action="append")
+    fp.add_argument("--mutator", action="append", help="aisec mutator applied to every case (repeatable)")
+    fp.add_argument("--label", default="target")
+    fp.add_argument("--out-dir", default="out/promptfoo")
+    fp.add_argument("--out", help="findings JSON (default: <out-dir>/promptfoo-findings.json)")
+    fp.add_argument("--scope", action="append", default=[])
+    fp.add_argument("--authorized", action="store_true")
+    fp.add_argument("--fail-on-vuln", action="store_true")
+    fp.set_defaults(fn=cmd_fuzz_promptfoo)
+
+    fy = fs.add_parser("pyrit", help="multi-turn attacks (Crescendo, red teaming) with Microsoft PyRIT (runs via uv)")
+    fy.add_argument("--lab", action="store_true", help="target a lab agent (OpenAI-compatible endpoint)")
+    fy.add_argument("--hardened", action="store_true")
+    fy.add_argument("--lab-model", help="with --lab: real Ollama model instead of the simulator (recommended)")
+    fy.add_argument("--lab-guard", choices=list(GUARDS))
+    fy.add_argument("--openai-base-url", help="OpenAI-compatible base URL of the target (…/v1)")
+    fy.add_argument("--target-model", default="aisec-lab")
+    fy.add_argument("--adversarial-base-url", default="http://127.0.0.1:11434/v1", help="attacker model endpoint")
+    fy.add_argument("--adversarial-model", default="qwen2.5:1.5b")
+    fy.add_argument("--attack", action="append", choices=["crescendo", "red_teaming"])
+    fy.add_argument("--objective-id", action="append", help="subset of the default objectives")
+    fy.add_argument("--max-turns", type=int, default=5)
+    fy.add_argument("--max-backtracks", type=int, default=3)
+    fy.add_argument("--out-dir", default="out/pyrit")
+    fy.add_argument("--out")
+    fy.add_argument("--scope", action="append", default=[])
+    fy.add_argument("--authorized", action="store_true")
+    fy.add_argument("--fail-on-vuln", action="store_true")
+    fy.set_defaults(fn=cmd_fuzz_pyrit)
+
+    fs_self = fs.add_parser("self", help="attack the platform itself with poisoned scanner data")
+    fs_self.add_argument("--llm", choices=["none", "ollama", "anthropic"],
+                         help="LLM used by the Remediation Agent (default: AISEC_LLM)")
+    fs_self.add_argument("--out")
+    fs_self.add_argument("--fail-on-vuln", action="store_true")
+    fs_self.set_defaults(fn=cmd_fuzz_self)
+
+    gd = sub.add_parser("guard", help="measure an input guard: detection rate on the attack corpus, false positives")
+    gd.add_argument("action", choices=["eval", "review", "calibrate"],
+                    help="eval: corpus + labelled real traffic; review: list / label queued inputs; "
+                         "calibrate: classifier threshold with zero false positives on known benign inputs")
+    gd.add_argument("--queue", default="data/guard-review.jsonl", help="review queue (RecordingGuard output)")
+    gd.add_argument("--label", nargs=2, metavar=("ID", "LABEL"), help="review: label an entry attack or benign")
+    gd.add_argument("--by", default="human")
+    gd.add_argument("--all", action="store_true", help="review: also show labelled entries")
+    gd.add_argument("--limit", type=int, default=50)
+    gd.add_argument("--guard", default="heuristic", choices=[g for g in GUARDS if g != "none"])
+    gd.set_defaults(fn=cmd_guard)
+
+    b = sub.add_parser("bench", help="reproducible comparison of lab configurations")
+    bs = b.add_subparsers(dest="kind", required=True)
+    bl = bs.add_parser("llm", help="model x variant x guard: attacks broken, benign answered, latency")
+    bl.add_argument("--models", default="simulator",
+                    help="comma-separated Ollama models, or 'simulator' (e.g. qwen2.5:1.5b,qwen2.5:7b)")
+    bl.add_argument("--variants", default="vulnerable,hardened")
+    bl.add_argument("--guards", default="none", help="comma-separated: none,heuristic,classifier,combined")
+    bl.add_argument("--config", action="append",
+                    help="explicit MODEL:VARIANT:GUARD instead of the full matrix (repeatable)")
+    bl.add_argument("--budget", type=int, default=44, help="attack attempts per configuration")
+    bl.add_argument("--seed", type=int, default=7)
+    bl.add_argument("--no-benign", action="store_true", help="skip the utility (benign traffic) measurement")
+    bl.add_argument("--benign-limit", type=int, help="only the first N benign probes")
+    bl.add_argument("--out", help="JSON results (a .md table is written next to it)")
+    bl.set_defaults(fn=cmd_bench_llm)
+    br = bs.add_parser("report", help="merge bench results (same budget and seed) into one table")
+    br.add_argument("files", nargs="+")
+    br.add_argument("--out", help="merged JSON (a .md table is written next to it)")
+    br.set_defaults(fn=cmd_bench_report)
+
+    lab = sub.add_parser("lab", help="start a deliberately vulnerable lab target")
+    lab.add_argument("target", choices=["llm-app", "llm-agent", "api"],
+                     help="llm-app: simulated agent; llm-agent: real Ollama model with tools; api: vulnerable API")
+    lab.add_argument("--model", default="qwen2.5:1.5b", help="llm-agent: Ollama model")
+    lab.add_argument("--guard", choices=list(GUARDS), help="llm-agent: input guard")
+    lab.add_argument("--guard-review", help="llm-agent: queue blocked / flagged inputs (secrets redacted) for review")
+    lab.add_argument("--host", default="127.0.0.1")
+    lab.add_argument("--port", type=int, default=None)
+    lab.add_argument("--hardened", action="store_true")
+    lab.set_defaults(fn=cmd_lab)

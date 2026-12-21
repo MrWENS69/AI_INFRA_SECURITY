@@ -32,7 +32,7 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
         raise SystemExit("refusing: the demo only runs against a local moto server")
     from aisec.collectors.cloud.aws import AwsRecon
     from aisec.core.kb import KnowledgeBase
-    from aisec.paths.graph import build_graph, choke_points, inventory_findings
+    from aisec.paths import build_graph, choke_points, inventory_findings
     from aisec.remediations.custodian import CustodianExecutor
     from aisec.remediations.proposals import RemediationAgent
 
@@ -98,7 +98,7 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
     from aisec.collectors.cloud.aws import AwsRecon
     from aisec.collectors.kubernetes.recon import K8sRecon
     from aisec.core.kb import KnowledgeBase
-    from aisec.paths.graph import build_graph, choke_points, combine, inventory_findings
+    from aisec.paths import build_graph, choke_points, combine, inventory_findings
     from aisec.remediations.kubernetes import KubernetesExecutor
     from aisec.remediations.proposals import RemediationAgent
 

@@ -8,7 +8,7 @@ from conftest import FIXTURES
 
 from aisec import ingest
 from aisec.ingest import aws_ai
-from aisec.paths.graph import build_graph
+from aisec.paths import build_graph
 
 ROOT = FIXTURES.parents[1]
 

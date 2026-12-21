@@ -99,7 +99,7 @@ class RemediationAgent:
 
     def propose(self, f: Finding) -> Proposal:
         if f.source == "attack-path" or (f.source == "recon-k8s" and f.raw.get("edges")):
-            from aisec.paths.graph import remediation_plan
+            from aisec.paths import remediation_plan
 
             generated = remediation_plan(f)
             if generated:
@@ -120,7 +120,7 @@ class RemediationAgent:
                             "shows this step." if kind == "custodian" else
                             "A fresh `aisec recon k8s` inventory no longer has this step (checked by the executor)."))
         if f.source == "falco":
-            from aisec.paths.graph import quarantine_plan
+            from aisec.paths import quarantine_plan
 
             generated = quarantine_plan(f)
             if generated:

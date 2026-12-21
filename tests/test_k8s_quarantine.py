@@ -9,7 +9,7 @@ import pytest
 from aisec import ingest
 from aisec.core.kb import KnowledgeBase
 from aisec.ingest.falco import link_kubernetes
-from aisec.paths.graph import quarantine_plan
+from aisec.paths import quarantine_plan
 from aisec.remediations.custodian import ExecutionRefused
 from aisec.remediations.kubernetes import QUARANTINE_LABEL, KubernetesExecutor, quarantine_value
 from aisec.remediations.proposals import RemediationAgent

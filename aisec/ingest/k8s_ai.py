@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from aisec.ai import workloads as ai_workloads
 from aisec.core.models import Finding, Severity
-from aisec.paths import netpol
-from aisec.paths.graph import INTERNET, build_graph
+from aisec.paths import INTERNET, build_graph, netpol
 
 EXPOSED = {  # risk -> (rule, severity)
     "code-execution": ("k8s-ai-code-exec-exposed", Severity.CRITICAL),

@@ -21,6 +21,7 @@ from typing import Callable
 import yaml
 
 from aisec import ingest
+from aisec import paths as attack_path
 from aisec.collect import run_collectors
 from aisec.collectors import base as collectors
 from aisec.core import vex
@@ -34,7 +35,6 @@ from aisec.core.notify import NotifyAgent
 from aisec.core.triage import TriageAgent
 from aisec.exports.report import ReportingAgent
 from aisec.ingest import falco
-from aisec.paths import graph as attack_path
 from aisec.remediations.proposals import RemediationAgent, _slug, load_catalog
 
 log = logging.getLogger(__name__)
