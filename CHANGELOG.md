@@ -23,6 +23,9 @@ minor version may change Python import paths, never the command line without a n
   notebooks with root or direct internet access, Bedrock agents without a guardrail, Azure OpenAI / AI services
   reachable from any network or accepting API keys, Vertex AI Workbench with a public IP; unsafe provider defaults
   count. (#154)
+- Sigma rules on Kubernetes audit logs for AI workloads: a secret holding an AI provider key read by an unexpected
+  identity, a shell / attach / port-forward into a model server or notebook pod; tested on audit events written by a
+  real API server. The Sigma evaluator now takes parentheses. (#155)
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
   in the chart job; the CNI is detected, the NetworkPolicy-isolated pod is off the paths, the exposed Ray head is
   found, and RBAC and Pod Security are decided by the real API server (`tests/test_kind_cluster.py`). (#82)

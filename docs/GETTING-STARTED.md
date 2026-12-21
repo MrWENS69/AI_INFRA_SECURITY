@@ -1726,6 +1726,8 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-mcp-call-carrying-secret` | MCP gateway (`call-secret`) | high | AML.T0086 |
 | `aisec-mcp-call-to-unapproved-tool` | MCP gateway (`call-blocked`) | medium | AML.T0053 |
 | `aisec-mcp-rate-limited` | MCP gateway (`call-rate-limited`) | medium | AML.T0034 |
+| `aisec-k8s-ai-provider-secret-read` | Kubernetes audit (a secret named after an AI provider read by an identity that is not a node or a kube-system controller) | medium | AML.T0055 |
+| `aisec-k8s-shell-in-ai-workload` | Kubernetes audit (exec, attach or port-forward into a pod named like a model server or a notebook, or in an ML namespace) | medium | (ATT&CK T1609) |
 | `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
 | `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
 
@@ -1733,7 +1735,9 @@ The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
 (stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
 for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
-tested against events the gateway itself wrote, and fires on that event only; the CI runs `sigma check` (ATT&CK tags
+tested against events the gateway itself wrote, and fires on that event only; the Kubernetes rules are tested on
+audit events written by a real API server (the lab, `tests/fixtures/k8s-audit/`: the AI key read by a service account
+and the sessions in the model server and the notebook fire, the other secret and the CI pod do not); the CI runs `sigma check` (ATT&CK tags
 included) and fails when the committed rules differ from the export. Rule ids are stable UUIDs.
 
 ## 34. AI attacks at runtime: LLM gateway logs
