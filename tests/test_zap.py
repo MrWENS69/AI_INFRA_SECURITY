@@ -1,7 +1,6 @@
 """OWASP ZAP: the traditional JSON report (recorded from ZAP 2.17.1, passive baseline on lab/web/cms_lab.py) and the
 scope-guarded zap-baseline collector."""
 import json
-from pathlib import Path
 
 import pytest
 from conftest import FIXTURES
