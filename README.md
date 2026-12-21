@@ -59,6 +59,7 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 - [Notifications](docs/NOTIFICATIONS.md): Slack, e-mail, webhook.
 - [Architecture](docs/ARCHITECTURE.md): the package layers, what may import what, and where new code goes.
 - [Design notes, measured results and opinions](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md).
+- [Changelog](CHANGELOG.md): what changed in each version, and the Python modules that moved.
 
 ## Project layout
 
