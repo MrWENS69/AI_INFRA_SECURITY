@@ -48,8 +48,10 @@ fuzz:
 # Scheduled collectors: `aisec watch` runs the ones that are due before each cycle (`aisec collect -c` runs them
 # once). A failing collector is logged in the audit trail and skipped.
 collect:
-  - kind: intel                 # CISA KEV + EPSS; alerts when an open finding's CVE enters KEV or EPSS jumps
-    every_hours: 24
+  - kind: intel                 # CISA KEV, EPSS, public exploits; alerts when an open finding's CVE enters KEV,
+    every_hours: 24             # gets a Metasploit exploit module or its EPSS jumps
+    # nvd: true                 # + CVE records (CVSS, CWE) of open findings (NVD_API_KEY: faster)
+    # ghsa: true                # + GitHub reviewed advisories, incremental (GITHUB_TOKEN)
   - kind: sbom                  # this repository's dependencies vs OSV advisories (uv.lock -> CycloneDX)
     uv_project: .
     every_hours: 24

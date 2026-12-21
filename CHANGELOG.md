@@ -7,9 +7,6 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
-- Helm chart `deploy/helm/aisec`: `aisec watch` as a Deployment or one cycle as a CronJob, read-only ClusterRole
-  (secret names opt-in), restricted pods, NetworkPolicy, knowledge base on a volume; installed on a kind cluster in
-  CI. `aisec recon k8s --in-cluster` (automatic in a pod): the pod's service account. (#80)
 
 ### Changed
 

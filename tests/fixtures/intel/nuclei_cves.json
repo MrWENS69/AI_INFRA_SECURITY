@@ -1,0 +1,3 @@
+{"ID":"CVE-2023-1111","Info":{"Name":"Example CMS SQL injection","Severity":"high"},"file_path":"http/cves/2023/CVE-2023-1111.yaml"}
+{"ID":"CVE-2024-2222","Info":{"Name":"Example appliance RCE","Severity":"critical"},"file_path":"http/cves/2024/CVE-2024-2222.yaml"}
+not json

@@ -1,0 +1,9 @@
+{"resultsPerPage": 1, "startIndex": 0, "totalResults": 1, "format": "NVD_CVE", "version": "2.0",
+ "vulnerabilities": [{"cve": {
+   "id": "CVE-2024-2222", "published": "2024-03-01T10:15:00.000", "vulnStatus": "Analyzed",
+   "metrics": {
+     "cvssMetricV31": [{"source": "nvd", "type": "Primary",
+                        "cvssData": {"version": "3.1", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "baseScore": 9.8}}],
+     "cvssMetricV2": [{"source": "nvd", "type": "Primary", "cvssData": {"version": "2.0", "baseScore": 7.5}}]},
+   "weaknesses": [{"source": "nvd", "type": "Primary", "description": [{"lang": "en", "value": "CWE-78"}, {"lang": "en", "value": "NVD-CWE-Other"}]}]
+ }}]}
