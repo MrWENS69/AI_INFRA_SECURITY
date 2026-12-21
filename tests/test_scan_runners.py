@@ -1,6 +1,8 @@
-"""aisec scan secrets (TruffleHog): command, secret hygiene, failures."""
+"""aisec scan secrets (TruffleHog) and aisec scan kubescape: commands, secret hygiene, failures."""
 import json
+from pathlib import Path
 
+import pytest
 from conftest import FIXTURES
 
 from aisec.cli import main
@@ -32,6 +34,26 @@ def test_secret_fields_never_reach_the_disk(tmp_path, monkeypatch):
     assert FAKE not in written and "Github" in written
 
 
+def test_kubescape_command_and_frameworks():
+    cmd = runners.kubescape_command("ks", "o.json", ("nsa", "mitre"), "kc")
+    assert cmd[1:4] == ["scan", "framework", "nsa,mitre"] and "--keep-local" in cmd and cmd[-2:] == ["--kubeconfig", "kc"]
+    with pytest.raises(ValueError):
+        runners.kubescape_command("ks", "o.json", ("evil; rm",))
+
+
+def test_kubescape_cli_with_a_recorded_report(tmp_path, monkeypatch):
+    def fake_run(cmd, **kw):
+        Path(cmd[cmd.index("--output") + 1]).write_text((FIXTURES / "kubescape" / "nsa-lab.json").read_text())
+        return _proc()
+
+    monkeypatch.setattr(runners, "_binary", lambda *a: "kubescape")
+    monkeypatch.setattr(runners.subprocess, "run", fake_run)
+    out = tmp_path / "k.json"
+    assert main(["scan", "kubescape", "--out", str(out)]) == 0
+    assert len(json.loads(out.read_text())["findings"]) == 79
+
+
 def test_missing_binaries(monkeypatch, tmp_path):
     monkeypatch.setattr(runners.shutil, "which", lambda name: None)
     assert main(["scan", "secrets", str(tmp_path), "--out", str(tmp_path / "o.json")]) == 2
+    assert main(["scan", "kubescape", "--out", str(tmp_path / "o.json")]) == 2

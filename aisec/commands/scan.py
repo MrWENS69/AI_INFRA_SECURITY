@@ -155,6 +155,28 @@ def cmd_scan_secrets(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_kubescape(args) -> int:
+    from aisec.collectors.tools import runners
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import kubescape
+
+    try:
+        report = runners.scan_kubescape(Path(args.out).with_suffix(".kubescape.json"),
+                                        tuple(args.framework or ["nsa"]), args.kubeconfig)
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    findings = kubescape.parse(report)
+    _write_findings(args.out, findings)
+    score = (report.get("summaryDetails") or {}).get("complianceScore")
+    print(f"Kubescape: compliance score {score:.0f}, {len(findings)} failed control / resource pair(s)"
+          if isinstance(score, (int, float)) else f"Kubescape: {len(findings)} failed control / resource pair(s)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_zap(args) -> int:
     from aisec.collectors.web import zap
     from aisec.core import sanitize
@@ -379,6 +401,12 @@ def register(sub) -> None:
     ssec.add_argument("--out", default="out/secrets-findings.json")
     ssec.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
     ssec.set_defaults(fn=cmd_scan_secrets)
+    sks = scs.add_parser("kubescape", help="Kubescape on a cluster (NSA, MITRE, CIS frameworks), read-only, results kept local")
+    sks.add_argument("--framework", action="append", help="nsa (default), mitre, cis-v1.10.0, allcontrols; repeatable")
+    sks.add_argument("--kubeconfig", help="default: the current kubeconfig")
+    sks.add_argument("--out", default="out/kubescape-findings.json")
+    sks.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    sks.set_defaults(fn=cmd_scan_kubescape)
 
     szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
     szap.add_argument("url", help="site to scan (lab hosts by default)")

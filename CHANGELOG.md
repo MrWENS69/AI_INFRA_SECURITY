@@ -18,6 +18,8 @@ minor version may change Python import paths, never the command line without a n
   recorded from Trivy 0.77.0 on the Helm chart. (#145)
 - `aisec scan secrets` runs TruffleHog (git history for a repository, files otherwise; `--no-verification` offline)
   and drops the raw secret fields before anything is written (tested); collector `scan-secrets`. (#146)
+- `aisec scan kubescape` runs Kubescape frameworks (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`, checked against a
+  fixed list) with `--keep-local`, optionally on a given kubeconfig; collector `scan-kubescape`. (#147)
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the

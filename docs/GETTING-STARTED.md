@@ -1197,12 +1197,17 @@ stored: aisec keeps the detector, the file, the line, the commit and the rotatio
 ### Kubernetes posture from Kubescape
 
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
-ATT&CK Kubernetes frameworks. aisec reads its JSON report:
+ATT&CK Kubernetes frameworks. `aisec scan kubescape` runs it with `--keep-local` (nothing leaves the machine), or run it
+yourself and ingest the report:
 
 ```bash
+uv run aisec scan kubescape --framework nsa --framework cis-v1.10.0 --kubeconfig ~/.kube/config --out out/kubescape.json
 kubescape scan framework nsa,cis-v1.10.0 --keep-local --format json --output out/kubescape.json
 uv run aisec run -i out/kubescape.json -i out/k8s.json
 ```
+
+Frameworks are checked against a fixed list (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`); the collector
+`scan-kubescape` (`frameworks`, `kubeconfig`) runs it on a schedule.
 
 One finding per failed control and resource (`kubescape-C-0057` privileged container, `kubescape-C-0035` administrative
 roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's
