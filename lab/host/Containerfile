@@ -27,7 +27,11 @@ RUN mkdir -p /var/www/html/.git /var/www/html/backup \
  && echo 'lab' > /var/www/html/backup/shop-2026-12-01.sql.gz \
  && mkdir -p /var/www/html/api /var/www/html/v1 \
  && echo '{"models": [{"name": "llama3.2:3b"}]}' > /var/www/html/api/tags \
- && echo '{"object": "list", "data": [{"id": "mistral-small"}]}' > /var/www/html/v1/models
+ && echo '{"version": "0.40.25"}' > /var/www/html/api/version \
+ && echo '{"object": "list", "data": [{"id": "mistral-small"}]}' > /var/www/html/v1/models \
+ && mkdir -p /var/www/html/v1/chat \
+ && echo '{"error":"use POST"}' > /var/www/html/v1/chat/completions
+# (the chat endpoint exists so the OpenAI-compatible API is confirmed; aisec never POSTs a prompt)
 # a backup from cron whose line carries a password (aisec must never collect it) and extra authorized keys:
 # an old RSA 1024 key with a personal comment, a restricted automation key
 RUN printf '30 2 * * * root RESTIC_PASSWORD=lab-only-backup-password restic -r /srv/backup backup /var/www\n' \

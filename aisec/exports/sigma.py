@@ -11,6 +11,10 @@ Two log sources:
 - AWS CloudTrail for Amazon Bedrock (``product aws, service cloudtrail``): model access switched on and model
   invocation logging deleted, the steps of LLMjacking (stolen keys used to run models at the victim's expense).
   SigmaHQ already covers guardrails deleted or updated (``aws_cloudtrail_bedrock_guardrail_*``): use those.
+- Web / reverse-proxy access logs (``category: webserver``): exploitation of the AI services ``aisec recon web``
+  finds exposed, keyed on the HTTP method and the URI path only (``cs-method``, ``cs-uri-stem``). Each path is one
+  a real service uses or a published CVE names; no request body or header is needed to fire. The same log source
+  catches abuse of an open Ollama (model pull/push/create and delete on ``/api/*``).
 
 Rule ids are UUIDv5 of the rule name, so they stay the same from one export to the next; the files under
 ``detections/sigma/`` are this module's output (a test keeps them in sync). ``matches`` evaluates the subset of
@@ -30,6 +34,7 @@ ATLAS_URL = "https://atlas.mitre.org/techniques/"
 MCP = {"product": "aisec", "service": "mcp-gateway", "definition": "aisec mcp-gateway --log (JSON lines)"}
 CLOUDTRAIL = {"product": "aws", "service": "cloudtrail"}
 K8S_AUDIT = {"product": "kubernetes", "service": "audit"}
+WEB = {"category": "webserver"}
 AI_SECRET_NAMES = ["openai", "anthropic", "claude", "gemini", "mistral", "cohere", "huggingface", "hf-token", "groq",
                    "bedrock", "llm"]
 AI_WORKLOAD_NAMES = ["vllm", "ollama", "jupyter", "notebook", "ray-", "triton", "mlflow", "kubeflow", "tgi", "llm",
@@ -113,6 +118,48 @@ RULES: list[dict[str, Any]] = [
                                  "eventName": "DeleteModelInvocationLoggingConfiguration"}, "condition": "selection"},
      "atlas": ["AML.T0034"], "attack": ["attack.defense-impairment", "attack.t1685.002"],  # ATT&CK v19+: was T1562.008
      "falsepositives": ["Logging moved to another destination by an administrator"]},
+    {"name": "aisec-langflow-code-execution", "level": "high", "logsource": WEB,
+     "title": "Langflow pre-authentication code execution attempt",
+     "description": "A POST reached Langflow's /api/v1/validate/code, which runs Python before authentication in "
+                    "Langflow before 1.3.0 (CVE-2025-3248, in CISA KEV). Any hit on an exposed Langflow is an attempt "
+                    "to run code on the server.",
+     "detection": {"selection": {"cs-method": "POST", "cs-uri-stem": "/api/v1/validate/code"}, "condition": "selection"},
+     "atlas": ["AML.T0049"], "attack": ["attack.initial-access", "attack.t1190"],
+     "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-3248"],
+     "falsepositives": ["Langflow's own code-validation feature used by an authenticated editor on an internal instance"]},
+    {"name": "aisec-n8n-owner-account-takeover", "level": "high", "logsource": WEB,
+     "title": "n8n owner-account takeover attempt",
+     "description": "A POST reached n8n's /rest/owner/setup, which creates the owner account when none exists yet. On "
+                    "an exposed instance that is not set up, the first visitor becomes the owner and runs workflows "
+                    "with every connected credential.",
+     "detection": {"selection": {"cs-method": "POST", "cs-uri-stem": "/rest/owner/setup"}, "condition": "selection"},
+     "attack": ["attack.persistence", "attack.t1136"],
+     "falsepositives": ["The legitimate first-run setup of a new n8n instance"]},
+    {"name": "aisec-open-webui-first-admin-takeover", "level": "medium", "logsource": WEB,
+     "title": "Open WebUI first-admin takeover attempt",
+     "description": "A POST reached Open WebUI's /api/v1/auths/signup. When no admin account exists yet, the first "
+                    "sign-up becomes the admin, who runs Python on the server through functions and tools.",
+     "detection": {"selection": {"cs-method": "POST", "cs-uri-stem": "/api/v1/auths/signup"}, "condition": "selection"},
+     "attack": ["attack.persistence", "attack.t1136"],
+     "falsepositives": ["The legitimate first sign-up on a new Open WebUI, or ordinary sign-up on an instance that "
+                        "allows it"]},
+    {"name": "aisec-ollama-model-pulled-or-pushed", "level": "medium", "logsource": WEB,
+     "title": "Model pulled, pushed or created on an exposed Ollama",
+     "description": "A POST reached Ollama's /api/pull, /api/push, /api/create or /api/copy. On an Ollama open to the "
+                    "network (no authentication by default) anyone can pull models (disk and bandwidth, and a "
+                    "poisoned model), push a private model out, or build new ones.",
+     "detection": {"selection": {"cs-method": "POST",
+                                 "cs-uri-stem": ["/api/pull", "/api/push", "/api/create", "/api/copy"]},
+                   "condition": "selection"},
+     "atlas": ["AML.T0034"], "attack": ["attack.impact", "attack.t1496"],
+     "falsepositives": ["The owner or a deployment job managing models on an instance that is meant to be reachable"]},
+    {"name": "aisec-ollama-model-deleted", "level": "medium", "logsource": WEB,
+     "title": "Model deleted on an exposed Ollama",
+     "description": "A DELETE reached Ollama's /api/delete. On an Ollama open to the network anyone can remove the "
+                    "models it serves (denial of service for whatever depends on them).",
+     "detection": {"selection": {"cs-method": "DELETE", "cs-uri-stem": "/api/delete"}, "condition": "selection"},
+     "attack": ["attack.impact", "attack.t1485"],
+     "falsepositives": ["The owner or a deployment job removing an old model"]},
 ]
 
 

@@ -1,0 +1,24 @@
+title: Langflow pre-authentication code execution attempt
+id: 9ab159ac-4178-55ff-8e35-2f478f07991b
+status: experimental
+description: 'A POST reached Langflow''s /api/v1/validate/code, which runs Python before authentication in Langflow before
+  1.3.0 (CVE-2025-3248, in CISA KEV). Any hit on an exposed Langflow is an attempt to run code on the server. MITRE ATLAS:
+  AML.T0049.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0049
+- https://nvd.nist.gov/vuln/detail/CVE-2025-3248
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.initial-access
+- attack.t1190
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem: /api/v1/validate/code
+  condition: selection
+falsepositives:
+- Langflow's own code-validation feature used by an authenticated editor on an internal instance
+level: high

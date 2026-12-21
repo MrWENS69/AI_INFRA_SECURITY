@@ -1,0 +1,21 @@
+title: n8n owner-account takeover attempt
+id: 6bc87465-b22f-54ea-afa5-60c02f980d2c
+status: experimental
+description: A POST reached n8n's /rest/owner/setup, which creates the owner account when none exists yet. On an exposed instance
+  that is not set up, the first visitor becomes the owner and runs workflows with every connected credential.
+references: []
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.persistence
+- attack.t1136
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem: /rest/owner/setup
+  condition: selection
+falsepositives:
+- The legitimate first-run setup of a new n8n instance
+level: high

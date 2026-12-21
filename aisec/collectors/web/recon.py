@@ -202,11 +202,17 @@ class WebRecon:
         tags = self._json(base + "api/tags")
         if isinstance(tags, dict) and isinstance(tags.get("models"), list):
             names = [str(m.get("name", "")) for m in tags["models"] if isinstance(m, dict)][:20]
-            found.append({"kind": "ollama", "path": "/api/tags", "models": names})
+            ver = self._json(base + "api/version")
+            version = str(ver.get("version") or "") if isinstance(ver, dict) else ""
+            found.append({"kind": "ollama", "path": "/api/tags", "models": names, "version": version})
         models = self._json(base + "v1/models")
         if isinstance(models, dict) and models.get("object") == "list" and isinstance(models.get("data"), list):
-            ids = [str(m.get("id", "")) for m in models["data"] if isinstance(m, dict)][:20]
-            found.append({"kind": "openai-compatible", "path": "/v1/models", "models": ids})
+            # confirm it is really an inference server: /v1/chat/completions must exist (a GET gives 405, not 404);
+            # no prompt is ever sent
+            chat = _fetch(self.session, base + "v1/chat/completions", timeout=self.timeout)
+            if chat is not None and chat.status_code != 404:
+                ids = [str(m.get("id", "")) for m in models["data"] if isinstance(m, dict)][:20]
+                found.append({"kind": "openai-compatible", "path": "/v1/models", "models": ids})
         for path in (".well-known/agent.json", ".well-known/agent-card.json"):
             card = self._json(base + path)
             if isinstance(card, dict) and card.get("name") and isinstance(card.get("skills"), list):

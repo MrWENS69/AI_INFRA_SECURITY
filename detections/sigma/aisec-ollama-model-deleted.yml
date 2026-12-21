@@ -1,0 +1,21 @@
+title: Model deleted on an exposed Ollama
+id: 1707ca24-bd8d-5c08-a9fc-c196e9d8cd9b
+status: experimental
+description: A DELETE reached Ollama's /api/delete. On an Ollama open to the network anyone can remove the models it serves
+  (denial of service for whatever depends on them).
+references: []
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.impact
+- attack.t1485
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: DELETE
+    cs-uri-stem: /api/delete
+  condition: selection
+falsepositives:
+- The owner or a deployment job removing an old model
+level: medium

@@ -1,0 +1,21 @@
+title: Open WebUI first-admin takeover attempt
+id: db5770b9-d9e6-5688-bd2a-306dcb3599c6
+status: experimental
+description: A POST reached Open WebUI's /api/v1/auths/signup. When no admin account exists yet, the first sign-up becomes
+  the admin, who runs Python on the server through functions and tools.
+references: []
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.persistence
+- attack.t1136
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem: /api/v1/auths/signup
+  condition: selection
+falsepositives:
+- The legitimate first sign-up on a new Open WebUI, or ordinary sign-up on an instance that allows it
+level: medium

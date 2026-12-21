@@ -1140,14 +1140,17 @@ and tells an API that answered without credentials from one that asked for them 
 | vLLM (`/version`, `/v1/models`) | high: the served models run for anyone (their names are listed) | info (`--api-key`) |
 | Text Generation Inference (`/info`) | medium, `web-ai-service-reachable:tgi`: `/info` is public and the key (`--api-key`) only guards POST routes, so a GET cannot tell | - |
 | Triton (`/v2`, `/v2/models/stats`) | high: models listed and runnable | info (`--http-restricted-api`) |
+| LocalAI (`/system`, `/version`, `/v1/models`) | high: free inference and, through its model gallery, model download/load | info (`LOCALAI_API_KEY`) |
 | Flowise (`/api/v1/version`, page title) | medium, `web-ai-service-reachable:flowise`: version public, API routes authenticated, but several versions have auth-bypass / RCE advisories (use `--advisories`) | - |
 | Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
+
+When none of these match but an OpenAI-compatible API answers `/v1/models` without a key and has a `/v1/chat/completions` route (confirmed with a GET, never a prompt), that alone is reported as `web-model-api-exposed` (high) — a last resort, suppressed when a named model server above already identified the same API.
 
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
 MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 open and with API keys,
 Open WebUI 0.14.3 in four states, n8n 2.50.17 before and after its owner account, ComfyUI 0.49.0
 alone and with comfyui-manager 4.7; vLLM, Text Generation Inference and Triton
-from their sources, as they need a GPU; Flowise 2.2.8 and 3.1.4;
+from their sources, as they need a GPU; Flowise 2.2.8 and 3.1.4, LocalAI v5.3.0;
 recorded in `tests/fixtures/ai-services/`; Langflow's answer comes from its source), and
 `lab/web/ai_services_lab.py --service <name>` replays them. A Weaviate that asks for credentials still shows its
 `/v1` links, so it is recognized without its version. With `--advisories`, the versions of Jupyter Server, Ray,
@@ -1855,11 +1858,18 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-k8s-shell-in-ai-workload` | Kubernetes audit (exec, attach or port-forward into a pod named like a model server or a notebook, or in an ML namespace) | medium | (ATT&CK T1609) |
 | `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
 | `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
+| `aisec-langflow-code-execution` | Web log (POST `/api/v1/validate/code`) | high | CVE-2025-3248 (ATT&CK T1190) |
+| `aisec-n8n-owner-account-takeover` | Web log (POST `/rest/owner/setup`) | high | (ATT&CK T1136) |
+| `aisec-open-webui-first-admin-takeover` | Web log (POST `/api/v1/auths/signup`) | medium | (ATT&CK T1136) |
+| `aisec-ollama-model-pulled-or-pushed` | Web log (POST `/api/pull`, `/api/push`, `/api/create`, `/api/copy`) | medium | AML.T0034 (ATT&CK T1496) |
+| `aisec-ollama-model-deleted` | Web log (DELETE `/api/delete`) | medium | (ATT&CK T1485) |
 
 The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
 (stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
-for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
+for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. The web rules
+use the standard `category: webserver` log source (`cs-method`, `cs-uri-stem`): point it at your reverse-proxy or
+web access logs, and read them alongside the `web-ai-service-*` findings that say the service is exposed. Each gateway rule is
 tested against events the gateway itself wrote, and fires on that event only; the Kubernetes rules are tested on
 audit events written by a real API server (the lab, `tests/fixtures/k8s-audit/`: the AI key read by a service account
 and the sessions in the model server and the notebook fire, the other secret and the CI pod do not); the CI runs `sigma check` (ATT&CK tags

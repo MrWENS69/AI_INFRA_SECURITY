@@ -7,6 +7,24 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Sigma rules (log source `category: webserver`) for abuse of an exposed Ollama: models pulled, pushed or created
+  (POST `/api/pull`, `/api/push`, `/api/create`, `/api/copy`) and deleted (DELETE `/api/delete`). Grounded on
+  Ollama's API, verified on a running instance without pulling anything. (#183)
+- `aisec recon web` reads an open Ollama's version from `/api/version` and shows it in `web-ollama-exposed`
+  (e.g. "Ollama 0.40.25 API open to anyone"). Checked against Ollama 0.40.25 run locally. (#180)
+- `aisec recon web` confirms a generic OpenAI-compatible API by checking that `/v1/chat/completions` exists (a GET,
+  never a prompt) before reporting `web-model-api-exposed`, and no longer reports it when a named model server (vLLM,
+  LiteLLM, LocalAI, TGI) already identified the same API. (#182)
+- `aisec recon web` recognizes LocalAI from its public `/system` (backends, loaded models) and `/version`: open when
+  `/v1/models` answers without a key (high: free inference, model download through its gallery). Written from LocalAI
+  v5.3.0 run locally. (#181)
+- Sigma rules (log source `category: webserver`) for exploitation of the AI services `aisec recon web` finds
+  exposed: Langflow pre-auth code execution (`/api/v1/validate/code`, CVE-2025-3248), n8n owner-account takeover
+  (`/rest/owner/setup`) and Open WebUI first-admin takeover (`/api/v1/auths/signup`). Keyed on the HTTP method and
+  URI path only, each grounded on a published CVE or a verified endpoint. (#179)
+
+### Added
+
 - `aisec recon web` recognizes Flowise from its public `/api/v1/version` and page title (reachable: medium, since the
   API routes are authenticated); `--advisories` looks the version up in OSV (npm `flowise`), which flags the many
   auth-bypass and RCE advisories of older versions (2.2.8: 91). Written from Flowise 2.2.8 and 3.1.4 run locally. (#172)

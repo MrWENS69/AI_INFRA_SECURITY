@@ -14,6 +14,7 @@ shape comes from the sources, with the versions they declare: vLLM 0.35.0 (`vllm
 basic.py`, `serve/middleware/authenticate.py`, `serve/engine/protocol.py`), Text Generation Inference 3.3.6-dev0
 (`router/src/server.rs`, `router/src/lib.rs`), Triton 2.77.0dev (`src/http_server.cc` and the core's
 `src/server.cc`, `src/tritonserver.cc`). The model names are public Hugging Face and Triton example models.
-Flowise 2.2.8 and 3.1.4: the public `/api/v1/version` and the home-page title (the API routes are authenticated). The two `langflow` entries are not recordings:
+Flowise 2.2.8 and 3.1.4: the public `/api/v1/version` and the home-page title (the API routes are authenticated).
+LocalAI v5.3.0: its public `/system` (backends and loaded models), `/version` and `/v1/models` (empty here). The two `langflow` entries are not recordings:
 their shape comes from langflow-base 1.14.1's source (`langflow/utils/version.py`), with an old and a current version.
 `lab/web/ai_services_lab.py` replays them.
