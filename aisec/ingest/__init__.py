@@ -13,6 +13,7 @@ Supported:
 - aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
 - ShellCheck: ``shellcheck -f json1``
+- OWASP ZAP: the traditional JSON report (``zap-baseline.py -J``, automation plans)
 - TruffleHog: ``trufflehog ... --json`` (secrets in code and git history; the secret itself is never kept)
 - Kubescape: ``kubescape scan ... --format json`` (NSA, CIS, MITRE frameworks on a cluster)
 - aisec network scans (``aisec scan network``): open ports, discrepancies with the cloud inventory
@@ -57,6 +58,7 @@ from . import (
     trufflehog,
     web,
     workflows,
+    zap,
 )
 
 
@@ -93,6 +95,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("semgrep", semgrep.detect, semgrep.parse),
     ("shellcheck", shellcheck.detect, shellcheck.parse),
     ("trufflehog", trufflehog.detect, trufflehog.parse),
+    ("zap", zap.detect, zap.parse),
     ("trivy", trivy.detect, trivy.parse),
     ("snyk", snyk.detect, snyk.parse),
     ("prowler", prowler.detect, prowler.parse),

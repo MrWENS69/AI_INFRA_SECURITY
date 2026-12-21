@@ -722,6 +722,21 @@ entries without a test. On ATLAS 2026.11: 22 of 158 techniques covered. The summ
 `--atlas-issues <dir>`, a technique that appeared since the last run and that nothing covers gets an issue file. The
 daily run of this repository opens one `atlas-coverage` issue for each.
 
+### Container images and infrastructure as code (`aisec scan image`, `aisec scan iac`)
+
+```bash
+uv run aisec scan image nginx:1.27 ghcr.io/<org>/<app>@sha256:<digest>   # pulled, never run
+uv run aisec scan iac deploy/ infra/terraform/                             # Dockerfiles, Kubernetes, Helm, Terraform
+uv run aisec run -i out/image-findings.json -i out/iac-findings.json
+```
+
+Trivy finds the vulnerabilities of the OS packages and language dependencies, secrets and misconfigurations baked
+into an image, and the misconfigurations of manifests, charts and Terraform; aisec then ranks them with CISA KEV, EPSS
+and public exploits, and raises the images that a running workload uses (attack paths). Trivy is not a Python package:
+the server image ships it, pinned and checksum-verified; elsewhere put Trivy 0.77.0 on the PATH (the release tarball's
+SHA-256 is in `.github/workflows/security-pipeline.yml`). The compromised releases 0.69.4 to 0.69.6 are refused. The
+`scan-image` (`images: [...]`) and `scan-iac` (`paths: [...]`) collectors run them in `aisec watch`.
+
 ### What actually runs: container images and other lockfiles
 
 The `sbom` collector (in `aisec watch`) also reads:
@@ -1013,6 +1028,22 @@ RDP, SMB, kubelet, Ollama, Jupyter, vector databases high; SSH medium; one step 
 groups do not open it. `--cloud-out` adds those ports to a copy of the inventory, and `aisec paths` turns them into
 moves from the internet. The `scan-network` collector runs it in `aisec watch`.
 
+### OWASP ZAP baseline (`aisec scan zap`)
+
+ZAP's baseline spiders a site for a minute and runs its passive rules (headers, cookies, information leaks; no attack
+payload) in ZAP's official image, pinned by digest, with Docker or Podman:
+
+```bash
+uv run aisec scan zap http://127.0.0.1:18090/                         # the CMS lab (python lab/web/cms_lab.py)
+uv run aisec scan zap https://<site>/ --scope <site host> --authorized   # your own site
+uv run aisec run -i out/zap-findings.json
+```
+
+One finding per alert (`zap-<plugin id>`), severity from ZAP's risk code, CWE ids kept; alerts ZAP itself marks as
+false positives are skipped. A report written elsewhere (`zap-baseline.py -J`, an automation plan's
+`traditional-json` report) is read by `aisec run -i` too. The `zap-baseline` collector runs it in `aisec watch`; the CI
+runs it on the CMS lab.
+
 ## 22. nuclei templates on your sites (`aisec scan nuclei`)
 
 nuclei's community templates cover thousands of known web issues (exposed panels and files, default
@@ -1148,12 +1179,17 @@ ATLAS ids of section 35. Items the scanner calls safe are skipped.
 ### Secrets in the git history: TruffleHog
 
 [TruffleHog](https://github.com/trufflesecurity/trufflehog) (AGPL-3.0, run as a separate tool) scans files and every
-commit, deleted files included, and can ask the provider whether a credential still works. aisec reads its JSON lines:
+commit, deleted files included, and can ask the provider whether a credential still works. `aisec scan secrets` runs
+it (git history when the path is a repository, the files otherwise) and writes findings; or run it yourself and ingest
+its JSON lines:
 
 ```bash
-trufflehog git file://. --json --no-update > out/trufflehog.jsonl     # add --no-verification to stay offline
-uv run aisec run -i out/trufflehog.jsonl
+uv run aisec scan secrets . --out out/secrets.json        # add --no-verification to stay offline
+trufflehog git file://. --json --no-update > out/trufflehog.jsonl && uv run aisec run -i out/trufflehog.jsonl
 ```
+
+The command drops `Raw`, `RawV2`, `Redacted` and `SecretParts` before anything is written (tested), and the collector
+`scan-secrets` (`paths`, `verify`) runs it on a schedule.
 
 A verified credential is critical (it works right now), an unverified one high (rotate it anyway). The secret is never
 stored: aisec keeps the detector, the file, the line, the commit and the rotation guide when TruffleHog has one.
@@ -1161,12 +1197,17 @@ stored: aisec keeps the detector, the file, the line, the commit and the rotatio
 ### Kubernetes posture from Kubescape
 
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
-ATT&CK Kubernetes frameworks. aisec reads its JSON report:
+ATT&CK Kubernetes frameworks. `aisec scan kubescape` runs it with `--keep-local` (nothing leaves the machine), or run it
+yourself and ingest the report:
 
 ```bash
+uv run aisec scan kubescape --framework nsa --framework cis-v1.10.0 --kubeconfig ~/.kube/config --out out/kubescape.json
 kubescape scan framework nsa,cis-v1.10.0 --keep-local --format json --output out/kubescape.json
 uv run aisec run -i out/kubescape.json -i out/k8s.json
 ```
+
+Frameworks are checked against a fixed list (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`); the collector
+`scan-kubescape` (`frameworks`, `kubeconfig`) runs it on a schedule.
 
 One finding per failed control and resource (`kubescape-C-0057` privileged container, `kubescape-C-0035` administrative
 roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's

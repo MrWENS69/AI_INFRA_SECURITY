@@ -51,6 +51,7 @@ TOOLS = [
     Tool("trivy", ("github", "aquasecurity/trivy"), {
         ".github/workflows/security-pipeline.yml": [Pin("TRIVY_VERSION"), Pin("TRIVY_SHA256", "sha:trivy_{v}_Linux-64bit.tar.gz")],
         ".github/workflows/image.yml": [Pin("TRIVY_VERSION"), Pin("TRIVY_SHA256", "sha:trivy_{v}_Linux-64bit.tar.gz")],
+        "aisec/collectors/images/trivy.py": [Pin("TRIVY_VERSION")],
         "deploy/Containerfile": [Pin("TRIVY_VERSION"), Pin("TRIVY_SHA256_AMD64", "sha:trivy_{v}_Linux-64bit.tar.gz"),
                                  Pin("TRIVY_SHA256_ARM64", "sha:trivy_{v}_Linux-ARM64.tar.gz")]},
         checksums="trivy_{v}_checksums.txt"),

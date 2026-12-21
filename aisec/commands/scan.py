@@ -109,6 +109,98 @@ def cmd_scan_workflows(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_trivy(args) -> int:
+    from aisec.collectors.images import trivy
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import trivy as trivy_parser
+
+    findings = []
+    try:
+        for n, target in enumerate(args.targets):
+            raw = Path(args.out).with_suffix(f".{n}.trivy.json")
+            report = trivy.scan_image(target, raw) if args.kind == "image" else trivy.scan_iac(target, raw)
+            findings += trivy_parser.parse(report)
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    _write_findings(args.out, findings)
+    what = "image(s)" if args.kind == "image" else "folder(s)"
+    print(f"Trivy on {len(args.targets)} {what}: {len(findings)} finding(s)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
+def cmd_scan_secrets(args) -> int:
+    from aisec.collectors.tools import runners
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import trufflehog
+
+    findings = []
+    try:
+        for n, path in enumerate(args.paths):
+            rows = runners.scan_secrets(path, Path(args.out).with_suffix(f".{n}.trufflehog.jsonl"),
+                                        verify=not args.no_verification)
+            findings += trufflehog.parse(rows)
+    except (RuntimeError, FileNotFoundError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    _write_findings(args.out, findings)
+    live = sum("verified" in f.tags for f in findings)
+    print(f"TruffleHog on {len(args.paths)} path(s): {len(findings)} credential(s), {live} verified live")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
+def cmd_scan_kubescape(args) -> int:
+    from aisec.collectors.tools import runners
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import kubescape
+
+    try:
+        report = runners.scan_kubescape(Path(args.out).with_suffix(".kubescape.json"),
+                                        tuple(args.framework or ["nsa"]), args.kubeconfig)
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    findings = kubescape.parse(report)
+    _write_findings(args.out, findings)
+    score = (report.get("summaryDetails") or {}).get("complianceScore")
+    print(f"Kubescape: compliance score {score:.0f}, {len(findings)} failed control / resource pair(s)"
+          if isinstance(score, (int, float)) else f"Kubescape: {len(findings)} failed control / resource pair(s)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
+def cmd_scan_zap(args) -> int:
+    from aisec.collectors.web import zap
+    from aisec.core import sanitize
+    from aisec.core.scope import ScopeError
+    from aisec.ingest import zap as zap_parser
+
+    try:
+        report = zap.scan(args.url, args.work_dir, tuple(args.scope or ()), args.authorized, args.minutes)
+    except ScopeError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    findings = zap_parser.parse(report)
+    from aisec.commands._common import _write_findings
+
+    _write_findings(args.out, findings)
+    print(f"ZAP baseline on {args.url}: {len(findings)} alert(s)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_network(args) -> int:
     from aisec.collectors.network import scan as netscan
     from aisec.core import sanitize
@@ -290,6 +382,41 @@ def register(sub) -> None:
     swf.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
+
+    for kind, help_text, target_help in (
+            ("image", "container images with Trivy: vulnerabilities, secrets and misconfigurations (pulled, never run)",
+             "image references, e.g. nginx:1.27 or ghcr.io/org/app@sha256:..."),
+            ("iac", "infrastructure as code with Trivy: Dockerfiles, Kubernetes, Helm, Terraform, CloudFormation",
+             "folders or files, read in place")):
+        st = scs.add_parser(kind, help=help_text)
+        st.add_argument("targets", nargs="+", help=target_help)
+        st.add_argument("--out", default=f"out/{kind}-findings.json")
+        st.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+        st.set_defaults(fn=cmd_scan_trivy, kind=kind)
+
+    ssec = scs.add_parser("secrets", help="TruffleHog on repositories (every commit) or folders; live credentials "
+                                           "verified with the provider")
+    ssec.add_argument("paths", nargs="+", help="git repositories or folders")
+    ssec.add_argument("--no-verification", action="store_true", help="do not ask the providers (offline)")
+    ssec.add_argument("--out", default="out/secrets-findings.json")
+    ssec.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    ssec.set_defaults(fn=cmd_scan_secrets)
+    sks = scs.add_parser("kubescape", help="Kubescape on a cluster (NSA, MITRE, CIS frameworks), read-only, results kept local")
+    sks.add_argument("--framework", action="append", help="nsa (default), mitre, cis-v1.10.0, allcontrols; repeatable")
+    sks.add_argument("--kubeconfig", help="default: the current kubeconfig")
+    sks.add_argument("--out", default="out/kubescape-findings.json")
+    sks.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    sks.set_defaults(fn=cmd_scan_kubescape)
+
+    szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
+    szap.add_argument("url", help="site to scan (lab hosts by default)")
+    szap.add_argument("--scope", action="append", help="host you may scan (with --authorized); repeatable")
+    szap.add_argument("--authorized", action="store_true", help="you own this site or have written permission")
+    szap.add_argument("--minutes", type=int, default=1, help="spider time (default 1)")
+    szap.add_argument("--work-dir", default="out/zap", help="where ZAP writes its report")
+    szap.add_argument("--out", default="out/zap-findings.json")
+    szap.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    szap.set_defaults(fn=cmd_scan_zap)
 
     snet = scs.add_parser("network", help="TCP connect scan of authorized ranges: what really answers, and where it "
                                            "disagrees with the cloud inventory")
