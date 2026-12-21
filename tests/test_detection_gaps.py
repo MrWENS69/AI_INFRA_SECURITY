@@ -65,7 +65,8 @@ def test_recent_kev_matches_and_coverage(tmp_path):
     by_cve = {e["cve"]: e for e in result["entries"]}
     assert set(by_cve) == {"CVE-2026-1001", "CVE-2026-1002", "CVE-2026-1003", "CVE-2026-1004"}  # 2019 entry too old
     assert by_cve["CVE-2026-1001"]["coverage"] == ["nuclei"] and by_cve["CVE-2026-1002"]["coverage"] == ["packages"]
-    assert [g["cve"] for g in result["gaps"]] == ["CVE-2026-1004", "CVE-2026-1003"]          # newest first
+    assert [g["cve"] for g in result["gaps"]] == ["CVE-2026-1003"]       # nginx runs here (in scope)
+    assert result["out_of_scope_gaps"] == 1                              # "Edge Gateway Server" is outside aisec
     runs = {e["cve"]: [r["product"] + " " + r["version"] for r in e["runs_here"]] for e in result["entries"]}
     assert "rayproject/ray 2.9.0" in runs["CVE-2026-1001"] and "Ray " in runs["CVE-2026-1001"]   # image and AI workload
     assert runs["CVE-2026-1002"] == ["jenkins/jenkins 2.479"]
@@ -80,9 +81,10 @@ def test_recent_kev_matches_and_coverage(tmp_path):
 def test_summary_and_gap_issue(tmp_path):
     result = gaps.analyze(intel(tmp_path), [host_inventory()], days=30, today=TODAY)
     text = gaps.summary(result)
-    assert "2 that aisec cannot detect yet" in text and "| CVE-2026-1003 |" in text.replace("\\-", "-")
+    assert "1 relevant gap(s) aisec cannot detect yet" in text and "| CVE-2026-1003 |" in text.replace("\\-", "-")
+    assert "1 outside aisec's scope" in text
     title, body = gaps.gap_issue(result["gaps"][0])
-    assert title == "Detection gap: CVE-2026-1004 (Example Edge Gateway Server)"
+    assert title == "Detection gap: CVE-2026-1003 (F5 NGINX Plus)"
     assert "closes by itself" in body and "Required action" in body
 
 
@@ -93,8 +95,8 @@ def test_cli_writes_issues_and_findings(tmp_path, capsys, monkeypatch):
     out, issues = tmp_path / "gaps.json", tmp_path / "issues"
     assert main(["research", "gaps", "--intel", str(intel(tmp_path)), "--inventory", str(inv), "--out", str(out),
                  "--issues", str(issues), "--summary", str(tmp_path / "gaps.md")]) == 0
-    assert sorted(p.name for p in issues.iterdir()) == ["CVE-2026-1003.md", "CVE-2026-1004.md"]
-    assert (issues / "CVE-2026-1004.md").read_text().startswith("Detection gap: CVE-2026-1004")
+    assert sorted(p.name for p in issues.iterdir()) == ["CVE-2026-1003.md"]   # Edge Gateway Server is out of scope
+    assert (issues / "CVE-2026-1003.md").read_text().startswith("Detection gap: CVE-2026-1003")
     assert any(f["rule_id"] == "kev-product-runs-here:CVE-2026-1001" for f in json.loads(out.read_text())["findings"])
 
 
@@ -107,5 +109,28 @@ def test_kev_match_collector(tmp_path, monkeypatch):
                  collect=[{"kind": "kev-match", "inventories": [str(inv)], "days": 30}])
     produced = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path))
     doc = json.loads(produced[0].read_text())
-    assert doc["format"] == "aisec-findings" and doc["gaps"] == 2
+    assert doc["format"] == "aisec-findings" and doc["gaps"] == 1
     assert [f["rule_id"] for f in doc["findings"]] == ["kev-product-runs-here:CVE-2026-1003"]
+
+
+SCOPE_KEV = {"vulnerabilities": [
+    {"cveID": "CVE-2026-2001", "vendorProject": "SAP", "product": "NetWeaver AS ABAP", "dateAdded": "2026-12-20",
+     "shortDescription": "foreign", "requiredAction": "Patch.", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-2002", "vendorProject": "Apple", "product": "Multiple Products", "dateAdded": "2026-12-20",
+     "shortDescription": "foreign", "requiredAction": "Patch.", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-2003", "vendorProject": "LangflowAI", "product": "Langflow", "dateAdded": "2026-12-20",
+     "shortDescription": "in domain", "requiredAction": "Update.", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-2004", "vendorProject": "Google", "product": "Chromium", "dateAdded": "2026-12-20",
+     "shortDescription": "foreign", "requiredAction": "Update.", "knownRansomwareCampaignUse": "Unknown"},
+]}
+
+
+def test_only_in_domain_or_running_gaps_open_issues(tmp_path):
+    d = tmp_path / "intel"
+    d.mkdir()
+    (d / "kev.json").write_text(json.dumps(SCOPE_KEV))
+    result = gaps.analyze(d, [], days=30, today=TODAY)              # no inventory: scope is DOMAIN only
+    assert [g["cve"] for g in result["gaps"]] == ["CVE-2026-2003"]  # Langflow is in aisec's domain
+    assert result["out_of_scope_gaps"] == 3                         # SAP, Apple, Chromium are not
+    by = {e["cve"]: e["in_scope"] for e in result["entries"]}
+    assert by["CVE-2026-2003"] and not by["CVE-2026-2001"] and not by["CVE-2026-2004"]

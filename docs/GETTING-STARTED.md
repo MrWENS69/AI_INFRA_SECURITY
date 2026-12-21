@@ -699,8 +699,12 @@ For every CVE that CISA added to KEV in the last 30 days (`--days`):
   match is a high finding (critical when CISA reports ransomware use) that says which version was seen and where,
   to check against the advisory.
 - **Detection**: `nuclei` (a public template exists: `aisec scan nuclei` finds it on your sites), `packages` (a
-  GitHub advisory exists: SBOM and image scans find it), or `gap`. The daily run of this repository opens one
-  `detection-gap` issue per gap with the ways to close it, and closes it when a detection appears.
+  GitHub advisory exists: SBOM and image scans find it), or `gap`. A gap opens a `detection-gap` issue only when it
+  is *in aisec's domain* — its product is something aisec fingerprints or inventories (AI services, model tooling,
+  CMS, the Kubernetes/container stack), or it actually runs in an inventory. KEV CVEs outside that scope (operating
+  systems, browsers, network gear, industrial controllers, ERPs) are counted as out-of-scope and open no issue. The
+  daily run opens one `detection-gap` issue per in-scope gap with the ways to close it, and closes it when a
+  detection appears.
 
 The `kev-match` collector does the matching in `aisec watch` with the last inventories of other collectors.
 
