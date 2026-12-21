@@ -1,0 +1,137 @@
+name: Container image
+
+# Publishes deploy/Containerfile to ghcr.io/<owner>/aisec, for amd64 and arm64:
+# - `edge` and `sha-<commit>` on every push to main
+# - `<version>`, `<major>.<minor>` and `latest` when the release workflow calls it for a new version
+# The amd64 image is scanned with Trivy before anything is pushed (fixable critical vulnerabilities stop the run),
+# then the multi-arch image is pushed with BuildKit's SBOM and provenance, signed with cosign (keyless, GitHub OIDC)
+# and its build provenance attested on GitHub. Verify: docs/DEPLOY.md. A pull request that changes the image or this
+# workflow builds both architectures and runs the scan, without pushing anything.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "deploy/Containerfile"
+      - ".github/workflows/image.yml"
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to publish (without the v), e.g. 0.3.0"
+        required: true
+        type: string
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ inputs.version || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_VERSION: "0.77.0"
+  TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+
+jobs:
+  image:
+    name: Build, scan, push, sign and attest the image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write        # push to ghcr.io
+      id-token: write        # cosign keyless signature and the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image name (lower case, as the registry requires)
+        id: name
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "image=ghcr.io/${OWNER,,}/aisec" >> "$GITHUB_OUTPUT"
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=raw,value=edge,enable=${{ inputs.version == '' }}
+            type=sha,prefix=sha-,format=short,enable=${{ inputs.version == '' }}
+            type=semver,pattern={{version}},value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=raw,value=latest,enable=${{ inputs.version != '' }}
+          labels: |
+            org.opencontainers.image.title=aisec
+            org.opencontainers.image.description=Security platform for cloud, Kubernetes, servers and AI systems
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the amd64 image locally for the scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Containerfile
+          platforms: linux/amd64
+          load: true
+          tags: aisec:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy scan before pushing (pinned, checksum verified; fixable critical vulnerabilities fail)
+        run: |
+          curl -sSfLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy && rm trivy.tgz
+          ./trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress aisec:scan
+          ./trivy image --scanners vuln --severity HIGH,CRITICAL --format table --no-progress aisec:scan >> "$GITHUB_STEP_SUMMARY" || true
+          rm trivy
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push amd64 + arm64 (SBOM and provenance attached by BuildKit; build only on pull requests)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: github.event_name != 'pull_request'
+      - name: Sign the image (keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Attest the build provenance on GitHub
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Summary
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "## Published ${IMAGE}@${DIGEST}"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo "Verify: \`cosign verify ${IMAGE}@${DIGEST} --certificate-identity-regexp '^https://github.com/${GITHUB_REPOSITORY}/' --certificate-oidc-issuer https://token.actions.githubusercontent.com\`"
+          } >> "$GITHUB_STEP_SUMMARY"
