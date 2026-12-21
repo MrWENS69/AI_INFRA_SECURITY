@@ -13,6 +13,9 @@ on:
       - "aisec/orchestrator.py"
       - "policies/kubernetes/**"
       - "tests/test_helm.py"
+      - "tests/test_kind_cluster.py"
+      - "lab/k8s/**"
+      - "aisec/paths/**"
       - "uv.lock"
       - ".github/workflows/kubernetes-deploy.yml"
   push:
@@ -38,10 +41,12 @@ env:
   KUBECTL_SHA256: "c2ba72c115d524b72aaee9aab8df8b876e1596889d2f3f27d68405262ce86ca1"
   KYVERNO_VERSION: "1.15.2"
   KYVERNO_SHA256: "c90520ba24fb8b8df003ec22d6d2621e4a3d3c7497665fdcf84e9eab4ff1dfe0"
+  CALICO_VERSION: "v3.33.1"     # manifests/calico.yaml of the tag; SHA-256 recorded from it
+  CALICO_SHA256: "3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495"
 
 jobs:
   chart:
-    name: Helm chart installs and runs on kind
+    name: Helm chart installs and runs on kind (Calico), lab scenario on a real cluster
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,11 +76,30 @@ jobs:
         run: |
           uv sync --locked
           uv run pytest -q tests/test_helm.py
-      - name: kind cluster and the image of this commit
+      - name: kind cluster with Calico (NetworkPolicies enforced) and the image of this commit
         run: |
-          kind create cluster --name aisec --wait 120s
+          cat > kind.yaml <<'KIND'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          networking:
+            disableDefaultCNI: true        # Calico instead of kindnet: NetworkPolicies are enforced
+            podSubnet: 192.168.0.0/16      # Calico's default pool
+          KIND
+          kind create cluster --name aisec --config kind.yaml
+          curl -sSfLo calico.yaml "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
+          echo "${CALICO_SHA256}  calico.yaml" | sha256sum -c -
+          kubectl apply -f calico.yaml > /dev/null
+          kubectl -n kube-system rollout status daemonset/calico-node --timeout=300s
+          kubectl wait --for=condition=Ready nodes --all --timeout=180s
           docker build -f deploy/Containerfile -t aisec:ci .
           kind load docker-image aisec:ci --name aisec
+      - name: The lab scenario on a real cluster (#82)
+        run: |
+          kind get kubeconfig --name aisec > "$RUNNER_TEMP/kind.kubeconfig"
+          # the scenario's stand-in calico-node DaemonSet is for the API-server-only lab: the real one runs here
+          uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; yaml.safe_dump_all(docs, sys.stdout)" \
+            | kubectl apply -f - > /dev/null
+          AISEC_KIND_KUBECONFIG="$RUNNER_TEMP/kind.kubeconfig" uv run pytest -q tests/test_kind_cluster.py
       - name: Install the chart (cycle mode, recon of this cluster only) and run one cycle
         run: |
           helm install aisec deploy/helm/aisec --namespace aisec --create-namespace \

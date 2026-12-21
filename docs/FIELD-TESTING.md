@@ -43,6 +43,11 @@ user without MFA, an instance with IMDSv1 and an admin role)? Any traceback.
 
 **Why**: the Kubernetes lab is a real API server, but no pod runs on it: no CNI, no kubelet, no workload identity.
 
+**Covered by CI since #82**: the lab scenario also runs on a kind cluster with Calico (`kubernetes-deploy.yml`):
+the CNI is detected from the running calico-node DaemonSet, the pod isolated by a NetworkPolicy is not on a path, the
+exposed Ray head is found, and RBAC and Pod Security admission are decided by the real API server
+(`tests/test_kind_cluster.py`). Still to check on your cluster: managed CNIs, workload identity, real traffic.
+
 **Prerequisites**: a kubeconfig with `get` / `list` on pods, services, ingresses, service accounts, roles, bindings,
 network policies and secrets metadata. A local cluster (kind, k3d) or a staging cluster.
 
