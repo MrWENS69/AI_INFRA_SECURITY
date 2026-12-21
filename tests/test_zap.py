@@ -33,10 +33,11 @@ def test_false_positive_confidence_is_skipped():
 
 
 def test_baseline_command_is_passive_and_pinned(tmp_path):
-    cmd = zap.command("http://127.0.0.1:18090/", tmp_path)
-    assert "zap-baseline.py" in cmd and "-a" not in cmd  # no active rules
+    cmd = zap.command("http://127.0.0.1:18090/; touch /tmp/x")
+    assert "zap-baseline.py" in zap.SCRIPT and " -a" not in zap.SCRIPT  # no active rules
     assert zap.IMAGE.startswith("ghcr.io/zaproxy/zaproxy:") and "@sha256:" in zap.IMAGE
-    assert cmd[cmd.index("-v") + 1].endswith(":/zap/wrk:rw")
+    assert "-v" not in cmd and cmd[cmd.index("--tmpfs") + 1].startswith("/zap/wrk:")  # no host folder to open up
+    assert cmd[-3:] == ["sh", "http://127.0.0.1:18090/; touch /tmp/x", "1"]  # the URL is an argument, not shell code
 
 
 def test_scope_guard_comes_first(tmp_path, monkeypatch):
@@ -50,12 +51,20 @@ def test_scope_guard_comes_first(tmp_path, monkeypatch):
 
 def test_lab_scan_with_a_fake_engine(tmp_path, monkeypatch):
     def fake_run(cmd, **kw):
-        work = Path(cmd[cmd.index("-v") + 1].split(":/zap/wrk")[0])
-        (work / "zap-report.json").write_text(FIX.read_text())
-        return type("P", (), {"returncode": 2, "stderr": ""})()
+        stdout = "Total of 5 URLs\nWARN-NEW: 5\n" + zap.MARK + "\n" + FIX.read_text()
+        return type("P", (), {"returncode": 2, "stdout": stdout, "stderr": ""})()
 
     monkeypatch.setattr(zap, "engine", lambda: "docker")
     monkeypatch.setattr(zap.subprocess, "run", fake_run)
     out = tmp_path / "f.json"
     assert main(["scan", "zap", "http://127.0.0.1:18090/", "--work-dir", str(tmp_path / "w"), "--out", str(out)]) == 0
     assert len(json.loads(out.read_text())["findings"]) == 5
+    assert json.loads((tmp_path / "w" / "zap-report.json").read_text())["@version"]
+
+
+def test_no_report_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(zap, "engine", lambda: "docker")
+    monkeypatch.setattr(zap.subprocess, "run", lambda *a, **k: type("P", (), {
+        "returncode": 3, "stdout": "Permission denied: '/zap/wrk/zap.yaml'", "stderr": ""})())
+    with pytest.raises(RuntimeError, match="Permission denied"):
+        zap.scan("http://127.0.0.1:18090/", tmp_path)
