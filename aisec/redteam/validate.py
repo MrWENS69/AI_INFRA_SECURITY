@@ -79,11 +79,14 @@ class AwsLab:
 
     def __init__(self, endpoint: str, region: str = "eu-west-1"):
         _require_lab(endpoint, "AWS endpoint")
+        import os
+
         import boto3
 
         self.endpoint, self.region = endpoint, region
-        self.session = boto3.session.Session(aws_access_key_id="testing", aws_secret_access_key="testing",
-                                             region_name=region)
+        for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):  # moto accepts any value; never real keys here
+            os.environ.setdefault(name, "testing")
+        self.session = boto3.session.Session(region_name=region)
 
     def client(self, service: str):
         return self.session.client(service, endpoint_url=self.endpoint)
@@ -96,6 +99,12 @@ class AwsLab:
     def _role_arn(self, name: str) -> str:
         return self.client("iam").get_role(RoleName=name)["Role"]["Arn"]
 
+    def _sts_issues(self, role: str) -> bool:
+        """Does STS hand out temporary credentials for the role? Only the answer is kept, never the credentials."""
+        resp = self.client("sts").assume_role(RoleArn=self._role_arn(role), RoleSessionName="aisec-validate",
+                                              DurationSeconds=900)
+        return "Credentials" in resp
+
     def probe(self, src: str, dst: str, technique: str) -> tuple[str, str] | None:
         if technique.startswith("instance credentials") and dst.startswith("role:"):
             iid, role = src.split(":", 1)[1], dst.split(":", 1)[1]
@@ -103,17 +112,17 @@ class AwsLab:
             tokens = (inst.get("MetadataOptions") or {}).get("HttpTokens", "optional")
             if "IMDSv1" in technique and tokens != "optional":
                 return REFUTED, f"{iid} requires IMDSv2 tokens: an SSRF no longer gets credentials"
-            creds = self.client("sts").assume_role(RoleArn=self._role_arn(role), RoleSessionName="aisec-validate",
-                                                   DurationSeconds=900)["Credentials"]
+            if not self._sts_issues(role):
+                return REFUTED, f"STS no longer issues credentials for role {role}"
             how = "without a token (HttpTokens optional)" if tokens == "optional" else "with code execution on the host"
-            return CONFIRMED, (f"the metadata service of {iid} serves role {role} {how}; STS issued its credentials "
-                               f"({creds['AccessKeyId'][:4]}..., 15 minutes)")
+            return CONFIRMED, (f"the metadata service of {iid} serves role {role} {how}; STS issued its temporary "
+                               "credentials (15 minutes, not kept)")
         if technique.startswith(("task role credentials", "execution role credentials")) and dst.startswith("role:"):
             role = dst.split(":", 1)[1]
-            creds = self.client("sts").assume_role(RoleArn=self._role_arn(role), RoleSessionName="aisec-validate",
-                                                   DurationSeconds=900)["Credentials"]
-            return CONFIRMED, (f"{src} runs with role {role}; STS issued its credentials ({creds['AccessKeyId'][:4]}..., "
-                               "15 minutes), what code running in the workload gets")
+            if not self._sts_issues(role):
+                return REFUTED, f"STS no longer issues credentials for role {role}"
+            return CONFIRMED, (f"{src} runs with role {role}; STS issued its temporary credentials (15 minutes, not "
+                               "kept), what code running in the workload gets")
         if technique.startswith("console password without MFA") and src == INTERNET and dst.startswith("user:"):
             user = dst.split(":", 1)[1]
             iam = self.client("iam")
