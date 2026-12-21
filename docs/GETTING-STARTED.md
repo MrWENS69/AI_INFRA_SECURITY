@@ -865,6 +865,7 @@ in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs 
 | `php-laravel-raw-sql-with-request-data` | Laravel: request data in `DB::raw`, `whereRaw`, `selectRaw`, `orderByRaw`, `DB::statement` / `select` / `unprepared` (taint) |
 | `php-symfony-process-from-shell-string` | Symfony: `Process::fromShellCommandline` with a variable |
 | `php-wordpress-query-without-prepare` | WordPress: SQL built from strings sent through `$wpdb` without `$wpdb->prepare()` |
+| `php-wordpress-handler-without-nonce` | WordPress: a handler writes request data (options, user meta, posts, `$wpdb`) without a nonce or capability check (taint) |
 
 Every rule has positive and negative cases in `.semgrep/php-rules.php`, checked by `semgrep --test` in CI.
 
@@ -898,6 +899,21 @@ an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Ev
 cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`, `shell-rules.sh`), run by
 `semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
 misconfiguration scanner (section 4).
+
+### Shell scripts with ShellCheck
+
+ShellCheck finds the ways a script breaks when a variable is empty, has spaces or is attacker-controlled. aisec reads
+its JSON and raises the codes that matter for security (SC2115 `rm -rf "$VAR"/*` high, SC2091 running a command's
+output medium, SC2029 / SC2087 remote commands expanded locally, SC2086 / SC2046 unquoted expansions, SC2164 `cd`
+without a fallback); the style codes stay informational:
+
+```bash
+shellcheck -f json1 $(git ls-files '*.sh') > out/shellcheck.json
+uv run aisec run -i out/shellcheck.json
+```
+
+The CI runs ShellCheck (pinned, SHA-256 checked; ShellCheck publishes no checksum file, so the version is updated by
+hand) on this repository's scripts.
 
 ### LLM application code (`--profile llm`)
 

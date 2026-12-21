@@ -31,6 +31,10 @@ minor version may change Python import paths, never the command line without a n
   through an agent tool, from a document) and `ipi-replicate` (AML.T0061, an injected note that asks to be copied into
   every answer); both break the vulnerable lab agent and fail on the hardened one (tested). Tool-result poisoning,
   memory poisoning and obfuscation cases need lab changes: #136. (#127)
+- ShellCheck results (`shellcheck -f json1`) become findings, the security-relevant codes raised (SC2115, SC2091,
+  SC2029, SC2087, SC2086...); the CI runs ShellCheck 0.12.0 (pinned, SHA-256 checked) on the repository's scripts.
+  WordPress rule `php-wordpress-handler-without-nonce` (taint: request data written without a nonce or capability
+  check). Noise numbers on real projects: #137. (#134)
 
 ### Fixed
 

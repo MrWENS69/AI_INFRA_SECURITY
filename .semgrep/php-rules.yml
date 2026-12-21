@@ -266,3 +266,51 @@ rules:
           - pattern: $WPDB->$METHOD($X . "...", ...)
           - pattern: $WPDB->$METHOD("...$X...", ...)
           - pattern: $WPDB->$METHOD("...$Y..." . $X, ...)
+
+  - id: php-wordpress-handler-without-nonce
+    message: A WordPress handler writes request data ($_POST / $_GET / $_REQUEST) without checking a nonce or the user's capability. Any page the victim visits can send that request with their session (CSRF), or any logged-in user can call it. Add check_ajax_referer() / check_admin_referer() / wp_verify_nonce() and current_user_can().
+    languages: [php]
+    severity: WARNING
+    metadata: {cwe: "CWE-352: Cross-Site Request Forgery", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_POST
+          - pattern: $_GET
+          - pattern: $_REQUEST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: update_option(...)
+              - pattern: delete_option(...)
+              - pattern: update_user_meta(...)
+              - pattern: wp_delete_post(...)
+              - pattern: wp_update_post(...)
+              - pattern: wp_insert_user(...)
+              - pattern: $WPDB->insert(...)
+              - pattern: $WPDB->update(...)
+              - pattern: $WPDB->delete(...)
+          - pattern-not-inside: |
+              function $F(...) {
+                ...
+                check_ajax_referer(...);
+                ...
+              }
+          - pattern-not-inside: |
+              function $F(...) {
+                ...
+                check_admin_referer(...);
+                ...
+              }
+          - pattern-not-inside: |
+              function $F(...) {
+                ...
+                if (<... wp_verify_nonce(...) ...>) { ... }
+                ...
+              }
+          - pattern-not-inside: |
+              function $F(...) {
+                ...
+                if (<... current_user_can(...) ...>) { ... }
+                ...
+              }
