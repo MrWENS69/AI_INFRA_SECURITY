@@ -43,9 +43,11 @@ maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
   weaken this.
 - Destructive remediations are never auto-applied: they go through `aisec approvals`.
 - GitHub Actions: pin third-party actions to full commit SHAs, verify downloaded binaries with SHA-256.
-- One pull request per ticket, then the next one: finish it (CI green, merged, branch deleted) before opening
-  another. Each pull request adds its entry under `Unreleased` in `CHANGELOG.md`; releases (v0.3.x) group several
-  merged tickets in their own pull request, not one version per pull request (CONTRIBUTING.md, Releasing).
+- Batch tickets: one pull request carries 5 to 10 tickets, one commit per ticket (its number in the subject) and
+  `Closes #n` for each, so the full CI runs once per batch. Finish a batch (CI green, merged, branch deleted, tickets
+  validated) before opening the next. A blocking bug fix may go alone. Each ticket adds its entry under
+  `Unreleased` in `CHANGELOG.md`; releases (v0.3.x) group merged tickets in their own pull request, not one version
+  per pull request (CONTRIBUTING.md, Releasing).
 - The repository is public, so the CI runs everything on each pull request (live labs, Python 3.11 to 3.14); still
   run the full suite locally before pushing, and keep jobs fast.
 - Never commit secrets; webhooks and API keys come from environment variables / CI secrets.
