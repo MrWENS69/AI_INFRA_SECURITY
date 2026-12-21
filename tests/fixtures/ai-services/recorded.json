@@ -1,0 +1,172 @@
+{
+ "jupyter-open": [
+  {
+   "path": "/api",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"2.17.0\"}"
+  },
+  {
+   "path": "/api/kernels",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "[]"
+  }
+ ],
+ "jupyter-token": [
+  {
+   "path": "/api",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"2.17.0\"}"
+  },
+  {
+   "path": "/api/kernels",
+   "status": 403,
+   "content_type": "application/json",
+   "body": "{\"message\": \"Forbidden\", \"reason\": null}"
+  }
+ ],
+ "ray-auth": [
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><link rel=\"shortcut icon\" href=\"./favicon.ico\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><title>Ray Dashboard</title><script defer=\"defer\" src=\"./static/js/main.f2ae1a5d.js\"></script><link href=\"./static/css/main.ec1426f1.css\" rel=\"stylesheet\"></head><body><noscript>You need to enable JavaScript to run this app."
+  },
+  {
+   "path": "/api/version",
+   "status": 401,
+   "content_type": "text/plain",
+   "body": "Unauthorized: Missing authentication token"
+  },
+  {
+   "path": "/api/jobs/",
+   "status": 401,
+   "content_type": "text/plain",
+   "body": "Unauthorized: Missing authentication token"
+  }
+ ],
+ "ray-open": [
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><link rel=\"shortcut icon\" href=\"./favicon.ico\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><title>Ray Dashboard</title><script defer=\"defer\" src=\"./static/js/main.f2ae1a5d.js\"></script><link href=\"./static/css/main.ec1426f1.css\" rel=\"stylesheet\"></head><body><noscript>You need to enable JavaScript to run this app."
+  },
+  {
+   "path": "/api/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"4\", \"ray_version\": \"2.61.0\", \"ray_commit\": \"57eb4449db0fd947ffd304817e4e063bcf7adeb3\", \"session_name\": \"session_2026-12-21_lab\"}"
+  },
+  {
+   "path": "/api/jobs/",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "[]"
+  }
+ ],
+ "mlflow": [
+  {
+   "path": "/version",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "3.19.0"
+  },
+  {
+   "path": "/health",
+   "status": 200,
+   "content_type": "text/plain",
+   "body": "OK"
+  },
+  {
+   "path": "/api/2.0/mlflow/experiments/search?max_results=1",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\n  \"experiments\": [\n    {\n      \"experiment_id\": \"0\",\n      \"name\": \"Default\",\n      \"artifact_location\": \"mlflow-artifacts:/0\",\n      \"lifecycle_stage\": \"active\",\n      \"last_update_time\": 1797834390814,\n      \"creation_time\": 1797834390814,\n      \"workspace\": \"default\"\n    }\n  ]\n}"
+  }
+ ],
+ "gradio": [
+  {
+   "path": "/config",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"6.34.0\", \"api_prefix\": \"/gradio_api\", \"mode\": \"interface\", \"dev_mode\": false, \"protocol\": \"sse_v3\"}"
+  }
+ ],
+ "litellm-open": [
+  {
+   "path": "/health/liveliness",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "\"I'm alive!\""
+  },
+  {
+   "path": "/v1/models",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"data\":[{\"id\":\"gpt-3.5-turbo\",\"object\":\"model\",\"created\":1677610602,\"owned_by\":\"openai\",\"mode\":\"chat\",\"max_input_tokens\":16385,\"max_output_tokens\":4096}],\"object\":\"list\"}"
+  },
+  {
+   "path": "/openapi.json",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"openapi\": \"3.1.0\", \"info\": {\"title\": \"LiteLLM API\", \"version\": \"1.114.2\"}}"
+  }
+ ],
+ "litellm-key": [
+  {
+   "path": "/health/liveliness",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "\"I'm alive!\""
+  },
+  {
+   "path": "/v1/models",
+   "status": 401,
+   "content_type": "application/json",
+   "body": "{\"error\":{\"message\":\"Authentication Error, No api key passed in.\",\"type\":\"auth_error\",\"param\":null,\"code\":\"401\"}}"
+  },
+  {
+   "path": "/openapi.json",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"openapi\": \"3.1.0\", \"info\": {\"title\": \"LiteLLM API\", \"version\": \"1.114.2\"}}"
+  }
+ ],
+ "qdrant": [
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"title\":\"qdrant - vector search engine\",\"version\":\"1.20.4\",\"commit\":\"f3b7a4fba9f7876d436d11018c106e1f2f14e926\"}"
+  },
+  {
+   "path": "/collections",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"result\":{\"collections\":[]},\"status\":\"ok\",\"time\":6.946e-6}"
+  }
+ ],
+ "chroma": [
+  {
+   "path": "/api/v2/heartbeat",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"nanosecond heartbeat\":1797834917426059437}"
+  },
+  {
+   "path": "/api/v2/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "\"1.0.0\""
+  },
+  {
+   "path": "/api/v2/tenants/default_tenant/databases/default_database/collections",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "[]"
+  }
+ ]
+}

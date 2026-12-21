@@ -108,7 +108,7 @@ def _wp_advisory(v: dict) -> dict:
 
 
 def _component_finding(what: str, version: str, site: str, advisories: list[dict], source: str,
-                       tags: list[str]) -> Finding:
+                       tags: list[str], rule: str = "cms-vulnerable-component") -> Finding:
     """One finding per vulnerable component: the worst severity, every CVE, the version that fixes them all."""
     advisories = sorted(advisories, key=lambda a: (-int(a["severity"]), -(a["score"] or 0)))
     worst = advisories[0]["severity"]
@@ -120,7 +120,7 @@ def _component_finding(what: str, version: str, site: str, advisories: list[dict
     shown = "; ".join(f"{a['id']} ({a['severity'].label}): {a['title']}" for a in advisories[:8])
     target = max(fixed, key=_vkey) if fixed else ""
     return Finding(
-        source=source, rule_id="cms-vulnerable-component",
+        source=source, rule_id=rule,
         title=f"{what} {version}: {len(advisories)} known vulnerabilit{'y' if len(advisories) == 1 else 'ies'} "
               f"({counts})", severity=worst,
         resource=f"{site.rstrip('/')} {what}@{version}", location=site, category="sca",
@@ -173,13 +173,36 @@ def lookup(cms: dict | None, site: str, wpv: WpVulnerability | None = None, osv:
     if cms["name"] == "WordPress":
         return wordpress(cms, site, wpv or WpVulnerability(cache_dir=cache_dir))
     if cms["name"] in OSV_PURL and cms.get("version") and VERSION.match(cms["version"]):
-        client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
-        found = osv_findings([OSV_PURL[cms["name"]].format(v=cms["version"])], client, location=site)
-        if not found:
-            return []
-        advisories = [{"id": f.rule_id, "title": f.title.rsplit(" (", 1)[0][:160], "severity": f.severity,
-                       "score": None, "cves": f.cves, "cwes": f.cwes, "kev": False, "epss": None,
-                       "fixed": (re.match(r"Upgrade \S+ to (\S+)$", f.remediation) or [None, ""])[1],
-                       "unfixed": not f.fix_available, "links": f.references[:2]} for f in found]
-        return [_component_finding(cms["name"], cms["version"], site, advisories, "osv", [cms["name"].lower(), "core"])]
+        return osv_component(cms["name"], cms["version"], OSV_PURL[cms["name"]].format(v=cms["version"]), site,
+                             [cms["name"].lower(), "core"], osv, cache_dir)
     return []
+
+
+def osv_component(what: str, version: str, purl: str, site: str, tags: list[str], osv: OsvClient | None = None,
+                  cache_dir: str | Path | None = None, rule: str = "cms-vulnerable-component") -> list[Finding]:
+    """One grouped finding for the OSV advisories of a component seen on a site (CMS core, AI service)."""
+    client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
+    found = osv_findings([purl], client, location=site)
+    if not found:
+        return []
+    advisories = [{"id": f.rule_id, "title": f.title.rsplit(" (", 1)[0][:160], "severity": f.severity,
+                   "score": None, "cves": f.cves, "cwes": f.cwes, "kev": False, "epss": None,
+                   "fixed": (re.match(r"Upgrade \S+ to (\S+)$", f.remediation) or [None, ""])[1],
+                   "unfixed": not f.fix_available, "links": f.references[:2]} for f in found]
+    return [_component_finding(what, version, site, advisories, "osv", tags, rule)]
+
+
+AI_SERVICE_PYPI = {"jupyter": "jupyter-server", "ray": "ray", "mlflow": "mlflow", "gradio": "gradio",
+                   "litellm": "litellm"}
+
+
+def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,
+                cache_dir: str | Path | None = None) -> list[Finding]:
+    """Advisories of the AI services ``aisec recon web`` recognized with a version (PyPI packages in OSV)."""
+    out: list[Finding] = []
+    for e in endpoints or []:
+        name, version = AI_SERVICE_PYPI.get(e.get("service", "")), str(e.get("version") or "")
+        if e.get("kind") == "ai-service" and name and VERSION.match(version):
+            out += osv_component(f"{e['service']} ({name})", version, f"pkg:pypi/{name}@{version}", site,
+                                 ["ai-service", e["service"]], osv, cache_dir, rule="ai-service-vulnerable-version")
+    return out

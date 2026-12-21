@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
+  proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
+  for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services
+  run locally and replayed by `lab/web/ai_services_lab.py`; `--advisories` looks their versions up in OSV. (#159)
+
+### Fixed
+
+- The WordPress CI job retries the plugin download (wordpress.org answered 502 once). (#142)
+
 ## v0.3.5 - 2026-12-21 - runtime detections for SIEMs, model and CMS supply chain, real clusters and sites in CI
 
 Helm chart 0.2.5 (appVersion 0.3.5).

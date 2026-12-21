@@ -226,6 +226,15 @@ class WebRecon:
             found.append({"kind": "mcp", "path": "/" + path, "server": result["server_info"],
                           "tools": [str(t.get("name", "")) for t in result["tools"]][:50]})
             break
+        from aisec.collectors.web import ai_services
+
+        def get(path: str) -> tuple[int, str, str]:
+            resp = _fetch(self.session, base.rstrip("/") + path, timeout=self.timeout)
+            if resp is None:
+                return 0, "", ""
+            return resp.status_code, resp.headers.get("Content-Type", ""), resp.content.decode("utf-8", "replace")
+
+        found += ai_services.fingerprint(get)
         return found
 
     def _client_keys(self, base: str, home) -> list[dict]:
@@ -346,13 +355,16 @@ class WebRecon:
 
 
 def add_advisories(inv: dict, cache_dir: str | Path | None = None) -> dict:
-    """Known vulnerabilities of the detected CMS versions (``aisec.collectors.web.advisories``), stored in the
-    inventory as finding dicts so that reading it stays offline."""
+    """Known vulnerabilities of the detected CMS and AI service versions (``aisec.collectors.web.advisories``), stored
+    in the inventory as finding dicts so that reading it stays offline."""
     from aisec.collectors.web import advisories
 
     if inv.get("cms"):
         found = advisories.lookup(inv["cms"], inv.get("url", ""), cache_dir=cache_dir)
         inv["cms"]["advisories"] = [f.to_dict() for f in found]
+    services = advisories.ai_services(inv.get("ai_endpoints") or [], inv.get("url", ""), cache_dir=cache_dir)
+    if services:
+        inv["ai_service_advisories"] = [f.to_dict() for f in services]
     return inv
 
 

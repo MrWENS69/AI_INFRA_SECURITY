@@ -1083,6 +1083,26 @@ JavaScript bundle with an API key generated at build time, and the answers of an
 OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
 on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
 
+### AI services that answer from outside
+
+`aisec recon web` also recognizes the AI services most often left open, with their version when they publish it,
+and tells an API that answered without credentials from one that asked for them (GET only):
+
+| Service | Open to anyone (`web-ai-service-open:<service>`) | Asks for credentials (`web-ai-service-exposed:<service>`) |
+|---|---|---|
+| Jupyter (`/api`, `/api/kernels`) | critical: anyone starts a kernel and runs code | low |
+| Ray dashboard (`/api/version`, `/api/jobs/`) | critical: the jobs API runs commands (ShadowRay) | low (recent Ray asks for a token by default) |
+| MLflow (`/version`, experiments search) | high: experiments, registered models and artifacts readable and writable | info |
+| LiteLLM proxy (`/openapi.json`, `/v1/models`) | high: the provider keys it holds are usable by anyone | info (a master key is required by recent versions) |
+| Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`) | high: the RAG collections can be read, changed or deleted | info |
+| Gradio (`/config`) | low: the app's functions are callable through its API | - |
+
+Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
+MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0; recorded in
+`tests/fixtures/ai-services/`), and `lab/web/ai_services_lab.py --service <name>` replays them. With `--advisories`, the
+versions of Jupyter Server, Ray, MLflow, Gradio and LiteLLM are looked up in OSV (PyPI): one
+`ai-service-vulnerable-version` finding per service, like the CMS components below.
+
 ### Known vulnerabilities of the CMS versions (`--advisories`)
 
 `--advisories` looks up what was detected: WordPress core, plugins and themes in
