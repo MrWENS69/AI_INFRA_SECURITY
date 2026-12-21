@@ -24,7 +24,7 @@ from aisec.collectors.base import Context, as_list, register
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
 PROFILES = {name: ROOT / ".semgrep" / f"{name}-rules.yml"
-            for name in ("php", "llm", "mcp", "js", "go", "java", "shell", "terraform")}
+            for name in ("php", "llm", "mcp", "js", "go", "java", "shell", "terraform", "docker")}
 EXTENSIONS = {"php": (".php",), "js": (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), "go": (".go",),
               "java": (".java",), "shell": (".sh", ".bash"), "terraform": (".tf",)}
 SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "venv", "site-packages", "__pycache__", "dist", "build",
@@ -44,6 +44,8 @@ def auto_profiles(path: str | Path, max_files: int = 5000) -> list[str]:
         if seen > max_files:
             break
         found |= {name for name, exts in EXTENSIONS.items() if f.suffix in exts}
+        if f.name.lower().startswith(("dockerfile", "containerfile")) or f.suffix == ".dockerfile":
+            found.add("docker")
         if f.suffix in (".py", ".js", ".mjs", ".ts") and not {"llm", "mcp"} <= found:
             try:
                 text = f.read_text(encoding="utf-8", errors="ignore")[:200_000]
@@ -69,7 +71,19 @@ def semgrep_command(path: str | Path, out: str | Path, profile: str, registry: l
         if not config.startswith(("p/", "r/")):
             raise ValueError(f"registry configs look like p/<name>: {config!r}")
         cmd += ["--config", config]
-    return cmd + [str(Path(path).resolve())]
+    targets = [str(Path(path).resolve())]
+    if profiles == ["docker"] and Path(path).is_dir():
+        # Semgrep only recognizes Dockerfile and *.dockerfile in a folder: Dockerfile.<variant> and Containerfile are
+        # passed by name (only the docker rules run, so reading them as Dockerfiles is right)
+        root = Path(path)
+        variants = sorted(str(f.resolve()) for f in root.rglob("*") if f.is_file()
+                          and not SKIP_DIRS & set(f.relative_to(root).parts)
+                          and f.name.lower().startswith(("dockerfile.", "containerfile"))
+                          and not f.name.endswith((".dockerignore", ".md")))
+        if variants:
+            cmd.append("--scan-unknown-extensions")
+            targets += variants
+    return cmd + targets
 
 
 def scan(path: str | Path, out: str | Path, profile: str = "php", registry: list[str] | None = None,

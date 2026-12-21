@@ -10,6 +10,10 @@ minor version may change Python import paths, never the command line without a n
 - The `hf-models` collector (and `aisec scan model hf:... --state <file>`) remembers each repository's commit and
   reports `hf-repo-changed` when a repository loaded by name moves (high when the new revision adds custom code, code
   from another repository or files flagged unsafe); commit-pinned references never count. (#163)
+- Semgrep profile `docker` for AI images (picked by `--profile auto` for Dockerfiles): AI provider keys in `ENV` or
+  `ARG` defaults, keys as build arguments, `--trust-remote-code` without a pinned revision, model downloads without
+  `--revision`; `Dockerfile.<variant>` and `Containerfile` passed by name with `--profile docker`. No result on 16 real
+  Dockerfiles (vLLM, Open WebUI, LiteLLM, Xinference). (#164)
 - `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
   proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
   for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services

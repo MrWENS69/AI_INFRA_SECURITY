@@ -1,0 +1,34 @@
+# Container images that serve, train or call models (Dockerfile / Containerfile). General image checks are Trivy's
+# (`aisec scan iac`); these are the AI images' own. Tests: .semgrep/docker-rules.dockerfile
+# (`semgrep --test --config .semgrep/docker-rules.yml .semgrep/docker-rules.dockerfile`).
+rules:
+  - id: docker-ai-key-in-image
+    message: An AI provider key is written into the image (ENV, or an ARG default). It stays in the image layers and in `docker history` for anyone who can pull the image, and in every container's environment. Pass it at run time (a secret, an env file) or at build time with `RUN --mount=type=secret`.
+    languages: [dockerfile]
+    severity: ERROR
+    metadata: {cwe: "CWE-798: Use of Hard-coded Credentials", owasp-llm: "LLM02: Sensitive Information Disclosure", category: security, profile: docker}
+    # regexes: Semgrep's Dockerfile patterns do not match ENV instructions. A value, not ${VAR} and not empty.
+    pattern-either:
+      - pattern-regex: (?im)^[ \t]*ENV[ \t]+(?:[^\n]*[ \t])?(OPENAI|AZURE_OPENAI|ANTHROPIC|HF|HUGGING_?FACE(_HUB)?|COHERE|MISTRAL|GROQ|GEMINI|GOOGLE|TOGETHER|REPLICATE|PINECONE|LANGSMITH|LANGCHAIN|WANDB|DEEPSEEK|XAI|PERPLEXITY|FIREWORKS)_(API_)?(KEY|TOKEN|SECRET)[ \t]*[= ][ \t]*(?!["']?\$)(?!["']{2})[^\s\\]+
+      - pattern-regex: (?im)^[ \t]*ARG[ \t]+(OPENAI|AZURE_OPENAI|ANTHROPIC|HF|HUGGING_?FACE(_HUB)?|COHERE|MISTRAL|GROQ|GEMINI|GOOGLE|TOGETHER|REPLICATE|PINECONE|LANGSMITH|LANGCHAIN|WANDB|DEEPSEEK|XAI|PERPLEXITY|FIREWORKS)_(API_)?(KEY|TOKEN|SECRET)=(?!["']?\$)(?!["']{2})[^\s\\]+
+
+  - id: docker-ai-key-build-arg
+    message: An AI provider key is a build argument. Build arguments used by RUN show up in the image history. Use `RUN --mount=type=secret,id=hf_token` (BuildKit secrets) instead.
+    languages: [dockerfile]
+    severity: WARNING
+    metadata: {cwe: "CWE-532: Insertion of Sensitive Information into Log File", category: security, profile: docker}
+    pattern-regex: (?im)^[ \t]*ARG[ \t]+(OPENAI|AZURE_OPENAI|ANTHROPIC|HF|HUGGING_?FACE(_HUB)?|COHERE|MISTRAL|GROQ|GEMINI|GOOGLE|TOGETHER|REPLICATE|PINECONE|LANGSMITH|LANGCHAIN|WANDB|DEEPSEEK|XAI|PERPLEXITY|FIREWORKS)_(API_)?(KEY|TOKEN|SECRET)[ \t]*$
+
+  - id: docker-ai-trust-remote-code
+    message: The image starts a model server (vLLM, TGI, SGLang...) with --trust-remote-code. The model repository's Python files run in the container at load time, so whoever can change that repository runs code where the model runs. Use a model that needs no custom code, or pin --revision to a reviewed commit.
+    languages: [dockerfile]
+    severity: WARNING
+    metadata: {cwe: "CWE-94: Code Injection", owasp-llm: "LLM03: Supply Chain", atlas: "AML.T0010.003", category: security, profile: docker}
+    pattern-regex: (?i)--trust[-_]remote[-_]code\b(?![^\n]*--revision)
+
+  - id: docker-ai-model-download-unpinned
+    message: A model is downloaded at build time by name without --revision. Rebuilding the image gets whatever the repository holds then (new weights, new code). Add --revision <commit SHA>.
+    languages: [dockerfile]
+    severity: INFO
+    metadata: {cwe: "CWE-1357: Reliance on Insufficiently Trustworthy Component", owasp-llm: "LLM03: Supply Chain", category: security, profile: docker}
+    pattern-regex: (?i)\b(huggingface-cli|hf)\s+download\s+[A-Za-z0-9][\w.-]*/[\w.-]+(?![^\n]*--revision)

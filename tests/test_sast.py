@@ -107,7 +107,8 @@ def test_every_profile_has_test_cases_run_by_the_ci():
 
 def test_new_language_profiles_are_registered_with_cwe_ids():
     import yaml
-    for name, lang in (("js", "javascript"), ("go", "go"), ("java", "java"), ("shell", "bash"), ("terraform", "hcl")):
+    for name, lang in (("js", "javascript"), ("go", "go"), ("java", "java"), ("shell", "bash"), ("terraform", "hcl"),
+                       ("docker", "dockerfile")):
         rules = yaml.safe_load(sast.PROFILES[name].read_text())["rules"]
         prefix = "tf-" if name == "terraform" else f"{name}-"
         assert rules and all(r["id"].startswith(prefix) for r in rules)
@@ -124,15 +125,28 @@ def test_auto_profile_picks_profiles_from_the_project(tmp_path):
     (tmp_path / "deploy.sh").write_text("#!/bin/sh\necho deploy\n")
     (tmp_path / "infra").mkdir()
     (tmp_path / "infra" / "main.tf").write_text('resource "aws_sagemaker_notebook_instance" "n" {}\n')
+    (tmp_path / "infra" / "Dockerfile.gpu").write_text("FROM python:3.12-slim\n")
     (tmp_path / "node_modules" / "x").mkdir(parents=True)
     (tmp_path / "node_modules" / "x" / "A.java").write_text("class A {}")  # dependencies are skipped
-    assert sast.auto_profiles(tmp_path) == ["go", "js", "llm", "mcp", "php", "shell", "terraform"]
+    assert sast.auto_profiles(tmp_path) == ["docker", "go", "js", "llm", "mcp", "php", "shell", "terraform"]
     cmd = sast.semgrep_command(tmp_path, tmp_path / "o.json", "auto")
     assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--config"] == [
-        str(sast.PROFILES[p]) for p in ("go", "js", "llm", "mcp", "php", "shell", "terraform")]
+        str(sast.PROFILES[p]) for p in ("docker", "go", "js", "llm", "mcp", "php", "shell", "terraform")]
     empty = tmp_path / "empty"
     empty.mkdir()
     (empty / "notes.txt").write_text("nothing to scan")
     with pytest.raises(ValueError, match="no profile matches"):
         sast.semgrep_command(empty, "o", "auto")
     assert "p/python" in sast.semgrep_command(empty, "o", "auto", registry=["p/python"])
+
+
+def test_docker_profile_reaches_dockerfile_variants(tmp_path):
+    (tmp_path / "docker").mkdir()
+    for name in ("Dockerfile", "Dockerfile.cpu", "Containerfile", "Dockerfile.dockerignore"):
+        (tmp_path / "docker" / name).write_text("FROM python:3.12-slim\n")
+    cmd = sast.semgrep_command(tmp_path, tmp_path / "o.json", "docker")
+    assert "--scan-unknown-extensions" in cmd
+    names = [Path(a).name for a in cmd[cmd.index("--scan-unknown-extensions") + 1:]]
+    assert names == [tmp_path.name, "Containerfile", "Dockerfile.cpu"]       # the folder, then the variants
+    (tmp_path / "main.go").write_text("package main\n")   # several profiles: the variants are not passed by name
+    assert "--scan-unknown-extensions" not in sast.semgrep_command(tmp_path, tmp_path / "o.json", "auto")

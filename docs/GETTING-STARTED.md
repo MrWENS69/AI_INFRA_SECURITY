@@ -1044,6 +1044,24 @@ Trivy checks Terraform in general (`aisec scan iac`); these rules are the AI ser
 
 Defaults count: an attribute left out is reported when the provider's default is the unsafe value.
 
+### AI container images (`--profile docker`)
+
+```bash
+uv run aisec sast ~/code/model-server --profile docker   # Dockerfile, *.dockerfile, Dockerfile.<variant>, Containerfile
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `docker-ai-key-in-image` | high | an AI provider key (OpenAI, Anthropic, Hugging Face, Cohere, Mistral, Groq, Gemini...) in `ENV`, or as an `ARG` default: it stays in the layers and in `docker history` |
+| `docker-ai-key-build-arg` | medium | the key as a build argument (visible in the history when RUN uses it): use `RUN --mount=type=secret` |
+| `docker-ai-trust-remote-code` | medium | a model server started with `--trust-remote-code` without a pinned `--revision` |
+| `docker-ai-model-download-unpinned` | info | `huggingface-cli download` / `hf download` of a model without `--revision` |
+
+Semgrep reads `Dockerfile` and `*.dockerfile` in a folder; with `--profile docker` alone, `Dockerfile.<variant>` and
+`Containerfile` files are passed to it by name too (with `--profile auto` and other profiles, only the standard names
+are read). On the 16 Dockerfiles of vLLM 0.35.0, Open WebUI 0.14.3, LiteLLM 1.114.2 and Xinference 5.1.0 (from their
+PyPI source packages): no result, which is right (none bakes a key or starts with `--trust-remote-code`).
+
 ### MCP server code (`--profile mcp`)
 
 ```bash
