@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import yaml
-from conftest import ROOT
+from conftest import FIXTURES, ROOT
 
 from aisec.ai.guard import HeuristicGuard
 from aisec.ai.mcp_gateway import Gateway, Pins
@@ -106,12 +106,32 @@ def test_bedrock_rules_on_cloudtrail_events():
     assert logging == ["DeleteModelInvocationLoggingConfiguration"]
 
 
+def test_kubernetes_rules_on_real_audit_events():
+    """Events written by a Kubernetes API server (the lab, Metadata level): the AI key read by a service account and
+    the sessions opened in the model server and the notebook fire; the other secret and the CI pod do not."""
+    events = [json.loads(line) for line in (FIXTURES / "k8s-audit" / "audit.jsonl").read_text().splitlines()]
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["logsource"]["product"] == "kubernetes"}
+
+    def hits(name):
+        return sorted({(e["objectRef"].get("namespace"), e["objectRef"].get("name"), e["user"]["username"])
+                       for e in events if sigma.matches(docs[name], e)})
+
+    assert hits("aisec-k8s-ai-provider-secret-read") == [("ml", "openai-api-key", "system:serviceaccount:ml:notebook-runner")]
+    assert hits("aisec-k8s-shell-in-ai-workload") == [("ml", "notebook", "lab-admin"), ("ml", "vllm", "lab-admin")]
+    assert not any(sigma.matches(d, e) for d in docs.values() for e in events if e["user"]["username"] == "system:apiserver")
+    assert "value-" not in (FIXTURES / "k8s-audit" / "audit.jsonl").read_text()     # Metadata level: no secret data
+
+
 def test_condition_evaluation():
     doc = {"detection": {"a": {"x|contains": "ev"}, "b": {"y": ["1", "2"]}, "condition": "a and not b"}}
     assert sigma.matches(doc, {"x": "EVIL", "y": "3"}) and not sigma.matches(doc, {"x": "evil", "y": "2"})
     doc["detection"]["condition"] = "a or b"
     assert sigma.matches(doc, {"x": "good", "y": "1"}) and not sigma.matches(doc, {"x": "good", "y": "9"})
     assert sigma.matches({"detection": {"s": {"u.type": "IAMUser"}, "condition": "s"}}, {"u": {"type": "iamuser"}})
+    doc["detection"]["condition"] = "a and (b or not b)"
+    assert sigma.matches(doc, {"x": "ev", "y": "9"}) and not sigma.matches(doc, {"x": "ok", "y": "1"})
+    doc["detection"]["condition"] = "not (a or b)"
+    assert sigma.matches(doc, {"x": "ok", "y": "9"}) and not sigma.matches(doc, {"x": "ok", "y": "2"})
 
 
 def test_cli(tmp_path):

@@ -37,6 +37,7 @@ BUILTIN = {
     "scan-docs": "aisec.collectors.ai.scanners",
     "scan-workflows": "aisec.collectors.ai.scanners",
     "scan-model": "aisec.collectors.ai.scanners",
+    "hf-models": "aisec.collectors.ai.huggingface",
     "scan-image": "aisec.collectors.images.trivy",
     "scan-iac": "aisec.collectors.images.trivy",
     "scan-secrets": "aisec.collectors.tools.runners",

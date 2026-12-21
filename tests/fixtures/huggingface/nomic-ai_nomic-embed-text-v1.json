@@ -1,0 +1,97 @@
+{
+ "id": "nomic-ai/nomic-embed-text-v1",
+ "modelId": "nomic-ai/nomic-embed-text-v1",
+ "author": "nomic-ai",
+ "sha": "3ac47f125a41961d13b397d0332866be2f9152e1",
+ "lastModified": "2026-04-07T14:16:41.000Z",
+ "private": false,
+ "gated": false,
+ "disabled": false,
+ "library_name": "sentence-transformers",
+ "pipeline_tag": "sentence-similarity",
+ "tags": [
+  "sentence-transformers",
+  "pytorch",
+  "onnx",
+  "safetensors",
+  "nomic_bert",
+  "feature-extraction",
+  "sentence-similarity",
+  "mteb",
+  "transformers",
+  "transformers.js",
+  "custom_code",
+  "en",
+  "arxiv:2402.01613",
+  "license:apache-2.0",
+  "model-index",
+  "text-embeddings-inference",
+  "endpoints_compatible",
+  "region:us"
+ ],
+ "config": {
+  "architectures": [
+   "NomicBertModel"
+  ],
+  "auto_map": {
+   "AutoConfig": "nomic-ai/nomic-bert-2048--configuration_hf_nomic_bert.NomicBertConfig",
+   "AutoModel": "nomic-ai/nomic-bert-2048--modeling_hf_nomic_bert.NomicBertModel",
+   "AutoModelForMaskedLM": "nomic-ai/nomic-bert-2048--modeling_hf_nomic_bert.NomicBertForPreTraining"
+  },
+  "model_type": "nomic_bert"
+ },
+ "siblings": [
+  {
+   "rfilename": ".gitattributes"
+  },
+  {
+   "rfilename": "1_Pooling/config.json"
+  },
+  {
+   "rfilename": "README.md"
+  },
+  {
+   "rfilename": "config.json"
+  },
+  {
+   "rfilename": "config_sentence_transformers.json"
+  },
+  {
+   "rfilename": "model.safetensors"
+  },
+  {
+   "rfilename": "modules.json"
+  },
+  {
+   "rfilename": "onnx/model.onnx"
+  },
+  {
+   "rfilename": "onnx/model_quantized.onnx"
+  },
+  {
+   "rfilename": "pytorch_model.bin"
+  },
+  {
+   "rfilename": "sentence_bert_config.json"
+  },
+  {
+   "rfilename": "special_tokens_map.json"
+  },
+  {
+   "rfilename": "tokenizer.json"
+  },
+  {
+   "rfilename": "tokenizer_config.json"
+  },
+  {
+   "rfilename": "vocab.txt"
+  }
+ ],
+ "securityRepoStatus": {
+  "scansDone": true,
+  "filesWithIssues": []
+ },
+ "safetensors": {
+  "total": 136731648
+ }
+}

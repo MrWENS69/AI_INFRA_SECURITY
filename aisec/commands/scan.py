@@ -83,15 +83,39 @@ def cmd_scan_mcp(args) -> int:
 def cmd_scan_model(args) -> int:
     from aisec.ai import scan_model
     from aisec.core import sanitize
-    from aisec.ingest import model_scan
+    from aisec.ingest import hf_repo, model_scan
 
-    inv = scan_model.scan(args.paths)
-    out = _write(args.out, inv)
-    findings = model_scan.parse(inv)
-    print(f"{len(inv['files'])} model file(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    hub = [p for p in args.paths if p.startswith("hf:")]
+    local = [p for p in args.paths if not p.startswith("hf:")]
+    findings, docs = [], []
+    if local:
+        inv = scan_model.scan(local)
+        docs.append(inv)
+        findings += model_scan.parse(inv)
+        print(f"{len(inv['files'])} model file(s)")
+    if hub:
+        from aisec.collectors.ai import huggingface
+
+        try:
+            inv = huggingface.check(hub)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        docs.append(inv)
+        findings += hf_repo.parse(inv)
+        print(f"{len(inv['repos'])} Hugging Face repositor{'y' if len(inv['repos']) == 1 else 'ies'}")
+    if len(docs) == 1:
+        out = _write(args.out, docs[0])
+    else:
+        from aisec.commands._common import _write_findings
+
+        _write_findings(args.out, findings)
+        out = args.out
+    print(f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
-    return _status(findings, args.fail_on, 1 if any(f.rule_id == "model-dangerous-import" for f in findings) else 0)
+    dangerous = any(f.rule_id in ("model-dangerous-import", "hf-file-flagged-unsafe") for f in findings)
+    return _status(findings, args.fail_on, 1 if dangerous else 0)
 
 
 def cmd_scan_workflows(args) -> int:
@@ -369,8 +393,10 @@ def register(sub) -> None:
                     help="exit 1 when a finding reaches this severity")
     sm.set_defaults(fn=cmd_scan_mcp)
 
-    smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy); never loaded")
-    smo.add_argument("paths", nargs="+", help="model files or folders")
+    smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy; never loaded), "
+                                       "and Hugging Face repositories (hf:org/name[@revision])")
+    smo.add_argument("paths", nargs="+", help="model files or folders, or hf:org/name[@revision] (read through the "
+                                              "Hub's API, no download; HF_TOKEN for gated / private ones)")
     smo.add_argument("--out", default="out/model-scan.json")
     smo.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
@@ -451,10 +477,12 @@ def register(sub) -> None:
 
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")
     sa.add_argument("path", help="folder of the project to scan")
-    sa.add_argument("--profile", default="php", choices=["php", "llm", "mcp", "js", "go", "java", "shell", "auto"],
+    sa.add_argument("--profile", default="php",
+                    choices=["php", "llm", "mcp", "js", "go", "java", "shell", "terraform", "auto"],
                     help="php: PHP web applications (Laravel, Symfony, WordPress included); llm: LLM application code; "
-                         "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; auto: picked "
-                         "from the project's files")
+                         "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; terraform: AI "
+                         "infrastructure as code (SageMaker, Bedrock, Azure OpenAI, Vertex AI); auto: picked from the "
+                         "project's files")
     sa.add_argument("--registry", action="append", default=[], help="add Semgrep registry rules, e.g. p/php")
     sa.add_argument("--out", default="out/sast.json")
     sa.set_defaults(fn=cmd_sast)

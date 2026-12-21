@@ -994,6 +994,35 @@ without an output limit (info). Every rule has positive and negative cases (`.se
 open-source LLM applications (chat-langchain, opengpts, anthropic-quickstarts, openai-quickstart-python,
 create-llama) and on this repository's own code: one result, a chat call without `max_tokens`.
 
+Loading a model can run code too (OWASP LLM03, supply chain): `llm-trust-remote-code` (high) flags
+`from_pretrained` / `pipeline` / `SentenceTransformer` with `trust_remote_code=True` unless `revision=` is pinned to a
+commit SHA (the model repository's Python files run at load time), `llm-downloaded-model-deserialized` (high, taint)
+a file from `hf_hub_download`, `snapshot_download`, `requests` or `urlretrieve` reaching `pickle` / `joblib` / `dill`
+/ `read_pickle`, `np.load(allow_pickle=True)` or `torch.load(weights_only=False)`, and
+`llm-torch-load-without-weights-only` (medium) any `torch.load(..., weights_only=False)`. On six packages that load
+models (sentence-transformers 6.3.0, peft 0.22.0, llama-index-embeddings-huggingface 0.9.0, langchain-huggingface
+1.3.0, open-clip-torch 4.3.0, gradio 6.34.0): one result, a true one (open_clip retries an audio checkpoint with
+`weights_only=False` when the safe load refuses it, which is what a crafted checkpoint aims for).
+
+
+### AI infrastructure as code (`--profile terraform`)
+
+```bash
+uv run aisec sast ~/code/infra --profile terraform      # or --profile auto: picked for .tf files
+```
+
+Trivy checks Terraform in general (`aisec scan iac`); these rules are the AI services' own:
+
+| Rule | Severity | Found |
+|---|---|---|
+| `tf-sagemaker-notebook-root-access` | medium | a SageMaker notebook without `root_access = "Disabled"` (root is the default) |
+| `tf-sagemaker-notebook-direct-internet` | medium | a SageMaker notebook without `direct_internet_access = "Disabled"` (the default is on) |
+| `tf-bedrock-agent-without-guardrail` | medium | a Bedrock agent without `guardrail_configuration` (OWASP LLM01) |
+| `tf-azure-openai-public-network` | high | an Azure OpenAI / AI services account reachable from any network (no `public_network_access_enabled = false`, no deny-by-default `network_acls`) |
+| `tf-azure-openai-api-keys` | medium | an Azure OpenAI / AI services account that accepts API keys (`local_auth_enabled` not false) |
+| `tf-vertex-workbench-public-ip` | medium | a Vertex AI Workbench (or legacy notebooks) instance with a public IP |
+
+Defaults count: an attribute left out is reported when the provider's default is the unsafe value.
 
 ### MCP server code (`--profile mcp`)
 
@@ -1038,8 +1067,8 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
   `xmlrpc.php` enabled (`web-wordpress-xmlrpc`, medium: bulk password guessing, pingbacks) and the users REST endpoint
   open to anyone (`web-wordpress-user-enumeration`, low: a count is kept, never the names), framework debug tools left
   in production (`web-debug-tool-exposed`: Symfony profiler, high; Laravel Ignition, critical when it can run
-  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. Check the versions with
-  `aisec scan nuclei` (section 22).
+  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. `--advisories` matches the versions
+  with the published advisories (below); `aisec scan nuclei` runs the public templates (section 22).
 
 ```bash
 uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
@@ -1053,6 +1082,26 @@ http://127.0.0.1:18080/ (`.git`, `.env`, `phpinfo.php`, a browsable backup folde
 JavaScript bundle with an API key generated at build time, and the answers of an Ollama API and of an
 OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
 on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
+
+### Known vulnerabilities of the CMS versions (`--advisories`)
+
+`--advisories` looks up what was detected: WordPress core, plugins and themes in
+[WPVulnerability](https://www.wpvulnerability.net/) (CVE records merged with the WPScan, Wordfence and Patchstack
+databases, with CVSS, CWE, EPSS and CISA KEV when known), Drupal core and Joomla in OSV.dev (the Drupal security
+team's DRUPAL-CORE advisories). Both are public and need no key; only the CMS name, plugin slugs and versions are
+sent, never the site's address; answers are cached for a day under `--intel-dir`.
+
+```bash
+uv run aisec recon web --url https://<site>/ --scope <site host> --authorized --advisories
+```
+
+One finding per vulnerable component (`cms-vulnerable-component`): the worst severity, every CVE (so CISA KEV and
+EPSS raise it in triage like any other CVE), the version that fixes them all, and the worst advisories in the
+description, e.g. "WordPress plugin elementor 3.18.0: 36 known vulnerabilities (1 critical, 5 high, 29 medium,
+1 low)". A plugin whose version is not visible from outside gives `cms-component-version-hidden` (low). The
+`recon-web` collector takes `advisories: true`. The CI runs the official WordPress 6.4.2 image with its database and
+Contact Form 7 5.8.4 installed by WP-CLI, and checks that `aisec recon web --advisories` reads both versions and
+their advisories.
 
 ### What really answers: `aisec scan network`
 
@@ -1430,6 +1479,22 @@ Download a model before loading it, scan it, and prefer its safetensors version;
 folder on a schedule. Tested on the real checkpoints of `hf-internal-testing/tiny-random-BertModel` and
 `tiny-random-gpt2` (nothing reported) and on malicious pickles built in the tests and never unpickled.
 
+### Hugging Face repositories, before loading them (`hf:`)
+
+```bash
+uv run aisec scan model hf:nomic-ai/nomic-embed-text-v1 hf:org/model@<commit>   # read through the Hub's API, no download
+```
+
+What loading the model would bring in: files the Hub's own scanners (picklescan, Protect AI, JFrog) flag as unsafe
+(`hf-file-flagged-unsafe`, critical) or caution (medium), weights only in pickle-based formats
+(`hf-pickle-only-weights`, medium), custom code the model needs (`hf-custom-code`, medium: `trust_remote_code`) or
+code pulled from another repository (`hf-custom-code-from-another-repo`, high: pinning this repository does not pin
+that code), a disabled repository (high), scans not finished (low). Only the repository name and revision are sent;
+`HF_TOKEN` is used for gated or private repositories. Run on four public repositories: a clean model gave nothing, a
+known malicious-pickle demonstration gave the critical finding, and the two custom-code models gave the code
+findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run, so
+a repository that changes shows up; `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
+them (section 20).
 ## 28. AI agents in GitHub Actions (`aisec scan workflows`)
 
 An agent in a workflow that reacts to issues, comments or pull requests reads attacker-written text as
@@ -1661,6 +1726,8 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-mcp-call-carrying-secret` | MCP gateway (`call-secret`) | high | AML.T0086 |
 | `aisec-mcp-call-to-unapproved-tool` | MCP gateway (`call-blocked`) | medium | AML.T0053 |
 | `aisec-mcp-rate-limited` | MCP gateway (`call-rate-limited`) | medium | AML.T0034 |
+| `aisec-k8s-ai-provider-secret-read` | Kubernetes audit (a secret named after an AI provider read by an identity that is not a node or a kube-system controller) | medium | AML.T0055 |
+| `aisec-k8s-shell-in-ai-workload` | Kubernetes audit (exec, attach or port-forward into a pod named like a model server or a notebook, or in an ML namespace) | medium | (ATT&CK T1609) |
 | `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
 | `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
 
@@ -1668,7 +1735,9 @@ The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
 (stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
 for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
-tested against events the gateway itself wrote, and fires on that event only; the CI runs `sigma check` (ATT&CK tags
+tested against events the gateway itself wrote, and fires on that event only; the Kubernetes rules are tested on
+audit events written by a real API server (the lab, `tests/fixtures/k8s-audit/`: the AI key read by a service account
+and the sessions in the model server and the notebook fire, the other secret and the CI pod do not); the CI runs `sigma check` (ATT&CK tags
 included) and fails when the committed rules differ from the export. Rule ids are stable UUIDs.
 
 ## 34. AI attacks at runtime: LLM gateway logs

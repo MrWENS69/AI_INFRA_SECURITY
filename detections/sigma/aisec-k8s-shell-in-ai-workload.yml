@@ -1,0 +1,48 @@
+title: Shell, attach or port-forward into a Kubernetes AI workload
+id: 7fad331a-04db-5be8-b008-e3d0481800a5
+status: experimental
+description: An exec, attach or port-forward session was opened in a pod that looks like a model server or a notebook (vLLM,
+  Ollama, Jupyter, Ray, Triton, MLflow...). These pods hold model weights, data and API keys, and often run code by design;
+  an interactive session there is how they are taken over.
+references: []
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.execution
+- attack.t1609
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    objectRef.resource: pods
+    verb: create
+    objectRef.subresource:
+    - exec
+    - attach
+    - portforward
+  ai_name:
+    objectRef.name|contains:
+    - vllm
+    - ollama
+    - jupyter
+    - notebook
+    - ray-
+    - triton
+    - mlflow
+    - kubeflow
+    - tgi
+    - llm
+    - inference
+    - model-serv
+  ai_namespace:
+    objectRef.namespace:
+    - ml
+    - ai
+    - kubeflow
+    - ray-system
+    - mlflow
+  condition: selection and (ai_name or ai_namespace)
+falsepositives:
+- An administrator debugging the workload
+level: medium

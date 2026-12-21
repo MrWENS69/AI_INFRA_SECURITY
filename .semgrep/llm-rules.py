@@ -112,3 +112,53 @@ def chat():
     # ok: llm-call-without-max-tokens
     client.chat.completions.create(model="gpt-5", messages=messages, max_completion_tokens=400)
     return resp.choices[0].message.content
+
+
+# ---------------------------------------------------------------- model loading that runs code (#152)
+import pickle  # noqa: E402
+
+import joblib  # noqa: E402
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+from huggingface_hub import hf_hub_download  # noqa: E402
+from sentence_transformers import SentenceTransformer  # noqa: E402
+from transformers import AutoModelForCausalLM, pipeline  # noqa: E402
+
+
+def load_models(name):
+    # ruleid: llm-trust-remote-code
+    AutoModelForCausalLM.from_pretrained(name, trust_remote_code=True)
+    # ruleid: llm-trust-remote-code
+    pipeline("text-generation", model=name, trust_remote_code=True)
+    # ruleid: llm-trust-remote-code
+    SentenceTransformer(name, trust_remote_code=True, revision="main")
+    # ok: llm-trust-remote-code
+    AutoModelForCausalLM.from_pretrained(name, trust_remote_code=True, revision="0123456789abcdef0123456789abcdef01234567")
+    # ok: llm-trust-remote-code
+    AutoModelForCausalLM.from_pretrained(name)
+
+
+def load_downloaded(repo):
+    path = hf_hub_download(repo_id=repo, filename="model.pkl")
+    with open(path, "rb") as fh:
+        # ruleid: llm-downloaded-model-deserialized
+        model = pickle.load(fh)
+    # ruleid: llm-downloaded-model-deserialized
+    clf = joblib.load(hf_hub_download(repo, "clf.joblib"))
+    # ruleid: llm-downloaded-model-deserialized
+    arr = np.load(hf_hub_download(repo, "x.npy"), allow_pickle=True)
+    # ok: llm-downloaded-model-deserialized
+    safe = np.load(hf_hub_download(repo, "y.npy"))
+    # ok: llm-downloaded-model-deserialized
+    local = pickle.load(open("cache.pkl", "rb"))
+    return model, clf, arr, safe, local
+
+
+def checkpoints(path):
+    # ruleid: llm-torch-load-without-weights-only
+    a = torch.load(path, weights_only=False)
+    # ok: llm-torch-load-without-weights-only
+    b = torch.load(path)
+    # ok: llm-torch-load-without-weights-only
+    c = torch.load(path, weights_only=True)
+    return a, b, c

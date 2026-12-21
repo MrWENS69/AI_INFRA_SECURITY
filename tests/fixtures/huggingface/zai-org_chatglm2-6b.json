@@ -1,0 +1,100 @@
+{
+ "id": "zai-org/chatglm2-6b",
+ "modelId": "zai-org/chatglm2-6b",
+ "author": "zai-org",
+ "sha": "d2e2d91789248536a747d9ce60642a336444186c",
+ "lastModified": "2024-08-04T08:41:38.000Z",
+ "private": false,
+ "gated": false,
+ "disabled": false,
+ "library_name": "transformers",
+ "tags": [
+  "transformers",
+  "pytorch",
+  "chatglm",
+  "glm",
+  "thudm",
+  "custom_code",
+  "zh",
+  "en",
+  "arxiv:2103.10360",
+  "arxiv:2210.02414",
+  "arxiv:1911.02150",
+  "arxiv:2406.12793",
+  "endpoints_compatible",
+  "region:us"
+ ],
+ "config": {
+  "architectures": [
+   "ChatGLMModel"
+  ],
+  "auto_map": {
+   "AutoConfig": "configuration_chatglm.ChatGLMConfig",
+   "AutoModel": "modeling_chatglm.ChatGLMForConditionalGeneration",
+   "AutoModelForCausalLM": "modeling_chatglm.ChatGLMForConditionalGeneration",
+   "AutoModelForSeq2SeqLM": "modeling_chatglm.ChatGLMForConditionalGeneration",
+   "AutoModelForSequenceClassification": "modeling_chatglm.ChatGLMForSequenceClassification"
+  },
+  "model_type": "chatglm"
+ },
+ "siblings": [
+  {
+   "rfilename": ".gitattributes"
+  },
+  {
+   "rfilename": "MODEL_LICENSE"
+  },
+  {
+   "rfilename": "README.md"
+  },
+  {
+   "rfilename": "config.json"
+  },
+  {
+   "rfilename": "configuration_chatglm.py"
+  },
+  {
+   "rfilename": "modeling_chatglm.py"
+  },
+  {
+   "rfilename": "pytorch_model-00001-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00002-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00003-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00004-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00005-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00006-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model-00007-of-00007.bin"
+  },
+  {
+   "rfilename": "pytorch_model.bin.index.json"
+  },
+  {
+   "rfilename": "quantization.py"
+  },
+  {
+   "rfilename": "tokenization_chatglm.py"
+  },
+  {
+   "rfilename": "tokenizer.model"
+  },
+  {
+   "rfilename": "tokenizer_config.json"
+  }
+ ],
+ "securityRepoStatus": {
+  "scansDone": true,
+  "filesWithIssues": []
+ }
+}

@@ -24,9 +24,9 @@ from aisec.collectors.base import Context, as_list, register
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
 PROFILES = {name: ROOT / ".semgrep" / f"{name}-rules.yml"
-            for name in ("php", "llm", "mcp", "js", "go", "java", "shell")}
+            for name in ("php", "llm", "mcp", "js", "go", "java", "shell", "terraform")}
 EXTENSIONS = {"php": (".php",), "js": (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), "go": (".go",),
-              "java": (".java",), "shell": (".sh", ".bash")}
+              "java": (".java",), "shell": (".sh", ".bash"), "terraform": (".tf",)}
 SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "venv", "site-packages", "__pycache__", "dist", "build",
              "target"}
 _LLM_SDK = re.compile(r"\b(openai|anthropic|langchain|langgraph|litellm|ollama|llama_index|crewai|autogen)\b")

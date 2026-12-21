@@ -37,6 +37,18 @@ techniques:
     maturity: Realized
     uuid: 2ea180c5-5df4-5815-8c78-a1cec1da6e18
     object-type: technique
+  AML.T0010.003:
+    name: Model Repository
+    created-date: '2021-05-13'
+    modified-date: '2026-10-28'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0010.003
+    maturity: Realized
+    uuid: 1a1c3b28-eeab-52d0-87cf-4ba0a7ff687a
+    object-type: technique
   AML.T0010.005:
     name: AI Agent Tool
     created-date: '2026-03-30'

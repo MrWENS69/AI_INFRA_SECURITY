@@ -60,7 +60,8 @@ def test_aisec_sast_on_an_external_folder(tmp_path):
 
 LLM_RULES = {"llm-output-to-code-execution": 2, "llm-output-to-shell": 3, "llm-output-to-sql": 1,
              "llm-output-to-template": 2, "llm-agent-shell-or-repl-tool": 3, "llm-dangerous-flag-enabled": 2,
-             "llm-user-input-in-system-prompt": 3, "llm-call-without-max-tokens": 1, "llm-output-to-html-js": 2}
+             "llm-user-input-in-system-prompt": 3, "llm-call-without-max-tokens": 1, "llm-output-to-html-js": 2,
+             "llm-trust-remote-code": 3, "llm-downloaded-model-deserialized": 3, "llm-torch-load-without-weights-only": 1}
 
 
 def test_llm_profile_is_registered_and_its_rules_carry_owasp_llm_ids():
@@ -106,9 +107,10 @@ def test_every_profile_has_test_cases_run_by_the_ci():
 
 def test_new_language_profiles_are_registered_with_cwe_ids():
     import yaml
-    for name, lang in (("js", "javascript"), ("go", "go"), ("java", "java"), ("shell", "bash")):
+    for name, lang in (("js", "javascript"), ("go", "go"), ("java", "java"), ("shell", "bash"), ("terraform", "hcl")):
         rules = yaml.safe_load(sast.PROFILES[name].read_text())["rules"]
-        assert rules and all(r["id"].startswith(f"{name}-") for r in rules)
+        prefix = "tf-" if name == "terraform" else f"{name}-"
+        assert rules and all(r["id"].startswith(prefix) for r in rules)
         assert all(lang in r["languages"] and r["metadata"]["cwe"].startswith("CWE-") for r in rules)
 
 
@@ -120,12 +122,14 @@ def test_auto_profile_picks_profiles_from_the_project(tmp_path):
     (tmp_path / "svc.go").write_text("package main")
     (tmp_path / "bot.py").write_text("from openai import OpenAI\n")
     (tmp_path / "deploy.sh").write_text("#!/bin/sh\necho deploy\n")
+    (tmp_path / "infra").mkdir()
+    (tmp_path / "infra" / "main.tf").write_text('resource "aws_sagemaker_notebook_instance" "n" {}\n')
     (tmp_path / "node_modules" / "x").mkdir(parents=True)
     (tmp_path / "node_modules" / "x" / "A.java").write_text("class A {}")  # dependencies are skipped
-    assert sast.auto_profiles(tmp_path) == ["go", "js", "llm", "mcp", "php", "shell"]
+    assert sast.auto_profiles(tmp_path) == ["go", "js", "llm", "mcp", "php", "shell", "terraform"]
     cmd = sast.semgrep_command(tmp_path, tmp_path / "o.json", "auto")
     assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--config"] == [
-        str(sast.PROFILES[p]) for p in ("go", "js", "llm", "mcp", "php", "shell")]
+        str(sast.PROFILES[p]) for p in ("go", "js", "llm", "mcp", "php", "shell", "terraform")]
     empty = tmp_path / "empty"
     empty.mkdir()
     (empty / "notes.txt").write_text("nothing to scan")

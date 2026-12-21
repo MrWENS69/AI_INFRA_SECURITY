@@ -5,6 +5,9 @@ Two log sources:
 - aisec's MCP gateway log (``logsource: product aisec, service mcp-gateway``; JSON lines of format
   ``aisec-mcp-gateway/1``): a tool definition changed after approval, a tool result that reads as a prompt injection,
   a call carrying a secret, a call to an unapproved tool, a caller over its rate limit.
+- Kubernetes audit logs (``product kubernetes, service audit``): a secret named after an AI provider read by an
+  identity that is not the kubelet or a system controller, a shell, attach or port-forward opened in a pod that looks
+  like a model server or a notebook (names, as audit events carry no labels).
 - AWS CloudTrail for Amazon Bedrock (``product aws, service cloudtrail``): model access switched on and model
   invocation logging deleted, the steps of LLMjacking (stolen keys used to run models at the victim's expense).
   SigmaHQ already covers guardrails deleted or updated (``aws_cloudtrail_bedrock_guardrail_*``): use those.
@@ -26,6 +29,11 @@ DATE = "2026-12-21"
 ATLAS_URL = "https://atlas.mitre.org/techniques/"
 MCP = {"product": "aisec", "service": "mcp-gateway", "definition": "aisec mcp-gateway --log (JSON lines)"}
 CLOUDTRAIL = {"product": "aws", "service": "cloudtrail"}
+K8S_AUDIT = {"product": "kubernetes", "service": "audit"}
+AI_SECRET_NAMES = ["openai", "anthropic", "claude", "gemini", "mistral", "cohere", "huggingface", "hf-token", "groq",
+                   "bedrock", "llm"]
+AI_WORKLOAD_NAMES = ["vllm", "ollama", "jupyter", "notebook", "ray-", "triton", "mlflow", "kubeflow", "tgi", "llm",
+                     "inference", "model-serv"]
 GW = "aisec-mcp-gateway/1"
 
 RULES: list[dict[str, Any]] = [
@@ -63,6 +71,29 @@ RULES: list[dict[str, Any]] = [
                     "running up cost or hammering a backend.",
      "detection": {"selection": {"format": GW, "event": "call-rate-limited"}, "condition": "selection"},
      "atlas": ["AML.T0034"], "falsepositives": ["A batch job with a limit set too low"]},
+    {"name": "aisec-k8s-ai-provider-secret-read", "level": "medium", "logsource": K8S_AUDIT,
+     "title": "Kubernetes secret holding an AI provider key read",
+     "description": "A secret named after an AI provider (OpenAI, Anthropic, Hugging Face...) was read through the API "
+                    "by an identity that is not a node or a kube-system controller. Stolen model keys are resold or "
+                    "used to run models at the owner's expense (LLMjacking).",
+     "detection": {"selection": {"objectRef.resource": "secrets", "verb": ["get", "list", "watch"],
+                                 "objectRef.name|contains": AI_SECRET_NAMES},
+                   "filter": {"user.username|startswith": ["system:node:", "system:serviceaccount:kube-system:"]},
+                   "condition": "selection and not filter"},
+     "atlas": ["AML.T0055"], "attack": ["attack.credential-access", "attack.t1552.007"],
+     "falsepositives": ["An application that reads its own key through the API instead of a mounted secret"]},
+    {"name": "aisec-k8s-shell-in-ai-workload", "level": "medium", "logsource": K8S_AUDIT,
+     "title": "Shell, attach or port-forward into a Kubernetes AI workload",
+     "description": "An exec, attach or port-forward session was opened in a pod that looks like a model server or a "
+                    "notebook (vLLM, Ollama, Jupyter, Ray, Triton, MLflow...). These pods hold model weights, data and "
+                    "API keys, and often run code by design; an interactive session there is how they are taken over.",
+     "detection": {"selection": {"objectRef.resource": "pods", "verb": "create",
+                                 "objectRef.subresource": ["exec", "attach", "portforward"]},
+                   "ai_name": {"objectRef.name|contains": AI_WORKLOAD_NAMES},
+                   "ai_namespace": {"objectRef.namespace": ["ml", "ai", "kubeflow", "ray-system", "mlflow"]},
+                   "condition": "selection and (ai_name or ai_namespace)"},
+     "attack": ["attack.execution", "attack.t1609"],
+     "falsepositives": ["An administrator debugging the workload"]},
     {"name": "aisec-bedrock-model-access-enabled", "level": "medium", "logsource": CLOUDTRAIL,
      "title": "Amazon Bedrock model access enabled",
      "description": "Someone submitted the model access use case, accepted a model agreement or granted a model "
@@ -156,16 +187,42 @@ def _selection_matches(selection: dict, event: dict) -> bool:
 
 
 def matches(doc: dict, event: dict) -> bool:
-    """Does a Sigma rule (as ``to_sigma`` writes it) match one event? Conditions: ``a``, ``a and not b``,
-    ``a or b``."""
+    """Does a Sigma rule (as ``to_sigma`` writes it) match one event? Conditions with and / or / not and
+    parentheses over the rule's named selections."""
     det = doc["detection"]
-    cond = det["condition"].split()
-    result = _selection_matches(det[cond[0]], event)
-    i = 1
-    while i < len(cond):
-        op, negate = cond[i], cond[i + 1] == "not"
-        name = cond[i + 2] if negate else cond[i + 1]
-        value = _selection_matches(det[name], event) != negate
-        result = (result and value) if op == "and" else (result or value)
-        i += 3 if negate else 2
-    return result
+    tokens = det["condition"].replace("(", " ( ").replace(")", " ) ").split()
+    pos = 0
+
+    def peek() -> str | None:
+        return tokens[pos] if pos < len(tokens) else None
+
+    def take() -> str:
+        nonlocal pos
+        pos += 1
+        return tokens[pos - 1]
+
+    def atom() -> bool:
+        tok = take()
+        if tok == "not":
+            return not atom()
+        if tok == "(":
+            value = expr()
+            take()  # ")"
+            return value
+        return _selection_matches(det[tok], event)
+
+    def conj() -> bool:
+        value = atom()
+        while peek() == "and":
+            take()
+            value = atom() and value
+        return value
+
+    def expr() -> bool:
+        value = conj()
+        while peek() == "or":
+            take()
+            value = conj() or value
+        return value
+
+    return expr()
