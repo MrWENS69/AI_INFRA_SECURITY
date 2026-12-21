@@ -6,6 +6,7 @@
 | Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, six languages) | `aisec scan docs` |
 | Model files that run code when loaded (pickle, PyTorch, joblib, NumPy) | `aisec scan model` (never loads them) |
 | AI agents in GitHub Actions that anyone can steer through an issue or a pull request | `aisec scan workflows` |
+| Agent frameworks (CrewAI, LangChain / LangGraph, AutoGen): code run on the host, shells, no human, endless loops, prompts pulled from a hub | `aisec scan agents` |
 | LLM application code: model output reaching a shell, eval, SQL or HTML; agents with a shell | `aisec sast --profile llm` |
 | MCP server code: tool arguments reaching a shell, SQL, files or URLs; secrets in tool results; computed descriptions | `aisec sast --profile mcp` |
 | Exposed model servers, Ray, Jupyter, MLflow, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |

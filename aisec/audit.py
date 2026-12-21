@@ -17,8 +17,9 @@ def doc_folders(root: Path) -> list[Path]:
     return [root / d for d in DOC_FOLDERS if (root / d).is_dir()]
 
 
-def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel") -> dict:
-    from aisec.ai import mcp_scan, scan_docs, scan_model, scan_workflows
+def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel",
+             exclude: tuple[str, ...] = ()) -> dict:
+    from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
     from aisec.orchestrator import Config, Orchestrator
 
     root, out = Path(path), Path(out_dir)
@@ -41,13 +42,18 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     docs = scan_docs.scan(folders) if folders else {"format": scan_docs.FORMAT, "files": []}
     write("docs", docs, f"documents ({', '.join(str(f.relative_to(root)) for f in folders) or 'no docs folder'})",
           len(docs["files"]))
-    models = scan_model.scan([root])
+    exclude = tuple(exclude)  # globs on paths relative to the project: deliberately vulnerable test fixtures
+    models = scan_model.scan([root], exclude)
     write("models", models, "model files", len(models["files"]))
+    agents = scan_agents.scan([root], exclude)
+    write("agents", agents, "agent framework code and configuration (CrewAI, LangChain / LangGraph, AutoGen)",
+          agents["scanned"])
 
     cfg = Config(kb_path=str(out / "aisec.db"), out_dir=str(out), inbox=str(out / "inbox"), intel_dir=intel_dir)
     result = Orchestrator(cfg).run_cycle(files)
     ranked = json.loads((out / f"findings-run{result.run_id}.json").read_text())["findings"]
-    by_area = {"mcp": ("mcp",), "workflows": ("workflow-scan",), "docs": ("docs-scan",), "models": ("model-scan",)}
+    by_area = {"mcp": ("mcp",), "workflows": ("workflow-scan",), "docs": ("docs-scan",), "models": ("model-scan",),
+               "agents": ("agent-scan",)}
     for name, sources in by_area.items():
         found = [f for f in ranked if f["source"] in sources]
         areas[name]["findings"] = {sev: sum(1 for f in found if f["severity"] == sev)
@@ -55,7 +61,7 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
         areas[name]["top"] = [f["title"] for f in sorted(found, key=lambda f: -f["score"])[:3]]
     from aisec.exports import aibom
 
-    bom = aibom.build(root, [])  # what the scans above saw, as one CycloneDX document
+    bom = aibom.build(root, [], exclude=exclude)  # what the scans above saw, as one CycloneDX document
     (out / "aibom.cdx.json").write_text(json.dumps(bom, indent=1))
     return {"areas": areas, "report": str(result.report_path), "html": str(out / "latest-report.html"),
             "findings": ranked, "aibom": str(out / "aibom.cdx.json"), "aibom_summary": aibom.summary(bom)}

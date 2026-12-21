@@ -609,6 +609,7 @@ its code scanning, the summary in the job summary, the HTML report in the `out-d
 | `upload-sarif` | `true` | needs `security-events: write` in the calling job |
 | `sarif-category` | `aisec` | to tell several runs apart in code scanning |
 | `out-dir` | `aisec-out` | inventories, report, SARIF |
+| `exclude` | (none) | globs, one per line, left out of the model file and agent framework scans (`tests/fixtures/*`); `aisec audit ai --exclude` on the command line |
 
 Outputs: `findings` (count), `sarif`, `report`. Pin it to a commit SHA, as for any action.
 
@@ -1434,6 +1435,28 @@ The report counts findings per id in its **AI risks** section and lists the ids 
 summary has them under `ai_taxonomy`, SARIF keeps them as rule tags (filter on them in GitHub code scanning) and OCSF
 puts them in `finding_info.types` (`OWASP-LLM01`, `MITRE-ATLAS-AML.T0051.001`). The mapping is one table,
 `aisec/core/taxonomy.py`: garak, promptfoo and PyRIT results are mapped from the OWASP tag they already carry.
+
+## 36. Agent frameworks: CrewAI, LangChain / LangGraph, AutoGen (`aisec scan agents`)
+
+Many agents are framework code rather than MCP clients. What decides the damage of a prompt injection is what the
+framework lets the agent do. `aisec scan agents` reads Python files (parsed with `ast`, never imported or run),
+CrewAI `agents.yaml` and AutoGen / AG2 JSON component configurations; `aisec audit ai` runs it too.
+
+```bash
+uv run aisec scan agents .                           # a project (dependencies and virtualenvs are skipped)
+uv run aisec run -i out/agent-scan.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `agent-fw-code-execution-unsandboxed` | high | CrewAI `allow_code_execution` with `code_execution_mode="unsafe"`, AutoGen `use_docker=False`, `LocalCommandLineCodeExecutor`, `CodeInterpreterTool(unsafe_mode=True)` |
+| `agent-fw-shell-tool` | high | `ShellTool`, `PythonREPLTool`, `PythonAstREPLTool`, `load_tools(["terminal" / "python_repl"])` |
+| `agent-fw-dangerous-flag` | medium | `allow_dangerous_code` / `allow_dangerous_requests` / `allow_dangerous_deserialization=True` |
+| `agent-fw-no-human-approval` | medium | AutoGen `human_input_mode="NEVER"` on an agent that executes code |
+| `agent-fw-unbounded-loop` | medium | `AgentExecutor(max_iterations=None)`, a LangGraph `recursion_limit` of 1000 or more |
+| `agent-fw-remote-prompt-unpinned` | medium | `hub.pull("owner/name")` without a commit: whoever edits the hub entry edits the agent |
+
+Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
 
 ## Troubleshooting
 

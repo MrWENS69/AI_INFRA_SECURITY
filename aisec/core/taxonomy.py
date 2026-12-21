@@ -33,6 +33,11 @@ ATLAS = {
 
 # (rule id regex, OWASP LLM ids, OWASP agentic ids, ATLAS ids); the first match wins, so specific rules come first
 RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
+    # agent framework code and configuration (aisec scan agents)
+    (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
+    (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
+    (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010",)),
     # agent settings and MCP client configurations
     (r"^agent-no-sandbox$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-(auto-approve-all|mcp-auto-approved|never-asks|permissions-bypassed|project-servers-auto-enabled|"

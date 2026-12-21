@@ -16,6 +16,7 @@ Nothing here imports torch, numpy or the pickled modules.
 """
 from __future__ import annotations
 
+import fnmatch
 import io
 import json
 import pickletools
@@ -219,16 +220,19 @@ def scan_file(path: Path) -> dict:
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", "dist", "build"}
 
 
-def discover(paths: list[str | Path]) -> list[Path]:
+def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Path]:
+    """Model files; ``exclude``: globs on paths relative to the folder given (``tests/fixtures/*``)."""
     out: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
             out += sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in EXTENSIONS
-                          and not SKIP_DIRS & set(f.relative_to(p).parts))
+                          and not SKIP_DIRS & set(f.relative_to(p).parts)
+                          and not any(fnmatch.fnmatch(f.relative_to(p).as_posix(), pat) for pat in exclude))
         elif p.is_file():
             out.append(p)
     return out
 
 
-def scan(paths: list[str | Path]) -> dict:
-    return {"format": FORMAT, "collected_at": int(time.time()), "files": [scan_file(f) for f in discover(paths)]}
+def scan(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> dict:
+    return {"format": FORMAT, "collected_at": int(time.time()),
+            "files": [scan_file(f) for f in discover(paths, tuple(exclude))]}

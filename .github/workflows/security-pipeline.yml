@@ -200,6 +200,9 @@ jobs:
         with:
           fail-on: high
           upload-sarif: "false"   # the security job uploads this repository's findings already
+          exclude: |   # deliberately vulnerable code: test fixtures and the Semgrep rule test cases
+            tests/fixtures/*
+            .semgrep/*
       - name: The action's outputs
         env:
           FINDINGS: ${{ steps.aisec.outputs.findings }}

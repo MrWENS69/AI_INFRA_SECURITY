@@ -306,6 +306,20 @@ entries:
     destructive: true
     verify: aisec scan workflows no longer reports ${rule_id} for ${resource_id}.
 
+  # ------------------------------------------------------------------ agent frameworks (aisec scan agents)
+  - id: agent-frameworks
+    match: {source: "^agent-scan$"}
+    title: Contain the agent in ${resource_id} (${rule_id})
+    summary: A prompt injection the agent reads acts with what the framework lets it do. Code execution, shells and loops need a sandbox, a human or a limit.
+    steps:
+      - "Code execution: CrewAI code_execution_mode safe, AutoGen DockerCommandLineCodeExecutor (use_docker true), no credentials or network in the container."
+      - "Shell / REPL tools and allow_dangerous_*: replace them with narrow tools, or run the agent in a disposable sandbox."
+      - "Humans and limits: human_input_mode ALWAYS / TERMINATE where code runs, AgentExecutor max_iterations, a LangGraph recursion_limit close to 25."
+      - "Prompts: pin hub.pull(\"owner/name:<commit>\") or keep prompts in the repository."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan agents no longer reports ${rule_id} for ${resource_id}.
+
   # ------------------------------------------------------------------ documents for RAG / agents (aisec scan docs)
   - id: rag-documents
     match: {source: "^docs-scan$"}

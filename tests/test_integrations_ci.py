@@ -36,7 +36,7 @@ def test_out_dash_and_fail_on(tmp_path, capsys, monkeypatch):
 def test_action_definition():
     action = yaml.safe_load((ROOT / "action.yml").read_text())
     assert action["runs"]["using"] == "composite"
-    assert set(action["inputs"]) == {"path", "fail-on", "upload-sarif", "sarif-category", "out-dir"}
+    assert set(action["inputs"]) == {"path", "fail-on", "upload-sarif", "sarif-category", "out-dir", "exclude"}
     for step in action["runs"]["steps"]:
         if "uses" in step:   # third-party actions pinned to a commit
             ref = step["uses"].split("@", 1)[1]

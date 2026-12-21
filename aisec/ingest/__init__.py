@@ -12,6 +12,7 @@ Supported:
 - Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
 - aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
+- aisec AI scans: MCP, model files, workflows, documents, agent frameworks (``aisec scan agents``), gateways
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from aisec.core import taxonomy
 from aisec.core.models import Finding
 
 from . import (
+    agent_frameworks,
     aws_ai,
     custodian,
     docs,
@@ -73,6 +75,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("model-scan", model_scan.detect, model_scan.parse),
     ("workflow-scan", workflows.detect, workflows.parse),
     ("docs-scan", docs.detect, docs.parse),
+    ("agent-scan", agent_frameworks.detect, agent_frameworks.parse),
     ("sarif", sarif.detect, sarif.parse),
     ("semgrep", semgrep.detect, semgrep.parse),
     ("trivy", trivy.detect, trivy.parse),

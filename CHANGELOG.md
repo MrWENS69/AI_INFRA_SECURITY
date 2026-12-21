@@ -17,6 +17,12 @@ minor version may change Python import paths, never the command line without a n
 - Crown jewels: `crown_jewels:` in the configuration and `aisec paths --crown-jewel <glob>` (names, ARNs, labels,
   `namespace:<glob>`). Paths to them rank first, are critical (one step away included), get +15 in triage, like the
   findings on them, and the report lists the fixes that protect them. The BloodHound export marks them. (#119)
+- `aisec scan agents` (also in `aisec audit ai`): CrewAI, LangChain / LangGraph and AutoGen / AG2 agents that run
+  generated code on the host, get a shell or a REPL, turn off a safety switch, skip the human, loop without a limit or
+  pull their prompt from a hub without a commit. Python is parsed with `ast`, never run; CrewAI YAML and AutoGen JSON
+  configurations are read too. (#117)
+- `aisec audit ai --exclude <glob>` and the action's `exclude` input leave deliberately vulnerable test fixtures out
+  of the model file and agent framework scans (and of the AI-BOM). (#117)
 
 ### Changed
 

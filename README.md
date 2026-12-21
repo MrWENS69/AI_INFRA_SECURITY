@@ -44,7 +44,7 @@ The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `
 
 | Area | Commands | What it finds |
 |---|---|---|
-| AI agents and MCP | `aisec scan mcp`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; a gateway that only lets approved tools through and screens tool results for prompt injection |
+| AI agents and MCP | `aisec scan mcp`, `aisec scan agents`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; CrewAI / LangChain / AutoGen agents that run code on the host, get a shell or loop without a limit; a gateway that only lets approved tools through and screens tool results for prompt injection |
 | AI supply chain | `aisec scan docs`, `aisec scan model`, `aisec scan workflows` | hidden instructions in RAG documents (CSS, comments, invisible Unicode, five languages besides English), model files that run code on load, CI agents anyone can steer through an issue |
 | LLM applications | `aisec sast --profile llm`, `aisec sast --profile mcp`, `aisec fuzz llm` | model output reaching eval / a shell / SQL / HTML, agents with a shell or a REPL; a lab fuzzer (OWASP LLM 2025) with garak, promptfoo and PyRIT bridges, input guards |
 | Cloud | `aisec recon aws`, `aisec paths` | the cheapest attack path from the internet to admin, data and secrets (IAM evaluated like AWS), SageMaker / Bedrock posture, the single fix that cuts most paths |
