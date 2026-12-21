@@ -1,0 +1,217 @@
+"""Vulnerability feeds beyond CISA KEV and EPSS: public exploits, CVE records, GitHub security advisories.
+
+Downloaded by ``aisec intel update`` into the intel cache, then read offline by ``aisec.core.intel.ThreatIntel``:
+
+- ``exploits.json``  CVE -> public exploit code: Metasploit modules (weaponized: ``mature``), Exploit-DB entries and
+  nuclei templates (public proof of concept: ``poc``). Rebuilt from the three sources at every update.
+- ``nvd.json``       CVE -> CVSS (v4.0, v3.1, v3.0 or v2, the newest present), vector, CWE ids, publication date, from
+  the NVD CVE API 2.0. Only CVEs of open findings are fetched, once each; ``NVD_API_KEY`` raises the rate limit.
+- ``ghsa.json``      CVE -> reviewed GitHub security advisory (id, severity, CVSS, CWE ids, ecosystems), refreshed
+  incrementally (advisories updated since the last run); ``GITHUB_TOKEN`` raises the rate limit.
+
+Each source is optional: a source that fails keeps its previous cache and the others still update. Nothing here
+runs exploit code: only metadata (module names, entry ids, template ids) is kept.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import logging
+import os
+import re
+import time
+from pathlib import Path
+from typing import Iterable
+
+import requests
+
+log = logging.getLogger(__name__)
+
+METASPLOIT_URL = "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json"
+EXPLOITDB_URL = "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"
+NUCLEI_CVES_URL = "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json"
+NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+GHSA_URL = "https://api.github.com/advisories"
+
+CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.I)
+NVD_MAX_PER_RUN = 200        # bounded: without a key the NVD allows 5 requests per 30 seconds
+GHSA_MAX_PAGES = 20          # 100 advisories per page
+
+
+def _cves(text: str) -> set[str]:
+    return {c.upper() for c in CVE_RE.findall(text or "")}
+
+
+# ---------------------------------------------------------------- public exploits
+def parse_metasploit(data: dict) -> dict[str, list[str]]:
+    """modules_metadata_base.json -> CVE -> exploit module names (auxiliary modules count as proof of concept)."""
+    out: dict[str, list[str]] = {}
+    for module in (data or {}).values():
+        if not isinstance(module, dict) or module.get("type") not in ("exploit", "auxiliary"):
+            continue
+        name = module.get("fullname") or f"{module.get('type')}/{module.get('ref_name', '')}"
+        for ref in module.get("references") or []:
+            for cve in _cves(str(ref)):
+                out.setdefault(cve, []).append(name)
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def parse_exploitdb(text: str) -> dict[str, list[str]]:
+    """files_exploits.csv -> CVE -> Exploit-DB ids (``EDB-<id>``)."""
+    out: dict[str, list[str]] = {}
+    for row in csv.DictReader(io.StringIO(text or "")):
+        for cve in _cves(row.get("codes", "")):
+            out.setdefault(cve, []).append(f"EDB-{row.get('id', '').strip()}")
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def parse_nuclei_cves(text: str) -> dict[str, list[str]]:
+    """cves.json (one JSON object per line: ID, Info, file_path) -> CVE -> nuclei template paths."""
+    out: dict[str, list[str]] = {}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        for cve in _cves(entry.get("ID", "")):
+            out.setdefault(cve, []).append(entry.get("file_path") or entry.get("ID"))
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def merge_exploits(metasploit: dict, exploitdb: dict, nuclei: dict) -> dict[str, dict[str, list[str]]]:
+    merged: dict[str, dict[str, list[str]]] = {}
+    for source, table in (("metasploit", metasploit), ("exploitdb", exploitdb), ("nuclei", nuclei)):
+        for cve, refs in table.items():
+            merged.setdefault(cve, {})[source] = refs
+    return dict(sorted(merged.items()))
+
+
+def _get(url: str, timeout: float, **kw) -> requests.Response:
+    resp = requests.get(url, timeout=timeout, **kw)
+    resp.raise_for_status()
+    return resp
+
+
+def update_exploits(cache_dir: str | Path, timeout: float = 120) -> dict[str, int]:
+    """Rebuild exploits.json from Metasploit, Exploit-DB and nuclei. A failing source keeps its previous entries."""
+    cache = Path(cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / "exploits.json"
+    previous = json.loads(path.read_text()) if path.is_file() else {}
+    tables: dict[str, dict] = {}
+    counts: dict[str, int] = {}
+    sources = (("metasploit", METASPLOIT_URL, lambda r: parse_metasploit(r.json())),
+               ("exploitdb", EXPLOITDB_URL, lambda r: parse_exploitdb(r.text)),
+               ("nuclei", NUCLEI_CVES_URL, lambda r: parse_nuclei_cves(r.text)))
+    for name, url, parse in sources:
+        try:
+            tables[name] = parse(_get(url, timeout))
+            counts[name] = len(tables[name])
+        except (requests.RequestException, ValueError) as exc:
+            log.warning("exploit feed %s not updated: %s", name, exc)
+            tables[name] = {cve: refs[name] for cve, refs in previous.items() if name in refs}
+            counts[name] = -1
+    path.write_text(json.dumps(merge_exploits(tables["metasploit"], tables["exploitdb"], tables["nuclei"]),
+                               indent=0, sort_keys=True))
+    return counts
+
+
+# ---------------------------------------------------------------- CVE records (NVD)
+def parse_nvd(item: dict) -> dict:
+    """One ``vulnerabilities[].cve`` object of the NVD API 2.0 -> the fields triage and reports use."""
+    metrics = item.get("metrics") or {}
+    score, vector, version = None, "", ""
+    for key in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
+        entries = metrics.get(key) or []
+        primary = next((m for m in entries if m.get("type") == "Primary"), entries[0] if entries else None)
+        if primary:
+            data = primary.get("cvssData") or {}
+            score, vector, version = data.get("baseScore"), data.get("vectorString", ""), data.get("version", "")
+            break
+    cwes = sorted({d.get("value") for w in item.get("weaknesses") or [] for d in w.get("description") or []
+                   if str(d.get("value", "")).startswith("CWE-")})
+    return {"cvss": score, "cvss_version": version, "vector": vector, "cwes": cwes,
+            "published": (item.get("published") or "")[:10], "status": item.get("vulnStatus", "")}
+
+
+def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None = None, timeout: float = 60,
+               max_per_run: int = NVD_MAX_PER_RUN, sleep=time.sleep) -> int:
+    """Fetch the CVE records not cached yet (at most ``max_per_run``), respecting the NVD rate limits."""
+    path = Path(cache_dir) / "nvd.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cache: dict[str, dict] = json.loads(path.read_text()) if path.is_file() else {}
+    api_key = api_key if api_key is not None else os.environ.get("NVD_API_KEY")
+    headers = {"apiKey": api_key} if api_key else {}
+    pause = 0.7 if api_key else 6.5
+    todo = sorted({c.upper() for c in cves if CVE_RE.fullmatch(c or "")} - set(cache))[:max_per_run]
+    fetched = 0
+    for i, cve in enumerate(todo):
+        if i:
+            sleep(pause)
+        try:
+            data = _get(NVD_URL, timeout, params={"cveId": cve}, headers=headers).json()
+        except (requests.RequestException, ValueError) as exc:
+            log.warning("NVD: %s not fetched: %s", cve, exc)
+            continue
+        for v in data.get("vulnerabilities") or []:
+            item = v.get("cve") or {}
+            if item.get("id", "").upper() == cve:
+                cache[cve] = parse_nvd(item)
+                fetched += 1
+    path.write_text(json.dumps(cache, indent=0, sort_keys=True))
+    return fetched
+
+
+# ---------------------------------------------------------------- GitHub security advisories
+def parse_ghsa(advisory: dict) -> tuple[list[str], dict]:
+    cves = sorted(_cves(advisory.get("cve_id") or "") | {i.get("value", "").upper() for i in
+                                                         advisory.get("identifiers") or [] if i.get("type") == "CVE"})
+    cvss = (advisory.get("cvss_severities") or {}).get("cvss_v4") or {}
+    if not cvss.get("score"):
+        cvss = (advisory.get("cvss_severities") or {}).get("cvss_v3") or advisory.get("cvss") or {}
+    info = {"ghsa": advisory.get("ghsa_id"), "severity": advisory.get("severity"), "cvss": cvss.get("score"),
+            "vector": cvss.get("vector_string") or "",
+            "cwes": sorted({c.get("cwe_id") for c in advisory.get("cwes") or [] if c.get("cwe_id")}),
+            "ecosystems": sorted({(v.get("package") or {}).get("ecosystem") for v in advisory.get("vulnerabilities")
+                                  or [] if (v.get("package") or {}).get("ecosystem")}),
+            "updated": advisory.get("updated_at", ""), "summary": (advisory.get("summary") or "")[:200]}
+    return cves, info
+
+
+def _next_link(resp: requests.Response) -> str | None:
+    return (resp.links.get("next") or {}).get("url")
+
+
+def update_ghsa(cache_dir: str | Path, token: str | None = None, timeout: float = 60,
+                max_pages: int = GHSA_MAX_PAGES) -> int:
+    """Reviewed advisories updated since the last run (the first run reads the newest ``max_pages`` pages)."""
+    path = Path(cache_dir) / "ghsa.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = json.loads(path.read_text()) if path.is_file() else {"since": "", "cves": {}}
+    token = token if token is not None else os.environ.get("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    params = {"type": "reviewed", "per_page": 100, "sort": "updated", "direction": "desc"}
+    if state.get("since"):
+        params["updated"] = f">={state['since']}"
+    url, newest, seen = GHSA_URL, state.get("since", ""), 0
+    for _ in range(max_pages):
+        resp = _get(url, timeout, params=params, headers=headers)
+        params = None                     # the next link carries them
+        for advisory in resp.json() or []:
+            cves, info = parse_ghsa(advisory)
+            for cve in cves:
+                state["cves"][cve] = info
+            newest = max(newest, info["updated"][:10])
+            seen += 1
+        url = _next_link(resp)
+        if not url:
+            break
+    state["since"] = newest
+    path.write_text(json.dumps(state, indent=0, sort_keys=True))
+    return seen

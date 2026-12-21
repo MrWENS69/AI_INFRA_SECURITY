@@ -1,0 +1,164 @@
+"""Vulnerability feeds: public exploits, NVD records, GitHub advisories, and what triage makes of them (no network)."""
+import json
+
+import pytest
+import requests
+from conftest import FIXTURES
+
+from aisec.collectors.base import check
+from aisec.collectors.images import research
+from aisec.core import feeds
+from aisec.core.intel import ThreatIntel
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Finding, Severity
+from aisec.core.triage import TriageAgent
+
+INTEL = FIXTURES / "intel"
+
+
+class FakeResponse:
+    def __init__(self, text="", status=200, links=None):
+        self.text, self.status_code, self.links = text, status, links or {}
+
+    def json(self):
+        return json.loads(self.text)
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code}")
+
+
+def fake_get(routes, calls=None):
+    def get(url, timeout=None, params=None, headers=None):
+        if calls is not None:
+            calls.append({"url": url, "params": params, "headers": headers or {}})
+        route = routes[url]
+        return route(params) if callable(route) else route
+    return get
+
+
+def exploit_routes():
+    return {feeds.METASPLOIT_URL: FakeResponse((INTEL / "metasploit_modules.json").read_text()),
+            feeds.EXPLOITDB_URL: FakeResponse((INTEL / "files_exploits.csv").read_text()),
+            feeds.NUCLEI_CVES_URL: FakeResponse((INTEL / "nuclei_cves.json").read_text())}
+
+
+def test_parsers():
+    msf = feeds.parse_metasploit(json.loads((INTEL / "metasploit_modules.json").read_text()))
+    assert msf["CVE-2021-44228"] == ["exploit/multi/http/log4shell_header_injection"]
+    assert msf["CVE-2014-0160"] == ["auxiliary/scanner/ssl/openssl_heartbleed"]
+    assert "CVE-2099-0001" not in msf                     # post modules are not exploits
+    edb = feeds.parse_exploitdb((INTEL / "files_exploits.csv").read_text())
+    assert edb == {"CVE-2021-44228": ["EDB-50592"], "CVE-2023-1111": ["EDB-51193"]}
+    nuclei = feeds.parse_nuclei_cves((INTEL / "nuclei_cves.json").read_text())
+    assert nuclei["CVE-2024-2222"] == ["http/cves/2024/CVE-2024-2222.yaml"] and len(nuclei) == 2
+
+
+def test_update_exploits_keeps_a_failing_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": 2}
+    routes = exploit_routes()
+    routes[feeds.METASPLOIT_URL] = FakeResponse("", status=503)
+    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))
+    assert feeds.update_exploits(tmp_path)["metasploit"] == -1
+    index = json.loads((tmp_path / "exploits.json").read_text())
+    assert index["CVE-2021-44228"]["metasploit"] == ["exploit/multi/http/log4shell_header_injection"]  # kept
+    assert index["CVE-2021-44228"]["exploitdb"] == ["EDB-50592"]
+
+
+def test_exploit_maturity_and_ransomware(tmp_path, monkeypatch):
+    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    feeds.update_exploits(tmp_path)
+    (tmp_path / "kev.json").write_text(json.dumps({"vulnerabilities": [
+        {"cveID": "CVE-2021-44228", "knownRansomwareCampaignUse": "Known"},
+        {"cveID": "CVE-2014-0160", "knownRansomwareCampaignUse": "Unknown"}]}))
+    intel = ThreatIntel.load(tmp_path)
+    assert intel.exploit(["CVE-2021-44228"])[0] == "mature"
+    assert intel.exploit(["CVE-2014-0160"]) == ("poc", "Metasploit auxiliary/scanner/ssl/openssl_heartbleed (CVE-2014-0160)")
+    assert intel.exploit(["CVE-2023-1111"]) == ("poc", "Exploit-DB EDB-51193 (CVE-2023-1111)")
+    assert intel.exploit(["CVE-2024-2222"])[1].startswith("nuclei template")
+    assert intel.exploit(["CVE-2000-0001"]) == ("", "")
+    assert intel.is_ransomware(["CVE-2021-44228"]) and not intel.is_ransomware(["CVE-2014-0160"])
+
+
+def test_triage_ranks_a_weaponized_exploit_higher(tmp_path, monkeypatch):
+    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    feeds.update_exploits(tmp_path)
+    triage = TriageAgent(ThreatIntel.load(tmp_path))
+
+    def finding(cve):
+        return Finding(source="trivy", rule_id=cve, title=f"{cve} in a library", severity=Severity.HIGH,
+                       resource="app:lib", cves=[cve])
+
+    weaponized, unknown = triage.assess(finding("CVE-2021-44228")), triage.assess(finding("CVE-2000-0001"))
+    assert weaponized.score == unknown.score + 20
+    assert any("Metasploit module exploit/multi/http/log4shell_header_injection" in r for r in weaponized.reasons)
+    poc = triage.assess(finding("CVE-2023-1111"))
+    assert poc.score == unknown.score + 10 and any("Exploit-DB EDB-51193" in r for r in poc.reasons)
+    # what the scanner says wins when it says more (nuclei reports "mature" for KEV templates)
+    told = finding("CVE-2023-1111")
+    told.exploit_maturity = "mature"
+    assert triage.assess(told).score == unknown.score + 20
+
+
+def test_nvd_records_are_fetched_once_with_the_rate_limit(tmp_path, monkeypatch):
+    calls, sleeps = [], []
+    page = FakeResponse((INTEL / "nvd_cve.json").read_text())
+    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.NVD_URL: lambda params: page}, calls))
+    assert feeds.update_nvd(tmp_path, ["CVE-2024-2222", "CVE-2024-9999", "not-a-cve"], api_key="",
+                            sleep=sleeps.append) == 1          # the second CVE is not in the response
+    assert [c["params"] for c in calls] == [{"cveId": "CVE-2024-2222"}, {"cveId": "CVE-2024-9999"}]
+    assert sleeps == [6.5] and "apiKey" not in calls[0]["headers"]
+    record = json.loads((tmp_path / "nvd.json").read_text())["CVE-2024-2222"]
+    assert record == {"cvss": 9.8, "cvss_version": "3.1", "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                      "cwes": ["CWE-78"], "published": "2024-03-01", "status": "Analyzed"}
+    calls.clear()
+    feeds.update_nvd(tmp_path, ["CVE-2024-2222"], api_key="key", sleep=sleeps.append)
+    assert calls == []                                          # cached: never fetched twice
+    feeds.update_nvd(tmp_path, ["CVE-2024-9999"], api_key="key", sleep=sleeps.append)
+    assert calls[0]["headers"] == {"apiKey": "key"}
+    assert ThreatIntel.load(tmp_path).record(["CVE-2024-2222"])["cvss"] == 9.8
+
+
+def test_github_advisories_incremental(tmp_path, monkeypatch):
+    calls = []
+    p1 = FakeResponse((INTEL / "ghsa_page1.json").read_text(), links={"next": {"url": "https://api.github.com/advisories?page=2"}})
+    p2 = FakeResponse((INTEL / "ghsa_page2.json").read_text())
+    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.GHSA_URL: p1, "https://api.github.com/advisories?page=2": p2}, calls))
+    assert feeds.update_ghsa(tmp_path, token="t") == 2
+    assert calls[0]["params"]["type"] == "reviewed" and "updated" not in calls[0]["params"]
+    assert calls[0]["headers"]["Authorization"] == "Bearer t" and calls[1]["params"] is None
+    state = json.loads((tmp_path / "ghsa.json").read_text())
+    assert state["since"] == "2026-12-20"
+    assert state["cves"]["CVE-2025-3333"]["cvss"] == 9.1 and state["cves"]["CVE-2025-3333"]["ecosystems"] == ["npm"]
+    assert state["cves"]["CVE-2025-4444"]["cvss"] == 8.7       # CVSS v4 preferred, CVE from the identifiers
+    calls.clear()
+    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.GHSA_URL: FakeResponse("[]")}, calls))
+    feeds.update_ghsa(tmp_path, token="")
+    assert calls[0]["params"]["updated"] == ">=2026-12-20" and "Authorization" not in calls[0]["headers"]
+    intel = ThreatIntel.load(tmp_path)
+    assert intel.records["CVE-2025-3333"]["source"] == "ghsa"
+
+
+def test_a_new_weaponized_exploit_is_an_event(tmp_path, monkeypatch):
+    kb = KnowledgeBase(tmp_path / "kb.db")
+    f = Finding(source="osv", rule_id="CVE-2023-1111", title="SQL injection in example-cms", severity=Severity.HIGH,
+                resource="example-cms@1.0", cves=["CVE-2023-1111"])
+    run = kb.start_run(["test"])
+    kb.record_findings(run, [f])
+    old = ThreatIntel(exploits={"CVE-2023-1111": {"exploitdb": ["EDB-51193"]}})
+    new = ThreatIntel(exploits={"CVE-2023-1111": {"exploitdb": ["EDB-51193"], "metasploit": ["exploit/unix/webapp/example_sqli"]}})
+    events = research.intel_changes(old, new, kb.open_findings())
+    assert events == [{"cve": "CVE-2023-1111", "change": "exploit", "before": "poc",
+                       "after": "Metasploit module exploit/unix/webapp/example_sqli (CVE-2023-1111)",
+                       "findings": [f.fingerprint]}]
+    assert research.intel_changes(ThreatIntel(), new, kb.open_findings()) == []   # first download: no news
+
+
+def test_intel_collector_and_command_options():
+    check({"kind": "intel", "exploits": False, "nvd": True, "ghsa": True})
+    with pytest.raises(ValueError):
+        check({"kind": "intel", "nvdd": True})
+    from aisec.cli import build_parser
+    args = build_parser().parse_args(["intel", "update", "--nvd", "--ghsa", "--no-exploits"])
+    assert args.nvd and args.ghsa and args.no_exploits
