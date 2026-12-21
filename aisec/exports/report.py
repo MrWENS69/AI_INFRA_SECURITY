@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from aisec.core.drift import DriftReport
 from aisec.core.models import Assessment, Finding, Proposal, Severity
 from aisec.core.sanitize import md_block_quote, md_code, md_fence, md_inline
-from aisec.paths.graph import mermaid
+from aisec.paths import mermaid
 
 # Finding fields come from scanners and may be attacker-controlled: always rendered through
 # aisec.core.sanitize. Proposal text is built from the curated catalog with values already escaped

@@ -60,7 +60,7 @@ def test_intel_collector_uses_update_intel(tmp_path, monkeypatch):
 def test_recon_k8s_collector_combines_with_the_aws_inventory(tmp_path, monkeypatch):
     from test_k8s_paths import _aws
 
-    from aisec.paths.graph import build_graph
+    from aisec.paths import build_graph
 
     k8s = json.loads((FIX / "k8s-inventory.json").read_text())
     monkeypatch.setattr("aisec.collectors.kubernetes.recon.K8sRecon.__init__", lambda self, **kw: None)

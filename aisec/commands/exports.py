@@ -1,0 +1,137 @@
+"""Exports for other tools: SARIF, OCSF, AI bill of materials and its diff."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from aisec.core.models import Severity
+
+
+def cmd_export_sarif(args) -> int:
+    from aisec.exports import sarif as export_sarif
+
+    source = args.findings or export_sarif.latest_findings(args.out_dir)
+    if not source:
+        print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
+        return 2
+    sarif = export_sarif.export(source, args.out, args.root, args.all, args.min_severity)
+    print(f"{len(sarif['runs'][0]['results'])} result(s), {len(sarif['runs'][0]['tool']['driver']['rules'])} rule(s) "
+          f"-> {args.out} (from {source})")
+    return 0
+
+
+def cmd_export_ocsf(args) -> int:
+    from aisec.exports import ocsf as export_ocsf
+    from aisec.exports import sarif as export_sarif
+
+    source = args.findings or export_sarif.latest_findings(args.out_dir)
+    if not source:
+        print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
+        return 2
+    events = export_ocsf.export(source, args.out, args.min_severity, args.ndjson)
+    print(f"{len(events)} OCSF {export_ocsf.OCSF_VERSION} Detection Finding(s) -> {args.out} (from {source})")
+    return 0
+
+
+def cmd_export_aibom(args) -> int:
+    from aisec.exports import aibom
+
+    inventories = []
+    for path in args.inventory or []:
+        try:
+            inventories.append(json.loads(Path(path).read_text()))
+        except (OSError, ValueError) as e:
+            print(f"cannot read inventory {path}: {e}", file=sys.stderr)
+            return 2
+    doc = aibom.build(None if args.no_repo else args.repo, inventories, hash_models=not args.no_hash, name=args.name,
+                      exclude=tuple(args.exclude or ()))
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(doc, indent=1))
+    counts = aibom.summary(doc)
+    print(", ".join(f"{n} {k}" for k, n in counts.items()) or "no AI component found", f"-> {args.out}")
+    return 0
+
+
+def cmd_aibom_diff(args) -> int:
+    from aisec.core import sanitize
+    from aisec.exports import aibom
+
+    try:
+        old, new = (json.loads(Path(f).read_text()) for f in (args.old, args.new))
+    except (OSError, ValueError) as e:
+        print(f"cannot read the AI-BOMs: {e}", file=sys.stderr)
+        return 2
+    changes = aibom.diff(old, new)
+    for label, key in (("added", "added"), ("changed", "changed"), ("removed", "removed")):
+        for entry in changes[key]:
+            item = entry.get("new") or entry.get("old")
+            detail = f" ({'; '.join(entry['changes'])})" if entry.get("changes") else ""
+            print(f"{label:8} {entry['what']}: {sanitize.terminal(item.get('name', ''))}{sanitize.terminal(detail)}")
+    findings = aibom.diff_findings(changes)
+    accepted_ids: set[str] = set()
+    if args.accepted:
+        from aisec.core import accepted
+
+        try:
+            done, _ = accepted.apply(findings, accepted.load(args.accepted))
+        except (OSError, ValueError) as e:
+            print(f"cannot use {args.accepted}: {e}", file=sys.stderr)
+            return 2
+        accepted_ids = {f.fingerprint for f in done}
+        for f in done:
+            print(f"accepted {sanitize.terminal(f.title)} (by {sanitize.terminal(f.raw['accepted']['by'])}: "
+                  f"{sanitize.terminal(f.raw['accepted']['reason'])})")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps({"format": "aisec-findings",
+                                              "findings": [f.to_dict(include_raw=True) for f in findings]}, indent=1))
+    review = [f for f in findings if f.fingerprint not in accepted_ids]
+    print(f"{len(changes['added'])} added, {len(changes['changed'])} changed, {len(changes['removed'])} removed; "
+          f"{len(review)} to review" + (f" -> {args.out}" if args.out else ""))
+    if args.fail_on and any(f.severity >= Severity.parse(args.fail_on) for f in review):
+        return 1
+    return 0
+
+
+def register(sub) -> None:
+    ex = sub.add_parser("export", help="export findings for other tools")
+    exs = ex.add_subparsers(dest="format", required=True)
+    exf = exs.add_parser("sarif", help="SARIF 2.1.0 for GitHub code scanning (findings that point at repository files)")
+    exf.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exf.add_argument("--out-dir", default="out")
+    exf.add_argument("--out", default="out/aisec.sarif")
+    exf.add_argument("--root", default=".", help="repository root (paths are made relative to it)")
+    exf.add_argument("--all", action="store_true", help="also findings on cloud resources (logical locations)")
+    exf.add_argument("--min-severity", default="low", choices=[s.label for s in Severity])
+    exf.set_defaults(fn=cmd_export_sarif)
+    exo = exs.add_parser("ocsf", help="OCSF 1.10.0 Detection Findings for a SIEM or security data lake (AWS Security "
+                                      "Lake, Splunk, Sentinel...)")
+    exo.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exo.add_argument("--out-dir", default="out")
+    exo.add_argument("--out", default="out/aisec.ocsf.json")
+    exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])
+    exo.add_argument("--ndjson", action="store_true", help="one event per line (log shippers) instead of a JSON array")
+    exo.set_defaults(fn=cmd_export_ocsf)
+    exa = exs.add_parser("aibom", help="AI bill of materials (CycloneDX 1.6): AI SDKs, models, MCP servers, AI "
+                                       "workloads and cloud AI services")
+    exa.add_argument("--repo", default=".", help="repository to read lockfiles, model files and MCP configurations from")
+    exa.add_argument("--no-repo", action="store_true", help="only the inventories")
+    exa.add_argument("--inventory", action="append", help="aisec inventory (recon aws / k8s / host, paths); repeatable")
+    exa.add_argument("--no-hash", action="store_true", help="do not compute the SHA-256 of model files")
+    exa.add_argument("--name", help="name of the subject (default: the repository folder name)")
+    exa.add_argument("--exclude", action="append", help="glob on repository paths to leave out (lockfiles and model "
+                                                        "files), e.g. 'tests/fixtures/*'; repeatable")
+    exa.add_argument("--out", default="out/aibom.cdx.json")
+    exa.set_defaults(fn=cmd_export_aibom)
+
+    ab = sub.add_parser("aibom", help="AI bill of materials tools (export it with `aisec export aibom`)")
+    abs_ = ab.add_subparsers(dest="aibom_command", required=True)
+    abd = abs_.add_parser("diff", help="what AI changed between two AI-BOMs (new MCP servers, models, AI libraries, "
+                                       "workloads, services)")
+    abd.add_argument("old", help="AI-BOM before (e.g. of the base branch)")
+    abd.add_argument("new", help="AI-BOM after (e.g. of the pull request)")
+    abd.add_argument("--out", help="write the findings to review (aisec format, for `aisec run -i`)")
+    abd.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if a finding reaches this severity")
+    abd.add_argument("--accepted", help="accepted risks file (.aisec/accepted.yaml): approved changes do not fail")
+    abd.set_defaults(fn=cmd_aibom_diff)

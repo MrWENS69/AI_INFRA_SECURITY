@@ -1,0 +1,329 @@
+"""The autonomous loop: run, watch, collect, ingest, approvals, accepted risks, threat intel, learning, doctor, demo."""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+from aisec.commands._common import _print_json
+from aisec.core.models import Severity
+
+
+def cmd_run(args) -> int:
+    from aisec.orchestrator import Config, Orchestrator
+    from aisec.redteam.runner import run_configured
+
+    cfg = Config.load(args.config)
+    for key in ("kb_path", "out_dir", "fail_on", "llm_provider"):
+        if getattr(args, key, None):
+            setattr(cfg, key, getattr(args, key))
+    if args.notify:
+        cfg.notify = True
+    cfg.vex = [*cfg.vex, *args.vex]
+    if args.accepted:
+        cfg.accepted_risks = args.accepted
+    orch = Orchestrator(cfg, fuzz_runner=run_configured)
+    result = orch.run_cycle(args.input)
+    s = result.summary
+    print(f"run {result.run_id}: {s['total']} findings | P0 {s['by_priority']['P0']} P1 {s['by_priority']['P1']} | "
+          f"new {s['drift']['new']} resolved {s['drift']['resolved']} | "
+          f"{s['proposals']['pending_approval']} fix(es) waiting for approval")
+    print(f"report: {result.report_path}")
+    if s.get("accepted_as_code"):
+        print(f"accepted as code: {s['accepted_as_code']} finding(s) set aside (reasons in the knowledge base)")
+    if s.get("vex"):
+        print(f"VEX: {s['vex']['not_affected']} not affected (set aside), {s['vex']['kev_override']} kept because "
+              f"exploited in the wild, {s['vex']['other_statements']} under investigation / affected")
+    if s.get("ingest_errors"):
+        print("ingest errors:", *s["ingest_errors"], sep="\n  ", file=sys.stderr)
+    if args.github_summary:
+        Path(args.github_summary).open("a").write(result.report_path.read_text() + "\n")
+    if result.exit_code:
+        print(f"GATE FAILED: new findings at or above '{cfg.fail_on}'", file=sys.stderr)
+    return result.exit_code
+
+
+def cmd_watch(args) -> int:
+    from aisec.orchestrator import Config, Orchestrator
+    from aisec.redteam.runner import run_configured
+
+    cfg = Config.load(args.config)
+    orch = Orchestrator(cfg, fuzz_runner=run_configured)
+    print(f"watching {cfg.inbox}/ every {args.interval}s (Ctrl-C to stop)")
+    try:
+        orch.watch(args.interval, args.max_cycles)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_demo(args) -> int:
+    try:
+        from aisec.demo import run
+    except ImportError:
+        print("boto3 is missing: uv sync --extra aws", file=sys.stderr)
+        return 2
+    if args.cloud == "eks":
+        from aisec.demo import run_eks
+
+        result = run_eks(args.endpoint, args.kubeconfig, approve=args.approve)
+    else:
+        result = run(args.endpoint, approve=args.approve)
+    return 0 if not args.approve or result.get("status") == "applied-verified" else 1
+
+
+def cmd_doctor(args) -> int:
+    from aisec.doctor import render, run_checks
+
+    print("aisec doctor - what works here, and how to enable the rest")
+    print(render(run_checks(args.config)))
+    return 0
+
+
+def cmd_collect(args) -> int:
+    from aisec.collect import last_run, run_collectors
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.notify import NotifyAgent
+    from aisec.orchestrator import Config
+
+    cfg = Config.load(args.config)
+    if not cfg.collect:
+        print("no collectors configured (see `collect:` in config/aisec.example.yaml)", file=sys.stderr)
+        return 2
+    kb = KnowledgeBase(cfg.kb_path)
+    produced = run_collectors(cfg, kb, notifier=NotifyAgent() if cfg.notify else None, force=args.force)
+    for spec in cfg.collect:
+        name = spec.get("name") or spec["kind"]
+        errors = [e for e in kb.events() if e["agent"] == "collector" and e["action"] == f"{name}:error"]
+        last = last_run(kb, name)
+        state = f"last ok {time.strftime('%Y-%m-%d %H:%M', time.localtime(last))}" if last else "never ran ok"
+        print(f"  {name} ({spec['kind']}): {state}" + (f", last error: {json.loads(errors[-1]['detail'])['error'][:120]}"
+                                                       if errors else ""))
+    for path in produced:
+        print(f"  -> {path} (feed it to `aisec run -i`, or let `aisec watch` do it)")
+    return 0
+
+
+def cmd_ingest(args) -> int:
+    from aisec import ingest
+
+    rows = []
+    for path in args.files:
+        for f in ingest.load_file(path):
+            rows.append(f.to_dict())
+    if args.json:
+        _print_json({"format": "aisec-findings", "findings": rows})
+    else:
+        for r in rows:
+            print(f"{r['severity']:<8} {r['source']:<10} {r['rule_id'][:45]:<45} {r['resource'][:60]}")
+        print(f"{len(rows)} findings", file=sys.stderr)
+    return 0
+
+
+def cmd_approvals(args) -> int:
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.sanitize import terminal
+
+    kb = KnowledgeBase(args.kb)
+    if args.action == "list":
+        for p in kb.proposals(None if args.all else "pending-approval"):
+            print(f"#{p['id']:<4} {p['status']:<17} {p['policy_kind'] or 'manual':<10} {terminal(p['title'])}")
+        return 0
+    if args.id is None:
+        print("give the proposal id", file=sys.stderr)
+        return 2
+    if args.action == "show":
+        p = next((p for p in kb.proposals() if p["id"] == args.id), None)
+        if p is None:
+            print(f"no proposal {args.id}", file=sys.stderr)
+            return 1
+        _print_json(json.loads(p["data"]))
+        return 0
+    if args.action == "rollback":
+        return _rollback_kubernetes(kb, args)
+    if args.action == "apply":
+        from aisec.remediations.custodian import CustodianExecutor, ExecutionRefused
+
+        proposal = kb.get_proposal(args.id)
+        if proposal and proposal.get("policy_kind") == "kubernetes":
+            return _apply_kubernetes(kb, args)
+        executor = CustodianExecutor(kb, args.out, region=args.region)
+        try:
+            result = executor.apply(args.id, execute=args.execute, who=args.by)
+        except ExecutionRefused as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 1
+        print(f"dry-run: {result['dryrun_matched']} resource(s) would change ({result['workdir']})")
+        if result["executed"]:
+            print(f"executed; verification: {result['remaining_after_fix']} resource(s) still matching -> {result['status']}")
+        else:
+            print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
+        return 0 if not result["executed"] or result["status"] == "applied-verified" else 1
+    kb.decide(args.id, approve=args.action == "approve", who=args.by)
+    print(f"proposal {args.id} {args.action}d by {args.by}")
+    return 0
+
+
+def _rollback_kubernetes(kb, args) -> int:
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.remediations.custodian import ExecutionRefused
+    from aisec.remediations.kubernetes import KubernetesExecutor
+
+    recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
+    try:
+        result = KubernetesExecutor(kb, recon).rollback(args.id, execute=args.execute, who=args.by)
+    except ExecutionRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 1
+    print(f"server-side dry-run: {'; '.join(result['dryrun'])}")
+    if result["executed"]:
+        print(f"rolled back: {'; '.join(result['applied'])}")
+    else:
+        print("nothing changed (dry-run). Re-run with --execute to roll back.")
+    return 0
+
+
+def _apply_kubernetes(kb, args) -> int:
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.remediations.custodian import ExecutionRefused
+    from aisec.remediations.kubernetes import KubernetesExecutor
+
+    recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
+    try:
+        result = KubernetesExecutor(kb, recon).apply(args.id, execute=args.execute, who=args.by)
+    except ExecutionRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 1
+    print(f"server-side dry-run: {'; '.join(result['dryrun'])}")
+    if not result["executed"]:
+        print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
+        return 0
+    print(f"executed: {'; '.join(result['applied'])}; verification -> {result['status']}")
+    for leak in result.get("leaks", []):
+        print(f"  not isolated: {leak}")
+    return 0 if result["status"] == "applied-verified" else 1
+
+
+def cmd_risk(args) -> int:
+    from aisec.core.kb import KnowledgeBase
+
+    kb = KnowledgeBase(args.kb)
+    status = {"accept": "accepted-risk", "reopen": "open"}[args.action]
+    kb.set_status(args.fingerprint, status)
+    kb.log(None, "human", f"risk-{args.action}", {"fingerprint": args.fingerprint, "by": args.by, "reason": args.reason})
+    print(f"{args.fingerprint} -> {status}")
+    return 0
+
+
+def cmd_intel(args) -> int:
+    from aisec.collectors.images.research import update_intel
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.notify import NotifyAgent
+
+    result = update_intel(args.dir, KnowledgeBase(args.kb), NotifyAgent())
+    print(f"KEV: {result['kev']} known exploited CVEs")
+    if result["epss"]:
+        print(f"EPSS: {result['epss']} CVEs scored")
+    for e in result["events"]:
+        detail = "added to CISA KEV" if e["change"] == "kev" else f"EPSS {e['before']} -> {e['after']}"
+        print(f"  {e['cve']}: {detail} ({len(e['findings'])} open finding(s))")
+    for r in result["slack"]:
+        print(f"  slack {r['channel']}: {'sent' if r['sent'] else 'not configured (dry run)'}")
+    if result["events"]:
+        print("re-run `aisec run` (or let `aisec watch` do it) to re-prioritize with the new intel")
+    elif not result["first_time"]:
+        print("no change in KEV / EPSS for open findings")
+    return 0
+
+
+def cmd_learn(args) -> int:
+    from aisec.core.feedback import MIN_DECISIONS, learn
+    from aisec.core.kb import KnowledgeBase
+
+    stats = sorted(learn(KnowledgeBase(args.kb)).values(), key=lambda s: (-abs(s.adjustment), -s.n, s.key))
+    active = [s for s in stats if s.adjustment]
+    print(f"{len(stats)} rules seen, {len(active)} with a learned adjustment (needs >= {MIN_DECISIONS} decisions)")
+    for s in active:
+        print(f"  {s.adjustment:+3d}  {s.explain()}")
+    return 0
+
+
+def register(sub) -> None:
+    r = sub.add_parser("run", help="one autonomous cycle on scanner outputs")
+    r.add_argument("--input", "-i", action="append", default=[], help="scanner output (repeatable)")
+    r.add_argument("--config", "-c")
+    r.add_argument("--kb", dest="kb_path")
+    r.add_argument("--out", dest="out_dir")
+    r.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if NEW findings reach this severity")
+    r.add_argument("--llm", dest="llm_provider", choices=["none", "ollama", "anthropic"])
+    r.add_argument("--notify", action="store_true", help="send Slack messages (SLACK_WEBHOOK_* env vars)")
+    r.add_argument("--github-summary", help="append the report to this file (use $GITHUB_STEP_SUMMARY)")
+    r.add_argument("--vex", action="append", default=[], help="OpenVEX document or folder (repeatable)")
+    r.add_argument("--accepted", help="accepted risks as code (YAML, e.g. .aisec/accepted.yaml)")
+    r.set_defaults(fn=cmd_run)
+
+    w = sub.add_parser("watch", help="always-on loop over the inbox directory")
+    w.add_argument("--config", "-c")
+    w.add_argument("--interval", type=float, default=3600)
+    w.add_argument("--max-cycles", type=int)
+    w.set_defaults(fn=cmd_watch)
+
+    cl = sub.add_parser("collect", help="run the scheduled collectors that are due (recon, SBOM, threat intel)")
+    cl.add_argument("--config", "-c", required=True)
+    cl.add_argument("--force", action="store_true", help="run every collector now, due or not")
+    cl.set_defaults(fn=cmd_collect)
+
+    i = sub.add_parser("ingest", help="parse scanner outputs and print normalized findings")
+    i.add_argument("files", nargs="+")
+    i.add_argument("--json", action="store_true")
+    i.set_defaults(fn=cmd_ingest)
+
+    a = sub.add_parser("approvals", help="human approval of destructive remediations")
+    a.add_argument("action", choices=["list", "show", "approve", "reject", "apply", "rollback"],
+                   help="apply: run a Custodian proposal in dry-run (add --execute once approved; it is then verified)")
+    a.add_argument("id", nargs="?", type=int)
+    a.add_argument("--kb", default="data/aisec.db")
+    a.add_argument("--by", default="human")
+    a.add_argument("--all", action="store_true")
+    a.add_argument("--execute", action="store_true", help="apply: really change resources (approved proposals only)")
+    a.add_argument("--region", help="apply: cloud region passed to custodian")
+    a.add_argument("--out", default="out", help="apply: where custodian output is written")
+    a.add_argument("--kubeconfig", help="apply (Kubernetes plans): kubeconfig of the cluster the plan was made for")
+    a.add_argument("--context", help="apply (Kubernetes plans): kubeconfig context")
+    a.add_argument("--api", help="apply (Kubernetes plans): API URL behind `kubectl proxy`")
+    a.set_defaults(fn=cmd_approvals)
+
+    k = sub.add_parser("risk", help="accept a risk (stops alerts) or reopen it")
+    k.add_argument("action", choices=["accept", "reopen"])
+    k.add_argument("fingerprint")
+    k.add_argument("--reason", default="")
+    k.add_argument("--by", default="human")
+    k.add_argument("--kb", default="data/aisec.db")
+    k.set_defaults(fn=cmd_risk)
+
+    t = sub.add_parser("intel", help="download CISA KEV and EPSS scores for prioritization")
+    t.add_argument("action", choices=["update"])
+    t.add_argument("--dir", default="data/intel")
+    t.add_argument("--kb", default="data/aisec.db")
+    t.set_defaults(fn=cmd_intel)
+
+    ln = sub.add_parser("learn", help="triage adjustments learned from the team's decisions (accepted risks, fixes)")
+    ln.add_argument("--kb", default="data/aisec.db")
+    ln.set_defaults(fn=cmd_learn)
+
+    dr = sub.add_parser("doctor", help="check tools, extras, services and credentials; print how to enable each")
+    dr.add_argument("--config", "-c", default="config/aisec.yaml")
+    dr.set_defaults(fn=cmd_doctor)
+
+    dm = sub.add_parser("demo", help="the whole loop on the local moto lab (seed, recon, paths, fix, verify)")
+    dms = dm.add_subparsers(dest="cloud", required=True)
+    da = dms.add_parser("aws", help="needs a local moto server and, for --approve, Cloud Custodian")
+    da.add_argument("--endpoint", default="http://127.0.0.1:15000")
+    da.add_argument("--approve", action="store_true", help="you approve the proposed fix: execute and verify it")
+    da.set_defaults(fn=cmd_demo)
+    de = dms.add_parser("eks", help="needs a local moto server and the Kubernetes lab (lab/k8s/start.sh)")
+    de.add_argument("--endpoint", default="http://127.0.0.1:15000")
+    de.add_argument("--kubeconfig", default=".lab-k8s/kubeconfig", help="kubeconfig of the local lab API server")
+    de.add_argument("--approve", action="store_true", help="you approve the proposed fix: execute and verify it")
+    de.set_defaults(fn=cmd_demo)

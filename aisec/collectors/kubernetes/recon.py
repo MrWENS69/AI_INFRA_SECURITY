@@ -23,8 +23,7 @@ import yaml
 
 from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
-from aisec.paths import netpol
-from aisec.paths.graph import FORMAT, IRSA_ANNOTATION, combine
+from aisec.paths import FORMAT, IRSA_ANNOTATION, combine, netpol
 
 LISTS = {
     "pods": "/api/v1/pods",

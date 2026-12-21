@@ -1,0 +1,245 @@
+"""Scanners on in-scope targets and projects: nuclei, MCP, models, workflows, documents, Semgrep, audits, SBOM research."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from aisec.core.models import Severity
+
+
+def cmd_scan_nuclei(args) -> int:
+    from aisec.collectors.web import nuclei as scan_nuclei
+    from aisec.core.scope import ScopeError
+    from aisec.ingest import load_file
+
+    try:
+        out = scan_nuclei.scan(args.url, args.out, args.scope, args.authorized, args.templates, args.severity)
+    except ScopeError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    findings = load_file(out) if out.read_text().strip() else []
+    print(f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:20]:
+        print(f"  [{f.severity.label}] {f.title} {f.location}")
+    return 0
+
+
+def cmd_scan_mcp(args) -> int:
+    import os
+
+    from aisec.ai import mcp_scan
+    from aisec.ai.guard import HeuristicGuard, get_guard
+    from aisec.core import sanitize
+    from aisec.ingest import mcp
+
+    headers = {}
+    if args.bearer_env:
+        if not os.environ.get(args.bearer_env):
+            print(f"refused: environment variable {args.bearer_env} is empty", file=sys.stderr)
+            return 2
+        headers["Authorization"] = f"Bearer {os.environ[args.bearer_env]}"
+    from aisec.core.scope import ScopeError, check_target
+
+    try:
+        for url in args.url:  # refuse before reading or querying anything
+            check_target(url, args.scope, args.authorized)
+    except ScopeError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    baseline = json.loads(Path(args.baseline).read_text()) if args.baseline and Path(args.baseline).is_file() else None
+    paths = args.paths or ([] if (args.tools or args.url or args.user_configs) else ["."])
+    guard = get_guard(args.guard) if args.guard != "heuristic" else HeuristicGuard()
+    inv = mcp_scan.build_inventory(paths, args.tools, args.url, headers, args.fetch_remote, tuple(args.scope),
+                                   args.authorized, args.user_configs, baseline, guard)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inv, indent=1))
+    findings = mcp.parse(inv)
+    servers = sum(len(c["servers"]) for c in inv["configs"])
+    print(f"{len(inv['configs'])} configuration(s), {servers} server(s), {len(inv['tools'])} tool(s): "
+          f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    for err in inv["errors"]:
+        print(f"  ! {err['server']}: {sanitize.terminal(err['error'])}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return 0
+
+
+def cmd_scan_model(args) -> int:
+    from aisec.ai import scan_model
+    from aisec.core import sanitize
+    from aisec.ingest import model_scan
+
+    inv = scan_model.scan(args.paths)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inv, indent=1))
+    findings = model_scan.parse(inv)
+    print(f"{len(inv['files'])} model file(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return 1 if any(f.rule_id == "model-dangerous-import" for f in findings) else 0
+
+
+def cmd_scan_workflows(args) -> int:
+    from aisec.ai import scan_workflows
+    from aisec.core import sanitize
+    from aisec.ingest import workflows
+
+    inv = scan_workflows.scan(args.paths or ["."])
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inv, indent=1))
+    findings = workflows.parse(inv)
+    jobs = sum(len(w["jobs"]) for w in inv["workflows"])
+    print(f"{len(inv['workflows'])} workflow(s), {jobs} job(s) running an AI agent: {len(findings)} finding(s) -> {out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return 0
+
+
+def cmd_scan_docs(args) -> int:
+    from aisec.ai import scan_docs
+    from aisec.core import sanitize
+    from aisec.ingest import docs
+
+    inv = scan_docs.scan(args.paths)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inv, indent=1))
+    findings = docs.parse(inv)
+    print(f"{len(inv['files'])} document(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)} ({sanitize.terminal(f.location)})")
+    return 1 if any(f.severity >= f.severity.HIGH for f in findings) else 0
+
+
+def cmd_sast(args) -> int:
+    from aisec.collectors.sast import semgrep as sast
+    from aisec.ingest import semgrep
+
+    report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
+    findings = semgrep.parse(report)
+    print(f"{len(findings)} finding(s) in {args.path} ({args.profile} profile) -> {args.out} "
+          "(feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:20]:
+        print(f"  [{f.severity.label}] {f.rule_id.rsplit('.', 1)[-1]} {f.location}")
+    return 0
+
+
+def cmd_audit_ai(args) -> int:
+    from aisec.audit import audit_ai
+    from aisec.core import sanitize
+
+    result = audit_ai(args.path, args.out, user_configs=args.user_configs)
+    for name, area in result["areas"].items():
+        counts = area["findings"]
+        shown = ", ".join(f"{n} {sev}" for sev, n in counts.items() if n) or "nothing to report"
+        print(f"{area['what']}: {area['scanned']} scanned, {shown}")
+        for title in area["top"]:
+            print(f"    - {sanitize.terminal(title)}")
+    print(f"report: {result['html']} (and {result['report']})")
+    inventory = ", ".join(f"{n} {k}" for k, n in result["aibom_summary"].items()) or "no AI component"
+    print(f"AI-BOM: {result['aibom']} ({inventory})")
+    if args.fail_on:
+        threshold = Severity.parse(args.fail_on)
+        if any(Severity.parse(f["severity"]) >= threshold for f in result["findings"]):
+            return 1
+    return 0
+
+
+def cmd_research_sbom(args) -> int:
+    from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
+    from aisec.core.models import findings_document
+
+    purls = sbom_purls(json.loads(Path(args.sbom).read_text()))
+    findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
+    by_sev: dict[str, int] = {}
+    for f in findings:
+        by_sev[f.severity.label] = by_sev.get(f.severity.label, 0) + 1
+    print(f"{len(purls)} components, {len({f.resource for f in findings})} vulnerable, {len(findings)} advisories "
+          f"{dict(sorted(by_sev.items()))}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:args.show]:
+        print(f"  [{f.severity.label}] {f.rule_id} {f.resource}: {f.remediation}")
+    for resource, plan in upgrade_plan(findings).items():
+        target = f"upgrade to >= {plan['target']}" if plan["target"] else "no single fixed version"
+        extra = f", {plan['unfixed']} need a manual decision" if plan["unfixed"] else ""
+        print(f"  plan: {resource}: {target} ({plan['advisories']} advisories{extra})")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str))
+        print(f"findings: {args.out} (feed it to `aisec run --input`)")
+    return 1 if (args.fail_on and any(f.severity >= Severity.parse(args.fail_on) for f in findings)) else 0
+
+
+def register(sub) -> None:
+    sc = sub.add_parser("scan", help="active scanners on in-scope targets (scope-guarded)")
+    scs = sc.add_subparsers(dest="scanner", required=True)
+    sn = scs.add_parser("nuclei", help="nuclei templates (pinned binary, -omit-raw, no intrusive templates)")
+    sn.add_argument("--url", action="append", required=True)
+    sn.add_argument("--templates", help="templates folder or file (default: nuclei's own templates)")
+    sn.add_argument("--severity", default="low,medium,high,critical")
+    sn.add_argument("--scope", action="append", default=[], help="non-lab host you may test (needs --authorized)")
+    sn.add_argument("--authorized", action="store_true", help="you own these sites or have written permission")
+    sn.add_argument("--out", default="out/nuclei.jsonl")
+    sn.set_defaults(fn=cmd_scan_nuclei)
+
+    sm = scs.add_parser("mcp", help="MCP servers given to AI agents: configurations and tool descriptions")
+    sm.add_argument("paths", nargs="*", help="configuration files or project folders (default: the current folder)")
+    sm.add_argument("--user-configs", action="store_true",
+                    help="also read your own client configurations (~/.claude.json, ~/.cursor/mcp.json, ...)")
+    sm.add_argument("--tools", action="append", default=[], metavar="[SERVER=]FILE",
+                    help="saved tools/list result (stdio servers are never started by aisec)")
+    sm.add_argument("--url", action="append", default=[], help="remote MCP server (Streamable HTTP) to query")
+    sm.add_argument("--bearer-env", help="environment variable holding a bearer token for --url")
+    sm.add_argument("--fetch-remote", action="store_true",
+                    help="query the remote servers found in the configurations (without credentials)")
+    sm.add_argument("--scope", action="append", default=[], help="non-lab host you may query (needs --authorized)")
+    sm.add_argument("--authorized", action="store_true", help="you may query these servers")
+    sm.add_argument("--baseline", help="previous inventory: tool descriptions that changed since are reported")
+    sm.add_argument("--guard", default="heuristic", choices=["heuristic", "classifier", "combined", "layered"],
+                    help="prompt-injection guard run on each description")
+    sm.add_argument("--out", default="out/mcp-inventory.json")
+    sm.set_defaults(fn=cmd_scan_mcp)
+
+    smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy); never loaded")
+    smo.add_argument("paths", nargs="+", help="model files or folders")
+    smo.add_argument("--out", default="out/model-scan.json")
+    smo.set_defaults(fn=cmd_scan_model)
+
+    swf = scs.add_parser("workflows", help="AI agents in GitHub Actions that untrusted people can trigger")
+    swf.add_argument("paths", nargs="*", help="repositories, workflow folders or files (default: the current folder)")
+    swf.add_argument("--out", default="out/workflow-scan.json")
+    swf.set_defaults(fn=cmd_scan_workflows)
+
+    sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
+    sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML)")
+    sdo.add_argument("--out", default="out/docs-scan.json")
+    sdo.set_defaults(fn=cmd_scan_docs)
+
+    sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")
+    sa.add_argument("path", help="folder of the project to scan")
+    sa.add_argument("--profile", default="php", help="rule profile from .semgrep/ (php)")
+    sa.add_argument("--registry", action="append", default=[], help="add Semgrep registry rules, e.g. p/php")
+    sa.add_argument("--out", default="out/sast.json")
+    sa.set_defaults(fn=cmd_sast)
+
+    au = sub.add_parser("audit", help="every check of one area in one command and one report")
+    aus = au.add_subparsers(dest="area", required=True)
+    aai = aus.add_parser("ai", help="MCP configs and agent settings, AI agents in CI, RAG documents, model files")
+    aai.add_argument("path", nargs="?", default=".", help="project folder (default: the current folder)")
+    aai.add_argument("--user-configs", action="store_true", help="also your own agent / MCP client configurations")
+    aai.add_argument("--out", default="out/audit-ai", help="folder for the inventories, knowledge base and report")
+    aai.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if a finding reaches this severity")
+    aai.set_defaults(fn=cmd_audit_ai)
+
+    rs = sub.add_parser("research", help="threat research on what we run (SBOM -> OSV advisories)")
+    rss = rs.add_subparsers(dest="kind", required=True)
+    rb = rss.add_parser("sbom", help="CycloneDX / SPDX JSON SBOM -> OSV.dev advisories as findings")
+    rb.add_argument("sbom", help="e.g. uv export --format cyclonedx1.5 -o sbom.cdx.json")
+    rb.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")
+    rb.add_argument("--cache", default="data/osv", help="advisory cache directory")
+    rb.add_argument("--show", type=int, default=10)
+    rb.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 at or above this severity")
+    rb.set_defaults(fn=cmd_research_sbom)
