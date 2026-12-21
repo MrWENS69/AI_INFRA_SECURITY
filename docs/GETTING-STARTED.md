@@ -1338,6 +1338,38 @@ The OCSF reader works the other way too: OCSF Detection Findings from another pr
 source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
 aisec export read back gives the same rules, severities, categories and CVEs.
 
+## 34. AI attacks at runtime: LLM gateway logs
+
+Most AI traffic goes through a gateway (LiteLLM, an OpenAI-compatible proxy). Point aisec at its JSON-lines logs:
+
+```bash
+uv run aisec run -i /var/log/litellm/requests.jsonl        # one cycle on a log file
+```
+
+or follow the log in `aisec watch` (each run reads the lines added since the last one):
+
+```yaml
+collect:
+  - kind: llm-gateway-log
+    path: /var/log/litellm/requests.jsonl
+    every_hours: 1
+```
+
+Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_user`, `metadata`, `startTime`,
+`response_cost`) and request / response pairs of an OpenAI-compatible API (`{"request": ..., "response": ...,
+"user": ..., "timestamp": ...}`).
+
+| Finding | Severity |
+|---|---|
+| prompt injection / jailbreak attempts in user messages (the heuristic guard), grouped per caller | medium |
+| indirect injection: instructions arriving in a tool result or a retrieved document | high |
+| a high-impact tool (shell, code execution, deletion, payment, deployment...) called right after an injected input | critical |
+| a high-impact tool called otherwise | low |
+| a secret sent to the model, or a secret in a model answer (type only) | high |
+| more than 600 requests from one caller in one hour, with the cost when logged (denial of wallet) | medium |
+
+Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
+
 ## Troubleshooting
 
 | Symptom | Fix |
