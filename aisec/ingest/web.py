@@ -48,6 +48,10 @@ AI_SERVICES = {
     "n8n": ("n8n", Severity.HIGH, "its workflows run code and hold the credentials of every connected service",
             "Keep n8n behind a VPN or an authenticating proxy, update it (several advisories are known exploited), and "
             "set up the owner account before publishing it."),
+    "comfyui": ("ComfyUI", Severity.HIGH, "it has no authentication: anyone queues workflows on its GPU, reads the "
+                "generated images and its logs, and uses every installed custom node, some of which run code",
+                "Put authentication in front (a reverse proxy), keep ComfyUI on localhost or a private network, and "
+                "install only the custom nodes you need."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
@@ -75,6 +79,11 @@ STATES = {
         "the owner account is not set up, so the first visitor creates it and then runs workflows, with code nodes "
         "and every credential added later, on the server", "Set up the owner account now, or take the instance "
         "offline until it is set up."),
+    ("comfyui", "manager"): (
+        "web-ai-service-manager-open:comfyui", Severity.CRITICAL, "with ComfyUI-Manager",
+        "anyone can queue workflows and, through ComfyUI-Manager at its default security level, install custom nodes "
+        "from the registry: third-party Python that then runs in the server", "Put authentication in front, keep "
+        "ComfyUI off the internet, and set ComfyUI-Manager's security_level to strong (it then refuses installs)."),
 }
 
 

@@ -5,7 +5,7 @@ so `aisec recon web` can be tried on them without installing anything. One servi
 
 Services: jupyter-open, jupyter-token, ray-open, ray-auth, mlflow, gradio, litellm-open, litellm-key, qdrant, chroma,
 weaviate-open, weaviate-key, open-webui, open-webui-no-admin, open-webui-signup, open-webui-auth-off,
-n8n, n8n-no-owner.
+n8n, n8n-no-owner, comfyui, comfyui-manager.
 Static answers only: nothing runs.
 """
 from __future__ import annotations

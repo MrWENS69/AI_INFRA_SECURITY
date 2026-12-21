@@ -210,4 +210,8 @@ def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,
             name = purl.split("/", 1)[1]
             out += osv_component(f"{e['service']} ({name})", version, f"{purl}@{version}", site,
                                  ["ai-service", e["service"]], osv, cache_dir, rule="ai-service-vulnerable-version")
+        manager = str(e.get("manager_version") or "")
+        if e.get("kind") == "ai-service" and e.get("service") == "comfyui" and VERSION.match(manager):
+            out += osv_component("ComfyUI-Manager (comfyui-manager)", manager, f"pkg:pypi/comfyui-manager@{manager}",
+                                 site, ["ai-service", "comfyui"], osv, cache_dir, rule="ai-service-vulnerable-version")
     return out

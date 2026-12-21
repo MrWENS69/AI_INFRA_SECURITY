@@ -1,5 +1,6 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI and n8n, with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI, n8n and ComfyUI,
+with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -185,6 +186,29 @@ def n8n(get: Get) -> dict | None:
             "evidence": f"/{rest}/settings"}
 
 
+def comfyui(get: Get) -> dict | None:
+    """ComfyUI has no authentication: /system_stats gives the version, /queue answers anyone. With ComfyUI-Manager
+    (``--enable-manager``), /api/v2/manager/version answers ``V<version>``; at its default security level (normal)
+    the manager installs custom nodes from the registry for any client, even when ComfyUI listens on the network
+    (its ``is_allowed_security_level``). Checked on ComfyUI 0.49.0 with comfyui-manager 4.7."""
+    status, _, text = get("/system_stats")
+    data = _json(text)
+    system = data.get("system") if isinstance(data, dict) else None
+    if status != 200 or not isinstance(system, dict) or not system.get("comfyui_version"):
+        return None
+    q_status, _, q_text = get("/queue")
+    queue = _json(q_text)
+    is_open = True if q_status == 200 and isinstance(queue, dict) and "queue_running" in queue else \
+        _auth_status(q_status) if q_status != 200 else None
+    hit = {"service": "comfyui", "version": str(system["comfyui_version"]), "open": is_open, "state": "",
+           "evidence": "/queue"}
+    m_status, _, m_text = get("/api/v2/manager/version")
+    m = re.fullmatch(r"\s*V?(\d+\.\d+(?:\.\d+)?)\s*", m_text or "") if m_status == 200 else None
+    if m and is_open:
+        hit.update(state="manager", manager_version=m.group(1), evidence="/api/v2/manager/version")
+    return hit
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -196,7 +220,8 @@ def langflow(get: Get) -> dict | None:
             "evidence": "/api/v1/version"}
 
 
-FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n)
+FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n,
+                comfyui)
 
 
 def fingerprint(get: Get) -> list[dict]:

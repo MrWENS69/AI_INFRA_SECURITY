@@ -116,7 +116,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049",)),
     (r"(^|\.)tf-bedrock-agent-without-guardrail$", ("LLM01",), ("ASI01",), ()),
     # AI services open to anyone (aisec recon web)
-    (r"^web-ai-service-open:(jupyter|ray|open-webui)$", (), ("ASI05",), ("AML.T0049",)),
+    (r"^web-ai-service-open:(jupyter|ray|open-webui|comfyui)$", (), ("ASI05",), ("AML.T0049",)),
+    (r"^web-ai-service-manager-open:comfyui$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0049", "AML.T0010")),
     (r"^web-ai-service-unclaimed:", (), ("ASI03", "ASI05"), ("AML.T0049",)),
     (r"^web-ai-service-signup-open:", (), ("ASI03",), ("AML.T0049",)),
     (r"^web-ai-service-open:litellm$", ("LLM10",), (), ("AML.T0034",)),

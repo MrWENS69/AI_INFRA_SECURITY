@@ -27,6 +27,7 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "open-webui": ("open-webui", False, "0.14.3"), "open-webui-no-admin": ("open-webui", True, "0.14.3"),
     "open-webui-signup": ("open-webui", False, "0.14.3"), "open-webui-auth-off": ("open-webui", True, "0.14.3"),
     "n8n-no-owner": ("n8n", True, "2.50.17"), "n8n": ("n8n", False, "2.50.17"),
+    "comfyui": ("comfyui", True, "0.49.0"), "comfyui-manager": ("comfyui", True, "0.49.0"),
 }
 
 
@@ -218,3 +219,24 @@ def test_n8n_version_is_looked_up_on_npm():
     endpoints = [{"kind": "ai-service", "service": "n8n", "version": "1.120.0", "open": False, "state": ""}]
     adv.ai_services(endpoints, "http://127.0.0.1:15678/", osv=OsvClient(session=session))
     assert "pkg:npm/n8n@1.120.0" in json.dumps(session.sent)
+
+
+def test_comfyui_open_and_with_its_manager():
+    """Recorded from ComfyUI 0.49.0, alone and with comfyui-manager 4.7 (--enable-manager)."""
+    plain = {f.rule_id: f for f in web.parse({"url": "http://127.0.0.1:18188/",
+                                               "ai_endpoints": ai_services.fingerprint(replay("comfyui"))})}
+    assert set(plain) == {"web-ai-service-open:comfyui"} and plain["web-ai-service-open:comfyui"].severity.label == "high"
+    hits = ai_services.fingerprint(replay("comfyui-manager"))
+    assert hits[0]["state"] == "manager" and hits[0]["manager_version"] == "4.7"
+    managed = {f.rule_id: f for f in web.parse({"url": "http://127.0.0.1:18188/", "ai_endpoints": hits})}
+    assert managed["web-ai-service-manager-open:comfyui"].severity.label == "critical"
+    assert "strong" in managed["web-ai-service-manager-open:comfyui"].remediation
+
+
+def test_comfyui_manager_version_is_looked_up_on_pypi():
+    session = NoVulnsOsv()
+    endpoints = [{"kind": "ai-service", "service": "comfyui", "version": "0.49.0", "open": True, "state": "manager",
+                  "manager_version": "3.0"}]
+    adv.ai_services(endpoints, "http://127.0.0.1:18188/", osv=OsvClient(session=session))
+    sent = json.dumps(session.sent)
+    assert "pkg:pypi/comfyui-manager@3.0" in sent and "comfyui@0.49.0" not in sent  # ComfyUI itself is not in OSV

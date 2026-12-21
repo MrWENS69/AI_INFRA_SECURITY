@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` recognizes ComfyUI (no authentication: high) and ComfyUI-Manager on it (critical: at its default
+  security level it installs registry custom nodes for anyone, read from its source); `--advisories` looks the
+  manager's version up in OSV (PyPI `comfyui-manager`). Written from ComfyUI 0.49.0 run locally alone and with
+  comfyui-manager 4.7. (#171)
 - `aisec recon web` recognizes n8n: its version from the page's `n8n:config:sentry` meta tag, and critical when the
   owner account is not set up (the first visitor becomes the owner and runs workflows); `--advisories` looks the
   version up in OSV (npm `n8n`). Written from n8n 2.50.17 run locally before and after its owner account. (#173)

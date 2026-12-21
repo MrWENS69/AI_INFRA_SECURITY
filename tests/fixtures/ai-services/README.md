@@ -6,6 +6,8 @@ API keys (its `hostname` replaced, `modules` emptied, `/v1` cut to its first lin
 Open WebUI 0.14.3: before the first sign-up, with the admin account set up, with sign-up reopened by the admin,
 and started with `WEBUI_AUTH=False` (`/api/config` cut to its version and the authentication flags).
 n8n 2.50.17 before and after its owner account was set up (`/rest/settings` cut to its user-management flags, the
-page cut to its `n8n:config` meta tags and title). The two `langflow` entries are not recordings:
+page cut to its `n8n:config` meta tags and title).
+ComfyUI 0.49.0 on CPU, alone and with comfyui-manager 4.7 (`--enable-manager`; `/system_stats` cut to its versions,
+without the command line, memory or paths). The two `langflow` entries are not recordings:
 their shape comes from langflow-base 1.14.1's source (`langflow/utils/version.py`), with an old and a current version.
 `lab/web/ai_services_lab.py` replays them.
