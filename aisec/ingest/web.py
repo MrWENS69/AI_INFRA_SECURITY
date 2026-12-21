@@ -126,6 +126,8 @@ def parse(inv: dict) -> list[Finding]:
                 f"The exact {name} version is readable ({cms['source']}): attackers pick exploits by version. Remove "
                 "the generator tag, readme.html / CHANGELOG.txt / manifests from the web root, and keep the core "
                 "updated.")
+        for item in cms.get("advisories") or []:   # aisec recon web --advisories
+            out.append(Finding.from_dict(item))
         if cms.get("xmlrpc"):
             add("web-wordpress-xmlrpc", Severity.MEDIUM, "WordPress xmlrpc.php is enabled",
                 "xmlrpc.php accepts password guesses in bulk (system.multicall) and pingbacks that make the site "

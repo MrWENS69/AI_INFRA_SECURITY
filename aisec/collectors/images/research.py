@@ -13,23 +13,24 @@ Only package coordinates (purl) leave the machine, sent to api.osv.dev; nothing 
 """
 from __future__ import annotations
 
-import json
 import logging
-import math
 import re
-from collections.abc import Iterable
-from pathlib import Path
-from urllib.parse import unquote
 
 import requests
 
 from aisec.collectors.base import Context, register
-from aisec.core.models import Finding, Severity
+from aisec.core.models import Finding
+from aisec.core.osv import (  # noqa: F401  (re-exported: the SBOM research's public names)
+    GHSA_SEVERITY,
+    OSV_API,
+    OsvClient,
+    cvss3_score,
+    osv_findings,
+    osv_severity,
+    parse_purl,
+)
 
 log = logging.getLogger(__name__)
-OSV_API = "https://api.osv.dev/v1"
-GHSA_SEVERITY = {"CRITICAL": Severity.CRITICAL, "HIGH": Severity.HIGH, "MODERATE": Severity.MEDIUM,
-                 "MEDIUM": Severity.MEDIUM, "LOW": Severity.LOW}
 EPSS_THRESHOLDS = (0.1, 0.5)
 
 
@@ -52,166 +53,6 @@ def sbom_purls(doc: dict) -> list[str]:
     else:
         raise ValueError("not a CycloneDX or SPDX JSON document")
     return sorted({p for p in out if "@" in p})  # without a version OSV cannot answer "affected?"
-
-
-def parse_purl(purl: str) -> tuple[str, str, str]:
-    """-> (ecosystem type, display name, version). pkg:npm/%40scope/name@1.0 -> (npm, @scope/name, 1.0)."""
-    body = purl.split("#", 1)[0].split("?", 1)[0]
-    if not body.startswith("pkg:"):
-        raise ValueError(f"not a purl: {purl}")
-    path, _, version = body[4:].rpartition("@")
-    kind, _, name = path.partition("/")
-    return kind, unquote(name), unquote(version)
-
-
-# ---------------------------------------------------------------- CVSS v3 base score
-_W = {"AV": {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}, "AC": {"L": 0.77, "H": 0.44},
-      "UI": {"N": 0.85, "R": 0.62}, "CIA": {"H": 0.56, "L": 0.22, "N": 0.0}}
-
-
-def _roundup(x: float) -> float:
-    i = round(x * 100000)
-    return i / 100000.0 if i % 10000 == 0 else (math.floor(i / 10000) + 1) / 10.0
-
-
-def cvss3_score(vector: str) -> float | None:
-    """CVSS v3.0/v3.1 base score from a vector string (FIRST specification); None if not a v3 vector."""
-    if not vector.startswith("CVSS:3"):
-        return None
-    try:
-        m = dict(part.split(":", 1) for part in vector.split("/")[1:])
-        changed = m["S"] == "C"
-        pr = {"N": 0.85, "L": 0.68 if changed else 0.62, "H": 0.5 if changed else 0.27}[m["PR"]]
-        iss = 1 - (1 - _W["CIA"][m["C"]]) * (1 - _W["CIA"][m["I"]]) * (1 - _W["CIA"][m["A"]])
-        impact = 7.52 * (iss - 0.029) - 3.25 * (iss - 0.02) ** 15 if changed else 6.42 * iss
-        exploitability = 8.22 * _W["AV"][m["AV"]] * _W["AC"][m["AC"]] * pr * _W["UI"][m["UI"]]
-    except (KeyError, ValueError):
-        return None
-    if impact <= 0:
-        return 0.0
-    return _roundup(min((1.08 if changed else 1.0) * (impact + exploitability), 10))
-
-
-def _severity_from_score(score: float) -> Severity:
-    return (Severity.CRITICAL if score >= 9 else Severity.HIGH if score >= 7 else Severity.MEDIUM if score >= 4
-            else Severity.LOW if score > 0 else Severity.INFO)
-
-
-def osv_severity(vulns: list[dict]) -> tuple[Severity, str]:
-    for v in vulns:  # the reviewed GitHub advisory rating, when present, is what most tools show
-        label = str((v.get("database_specific") or {}).get("severity") or "").upper()
-        if label in GHSA_SEVERITY:
-            return GHSA_SEVERITY[label], f"GitHub advisory rating {label}"
-    scores = [s for v in vulns for sev in v.get("severity") or [] if (s := cvss3_score(sev.get("score", ""))) is not None]
-    if scores:
-        return _severity_from_score(max(scores)), f"CVSS v3 base score {max(scores)}"
-    return Severity.MEDIUM, "no rating published (defaulted to medium)"
-
-
-# ---------------------------------------------------------------- OSV client
-class OsvClient:
-    def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None,
-                 timeout: float = 30):
-        self.session = session or requests.Session()
-        self.cache = Path(cache_dir) if cache_dir else None
-        self.timeout = timeout
-
-    def querybatch(self, purls: list[str]) -> dict[str, list[str]]:
-        out: dict[str, list[str]] = {}
-        for i in range(0, len(purls), 1000):
-            chunk = purls[i:i + 1000]
-            queries = [{"package": {"purl": p}} for p in chunk]
-            while queries:
-                resp = self.session.post(f"{OSV_API}/querybatch", json={"queries": queries}, timeout=self.timeout)
-                resp.raise_for_status()
-                again = []
-                for q, r in zip(queries, resp.json().get("results", [])):
-                    purl = q["package"]["purl"]
-                    out.setdefault(purl, []).extend(v["id"] for v in r.get("vulns") or [])
-                    if r.get("next_page_token"):
-                        again.append({**q, "page_token": r["next_page_token"]})
-                queries = again
-        return out
-
-    def vuln(self, vid: str) -> dict:
-        path = self.cache / f"{re.sub(r'[^A-Za-z0-9._-]', '_', vid)}.json" if self.cache else None
-        if path and path.exists():
-            return json.loads(path.read_text())
-        resp = self.session.get(f"{OSV_API}/vulns/{vid}", timeout=self.timeout)
-        resp.raise_for_status()
-        data = resp.json()
-        if path:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(data))
-        return data
-
-
-def _groups(ids: list[str], details: dict[str, dict]) -> list[list[dict]]:
-    """Merge ids that alias each other (GHSA-x, PYSEC-y and CVE-z are one vulnerability)."""
-    groups: list[tuple[set[str], list[dict]]] = []
-    for vid in ids:
-        d = details[vid]
-        names = {vid, *(d.get("aliases") or [])}
-        for g in groups:
-            if g[0] & names:
-                g[0].update(names)
-                g[1].append(d)
-                break
-        else:
-            groups.append((names, [d]))
-    return [g[1] for g in groups]
-
-
-def _fixed_versions(vulns: list[dict], kind: str, name: str) -> list[str]:
-    fixed = []
-    for v in vulns:
-        for a in v.get("affected") or []:
-            pkg = a.get("package") or {}
-            if pkg.get("name", "").lower() != name.lower() and not (pkg.get("purl") or "").endswith(f"/{name}"):
-                continue
-            for r in a.get("ranges") or []:
-                fixed += [e["fixed"] for e in r.get("events") or [] if "fixed" in e]
-    return sorted(set(fixed))
-
-
-def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom") -> list[Finding]:
-    purls = sorted(set(purls))
-    hits = client.querybatch(purls)
-    findings = []
-    for purl in purls:
-        ids = list(dict.fromkeys(hits.get(purl) or []))
-        if not ids:
-            continue
-        kind, name, version = parse_purl(purl)
-        details = {vid: client.vuln(vid) for vid in ids}
-        for group in _groups(ids, details):
-            all_ids = sorted({d["id"] for d in group} | {a for d in group for a in d.get("aliases") or []})
-            primary = next((i for i in all_ids if i.startswith("GHSA-")), None) or \
-                next((i for i in all_ids if i.startswith("CVE-")), all_ids[0])
-            severity, why = osv_severity(group)
-            fixed = _fixed_versions(group, kind, name)
-            lead = next((d for d in group if d["id"] == primary), group[0])
-            title = lead.get("summary") or (lead.get("details") or primary).split("\n")[0][:150]
-            findings.append(Finding(
-                source="osv",
-                rule_id=primary,
-                title=f"{title} ({name} {version})",
-                severity=severity,
-                resource=f"{name}@{version}",
-                location=location,
-                category="sca",
-                description=(lead.get("details") or "")[:2000],
-                remediation=(f"Upgrade {name} to {fixed[0]}" if len(fixed) == 1 else
-                             f"Upgrade {name} to a fixed version ({', '.join(fixed)})" if fixed else
-                             "No fixed version published yet: mitigate or replace the package"),
-                cves=[i for i in all_ids if i.startswith("CVE-")],
-                cwes=sorted({c for d in group for c in (d.get("database_specific") or {}).get("cwe_ids") or []}),
-                references=[r["url"] for r in (lead.get("references") or [])[:3] if r.get("url")],
-                fix_available=bool(fixed),
-                tags=[f"ecosystem:{kind}"],
-                raw={"purl": purl, "ids": all_ids, "severity_source": why},
-            ))
-    return findings
 
 
 def _version_key(v: str) -> tuple:

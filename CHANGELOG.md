@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web --advisories` (collector key `advisories`): the detected WordPress core, plugins and themes looked
+  up in WPVulnerability, Drupal core and Joomla in OSV.dev; one finding per vulnerable component with every CVE and
+  the version that fixes them all; only names, slugs and versions are sent. The CI runs the official WordPress 6.4.2
+  image with Contact Form 7 5.8.4 (WP-CLI) and checks both versions and their advisories. The OSV client moved to
+  `aisec/core/osv.py` so both collectors use it. (#142)
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
   in the chart job; the CNI is detected, the NetworkPolicy-isolated pod is off the paths, the exposed Ray head is
   found, and RBAC and Pod Security are decided by the real API server (`tests/test_kind_cluster.py`). (#82)

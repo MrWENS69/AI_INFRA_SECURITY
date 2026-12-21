@@ -1038,8 +1038,8 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
   `xmlrpc.php` enabled (`web-wordpress-xmlrpc`, medium: bulk password guessing, pingbacks) and the users REST endpoint
   open to anyone (`web-wordpress-user-enumeration`, low: a count is kept, never the names), framework debug tools left
   in production (`web-debug-tool-exposed`: Symfony profiler, high; Laravel Ignition, critical when it can run
-  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. Check the versions with
-  `aisec scan nuclei` (section 22).
+  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. `--advisories` matches the versions
+  with the published advisories (below); `aisec scan nuclei` runs the public templates (section 22).
 
 ```bash
 uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
@@ -1053,6 +1053,26 @@ http://127.0.0.1:18080/ (`.git`, `.env`, `phpinfo.php`, a browsable backup folde
 JavaScript bundle with an API key generated at build time, and the answers of an Ollama API and of an
 OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
 on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
+
+### Known vulnerabilities of the CMS versions (`--advisories`)
+
+`--advisories` looks up what was detected: WordPress core, plugins and themes in
+[WPVulnerability](https://www.wpvulnerability.net/) (CVE records merged with the WPScan, Wordfence and Patchstack
+databases, with CVSS, CWE, EPSS and CISA KEV when known), Drupal core and Joomla in OSV.dev (the Drupal security
+team's DRUPAL-CORE advisories). Both are public and need no key; only the CMS name, plugin slugs and versions are
+sent, never the site's address; answers are cached for a day under `--intel-dir`.
+
+```bash
+uv run aisec recon web --url https://<site>/ --scope <site host> --authorized --advisories
+```
+
+One finding per vulnerable component (`cms-vulnerable-component`): the worst severity, every CVE (so CISA KEV and
+EPSS raise it in triage like any other CVE), the version that fixes them all, and the worst advisories in the
+description, e.g. "WordPress plugin elementor 3.18.0: 36 known vulnerabilities (1 critical, 5 high, 29 medium,
+1 low)". A plugin whose version is not visible from outside gives `cms-component-version-hidden` (low). The
+`recon-web` collector takes `advisories: true`. The CI runs the official WordPress 6.4.2 image with its database and
+Contact Form 7 5.8.4 installed by WP-CLI, and checks that `aisec recon web --advisories` reads both versions and
+their advisories.
 
 ### What really answers: `aisec scan network`
 

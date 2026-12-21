@@ -1,0 +1,1606 @@
+{
+ "error": 0,
+ "data": {
+  "core": "6.4.2",
+  "vulnerability": [
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2018-14028",
+      "name": "CVE-2018-14028",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2018-14028",
+      "date": "2018-08-10"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.0",
+      "vector": "CVSS:3.0/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "score": "7.2",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-434"
+      }
+     ],
+     "epss": "0.152",
+     "ssvc": {
+      "kev": null
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "e5e6e3ca4aa9f69a2e45dfe3cea802af27ac9f4a",
+      "name": "WordPress <= 6.9.1 - Authenticated (Author+) XML External Entity Injection via getID3 Library Media Upload",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-691-authenticated-author-xml-external-entity-injection-via-getid3-library-media-upload",
+      "date": "2026-03-10"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2025-58674",
+      "name": "CVE-2025-58674",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2025-58674",
+      "date": "2025-09-23"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:L/I:L/A:L",
+      "score": "5.9",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.003",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2025-58246",
+      "name": "CVE-2025-58246",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2025-58246",
+      "date": "2025-09-23"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "score": "4.3",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-201"
+      }
+     ],
+     "epss": "0.004",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2025-54352",
+      "name": "CVE-2025-54352",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2025-54352",
+      "date": "2025-07-21"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "score": "3.7",
+      "severity": "low"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-669"
+      }
+     ],
+     "epss": "0.005",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "b4ee3a3f910356716c196b24a0b0c1f4dc67ccb9",
+      "name": "WordPress <= 6.9.1 - Unauthenticated Blind Server-Side Request Forgery via XML-RPC Pingback Discovery",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-691-unauthenticated-blind-server-side-request-forgery-via-xml-rpc-pingback-discovery",
+      "date": "2026-03-10"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "a1f88382689e00e89795b386c7e9e1b1123a2656",
+      "name": "WordPress <= 6.9.1 - Authenticated (Administrator+) Stored Cross-Site Scripting via Navigation Menu Items",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-691-authenticated-administrator-stored-cross-site-scripting-via-navigation-menu-items",
+      "date": "2026-03-10"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "2cad33da3ab46835b974d3116e6739a6e017ce88",
+      "name": "WordPress <= 6.9.1 - Missing Authorization to Authenticated (Author+) Sensitive Information Disclosure via query-attachments AJAX Endpoint",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-691-missing-authorization-to-authenticated-author-sensitive-information-disclosure-via-query-attachments-ajax-endpoint",
+      "date": "2026-03-10"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "5dfba19372d769bdb72b5172bae24dceb37e7120",
+      "name": "WordPress <= 6.9.1 - Cross-Site Scripting via Client-Side Template Override in Admin Area",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-691-cross-site-scripting-via-client-side-template-override-in-admin-area",
+      "date": "2026-03-10"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "251bc9c9fa1d2ce9e309a6954c5385b3062a0aea",
+      "name": "WordPress <= 6.8.2 - Authenticated (Author+) Stored Cross-Site Scripting",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-682-authenticated-author-stored-cross-site-scripting-2",
+      "date": "2025-09-22"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "b3bcc45f6b996b4cdb67771c28441f774059ec4c",
+      "name": "WordPress <= 6.8.2 - Authenticated (Contributor+) Sensitive Information Exposure",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-682-authenticated-contributor-sensitive-information-exposure",
+      "date": "2025-09-22"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "EUVD-2025-30913",
+      "name": "EUVD-2025-30913",
+      "link": "https://euvd.enisa.europa.eu/enisa/EUVD-2025-30913",
+      "date": "2025-09-23"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "score": "4.3",
+      "severity": "medium"
+     },
+     "cwe": [],
+     "epss": "0.004",
+     "ssvc": {
+      "kev": null
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "EUVD-2025-30923",
+      "name": "EUVD-2025-30923",
+      "link": "https://euvd.enisa.europa.eu/enisa/EUVD-2025-30923",
+      "date": "2025-09-23"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:L/I:L/A:L",
+      "score": "5.9",
+      "severity": "medium"
+     },
+     "cwe": [],
+     "epss": "0.003",
+     "ssvc": {
+      "kev": null
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "EUVD-2025-22048",
+      "name": "EUVD-2025-22048",
+      "link": "https://euvd.enisa.europa.eu/enisa/EUVD-2025-22048",
+      "date": "2025-07-21"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "score": "3.7",
+      "severity": "low"
+     },
+     "cwe": [],
+     "epss": "0.005",
+     "ssvc": {
+      "kev": null
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-64638",
+      "name": "CVE-2026-64638",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-64638",
+      "date": "2026-08-07"
+     }
+    ],
+    "impact": {
+     "cvss3": {},
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.009",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "2cd9d3c4290e67761132f0382522fae94d0a35e0",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Subscriber+) Email Change Confirmation Bypass",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-authenticated-subscriber-email-change-confirmation-bypass",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "1f9c0308eb47b05ff545d4649f9501264c76cac4",
+      "name": "WordPress Core <= 7.0.2 - Unauthenticated Blind Server-Side Request Forgery",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-unauthenticated-blind-server-side-request-forgery",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f9a6acc74b39289ba53f875b662bccf78b95a2cb",
+      "name": "WordPress Core <= 7.0.2 - Unauthenticated Reflected Cross-Site Scripting via log Parameter",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-unauthenticated-reflected-cross-site-scripting-via-log-parameter",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-65640",
+      "name": "CVE-2026-65640",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-65640",
+      "date": "2026-08-17"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.0",
+      "vector": "CVSS:3.0/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "score": "8.8",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-434"
+      }
+     ],
+     "epss": "0.008",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "5d6a260533612bad7c04c2490e26027560dbb042",
+      "name": "WordPress Core <= 7.0.3 - Authenticated (Author+) Remote Code Execution via Malicious File Upload",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-703-authenticated-author-remote-code-execution-via-malicious-file-upload",
+      "date": "2026-08-12"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-93485",
+      "name": "CVE-2026-93485",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-93485",
+      "date": "2026-09-18"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:L",
+      "score": "7.1",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.005",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "EUVD-2026-82657",
+      "name": "EUVD-2026-82657",
+      "link": "https://euvd.enisa.europa.eu/enisa/EUVD-2026-82657",
+      "date": "2026-09-18"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:L",
+      "score": "7.1",
+      "severity": "high"
+     },
+     "cwe": [],
+     "epss": "0.005",
+     "ssvc": {
+      "kev": null
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-66666",
+      "name": "CVE-2026-66666",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-66666",
+      "date": "2026-10-06"
+     }
+    ],
+    "impact": {
+     "cvss3": {},
+     "cwe": [
+      {
+       "cwe": "CWE-201"
+      }
+     ],
+     "epss": "0.007",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f3795c3582be16a53a7c8c5f7ca143255c4a115e",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Conditional Action Hook Injection via Unregistered Post Status or Post Type",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-712-conditional-action-hook-injection-via-unregistered-post-status-or-post-type",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "25c12ffc1caa8324bf3dc40f50539cb27c64e315",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Authenticated (Author+) Unauthorized Sticky Post Modification via REST API",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-712-authenticated-author-unauthorized-sticky-post-modification-via-rest-api",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "fa617040ff2f5dcabe53164ea135c8c72aa8430a",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Authenticated (Contributor+) Denial of Service via Block Editor URL Details",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-712-authenticated-contributor-denial-of-service-via-block-editor-url-details",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "135b56fddfec3e4f40cde9084825cc8569703349",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Authenticated (Contributor+) Stored Cross-Site Scripting via Imgur oEmbed",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-712-authenticated-contributor-stored-cross-site-scripting-via-imgur-oembed",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "3205ee6d40352941c3fd7e8eeea5ecd8dc6fc713",
+      "name": "WordPress Core 6.5.0 - 7.1.2 - Authenticated (Author+) Second-Order SQL Injection via WXR Export",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-650-712-authenticated-author-second-order-sql-injection-via-wxr-export",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "93c8383d42051f849a66d01b0bc6724ba7831795",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Unauthenticated Sensitive Information Exposure via Comment Feeds",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-712-unauthenticated-sensitive-information-exposure-via-comment-feeds",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-114570",
+      "name": "CVE-2026-114570",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-114570",
+      "date": "2026-10-22"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:L/I:L/A:N",
+      "score": "4.9",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.003",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "8e25cc97cc1c91f66d8555034b34f74ebe7fb641",
+      "name": "WordPress Core 4.7.0 - 7.1.3 - Unauthenticated Upgrade-Window Staged-Installer Remote Code Execution",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-713-unauthenticated-upgrade-window-staged-installer-remote-code-execution",
+      "date": "2026-10-28"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "86cfd01743594d4fc19c568614f5fe59f5dd7096",
+      "name": "WordPress Core <= 7.1.1 - Unauthenticated Local File Inclusion via locate_template() Path Traversal",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-711-unauthenticated-local-file-inclusion-via-locate-template-path-traversal",
+      "date": "2026-09-17"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "8d94cc9c7d9f406e44e70baeb5339bd2ffea4857",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Author+) CSS Injection",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-authenticated-author-css-injection",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "dce9851159fdc8ddeb0372c69f4e645de63ca53f",
+      "name": "WordPress Core <= 7.0.2 - Unauthenticated Sensitive Information Exposure via Comment Feeds",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-unauthenticated-sensitive-information-exposure-via-comment-feeds",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "44cf1244aeca7b21c9160fed2c005106d86a6f10",
+      "name": "WordPress Core <= 7.0.2 - Unauthenticated Blind Server-Side Request Forgery",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/cddbb0f8-fc73-46d7-80af-edb69227084f",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "2ac31338111b840bd9418d295fe834a945deb9e8",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Subscriber+) Email Change Confirmation Bypass",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/cac1c1fa-7d6c-43c3-885e-9be320cb8f83",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "16d2828745cb7fcfc3525bbca0b62d0d932f68b8",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Subscriber+) Missing Authorization to Arbitrary Site Creation on Multisite",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-authenticated-subscriber-missing-authorization-to-arbitrary-site-creation-on-multisite",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "7be55b627261f176ab4b1a8d67caa1e778eacf8c",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Contributor+) Stored Cross-Site Scripting via Emoji Settings Element",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-authenticated-contributor-stored-cross-site-scripting-via-emoji-settings-element",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "e07ce9aa8c00d5bbb62f263a7fd765a880ae5294",
+      "name": "WordPress Core <= 7.0.2 - Authenticated (Contributor+) Stored Cross-Site Scripting via Quick Edit",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-702-authenticated-contributor-stored-cross-site-scripting-via-quick-edit",
+      "date": "2026-08-08"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "92f33874c818e4b3a55652f229a1299d395c4ce0",
+      "name": "WordPress Core 6.6.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Interactivity API URL Bindings",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-660-713-authenticated-contributor-stored-cross-site-scripting-via-interactivity-api-url-bindings",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "5c7428b0169c0914e8a5018dc449f7a28a709970",
+      "name": "WordPress Core 4.9.6 - 7.1.3 - Authenticated (Editor+) Stored Cross-Site Scripting via Personal Data Erasure Request Email Addresses",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-496-713-authenticated-editor-stored-cross-site-scripting-via-personal-data-erasure-request-email-addresses",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "7c6c5ad973a9aabfbb57155749fb8e66dd1b448c",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Image and Playlist Blocks",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-640-713-authenticated-contributor-stored-cross-site-scripting-via-image-and-playlist-blocks",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "98ba041a31c336b253d29779082c1d72e4247f0a",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Interactivity API Prototype Pollution",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-640-713-authenticated-contributor-stored-cross-site-scripting-via-interactivity-api-prototype-pollution",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "c123e76ec79864b492798531627c730bc79ee4b7",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Contributor+) Stored Denial of Service via Malformed Interactivity API Bindings",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-640-713-authenticated-contributor-stored-denial-of-service-via-malformed-interactivity-api-bindings",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f41fa3add111670a3ce30d031d8bd346c1a46ef0",
+      "name": "WordPress Core 5.9.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Navigation Block Labels",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-590-713-authenticated-contributor-stored-cross-site-scripting-via-navigation-block-labels",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "0e75ef0a03dbd25fd6c684c36333e1f0ba28f8ba",
+      "name": "WordPress Core 4.9.0 - 7.1.3 - Unauthenticated Sensitive Information Exposure via Customizer Changesets",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-490-713-unauthenticated-sensitive-information-exposure-via-customizer-changesets",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "c1944beb33d1ca1097232639345f48c43e93f44f",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Author+) Stored Cross-Site Scripting via Interactivity Router Uploaded Text Files",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-640-713-authenticated-author-stored-cross-site-scripting-via-interactivity-router-uploaded-text-files",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "0f826393f80063eb8440bd69ee3cd6af9239c871",
+      "name": "WordPress Core 5.0.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Customizer Selective Refresh",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-500-713-authenticated-contributor-stored-cross-site-scripting-via-customizer-selective-refresh",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "a98a5da6ed14d4ee20e3a1062069f8b9d359c059",
+      "name": "WordPress Core 4.7.0 - 7.1.3 - Authenticated (Custom+) Stored Cross-Site Scripting via Externally-Supplied User Login Values",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-713-authenticated-custom-stored-cross-site-scripting-via-externally-supplied-user-login-values",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "ced2aa98354d30078e5e573b896572184e50e7ff",
+      "name": "WordPress Core 5.0.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Non-HTML Whitespace in Block Delimiters",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-500-713-authenticated-contributor-stored-cross-site-scripting-via-non-html-whitespace-in-block-delimiters",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-119977",
+      "name": "CVE-2026-119977",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-119977",
+      "date": "2026-10-31"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "score": "8.1",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-367"
+      }
+     ],
+     "epss": "0.021",
+     "ssvc": {
+      "kev": true
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "7431b5d9dbde5e28a2a5101a46300d27af3da047",
+      "name": "WordPress Core 4.3.0 - 7.1.4 - Authenticated (Administrator+) Privilege Escalation to Super Administrator via Customizer Menu Preview",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-430-714-authenticated-administrator-privilege-escalation-to-super-administrator-via-customizer-menu-preview",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "42c5b340a9407efa1d08c5fb12f0e2b598d7e469",
+      "name": "WordPress Core 5.6.0 - 7.1.4 - Unauthenticated Private Taxonomy Term Disclosure via REST Search",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-560-714-unauthenticated-private-taxonomy-term-disclosure-via-rest-search",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "d4864c18416aad2b18700e246266764084500201",
+      "name": "WordPress Core 4.2.0 - 7.1.4 - Authenticated (Author+) Unauthorized Comment Move via Admin Editing",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-420-714-authenticated-author-unauthorized-comment-move-via-admin-editing",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "a30c199bab2e0ed6101eecc44efde8eea0633e55",
+      "name": "WordPress Core 4.7.0 - 7.1.4 - Authenticated (Author+) User Email Disclosure via REST Comment Author Refresh",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-714-authenticated-author-user-email-disclosure-via-rest-comment-author-refresh",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "cfa9a1ef3218017a25ef130de7f7a180fc124d2a",
+      "name": "WordPress Core 4.4.0 - 7.1.4 - Authenticated (Subscriber+) Private Comment and Commenter Information Disclosure via XML-RPC wp.getComments",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-440-714-authenticated-subscriber-private-comment-and-commenter-information-disclosure-via-xml-rpc-wpgetcomments",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "68a20b5df42074c7832e7d96a3c2995344a258f7",
+      "name": "WordPress Core 4.1.0 - 7.1.4 - Unauthenticated SQL Injection via Nested WP_Meta_Query Relation",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-410-714-unauthenticated-sql-injection-via-nested-wp-meta-query-relation",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "17fdf3455dbf6182d7155e62fb57d7da01f1fbd2",
+      "name": "WordPress Core 4.7.0 - 7.1.4 - Authenticated (Administrator+) Stored Cross-Site Scripting via Customizer Preview",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-714-authenticated-administrator-stored-cross-site-scripting-via-customizer-preview",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "b338c873ef0db1a6be5bc7d2ea70471f61b5907a",
+      "name": "WordPress Core 4.7.0 - 7.1.4 - Authenticated (Editor+) Network User Enumeration via REST Post Author Assignment",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-470-714-authenticated-editor-network-user-enumeration-via-rest-post-author-assignment",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "8088e95794ce1b9f0387e67a6b7e075995365a11",
+      "name": "WordPress Core 4.4.0 - 7.1.4 - Unauthenticated Reflected Cross-Site Scripting via Legacy Media Popup and REST Route",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-440-714-unauthenticated-reflected-cross-site-scripting-via-legacy-media-popup-and-rest-route",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "bafa7c65b6568b6c50d418660b83729067d222be",
+      "name": "WordPress Core 6.0.0 - 7.1.4 - Authenticated (Contributor+) Stored Cross-Site Scripting via Comment Date Format",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-600-714-authenticated-contributor-stored-cross-site-scripting-via-comment-date-format",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "93c512c799342c4dcc6be8bb43adcbc0d3cb9f58",
+      "name": "WordPress Core 3.4.0 - 7.1.4 - Authenticated (Administrator+) SQL Injection via Customizer Front-Page Preview",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-340-714-authenticated-administrator-sql-injection-via-customizer-front-page-preview",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "a90b4388c6dc0e9cc1eb00df76f0befaf79c5702",
+      "name": "WordPress Core 4.8.0 - 7.1.4 - Authenticated (Contributor+) Stored Cross-Site Scripting via oEmbed Provider Scripts",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-480-714-authenticated-contributor-stored-cross-site-scripting-via-oembed-provider-scripts",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "933b901aea8bd719640003030968e9bfc7a95e95",
+      "name": "WordPress Core 1.5.0 - 7.1.4 - Unauthenticated Denial of Service via Batched XML-RPC Pingbacks",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-150-714-unauthenticated-denial-of-service-via-batched-xml-rpc-pingbacks",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f8ab1cacf542e1f9824c794e903640eb2fc04327",
+      "name": "WordPress Core 5.9.0 - 7.1.4 - Authenticated (Contributor+) Stored Cross-Site Scripting via File Transform Filename",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-590-714-authenticated-contributor-stored-cross-site-scripting-via-file-transform-filename",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "4d4a9075d64b88c46f61fb09bea0ebca9d81d1c7",
+      "name": "WordPress Core 6.2.0 - 7.1.4 - Unauthenticated Stored Cross-Site Scripting via Openverse Image Metadata",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-620-714-unauthenticated-stored-cross-site-scripting-via-openverse-image-metadata",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "3cf373cf23f2c82d4dee40728cb0230f463e5ab5",
+      "name": "WordPress Core 2.5.0 - 7.1.4 - Unauthenticated Stored Cross-Site Scripting via Escaped Shortcode Attributes in Comments",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-250-714-unauthenticated-stored-cross-site-scripting-via-escaped-shortcode-attributes-in-comments",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "4af09f0bd740262b8c524774f180baaa2615e943",
+      "name": "WordPress Core 5.9.0 - 7.1.4 - Cross-Site Request Forgery to Administrator Account Creation via Template Part Entity Key",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-590-714-cross-site-request-forgery-to-administrator-account-creation-via-template-part-entity-key",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "aba86e60954d296c21457ce0c3c3dd86e1b15199",
+      "name": "WordPress Core 6.0.0 - 7.1.4 - Authenticated (Contributor+) Stored Cross-Site Scripting via Comment Date Format",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/fe8e7b37-efc9-4864-ade6-112a7ca7e436",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "3c5de5b2de88f13f7d4d7543f59b208bd14a3a32",
+      "name": "WordPress Core 5.9.0 - 7.1.4 - Cross-Site Request Forgery to Administrator Account Creation via Template Part Entity Key",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/f9336390-d2be-4904-9f7f-acc72eae3d8e",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "e2e21c22085b74f3db747b4f0d98fee316955ea1",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Image and Playlist Blocks",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/9c238f06-a485-4516-81c8-76e32d83159c",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "b2b3ed0f306edf262310992ebe82f1ca1fd73033",
+      "name": "WordPress Core 5.9.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Navigation Block Labels",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/81925286-ad18-4ba2-9f59-814a47dba5e3",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "e07b3b5eea87d896be842fb075c47333eb8ade41",
+      "name": "WordPress Core 4.7.0 - 7.1.4 - Authenticated (Editor+) Network User Enumeration via REST Post Author Assignment",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/7d5084bf-0a33-407b-8057-3aade8d25f92",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "d6cfbfb9f3bc6e29d690a238c2529d086cc663af",
+      "name": "WordPress Core 4.7.0 - 7.1.2 - Unauthenticated Sensitive Information Exposure via Comment Feeds",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/7cef819e-71a3-4fe0-9d32-8d0e292bb904",
+      "date": "2026-10-07"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f8a954df4bdb2fb0c587622c345a5f589ac3110a",
+      "name": "WordPress Core <= 7.1.1 - Unauthenticated Local File Inclusion via locate_template() Path Traversal",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/6ff76d9b-aa12-4391-90cd-f9df36d4a3a5",
+      "date": "2026-09-22"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2026-87902",
+      "name": "CVE-2026-87902",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2026-87902",
+      "date": "2026-09-22"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "score": "8.1",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-98"
+      }
+     ],
+     "epss": "0.267",
+     "ssvc": {
+      "kev": true
+     }
+    }
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "38e08cc6d9688792ee6b9a51b2e35d461eeeddd9",
+      "name": "WordPress Core 6.4.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Interactivity API Prototype Pollution",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/554eaea1-d222-4d6d-9351-0aad07a87a80",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f171bff91a3519a00bd952760d26cc7f321784c6",
+      "name": "WordPress Core <= 7.1 - Unauthenticated Stored Cross-Site Scripting via wpautop() Blockquote Handling",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/1984abee-a74c-48d7-874f-c4421243e5e5",
+      "date": "2026-09-17"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "c46c7e367616060bae64e3b2880229159e0f58a1",
+      "name": "WordPress Core 4.3.0 - 7.1.4 - Authenticated (Administrator+) Privilege Escalation to Super Administrator via Customizer Menu Preview",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/1976680b-c49a-4239-8dc7-d9d46530f385",
+      "date": "2026-11-18"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "fac2fa8b93218e9b7c274aee21f1fc4642498c67274ad0d052fb30b2c34c60ad",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "4a67269de11d661fe33d669bf8edd85cba31fdc0",
+      "name": "WordPress Core 5.0.0 - 7.1.3 - Authenticated (Contributor+) Stored Cross-Site Scripting via Customizer Selective Refresh",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/id/052c4b9c-c944-4599-95a7-21a05775b875",
+      "date": "2026-10-29"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "5e41a8a73575d70ac5920dbe4e65619dea281d7591e457ac0178aed6de767f73",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2023-5692",
+      "name": "CVE-2023-5692",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2023-5692",
+      "date": "2024-04-05"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "score": "5.3",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-200"
+      }
+     ],
+     "epss": "0.012",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "5e41a8a73575d70ac5920dbe4e65619dea281d7591e457ac0178aed6de767f73",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "a0cf26dbffa8b765697fbd35bdd594cda1eefaff",
+      "name": "WordPress Core <= 6.4.3 - Sensitive Information Exposure via redirect_guess_404_permalink",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-643-sensitive-information-exposure-via-redirect-guess-404-permalink",
+      "date": "2024-04-04"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "c3488e8ada0a5b761898d7bf241f10bc0784fc65bec2a5014fb9d501cc3ab3f4",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2024-31210",
+      "name": "CVE-2024-31210",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2024-31210",
+      "date": "2024-04-04"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:C/C:H/I:H/A:H",
+      "score": "7.7",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-434"
+      }
+     ],
+     "epss": "0.010",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "a32fbc2a8316d834673dbc087c7fa0e02e5fd827083d30ba9d761304b4637acf",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2024-4439",
+      "name": "CVE-2024-4439",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2024-4439",
+      "date": "2024-05-03"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
+      "score": "7.2",
+      "severity": "high"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.083",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "a32fbc2a8316d834673dbc087c7fa0e02e5fd827083d30ba9d761304b4637acf",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "6286cea25ab6bdb2c67c6625c74813dc111702bf",
+      "name": "WordPress Core < 6.5.2 - Unauthenticated & Authenticated (Contributor+) Stored Cross-Site Scripting via Avatar Block",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-652-authenticated-contributor-stored-cross-site-scripting-via-avatar-block",
+      "date": "2024-04-09"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "22d9f7579548a5644a714939e9f356993a9aa7e4c5412eb5250554ecbdd198c1",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2024-32111",
+      "name": "CVE-2024-32111",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2024-32111",
+      "date": "2024-06-25"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L",
+      "score": "5.0",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-22"
+      }
+     ],
+     "epss": "0.007",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "22d9f7579548a5644a714939e9f356993a9aa7e4c5412eb5250554ecbdd198c1",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "13c8011a2ae29c043682e4a7786cf8ccff148e3c",
+      "name": "WordPress Core < 6.5.5 - Authenticated (Contributor+) Directory Traversal",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-655-authenticated-contributor-directory-traversal?asset_slug=wordpress",
+      "date": "2024-06-24"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "49c3a738d64ae7e991b284366bf0c31568ae3f98e617b641013d114395b30c78",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2024-31111",
+      "name": "CVE-2024-31111",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2024-31111",
+      "date": "2024-06-25"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:L",
+      "score": "6.5",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.006",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "49c3a738d64ae7e991b284366bf0c31568ae3f98e617b641013d114395b30c78",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "6faa5491eb760594b90a5e5dfe083ee05e028bb2",
+      "name": "WordPress Core < 6.5.5 - Authenticated (Contributor+) Stored Cross-Site Scripting via Template Part Block",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-655-authenticated-contributor-stored-cross-site-scripting-via-template-part-block?asset_slug=wordpress",
+      "date": "2024-06-24"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "1276ce878311e0ddbcb75c9cb90170f4d82498a6d96cc85471de7561907f6a8c",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "CVE-2024-6307",
+      "name": "CVE-2024-6307",
+      "link": "https://www.cve.org/CVERecord?id=CVE-2024-6307",
+      "date": "2024-06-25"
+     }
+    ],
+    "impact": {
+     "cvss3": {
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N",
+      "score": "6.4",
+      "severity": "medium"
+     },
+     "cwe": [
+      {
+       "cwe": "CWE-79"
+      }
+     ],
+     "epss": "0.008",
+     "ssvc": {
+      "kev": false
+     }
+    }
+   },
+   {
+    "uuid": "1276ce878311e0ddbcb75c9cb90170f4d82498a6d96cc85471de7561907f6a8c",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "de3742f06faed7fffd1d68f8a7a73f78bf912dc0",
+      "name": "WordPress Core < 6.5.5 - Authenticated (Contributor+) Stored Cross-Site Scripting via HTML API",
+      "link": "https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-core/wordpress-core-655-authenticated-contributor-stored-cross-site-scripting-via-html-api?asset_slug=wordpress",
+      "date": "2024-06-24"
+     }
+    ],
+    "impact": {}
+   },
+   {
+    "uuid": "033cb7f877af72b1481545359d5574a020296aaf521937289251d7bf0e9629a0",
+    "name": "6.4.2",
+    "operator": null,
+    "source": [
+     {
+      "id": "f64f0b84279167df76c7697c13097f93e4550561",
+      "name": "WordPress is vulnerable to Cross Site Scripting (XSS)",
+      "link": "https://patchstack.com/database/wordpress/wordpress/wordpress/vulnerability/wordpress-core-6-5-5-contributor-stored-cross-site-scripting-via-html-api-2",
+      "date": "2024-06-25"
+     }
+    ],
+    "impact": {}
+   }
+  ]
+ }
+}

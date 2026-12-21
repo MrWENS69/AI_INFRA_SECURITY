@@ -345,15 +345,29 @@ class WebRecon:
         return inv
 
 
-@register("recon-web", keys=SCOPE_KEYS | {"http_url"})
+def add_advisories(inv: dict, cache_dir: str | Path | None = None) -> dict:
+    """Known vulnerabilities of the detected CMS versions (``aisec.collectors.web.advisories``), stored in the
+    inventory as finding dicts so that reading it stays offline."""
+    from aisec.collectors.web import advisories
+
+    if inv.get("cms"):
+        found = advisories.lookup(inv["cms"], inv.get("url", ""), cache_dir=cache_dir)
+        inv["cms"]["advisories"] = [f.to_dict() for f in found]
+    return inv
+
+
+@register("recon-web", keys=SCOPE_KEYS | {"http_url", "advisories"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-web``: external checks of sites; hosts that are not lab hosts must be in ``scope`` with
-    ``authorized: true``."""
+    ``authorized: true``; ``advisories: true`` looks up the detected CMS versions (WPVulnerability, OSV)."""
     findings = []
     for url in as_list(spec.get("urls") or spec.get("url")):
         allowed = list(ctx.scope) + as_list(spec.get("scope"))
         check_target(url, allowed, bool(spec.get("authorized")))
-        findings += web_parser.parse(WebRecon(url, http_url=spec.get("http_url"), scope=tuple(allowed),
-                                              authorized=bool(spec.get("authorized"))).collect())
+        inv = WebRecon(url, http_url=spec.get("http_url"), scope=tuple(allowed),
+                       authorized=bool(spec.get("authorized"))).collect()
+        if spec.get("advisories"):
+            add_advisories(inv, Path(ctx.intel_dir) / "cms")
+        findings += web_parser.parse(inv)
     ctx.out.write_text(json.dumps(findings_document(findings), default=str))
     return ctx.out

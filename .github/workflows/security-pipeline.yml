@@ -247,6 +247,57 @@ jobs:
           uv run aisec scan zap http://127.0.0.1:18090/ --work-dir out/zap --out out/zap-findings.json
           python3 -c "import json, sys; f = json.load(open('out/zap-findings.json'))['findings']; print(len(f), 'alert(s)'); sys.exit(0 if any(x['rule_id'] == 'zap-10038' for x in f) else 1)"
 
+  wordpress:
+    name: A real WordPress (official image) seen from outside, with its known vulnerabilities
+    runs-on: ubuntu-latest
+    env:
+      # official images pinned by digest; WordPress 6.4.2 and Contact Form 7 5.8.4 are old on purpose
+      WORDPRESS_IMAGE: wordpress:6.4.2-php8.2-apache@sha256:fb401b91fa9dedc1b04095e55debd6a593e77a68e346e761010f39ccbb0247e7
+      WPCLI_IMAGE: wordpress:cli-2.10.0-php8.2@sha256:1a2ec548acbb20820fa5a630927452ed39b680fbd7c57af9aa0eb52e68a83380
+      MARIADB_IMAGE: mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: WordPress, its database and a plugin, installed with WP-CLI (throwaway passwords)
+        run: |
+          db_pw=$(openssl rand -hex 16); admin_pw=$(openssl rand -hex 16)
+          docker network create lab
+          docker run -d --name db --network lab -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=wordpress \
+            -e MARIADB_USER=wp -e MARIADB_PASSWORD="$db_pw" "$MARIADB_IMAGE"
+          docker run -d --name wp --network lab -p 127.0.0.1:18080:80 -v wp:/var/www/html \
+            -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD="$db_pw" -e WORDPRESS_DB_NAME=wordpress \
+            -e WORDPRESS_CONFIG_EXTRA="define('AUTOMATIC_UPDATER_DISABLED', true); define('WP_AUTO_UPDATE_CORE', false);" \
+            "$WORDPRESS_IMAGE"
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:18080/wp-admin/install.php && break; sleep 2; done
+          wpcli() { docker run --rm --network lab --user 33:33 -v wp:/var/www/html -e WORDPRESS_DB_HOST=db \
+            -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD="$db_pw" -e WORDPRESS_DB_NAME=wordpress "$WPCLI_IMAGE" "$@"; }
+          for i in $(seq 1 30); do wpcli wp db check > /dev/null 2>&1 && break; sleep 2; done
+          wpcli wp core install --url=http://127.0.0.1:18080 --title=lab --admin_user=wens \
+            --admin_password="$admin_pw" --admin_email=wens@example.com --skip-email
+          wpcli wp plugin install contact-form-7 --version=5.8.4 --activate
+          wpcli wp core version
+      - name: aisec recon web --advisories finds the versions and their advisories (WPVulnerability)
+        run: |
+          uv sync --locked
+          uv run aisec recon web --url http://127.0.0.1:18080/ --advisories --out out/wordpress.json
+          uv run python - <<'PY'
+          import json
+          cms = json.load(open("out/wordpress.json"))["cms"]
+          print(cms["name"], cms["version"], [(c["slug"], c["version"]) for c in cms.get("components", [])])
+          assert cms["name"] == "WordPress" and cms["version"] == "6.4.2", cms
+          found = {a["resource"].split(" ", 1)[1]: a for a in cms["advisories"]}
+          print({k: (v["severity"], len(v["cves"])) for k, v in found.items()})
+          assert "WordPress@6.4.2" in found and "WordPress plugin contact-form-7@5.8.4" in found, sorted(found)
+          PY
+      - name: Logs on failure
+        if: failure()
+        run: docker logs wp | tail -50; docker logs db | tail -20
+
   security:
     name: Scanners and aisec agents (triage, drift, remediation, report)
     runs-on: ubuntu-latest

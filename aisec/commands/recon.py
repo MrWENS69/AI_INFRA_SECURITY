@@ -72,7 +72,12 @@ def cmd_recon_web(args) -> int:
         except ScopeError as exc:
             print(f"refused: {exc}", file=sys.stderr)
             return 2
-        docs.append(WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect())
+        doc = WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect()
+        if args.advisories:
+            from aisec.collectors.web.recon import add_advisories
+
+            add_advisories(doc, Path(args.intel_dir) / "cms")
+        docs.append(doc)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
         f.to_dict() for d in docs for f in web.parse(d)]}, indent=1, default=str))
@@ -216,6 +221,10 @@ def register(sub) -> None:
     rw.add_argument("--http-url", help="where plain HTTP answers, to check the redirect (default http://host/ on 443)")
     rw.add_argument("--scope", action="append", default=[], help="non-lab host you may test (needs --authorized)")
     rw.add_argument("--authorized", action="store_true", help="you own these sites or have written permission")
+    rw.add_argument("--advisories", action="store_true",
+                    help="look up the detected WordPress / Drupal / Joomla versions in WPVulnerability and OSV "
+                         "(only CMS names, plugin slugs and versions are sent)")
+    rw.add_argument("--intel-dir", default="data/intel", help="cache for --advisories (one day)")
     rw.add_argument("--out", default="out/web-inventory.json")
     rw.set_defaults(fn=cmd_recon_web)
 
