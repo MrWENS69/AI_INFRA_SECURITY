@@ -1,6 +1,6 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
 proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI, n8n, ComfyUI and
-the model servers vLLM, Text Generation Inference and Triton, and Flowise, with their version when they publish it and whether their API answered without
+the model servers vLLM, Text Generation Inference, Triton and LocalAI, and Flowise, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -226,8 +226,8 @@ def vllm(get: Get) -> dict | None:
     m_status, _, m_text = get("/v1/models")
     models = _json(m_text)
     cards = models.get("data") if isinstance(models, dict) else None
-    if m_status == 200 and isinstance(cards, list) and all(isinstance(c, dict) and c.get("owned_by") == "vllm"
-                                                          for c in cards) and models.get("object") == "list":
+    if m_status == 200 and isinstance(cards, list) and cards and models.get("object") == "list" and all(
+            isinstance(c, dict) and c.get("owned_by") == "vllm" for c in cards):
         return {"service": "vllm", "version": str(data["version"]), "open": True, "models": _model_names(cards, "id"),
                 "evidence": "/v1/models"}
     if m_status == 401 and _json(m_text) == {"error": "Unauthorized"}:
@@ -284,6 +284,22 @@ def flowise(get: Get) -> dict | None:
     return {"service": "flowise", "version": str(data["version"]), "open": None, "evidence": "/api/v1/version"}
 
 
+def localai(get: Get) -> dict | None:
+    """LocalAI's /system lists its backends and loaded models, and /version gives ``v<version> (<commit>)``; both are
+    public. /v1/models answers the model list without a key, or 401/403 when LOCALAI_API_KEY is set. Checked on
+    LocalAI v5.3.0."""
+    status, _, text = get("/system")
+    data = _json(text)
+    if status != 200 or not isinstance(data, dict) or not {"backends", "loaded_models"} <= set(data):
+        return None
+    _, _, vtext = get("/version")
+    vdata = _json(vtext)
+    m = re.search(r"\d+\.\d+(?:\.\d+)?", str(vdata.get("version") or "")) if isinstance(vdata, dict) else None
+    m_status, _, _ = get("/v1/models")
+    return {"service": "localai", "version": m.group(0) if m else "", "open": _auth_status(m_status),
+            "evidence": "/v1/models"}
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -296,7 +312,7 @@ def langflow(get: Get) -> dict | None:
 
 
 FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n,
-                comfyui, vllm, tgi, triton, flowise)
+                comfyui, vllm, tgi, triton, localai, flowise)
 
 
 def fingerprint(get: Get) -> list[dict]:

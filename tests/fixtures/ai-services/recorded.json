@@ -412,5 +412,25 @@
    "content_type": "text/html",
    "body": "<!DOCTYPE html><html lang=\"en\"><head><title>Flowise - Low-code LLM apps builder</title><link rel=\"icon\" href=\"favicon.ico\" /></head><body></body></html>"
   }
+ ],
+ "localai": [
+  {
+   "path": "/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\":\"v5.3.0 (bfb4ca2fdfa29b021ba4c68add3e470ab1cdc2bb)\"}"
+  },
+  {
+   "path": "/system",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"backends\":[],\"loaded_models\":[]}"
+  },
+  {
+   "path": "/v1/models",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"object\":\"list\",\"data\":[]}"
+  }
  ]
 }

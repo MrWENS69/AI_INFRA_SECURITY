@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` recognizes LocalAI from its public `/system` (backends, loaded models) and `/version`: open when
+  `/v1/models` answers without a key (high: free inference, model download through its gallery). Written from LocalAI
+  v5.3.0 run locally. (#181)
 - Sigma rules (log source `category: webserver`) for exploitation of the AI services `aisec recon web` finds
   exposed: Langflow pre-auth code execution (`/api/v1/validate/code`, CVE-2025-3248), n8n owner-account takeover
   (`/rest/owner/setup`) and Open WebUI first-admin takeover (`/api/v1/auths/signup`). Keyed on the HTTP method and

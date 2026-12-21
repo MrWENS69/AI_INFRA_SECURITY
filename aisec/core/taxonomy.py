@@ -120,7 +120,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^web-ai-service-manager-open:comfyui$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0049", "AML.T0010")),
     (r"^web-ai-service-unclaimed:", (), ("ASI03", "ASI05"), ("AML.T0049",)),
     (r"^web-ai-service-signup-open:", (), ("ASI03",), ("AML.T0049",)),
-    (r"^web-ai-service-open:(litellm|vllm|triton)$", ("LLM10",), (), ("AML.T0034",)),
+    (r"^web-ai-service-open:(litellm|vllm|triton|localai)$", ("LLM10",), (), ("AML.T0034",)),
     (r"^web-ai-service-reachable:tgi$", ("LLM10",), (), ("AML.T0034",)),
     (r"^web-ai-service-reachable:flowise$", ("LLM10",), ("ASI05",), ("AML.T0049",)),
     (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070",)),

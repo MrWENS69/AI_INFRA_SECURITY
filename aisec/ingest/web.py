@@ -63,6 +63,9 @@ AI_SERVICES = {
                "configuration and statistics (and, with explicit model control, loads and unloads models)",
                "Restrict the APIs (--http-restricted-api) or put an authenticating proxy in front, and keep the HTTP "
                "and gRPC ports private."),
+    "localai": ("LocalAI", Severity.HIGH, "anyone runs inference on it (free compute) and, through its model gallery, "
+                "can make it download and load models", "Set an API key (LOCALAI_API_KEY) and keep the port private; "
+                "put an authenticating proxy in front of a shared instance."),
     "flowise": ("Flowise", Severity.MEDIUM, "its flows run code and hold the credentials of every connected service, "
                 "and several versions have known authentication-bypass and remote-code-execution advisories",
                 "Keep Flowise behind an authenticating proxy or VPN, update it, and never expose it to the internet."),
