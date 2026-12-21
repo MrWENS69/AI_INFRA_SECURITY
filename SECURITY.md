@@ -19,7 +19,7 @@ within a few days; once a fix is released, the advisory is published with credit
 
 ## Out of scope
 
-- The lab targets are vulnerable on purpose: `aisec/lab/`, `lab/`, `tests/fixtures/`, `.semgrep/*-rules.{php,py,js}`
+- The lab targets are vulnerable on purpose: `aisec/redteam/lab/`, `lab/`, `tests/fixtures/`, `.semgrep/*-rules.{php,py,js}`
   and `policies/kubernetes/tests/`.
 - Findings that aisec reports about other systems (that is its job), and issues in third-party tools it runs
   (report those to their projects).

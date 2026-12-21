@@ -7,11 +7,12 @@ import json
 import os
 from pathlib import Path
 
-from aisec import attack_path, collect, ingest
-from aisec.agents.remediation import RemediationAgent
-from aisec.agents.triage import TriageAgent
-from aisec.kb import KnowledgeBase
+from aisec import collect, ingest
+from aisec.core.kb import KnowledgeBase
+from aisec.core.triage import TriageAgent
 from aisec.orchestrator import Config
+from aisec.paths import graph as attack_path
+from aisec.remediations.proposals import RemediationAgent
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 

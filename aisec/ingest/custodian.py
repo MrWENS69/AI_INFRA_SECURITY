@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 ID_KEYS = ("Arn", "SecurityGroupArn", "DBInstanceArn", "GroupId", "InstanceId", "DBInstanceIdentifier",
            "SnapshotId", "VolumeId", "RoleName", "UserName", "Name", "FunctionName", "id", "name", "account_id")

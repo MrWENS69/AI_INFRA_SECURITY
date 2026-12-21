@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.attack_path import ADMIN, FORMAT, build_graph, choke_points, inventory_findings
-from aisec.models import Severity
+from aisec.core.models import Severity
+from aisec.paths.graph import ADMIN, FORMAT, build_graph, choke_points, inventory_findings
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "k8s-inventory.json"
 NODE = "node:cluster"
@@ -109,7 +109,7 @@ class FakeApi:
 
 
 def test_recon_lists_secrets_as_metadata_and_reads_kubeconfig(tmp_path):
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     api = FakeApi()
     inv = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
@@ -161,7 +161,7 @@ def _policy(action: str) -> dict:
 
 
 def test_admission_evaluation_rules(monkeypatch):
-    from aisec import admission
+    from aisec.collectors.kubernetes import admission
 
     monkeypatch.setattr(admission, "find_kyverno", lambda: None)
     inv = {"namespaces": [{"name": "a", "labels": {admission.PSA_LABEL: "restricted"}}, {"name": "b", "labels": {}},
@@ -177,7 +177,7 @@ def test_admission_evaluation_rules(monkeypatch):
 
 @pytest.mark.skipif(not __import__("shutil").which("kyverno"), reason="kyverno CLI not installed")
 def test_admission_with_kyverno_cli():
-    from aisec import admission
+    from aisec.collectors.kubernetes import admission
 
     inv = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True, "kyverno_policies": [_policy("Enforce")]}
     blocked, notes = admission.evaluate(inv)
@@ -189,7 +189,7 @@ def test_admission_with_kyverno_cli():
 
 @pytest.mark.skipif(not os.getenv("AISEC_K8S_KUBECONFIG"), reason="set AISEC_K8S_KUBECONFIG to the lab API server")
 def test_recon_against_the_lab_api_server():
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     inv = K8sRecon(kubeconfig=os.environ["AISEC_K8S_KUBECONFIG"]).collect()
     assert "lab-only-not-a-real-key" not in json.dumps(inv)
@@ -198,9 +198,9 @@ def test_recon_against_the_lab_api_server():
 
 
 def test_triage_bonus_for_findings_on_k8s_paths(inv):
-    from aisec.agents.triage import TriageAgent
-    from aisec.attack_path import annotate
-    from aisec.models import Finding
+    from aisec.core.models import Finding
+    from aisec.core.triage import TriageAgent
+    from aisec.paths.graph import annotate
 
     paths = inventory_findings(inv)
     on_path = Finding(source="kyverno", rule_id="disallow-privileged", title="privileged pod", severity=Severity.HIGH,
@@ -240,7 +240,7 @@ def _aws(hop_limit=2, sub="system:serviceaccount:shop:storefront", tokens_requir
 
 
 def test_eks_bridge_irsa_and_node_role(inv):
-    from aisec.attack_path import K8S_ADMIN, combine
+    from aisec.paths.graph import K8S_ADMIN, combine
 
     g = build_graph(combine([_aws(), inv]))
     edges = {(e.src, e.dst): e for e in g.edges}
@@ -258,7 +258,7 @@ def test_eks_bridge_irsa_and_node_role(inv):
 
 
 def test_eks_bridge_needs_a_matching_trust_and_a_reachable_metadata_service(inv):
-    from aisec.attack_path import combine, irsa_trust
+    from aisec.paths.graph import combine, irsa_trust
 
     other_sa = build_graph(combine([_aws(sub="system:serviceaccount:shop:reports"), inv]))
     assert ("sa:shop/storefront", "role:storefront-irsa") not in {(e.src, e.dst) for e in other_sa.edges}
@@ -284,7 +284,7 @@ def test_eks_bridge_needs_a_matching_trust_and_a_reachable_metadata_service(inv)
 
 
 def test_eks_pod_identity_association(inv):
-    from aisec.attack_path import combine
+    from aisec.paths.graph import combine
 
     aws = _aws(sub="system:serviceaccount:other:sa")
     aws["eks_clusters"] = [{"name": "shop", "endpoint": "https://lab-apiserver:16443", "oidc_issuer": "",
@@ -303,7 +303,7 @@ def test_imds_remedy_is_a_valid_custodian_policy(inv, tmp_path):
     import shutil
     import subprocess
 
-    from aisec.attack_path import combine, custodian_policy
+    from aisec.paths.graph import combine, custodian_policy
 
     path = next(f for f in inventory_findings(combine([_aws(), inv])) if f.resource == "secret orders-db-master")
     fix, policy = custodian_policy(path)
@@ -323,11 +323,11 @@ def test_break_the_pod_to_node_role_path_on_moto(inv, tmp_path, monkeypatch):
 
     import requests
 
-    from aisec.agents.executor import CustodianExecutor
-    from aisec.agents.recon import AwsRecon
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.attack_path import combine
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.cloud.aws import AwsRecon
+    from aisec.core.kb import KnowledgeBase
+    from aisec.paths.graph import combine
+    from aisec.remediations.custodian import CustodianExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     endpoint = os.environ["AISEC_MOTO_ENDPOINT"]
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
@@ -359,7 +359,7 @@ def test_break_the_pod_to_node_role_path_on_moto(inv, tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- NetworkPolicies
 def test_network_policies_cut_service_and_metadata_moves(inv):
-    from aisec.attack_path import combine
+    from aisec.paths.graph import combine
 
     assert inv["network_policy_enforcer"] == "Calico"  # detected from the kube-system DaemonSet
     edges = {(e.src, e.dst) for e in build_graph(combine([_aws(), inv])).edges}
@@ -375,7 +375,7 @@ def test_network_policies_cut_service_and_metadata_moves(inv):
 
 
 def test_network_policy_rules():
-    from aisec import netpol
+    from aisec.paths import netpol
 
     pod = {"namespace": "a", "name": "p", "labels": {"app": "web", "tier": "front"}}
     inv = {"network_policy_enforcer": "Cilium", "network_policies": []}
@@ -403,8 +403,8 @@ def test_network_policy_rules():
 
 # ---------------------------------------------------------------- Kubernetes fix loop
 def test_kubernetes_plans_from_paths(inv):
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.attack_path import custodian_policy, kubernetes_plan
+    from aisec.paths.graph import custodian_policy, kubernetes_plan
+    from aisec.remediations.proposals import RemediationAgent
 
     admin = next(f for f in inventory_findings(inv) if f.resource.startswith("cluster admin"))
     fix, text = kubernetes_plan(admin)
@@ -432,10 +432,10 @@ def test_kubernetes_plans_from_paths(inv):
 
 
 def test_kubernetes_executor_refuses_other_clusters_and_unapproved_plans(inv, tmp_path):
-    from aisec.agents.executor import ExecutionRefused
-    from aisec.agents.executor_k8s import KubernetesExecutor
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
+    from aisec.remediations.custodian import ExecutionRefused
+    from aisec.remediations.kubernetes import KubernetesExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     admin = next(f for f in inventory_findings(inv) if f.resource.startswith("cluster admin"))
     kb = KnowledgeBase(tmp_path / "kb.db")
@@ -456,10 +456,10 @@ def test_kubernetes_executor_refuses_other_clusters_and_unapproved_plans(inv, tm
 def test_kubernetes_fix_loop_on_the_lab(tmp_path):
     """Real API server: the approved plans make the CI UI ClusterIP, then remove ci-bot's cluster-admin binding;
     each is dry-run on the server first and verified by a fresh inventory. The lab is restored afterwards."""
-    from aisec.agents.executor_k8s import KubernetesExecutor
-    from aisec.agents.recon_k8s import K8sRecon
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.core.kb import KnowledgeBase
+    from aisec.remediations.kubernetes import KubernetesExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     recon = K8sRecon(kubeconfig=os.environ["AISEC_K8S_KUBECONFIG"])
     svc = f"{recon.server}/api/v1/namespaces/ci/services/builder-ui"
@@ -494,7 +494,7 @@ def test_kubernetes_fix_loop_on_the_lab(tmp_path):
 
 
 def test_remove_subject_keeps_the_others_and_is_conditional():
-    from aisec.agents.executor_k8s import KubernetesExecutor
+    from aisec.remediations.kubernetes import KubernetesExecutor
 
     calls = []
 
@@ -530,8 +530,8 @@ def test_remove_subject_keeps_the_others_and_is_conditional():
 
 
 def test_one_proposal_for_a_fix_shared_by_several_paths(inv, tmp_path):
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
+    from aisec.remediations.proposals import RemediationAgent
 
     kb = KnowledgeBase(tmp_path / "kb.db")
     paths = inventory_findings(inv)
@@ -551,7 +551,7 @@ def test_one_proposal_for_a_fix_shared_by_several_paths(inv, tmp_path):
 # ---------------------------------------------------------------- #42: namespaceSelector, Gatekeeper, ingress ports
 @pytest.mark.skipif(not __import__("shutil").which("kyverno"), reason="kyverno CLI not installed")
 def test_kyverno_namespace_selector_rules_are_evaluated():
-    from aisec import admission
+    from aisec.collectors.kubernetes import admission
 
     pol = _policy("Enforce")
     for rule in pol["spec"]["rules"]:
@@ -570,7 +570,7 @@ def _gk(kind, **extra):
 
 
 def test_gatekeeper_constraints():
-    from aisec import admission
+    from aisec.collectors.kubernetes import admission
 
     base = {"gatekeeper_webhook": True, "namespaces": [{"name": "shop", "labels": {}}, {"name": "kube-system", "labels": {}}],
             "gatekeeper_constraints": [_gk("K8sPSPPrivilegedContainer"), _gk("K8sPSPHostFilesystem"),
@@ -589,7 +589,7 @@ def test_gatekeeper_constraints():
 
 
 def test_network_policy_ingress_ports():
-    from aisec import netpol
+    from aisec.paths import netpol
 
     pod = {"namespace": "a", "name": "web", "labels": {"app": "web"}, "container_ports": {"http": 8080}}
     inv = {"network_policy_enforcer": "Calico", "network_policies": [{
@@ -604,7 +604,7 @@ def test_network_policy_ingress_ports():
 
 
 def test_recon_reads_gatekeeper_constraints():
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     class Api(FakeApi):
         def get(self, url, params=None, timeout=None, verify=None, headers=None):

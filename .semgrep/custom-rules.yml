@@ -38,7 +38,7 @@ rules:
     severity: WARNING
 
   - id: python-sql-built-with-fstring
-    # Registry rules (p/python, p/security-audit) missed this pattern in aisec/lab/vuln_api.py;
+    # Registry rules (p/python, p/security-audit) missed this pattern in aisec/redteam/lab/vuln_api.py;
     # the API fuzzer found it dynamically. Keep both layers.
     patterns:
       - pattern-either:

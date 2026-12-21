@@ -5,9 +5,9 @@ import json
 import re
 from typing import Any
 
-from aisec.mcp_gateway import POISONING
-from aisec.mcp_scan import FORMAT, _is_loopback
-from aisec.models import Finding, Severity
+from aisec.ai.mcp_gateway import POISONING
+from aisec.ai.mcp_scan import FORMAT, _is_loopback
+from aisec.core.models import Finding, Severity
 
 # signals that only make sense as an attack on the model (a benign tool has no reason to carry them)
 STRONG = POISONING

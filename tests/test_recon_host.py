@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.agents.recon_host import COMMANDS, HostRecon, SshRunner, parse_nginx, parse_sshd
+from aisec.collectors.host.linux import COMMANDS, HostRecon, SshRunner, parse_nginx, parse_sshd
+from aisec.core.scope import ScopeError
 from aisec.ingest import host
-from aisec.scope import ScopeError
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "host"
 
@@ -94,7 +94,7 @@ def test_targets_and_ssh_options(tmp_path, monkeypatch):
     class Proc:
         returncode, stdout, stderr = 0, "ok", ""
 
-    monkeypatch.setattr("aisec.agents.recon_host.subprocess.run", lambda cmd, **kw: seen.setdefault("cmd", cmd) and Proc())
+    monkeypatch.setattr("aisec.collectors.host.linux.subprocess.run", lambda cmd, **kw: seen.setdefault("cmd", cmd) and Proc())
     SshRunner("ssh://ops@203.0.113.10:2222", identity="k", known_hosts=str(tmp_path / "kh"), authorized=True).run("uname -r")
     cmd = seen["cmd"]
     assert cmd[:3] == ["ssh", "-o", "BatchMode=yes"] and "2222" in cmd and "ops@203.0.113.10" in cmd
@@ -102,7 +102,7 @@ def test_targets_and_ssh_options(tmp_path, monkeypatch):
 
 
 def test_inventory_is_an_ingest_format_and_gets_proposals(tmp_path):
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     inv = HostRecon(FixtureRunner("weak"), "lab").collect()
     path = tmp_path / "host.json"
@@ -126,7 +126,7 @@ def test_recon_against_the_lab_container():
 
 def test_recon_host_collector(tmp_path, monkeypatch):
     from aisec import collect
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
     from aisec.orchestrator import Config
 
     fixture = FixtureRunner("weak")
@@ -143,7 +143,7 @@ def test_recon_host_collector(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- Podman (fixtures captured from real containers)
 def test_podman_containers():
-    from aisec.agents.recon_host import running_images
+    from aisec.collectors.host.linux import running_images
 
     inv = HostRecon(FixtureRunner("podman"), "lab").collect()
     assert "lab-only-not-a-real-secret" not in json.dumps(inv)  # env values never leave the host
@@ -181,7 +181,7 @@ def test_container_check_rules():
 
 
 def test_docker_containers():
-    from aisec.agents.recon_host import running_images
+    from aisec.collectors.host.linux import running_images
 
     inv = HostRecon(FixtureRunner("docker"), "lab").collect()
     assert "lab-only-not-a-real-secret" not in json.dumps(inv) and inv["docker"]["engine"] == "docker"
@@ -201,7 +201,7 @@ def test_docker_containers():
 
 # ---------------------------------------------------------------- backups and SSH keys
 def test_backup_timer_lines():
-    from aisec.agents.recon_host import parse_backup_timers
+    from aisec.collectors.host.linux import parse_backup_timers
 
     lines = ("Sun 2026-12-20 03:00:00 UTC 5h left Sat 2026-12-19 03:00:04 UTC 19h ago restic.timer restic.service\n"
              "n/a n/a Mon 2026-12-07 01:00:00 UTC 1 week 5 days ago borg-backup.timer borg-backup.service\n"
@@ -233,7 +233,7 @@ def test_backup_checks():
 
 
 def test_ssh_key_checks():
-    from aisec.agents.recon_host import parse_ssh_keys
+    from aisec.collectors.host.linux import parse_ssh_keys
 
     keys = parse_ssh_keys("1024 (DSA) plain\n4096 (RSA) restricted\n2048 (RSA) plain\n0 (UNKNOWN) plain\nnoise\n")
     assert [k["type"] for k in keys] == ["DSA", "RSA", "RSA", "UNKNOWN"]
@@ -252,7 +252,7 @@ def test_ssh_key_checks():
 
 
 def test_ai_containers_published_on_all_interfaces():
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     inv = HostRecon(FixtureRunner("docker"), "lab").collect()  # real docker inspect: Qdrant on 0.0.0.0, --gpus all
     containers = {c["name"]: c for c in inv["docker"]["containers"]}
@@ -270,7 +270,7 @@ def test_ai_containers_published_on_all_interfaces():
 
 
 def test_ai_container_rules():
-    from aisec.agents.recon_host import _gpu
+    from aisec.collectors.host.linux import _gpu
     from aisec.ingest.host import _container_checks
 
     def check(image, gpu=False, host_ip=""):

@@ -1,4 +1,4 @@
-"""AI bill of materials (aisec.aibom), validated against the official CycloneDX 1.6 JSON schema."""
+"""AI bill of materials (aisec.exports.aibom), validated against the official CycloneDX 1.6 JSON schema."""
 import copy
 import hashlib
 import json
@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from aisec import aibom, cli
+from aisec import cli
+from aisec.exports import aibom
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 ROOT = Path(__file__).resolve().parent.parent

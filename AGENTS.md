@@ -30,13 +30,16 @@ maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
 
 ## Project conventions
 
-- Read `docs/GETTING-STARTED.md` (how to run) and `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` (architecture, status).
-- Every scanner output becomes an `aisec.models.Finding`; new parsers go in `aisec/ingest/` with a fixture in `tests/fixtures/`.
+- Read `docs/GETTING-STARTED.md` (how to run), `docs/ARCHITECTURE.md` (package layers, where code goes) and
+  `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` (design notes, status).
+- A package only imports the layers below it (`docs/ARCHITECTURE.md`); `tests/test_layers.py` enforces it. Do not
+  add an exception: move the shared code down a layer instead.
+- Every scanner output becomes an `aisec.core.models.Finding`; new parsers go in `aisec/ingest/` with a fixture in `tests/fixtures/`.
 - Remediations live in `aisec/data/remediations.yaml`; every Custodian policy there and in `policies/custodian/`
   must pass `custodian validate` (tests do it when the CLI is installed).
-- Kyverno: after changing `policies/kubernetes/high-priority-kyverno.yml` or `aisec/fuzz/k8s.py`, run
+- Kyverno: after changing `policies/kubernetes/high-priority-kyverno.yml` or `aisec/collectors/kubernetes/policies.py`, run
   `uv run aisec fuzz k8s` (must report 0 gaps) and `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`.
-- Fuzzers only target lab hosts unless the target's owner gives written authorization (`aisec/scope.py`). Do not
+- Fuzzers only target lab hosts unless the target's owner gives written authorization (`aisec/core/scope.py`). Do not
   weaken this.
 - Destructive remediations are never auto-applied: they go through `aisec approvals`.
 - GitHub Actions: pin third-party actions to full commit SHAs, verify downloaded binaries with SHA-256.

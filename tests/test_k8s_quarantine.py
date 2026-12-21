@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.agents.executor import ExecutionRefused
-from aisec.agents.executor_k8s import QUARANTINE_LABEL, KubernetesExecutor, quarantine_value
-from aisec.agents.remediation import RemediationAgent
-from aisec.attack_path import quarantine_plan
+from aisec.core.kb import KnowledgeBase
 from aisec.ingest.falco import link_kubernetes
-from aisec.kb import KnowledgeBase
+from aisec.paths.graph import quarantine_plan
+from aisec.remediations.custodian import ExecutionRefused
+from aisec.remediations.kubernetes import QUARANTINE_LABEL, KubernetesExecutor, quarantine_value
+from aisec.remediations.proposals import RemediationAgent
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 
@@ -138,7 +138,7 @@ def test_rollback_needs_a_plan_with_one(tmp_path):
 def test_quarantine_loop_on_the_lab(tmp_path):
     """Real API server: quarantine shop/storefront (an egress policy selects it by app label: it must stop doing so),
     dry-run first, approval, verification; then a namespace-wide allow policy makes it unverified; rollback."""
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     recon = K8sRecon(kubeconfig=os.environ["AISEC_K8S_KUBECONFIG"])
     pod_url = f"{recon.server}/api/v1/namespaces/shop/pods/storefront"

@@ -30,7 +30,7 @@ def test_new_tools_found_when_present(tmp_path, monkeypatch):
         tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     models = tmp_path / "models" / "protectai__deberta-v3-base-prompt-injection-v2"
-    from aisec.guard import MODEL_REVISION
+    from aisec.ai.guard import MODEL_REVISION
 
     (models / MODEL_REVISION).mkdir(parents=True)
     checks = {c.name: c for c in run_checks(str(tmp_path / "x.yaml"), env={"HOME": str(tmp_path),

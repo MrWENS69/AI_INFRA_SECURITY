@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
-from aisec.scan_model import FORMAT
+from aisec.ai.scan_model import FORMAT
+from aisec.core.models import Finding, Severity
 
 
 def detect(data: Any) -> bool:

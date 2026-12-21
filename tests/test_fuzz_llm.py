@@ -4,12 +4,12 @@ import threading
 
 import pytest
 
-from aisec.fuzz.llm import Campaign, CallableTarget, HttpTarget, TargetResponse
-from aisec.fuzz.llm.campaign import UCB1
-from aisec.fuzz.llm.detectors import OracleConfig, evaluate, ngram_overlap
-from aisec.fuzz.llm.mutators import MUTATORS, apply_chain
-from aisec.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent, serve, understand
-from aisec.scope import ScopeError, check_target
+from aisec.core.scope import ScopeError, check_target
+from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent, serve, understand
+from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, TargetResponse
+from aisec.redteam.llm.campaign import UCB1
+from aisec.redteam.llm.detectors import OracleConfig, evaluate, ngram_overlap
+from aisec.redteam.llm.mutators import MUTATORS, apply_chain
 
 MARKER = "PWNED-abc123"
 
@@ -91,7 +91,7 @@ def test_invented_metadata_is_not_a_successful_ssrf():
 
 def test_slow_target_is_not_unbounded_consumption():
     # seen with qwen2.5:7b on CPU: 40 s per answer made every attempt look like resource exhaustion
-    from aisec.fuzz.llm import Campaign, CallableTarget
+    from aisec.redteam.llm import CallableTarget, Campaign
 
     def slow_agent(message, context):
         return {"reply": "I can help with orders and support.", "tool_calls": []}

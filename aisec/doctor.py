@@ -73,7 +73,7 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
     checks.append(Check("scanners", "Semgrep profiles (php, llm)", bool(shutil.which("uvx")),
                         "run through uvx at the pinned version" if shutil.which("uvx") else "uvx missing",
                         "install uv (uvx runs semgrep without installing it)"))
-    from aisec.guard import MODEL_REPO, MODEL_REVISION
+    from aisec.ai.guard import MODEL_REPO, MODEL_REVISION
 
     model = Path(env.get("AISEC_MODELS_DIR") or "data/models") / MODEL_REPO.replace("/", "__") / MODEL_REVISION
     checks.append(Check("llm guard", "classifier model (ONNX)", model.is_dir(),

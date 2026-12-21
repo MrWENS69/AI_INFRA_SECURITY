@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 FORMAT = "aisec-web-inventory"
 VERSION = re.compile(r"\d+\.\d+")

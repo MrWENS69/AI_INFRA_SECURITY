@@ -62,7 +62,7 @@ RL lets the agents learn from the real configuration and from the results to fin
 
 ## What is implemented (and why not a full RL policy yet)
 
-`aisec/feedback.py` learns from the team's real decisions: risks accepted, fix proposals rejected or approved,
+`aisec/core/feedback.py` learns from the team's real decisions: risks accepted, fix proposals rejected or approved,
 findings resolved. Each scanner rule gets a triage adjustment bounded to 10 points, applied only from 3 decisions
 on and shrunk when there are few, printed with its evidence, and never applied against a finding listed in CISA
 KEV or on an attack path (`uv run aisec learn` shows them).

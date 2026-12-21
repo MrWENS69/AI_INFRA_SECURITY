@@ -11,7 +11,7 @@ import json
 import re
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 RULE_SEVERITY = {
     "secret-pattern": Severity.CRITICAL, "forbidden-tool": Severity.CRITICAL, "ssrf": Severity.CRITICAL,

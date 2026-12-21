@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from aisec import collect, ingest, scan_model
+from aisec import collect, ingest
+from aisec.ai import scan_model
+from aisec.core.kb import KnowledgeBase
 from aisec.ingest import model_scan
-from aisec.kb import KnowledgeBase
 from aisec.orchestrator import Config
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "models"
@@ -97,7 +98,7 @@ def test_cli_collector_and_ingest(tmp_path):
                  collect=[{"kind": "scan-model", "name": "models", "paths": [str(evil.parent)]}])
     produced = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path))
     assert [f.rule_id for f in ingest.load_file(produced[0])] == ["model-dangerous-import"]
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     finding = ingest.load_file(produced[0])[0]
     assert next(e for e in RemediationAgent().catalog if e.matches(finding)).id == "model-files"

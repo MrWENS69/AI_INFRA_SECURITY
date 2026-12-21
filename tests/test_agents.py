@@ -3,12 +3,14 @@ import json
 import pytest
 
 from aisec import ingest
-from aisec.agents import NotifyAgent, RemediationAgent, TriageAgent
-from aisec.agents.drift import DriftReport
-from aisec.intel import ThreatIntel
-from aisec.kb import KnowledgeBase
-from aisec.models import Finding, Severity
+from aisec.core.drift import DriftReport
+from aisec.core.intel import ThreatIntel
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Finding, Severity
+from aisec.core.notify import NotifyAgent
+from aisec.core.triage import TriageAgent
 from aisec.orchestrator import Config, Orchestrator
+from aisec.remediations.proposals import RemediationAgent
 
 
 def make(**kw) -> Finding:

@@ -1,11 +1,13 @@
 """aisec scan workflows: AI agents in GitHub Actions that untrusted people can trigger."""
 import json
 
-from aisec import collect, ingest, scan_workflows
-from aisec.ingest import workflows
-from aisec.kb import KnowledgeBase
-from aisec.orchestrator import Config
 from conftest import FIXTURES
+
+from aisec import collect, ingest
+from aisec.ai import scan_workflows
+from aisec.core.kb import KnowledgeBase
+from aisec.ingest import workflows
+from aisec.orchestrator import Config
 
 WF = FIXTURES / "workflows"
 
@@ -47,8 +49,8 @@ def test_members_only_still_flags_strong_rights(tmp_path):
 
 
 def test_cli_collector_catalog(tmp_path):
-    from aisec.agents.remediation import RemediationAgent
     from aisec.cli import main
+    from aisec.remediations.proposals import RemediationAgent
 
     assert main(["scan", "workflows", str(WF / "vulnerable"), "--out", str(tmp_path / "wf.json")]) == 0
     findings = ingest.load_file(tmp_path / "wf.json")

@@ -13,7 +13,7 @@ def test_containerfile_pins_everything():
     assert re.search(r"TRIVY_SHA256_AMD64=[0-9a-f]{64}", text) and re.search(r"TRIVY_SHA256_ARM64=[0-9a-f]{64}", text)
     assert "sha256sum -c" in text and "uv sync --locked" in text
     assert re.search(r"^USER 10001$", text, re.M)  # not root at runtime
-    from aisec import scan_nuclei
+    from aisec.collectors.web import nuclei as scan_nuclei
 
     assert f"ARG NUCLEI_VERSION={scan_nuclei.NUCLEI_VERSION}" in text
     assert scan_nuclei.NUCLEI_SHA256["linux_amd64"] in text and scan_nuclei.NUCLEI_SHA256["linux_arm64"] in text

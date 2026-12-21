@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from aisec import bench
-from aisec.bench import BenchConfig
 from aisec.cli import main
+from aisec.redteam import bench
+from aisec.redteam.bench import BenchConfig
 
 
 def test_matrix_skips_guards_on_simulator():

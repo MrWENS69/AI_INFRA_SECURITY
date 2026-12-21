@@ -1,4 +1,4 @@
-"""AI workloads in a Kubernetes inventory (aisec.ai_workloads, aisec.ingest.k8s_ai)."""
+"""AI workloads in a Kubernetes inventory (aisec.ai.workloads, aisec.ingest.k8s_ai)."""
 import copy
 import json
 import os
@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.agents.remediation import RemediationAgent
-from aisec.ai_workloads import classify, repository
-from aisec.attack_path import build_graph
+from aisec.ai.workloads import classify, repository
+from aisec.core.models import Severity
 from aisec.ingest import k8s_ai
-from aisec.models import Severity
+from aisec.paths.graph import build_graph
+from aisec.remediations.proposals import RemediationAgent
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "k8s-inventory.json"
 
@@ -117,7 +117,7 @@ def test_no_ai_workload_no_finding(inv):
 
 
 def test_recon_counts_gpus():
-    from aisec.agents.recon_k8s import _gpus
+    from aisec.collectors.kubernetes.recon import _gpus
 
     assert _gpus([{"resources": {"limits": {"nvidia.com/gpu": "2", "cpu": "4"}}},
                   {"resources": {"requests": {"amd.com/gpu": 1}}}, {"name": "sidecar"}]) == 3
@@ -125,7 +125,7 @@ def test_recon_counts_gpus():
 
 @pytest.mark.skipif(not os.getenv("AISEC_K8S_KUBECONFIG"), reason="set AISEC_K8S_KUBECONFIG to the lab API server")
 def test_ai_workloads_on_the_lab_api_server():
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     inv = K8sRecon(kubeconfig=os.environ["AISEC_K8S_KUBECONFIG"]).collect()
     vllm = next(p for p in inv["pods"] if (p["namespace"], p["name"]) == ("ml", "vllm"))

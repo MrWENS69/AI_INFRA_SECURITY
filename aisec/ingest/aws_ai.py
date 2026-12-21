@@ -1,7 +1,7 @@
 """AI services posture from an ``aisec recon aws`` inventory: SageMaker notebooks and models, Bedrock."""
 from __future__ import annotations
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 
 def _bedrock_in_use(inv: dict) -> bool:

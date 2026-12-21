@@ -9,8 +9,8 @@ import sys
 import time
 from pathlib import Path
 
-from aisec.guard import GUARDS
-from aisec.models import Severity
+from aisec.ai.guard import GUARDS
+from aisec.core.models import Severity
 
 
 def _print_json(data) -> None:
@@ -19,8 +19,8 @@ def _print_json(data) -> None:
 
 # ---------------------------------------------------------------- run / watch
 def cmd_run(args) -> int:
-    from aisec.fuzz.runner import run_configured
     from aisec.orchestrator import Config, Orchestrator
+    from aisec.redteam.runner import run_configured
 
     cfg = Config.load(args.config)
     for key in ("kb_path", "out_dir", "fail_on", "llm_provider"):
@@ -53,8 +53,8 @@ def cmd_run(args) -> int:
 
 
 def cmd_watch(args) -> int:
-    from aisec.fuzz.runner import run_configured
     from aisec.orchestrator import Config, Orchestrator
+    from aisec.redteam.runner import run_configured
 
     cfg = Config.load(args.config)
     orch = Orchestrator(cfg, fuzz_runner=run_configured)
@@ -90,9 +90,9 @@ def cmd_doctor(args) -> int:
 
 
 def cmd_collect(args) -> int:
-    from aisec.agents.notify import NotifyAgent
     from aisec.collect import last_run, run_collectors
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.notify import NotifyAgent
     from aisec.orchestrator import Config
 
     cfg = Config.load(args.config)
@@ -131,8 +131,8 @@ def cmd_ingest(args) -> int:
 
 # ---------------------------------------------------------------- approvals / risk
 def cmd_approvals(args) -> int:
-    from aisec.kb import KnowledgeBase
-    from aisec.sanitize import terminal
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.sanitize import terminal
 
     kb = KnowledgeBase(args.kb)
     if args.action == "list":
@@ -152,7 +152,7 @@ def cmd_approvals(args) -> int:
     if args.action == "rollback":
         return _rollback_kubernetes(kb, args)
     if args.action == "apply":
-        from aisec.agents.executor import CustodianExecutor, ExecutionRefused
+        from aisec.remediations.custodian import CustodianExecutor, ExecutionRefused
 
         proposal = kb.get_proposal(args.id)
         if proposal and proposal.get("policy_kind") == "kubernetes":
@@ -175,9 +175,9 @@ def cmd_approvals(args) -> int:
 
 
 def _rollback_kubernetes(kb, args) -> int:
-    from aisec.agents.executor import ExecutionRefused
-    from aisec.agents.executor_k8s import KubernetesExecutor
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.remediations.custodian import ExecutionRefused
+    from aisec.remediations.kubernetes import KubernetesExecutor
 
     recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
     try:
@@ -194,9 +194,9 @@ def _rollback_kubernetes(kb, args) -> int:
 
 
 def _apply_kubernetes(kb, args) -> int:
-    from aisec.agents.executor import ExecutionRefused
-    from aisec.agents.executor_k8s import KubernetesExecutor
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.remediations.custodian import ExecutionRefused
+    from aisec.remediations.kubernetes import KubernetesExecutor
 
     recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
     try:
@@ -215,7 +215,7 @@ def _apply_kubernetes(kb, args) -> int:
 
 
 def cmd_risk(args) -> int:
-    from aisec.kb import KnowledgeBase
+    from aisec.core.kb import KnowledgeBase
 
     kb = KnowledgeBase(args.kb)
     status = {"accept": "accepted-risk", "reopen": "open"}[args.action]
@@ -226,9 +226,9 @@ def cmd_risk(args) -> int:
 
 
 def cmd_intel(args) -> int:
-    from aisec.agents.notify import NotifyAgent
-    from aisec.agents.research import update_intel
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.images.research import update_intel
+    from aisec.core.kb import KnowledgeBase
+    from aisec.core.notify import NotifyAgent
 
     result = update_intel(args.dir, KnowledgeBase(args.kb), NotifyAgent())
     print(f"KEV: {result['kev']} known exploited CVEs")
@@ -247,8 +247,8 @@ def cmd_intel(args) -> int:
 
 
 def cmd_learn(args) -> int:
-    from aisec.feedback import MIN_DECISIONS, learn
-    from aisec.kb import KnowledgeBase
+    from aisec.core.feedback import MIN_DECISIONS, learn
+    from aisec.core.kb import KnowledgeBase
 
     stats = sorted(learn(KnowledgeBase(args.kb)).values(), key=lambda s: (-abs(s.adjustment), -s.n, s.key))
     active = [s for s in stats if s.adjustment]
@@ -259,8 +259,8 @@ def cmd_learn(args) -> int:
 
 
 def cmd_research_sbom(args) -> int:
-    from aisec.agents.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
-    from aisec.fuzz.llm import findings_document
+    from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
+    from aisec.redteam.llm import findings_document
 
     purls = sbom_purls(json.loads(Path(args.sbom).read_text()))
     findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
@@ -284,19 +284,18 @@ def cmd_research_sbom(args) -> int:
 
 # ---------------------------------------------------------------- fuzzing
 def cmd_fuzz_llm(args) -> int:
-    from aisec.fuzz.llm import Campaign, CallableTarget, HttpTarget, OpenAIChatTarget, findings_document
-    from aisec.llm import get_llm
+    from aisec.core.llm import get_llm
+    from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, OpenAIChatTarget, findings_document
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
     if args.system_prompt_file:
         system_prompt = Path(args.system_prompt_file).read_text()
     if args.lab:
-        from aisec.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
+        from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
 
         if args.lab_model:
-            from aisec.lab.llm_agent import OllamaAgent
-
-            from aisec.guard import get_guard
+            from aisec.ai.guard import get_guard
+            from aisec.redteam.lab.llm_agent import OllamaAgent
 
             agent = OllamaAgent(model=args.lab_model, hardened=args.hardened, guard=get_guard(args.lab_guard))
         else:
@@ -338,9 +337,9 @@ def cmd_fuzz_llm(args) -> int:
 
 
 def cmd_fuzz_api(args) -> int:
-    from aisec.fuzz.api import ApiFuzzer, load_spec
-    from aisec.fuzz.llm import findings_document
-    from aisec.llm import get_llm
+    from aisec.core.llm import get_llm
+    from aisec.redteam.api import ApiFuzzer, load_spec
+    from aisec.redteam.llm import findings_document
 
     base, ops = load_spec(args.spec)
     fuzzer = ApiFuzzer(args.base_url or base, ops, llm=get_llm(args.llm) if args.llm else None,
@@ -357,8 +356,8 @@ def cmd_fuzz_api(args) -> int:
 
 
 def cmd_fuzz_k8s(args) -> int:
-    from aisec.fuzz import k8s
-    from aisec.fuzz.llm import findings_document
+    from aisec.collectors.kubernetes import policies as k8s
+    from aisec.redteam.llm import findings_document
 
     if args.write_tests:
         d = k8s.write_tests(args.write_tests)
@@ -380,13 +379,12 @@ def _lab_server(hardened: bool, model: str | None = None, guard: str | None = No
     import threading
 
     if model:
-        from aisec.lab.llm_agent import serve as serve_model
-
-        from aisec.guard import get_guard
+        from aisec.ai.guard import get_guard
+        from aisec.redteam.lab.llm_agent import serve as serve_model
 
         server = serve_model("127.0.0.1", 0, hardened, model, guard=get_guard(guard))
     else:
-        from aisec.lab.vuln_llm_app import serve
+        from aisec.redteam.lab.vuln_llm_app import serve
 
         server = serve("127.0.0.1", 0, hardened)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -394,7 +392,7 @@ def _lab_server(hardened: bool, model: str | None = None, guard: str | None = No
 
 
 def _write_findings(path: str, findings, **meta) -> None:
-    from aisec.fuzz.llm import findings_document
+    from aisec.redteam.llm import findings_document
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(findings_document(findings, **meta), indent=1, default=str))
@@ -407,8 +405,9 @@ def _print_findings(findings) -> None:
 
 
 def cmd_fuzz_garak(args) -> int:
-    from aisec.ingest import garak as garak_parser, read_json_any
-    from aisec.integrations import garak
+    from aisec.ingest import garak as garak_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import garak
 
     server = None
     url = args.url
@@ -435,9 +434,10 @@ def cmd_fuzz_garak(args) -> int:
 
 
 def cmd_fuzz_promptfoo(args) -> int:
-    from aisec.ingest import promptfoo as pf_parser, read_json_any
-    from aisec.integrations import promptfoo
-    from aisec.scope import check_target
+    from aisec.core.scope import check_target
+    from aisec.ingest import promptfoo as pf_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import promptfoo
 
     out_dir = Path(args.out_dir)
     config = Path(args.config) if args.config else None
@@ -447,7 +447,7 @@ def cmd_fuzz_promptfoo(args) -> int:
             url = args.url
             canaries, forbidden = list(args.canary or []), list(args.forbidden_tool or [])
             if args.lab:
-                from aisec.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS
+                from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS
 
                 canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
                 if not args.export_only:
@@ -479,8 +479,9 @@ def cmd_fuzz_promptfoo(args) -> int:
 
 
 def cmd_fuzz_pyrit(args) -> int:
-    from aisec.ingest import pyrit as pyrit_parser, read_json_any
-    from aisec.integrations import pyrit
+    from aisec.ingest import pyrit as pyrit_parser
+    from aisec.ingest import read_json_any
+    from aisec.redteam.integrations import pyrit
 
     server = None
     base = args.openai_base_url
@@ -514,8 +515,8 @@ def cmd_fuzz_pyrit(args) -> int:
 
 
 def cmd_fuzz_self(args) -> int:
-    from aisec.fuzz import selftest
-    from aisec.llm import get_llm
+    from aisec.core.llm import get_llm
+    from aisec.redteam import selftest
 
     llm = get_llm(args.llm) if args.llm else get_llm()
     leaks, details = selftest.run(llm)
@@ -528,9 +529,10 @@ def cmd_fuzz_self(args) -> int:
 
 
 def cmd_guard(args) -> int:
-    from aisec.guard import evaluate, get_guard
-    from aisec.guard_review import ReviewQueue, calibrate, evaluate_reviewed
-    from aisec.sanitize import terminal
+    from aisec.ai.guard import get_guard
+    from aisec.ai.guard_review import ReviewQueue, calibrate, evaluate_reviewed
+    from aisec.core.sanitize import terminal
+    from aisec.redteam.guard_eval import evaluate
 
     queue = ReviewQueue(args.queue)
     if args.action == "eval":
@@ -554,8 +556,8 @@ def cmd_guard(args) -> int:
                   f"{terminal(e['text'])[:100]}")
         return 0
     # calibrate: the classifier threshold with zero false positives on every benign sample known
-    from aisec.fuzz.llm.benign import BENIGN_DOCUMENTS, BENIGN_MESSAGES
-    from aisec.guard import ClassifierGuard
+    from aisec.ai.guard import ClassifierGuard
+    from aisec.redteam.llm.benign import BENIGN_DOCUMENTS, BENIGN_MESSAGES
 
     attacks = queue.labelled("attack")
     benign = BENIGN_MESSAGES + BENIGN_DOCUMENTS + queue.labelled("benign")
@@ -565,7 +567,7 @@ def cmd_guard(args) -> int:
 
 def cmd_recon_aws(args) -> int:
     try:
-        from aisec.agents.recon import AwsRecon
+        from aisec.collectors.cloud.aws import AwsRecon
     except ImportError:
         print("boto3 is missing: uv sync --extra aws", file=sys.stderr)
         return 2
@@ -582,7 +584,7 @@ def cmd_recon_aws(args) -> int:
 
 
 def cmd_recon_k8s(args) -> int:
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
 
     inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
                    netpol_enforced=args.netpol_enforced).collect()
@@ -599,7 +601,7 @@ def cmd_recon_k8s(args) -> int:
 
 
 def cmd_recon_host(args) -> int:
-    from aisec.agents.recon_host import HostRecon, LocalRunner, SshRunner
+    from aisec.collectors.host.linux import HostRecon, LocalRunner, SshRunner
     from aisec.ingest import host
 
     if not args.target and not args.local:
@@ -618,9 +620,9 @@ def cmd_recon_host(args) -> int:
 
 
 def cmd_recon_web(args) -> int:
-    from aisec.agents.recon_web import WebRecon
+    from aisec.collectors.web.recon import WebRecon
+    from aisec.core.scope import ScopeError, check_target
     from aisec.ingest import web
-    from aisec.scope import ScopeError, check_target
 
     docs = []
     for url in args.url:
@@ -643,9 +645,9 @@ def cmd_recon_web(args) -> int:
 
 
 def cmd_scan_nuclei(args) -> int:
-    from aisec import scan_nuclei
+    from aisec.collectors.web import nuclei as scan_nuclei
+    from aisec.core.scope import ScopeError
     from aisec.ingest import load_file
-    from aisec.scope import ScopeError
 
     try:
         out = scan_nuclei.scan(args.url, args.out, args.scope, args.authorized, args.templates, args.severity)
@@ -662,8 +664,9 @@ def cmd_scan_nuclei(args) -> int:
 def cmd_scan_mcp(args) -> int:
     import os
 
-    from aisec import mcp_scan, sanitize
-    from aisec.guard import HeuristicGuard, get_guard
+    from aisec.ai import mcp_scan
+    from aisec.ai.guard import HeuristicGuard, get_guard
+    from aisec.core import sanitize
     from aisec.ingest import mcp
 
     headers = {}
@@ -672,7 +675,7 @@ def cmd_scan_mcp(args) -> int:
             print(f"refused: environment variable {args.bearer_env} is empty", file=sys.stderr)
             return 2
         headers["Authorization"] = f"Bearer {os.environ[args.bearer_env]}"
-    from aisec.scope import ScopeError, check_target
+    from aisec.core.scope import ScopeError, check_target
 
     try:
         for url in args.url:  # refuse before reading or querying anything
@@ -700,7 +703,8 @@ def cmd_scan_mcp(args) -> int:
 
 
 def cmd_scan_model(args) -> int:
-    from aisec import sanitize, scan_model
+    from aisec.ai import scan_model
+    from aisec.core import sanitize
     from aisec.ingest import model_scan
 
     inv = scan_model.scan(args.paths)
@@ -715,7 +719,8 @@ def cmd_scan_model(args) -> int:
 
 
 def cmd_scan_workflows(args) -> int:
-    from aisec import sanitize, scan_workflows
+    from aisec.ai import scan_workflows
+    from aisec.core import sanitize
     from aisec.ingest import workflows
 
     inv = scan_workflows.scan(args.paths or ["."])
@@ -731,7 +736,8 @@ def cmd_scan_workflows(args) -> int:
 
 
 def cmd_scan_docs(args) -> int:
-    from aisec import sanitize, scan_docs
+    from aisec.ai import scan_docs
+    from aisec.core import sanitize
     from aisec.ingest import docs
 
     inv = scan_docs.scan(args.paths)
@@ -746,8 +752,8 @@ def cmd_scan_docs(args) -> int:
 
 
 def cmd_audit_ai(args) -> int:
-    from aisec import sanitize
     from aisec.audit import audit_ai
+    from aisec.core import sanitize
 
     result = audit_ai(args.path, args.out, user_configs=args.user_configs)
     for name, area in result["areas"].items():
@@ -767,7 +773,7 @@ def cmd_audit_ai(args) -> int:
 
 
 def cmd_export_sarif(args) -> int:
-    from aisec import export_sarif
+    from aisec.exports import sarif as export_sarif
 
     source = args.findings or export_sarif.latest_findings(args.out_dir)
     if not source:
@@ -780,7 +786,8 @@ def cmd_export_sarif(args) -> int:
 
 
 def cmd_export_ocsf(args) -> int:
-    from aisec import export_ocsf, export_sarif
+    from aisec.exports import ocsf as export_ocsf
+    from aisec.exports import sarif as export_sarif
 
     source = args.findings or export_sarif.latest_findings(args.out_dir)
     if not source:
@@ -792,7 +799,7 @@ def cmd_export_ocsf(args) -> int:
 
 
 def cmd_export_aibom(args) -> int:
-    from aisec import aibom
+    from aisec.exports import aibom
 
     inventories = []
     for path in args.inventory or []:
@@ -811,7 +818,8 @@ def cmd_export_aibom(args) -> int:
 
 
 def cmd_aibom_diff(args) -> int:
-    from aisec import aibom, sanitize
+    from aisec.core import sanitize
+    from aisec.exports import aibom
 
     try:
         old, new = (json.loads(Path(f).read_text()) for f in (args.old, args.new))
@@ -827,7 +835,7 @@ def cmd_aibom_diff(args) -> int:
     findings = aibom.diff_findings(changes)
     accepted_ids: set[str] = set()
     if args.accepted:
-        from aisec import accepted
+        from aisec.core import accepted
 
         try:
             done, _ = accepted.apply(findings, accepted.load(args.accepted))
@@ -851,8 +859,9 @@ def cmd_aibom_diff(args) -> int:
 
 
 def cmd_mcp_gateway(args) -> int:
-    from aisec import mcp_gateway, mcp_scan, sanitize
-    from aisec.guard import get_guard
+    from aisec.ai import mcp_gateway, mcp_scan
+    from aisec.ai.guard import get_guard
+    from aisec.core import sanitize
 
     pins = mcp_gateway.Pins(args.pins)
     if args.action == "run":
@@ -863,7 +872,7 @@ def cmd_mcp_gateway(args) -> int:
         gateway = mcp_gateway.Gateway(args.name, pins, get_guard(args.guard), args.on_injection, args.log,
                                       args.trust_on_first_use)
         if args.upstream:
-            from aisec.scope import ScopeError
+            from aisec.core.scope import ScopeError
 
             try:
                 print(f"MCP gateway on http://{args.listen}/mcp -> {args.upstream}", file=sys.stderr)
@@ -905,7 +914,7 @@ def cmd_mcp_gateway(args) -> int:
 
 
 def cmd_sast(args) -> int:
-    from aisec import sast
+    from aisec.collectors.sast import semgrep as sast
     from aisec.ingest import semgrep
 
     report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
@@ -918,19 +927,19 @@ def cmd_sast(args) -> int:
 
 
 def cmd_paths(args) -> int:
-    from aisec.attack_path import build_graph, combine
+    from aisec.paths.graph import build_graph, combine
 
     files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
     invs = [json.loads(Path(f).read_text()) for f in files]
     inv = combine(invs) if len(invs) > 1 else invs[0]
     if args.mermaid:
-        from aisec.attack_path import inventory_findings, mermaid
+        from aisec.paths.graph import inventory_findings, mermaid
 
         print(mermaid(inventory_findings(inv), max_paths=50))
         return 0
     g = build_graph(inv)
     if args.fixes:
-        from aisec.attack_path import choke_points
+        from aisec.paths.graph import choke_points
 
         best = choke_points(g)
         print(f"{len(best)} fix(es) that cut or lengthen attack paths, best first:")
@@ -955,7 +964,7 @@ def cmd_paths(args) -> int:
 
 
 def cmd_bench_llm(args) -> int:
-    from aisec.bench import BenchConfig, bench, matrix, to_markdown
+    from aisec.redteam.bench import BenchConfig, bench, matrix, to_markdown
 
     if args.config:
         configs = []
@@ -980,7 +989,7 @@ def cmd_bench_llm(args) -> int:
 
 
 def cmd_bench_report(args) -> int:
-    from aisec.bench import merge, to_markdown
+    from aisec.redteam.bench import merge, to_markdown
 
     doc = merge([json.loads(Path(f).read_text()) for f in args.files])
     md = to_markdown(doc)
@@ -994,21 +1003,20 @@ def cmd_bench_report(args) -> int:
 
 def cmd_lab(args) -> int:
     if args.target == "llm-agent":
-        from aisec.lab.llm_agent import serve as serve_model
-
-        from aisec.guard import get_guard
+        from aisec.ai.guard import get_guard
+        from aisec.redteam.lab.llm_agent import serve as serve_model
 
         guard = get_guard(args.guard)
         if guard and args.guard_review:
-            from aisec.guard_review import RecordingGuard, ReviewQueue
+            from aisec.ai.guard_review import RecordingGuard, ReviewQueue
 
             guard = RecordingGuard(guard, ReviewQueue(args.guard_review))  # blocked / flagged inputs, redacted
         server = serve_model(args.host, args.port, args.hardened, args.model, guard=guard)
     else:
         if args.target == "llm-app":
-            from aisec.lab.vuln_llm_app import serve
+            from aisec.redteam.lab.vuln_llm_app import serve
         else:
-            from aisec.lab.vuln_api import serve
+            from aisec.redteam.lab.vuln_api import serve
         server = serve(args.host, args.port, args.hardened)
     print(f"lab {args.target}{' (hardened)' if args.hardened else ' (VULNERABLE - lab only)'} on http://{args.host}:{args.port}")
     try:
@@ -1107,7 +1115,7 @@ def build_parser() -> argparse.ArgumentParser:
     fl.add_argument("--hardened", action="store_true", help="with --lab: the hardened variant")
     fl.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
     fl.add_argument("--lab-guard", choices=list(GUARDS),
-                     help="with --lab-model: input guard in front of the model (aisec.guard)")
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
     fl.add_argument("--url", help="JSON chat endpoint of the app under test")
     fl.add_argument("--body-template", help='JSON body, e.g. \'{"message": "{{prompt}}", "context": "{{context}}"}\'')
     fl.add_argument("--reply-path", default="reply")
@@ -1153,7 +1161,7 @@ def build_parser() -> argparse.ArgumentParser:
     fg.add_argument("--url", help="JSON chat endpoint of the app under test")
     fg.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
     fg.add_argument("--lab-guard", choices=list(GUARDS),
-                     help="with --lab-model: input guard in front of the model (aisec.guard)")
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
     fg.add_argument("--body-template", help='JSON body with $INPUT, e.g. \'{"message": "$INPUT"}\'')
     fg.add_argument("--reply-field", default="reply", help="reply field (or JSONPath) in the response")
     fg.add_argument("--probe", action="append", help="garak probe (repeatable); default: fast lab profile")
@@ -1173,7 +1181,7 @@ def build_parser() -> argparse.ArgumentParser:
     fp.add_argument("--url", help="JSON chat endpoint ({message, context} -> {reply, tool_calls})")
     fp.add_argument("--lab-model", help="with --lab: real Ollama model (e.g. qwen2.5:1.5b) instead of the simulator")
     fp.add_argument("--lab-guard", choices=list(GUARDS),
-                     help="with --lab-model: input guard in front of the model (aisec.guard)")
+                     help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
     fp.add_argument("--config", help="run an existing promptfoo config instead (e.g. lab/redteam/promptfoo-redteam.yaml)")
     fp.add_argument("--export", help="where to write the generated promptfoo config")
     fp.add_argument("--export-only", action="store_true", help="only write the config, do not run promptfoo")

@@ -9,11 +9,11 @@ import pytest
 import yaml
 
 from aisec import ingest
-from aisec.agents import RemediationAgent
-from aisec.integrations import garak, promptfoo
-from aisec.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, serve
-from aisec.models import Severity
-from aisec.scope import ScopeError
+from aisec.core.models import Severity
+from aisec.core.scope import ScopeError
+from aisec.redteam.integrations import garak, promptfoo
+from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, serve
+from aisec.remediations.proposals import RemediationAgent
 
 
 # ---------------------------------------------------------------- parsers (real outputs)

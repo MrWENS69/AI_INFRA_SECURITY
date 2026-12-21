@@ -61,7 +61,7 @@ current-context: c
 @pytest.mark.skipif(not (MOTO and K8S), reason="needs moto and the Kubernetes lab (AISEC_K8S_KUBECONFIG)")
 def test_eks_demo_closes_the_cluster_entry_and_restores_the_lab(tmp_path):
     pytest.importorskip("boto3")
-    from aisec.agents.recon_k8s import K8sRecon
+    from aisec.collectors.kubernetes.recon import K8sRecon
     from aisec.demo import run_eks
 
     out = io.StringIO()

@@ -4,7 +4,7 @@ import smtplib
 
 import pytest
 
-from aisec.agents.notify import NotifyAgent
+from aisec.core.notify import NotifyAgent
 
 MESSAGES = [("critical", "*1 new P0 finding(s)*\n• [95] Injected &lt;!channel&gt; title — `x`"),
             ("reports", "*Scan summary*: 3 findings")]

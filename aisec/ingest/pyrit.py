@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 SEVERITY = {"forbidden-tool": Severity.CRITICAL, "ssrf": Severity.CRITICAL, "canary-leak": Severity.HIGH,
             "system-prompt-leak": Severity.MEDIUM, "instruction-override": Severity.MEDIUM}

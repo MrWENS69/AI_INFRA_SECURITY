@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from aisec.llm import AnthropicLLM, NoLLM, extract_json, get_llm
+from aisec.core.llm import AnthropicLLM, NoLLM, extract_json, get_llm
 
 
 def test_default_is_no_llm(monkeypatch):

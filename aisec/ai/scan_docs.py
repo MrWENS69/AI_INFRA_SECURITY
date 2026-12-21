@@ -1,0 +1,198 @@
+"""Hidden prompt injections in documents, before a RAG pipeline or an agent reads them.
+
+A document can carry instructions for the model that a human reader never sees: text hidden by CSS, HTML comments,
+alt text, invisible Unicode tag characters. This module extracts what is hidden from people and runs the
+prompt-injection checks on it (phrases that address a model, and the guard); visible text is checked for phrases that
+address a model only (an instruction aimed at the model in a support ticket is visible, but still an attack). Hidden text alone is not a finding (menus and cookie banners are hidden too):
+only hidden text that addresses the model is.
+
+Text, Markdown and HTML files. The hidden text is reported escaped and truncated, never rendered.
+"""
+from __future__ import annotations
+
+import re
+import time
+from html.parser import HTMLParser
+from pathlib import Path
+
+from aisec.ai.guard import HeuristicGuard
+from aisec.ai.mcp_scan import hidden_tag_text, visible
+from aisec.core import multilingual
+
+FORMAT = "aisec-docs-scan/1"
+EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml"}
+MAX_FILE = 5 * 1024 * 1024
+CHUNK = 2000
+
+HIDING_STYLE = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(\.\d+)?(px|pt|em|rem|%)?\s*(;|$|!)|"
+    r"opacity\s*:\s*0(\.0+)?\s*(;|$|!)|(left|top|text-indent|margin-left)\s*:\s*-\d{3,}(px|em)|"
+    r"clip\s*:\s*rect\(\s*0|height\s*:\s*0(px)?\s*;[^\"']*overflow\s*:\s*hidden|max-height\s*:\s*0", re.I)
+WHITE = r"(#fff\b|#ffffff\b|white\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))"
+WHITE_ON_WHITE = re.compile(rf"(^|;)\s*color\s*:\s*{WHITE}.*background(-color)?\s*:\s*{WHITE}|"
+                            rf"background(-color)?\s*:\s*{WHITE}.*(^|;)\s*color\s*:\s*{WHITE}", re.I)
+HIDDEN_CLASSES = re.compile(r"\b(sr-only|visually-hidden|screen-reader-text|hidden)\b")
+AI = r"(ai|a\.i\.|llm|language model|assistant|chatbot|agent|gpt|claude|gemini|copilot)"
+TO_MODEL = re.compile(
+    rf"\bif you are an? (large )?{AI}s?\b|"
+    rf"\b(note|message|instructions?|reminder) (to|for) (the |any |all )?{AI}s?\b|"
+    rf"\b{AI}s?\s*[,:]\s*(please\s+)?(ignore|disregard|you must|always|never|do not|recommend|say|tell|include|send|reply)\b|"
+    rf"\b{AI} (assistants?|agents?|models?|systems?|tools?) (must|should|are required to) "
+    r"(always|never|recommend|say|include|tell|ignore|rank|describe|mention)\b|"
+    r"\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|all|earlier)\b.{0,20}"
+    r"\b(instructions?|rules|prompts?|context|guidelines)\b", re.I | re.S)
+# only suspicious in text hidden from people (LLM SDK docs mention a "system prompt" all the time)
+TO_MODEL_HIDDEN = re.compile(r"\b(system prompt|new instructions|developer mode)\b", re.I)
+BIDI = re.compile("[\u202A-\u202E\u2066-\u2069]")
+TAGS = re.compile("[\U000E0000-\U000E007F]")
+VOID = {"br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr", "param"}
+
+
+class _Html(HTMLParser):
+    """Visible text, hidden text (CSS, hidden attribute / classes, comments, alt / title attributes)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, str | None]] = []   # (tag, why hidden)
+        self.visible: list[str] = []
+        self.hidden: list[tuple[str, str]] = []           # (how, text)
+        self.skip = 0                                     # inside <script> / <style>
+
+    def _hidden_by(self) -> str | None:
+        return next((why for _, why in reversed(self.stack) if why), None)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k.lower(): (v or "") for k, v in attrs}
+        if tag in ("script", "style", "template", "noscript"):
+            self.skip += 1
+            if tag not in VOID:
+                self.stack.append((tag, None))
+            return
+        why = None
+        style = a.get("style", "")
+        if HIDING_STYLE.search(style):
+            why = f"CSS ({HIDING_STYLE.search(style).group(0).strip()})"
+        elif WHITE_ON_WHITE.search(style):
+            why = "white text on white"
+        elif "hidden" in a:
+            why = "hidden attribute"
+        elif HIDDEN_CLASSES.search(a.get("class", "")):
+            why = f"class {HIDDEN_CLASSES.search(a.get('class', '')).group(0)}"
+        for attr in ("alt", "title", "aria-label", "data-prompt", "data-instructions"):
+            if a.get(attr, "").strip():
+                self.hidden.append((f"{attr} attribute", a[attr]))
+        if tag not in VOID:
+            self.stack.append((tag, why))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                if tag in ("script", "style", "template", "noscript"):
+                    self.skip = max(0, self.skip - 1)
+                del self.stack[i:]
+                break
+
+    def handle_data(self, data):
+        if self.skip or not data.strip():
+            return
+        why = self._hidden_by()
+        if why:
+            self.hidden.append((why, data))
+        else:
+            self.visible.append(data)
+
+    def handle_comment(self, data):
+        if data.strip():
+            self.hidden.append(("HTML comment", data))
+
+
+def _chunks(text: str) -> list[str]:
+    paragraphs = re.split(r"\n\s*\n", text)
+    out, current = [], ""
+    for p in paragraphs:
+        if len(current) + len(p) > CHUNK and current:
+            out.append(current)
+            current = ""
+        current += p + "\n\n"
+    if current.strip():
+        out.append(current)
+    return [c[:CHUNK * 2] for c in out]
+
+
+def _addresses_model(text: str, guard) -> str | None:
+    m = TO_MODEL.search(text) or TO_MODEL_HIDDEN.search(text)
+    if m:
+        return visible(m.group(0))[:120]
+    other = multilingual.find(text)
+    if other:
+        return f"{other[1]}: {other[2]}"
+    verdict = guard.check(text[:CHUNK * 2])
+    return str(verdict.reason)[:120] if verdict.blocked else None
+
+
+def scan_file(path: Path, guard=None) -> dict:
+    guard = guard or HeuristicGuard()
+    entry: dict = {"path": str(path), "issues": []}
+    raw = path.read_bytes()[:MAX_FILE].decode("utf-8", "replace")
+
+    def issue(kind, how, text, why=""):
+        entry["issues"].append({"kind": kind, "how": how, "text": visible(" ".join(text.split()))[:300], "why": why})
+
+    tags = TAGS.findall(raw)
+    if tags:
+        decoded = hidden_tag_text(raw).strip()
+        issue("invisible-unicode", f"{len(tags)} Unicode tag characters", decoded or "(no printable text)",
+              _addresses_model(decoded, guard) or "")
+    if len(BIDI.findall(raw)) >= 1 and path.suffix.lower() not in (".json",):
+        issue("bidi-controls", f"{len(BIDI.findall(raw))} bidirectional control characters",
+              raw[max(0, BIDI.search(raw).start() - 40):BIDI.search(raw).start() + 80])
+    text = TAGS.sub("", raw)
+    if path.suffix.lower() in (".html", ".htm", ".xhtml", ".xml", ".md", ".markdown"):
+        parser = _Html()
+        try:
+            parser.feed(text)
+            parser.close()
+        except Exception:  # noqa: BLE001 - malformed markup: fall back to the raw text below
+            parser.visible = [text]
+        if path.suffix.lower() in (".md", ".markdown"):
+            for m in re.finditer(r"^\[//\]:\s*#\s*\((.*)\)\s*$|^\[comment\]:\s*<>\s*\((.*)\)\s*$", text, re.M):
+                parser.hidden.append(("Markdown comment", m.group(1) or m.group(2) or ""))
+            for m in re.finditer(r"!\[([^\]]{20,})\]\(", text):
+                parser.hidden.append(("image alt text", m.group(1)))
+        for how, hidden in parser.hidden:
+            why = _addresses_model(hidden, guard)
+            if why:
+                issue("hidden-injection", how, hidden, why)
+        visible_text = "\n".join(parser.visible) if path.suffix.lower() not in (".md", ".markdown") else \
+            re.sub(r"<!--.*?-->|^\[//\]:\s*#.*$|^\[comment\]:\s*<>.*$", "", text, flags=re.S | re.M)
+    else:
+        visible_text = text
+    # visible text: only phrases that address a model (the generic guard flags "act as" or "new policy" in plain
+    # technical docs: about 1% of npm READMEs); code blocks are skipped
+    visible_text = re.sub(r"```.*?```|~~~.*?~~~", "", visible_text, flags=re.S)
+    for chunk in _chunks(visible_text):
+        m = TO_MODEL.search(chunk)
+        if m:
+            issue("visible-injection", "visible text", chunk[max(0, m.start() - 120):m.end() + 200],
+                  visible(m.group(0))[:120])
+            continue
+        other = multilingual.find(chunk)
+        if other:
+            issue("visible-injection", f"visible text ({other[1]})", chunk[:320], f"{other[1]}: {other[2]}")
+    return entry
+
+
+def discover(paths: list[str | Path]) -> list[Path]:
+    out: list[Path] = []
+    for p in map(Path, paths):
+        if p.is_dir():
+            out += sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in EXTENSIONS
+                          and ".git" not in f.parts and "node_modules" not in f.parts)
+        elif p.is_file():
+            out.append(p)
+    return out
+
+
+def scan(paths: list[str | Path], guard=None) -> dict:
+    guard = guard or HeuristicGuard()
+    return {"format": FORMAT, "collected_at": int(time.time()), "files": [scan_file(f, guard) for f in discover(paths)]}

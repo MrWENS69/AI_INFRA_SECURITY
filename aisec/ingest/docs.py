@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
-from aisec.scan_docs import FORMAT
+from aisec.ai.scan_docs import FORMAT
+from aisec.core.models import Finding, Severity
 
 RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden instructions for AI models"),
          "invisible-unicode": ("doc-invisible-text", Severity.HIGH, "Invisible text in the document"),

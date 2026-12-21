@@ -1,6 +1,6 @@
 """Findings from a Linux host inventory (``aisec recon host``, format ``aisec-host-inventory``).
 
-Each check reads facts collected by aisec.agents.recon_host; an unknown fact (command not available, file not
+Each check reads facts collected by aisec.collectors.host.linux; an unknown fact (command not available, file not
 readable without root) produces no finding rather than a guess.
 """
 from __future__ import annotations
@@ -8,8 +8,8 @@ from __future__ import annotations
 import ipaddress
 import re
 
-from aisec import ai_workloads
-from aisec.models import Finding, Severity
+from aisec.ai import workloads as ai_workloads
+from aisec.core.models import Finding, Severity
 
 FORMAT = "aisec-host-inventory"
 SENSITIVE_PORTS = {  # port -> (service, severity) when reachable from outside

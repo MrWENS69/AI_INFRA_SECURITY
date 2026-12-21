@@ -7,12 +7,12 @@ This folder keeps their prompts and the reinforcement-learning experiments.
 
 | Agent | Code | Job |
 |---|---|---|
-| Vulnerability (triage) | `aisec/agents/triage.py` | Explainable risk score (severity, KEV, EPSS, exploit maturity, exposure, validation) |
-| Drift | `aisec/agents/drift.py` | New / resolved / persisting findings between runs |
-| Remediation | `aisec/agents/remediation.py` | Catalog-driven fixes + optional LLM explanation (uses `prompts/remediation_system.md`) |
-| Reporting | `aisec/agents/reporting.py` | Markdown report + JSON summary |
-| Notify | `aisec/agents/notify.py` | Slack routing by priority |
-| Validation (fuzzing) | `aisec/fuzz/` | LLM app, API and Kyverno policy fuzzers, lab only |
+| Vulnerability (triage) | `aisec/core/triage.py` | Explainable risk score (severity, KEV, EPSS, exploit maturity, exposure, validation) |
+| Drift | `aisec/core/drift.py` | New / resolved / persisting findings between runs |
+| Remediation | `aisec/remediations/proposals.py` | Catalog-driven fixes + optional LLM explanation (uses `prompts/remediation_system.md`) |
+| Reporting | `aisec/exports/report.py` | Markdown report + JSON summary |
+| Notify | `aisec/core/notify.py` | Slack routing by priority |
+| Validation (fuzzing) | `aisec/redteam/`, `aisec/collectors/kubernetes/policies.py` | LLM app, API and Kyverno policy fuzzers, lab only |
 
 ## Next
 

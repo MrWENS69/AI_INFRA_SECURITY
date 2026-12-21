@@ -19,11 +19,31 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from aisec import attack_path
-from aisec.models import Finding
+from aisec.core.models import Finding
+from aisec.paths import graph as attack_path
 
-from . import (aws_ai, custodian, docs, falco, garak, host, k8s_ai, mcp, mcp_gateway, model_scan, nuclei, prowler, promptfoo, pyrit, sarif,
-               semgrep, snyk, trivy, web, workflows)
+from . import (
+    aws_ai,
+    custodian,
+    docs,
+    falco,
+    garak,
+    host,
+    k8s_ai,
+    mcp,
+    mcp_gateway,
+    model_scan,
+    nuclei,
+    promptfoo,
+    prowler,
+    pyrit,
+    sarif,
+    semgrep,
+    snyk,
+    trivy,
+    web,
+    workflows,
+)
 
 
 def _is_aisec(data: Any) -> bool:

@@ -1,0 +1,510 @@
+"""Read-only inventory of a Linux host over SSH (``aisec recon host``, collector kind ``recon-host``).
+
+What it reads (a fixed allowlist of commands, nothing written, no sudo):
+- network exposure: listening sockets (``ss``), firewall services, the nftables ruleset when readable;
+- SSH daemon settings (``/etc/ssh/sshd_config`` and its ``sshd_config.d`` drop-ins, first value wins);
+- patching: pending updates and security updates (``apt-get -s``, a simulation), age of the package lists,
+  reboot required, running kernel vs installed kernels;
+- Nginx: enabled server blocks (TLS protocols and ciphers, security headers, admin areas, default vhost) and the
+  expiry date of each certificate (public certificates only, never private keys);
+- intrusion prevention: CrowdSec / Fail2ban / the CrowdSec firewall bouncer, age of the CrowdSec hub index;
+- services: failed systemd units, application runtimes running as root.
+
+The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
+into findings. Targets come from the config or the command line; credentials come from the SSH agent or an
+identity file given at run time, never from this repository.
+"""
+from __future__ import annotations
+
+import calendar
+import json
+import re
+import shlex
+import subprocess
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from urllib.parse import urlparse
+
+FORMAT = "aisec-host-inventory"
+
+# name -> fixed command (run by the login shell of the SSH user). Nothing here takes outside input.
+COMMANDS = {
+    "os": "cat /etc/os-release",
+    "kernel": "uname -r",
+    "boot": "ls -1 /boot",
+    "now": "date +%s",
+    "listening": "ss -H -tuln",
+    "firewall_services": "for s in nftables ufw firewalld netfilter-persistent; do "
+                         "printf '%s %s\\n' \"$s\" \"$(systemctl is-active \"$s\" 2>/dev/null)\"; done",
+    "nft": "nft list ruleset 2>&1",
+    "sshd_main": "cat /etc/ssh/sshd_config",
+    "sshd_dropins": "for f in /etc/ssh/sshd_config.d/*.conf; do [ -f \"$f\" ] && "
+                    "{ echo \"# FILE $f\"; cat \"$f\"; }; done",
+    "apt_simulate": "LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null",
+    "apt_lists_age": "stat -c %Y /var/lib/apt/lists/*_InRelease 2>/dev/null | sort -n | tail -1",
+    "reboot": "test -f /var/run/reboot-required && echo REBOOT-REQUIRED; cat /var/run/reboot-required.pkgs 2>/dev/null",
+    "nginx_version": "nginx -v 2>&1",
+    "nginx_conf": "for f in /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf /etc/nginx/sites-enabled/*; do "
+                  "[ -f \"$f\" ] && { echo \"# FILE $f\"; cat \"$f\"; }; done",
+    "ips_services": "for s in crowdsec crowdsec-firewall-bouncer fail2ban; do "
+                    "printf '%s %s\\n' \"$s\" \"$(systemctl is-active \"$s\" 2>/dev/null)\"; done",
+    "crowdsec_hub": "stat -c %Y /etc/crowdsec/hub/.index.json 2>/dev/null",
+    "failed_units": "systemctl --failed --no-legend --plain 2>/dev/null",
+    "processes": "ps -eo user=,comm=",
+    # SSH keys of the inspected user, one line per key: "<bits> (<TYPE>) restricted|plain". Key comments (names,
+    # e-mail addresses) and fingerprints are not collected.
+    "uid": "id -u",
+    "ssh_keys": "grep -v -E '^[[:space:]]*(#|$)' ~/.ssh/authorized_keys 2>/dev/null | while IFS= read -r l; do "
+                "k=$(printf '%s\\n' \"$l\" | ssh-keygen -lf /dev/stdin 2>/dev/null | awk '{print $1, $NF}'); "
+                "r=$(printf '%s\\n' \"$l\" | awk '{o=\"\"; for (i = 1; i <= NF; i++) { if ($i ~ /^(ssh-|ecdsa-|sk-)/) "
+                "break; o = o $i } print (o ~ /(^|,)(restrict|from=|command=)/) ? \"restricted\" : \"plain\"}'); "
+                "echo \"${k:-0 (UNKNOWN)} $r\"; done",
+    # backups: tools, systemd timers (system and user), cron jobs. Only tool names leave the host, never a cron
+    # line (they often carry repository passwords).
+    "tz_offset": "date +%z",
+    "backup_tools": "for t in restic borg borgmatic rsnapshot duplicity kopia; do "
+                    "command -v \"$t\" >/dev/null 2>&1 && echo \"$t\"; done",
+    "backup_timers": "systemctl list-timers --all --no-legend --plain 2>/dev/null "
+                     "| grep -i -E 'restic|borg|rsnapshot|duplicity|kopia|backup'",
+    "backup_timers_user": "systemctl --user list-timers --all --no-legend --plain 2>/dev/null "
+                          "| grep -i -E 'restic|borg|rsnapshot|duplicity|kopia|backup'",
+    "backup_cron": "{ cat /etc/crontab /etc/cron.d/* /etc/cron.hourly/* /etc/cron.daily/* /etc/cron.weekly/* "
+                   "/var/spool/cron/crontabs/* 2>/dev/null; crontab -l 2>/dev/null; } | grep -v '^[[:space:]]*#' "
+                   "| grep -o -i -E 'restic|borg|rsnapshot|duplicity|kopia' | tr '[:upper:]' '[:lower:]' | sort -u",
+    # Podman (rootless or not, for the SSH user): metadata only. The template prints the NAMES of the environment
+    # variables, never their values, so secrets do not leave the host.
+    "podman_rootless": "podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null",
+    "podman_containers": "podman ps -aq 2>/dev/null | xargs -r podman inspect --format "
+                         "'{\"name\":{{json .Name}},\"image\":{{json .ImageName}},\"image_id\":{{json .Image}},"
+                         "\"digest\":{{json .ImageDigest}},\"state\":{{json .State.Status}},"
+                         "\"user\":{{json .Config.User}},"
+                         "\"systemd_unit\":{{json (index .Config.Labels \"PODMAN_SYSTEMD_UNIT\")}},"
+                         "\"host\":{{json .HostConfig}},\"ports\":{{json .NetworkSettings.Ports}},"
+                         "\"mounts\":{{json .Mounts}},\"env\":[{{range $i, $e := .Config.Env}}{{if $i}},{{end}}"
+                         "{{json (index (split $e \"=\") 0)}}{{end}}]}' 2>/dev/null",
+    "podman_images": "podman images --format json 2>/dev/null",
+    # Docker (needs access to the daemon: docker group, or rootless Docker): same metadata, Docker field names
+    "docker_rootless": "docker info --format '{{json .SecurityOptions}}' 2>/dev/null",
+    "docker_containers": "docker ps -aq 2>/dev/null | xargs -r docker inspect --format "
+                         "'{\"name\":{{json .Name}},\"image\":{{json .Config.Image}},\"image_id\":{{json .Image}},"
+                         "\"state\":{{json .State.Status}},\"user\":{{json .Config.User}},"
+                         "\"host\":{{json .HostConfig}},\"ports\":{{json .NetworkSettings.Ports}},"
+                         "\"mounts\":{{json .Mounts}},\"env\":[{{range $i, $e := .Config.Env}}{{if $i}},{{end}}"
+                         "{{json (index (split $e \"=\") 0)}}{{end}}]}' 2>/dev/null",
+    "docker_images": "docker images --digests --no-trunc --format '{{json .}}' 2>/dev/null",
+}
+_SAFE_PATH = re.compile(r"^/[A-Za-z0-9._/@+-]{1,255}$")
+
+
+# ---------------------------------------------------------------- transport
+@dataclass
+class SshRunner:
+    """Runs one allowlisted command per SSH call. BatchMode: no password prompt, keys from the agent or -i."""
+    target: str                     # ssh://user@host[:port]
+    identity: str | None = None
+    known_hosts: str | None = None  # default: the user's known_hosts, host key checked (no blind trust)
+    timeout: int = 60
+
+    authorized: bool = False        # the host is not a lab host: the owner confirms they may inspect it
+
+    def __post_init__(self) -> None:
+        from aisec.core.scope import ScopeError, is_lab_host
+
+        u = urlparse(self.target)
+        if u.scheme != "ssh" or not u.hostname:
+            raise ValueError("target must look like ssh://user@host[:port]")
+        self.host, self.user, self.port = u.hostname, u.username, u.port or 22
+        if not is_lab_host(self.host.lower()) and not self.authorized:
+            raise ScopeError(f"{self.host} is not a lab host: confirm you own it or may inspect it "
+                             "(--authorized on the command line, authorized: true in the collector config)")
+
+    def run(self, command: str) -> tuple[int, str]:
+        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(self.port)]
+        if self.known_hosts:
+            cmd += ["-o", f"UserKnownHostsFile={self.known_hosts}", "-o", "StrictHostKeyChecking=accept-new"]
+        if self.identity:
+            cmd += ["-i", self.identity, "-o", "IdentitiesOnly=yes"]
+        cmd += [f"{self.user}@{self.host}" if self.user else self.host, "--", command]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout)
+        if proc.returncode == 255:
+            raise ConnectionError(f"ssh to {self.host}:{self.port} failed: {proc.stderr.strip()[-300:]}")
+        return proc.returncode, proc.stdout
+
+
+class LocalRunner:
+    """The same allowlisted commands on this machine (aisec running on the server itself, e.g. from a timer)."""
+
+    def __init__(self, timeout: int = 60):
+        self.host, self.timeout = "localhost", timeout
+
+    def run(self, command: str) -> tuple[int, str]:
+        proc = subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=self.timeout)
+        return proc.returncode, proc.stdout
+
+
+# ---------------------------------------------------------------- parsers (raw output -> facts)
+def parse_os(text: str) -> dict:
+    kv = dict(re.findall(r'^([A-Z_]+)="?([^"\n]*)"?$', text, re.M))
+    return {"id": kv.get("ID", ""), "version": kv.get("VERSION_ID", ""), "name": kv.get("PRETTY_NAME", "")}
+
+
+def _version_key(v: str) -> tuple:
+    return tuple(int(x) if x.isdigit() else x for x in re.split(r"[.\-+~]", v))
+
+
+def parse_kernels(running: str, boot: str) -> dict:
+    installed = sorted({m.group(1) for m in re.finditer(r"^vmlinuz-(\S+)$", boot, re.M)}, key=_version_key)
+    running = running.strip()
+    newest = installed[-1] if installed else ""
+    return {"running": running, "installed": installed,
+            "outdated": bool(newest and running and newest != running and
+                             _version_key(newest) > _version_key(running))}
+
+
+def parse_listening(text: str) -> list[dict]:
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        proto, local = parts[0], parts[4]
+        addr, _, port = local.rpartition(":")
+        addr = addr.strip("[]").split("%")[0]
+        if port.isdigit():
+            out.append({"proto": proto, "address": addr, "port": int(port)})
+    return out
+
+
+def parse_states(text: str) -> dict[str, str]:
+    return {p[0]: (p[1] if len(p) > 1 else "") for p in (line.split() for line in text.splitlines()) if p}
+
+
+def parse_nft(text: str) -> dict:
+    if re.search(r"Operation not permitted|Permission denied|command not found|not found", text):
+        return {"readable": False, "chains": 0, "drop_policy": False}
+    return {"readable": True, "chains": len(re.findall(r"^\s*chain\s", text, re.M)),
+            "drop_policy": bool(re.search(r"policy\s+drop", text))}
+
+
+def parse_sshd(main: str, dropins: str) -> dict:
+    """Effective settings outside Match blocks: sshd keeps the first value it reads; the standard
+    `Include /etc/ssh/sshd_config.d/*.conf` line inserts the drop-ins where it appears."""
+    lines: list[str] = []
+    for line in main.splitlines():
+        if re.match(r"\s*Include\s+/etc/ssh/sshd_config\.d/", line, re.I):
+            lines += dropins.splitlines()
+        else:
+            lines.append(line)
+    settings: dict[str, str] = {}
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if re.match(r"Match\s", line, re.I):
+            break  # Match blocks apply to some connections only: the global settings are before them
+        key, _, value = line.partition(" ")
+        settings.setdefault(key.lower(), value.strip().lower())
+    return {k: settings[k] for k in ("passwordauthentication", "permitrootlogin", "kbdinteractiveauthentication",
+                                    "challengeresponseauthentication", "permitemptypasswords", "usepam",
+                                    "x11forwarding", "port", "listenaddress") if k in settings}
+
+
+def parse_apt(simulate: str) -> dict:
+    installs = re.findall(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+) ([^)]*)\)", simulate, re.M)
+    security = sorted({name for name, _old, _new, origin in installs if "-security" in origin})
+    return {"pending": len(installs), "security": security}
+
+
+def parse_reboot(text: str) -> dict:
+    return {"required": "REBOOT-REQUIRED" in text,
+            "packages": sorted({line.strip() for line in text.splitlines() if line.strip() and
+                                line.strip() != "REBOOT-REQUIRED"})}
+
+
+def parse_processes(text: str) -> list[dict]:
+    return [{"user": p[0], "command": p[1]} for p in (line.split(None, 1) for line in text.splitlines())
+            if len(p) == 2]
+
+
+GPU_DEVICES = ("/dev/nvidia", "/dev/dri", "/dev/kfd")
+
+
+def _gpu(h: dict) -> bool:
+    """GPU access: Docker --gpus (DeviceRequests with the gpu capability) or GPU device nodes passed through.
+    Podman 4 does not record CDI devices (nvidia.com/gpu=all) in its inspect output, only in the create command,
+    which aisec does not read: those are not seen."""
+    if any("gpu" in cap for dr in h.get("DeviceRequests") or [] for caps in dr.get("Capabilities") or [] for cap in caps):
+        return True
+    return any(str(d.get(k, "")).startswith(GPU_DEVICES) for d in h.get("Devices") or []
+               for k in ("PathOnHost", "PathInContainer"))
+
+
+def _container(c: dict, created: int | None, digest: str = "") -> dict:
+    h = c.get("host") or {}
+    ports = []
+    for cport, binds in (c.get("ports") or {}).items():
+        for b in binds or []:
+            ports.append({"container_port": cport, "host_ip": b.get("HostIp", ""),
+                          "host_port": int(b["HostPort"]) if str(b.get("HostPort", "")).isdigit() else None})
+    return {
+        "name": c.get("name", "").lstrip("/"), "image": c.get("image", ""), "image_id": c.get("image_id", ""),
+        "digest": c.get("digest") or digest, "state": c.get("state", ""), "user": c.get("user", ""),
+        "systemd_unit": c.get("systemd_unit") or "",
+        "privileged": bool(h.get("Privileged")), "cap_add": h.get("CapAdd") or [],
+        "network_mode": h.get("NetworkMode", ""), "pid_mode": h.get("PidMode", ""),
+        "ipc_mode": h.get("IpcMode", ""),
+        "memory": h.get("Memory") or 0, "cpus": (h.get("NanoCpus") or 0) or (h.get("CpuQuota") or 0),
+        "restart": (h.get("RestartPolicy") or {}).get("Name", ""),
+        "ports": ports, "gpu": _gpu(h),
+        "mounts": [{"source": m.get("Source", ""), "destination": m.get("Destination", ""),
+                    "rw": bool(m.get("RW")), "type": m.get("Type", "")} for m in c.get("mounts") or []],
+        "env_names": sorted(set(c.get("env") or [])),
+        "image_created": created,
+    }
+
+
+def _lines(text: str) -> list[dict]:
+    return [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
+
+
+def parse_podman(containers: str, images: str, rootless: str) -> dict | None:
+    """Containers as metadata: published ports, privileges, namespaces, mounts, limits, restart policy, image,
+    environment variable NAMES. None when Podman is not there."""
+    lines = _lines(containers)
+    if not lines and not images.strip().startswith("["):
+        return None
+    created = {}
+    try:
+        for img in json.loads(images or "[]"):
+            created[img.get("Id", "")] = img.get("Created")
+    except ValueError:
+        pass
+    return {"engine": "podman", "rootless": rootless.strip() == "true",
+            "containers": [_container(c, created.get(c.get("image_id", ""))) for c in lines]}
+
+
+def parse_docker(containers: str, images: str, info: str) -> dict | None:
+    """The same for Docker: digest and creation date come from the image list (one JSON object per line)."""
+    lines = _lines(containers)
+    if not lines and not images.strip():
+        return None
+    known = {}
+    for img in _lines(images):
+        try:
+            when = int(datetime.strptime(img.get("CreatedAt", ""), "%Y-%m-%d %H:%M:%S %z %Z").timestamp())
+        except ValueError:
+            when = None
+        digest = img.get("Digest", "")
+        known[img.get("ID", "")] = (when, digest if digest.startswith("sha256:") else "")
+    return {"engine": "docker", "rootless": "rootless" in info,
+            "containers": [_container(c, *known.get(c.get("image_id", ""), (None, ""))) for c in lines]}
+
+
+def running_images(inv: dict) -> list[dict]:
+    """(name, image, digest) of every container (Podman and Docker): the input of the image scan collector."""
+    return [{"container": c["name"], "image": c["image"], "digest": c["digest"]}
+            for engine in ("podman", "docker") for c in ((inv.get(engine) or {}).get("containers") or [])]
+
+
+def parse_ssh_keys(text: str) -> list[dict]:
+    """Lines "<bits> (<TYPE>) restricted|plain"; bits 0 / UNKNOWN when ssh-keygen could not read the key."""
+    out = []
+    for line in text.splitlines():
+        m = re.fullmatch(r"\s*(\d+) \(([A-Z0-9-]+)\) (restricted|plain)\s*", line)
+        if m:
+            out.append({"bits": int(m.group(1)), "type": m.group(2), "restricted": m.group(3) == "restricted"})
+    return out
+
+
+_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
+_TIMER = re.compile(r"(\S+\.timer)\s+(\S+\.service)\s*$")
+
+
+def _offset_seconds(tz: str) -> int:
+    m = re.fullmatch(r"\s*([+-])(\d{2})(\d{2})\s*", tz or "")
+    return 0 if not m else (1 if m.group(1) == "+" else -1) * (int(m.group(2)) * 3600 + int(m.group(3)) * 60)
+
+
+def parse_backup_timers(text: str, tz: str = "+0000", scope: str = "system") -> list[dict]:
+    """systemctl list-timers --plain lines: NEXT LEFT LAST PASSED UNIT ACTIVATES. The LAST date is the one followed
+    by "... ago" (NEXT is followed by "... left", and either can be "-" / "n/a"). last_run = None: never ran.
+    Dates are in the host's local time; tz is its `date +%z` (a DST change shifts the result by an hour at most)."""
+    out = []
+    for line in text.splitlines():
+        unit = _TIMER.search(line)
+        if not unit:
+            continue
+        before = line[:unit.start()]
+        dates = list(_DATETIME.finditer(before))
+        last = None
+        for i, m in enumerate(dates):
+            segment = before[m.end():dates[i + 1].start() if i + 1 < len(dates) else len(before)]
+            if re.search(r"\bago\b", segment):
+                last = calendar.timegm(time.strptime(m.group(0), "%Y-%m-%d %H:%M:%S")) - _offset_seconds(tz)
+        out.append({"timer": unit.group(1), "service": unit.group(2), "scope": scope, "last_run": last})
+    return out
+
+
+def parse_failed_units(text: str) -> list[str]:
+    return [line.split()[0] for line in text.splitlines() if line.strip() and not line.startswith(" ")]
+
+
+# ---------------------------------------------------------------- nginx
+def _nginx_tokens(text: str):
+    for m in re.finditer(r'#[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|[{};]|[^\s{};"\'#]+', text):
+        tok = m.group(0)
+        if tok.startswith("#"):
+            continue
+        yield tok[1:-1] if tok[:1] in "\"'" else tok
+
+
+def parse_nginx_blocks(text: str) -> list[dict]:
+    """Nested directives: [{name, args, children}] (no includes resolved: enabled files are read directly)."""
+    root: list[dict] = []
+    stack = [root]
+    current: list[str] = []
+    for tok in _nginx_tokens(text):
+        if tok == ";":
+            if current:
+                stack[-1].append({"name": current[0], "args": current[1:], "children": []})
+            current = []
+        elif tok == "{":
+            block = {"name": current[0] if current else "", "args": current[1:], "children": []}
+            stack[-1].append(block)
+            stack.append(block["children"])
+            current = []
+        elif tok == "}":
+            if len(stack) > 1:
+                stack.pop()
+            current = []
+        else:
+            current.append(tok)
+    return root
+
+
+def _directives(block: list[dict], name: str) -> list[list[str]]:
+    return [d["args"] for d in block if d["name"] == name]
+
+
+def parse_nginx(conf: str) -> list[dict]:
+    """One entry per server block: listen, server_name, TLS settings (http-level values inherited),
+    headers (add_header in a server replaces the http-level ones, like nginx), certificate paths, locations."""
+    files = re.split(r"^# FILE (\S+)\n", conf, flags=re.M)
+    servers: list[dict] = []
+    http_level: dict = {"ssl_protocols": None, "ssl_ciphers": None, "headers": []}
+    # nginx.conf first (http-level defaults), then the server blocks of every file
+    for i in range(1, len(files), 2):
+        path, body = files[i], files[i + 1]
+        tree = parse_nginx_blocks(body)
+        http = next((d["children"] for d in tree if d["name"] == "http"), None)
+        scope = http if http is not None else tree  # conf.d / sites-enabled files are already inside http
+        if http is not None:
+            http_level["ssl_protocols"] = (_directives(http, "ssl_protocols") or [None])[0]
+            http_level["ssl_ciphers"] = (_directives(http, "ssl_ciphers") or [[None]])[0][0]
+            http_level["headers"] = [a[0].lower() for a in _directives(http, "add_header") if a]
+        for server in (d for d in scope if d["name"] == "server"):
+            body_s = server["children"]
+            listens = [a for a in _directives(body_s, "listen")]
+            headers = [a[0].lower() for a in _directives(body_s, "add_header") if a]
+            locations = []
+            for loc in (d for d in body_s if d["name"] == "location"):
+                ch = loc["children"]
+                locations.append({
+                    "path": " ".join(loc["args"]),
+                    "restricted": _restricted(ch),
+                    "serves": any(d["name"] in ("root", "proxy_pass", "fastcgi_pass", "alias", "uwsgi_pass")
+                                  for d in ch),
+                })
+            servers.append({
+                "file": path,
+                "listen": [" ".join(a) for a in listens],
+                "ssl": any("ssl" in a or "443" in " ".join(a) for a in listens),
+                "default": any("default_server" in a for a in listens),
+                "local_only": bool(listens) and all(re.match(r"(127\.0\.0\.1|\[::1\]|localhost|unix:)", a[0])
+                                                    for a in listens if a),
+                "server_name": [n for a in _directives(body_s, "server_name") for n in a],
+                "ssl_protocols": (_directives(body_s, "ssl_protocols") or [None])[0] or http_level["ssl_protocols"],
+                "ssl_ciphers": ((_directives(body_s, "ssl_ciphers") or [[None]])[0][0]
+                                or http_level["ssl_ciphers"]),
+                "headers": headers or list(http_level["headers"]),
+                "certificates": [a[0] for a in _directives(body_s, "ssl_certificate") if a],
+                "restricted": _restricted(body_s),
+                "returns": [" ".join(a) for a in _directives(body_s, "return")],
+                "serves": any(d["name"] in ("root", "proxy_pass", "fastcgi_pass") for d in body_s)
+                or any(loc["serves"] for loc in locations),
+                "locations": locations,
+            })
+    return servers
+
+
+def _restricted(block: list[dict]) -> bool:
+    if any(a == ["all"] for a in _directives(block, "deny")):
+        return True
+    if any(a and a[0] != "off" for a in _directives(block, "auth_basic")):
+        return True
+    return bool(_directives(block, "auth_request"))
+
+
+def parse_cert_enddate(text: str) -> int | None:
+    m = re.search(r"notAfter=(.+)", text)
+    if not m:
+        return None
+    try:
+        return calendar.timegm(time.strptime(" ".join(m.group(1).replace("GMT", "").split()), "%b %d %H:%M:%S %Y"))
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- collection
+class HostRecon:
+    def __init__(self, runner, name: str):
+        self.runner, self.name = runner, name
+
+    def _out(self, key: str) -> str:
+        return self.runner.run(COMMANDS[key])[1]
+
+    def collect(self) -> dict:
+        raw = {k: self._out(k) for k in COMMANDS}
+        nginx = parse_nginx(raw["nginx_conf"]) if raw["nginx_conf"].strip() else []
+        certs = {}
+        for path in sorted({c for s in nginx for c in s["certificates"]}):
+            if _SAFE_PATH.match(path):  # paths come from the host's config: validated and quoted
+                certs[path] = parse_cert_enddate(self.runner.run(
+                    f"openssl x509 -noout -enddate -in {shlex.quote(path)} 2>/dev/null")[1])
+        now = int(raw["now"].strip() or time.time())
+        timers = (parse_backup_timers(raw["backup_timers"], raw["tz_offset"], "system")
+                  + parse_backup_timers(raw["backup_timers_user"], raw["tz_offset"], "user"))
+        for t in timers:  # did the last run of each backup service succeed? (unit names validated before use)
+            if re.fullmatch(r"[A-Za-z0-9@._-]{1,200}\.service", t["service"]):
+                user = "--user " if t["scope"] == "user" else ""
+                state = self.runner.run(f"systemctl {user}show -p Result -p ExecMainStatus -p LoadState "
+                                        f"{shlex.quote(t['service'])} 2>/dev/null")[1]
+                t.update(dict(re.findall(r"^(Result|ExecMainStatus|LoadState)=(\S*)$", state, re.M)))
+        lists_age = raw["apt_lists_age"].strip()
+        hub = raw["crowdsec_hub"].strip()
+        return {
+            "format": FORMAT, "host": self.name, "collected_at": now,
+            "os": parse_os(raw["os"]),
+            "kernel": parse_kernels(raw["kernel"], raw["boot"]),
+            "listening": parse_listening(raw["listening"]) if raw["listening"].strip() else None,
+            "firewall": {"services": parse_states(raw["firewall_services"]), "nft": parse_nft(raw["nft"])},
+            "sshd": parse_sshd(raw["sshd_main"], raw["sshd_dropins"]) if raw["sshd_main"].strip() else None,
+            "apt": {**parse_apt(raw["apt_simulate"]),
+                    "lists_age_days": (now - int(lists_age)) // 86400 if lists_age.isdigit() else None}
+            if raw["apt_simulate"].strip() else None,
+            "reboot": parse_reboot(raw["reboot"]),
+            "nginx": {"version": (re.search(r"nginx/(\S+)", raw["nginx_version"]) or [None, ""])[1],
+                      "servers": nginx, "certificates": certs} if nginx else None,
+            "ips": {"services": parse_states(raw["ips_services"]),
+                    "crowdsec_hub_age_days": (now - int(hub)) // 86400 if hub.isdigit() else None},
+            "failed_units": parse_failed_units(raw["failed_units"]),
+            "processes": parse_processes(raw["processes"]),
+            "uid": int(raw["uid"].strip()) if raw["uid"].strip().isdigit() else None,
+            "ssh_keys": parse_ssh_keys(raw["ssh_keys"]),
+            "backups": {"tools": sorted({t.strip() for t in raw["backup_tools"].splitlines() if t.strip()}),
+                        "timers": timers,
+                        "cron": sorted({t.strip() for t in raw["backup_cron"].splitlines() if t.strip()})},
+            "podman": parse_podman(raw["podman_containers"], raw["podman_images"], raw["podman_rootless"]),
+            "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
+        }

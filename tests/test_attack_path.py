@@ -6,11 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from aisec import attack_path, ingest
-from aisec.agents.triage import TriageAgent
-from aisec.attack_path import ADMIN, build_graph, inventory_findings
+from aisec import ingest
 from aisec.cli import main
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
+from aisec.core.triage import TriageAgent
+from aisec.paths import graph as attack_path
+from aisec.paths.graph import ADMIN, build_graph, inventory_findings
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/aws-inventory.json"
@@ -300,7 +301,7 @@ def test_cloudfront_publishes_private_buckets_and_internal_load_balancers(inv):
 
 
 def test_plaintext_credentials_in_environment(inv):
-    from aisec.agents.recon import secret_env_names
+    from aisec.collectors.cloud.aws import secret_env_names
 
     env = {"DB_PASSWORD": "hunter2", "LOG_LEVEL": "info", "UPSTREAM": "https://svc:pa55@api.example.com",
            "KEY": "AKIA" + "ABCDEFGHIJKLMNOP", "API_TOKEN": "", "TOKENIZER_MODEL": "bert", "PASSAGE_ID": "7",
@@ -320,7 +321,7 @@ def test_plaintext_credentials_in_environment(inv):
 
 
 def test_public_invoke_policy_shapes():
-    from aisec.agents.recon import _public_invoke
+    from aisec.collectors.cloud.aws import _public_invoke
 
     aws = {"Effect": "Allow", "Principal": "*", "Action": "lambda:InvokeFunctionUrl",
            "Condition": {"StringEquals": {"lambda:FunctionUrlAuthType": "NONE"}}}
@@ -448,9 +449,9 @@ def test_annotate_and_triage_bonus(inv):
 
 
 def test_mermaid_report_and_label_injection(inv):
-    from aisec.agents.drift import DriftReport
-    from aisec.agents.reporting import ReportingAgent
-    from aisec.attack_path import mermaid
+    from aisec.core.drift import DriftReport
+    from aisec.exports.report import ReportingAgent
+    from aisec.paths.graph import mermaid
 
     findings = inventory_findings(inv)
     chart = mermaid(findings)
@@ -471,8 +472,8 @@ def test_mermaid_report_and_label_injection(inv):
 
 
 def test_slack_message_for_a_new_attack_path(inv):
-    from aisec.agents.drift import DriftReport
-    from aisec.agents.notify import NotifyAgent
+    from aisec.core.drift import DriftReport
+    from aisec.core.notify import NotifyAgent
 
     evil = copy.deepcopy(inv)
     next(i for i in evil["instances"] if i["name"] == "web")["name"] = "web <!channel> <https://evil.test|click>"
@@ -498,7 +499,7 @@ def test_stale_access_keys_are_an_entry_point(inv):
 
 
 def test_choke_points_take_detours_and_residual_steps_into_account(inv):
-    from aisec.attack_path import choke_points
+    from aisec.paths.graph import choke_points
 
     chokes = {c["fix"].split(" (")[0]: c for c in choke_points(build_graph(inv))}
     assert chokes["Replace administrator access of ci-deployer with least privilege"]["cut"] == [
@@ -514,7 +515,7 @@ def test_choke_points_take_detours_and_residual_steps_into_account(inv):
 
 
 def test_vulnerable_image_running_on_an_attack_path_gets_the_bonus(inv):
-    from aisec.models import Finding, Severity
+    from aisec.core.models import Finding, Severity
 
     lab = copy.deepcopy(inv)
     lab["users"][0]["mfa"] = True
@@ -550,7 +551,7 @@ def test_recon_against_moto(tmp_path, monkeypatch):
 
     import requests
 
-    from aisec.agents.recon import AwsRecon
+    from aisec.collectors.cloud.aws import AwsRecon
 
     endpoint = os.environ["AISEC_MOTO_ENDPOINT"]
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
@@ -674,7 +675,7 @@ def test_path_proposal_is_a_valid_targeted_custodian_policy(inv, tmp_path):
 
     import yaml
 
-    from aisec.agents.remediation import RemediationAgent
+    from aisec.remediations.proposals import RemediationAgent
 
     admin = next(f for f in inventory_findings(inv) if f.rule_id == "path-to-admin")
     proposal = RemediationAgent().propose(admin)
@@ -689,7 +690,7 @@ def test_path_proposal_is_a_valid_targeted_custodian_policy(inv, tmp_path):
 
     hostile = copy.deepcopy(admin)
     hostile.raw["edges"][1]["remedy"]["filters"][0]["InstanceId"] = "i-1\nactions: [{type: terminate}]"
-    from aisec.attack_path import custodian_policy
+    from aisec.paths.graph import custodian_policy
     assert custodian_policy(hostile) is None  # unexpected characters: no executable policy
 
 
@@ -700,10 +701,10 @@ def test_break_the_admin_path_on_moto(tmp_path, monkeypatch):
 
     import requests
 
-    from aisec.agents.executor import CustodianExecutor
-    from aisec.agents.recon import AwsRecon
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.kb import KnowledgeBase
+    from aisec.collectors.cloud.aws import AwsRecon
+    from aisec.core.kb import KnowledgeBase
+    from aisec.remediations.custodian import CustodianExecutor
+    from aisec.remediations.proposals import RemediationAgent
 
     endpoint = os.environ["AISEC_MOTO_ENDPOINT"]
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()

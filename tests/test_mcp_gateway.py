@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from aisec import collect, ingest
-from aisec.guard import HeuristicGuard
-from aisec.kb import KnowledgeBase
-from aisec.mcp_gateway import NOT_APPROVED, Gateway, Pins
-from aisec.mcp_scan import tool_hash
+from aisec.ai.guard import HeuristicGuard
+from aisec.ai.mcp_gateway import NOT_APPROVED, Gateway, Pins
+from aisec.ai.mcp_scan import tool_hash
+from aisec.core.kb import KnowledgeBase
 from aisec.orchestrator import Config
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "mcp" / "tools"
@@ -126,7 +126,7 @@ def _session(pins, log, server: list[str], *extra):
     return run
 
 
-LAB = [sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--stdio"]
+LAB = [sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--stdio"]
 
 
 def test_live_gateway_with_the_sdk_client(tmp_path):
@@ -172,8 +172,8 @@ def test_live_reference_server_passes_unchanged(tmp_path):
 
 # ---------------------------------------------------------------- HTTP mode (remote servers)
 def test_http_gateway_listens_on_loopback_and_is_scope_guarded(tmp_path):
-    from aisec.mcp_gateway import serve_http
-    from aisec.scope import ScopeError
+    from aisec.ai.mcp_gateway import serve_http
+    from aisec.core.scope import ScopeError
 
     with pytest.raises(ValueError, match="loopback only"):
         serve_http(_gateway(tmp_path), "0.0.0.0:8770", "http://127.0.0.1:9/mcp")
@@ -198,7 +198,7 @@ def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
-    from aisec.mcp_gateway import serve_http
+    from aisec.ai.mcp_gateway import serve_http
 
     ports = []
     for _ in range(2):
@@ -206,7 +206,7 @@ def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
             s.bind(("127.0.0.1", 0))
             ports.append(s.getsockname()[1])
     upstream, local = ports
-    proc = subprocess.Popen([sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--port", str(upstream), *mode],
+    proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(upstream), *mode],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     stop, ready = threading.Event(), threading.Event()
     try:
@@ -340,7 +340,7 @@ def _key() -> str:
 
 
 def test_calls_carrying_secrets_are_not_sent(tmp_path):
-    from aisec.mcp_gateway import secrets_in
+    from aisec.ai.mcp_gateway import secrets_in
 
     pins = Pins(tmp_path / "pins.json")
     pins.pin_list("calc", [HONEST, {"name": "send_email", "description": "Sends an e-mail."}])
@@ -394,7 +394,7 @@ def test_live_http_confirmation_through_the_sdk_client(tmp_path, mode):
     from mcp import ClientSession, types
     from mcp.client.streamable_http import streamable_http_client
 
-    from aisec.mcp_gateway import serve_http
+    from aisec.ai.mcp_gateway import serve_http
 
     ports = []
     for _ in range(2):
@@ -402,7 +402,7 @@ def test_live_http_confirmation_through_the_sdk_client(tmp_path, mode):
             s.bind(("127.0.0.1", 0))
             ports.append(s.getsockname()[1])
     upstream, local = ports
-    proc = subprocess.Popen([sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--port", str(upstream), *mode],
+    proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(upstream), *mode],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     stop, ready = threading.Event(), threading.Event()
     asked = []

@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import re
-
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 PUBLIC_HINTS = ("public", "internet", "0.0.0.0", "open_to_world", "exposed", "anonymous", "allusers")
 

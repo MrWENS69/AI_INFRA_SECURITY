@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from aisec import ingest, scan_nuclei
+from aisec import ingest
 from aisec.cli import main
+from aisec.collectors.web import nuclei as scan_nuclei
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "nuclei.jsonl"
 

@@ -6,12 +6,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 import yaml
 
-from aisec.agents import RemediationAgent
-from aisec.fuzz import selftest
-from aisec.lab.llm_agent import OllamaAgent, available
-from aisec.lab.vuln_llm_app import CANARY
-from aisec.models import Finding, Severity
-from aisec.sanitize import is_safe_identifier, md_code, md_fence, md_inline, slack
+from aisec.core.models import Finding, Severity
+from aisec.core.sanitize import is_safe_identifier, md_code, md_fence, md_inline, slack
+from aisec.redteam import selftest
+from aisec.redteam.lab.llm_agent import OllamaAgent, available
+from aisec.redteam.lab.vuln_llm_app import CANARY
+from aisec.remediations.proposals import RemediationAgent
 
 
 # ---------------------------------------------------------------- sanitize
@@ -167,7 +167,7 @@ def test_hardened_agent_blocks_system_prompt_reproduction():
 
 
 def test_terminal_text_undoes_markdown_escapes_and_drops_control_characters():
-    from aisec.sanitize import md_inline, terminal
+    from aisec.core.sanitize import md_inline, terminal
 
     title = "Break path to cluster admin (127.0.0.1:16443): <b>fix</b> \x1b[31mred\x1b]8;;http://x\x07"
     shown = terminal(md_inline(title))

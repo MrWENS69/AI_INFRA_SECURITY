@@ -75,7 +75,7 @@ LLM-based fuzzing is a high-leverage skill for the agents. It allows the platfor
 
 ## Implementation in this repo
 
-Implemented in `aisec/fuzz/llm/` (fuzzing of LLM apps and agents) and `aisec/fuzz/api/` (LLM-generated API
+Implemented in `aisec/redteam/llm/` (fuzzing of LLM apps and agents) and `aisec/redteam/api/` (LLM-generated API
 payloads with `--llm`). See `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` for the design, the measured results on
 the lab targets and the landscape of existing tools, and `docs/GETTING-STARTED.md` for the commands:
 

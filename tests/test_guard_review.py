@@ -1,9 +1,9 @@
 """Guard review queue: record blocked / flagged inputs without secrets, label them, measure and calibrate."""
 import json
 
+from aisec.ai.guard import GuardResult, HeuristicGuard, LayeredGuard
+from aisec.ai.guard_review import RecordingGuard, ReviewQueue, calibrate, evaluate_reviewed, redact
 from aisec.cli import main
-from aisec.guard import GuardResult, HeuristicGuard, LayeredGuard
-from aisec.guard_review import RecordingGuard, ReviewQueue, calibrate, evaluate_reviewed, redact
 
 
 class FlagEverything:

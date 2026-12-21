@@ -13,11 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from aisec import collect, ingest, mcp_scan
+from aisec import collect, ingest
+from aisec.ai import mcp_scan
+from aisec.core.kb import KnowledgeBase
+from aisec.core.scope import ScopeError
 from aisec.ingest import mcp
-from aisec.kb import KnowledgeBase
 from aisec.orchestrator import Config
-from aisec.scope import ScopeError
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "mcp"
 SECRETS = ("lab-only-not-a-real-token", "lab-only-password", "lab-only-key")
@@ -118,7 +119,7 @@ def _tool_inv(folder: str, **kw) -> dict:
 
 
 def test_reference_servers_give_no_finding():
-    from aisec.guard import HeuristicGuard
+    from aisec.ai.guard import HeuristicGuard
 
     inv = _tool_inv("benign", guard=HeuristicGuard())
     assert len(inv["tools"]) == 62 and mcp.parse(inv) == []
@@ -157,8 +158,8 @@ def test_rug_pull_between_two_scans(tmp_path):
 
 
 def test_every_mcp_rule_gets_an_mcp_proposal():
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.models import Finding, Severity
+    from aisec.core.models import Finding, Severity
+    from aisec.remediations.proposals import RemediationAgent
 
     agent = RemediationAgent()
     rules = ["mcp-inline-secret", "mcp-unpinned-package", "mcp-unpinned-image", "mcp-remote-plaintext",
@@ -221,7 +222,7 @@ def lab_server():
 
     def start(*extra):
         port = _free_port()
-        proc = subprocess.Popen([sys.executable, "-m", "aisec.lab.vuln_mcp_server", "--port", str(port), *extra],
+        proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(port), *extra],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=os.environ.copy())
         procs.append(proc)
         for _ in range(100):
@@ -282,8 +283,8 @@ def test_auto_approved_tools_and_agent_settings():
 
 
 def test_agent_rules_get_the_agent_proposal():
-    from aisec.agents.remediation import RemediationAgent
-    from aisec.models import Finding, Severity
+    from aisec.core.models import Finding, Severity
+    from aisec.remediations.proposals import RemediationAgent
 
     agent = RemediationAgent()
     for rule in ("mcp-auto-approved-tools", "agent-shell-auto-approved", "agent-never-asks", "agent-auto-approve-all"):

@@ -1,10 +1,11 @@
 """AI workloads in an ``aisec recon k8s`` inventory: Ray, Jupyter, MLflow, model servers and vector databases that
-the internet (or any pod of the cluster) can reach. See aisec.ai_workloads for how they are recognized."""
+the internet (or any pod of the cluster) can reach. See aisec.ai.workloads for how they are recognized."""
 from __future__ import annotations
 
-from aisec import ai_workloads, netpol
-from aisec.attack_path import INTERNET, build_graph
-from aisec.models import Finding, Severity
+from aisec.ai import workloads as ai_workloads
+from aisec.core.models import Finding, Severity
+from aisec.paths import netpol
+from aisec.paths.graph import INTERNET, build_graph
 
 EXPOSED = {  # risk -> (rule, severity)
     "code-execution": ("k8s-ai-code-exec-exposed", Severity.CRITICAL),

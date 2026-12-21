@@ -7,13 +7,13 @@ connection. The ``output`` sentence and the command lines are dropped: a command
 (``mysql -pS3cret``, ``curl -H "Authorization: ..."``).
 
 A pod is reported as ``k8s pod <namespace>/<name>`` and a container with its image, so alerts on a workload that
-is a step of an attack path are tagged by ``aisec.attack_path.annotate`` and raised in triage.
+is a step of an attack path are tagged by ``aisec.paths.graph.annotate`` and raised in triage.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 PRIORITIES = {"emergency": Severity.CRITICAL, "alert": Severity.CRITICAL, "critical": Severity.CRITICAL,
               "error": Severity.HIGH, "warning": Severity.MEDIUM, "notice": Severity.LOW,

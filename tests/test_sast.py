@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from aisec import ingest, sast
+from aisec import ingest
 from aisec.cli import main
+from aisec.collectors.sast import semgrep as sast
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 RULES = {"php-sql-built-with-string-operations": 4, "php-xss-request-data-echoed": 2, "php-include-from-request-data": 2,

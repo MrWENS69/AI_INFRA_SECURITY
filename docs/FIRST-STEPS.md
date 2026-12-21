@@ -72,7 +72,7 @@ Run it again later: the report shows what is new, what got fixed and the trend.
 - **Read-only first**: every recon reads (Describe / List / Get, metadata only); secret values, environment values
   and file contents are never collected.
 - **Your systems only**: fuzzers and web checks refuse non-lab targets unless you pass `--scope` and
-  `--authorized` (`aisec/scope.py`).
+  `--authorized` (`aisec/core/scope.py`).
 - **Nothing destructive without you**: a fix that changes something waits in `aisec approvals` (dry-run first,
   then approve, then apply, then verify).
 

@@ -3,11 +3,13 @@ cloud profile, from schema.ocsf.io)."""
 import json
 
 import jsonschema
-
-from aisec import export_ocsf, export_sarif, ingest
-from aisec.cli import main
-from aisec.orchestrator import Config, Orchestrator
 from conftest import FIXTURES
+
+from aisec import ingest
+from aisec.cli import main
+from aisec.exports import ocsf as export_ocsf
+from aisec.exports import sarif as export_sarif
+from aisec.orchestrator import Config, Orchestrator
 
 SCHEMAS = {profile: json.loads((FIXTURES / "ocsf" / f"detection_finding-1.10.0{suffix}.schema.json").read_text())
            for profile, suffix in (("base", ""), ("cloud", "-cloud"))}

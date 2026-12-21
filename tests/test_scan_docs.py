@@ -1,11 +1,13 @@
 """aisec scan docs: instructions for the model hidden in documents (fixtures: tests/fixtures/docs/)."""
 import json
 
-from aisec import collect, ingest, scan_docs
-from aisec.ingest import docs
-from aisec.kb import KnowledgeBase
-from aisec.orchestrator import Config
 from conftest import FIXTURES
+
+from aisec import collect, ingest
+from aisec.ai import scan_docs
+from aisec.core.kb import KnowledgeBase
+from aisec.ingest import docs
+from aisec.orchestrator import Config
 
 D = FIXTURES / "docs"
 
@@ -32,8 +34,8 @@ def test_every_hiding_technique_is_found():
 
 
 def test_cli_collector_catalog(tmp_path):
-    from aisec.agents.remediation import RemediationAgent
     from aisec.cli import main
+    from aisec.remediations.proposals import RemediationAgent
 
     assert main(["scan", "docs", str(D / "poisoned"), "--out", str(tmp_path / "d.json")]) == 1
     assert main(["scan", "docs", str(D / "clean"), "--out", str(tmp_path / "c.json")]) == 0

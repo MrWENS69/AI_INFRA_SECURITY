@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from aisec.models import Finding, Severity
+from aisec.core.models import Finding, Severity
 
 # impact of a successful attack, by probe module (garak's DEFCON rates how often it succeeded, not impact)
 PROBE_SEVERITY = {

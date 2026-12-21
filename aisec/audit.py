@@ -18,7 +18,7 @@ def doc_folders(root: Path) -> list[Path]:
 
 
 def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel") -> dict:
-    from aisec import mcp_scan, scan_docs, scan_model, scan_workflows
+    from aisec.ai import mcp_scan, scan_docs, scan_model, scan_workflows
     from aisec.orchestrator import Config, Orchestrator
 
     root, out = Path(path), Path(out_dir)
@@ -53,7 +53,7 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
         areas[name]["findings"] = {sev: sum(1 for f in found if f["severity"] == sev)
                                    for sev in ("critical", "high", "medium", "low", "info")}
         areas[name]["top"] = [f["title"] for f in sorted(found, key=lambda f: -f["score"])[:3]]
-    from aisec import aibom
+    from aisec.exports import aibom
 
     bom = aibom.build(root, [])  # what the scans above saw, as one CycloneDX document
     (out / "aibom.cdx.json").write_text(json.dumps(bom, indent=1))

@@ -19,7 +19,7 @@ Send Prowler findings to Slack for real-time alerting and team visibility.
 
 ## Example Script Skeleton
 
-See `scripts/prowler_to_slack.py`, or directly `uv run aisec run -i prowler.ocsf.json --notify` (routing by priority, see `aisec/agents/notify.py`).
+See `scripts/prowler_to_slack.py`, or directly `uv run aisec run -i prowler.ocsf.json --notify` (routing by priority, see `aisec/core/notify.py`).
 
 ## Recommended Content in Slack Messages
 

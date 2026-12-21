@@ -5,12 +5,20 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.agents.notify import NotifyAgent
-from aisec.agents.research import (OsvClient, cvss3_score, intel_changes, osv_findings, osv_severity, parse_purl,
-                                   sbom_purls, upgrade_plan)
 from aisec.cli import main
-from aisec.intel import ThreatIntel
-from aisec.models import Finding, Severity
+from aisec.collectors.images.research import (
+    OsvClient,
+    cvss3_score,
+    intel_changes,
+    osv_findings,
+    osv_severity,
+    parse_purl,
+    sbom_purls,
+    upgrade_plan,
+)
+from aisec.core.intel import ThreatIntel
+from aisec.core.models import Finding, Severity
+from aisec.core.notify import NotifyAgent
 
 FIX = Path(__file__).resolve().parent / "fixtures/osv"
 OSV = json.loads((FIX / "osv-responses.json").read_text())
@@ -114,7 +122,7 @@ def test_intel_changes_and_slack_messages():
 
 
 def test_cli_research_offline(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("aisec.agents.research.requests.Session", FakeOsv)
+    monkeypatch.setattr("aisec.collectors.images.research.requests.Session", FakeOsv)
     out = tmp_path / "osv.json"
     assert main(["research", "sbom", str(FIX / "sbom.cdx.json"), "--cache", str(tmp_path / "c"),
                  "--out", str(out), "--fail-on", "high"]) == 1

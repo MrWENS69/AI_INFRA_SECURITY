@@ -49,7 +49,7 @@ def due(kb, spec: dict, now: float) -> bool:
 
 
 def _recon_aws(spec: dict, out: Path) -> Path:
-    from aisec.agents.recon import AwsRecon
+    from aisec.collectors.cloud.aws import AwsRecon
 
     inv = AwsRecon(region=spec.get("region", "eu-west-1"), endpoint=spec.get("endpoint"),
                    scps=[json.loads(Path(f).read_text()) for f in spec.get("scps", [])]).collect()
@@ -66,8 +66,8 @@ def last_output(kb, name: str) -> Path | None:
 
 
 def _recon_k8s(spec: dict, out: Path, kb) -> Path:
-    from aisec.agents.recon_k8s import K8sRecon
-    from aisec.attack_path import combine
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.paths.graph import combine
 
     inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context")).collect()
     aws = last_output(kb, spec["combine_with"]) if spec.get("combine_with") else None
@@ -78,7 +78,7 @@ def _recon_k8s(spec: dict, out: Path, kb) -> Path:
 
 
 def _recon_host(spec: dict, out: Path) -> Path:
-    from aisec.agents.recon_host import HostRecon, SshRunner
+    from aisec.collectors.host.linux import HostRecon, SshRunner
 
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=bool(spec.get("authorized")))
@@ -87,10 +87,10 @@ def _recon_host(spec: dict, out: Path) -> Path:
 
 
 def _recon_web(spec: dict, out: Path, scope: list[str]) -> Path:
-    from aisec.agents.recon_web import WebRecon
-    from aisec.fuzz.llm import findings_document
+    from aisec.collectors.web.recon import WebRecon
+    from aisec.core.scope import check_target
     from aisec.ingest import web
-    from aisec.scope import check_target
+    from aisec.redteam.llm import findings_document
 
     findings = []
     for url in _as_list(spec.get("urls") or spec.get("url")):
@@ -103,8 +103,8 @@ def _recon_web(spec: dict, out: Path, scope: list[str]) -> Path:
 
 
 def _scan_nuclei(spec: dict, out: Path, scope: list[str]) -> Path:
-    from aisec import scan_nuclei
-    from aisec.scope import check_target
+    from aisec.collectors.web import nuclei as scan_nuclei
+    from aisec.core.scope import check_target
 
     urls = _as_list(spec.get("urls") or spec.get("url"))
     allowed = list(scope) + _as_list(spec.get("scope"))
@@ -118,8 +118,8 @@ def _scan_nuclei(spec: dict, out: Path, scope: list[str]) -> Path:
 
 def _scan_mcp(spec: dict, out: Path, scope: list[str], kb, name: str) -> Path:
     """MCP configurations and tool lists; descriptions that changed since the last run are reported."""
-    from aisec import mcp_scan
-    from aisec.scope import check_target
+    from aisec.ai import mcp_scan
+    from aisec.core.scope import check_target
 
     previous = last_output(kb, name)
     baseline = json.loads(previous.read_text()) if previous else None
@@ -160,7 +160,7 @@ def _follow_jsonl(spec: dict, out: Path, name: str) -> Path | None:
 
 
 def _sast(spec: dict, out: Path) -> Path:
-    from aisec import sast
+    from aisec.collectors.sast import semgrep as sast
 
     sast.scan(spec["path"], out, profile=spec.get("profile", "php"), registry=_as_list(spec.get("registry")))
     return out
@@ -180,11 +180,11 @@ def _sbom(spec: dict, out: Path, cache: str, kb=None) -> Path:
     """SBOM -> advisories. Sources (any combination): path (an SBOM file), uv_project, lockfile (composer.lock,
     package-lock.json natively; other formats through trivy fs), image (registry / local engine / .tar archive,
     optional platform such as linux/arm64), images_from (the containers of a recon-host collector's last run)."""
-    from aisec import sbom_sources
-    from aisec.agents.recon_host import running_images
-    from aisec.agents.research import OsvClient, osv_findings, sbom_purls
-    from aisec.fuzz.llm import findings_document
+    from aisec.collectors.host.linux import running_images
+    from aisec.collectors.images import sbom as sbom_sources
+    from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls
     from aisec.ingest import trivy as trivy_parser
+    from aisec.redteam.llm import findings_document
 
     work = out.with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
@@ -263,17 +263,17 @@ def run_collectors(config, kb, now: float | None = None, notifier=None, force: b
             elif kind == "scan-mcp":
                 produced.append(_scan_mcp(spec, out, getattr(config, "scope", []) or [], kb, name))
             elif kind == "scan-docs":
-                from aisec import scan_docs
+                from aisec.ai import scan_docs
 
                 out.write_text(json.dumps(scan_docs.scan(_as_list(spec.get("paths") or spec.get("path")))))
                 produced.append(out)
             elif kind == "scan-workflows":
-                from aisec import scan_workflows
+                from aisec.ai import scan_workflows
 
                 out.write_text(json.dumps(scan_workflows.scan(_as_list(spec.get("paths") or spec.get("path")))))
                 produced.append(out)
             elif kind == "scan-model":
-                from aisec import scan_model
+                from aisec.ai import scan_model
 
                 out.write_text(json.dumps(scan_model.scan(_as_list(spec.get("paths") or spec.get("path")))))
                 produced.append(out)
@@ -286,7 +286,7 @@ def run_collectors(config, kb, now: float | None = None, notifier=None, force: b
             elif kind == "sbom":
                 produced.append(_sbom(spec, out, spec.get("cache", "data/osv"), kb))
             else:
-                from aisec.agents.research import update_intel
+                from aisec.collectors.images.research import update_intel
 
                 result = update_intel(config.intel_dir, kb, notifier)
                 kb.log(None, "collector", f"{name}:intel", {"kev": result["kev"], "events": len(result["events"])})

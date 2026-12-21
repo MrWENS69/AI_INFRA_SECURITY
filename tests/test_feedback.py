@@ -1,10 +1,10 @@
 """Triage adjustments learned from the team's decisions (accepted risks, resolved findings, fix decisions)."""
-from aisec.agents.triage import TriageAgent
 from aisec.cli import main
-from aisec.feedback import Feedback, RuleStats, learn
-from aisec.intel import ThreatIntel
-from aisec.kb import KnowledgeBase
-from aisec.models import Finding, Proposal, Severity
+from aisec.core.feedback import Feedback, RuleStats, learn
+from aisec.core.intel import ThreatIntel
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Finding, Proposal, Severity
+from aisec.core.triage import TriageAgent
 
 
 def _f(rule, resource, source="prowler", cves=None):

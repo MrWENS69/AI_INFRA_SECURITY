@@ -3,10 +3,11 @@ import json
 import re
 import time
 
-from aisec.kb import KnowledgeBase
-from aisec.orchestrator import Config, Orchestrator
-from aisec.trends import compute, html_section, svg
 from conftest import FIXTURES
+
+from aisec.core.kb import KnowledgeBase
+from aisec.exports.trends import compute, html_section, svg
+from aisec.orchestrator import Config, Orchestrator
 
 
 def _cycles(tmp_path):
