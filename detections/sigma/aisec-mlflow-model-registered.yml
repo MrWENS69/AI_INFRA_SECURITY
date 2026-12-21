@@ -1,0 +1,25 @@
+title: Model registered or created on an exposed MLflow
+id: 0c0f24a8-4f10-5f51-b9da-5798c36b3c9e
+status: experimental
+description: 'A POST reached MLflow''s registry API (/api/2.0/mlflow/registered-models/create or /model-versions/create).
+  MLflow has no authentication by default, so on an exposed server anyone can register a model; loading a planted model (a
+  pickle) later runs code. MITRE ATLAS: AML.T0010.003.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0010.003
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.persistence
+- attack.t1505
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem:
+    - /api/2.0/mlflow/registered-models/create
+    - /api/2.0/mlflow/model-versions/create
+  condition: selection
+falsepositives:
+- A CI job or data scientist registering models on an instance that is meant to be reachable
+level: medium

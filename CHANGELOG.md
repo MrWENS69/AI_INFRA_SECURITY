@@ -7,6 +7,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Sigma rules (log source `category: webserver`) for writes to an exposed MLflow model registry: a model registered
+  or created (`/api/2.0/mlflow/registered-models/create`, `/model-versions/create`) and a version repointed or
+  renamed (`/model-versions/transition-stage`, `/registered-models/rename`) — the steps of model-registry poisoning.
+  Paths confirmed on MLflow 3.19.0 run locally. (#203)
+- `aisec scan model` reads the GGUF header (version, tensor and metadata counts, and `general.*` string metadata such
+  as the architecture and name), bounded and without loading tensors; the architecture and name are surfaced in the
+  AIBOM, and an implausible or truncated header is reported (`model-malformed`) instead of crashing. (#202)
 - `aisec scan model` no longer crashes on a truncated or malformed `.npy`/`.npz` (an uncaught `IndexError`); such a
   file is reported, not raised. (#189)
 - `aisec scan model` flags path traversal (zip-slip) in a model archive: a PyTorch-zip, `.keras` or `.npz` member
@@ -15,6 +22,12 @@ minor version may change Python import paths, never the command line without a n
 - `aisec scan model` detects Keras Lambda-layer code execution: a `.keras` (zip) or legacy `.h5`/HDF5 model with a
   Lambda layer runs arbitrary Python when loaded (Keras's `safe_mode` blocks it), reported as `model-keras-lambda`
   (high). The layer configuration is read as JSON; Keras is never loaded and the serialized code is never decoded. (#187)
+
+### Changed
+
+- The model-scanner test suite (`tests/test_scan_model.py`) carries targeted `# nosemgrep: ...avoid-pickle` markers:
+  it builds pickles on purpose to test the pickle-malware scanner, so Semgrep's avoid-pickle findings there were
+  code-scanning noise. Every other rule still runs on the file. (#201)
 
 ## v0.3.7 - 2026-12-21 - AI apps and model servers from outside, OpenAI-compatible fallback, SIEM detections for exposed services
 

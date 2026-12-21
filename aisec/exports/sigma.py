@@ -14,7 +14,8 @@ Two log sources:
 - Web / reverse-proxy access logs (``category: webserver``): exploitation of the AI services ``aisec recon web``
   finds exposed, keyed on the HTTP method and the URI path only (``cs-method``, ``cs-uri-stem``). Each path is one
   a real service uses or a published CVE names; no request body or header is needed to fire. The same log source
-  catches abuse of an open Ollama (model pull/push/create and delete on ``/api/*``).
+  catches abuse of an open Ollama (model pull/push/create and delete on ``/api/*``) and writes to an open MLflow model registry
+  (register, repoint or rename a model).
 
 Rule ids are UUIDv5 of the rule name, so they stay the same from one export to the next; the files under
 ``detections/sigma/`` are this module's output (a test keeps them in sync). ``matches`` evaluates the subset of
@@ -160,6 +161,26 @@ RULES: list[dict[str, Any]] = [
      "detection": {"selection": {"cs-method": "DELETE", "cs-uri-stem": "/api/delete"}, "condition": "selection"},
      "attack": ["attack.impact", "attack.t1485"],
      "falsepositives": ["The owner or a deployment job removing an old model"]},
+    {"name": "aisec-mlflow-model-registered", "level": "medium", "logsource": WEB,
+     "title": "Model registered or created on an exposed MLflow",
+     "description": "A POST reached MLflow's registry API (/api/2.0/mlflow/registered-models/create or "
+                    "/model-versions/create). MLflow has no authentication by default, so on an exposed server anyone "
+                    "can register a model; loading a planted model (a pickle) later runs code.",
+     "detection": {"selection": {"cs-method": "POST", "cs-uri-stem": [
+         "/api/2.0/mlflow/registered-models/create", "/api/2.0/mlflow/model-versions/create"]},
+         "condition": "selection"},
+     "atlas": ["AML.T0010.003"], "attack": ["attack.persistence", "attack.t1505"],
+     "falsepositives": ["A CI job or data scientist registering models on an instance that is meant to be reachable"]},
+    {"name": "aisec-mlflow-model-repointed", "level": "medium", "logsource": WEB,
+     "title": "Model version repointed or renamed on an exposed MLflow",
+     "description": "A POST reached MLflow's /api/2.0/mlflow/model-versions/transition-stage or "
+                    "/registered-models/rename. On an MLflow open to anyone this moves a poisoned version into "
+                    "Production or renames a model so it is served in place of the real one.",
+     "detection": {"selection": {"cs-method": "POST", "cs-uri-stem": [
+         "/api/2.0/mlflow/model-versions/transition-stage", "/api/2.0/mlflow/registered-models/rename"]},
+         "condition": "selection"},
+     "atlas": ["AML.T0010.003"], "attack": ["attack.impact", "attack.t1565.001"],
+     "falsepositives": ["A model-promotion workflow on an instance that is meant to be reachable"]},
 ]
 
 

@@ -1,0 +1,25 @@
+title: Model version repointed or renamed on an exposed MLflow
+id: 42f87ec9-5bed-5678-94bc-313356826991
+status: experimental
+description: 'A POST reached MLflow''s /api/2.0/mlflow/model-versions/transition-stage or /registered-models/rename. On an
+  MLflow open to anyone this moves a poisoned version into Production or renames a model so it is served in place of the real
+  one. MITRE ATLAS: AML.T0010.003.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0010.003
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.impact
+- attack.t1565.001
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem:
+    - /api/2.0/mlflow/model-versions/transition-stage
+    - /api/2.0/mlflow/registered-models/rename
+  condition: selection
+falsepositives:
+- A model-promotion workflow on an instance that is meant to be reachable
+level: medium

@@ -44,6 +44,11 @@ def parse(data: dict) -> list[Finding]:
                 f"This {fmt} model has a Lambda layer ({', '.join(lambdas[:6])}): Keras runs the Python serialized in "
                 "it when the model is loaded (unless safe_mode is on). Load it only with safe_mode=True, or rebuild the "
                 "model without Lambda layers. aisec read the layer configuration without loading the model.", lambdas)
+        gguf = f.get("gguf") or {}
+        if gguf.get("error"):
+            add("model-malformed", Severity.LOW, f"Malformed GGUF header: {path}",
+                f"{gguf['error']}. The GGUF header could not be read; the file may be truncated or crafted. aisec read "
+                "only the header, never the tensors.")
         broken = [p for p in f.get("pickles", []) if p.get("error")]
         if broken:
             add("model-decode-incomplete", Severity.LOW, f"Model file only partly decoded: {path}",

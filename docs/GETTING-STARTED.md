@@ -1576,7 +1576,8 @@ uv run aisec run -i out/model-scan.json
 - Covered: plain pickles (protocols 0-5, memoized strings resolved for `STACK_GLOBAL`), the pickles inside PyTorch
   zip archives, legacy PyTorch files (several pickles in a row), `.npy` / `.npz` object arrays, and Keras Lambda
   layers (`.keras`, `.h5`). safetensors and GGUF cannot run code on load; a safetensors header that points outside
-  the file is reported as malformed.
+  the file is reported as malformed, and the GGUF header is read for its metadata (architecture, name, tensor and
+  metadata counts) — surfaced in the AIBOM, and an implausible or truncated header is reported (`model-malformed`).
 
 Download a model before loading it, scan it, and prefer its safetensors version; if a pickle must be loaded,
 `torch.load(path, weights_only=True)`. In `aisec watch`, a `scan-model` collector (`paths: [...]`) scans a models
@@ -1870,6 +1871,8 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-open-webui-first-admin-takeover` | Web log (POST `/api/v1/auths/signup`) | medium | (ATT&CK T1136) |
 | `aisec-ollama-model-pulled-or-pushed` | Web log (POST `/api/pull`, `/api/push`, `/api/create`, `/api/copy`) | medium | AML.T0034 (ATT&CK T1496) |
 | `aisec-ollama-model-deleted` | Web log (DELETE `/api/delete`) | medium | (ATT&CK T1485) |
+| `aisec-mlflow-model-registered` | Web log (POST `/api/2.0/mlflow/registered-models/create`, `/model-versions/create`) | medium | AML.T0010.003 (ATT&CK T1505) |
+| `aisec-mlflow-model-repointed` | Web log (POST `/api/2.0/mlflow/model-versions/transition-stage`, `/registered-models/rename`) | medium | AML.T0010.003 (ATT&CK T1565.001) |
 
 The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking

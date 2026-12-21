@@ -235,9 +235,13 @@ def _models(bom: _Bom, root: Path, hash_models: bool, exclude: tuple[str, ...] =
         if _excluded(rel, exclude):
             continue
         imports = entry.get("imports") or []
+        gguf = entry.get("gguf") or {}
+        kv = gguf.get("kv") or {}
         comp = {"type": "machine-learning-model", "bom-ref": bom.ref(f"model:{rel}"), "name": rel,
                 "properties": _props(format=entry.get("format"), path=rel, size=entry.get("size"),
                                      holds_pickles=bool(entry.get("pickles")),
+                                     architecture=kv.get("general.architecture"),
+                                     model_name=kv.get("general.name"),
                                      unsafe_imports=sorted({f"{i['module']}.{i['name']}" for i in imports
                                                             if i.get("class") != "safe"})[:50])}
         if hash_models:
