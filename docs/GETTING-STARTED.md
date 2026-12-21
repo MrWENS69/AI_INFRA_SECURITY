@@ -1210,6 +1210,18 @@ RDP, SMB, kubelet, Ollama, Jupyter, vector databases high; SSH medium; one step 
 groups do not open it. `--cloud-out` adds those ports to a copy of the inventory, and `aisec paths` turns them into
 moves from the internet. The `scan-network` collector runs it in `aisec watch`.
 
+`aisec recon net <target>` goes one step further: it runs the same scope-gated TCP connect scan and then **fingerprints
+every open HTTP(S) port** with the web / AI-service / MCP engine, so the scan adapts to what it finds — an open
+Ollama, vLLM, Jupyter, Qdrant, a CMS... — and reports those services (`web-ai-service-*`, `web-ollama-exposed`,
+`web-model-api-exposed`, `web-mcp-exposed`) alongside the open ports. `--no-fingerprint` lists ports only. It is the
+discovery entry of the universal-scan work (for whatever a targeted scan might miss); active scanning stays behind the
+same authorization guard.
+
+```bash
+uv run aisec recon net 127.0.0.1                         # lab: scan, then fingerprint each open HTTP service
+uv run aisec recon net 10.0.0.0/28 --scope 10.0.0.0/24 --authorized --out out/net.json
+```
+
 ### OWASP ZAP baseline (`aisec scan zap`)
 
 ZAP's baseline spiders a site for a minute and runs its passive rules (headers, cookies, information leaks; no attack
