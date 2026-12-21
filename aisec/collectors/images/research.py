@@ -23,6 +23,7 @@ from urllib.parse import unquote
 
 import requests
 
+from aisec.collectors.base import Context, register
 from aisec.core.models import Finding, Severity
 
 log = logging.getLogger(__name__)
@@ -277,3 +278,11 @@ def update_intel(intel_dir, kb, notifier=None) -> dict:
             titles = {f.fingerprint: f.title for f in open_findings}
             sent = notifier.send(notifier.intel_messages(events, titles))
     return {"kev": kev, "epss": epss, "first_time": first_time, "events": events, "slack": sent}
+
+
+@register("intel", records_output=False)
+def scheduled(spec: dict, ctx: Context) -> None:
+    """``intel``: CISA KEV + EPSS update; alerts on open findings whose risk changed. Nothing to ingest."""
+    result = update_intel(ctx.intel_dir, ctx.kb, ctx.notifier)
+    ctx.kb.log(None, "collector", f"{ctx.name}:intel", {"kev": result["kev"], "events": len(result["events"])})
+    return None

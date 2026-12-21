@@ -17,6 +17,12 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
+from aisec.collectors.base import Context, as_list, last_output, register
+from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls
+from aisec.core.models import findings_document
+from aisec.ingest import trivy as trivy_parser
+from aisec.ingest.host import running_images
+
 _IMAGE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,254}$")
 _PLATFORM = re.compile(r"^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$")
 
@@ -109,3 +115,64 @@ def registry_ref(image: str, digest: str) -> str:
     if ":" in last[-1]:
         name = name.rsplit(":", 1)[0]
     return f"{name}@{digest}" if digest.startswith("sha256:") else image
+
+
+def _dedupe(trivy_findings: list, osv: list) -> list:
+    """OSV and Trivy can report the same CVE on the same package: keep Trivy's (it also covers OS packages)."""
+    seen = {(f.resource.split("@")[0].lower(), c) for f in trivy_findings for c in (f.cves or [f.rule_id])}
+    return [f for f in osv if not any((f.resource.split("@")[0].lower(), c) in seen for c in (f.cves or [f.rule_id]))]
+
+
+@register("sbom", keys={"path", "uv_project", "lockfile", "image", "images_from", "trivy", "platform", "cache"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """SBOM -> advisories. Sources (any combination): path (an SBOM file), uv_project, lockfile (composer.lock,
+    package-lock.json natively; other formats through trivy fs), image (registry / local engine / .tar archive,
+    optional platform such as linux/arm64), images_from (the containers of a recon-host collector's last run)."""
+    out, kb, cache = ctx.out, ctx.kb, spec.get("cache", "data/osv")
+    work = out.with_suffix("")
+    work.mkdir(parents=True, exist_ok=True)
+    sboms: list[tuple[Path, str]] = []   # (CycloneDX / SPDX file, location shown in findings)
+    purls: list[tuple[str, str]] = []    # (purl, location) from lockfiles read natively
+    if spec.get("uv_project"):
+        sbom = out.with_suffix(".cdx.json")
+        subprocess.run(["uv", "export", "--frozen", "--format", "cyclonedx1.5", "--all-extras", "--no-dev",
+                        "-o", str(sbom.resolve())], cwd=spec["uv_project"], check=True, capture_output=True, timeout=300)
+        sboms.append((sbom, sbom.name))
+    for path in as_list(spec.get("path")):
+        sboms.append((Path(path), Path(path).name))
+    images: dict[str, list[str]] = {ref: [] for ref in as_list(spec.get("image"))}  # ref -> containers using it
+    if spec.get("images_from") and kb is not None:
+        inv_file = last_output(kb, spec["images_from"])
+        if inv_file:
+            for c in running_images(json.loads(inv_file.read_text())):
+                images.setdefault(registry_ref(c["image"], c["digest"]), []).append(c["container"])
+    trivy = find_trivy(spec.get("trivy")) if images or any(
+        lockfile_purls(p) is None for p in as_list(spec.get("lockfile"))) else None
+    for i, lock in enumerate(as_list(spec.get("lockfile"))):
+        native = lockfile_purls(lock)
+        if native is None:
+            sboms.append((path_sbom(lock, work / f"lockfile-{i}.cdx.json", trivy), Path(lock).name))
+        else:
+            purls += [(p, Path(lock).name) for p in native]
+    scanned = []
+    for i, (ref, containers) in enumerate(images.items()):  # one scan per image, whatever runs it
+        location = (f"container{'s' if len(containers) > 1 else ''} {', '.join(containers)} ({ref})"
+                    if containers else ref)
+        sbom = image_sbom(ref, work / f"image-{i}.cdx.json", trivy, platform=spec.get("platform"))
+        report = scan_sbom(sbom, work / f"image-{i}.trivy.json", trivy)
+        for f in trivy_parser.parse(report):
+            f.location = location
+            f.tags = sorted(set(f.tags) | {"running-image"})
+            scanned.append(f)
+        sboms.append((sbom, location))
+    client = OsvClient(cache_dir=cache)
+    osv = []
+    for sbom, location in sboms:
+        osv += osv_findings(sbom_purls(json.loads(sbom.read_text())), client, location=location)
+    by_location: dict[str, list[str]] = {}
+    for purl, location in purls:
+        by_location.setdefault(location, []).append(purl)
+    for location, items in by_location.items():
+        osv += osv_findings(items, client, location=location)
+    out.write_text(json.dumps(findings_document(scanned + _dedupe(scanned, osv)), default=str))
+    return out

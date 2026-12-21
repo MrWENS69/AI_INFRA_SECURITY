@@ -143,7 +143,7 @@ def test_recon_host_collector(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- Podman (fixtures captured from real containers)
 def test_podman_containers():
-    from aisec.collectors.host.linux import running_images
+    from aisec.ingest.host import running_images
 
     inv = HostRecon(FixtureRunner("podman"), "lab").collect()
     assert "lab-only-not-a-real-secret" not in json.dumps(inv)  # env values never leave the host
@@ -181,7 +181,7 @@ def test_container_check_rules():
 
 
 def test_docker_containers():
-    from aisec.collectors.host.linux import running_images
+    from aisec.ingest.host import running_images
 
     inv = HostRecon(FixtureRunner("docker"), "lab").collect()
     assert "lab-only-not-a-real-secret" not in json.dumps(inv) and inv["docker"]["engine"] == "docker"

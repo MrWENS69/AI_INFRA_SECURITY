@@ -15,8 +15,8 @@ ALLOWED = {
     "core": {"core"},
     "ai": {"core", "ai"},
     "paths": {"core", "ai", "paths"},
-    "collectors": {*LOWER, "collectors"},
     "ingest": {*LOWER, "ingest"},
+    "collectors": {*LOWER, "ingest", "collectors"},
     "remediations": {*LOWER, "remediations"},
     "exports": {*LOWER, "ingest", "exports"},
     "redteam": {*LOWER, "collectors", "ingest", "remediations", "exports", "redteam"},
@@ -79,7 +79,8 @@ def violations(files: dict[Path, str]) -> list[str]:
                 continue
             if dep == "app":
                 problems.append(f"{mod}:{line} imports the application module {target}")
-            elif layer == "collectors" and dep == "collectors" and target.split(".")[2:3] != mod.split(".")[2:3]:
+            elif (layer == "collectors" and dep == "collectors" and target.split(".")[2:3] != mod.split(".")[2:3]
+                  and target != "aisec.collectors.base"):
                 problems.append(f"{mod}:{line} imports {target}: a collector only imports its own target folder")
             elif dep not in ALLOWED.get(layer, set()):
                 problems.append(f"{mod}:{line} ({layer}) imports {target} ({dep}): not allowed by the layers")
@@ -106,7 +107,9 @@ def test_the_rule_fires():
         PKG / "ingest" / "fake.py": "import aisec.cli\n",                      # the application layer
         PKG / "newthing.py": "x = 1\n",                                        # undeclared top-level module
         PKG / "remediations" / "ok.py": "from aisec.core.models import Finding\nfrom aisec import __version__\n",
-        PKG / "collectors" / "web" / "fake.py": "from aisec.collectors.cloud import aws\nfrom . import recon\n",
+        PKG / "collectors" / "web" / "fake.py": ("from aisec.collectors.cloud import aws\nfrom . import recon\n"
+                                                "from aisec.collectors.base import register\nfrom aisec.ingest import web\n"),
+        PKG / "ingest" / "fake2.py": "from aisec.collectors.web import recon\n",
     }
     found = violations(files)
     assert any(p.startswith("aisec.core.fake:2") and "aisec.redteam.llm" in p for p in found)
@@ -116,4 +119,6 @@ def test_the_rule_fires():
     assert any(p.startswith("aisec.newthing:") for p in found)
     assert not any("remediations.ok" in p for p in found)
     assert any(p.startswith("aisec.collectors.web.fake:1") and "own target folder" in p for p in found)
-    assert not any(p.startswith("aisec.collectors.web.fake:2") for p in found)
+    assert not any(p.startswith(("aisec.collectors.web.fake:2", "aisec.collectors.web.fake:3",
+                                 "aisec.collectors.web.fake:4")) for p in found)
+    assert any(p.startswith("aisec.ingest.fake2:1") for p in found)

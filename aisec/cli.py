@@ -260,7 +260,7 @@ def cmd_learn(args) -> int:
 
 def cmd_research_sbom(args) -> int:
     from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
-    from aisec.redteam.llm import findings_document
+    from aisec.core.models import findings_document
 
     purls = sbom_purls(json.loads(Path(args.sbom).read_text()))
     findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
@@ -285,7 +285,8 @@ def cmd_research_sbom(args) -> int:
 # ---------------------------------------------------------------- fuzzing
 def cmd_fuzz_llm(args) -> int:
     from aisec.core.llm import get_llm
-    from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, OpenAIChatTarget, findings_document
+    from aisec.core.models import findings_document
+    from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, OpenAIChatTarget
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
     if args.system_prompt_file:
@@ -338,8 +339,8 @@ def cmd_fuzz_llm(args) -> int:
 
 def cmd_fuzz_api(args) -> int:
     from aisec.core.llm import get_llm
+    from aisec.core.models import findings_document
     from aisec.redteam.api import ApiFuzzer, load_spec
-    from aisec.redteam.llm import findings_document
 
     base, ops = load_spec(args.spec)
     fuzzer = ApiFuzzer(args.base_url or base, ops, llm=get_llm(args.llm) if args.llm else None,
@@ -357,7 +358,7 @@ def cmd_fuzz_api(args) -> int:
 
 def cmd_fuzz_k8s(args) -> int:
     from aisec.collectors.kubernetes import policies as k8s
-    from aisec.redteam.llm import findings_document
+    from aisec.core.models import findings_document
 
     if args.write_tests:
         d = k8s.write_tests(args.write_tests)
@@ -392,7 +393,7 @@ def _lab_server(hardened: bool, model: str | None = None, guard: str | None = No
 
 
 def _write_findings(path: str, findings, **meta) -> None:
-    from aisec.redteam.llm import findings_document
+    from aisec.core.models import findings_document
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(findings_document(findings, **meta), indent=1, default=str))

@@ -14,6 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.core.scope import check_target
 
 NUCLEI_VERSION = "3.11.1"
@@ -75,3 +76,16 @@ def scan(urls: list[str], out: str | Path, scope: list[str], authorized: bool, t
     if not Path(out).exists():
         Path(out).write_text("")  # nothing found
     return Path(out)
+
+
+@register("scan-nuclei", keys=SCOPE_KEYS | {"templates", "nuclei", "templates_max_age_hours", "severity"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``scan-nuclei``: nuclei on in-scope sites; ``templates`` is a writable folder updated at most once a day."""
+    urls = as_list(spec.get("urls") or spec.get("url"))
+    allowed = list(ctx.scope) + as_list(spec.get("scope"))
+    for url in urls:  # refuse before updating templates or starting anything
+        check_target(url, allowed, bool(spec.get("authorized")))
+    templates = spec.get("templates", "data/nuclei-templates")
+    update_templates(templates, spec.get("nuclei"), float(spec.get("templates_max_age_hours", 24)))
+    return scan(urls, ctx.out.with_suffix(".jsonl"), allowed, bool(spec.get("authorized")), templates,
+                spec.get("severity", "low,medium,high,critical"), spec.get("nuclei"))

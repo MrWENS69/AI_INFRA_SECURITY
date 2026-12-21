@@ -21,9 +21,15 @@ import ssl
 import subprocess
 import time
 import warnings
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import requests
+
+from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.core.models import findings_document
+from aisec.core.scope import check_target
+from aisec.ingest import web as web_parser
 
 FORMAT = "aisec-web-inventory"
 MAX_BYTES = 65536
@@ -265,3 +271,17 @@ class WebRecon:
                            if (r := _fetch(self.session, base + d, timeout=self.timeout)) is not None
                            and r.status_code == 200 and LISTING.search(r.content.decode("utf-8", "replace"))]
         return inv
+
+
+@register("recon-web", keys=SCOPE_KEYS | {"http_url"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-web``: external checks of sites; hosts that are not lab hosts must be in ``scope`` with
+    ``authorized: true``."""
+    findings = []
+    for url in as_list(spec.get("urls") or spec.get("url")):
+        allowed = list(ctx.scope) + as_list(spec.get("scope"))
+        check_target(url, allowed, bool(spec.get("authorized")))
+        findings += web_parser.parse(WebRecon(url, http_url=spec.get("http_url"), scope=tuple(allowed),
+                                              authorized=bool(spec.get("authorized"))).collect())
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    return ctx.out
