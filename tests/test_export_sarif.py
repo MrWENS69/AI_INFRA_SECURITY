@@ -52,3 +52,13 @@ def test_cli(tmp_path, capsys):
     assert main(["export", "sarif", "--out-dir", str(tmp_path / "out"), "--out", str(tmp_path / "x.sarif"),
                  "--root", str(ROOT)]) == 0
     assert "result(s)" in capsys.readouterr().out
+
+
+def test_rule_tags_are_unique():
+    # A finding that already carries "security" (and a repeated tag) must not give duplicate rule tags:
+    # SARIF requires unique tags and code scanning rejects the whole upload otherwise.
+    finding = {"rule_id": "dup-tags", "title": "t", "severity": "high", "resource": "r",
+               "tags": ["security", "mcp", "mcp", "ci"]}
+    sarif = export_sarif.to_sarif([finding], root=ROOT, include_all=True)
+    jsonschema.validate(sarif, SCHEMA)
+    assert sarif["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"] == ["security", "mcp", "ci"]

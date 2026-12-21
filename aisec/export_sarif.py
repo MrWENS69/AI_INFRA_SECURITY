@@ -50,7 +50,8 @@ def to_sarif(findings: list[dict], root: str | Path = ".", include_all: bool = F
                 "shortDescription": {"text": str(f.get("title", rule_id))[:200]},
                 "fullDescription": {"text": str(f.get("description") or f.get("title", ""))[:1000]},
                 "help": {"text": str(f.get("remediation") or "See the aisec report for the proposal.")[:2000]},
-                "properties": {"tags": ["security", *[str(t) for t in f.get("tags", [])][:8]],
+                # SARIF tags must be unique (uniqueItems): code scanning rejects the whole file otherwise
+                "properties": {"tags": list(dict.fromkeys(["security", *(str(t) for t in f.get("tags", []))]))[:9],
                                "security-severity": SECURITY_SEVERITY.get(sev, "5.5")},
             }
         result = {
