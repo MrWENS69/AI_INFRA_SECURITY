@@ -186,3 +186,14 @@ def test_normal_archive_has_no_traversal(tmp_path):
         z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))
         z.writestr("archive/weights/0", b"\x00\x01\x02")
     assert "model-archive-path-traversal" not in _rules(m)
+
+
+def test_malformed_npy_does_not_crash(tmp_path):
+    """A truncated .npy (and one inside a zip) must be reported, never raise (hostile input hardening)."""
+    (tmp_path / "trunc.npy").write_bytes(b"\x93NUMPY\x01\x00\x20\x00")   # claims a header longer than the file
+    assert scan_model.scan_file(tmp_path / "trunc.npy")["format"] in {"npy", "unknown"}
+    z = tmp_path / "bad.npz"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("arr.npy", b"\x93NUMPY\x01\x00\xff\xff")
+    entry = scan_model.scan_file(z)                                      # must not raise
+    assert entry["path"] == str(z)

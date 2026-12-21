@@ -7,6 +7,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec scan model` no longer crashes on a truncated or malformed `.npy`/`.npz` (an uncaught `IndexError`); such a
+  file is reported, not raised. (#189)
 - `aisec scan model` flags path traversal (zip-slip) in a model archive: a PyTorch-zip, `.keras` or `.npz` member
   with an absolute path or a `..` segment overwrites files outside the extraction directory when unpacked, reported
   as `model-archive-path-traversal` (high). The archive index is read; nothing is extracted. (#188)

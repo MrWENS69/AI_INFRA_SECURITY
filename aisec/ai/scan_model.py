@@ -129,13 +129,20 @@ def pickle_imports(data: bytes) -> tuple[list[tuple[str, str]], str | None]:
 
 
 def _npy_pickle(data: bytes) -> bytes | None:
-    """The pickle after the header of an .npy object array, if any."""
-    if not data.startswith(b"\x93NUMPY"):
+    """The pickle after the header of an .npy object array, if any. Returns None for a truncated or malformed file
+    rather than raising, so a hostile .npy cannot crash the scan."""
+    if not data.startswith(b"\x93NUMPY") or len(data) < 10:
         return None
-    major = data[6]
-    length = struct.unpack("<H", data[8:10])[0] if major == 1 else struct.unpack("<I", data[8:12])[0]
-    start = (10 if major == 1 else 12) + length
-    header = data[(10 if major == 1 else 12):start].decode("latin1")
+    try:
+        major = data[6]
+        prefix = 10 if major == 1 else 12
+        length = struct.unpack("<H", data[8:10])[0] if major == 1 else struct.unpack("<I", data[8:12])[0]
+        start = prefix + length
+        if start > len(data):
+            return None
+        header = data[prefix:start].decode("latin1")
+    except (IndexError, struct.error, UnicodeDecodeError):
+        return None
     return data[start:] if "'descr': '|O'" in header or '"descr": "|O"' in header else None
 
 
