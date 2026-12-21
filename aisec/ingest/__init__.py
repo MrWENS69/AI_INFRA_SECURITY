@@ -13,6 +13,7 @@ Supported:
 - aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
 - ShellCheck: ``shellcheck -f json1``
+- Kubescape: ``kubescape scan ... --format json`` (NSA, CIS, MITRE frameworks on a cluster)
 - aisec network scans (``aisec scan network``): open ports, discrepancies with the cloud inventory
 - Cisco AI Defense MCP Scanner: ``mcp-scanner --format raw`` (printed or ``--output``)
 - aisec AI scans: MCP, model files, workflows, documents, agent frameworks (``aisec scan agents``), gateways
@@ -37,6 +38,7 @@ from . import (
     garak,
     host,
     k8s_ai,
+    kubescape,
     llm_gateway,
     mcp,
     mcp_gateway,
@@ -79,6 +81,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("cisco-mcp-scanner", cisco_mcp.detect, cisco_mcp.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("falco", falco.detect, falco.parse),
+    ("kubescape", kubescape.detect, kubescape.parse),
     ("mcp-gateway", mcp_gateway.detect, mcp_gateway.parse),
     ("model-scan", model_scan.detect, model_scan.parse),
     ("workflow-scan", workflows.detect, workflows.parse),

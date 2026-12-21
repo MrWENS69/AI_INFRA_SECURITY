@@ -1145,6 +1145,21 @@ One finding per item and threat (`cisco-mcp-prompt-injection`, `cisco-mcp-tool-p
 `cisco-mcp-data-exfiltration`, `cisco-mcp-credential-harvesting`...), with Cisco's AITech ids as tags and the OWASP /
 ATLAS ids of section 35. Items the scanner calls safe are skipped.
 
+### Kubernetes posture from Kubescape
+
+[Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
+ATT&CK Kubernetes frameworks. aisec reads its JSON report:
+
+```bash
+kubescape scan framework nsa,cis-v1.10.0 --keep-local --format json --output out/kubescape.json
+uv run aisec run -i out/kubescape.json -i out/k8s.json
+```
+
+One finding per failed control and resource (`kubescape-C-0057` privileged container, `kubescape-C-0035` administrative
+roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's
+Kubernetes graph (`k8s Pod shop/debug`), so a failed control on a step of an attack path gets the attack-path bonus in
+triage. Recorded from Kubescape 4.0.23 on the Kubernetes lab (NSA: compliance score 50, 12 controls failed).
+
 ## 24. Runtime alerts from Falco
 
 Posture checks say what could happen; Falco says what is happening. aisec reads Falco's JSON alerts

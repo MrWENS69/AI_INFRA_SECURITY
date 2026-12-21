@@ -39,6 +39,9 @@ minor version may change Python import paths, never the command line without a n
   value and lists where (inventories keep names and flags by design; now it is enforced and tested). CodeQL's
   name-based `py/clear-text-storage-sensitive-data` query, which reported every inventory write, is filtered in
   `.github/codeql/codeql-config.yml` with that reason. (#138)
+- Kubescape results (`kubescape scan ... --format json`): one finding per failed control and resource, severity from the
+  score factor, resources named like the Kubernetes graph so findings on an attack path are raised. Fixture recorded
+  from Kubescape 4.0.23 on the Kubernetes lab. (#139)
 
 ### Fixed
 
