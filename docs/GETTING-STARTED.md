@@ -947,7 +947,15 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
   `initialize` and `tools/list` without authentication (high when a tool writes, sends or runs), an A2A agent card
   that declares no security scheme (low). Read-only discovery: model, tool and skill names are kept, nothing is
   generated or called. `recon-host` also flags model-server and vector-database ports on public addresses (Ollama
-  11434, LM Studio 1234, Qdrant 6333, Milvus 19530, Gradio 7860, Streamlit 8501).
+  11434, LM Studio 1234, Qdrant 6333, Milvus 19530, Gradio 7860, Streamlit 8501);
+- PHP / CMS sites: WordPress, Drupal or Joomla and its version (generator tag or header, `readme.html`, Drupal's
+  `CHANGELOG.txt`, Joomla's manifest: `web-cms-detected`, info; `web-cms-version-exposed`, low), the WordPress plugins
+  and themes the home page loads with their versions (`?ver=`, the plugin's `readme.txt` Stable tag), WordPress
+  `xmlrpc.php` enabled (`web-wordpress-xmlrpc`, medium: bulk password guessing, pingbacks) and the users REST endpoint
+  open to anyone (`web-wordpress-user-enumeration`, low: a count is kept, never the names), framework debug tools left
+  in production (`web-debug-tool-exposed`: Symfony profiler, high; Laravel Ignition, critical when it can run
+  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. Check the versions with
+  `aisec scan nuclei` (section 22).
 
 ```bash
 uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
@@ -959,7 +967,8 @@ It sends requests to the site: lab hosts are allowed by default, anything else m
 `aisec watch`. Lab: the host lab (section 19) also serves a weak site on https://127.0.0.1:18443/ and
 http://127.0.0.1:18080/ (`.git`, `.env`, `phpinfo.php`, a browsable backup folder, a cookie without flags, and a
 JavaScript bundle with an API key generated at build time, and the answers of an Ollama API and of an
-OpenAI-compatible model list).
+OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
+on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
 
 ## 22. nuclei templates on your sites (`aisec scan nuclei`)
 

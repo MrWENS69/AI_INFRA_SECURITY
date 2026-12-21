@@ -47,6 +47,10 @@ minor version may change Python import paths, never the command line without a n
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the
   replay shows the path broken at the fixed step (`aisec demo aws`). (#120)
+- `aisec recon web` on PHP / CMS sites: WordPress, Drupal and Joomla with their version, WordPress plugins and themes
+  with versions, xmlrpc.php, the users REST endpoint (a count), Symfony profiler and Laravel Ignition left on,
+  `composer.json` and Drupal's `CHANGELOG.txt` served; GET only. Lab: `lab/web/cms_lab.py` and its hardened twin. ZAP
+  baseline: #132. (#84)
 
 ### Fixed
 
