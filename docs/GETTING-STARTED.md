@@ -1426,7 +1426,7 @@ SARIF 2.1.0 schema in the tests.
 This repository's Security tab gathers one category per tool: `aisec` (the findings above), `semgrep`, `trivy`
 (`trivy convert` of the same run) and `zizmor` (security-pipeline.yml), CodeQL for Python and the workflows with the
 security-extended queries (codeql.yml), and OpenSSF Scorecard (scorecard.yml, weekly and on `main`, published for the
-README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out.
+README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out; CodeQL's config (`.github/codeql/codeql-config.yml`) filters one name-based query that reported every inventory write, since `write_inventory` redacts credential-shaped values on every write.
 
 ## 32. AI bill of materials (`aisec export aibom`)
 

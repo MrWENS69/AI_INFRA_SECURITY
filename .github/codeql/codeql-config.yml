@@ -1,0 +1,13 @@
+# CodeQL configuration (used by .github/workflows/codeql.yml).
+# py/clear-text-storage-sensitive-data matches on names (secret, password, token) in the data flow, so every
+# inventory write is reported: inventories hold secret *names* and yes / no flags, never values. The guarantee is
+# enforced by aisec itself instead: aisec.core.inventory.write_inventory redacts any credential-shaped value on every
+# write, and tests/test_inventory_writer.py fails if a module writes an inventory without it (#138).
+query-filters:
+  - exclude:
+      id: py/clear-text-storage-sensitive-data
+# deliberately vulnerable code, kept to be found by aisec's own fuzzers and tests
+paths-ignore:
+  - aisec/redteam/lab
+  - tests/fixtures
+  - .semgrep

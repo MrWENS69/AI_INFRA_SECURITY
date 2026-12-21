@@ -35,6 +35,10 @@ minor version may change Python import paths, never the command line without a n
   SC2029, SC2087, SC2086...); the CI runs ShellCheck 0.12.0 (pinned, SHA-256 checked) on the repository's scripts.
   WordPress rule `php-wordpress-handler-without-nonce` (taint: request data written without a nonce or capability
   check). Noise numbers on real projects: #137. (#134)
+- Every inventory write goes through `aisec.core.inventory.write_inventory`, which redacts any credential-shaped
+  value and lists where (inventories keep names and flags by design; now it is enforced and tested). CodeQL's
+  name-based `py/clear-text-storage-sensitive-data` query, which reported every inventory write, is filtered in
+  `.github/codeql/codeql-config.yml` with that reason. (#138)
 
 ### Fixed
 

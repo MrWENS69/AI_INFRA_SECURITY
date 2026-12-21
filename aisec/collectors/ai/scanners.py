@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aisec.ai import mcp_scan, scan_docs, scan_model, scan_workflows
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, last_output, register
+from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_target
 
 
@@ -23,7 +24,7 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
                                    as_list(spec.get("urls") or spec.get("url")), None,
                                    bool(spec.get("fetch_remote")), allowed, authorized,
                                    bool(spec.get("user_configs")), baseline)
-    ctx.out.write_text(json.dumps(inv, indent=1))
+    write_inventory(ctx.out, inv)
     return ctx.out
 
 
