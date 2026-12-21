@@ -1,0 +1,31 @@
+{{- if eq .Values.mode "cycle" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "aisec.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "aisec.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid   # one writer of the SQLite knowledge base
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "aisec.selectorLabels" . | nindent 12 }}
+            {{- with .Values.podLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          restartPolicy: Never
+          {{- include "aisec.podSpec" . | nindent 10 }}
+{{- end }}

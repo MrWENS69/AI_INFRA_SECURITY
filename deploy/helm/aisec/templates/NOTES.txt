@@ -1,0 +1,15 @@
+aisec is installed ({{ .Values.mode }} mode) in namespace {{ .Release.Namespace }}.
+
+Logs:      kubectl -n {{ .Release.Namespace }} logs {{ if eq .Values.mode "watch" }}deploy/{{ include "aisec.fullname" . }}{{ else }}job/<job name>{{ end }}
+Reports:   on the volume, under {{ .Values.config.out_dir }} (latest-report.html, report-run*.md)
+{{- if eq .Values.mode "cycle" }}
+Run now:   kubectl -n {{ .Release.Namespace }} create job --from=cronjob/{{ include "aisec.fullname" . }} aisec-now
+{{- end }}
+{{- if not .Values.rbac.secretNames }}
+
+Secret names are not listed (rbac.secretNames=false): attack paths stop before the secrets a pod can read.
+{{- end }}
+{{- if not .Values.existingSecret }}
+
+No notification secret (existingSecret): findings stay in the reports.
+{{- end }}

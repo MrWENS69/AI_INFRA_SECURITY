@@ -1,0 +1,95 @@
+name: Kubernetes deployment
+
+# The Helm chart (deploy/helm/aisec): strict lint, chart tests (restricted pods, read-only RBAC, our Kyverno policies),
+# then a real install on a kind cluster with the image built from this commit, and one cycle that must see the
+# cluster through the pod's service account. Pinned binaries, SHA-256 checked.
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "aisec/collectors/kubernetes/**"
+      - "aisec/collect.py"
+      - "aisec/orchestrator.py"
+      - "policies/kubernetes/**"
+      - "tests/test_helm.py"
+      - "uv.lock"
+      - ".github/workflows/kubernetes-deploy.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 5 * * 1"   # Mondays: the chart still installs on the current kind node image
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+  HELM_VERSION: "4.3.3"
+  HELM_SHA256: "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+  KIND_VERSION: "0.33.0"
+  KIND_SHA256: "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d"
+  KUBECTL_VERSION: "v1.33.4"
+  KUBECTL_SHA256: "c2ba72c115d524b72aaee9aab8df8b876e1596889d2f3f27d68405262ce86ca1"
+  KYVERNO_VERSION: "1.15.2"
+  KYVERNO_SHA256: "c90520ba24fb8b8df003ec22d6d2621e4a3d3c7497665fdcf84e9eab4ff1dfe0"
+
+jobs:
+  chart:
+    name: Helm chart installs and runs on kind
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install helm, kind, kubectl and kyverno (pinned, checksum verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfLo helm.tgz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz linux-amd64/helm && mv linux-amd64/helm "$RUNNER_TEMP/bin/"
+          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
+          chmod +x "$RUNNER_TEMP/bin/"*
+          rm -rf helm.tgz kyverno.tgz linux-amd64
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Chart tests (lint --strict, restricted pods, read-only RBAC, configuration, Kyverno policies)
+        run: |
+          uv sync --locked
+          uv run pytest -q tests/test_helm.py
+      - name: kind cluster and the image of this commit
+        run: |
+          kind create cluster --name aisec --wait 120s
+          docker build -f deploy/Containerfile -t aisec:ci .
+          kind load docker-image aisec:ci --name aisec
+      - name: Install the chart (cycle mode, recon of this cluster only) and run one cycle
+        run: |
+          helm install aisec deploy/helm/aisec --namespace aisec --create-namespace \
+            --set image.repository=aisec --set image.tag=ci --set image.pullPolicy=Never \
+            --set mode=cycle --set verbose=true \
+            --set-json 'config.collect=[{"kind":"recon-k8s","in_cluster":true}]'
+          kubectl -n aisec create job --from=cronjob/aisec aisec-now
+          kubectl -n aisec wait --for=condition=complete job/aisec-now --timeout=600s || {
+            kubectl -n aisec describe job/aisec-now; kubectl -n aisec logs job/aisec-now; exit 1; }
+          kubectl -n aisec logs job/aisec-now | tee job.log
+          grep -q "collector recon-k8s done" job.log
+          ! grep -q "collector recon-k8s failed" job.log
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n aisec get events --sort-by=.lastTimestamp || true
