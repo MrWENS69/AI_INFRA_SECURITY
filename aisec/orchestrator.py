@@ -24,7 +24,7 @@ from aisec import ingest
 from aisec import paths as attack_path
 from aisec.collect import run_collectors
 from aisec.collectors import base as collectors
-from aisec.core import vex
+from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
 from aisec.core.intel import ThreatIntel
@@ -58,6 +58,7 @@ class Config:
     collect: list[dict] = field(default_factory=list)  # scheduled collectors run by `watch` (aisec/collect.py)
     vex: list[str] = field(default_factory=list)      # OpenVEX documents / folders (aisec/core/vex.py)
     accepted_risks: str | None = None                  # accepted risks as code (aisec/core/accepted.py)
+    crown_jewels: list[str] = field(default_factory=list)  # assets that matter most: globs / namespace:<glob> (paths)
 
     @classmethod
     def load(cls, path: str | Path | None) -> "Config":
@@ -70,6 +71,9 @@ class Config:
             raise ValueError(f"unknown config keys: {sorted(unknown)}")
         for spec in data.get("collect") or []:   # a typo must not silently turn a collector off
             collectors.check(spec)
+        jewels = data.get("crown_jewels") or []
+        if not isinstance(jewels, list) or not all(isinstance(j, str) and j for j in jewels):
+            raise ValueError("crown_jewels: a list of globs (name / ARN) or namespace:<glob>")
         return cls(**data)
 
 
@@ -103,7 +107,7 @@ class Orchestrator:
         self.inventories = []
         for path in paths:
             try:
-                batch = ingest.load_file(path)
+                batch = ingest.load_file(path, crown_jewels=self.config.crown_jewels)
                 findings.extend(batch)
                 if path.is_file() and path.suffix == ".json":  # inventories: kept for what needs more than findings
                     data = ingest.read_json_any(path)
@@ -120,7 +124,9 @@ class Orchestrator:
         self.triage.intel = ThreatIntel.load(self.config.intel_dir)  # a collector may have refreshed KEV / EPSS
         findings, errors = self.ingest(paths)
         if self.config.fuzz and self.fuzz_runner:
-            findings.extend(self.fuzz_runner(self.config))
+            fuzzed = self.fuzz_runner(self.config)
+            taxonomy.annotate(fuzzed)  # fuzz results do not go through ingest
+            findings.extend(fuzzed)
 
         # de-duplicate (same issue reported twice in one cycle)
         unique: dict[str, Finding] = {}

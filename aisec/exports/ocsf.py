@@ -63,6 +63,16 @@ def _resource(f: dict) -> dict | None:
     return out
 
 
+def _taxonomy_types(tags: list) -> list[str]:
+    out = []
+    for tag in map(str, tags):
+        if tag.startswith("owasp-"):
+            out.append("OWASP-" + tag[6:].upper())
+        elif tag.startswith("atlas-"):
+            out.append("MITRE-ATLAS-" + tag[6:].upper())
+    return out
+
+
 def to_event(f: dict, time_ms: int) -> dict:
     sev_id, sev = SEVERITY.get(str(f.get("severity", "")).lower(), (0, "Unknown"))
     event: dict = {
@@ -78,7 +88,8 @@ def to_event(f: dict, time_ms: int) -> dict:
         "finding_info": {
             "uid": f.get("fingerprint", ""), "title": str(f.get("title", ""))[:1000],
             "desc": str(f.get("description", ""))[:8000],
-            "types": [t for t in [f.get("category")] if t],
+            # category, then the AI taxonomy ids: "OWASP-LLM01", "OWASP-ASI02", "MITRE-ATLAS-AML.T0051.001"
+            "types": [t for t in [f.get("category")] if t] + _taxonomy_types(f.get("tags") or []),
             "data_sources": [s for s in [f.get("source")] if s],
             "analytic": {"uid": f.get("rule_id", ""), "name": f.get("rule_id", ""), "type_id": 1, "type": "Rule"},
         },

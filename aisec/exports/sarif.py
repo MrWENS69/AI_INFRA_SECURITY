@@ -51,7 +51,9 @@ def to_sarif(findings: list[dict], root: str | Path = ".", include_all: bool = F
                 "fullDescription": {"text": str(f.get("description") or f.get("title", ""))[:1000]},
                 "help": {"text": str(f.get("remediation") or "See the aisec report for the proposal.")[:2000]},
                 # SARIF tags must be unique (uniqueItems): code scanning rejects the whole file otherwise
-                "properties": {"tags": list(dict.fromkeys(["security", *(str(t) for t in f.get("tags", []))]))[:9],
+                # taxonomy tags (owasp-llm01, owasp-asi02, atlas-aml.t0051.001) first: the cap must not drop them
+                "properties": {"tags": list(dict.fromkeys(["security", *sorted(
+                    (str(t) for t in f.get("tags", [])), key=lambda t: not t.startswith(("owasp-", "atlas-")))]))[:9],
                                "security-severity": SECURITY_SEVERITY.get(sev, "5.5")},
             }
         result = {

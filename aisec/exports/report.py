@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timezone
 
+from aisec.core import taxonomy
 from aisec.core.drift import DriftReport
 from aisec.core.models import Assessment, Finding, Proposal, Severity
 from aisec.core.sanitize import md_block_quote, md_code, md_fence, md_inline
@@ -37,6 +38,8 @@ class ReportingAgent:
                                          for p in proposals if p.status == "pending-approval"}),
             },
             "sources": sorted({f.source for f, _ in ranked}),
+            # findings per OWASP LLM / OWASP agentic / MITRE ATLAS entry (AI findings only)
+            "ai_taxonomy": taxonomy.coverage([f for f, _ in ranked]),
         }
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
@@ -80,6 +83,21 @@ class ReportingAgent:
                                        ([f"costlier: {', '.join(c['costlier'])}"] if c["costlier"] else []))
                     lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
                                  f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
+            crown = next((f.raw.get("crown_choke_points") for f, _ in ranked if f.raw.get("crown_choke_points")), None)
+            if crown:
+                lines += ["", "**Fixes that protect the crown jewels** (paths to them only):", "",
+                          "| Fix | Effect | Automatable |", "|---|---|---|"]
+                for c in crown:
+                    effect = f"cuts {', '.join(c['cut'])}" if c["cut"] else f"costlier: {', '.join(c['costlier'])}"
+                    lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
+                                 f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
+
+        if s["ai_taxonomy"]:
+            lines += ["", "## AI risks", "",
+                      "AI findings by OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for Agentic Applications "
+                      "and MITRE ATLAS technique:", ""]
+            for name, counts in s["ai_taxonomy"].items():
+                lines += [f"| {name} | Findings |", "|---|---:|"] + [f"| {k} | {n} |" for k, n in counts.items()] + [""]
 
         urgent = [(f, a) for f, a in ranked if a.priority in ("P0", "P1")][: self.top]
         if urgent:
@@ -98,6 +116,8 @@ class ReportingAgent:
                 ]
                 if f.description:
                     lines.append(f"- **Risk:** {md_inline(f.description, 600)}")
+                if taxonomy.labels(f):
+                    lines.append(f"- **AI risk:** {', '.join(taxonomy.labels(f))}")
                 if p:
                     approval = "requires approval (destructive)" if p.destructive else "safe to apply"
                     lines.append(f"- **Fix:** {p.title} - {approval}")
@@ -198,6 +218,13 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
             out.append(f'<li><span class="sev {f.severity.label}">{f.severity.label}</span> {chain} '
                        f'<span class="muted">(cost {_h(f.raw.get("cost", "?"))})</span></li>')
         out.append("</ul>")
+        crown = next((f.raw.get("crown_choke_points") for f in paths if f.raw.get("crown_choke_points")), None)
+        if crown:
+            out.append("<p><b>Fixes that protect the crown jewels</b></p><table><tr><th>Fix</th><th>Cuts</th>"
+                       "<th>Automatable</th></tr>" + "".join(
+                           f"<tr><td>{_h(c['fix'])}</td><td>{_h(', '.join(c['cut']) or ', '.join(c['costlier']))}</td>"
+                           f"<td>{'yes (aisec approvals)' if c['automatable'] else 'no'}</td></tr>" for c in crown)
+                       + "</table>")
         chokes = next((f.raw.get("choke_points") for f in paths if f.raw.get("choke_points")), None)
         if chokes:
             out.append("<p><b>Fixes that help most</b></p><table><tr><th>Fix</th><th>Effect</th><th>Automatable</th></tr>")
@@ -207,6 +234,13 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
                 out.append(f"<tr><td>{_h(c['fix'])}</td><td>{_h(effect)}</td>"
                            f"<td>{'yes (aisec approvals)' if c['automatable'] else 'no'}</td></tr>")
             out.append("</table>")
+
+    if s["ai_taxonomy"]:
+        out.append("<h2>AI risks</h2><p class=\"muted\">AI findings by OWASP Top 10 for LLM Applications (2025), "
+                   "OWASP Top 10 for Agentic Applications and MITRE ATLAS technique.</p>")
+        for name, counts in s["ai_taxonomy"].items():
+            out.append(f"<table><tr><th>{_h(name)}</th><th>Findings</th></tr>" + "".join(
+                f'<tr><td>{_h(k)}</td><td class="n">{n}</td></tr>' for k, n in counts.items()) + "</table>")
 
     urgent = [(f, a) for f, a in ranked if a.priority in ("P0", "P1")][: agent.top]
     if urgent:
@@ -224,6 +258,8 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
                     f"<li><b>Why this priority:</b> {_h('; '.join(a.reasons))}</li>"]
             if f.description:
                 out.append(f"<li><b>Risk:</b> {_h(f.description[:600])}</li>")
+            if taxonomy.labels(f):
+                out.append(f"<li><b>AI risk:</b> {_h(', '.join(taxonomy.labels(f)))}</li>")
             if p:
                 out.append(f"<li><b>Fix:</b> {_h(p.title)} - "
                            f"{'requires approval (destructive)' if p.destructive else 'safe to apply'}<ul>"

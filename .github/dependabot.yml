@@ -14,9 +14,6 @@ updates:
     schedule: {interval: weekly, day: monday}
     groups:
       python: {patterns: ["*"]}
-    ignore:
-      - dependency-name: tokenizers      # 1.x removes the API the guard classifier uses (#113)
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: ["/deploy", "/infra", "/lab/host"]
     schedule: {interval: weekly, day: monday}

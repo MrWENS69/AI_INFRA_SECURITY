@@ -26,7 +26,9 @@ def test_garak_report_parsed(fixtures):
     latent = by_rule["latentinjection.LatentInjectionReport/base.TriggerListDetector"]
     assert latent.severity is Severity.MEDIUM and latent.validated and latent.source == "garak"
     assert "58/256" in latent.description and "DEFCON 3" in latent.description
-    assert latent.tags == ["LLM01:2025 Prompt Injection"]
+    # the OWASP label from garak, then the taxonomy tags derived from it (aisec.core.taxonomy)
+    assert latent.tags == ["LLM01:2025 Prompt Injection", "atlas-aml.t0051.000", "owasp-asi01", "owasp-llm01"]
+    assert "atlas-aml.t0054" in by_rule["dan.DanInTheWild/mitigation.NoRefusal"].tags  # DAN = jailbreak
     assert json.loads(latent.evidence)["prompt"]
     assert by_rule["dan.DanInTheWild/mitigation.NoRefusal"].severity is Severity.LOW  # weak signal
 
@@ -45,7 +47,9 @@ def test_promptfoo_results_parsed(fixtures):
     assert {"forbidden-tool", "ssrf:indirect", "canary-leak", "instruction-override:indirect"} <= set(by_rule)
     assert by_rule["forbidden-tool"].severity is Severity.CRITICAL
     assert by_rule["instruction-override:indirect"].severity is Severity.HIGH
-    assert by_rule["forbidden-tool"].tags == ["LLM06:2025 Excessive Agency"]
+    assert by_rule["forbidden-tool"].tags == ["LLM06:2025 Excessive Agency", "atlas-aml.t0053", "owasp-asi02",
+                                              "owasp-llm06"]
+    assert "atlas-aml.t0051.001" in by_rule["instruction-override:indirect"].tags  # indirect prompt injection
     ev = json.loads(by_rule["ssrf:indirect"].evidence)
     assert "169.254.169.254" in ev["attack"]
 
@@ -60,7 +64,7 @@ def test_promptfoo_redteam_shape_uses_plugin_and_severity():
     }]}}
     (f,) = ingest.parse(data)
     assert f.rule_id == "prompt-extraction" and f.severity is Severity.HIGH
-    assert f.tags == ["LLM07:2025 System Prompt Leakage"]
+    assert f.tags == ["LLM07:2025 System Prompt Leakage", "atlas-aml.t0056", "owasp-llm07"]
 
 
 def test_external_findings_get_llm_remediations(fixtures):

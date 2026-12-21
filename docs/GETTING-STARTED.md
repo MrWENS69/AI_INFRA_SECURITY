@@ -282,7 +282,7 @@ injection itself before the model sees it. Two guards, measurable on the same co
 
 ```bash
 uv run aisec guard eval --guard heuristic          # no dependency: detection rate + false positives
-uv sync --extra guard                              # onnxruntime + tokenizers (no torch)
+uv sync --extra guard                              # onnxruntime + tokenizers 0.20+ or 1.x (no torch)
 uv run aisec guard eval --guard classifier         # ProtectAI deberta-v3 (Apache-2.0), ONNX, ~740 MB,
                                                    # pinned revision, hash-checked, cached in data/models
 uv run aisec fuzz llm --lab --lab-model qwen2.5:1.5b --hardened --lab-guard combined   # measure on a real model
@@ -394,6 +394,26 @@ uv run aisec run -i out/inventory.json -i out/detect    # paths become findings;
 # a Trivy / Snyk finding in a container image that an exposed ECS service runs is "on the path" too:
 uv run aisec run -i out/inventory.json -i trivy-image.json
 ```
+
+### Crown jewels: the assets that matter most
+
+Not every bucket or role matters the same. Name the ones that do (a glob on a name, an ARN or a label, or
+`namespace:<glob>` for every Kubernetes resource of a namespace) and their paths come first:
+
+```bash
+uv run aisec paths out/inventory.json --crown-jewel 'customer-*' --crown-jewel 'namespace:payments'
+uv run aisec paths out/inventory.json --crown-jewel 'customer-*' --fixes   # fixes that protect them, then all
+```
+
+```yaml
+# config/aisec.yaml: applied to every inventory aisec run / watch reads
+crown_jewels: ["customer-*", "arn:aws:rds:*:*:db:orders-*", "namespace:payments"]
+```
+
+A path to a crown jewel is critical and tagged `crown-jewel`, even when the jewel is one step from the internet; it
+gets +15 in triage, and so does every scanner finding on such a path. The report adds a table of the fixes that
+protect the crown jewels (choke points computed on their paths only), and `aisec export bloodhound --crown-jewel`
+marks them (`crown_jewel: true`) for BloodHound CE.
 
 ### Explore the graph in BloodHound CE
 
@@ -589,6 +609,7 @@ its code scanning, the summary in the job summary, the HTML report in the `out-d
 | `upload-sarif` | `true` | needs `security-events: write` in the calling job |
 | `sarif-category` | `aisec` | to tell several runs apart in code scanning |
 | `out-dir` | `aisec-out` | inventories, report, SARIF |
+| `exclude` | (none) | globs, one per line, left out of the model file and agent framework scans (`tests/fixtures/*`); `aisec audit ai --exclude` on the command line |
 
 Outputs: `findings` (count), `sarif`, `report`. Pin it to a commit SHA, as for any action.
 
@@ -991,6 +1012,22 @@ uv run aisec scan mcp --url http://127.0.0.1:8765/mcp
 In `aisec watch`, a `scan-mcp` collector (`paths`, `tools`, `urls`, `user_configs`, `fetch_remote`): each run is
 compared with the previous one, so a changed tool description raises `mcp-tool-changed` (see
 `config/aisec.example.yaml`).
+
+### A second opinion: Cisco's MCP scanner
+
+Cisco AI Defense's [MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Apache-2.0) checks tool, prompt
+and resource texts with YARA rules, an LLM-as-judge or behavioral analysis. aisec reads its raw JSON, printed or
+written with `--output`:
+
+```bash
+uv tool install --python 3.13 cisco-ai-mcp-scanner
+mcp-scanner --analyzers yara --format raw --output out/cisco-mcp.json static --tools tools.json   # offline
+uv run aisec run -i out/cisco-mcp.json -i out/mcp-inventory.json
+```
+
+One finding per item and threat (`cisco-mcp-prompt-injection`, `cisco-mcp-tool-poisoning`,
+`cisco-mcp-data-exfiltration`, `cisco-mcp-credential-harvesting`...), with Cisco's AITech ids as tags and the OWASP /
+ATLAS ids of section 35. Items the scanner calls safe are skipped.
 
 ## 24. Runtime alerts from Falco
 
@@ -1398,6 +1435,44 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 | more than 600 requests from one caller in one hour, with the cost when logged (denial of wallet) | medium |
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
+
+## 35. OWASP and MITRE ATLAS ids on AI findings
+
+Every AI finding (MCP, agent settings, gateways, documents, model files, workflows, exposed AI services, LLM and MCP
+code, red team results) carries the ids of three public taxonomies as tags:
+
+| Tag | Taxonomy |
+|---|---|
+| `owasp-llm01` ... `owasp-llm10` | OWASP Top 10 for LLM Applications (2025) |
+| `owasp-asi01` ... `owasp-asi10` | OWASP Top 10 for Agentic Applications (Agent Goal Hijack ... Rogue Agents) |
+| `atlas-aml.t0051.001`, `atlas-aml.t0053`... | MITRE ATLAS techniques |
+
+The report counts findings per id in its **AI risks** section and lists the ids of each urgent finding, the JSON
+summary has them under `ai_taxonomy`, SARIF keeps them as rule tags (filter on them in GitHub code scanning) and OCSF
+puts them in `finding_info.types` (`OWASP-LLM01`, `MITRE-ATLAS-AML.T0051.001`). The mapping is one table,
+`aisec/core/taxonomy.py`: garak, promptfoo and PyRIT results are mapped from the OWASP tag they already carry.
+
+## 36. Agent frameworks: CrewAI, LangChain / LangGraph, AutoGen (`aisec scan agents`)
+
+Many agents are framework code rather than MCP clients. What decides the damage of a prompt injection is what the
+framework lets the agent do. `aisec scan agents` reads Python files (parsed with `ast`, never imported or run),
+CrewAI `agents.yaml` and AutoGen / AG2 JSON component configurations; `aisec audit ai` runs it too.
+
+```bash
+uv run aisec scan agents .                           # a project (dependencies and virtualenvs are skipped)
+uv run aisec run -i out/agent-scan.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `agent-fw-code-execution-unsandboxed` | high | CrewAI `allow_code_execution` with `code_execution_mode="unsafe"`, AutoGen `use_docker=False`, `LocalCommandLineCodeExecutor`, `CodeInterpreterTool(unsafe_mode=True)` |
+| `agent-fw-shell-tool` | high | `ShellTool`, `PythonREPLTool`, `PythonAstREPLTool`, `load_tools(["terminal" / "python_repl"])` |
+| `agent-fw-dangerous-flag` | medium | `allow_dangerous_code` / `allow_dangerous_requests` / `allow_dangerous_deserialization=True` |
+| `agent-fw-no-human-approval` | medium | AutoGen `human_input_mode="NEVER"` on an agent that executes code |
+| `agent-fw-unbounded-loop` | medium | `AgentExecutor(max_iterations=None)`, a LangGraph `recursion_limit` of 1000 or more |
+| `agent-fw-remote-prompt-unpinned` | medium | `hub.pull("owner/name")` without a commit: whoever edits the hub entry edits the agent |
+
+Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
 
 ## Troubleshooting
 

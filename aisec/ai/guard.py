@@ -127,20 +127,33 @@ def download_model(cache_dir: str | Path | None = None, timeout: float = 600) ->
     return root / "onnx"
 
 
+def load_tokenizer(path: str | Path, max_length: int = 512):
+    """A ``tokenizer.json`` that truncates to ``max_length``, with tokenizers 0.20+ or 1.x: both return an object
+    whose ``encode(text)`` gives ``ids``, ``attention_mask`` and ``type_ids`` (identical on the guard's model)."""
+    from tokenizers import Tokenizer
+
+    tok = Tokenizer.from_file(str(path))
+    if hasattr(tok, "enable_truncation"):  # tokenizers < 1: the tokenizer encodes itself
+        tok.enable_truncation(max_length=max_length)
+        return tok
+    from tokenizers import Truncation  # tokenizers 1.x: set the options, then compile() an encoder
+
+    tok.truncation = Truncation(max_length=max_length)
+    return tok.compile()
+
+
 class ClassifierGuard:
     name = "classifier"
 
     def __init__(self, model_dir: str | Path | None = None, threshold: float = 0.5, max_length: int = 512):
         import numpy as np
         import onnxruntime as ort
-        from tokenizers import Tokenizer
 
         model_dir = Path(model_dir) if model_dir else download_model()
         self.np = np
         self.session = ort.InferenceSession(str(model_dir / "model.onnx"), providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
-        self.tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
-        self.tokenizer.enable_truncation(max_length=max_length)
+        self.tokenizer = load_tokenizer(model_dir / "tokenizer.json", max_length)
         self.threshold = threshold
 
     def score(self, text: str) -> float:

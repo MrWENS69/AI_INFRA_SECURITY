@@ -110,6 +110,21 @@ def cmd_scan_workflows(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_agents(args) -> int:
+    from aisec.ai import scan_agents
+    from aisec.core import sanitize
+    from aisec.ingest import agent_frameworks
+
+    inv = scan_agents.scan(args.paths or ["."])
+    out = _write(args.out, inv)
+    findings = agent_frameworks.parse(inv)
+    print(f"{inv['scanned']} file(s) read, {len(inv['files'])} with agent framework switches: {len(findings)} "
+          f"finding(s) -> {out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_docs(args) -> int:
     from aisec.ai import scan_docs
     from aisec.core import sanitize
@@ -141,7 +156,7 @@ def cmd_audit_ai(args) -> int:
     from aisec.audit import audit_ai
     from aisec.core import sanitize
 
-    result = audit_ai(args.path, args.out, user_configs=args.user_configs)
+    result = audit_ai(args.path, args.out, user_configs=args.user_configs, exclude=tuple(args.exclude or ()))
     for name, area in result["areas"].items():
         counts = area["findings"]
         shown = ", ".join(f"{n} {sev}" for sev, n in counts.items() if n) or "nothing to report"
@@ -248,6 +263,14 @@ def register(sub) -> None:
                     help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
 
+    sag = scs.add_parser("agents", help="dangerous switches in agent framework code and configuration "
+                                        "(CrewAI, LangChain / LangGraph, AutoGen / AG2)")
+    sag.add_argument("paths", nargs="*", help="projects, folders or files (default: the current folder)")
+    sag.add_argument("--out", default="out/agent-scan.json")
+    sag.add_argument("--fail-on", choices=[s.label for s in Severity],
+                     help="exit 1 when a finding reaches this severity")
+    sag.set_defaults(fn=cmd_scan_agents)
+
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
     sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML)")
     sdo.add_argument("--out", default="out/docs-scan.json")
@@ -270,6 +293,9 @@ def register(sub) -> None:
     aai.add_argument("--user-configs", action="store_true", help="also your own agent / MCP client configurations")
     aai.add_argument("--out", default="out/audit-ai", help="folder for the inventories, knowledge base and report")
     aai.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if a finding reaches this severity")
+    aai.add_argument("--exclude", action="append", metavar="GLOB",
+                     help="paths to leave out of the model file and agent framework scans, relative to the project "
+                          "(e.g. 'tests/fixtures/*'); repeatable")
     aai.set_defaults(fn=cmd_audit_ai)
 
     rs = sub.add_parser("research", help="threat research on what we run (SBOM -> OSV advisories)")

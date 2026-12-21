@@ -108,3 +108,7 @@ collect:
 
 # OpenVEX documents or folders: vulnerabilities declared not_affected / fixed are set aside (never a CISA KEV one)
 # vex: [vex/]
+
+# Crown jewels: the assets that matter most. Attack paths to them rank first, are critical, and the report lists
+# the fixes that protect them. A glob on a name, an ARN or a label, or namespace:<glob> for a Kubernetes namespace.
+# crown_jewels: ["customer-*", "arn:aws:rds:*:*:db:orders-*", "namespace:payments"]

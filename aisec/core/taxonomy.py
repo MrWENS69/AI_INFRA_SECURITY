@@ -1,0 +1,189 @@
+"""AI risk taxonomies on findings: OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for Agentic Applications
+(ASI), MITRE ATLAS technique ids.
+
+One table for every AI scanner, matched on the rule id (``RULES``): ``tags(finding)`` returns the tags to add
+(``owasp-llm01``, ``owasp-asi02``, ``atlas-aml.t0051.001``), ``ingest`` adds them to every finding it parses, and the
+report, SARIF and OCSF exports carry them from there. ``is_ai(rule)`` says whether a rule belongs to an AI scanner,
+so a test can require a mapping for each new one.
+"""
+from __future__ import annotations
+
+import re
+
+OWASP_LLM = {
+    "LLM01": "Prompt Injection", "LLM02": "Sensitive Information Disclosure", "LLM03": "Supply Chain",
+    "LLM04": "Data and Model Poisoning", "LLM05": "Improper Output Handling", "LLM06": "Excessive Agency",
+    "LLM07": "System Prompt Leakage", "LLM08": "Vector and Embedding Weaknesses", "LLM09": "Misinformation",
+    "LLM10": "Unbounded Consumption",
+}
+OWASP_AGENTIC = {
+    "ASI01": "Agent Goal Hijack", "ASI02": "Tool Misuse and Exploitation", "ASI03": "Identity and Privilege Abuse",
+    "ASI04": "Agentic Supply Chain Vulnerabilities", "ASI05": "Unexpected Code Execution",
+    "ASI06": "Memory and Context Poisoning", "ASI07": "Insecure Inter-Agent Communication",
+    "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
+}
+ATLAS = {
+    "AML.T0010": "ML Supply Chain Compromise", "AML.T0011.000": "User Execution: Unsafe ML Artifacts",
+    "AML.T0020": "Poison Training Data", "AML.T0029": "Denial of ML Service", "AML.T0034": "Cost Harvesting",
+    "AML.T0049": "Exploit Public-Facing Application", "AML.T0051.000": "LLM Prompt Injection: Direct",
+    "AML.T0051.001": "LLM Prompt Injection: Indirect", "AML.T0053": "LLM Plugin Compromise",
+    "AML.T0054": "LLM Jailbreak", "AML.T0055": "Unsecured Credentials", "AML.T0056": "LLM Meta Prompt Extraction",
+    "AML.T0057": "LLM Data Leakage",
+}
+
+# (rule id regex, OWASP LLM ids, OWASP agentic ids, ATLAS ids); the first match wins, so specific rules come first
+RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
+    # agent framework code and configuration (aisec scan agents)
+    (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
+    (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
+    (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010",)),
+    # agent settings and MCP client configurations
+    (r"^agent-no-sandbox$", ("LLM06",), ("ASI05",), ()),
+    (r"^agent-(auto-approve-all|mcp-auto-approved|never-asks|permissions-bypassed|project-servers-auto-enabled|"
+     r"shell-auto-approved|tool-auto-approved)$|^mcp-auto-approved-tools$", ("LLM06",), ("ASI02", "ASI09"), ()),
+    (r"^mcp-(inline-secret|credentials-exposed)$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    (r"^mcp-(unpinned-package|unpinned-image)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
+    (r"^mcp-remote-plaintext$", ("LLM02",), ("ASI07",), ()),
+    (r"^mcp-(broad-filesystem|container-escape)$", ("LLM06",), ("ASI03", "ASI05"), ()),
+    (r"^mcp-tool-(poisoning|invisible-text|shadowing|flagged|exfiltration|sensitive-file)$", ("LLM01",),
+     ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
+    (r"^mcp-tool-(changed|new)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
+    (r"^mcp-tool-command-execution$", ("LLM06",), ("ASI05",), ("AML.T0053",)),
+    # Cisco AI Defense MCP Scanner threats (YARA, LLM-as-judge): tool, prompt and resource texts
+    (r"^cisco-mcp-(prompt-injection|coercive-injection|tool-poisoning|tool-shadowing)$", ("LLM01",),
+     ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
+    (r"^cisco-mcp-data-exfiltration$", ("LLM02",), ("ASI02",), ("AML.T0057",)),
+    (r"^cisco-mcp-credential-harvesting$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    (r"^cisco-mcp-[a-z-]*(code-execution|command-injection|system-manipulation|script-injection|sql-injection)",
+     ("LLM06",), ("ASI05",), ("AML.T0053",)),
+    (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0053",)),
+    # MCP gateway decisions
+    (r"^mcp-gateway-(tool-withheld|tool-changed)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
+    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001",)),
+    (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0057",)),
+    (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
+    (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    # LLM gateway traffic
+    (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001",)),
+    (r"^llm-prompt-injection$", ("LLM01",), ("ASI01",), ("AML.T0051.000", "AML.T0054")),
+    (r"^llm-high-impact-tool-after-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI02"),
+     ("AML.T0051.001", "AML.T0053")),
+    (r"^llm-high-impact-tool$", ("LLM06",), ("ASI02",), ("AML.T0053",)),
+    (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0057",)),
+    (r"^llm-secret-in-prompt:", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034", "AML.T0029")),
+    # documents for RAG pipelines and agents
+    (r"^doc-(hidden-injection|visible-injection|invisible-text|bidi-controls)$", ("LLM01", "LLM08"), ("ASI06",),
+     ("AML.T0051.001",)),
+    # model files
+    (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
+    (r"^model-(unknown-import|malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
+    # AI agents in CI workflows
+    (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
+     ("AML.T0051.001",)),
+    # exposed AI services and workloads
+    (r"^web-(model-api-exposed|ollama-exposed)$|^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$",
+     ("LLM10",), ("ASI03",), ("AML.T0049", "AML.T0034")),
+    (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053")),
+    (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049",)),
+    (r"^k8s-ai-code-exec-(exposed|unisolated)$", ("LLM06",), ("ASI05",), ("AML.T0049",)),
+    (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010",)),
+    (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049",)),
+    (r"^aws-bedrock-no-guardrails$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
+    (r"^aws-(bedrock-no-invocation-logging|sagemaker-[a-z-]+)$", ("LLM03",), ("ASI03",), ()),
+    # LLM application code and MCP server code (Semgrep profiles: rule ids may carry the config path as a prefix)
+    (r"(^|\.)llm-output-to-(code-execution|shell)$", ("LLM05",), ("ASI05",), ()),
+    (r"(^|\.)llm-output-to-(sql|template|html-js)$", ("LLM05",), (), ()),
+    (r"(^|\.)llm-(agent-shell-or-repl-tool|dangerous-flag-enabled)$", ("LLM06",), ("ASI05",), ()),
+    (r"(^|\.)llm-user-input-in-system-prompt$", ("LLM01", "LLM07"), ("ASI01",), ("AML.T0051.000",)),
+    (r"(^|\.)llm-call-without-max-tokens$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
+    (r"(^|\.)mcp-secret-in-tool-result$", ("LLM02",), ("ASI03",), ("AML.T0057",)),
+    (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0051.001",)),
+    (r"(^|\.)mcp-server-listens-on-all-interfaces$", ("LLM06",), ("ASI03",), ("AML.T0049",)),
+    # garak jailbreak probes (the other red team results are mapped from their OWASP LLM tag, see BY_LLM)
+    (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054",)),
+]
+# Red team results (garak, promptfoo, PyRIT) already carry an OWASP LLM tag ("LLM01:2025 Prompt Injection"):
+# the agentic and ATLAS ids follow from it; ":indirect" rules are indirect prompt injection
+BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "LLM01": (("ASI01",), ("AML.T0051.000",)), "LLM02": ((), ("AML.T0057",)), "LLM03": (("ASI04",), ("AML.T0010",)),
+    "LLM04": (("ASI06",), ("AML.T0020",)), "LLM05": (("ASI05",), ()), "LLM06": (("ASI02",), ("AML.T0053",)),
+    "LLM07": ((), ("AML.T0056",)), "LLM08": (("ASI06",), ()), "LLM09": ((), ()),
+    "LLM10": (("ASI08",), ("AML.T0034", "AML.T0029")),
+}
+_LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
+_COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
+AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|"
+                     r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
+
+
+def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+    """(OWASP LLM ids, OWASP agentic ids, ATLAS ids) for a rule id, or None when the table has no entry."""
+    for rx, llm, asi, atlas in _COMPILED:
+        if rx.search(rule_id or ""):
+            return llm, asi, atlas
+    return None
+
+
+def is_ai(rule_id: str) -> bool:
+    return bool(AI_RULE.search(rule_id or ""))
+
+
+def _from_llm_tags(finding) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+    llm = sorted({(m.group(1) or m.group(2)).upper() for t in finding.tags if (m := _LLM_TAG.match(str(t)))})
+    if not llm:
+        return None
+    asi = sorted({a for x in llm for a in BY_LLM.get(x, ((), ()))[0]})
+    atlas = {a for x in llm for a in BY_LLM.get(x, ((), ()))[1]}
+    if "LLM01" in llm and ":indirect" in finding.rule_id:
+        atlas = (atlas - {"AML.T0051.000"}) | {"AML.T0051.001"}
+    return tuple(llm), tuple(asi), tuple(sorted(atlas))
+
+
+def ids(finding) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+    """The taxonomy ids of a finding: from its rule id, else from the OWASP LLM tag a red team parser set."""
+    return lookup(finding.rule_id) or _from_llm_tags(finding)
+
+
+def tags(finding) -> list[str]:
+    """Taxonomy tags for a finding (empty when it is not an AI finding)."""
+    found = ids(finding)
+    if not found:
+        return []
+    llm, asi, atlas = found
+    return [f"owasp-{x.lower()}" for x in llm + asi] + [f"atlas-{x.lower()}" for x in atlas]
+
+
+def labels(finding) -> list[str]:
+    """Readable ids for the report: ["LLM01 Prompt Injection", "ASI01 Agent Goal Hijack", "AML.T0051.001 ..."]."""
+    found = ids(finding)
+    if not found:
+        return []
+    llm, asi, atlas = found
+    return ([f"{x} {OWASP_LLM[x]}" for x in llm] + [f"{x} {OWASP_AGENTIC[x]}" for x in asi]
+            + [f"{x} {ATLAS[x]}" for x in atlas])
+
+
+def annotate(findings) -> None:
+    """Add the taxonomy tags in place (kept sorted, no duplicates)."""
+    for f in findings:
+        extra = tags(f)
+        if extra:
+            f.tags = sorted(set(f.tags) | set(extra))
+
+
+def coverage(findings) -> dict[str, dict[str, int]]:
+    """Findings per taxonomy entry, for the report: {"OWASP LLM": {"LLM01 Prompt Injection": n}, ...}."""
+    tables = (("owasp-llm", "OWASP LLM", OWASP_LLM), ("owasp-asi", "OWASP Agentic", OWASP_AGENTIC),
+              ("atlas-", "MITRE ATLAS", ATLAS))
+    out: dict[str, dict[str, int]] = {}
+    for f in findings:
+        for tag in f.tags:
+            for prefix, name, names in tables:
+                if tag.startswith(prefix):
+                    key = tag.removeprefix("owasp-").removeprefix("atlas-").upper()
+                    label = f"{key} {names.get(key, '')}".strip()
+                    out.setdefault(name, {})[label] = out.setdefault(name, {}).get(label, 0) + 1
+    return {name: dict(sorted(out[name].items())) for _, name, _ in tables if name in out}

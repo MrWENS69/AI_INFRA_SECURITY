@@ -82,9 +82,9 @@ jobs:
       - name: Install Cloud Custodian (isolated uv tool)
         if: steps.scope.outputs.full == 'true'
         run: uv tool install "c7n==${C7N_VERSION}" --with c7n-azure --with c7n-gcp --prerelease allow
-      - name: Install project (the mcp extra serves the poisoned lab MCP server)
+      - name: Install project (the mcp extra serves the poisoned lab MCP server; guard tests the classifier tokenizer)
         if: steps.scope.outputs.full == 'true'
-        run: uv sync --locked --extra anthropic --extra aws --extra mcp
+        run: uv sync --locked --extra anthropic --extra aws --extra mcp --extra guard
       - name: Install promptfoo (pinned; enables the promptfoo end-to-end tests)
         if: steps.scope.outputs.labs == 'true'
         run: npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
@@ -117,6 +117,9 @@ jobs:
             export AISEC_WEB_HTTP=http://127.0.0.1:18080/
           fi
           uv run pytest -q
+      - name: Guard classifier tokenizer on tokenizers 0.x too (the locked version is 1.x)
+        if: steps.scope.outputs.full == 'true'
+        run: uv run --with 'tokenizers>=0.20,<1' pytest -q tests/test_guard.py -k tokenizer
       - name: Attack paths on the labs (diagrams and best fixes in the job summary)
         if: steps.scope.outputs.labs == 'true'
         env:
@@ -200,6 +203,9 @@ jobs:
         with:
           fail-on: high
           upload-sarif: "false"   # the security job uploads this repository's findings already
+          exclude: |   # deliberately vulnerable code: test fixtures and the Semgrep rule test cases
+            tests/fixtures/*
+            .semgrep/*
       - name: The action's outputs
         env:
           FINDINGS: ${{ steps.aisec.outputs.findings }}

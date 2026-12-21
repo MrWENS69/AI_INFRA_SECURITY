@@ -66,7 +66,8 @@ def to_opengraph(graph: AttackGraph) -> dict:
     for nid, data in graph.nodes.items():
         props = {"name": data["label"], "aisec_id": nid, "aisec_kind": data["kind"],
                  "on_attack_path": nid in on_path_nodes,
-                 "is_target": data["kind"] in ("admin", "bucket", "database", "secret", "node") or nid in (ADMIN, K8S_ADMIN)}
+                 "is_target": data["kind"] in ("admin", "bucket", "database", "secret", "node") or nid in (ADMIN, K8S_ADMIN)
+                 or bool(data.get("crown")), "crown_jewel": bool(data.get("crown"))}
         if data.get("keys"):
             props["keys"] = [str(k) for k in data["keys"]]
         if nid == INTERNET:
@@ -91,7 +92,7 @@ def to_opengraph(graph: AttackGraph) -> dict:
     return {"metadata": {"source_kind": SOURCE_KIND}, "graph": {"nodes": nodes, "edges": edges}}
 
 
-def export(inventories: list[dict]) -> dict:
+def export(inventories: list[dict], crown_jewels: list[str] | tuple[str, ...] = ()) -> dict:
     """One payload for one or several inventories (AWS and Kubernetes together give the EKS graph)."""
     inv = inventories[0] if len(inventories) == 1 else combine(inventories)
-    return to_opengraph(build_graph(inv))
+    return to_opengraph(build_graph(inv, crown_jewels))

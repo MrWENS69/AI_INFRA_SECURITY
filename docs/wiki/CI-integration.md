@@ -13,9 +13,10 @@ jobs:
         with: {fail-on: high}
 ```
 
-Every AI check of the repository (MCP configurations, AI agents in workflows, documents, model files, AI-BOM);
-findings in code scanning (SARIF) and the job summary. Inputs: `path`, `fail-on`, `upload-sarif`,
-`sarif-category`, `out-dir`; outputs: `findings`, `sarif`, `report`.
+Every AI check of the repository (MCP configurations, AI agents in workflows, agent frameworks, documents, model
+files, AI-BOM); findings in code scanning (SARIF) and the job summary. Inputs: `path`, `fail-on`, `upload-sarif`,
+`sarif-category`, `out-dir`, `exclude` (globs, one per line, such as deliberately vulnerable `tests/fixtures/*`);
+outputs: `findings`, `sarif`, `report`.
 
 ## pre-commit
 

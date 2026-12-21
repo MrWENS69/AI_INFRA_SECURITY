@@ -130,4 +130,5 @@ def test_dependabot_leaves_the_pins_of_other_updaters_alone():
     import yaml
     cfg = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
     ignored = {i["dependency-name"] for u in cfg["updates"] for i in u.get("ignore", [])}
-    assert {"ghcr.io/astral-sh/uv", "ubuntu", "tokenizers"} <= ignored
+    assert {"ghcr.io/astral-sh/uv", "ubuntu"} <= ignored
+    assert "tokenizers" not in ignored  # the guard handles tokenizers 0.x and 1.x (#113): majors are proposed again

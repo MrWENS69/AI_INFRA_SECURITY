@@ -24,6 +24,9 @@ inputs:
   out-dir:
     description: Where the inventories, the report and the SARIF file are written.
     default: aisec-out
+  exclude:
+    description: Paths to leave out of the model file and agent framework scans, one glob per line, relative to path (e.g. tests/fixtures/*).
+    default: ""
 
 outputs:
   findings:
@@ -52,11 +55,14 @@ runs:
         CHECK_PATH: ${{ inputs.path }}
         FAIL_ON: ${{ inputs.fail-on }}
         OUT_DIR: ${{ inputs.out-dir }}
+        EXCLUDE: ${{ inputs.exclude }}
       run: |
         aisec() { uv run --project "$GITHUB_ACTION_PATH" --no-sync aisec "$@"; }
         mkdir -p "$OUT_DIR"
         status=0
-        aisec audit ai "$CHECK_PATH" --out "$OUT_DIR" ${FAIL_ON:+--fail-on "$FAIL_ON"} > "$OUT_DIR/audit.txt" || status=$?
+        excludes=()
+        while IFS= read -r glob; do [ -n "$glob" ] && excludes+=(--exclude "$glob"); done <<< "$EXCLUDE"
+        aisec audit ai "$CHECK_PATH" --out "$OUT_DIR" ${FAIL_ON:+--fail-on "$FAIL_ON"} "${excludes[@]}" > "$OUT_DIR/audit.txt" || status=$?
         cat "$OUT_DIR/audit.txt"
         aisec export sarif --out-dir "$OUT_DIR" --out "$OUT_DIR/aisec.sarif" --root "$CHECK_PATH" > /dev/null
         findings=$(python3 -c "import json, glob, sys; f = sorted(glob.glob(sys.argv[1] + '/findings-run*.json')); print(len(json.load(open(f[-1]))['findings']) if f else 0)" "$OUT_DIR")

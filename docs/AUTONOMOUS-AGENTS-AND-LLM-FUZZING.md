@@ -240,10 +240,12 @@ Theori 3rd; finalists release their systems under OSI licenses.
 | PurpleLlama (CyberSecEval 4, LlamaFirewall / PromptGuard 2) | benchmarks + input guard models | - |
 | [AgentDojo](https://github.com/ethz-spylab/agentdojo), [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) | stateful agent environments for injection attacks | test harnesses for our own agents |
 
-Taxonomies: [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/) (used by our
-corpus and findings), [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
-(ASI01 Agent Goal Hijack ... ASI10 Rogue Agents), MITRE ATLAS (technique ids in `aisec/redteam/llm/corpus.py`
-should be re-checked against the current ATLAS release).
+Taxonomies: [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/), [OWASP Top 10 for
+Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/) (ASI01 Agent Goal Hijack ...
+ASI10 Rogue Agents) and [MITRE ATLAS](https://atlas.mitre.org/). The fuzz corpus uses the OWASP LLM ids and ATLAS
+technique ids (`aisec/redteam/llm/corpus.py`). Every AI finding gets all three as tags through one table,
+`aisec/core/taxonomy.py`, which only uses ATLAS ids we checked (AML.T0010, T0011.000, T0020, T0029, T0034, T0049,
+T0051.000/.001, T0053, T0054, T0055, T0056, T0057).
 
 ## 5. Research: supply-chain alert that affected this repo
 

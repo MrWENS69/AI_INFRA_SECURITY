@@ -10,37 +10,48 @@ from aisec.paths.graph import FORMAT, INTERNET, AttackGraph, choke_points
 from aisec.paths.kubernetes import _build_k8s
 
 
-def build_graph(inv: dict) -> AttackGraph:
+def build_graph(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()) -> AttackGraph:
+    """The graph of an inventory; crown jewels come from the inventory (``crown_jewels``) and the argument."""
     if inv.get("format") != FORMAT:
         raise ValueError("not an aisec inventory")
     g = AttackGraph()
     g.add_node(INTERNET, "internet", "internet")
     if inv.get("cloud") == "combined":
-        return _build_combined(inv, g)
-    if inv.get("cloud") == "kubernetes":
-        return _build_k8s(inv, g)
-    return _build_aws(inv, g)
+        g = _build_combined(inv, g)
+    elif inv.get("cloud") == "kubernetes":
+        g = _build_k8s(inv, g)
+    else:
+        g = _build_aws(inv, g)
+    patterns = [*inv.get("crown_jewels", []), *crown_jewels]
+    if patterns:
+        g.mark_crown_jewels(patterns)
+    return g
 
 
-def inventory_findings(inv: dict) -> list[Finding]:
-    """Multi-step paths as findings (single-step exposures are already reported by the scanners)."""
-    g = build_graph(inv)
+def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
+    """Multi-step paths as findings (single-step exposures are already reported by the scanners). A path to a
+    crown jewel is critical, tagged ``crown-jewel`` and carries the fixes that protect the crown jewels."""
+    g = build_graph(inv, crown_jewels)
     labels = g.labels
     chokes = choke_points(g, top=5)
+    crown = g.crown_jewels()
+    crown_chokes = choke_points(g, top=5, targets=crown) if crown else []
     cluster = inv.get("cluster") or next((i.get("cluster", "") for i in inv.get("parts", [])
                                           if i.get("cloud") == "kubernetes"), "")  # where Kubernetes plans apply
     out = []
     for p in g.paths():
-        if len(p.edges) < 2:
+        jewel = p.target in crown
+        if len(p.edges) < 2 and not jewel:  # a crown jewel one step from the internet is reported too
             continue
         kind = g.nodes[p.target]["kind"]
-        to_admin = kind in ("admin", "node")  # node takeover: critical too
+        to_admin = kind in ("admin", "node") or jewel  # node takeover and crown jewels: critical too
         fixes = [e.fix for e in p.edges if e.fix]
         steps = "\n".join(f"{n}. {labels[e.src]} -> {labels[e.dst]}: {e.technique}" for n, e in enumerate(p.edges, 1))
         out.append(Finding(
             source="attack-path",
             rule_id=f"path-to-{kind}",
-            title=f"Attack path from the internet to {labels[p.target]} in {len(p.edges)} steps",
+            title=f"Attack path from the internet to {'crown jewel ' if jewel else ''}{labels[p.target]} "
+                  f"in {len(p.edges)} step{'s' if len(p.edges) > 1 else ''}",
             severity=Severity.CRITICAL if to_admin else Severity.HIGH,
             resource=labels[p.target],
             location=" -> ".join(p.nodes),
@@ -49,8 +60,9 @@ def inventory_findings(inv: dict) -> list[Finding]:
             remediation="Break the chain at any step (the first one is usually cheapest): " + "; ".join(fixes),
             cloud=inv.get("cloud", "aws"),
             public=True,
-            tags=["attack-path", "chained"],
+            tags=["attack-path", "chained"] + (["crown-jewel"] if jewel else []),
             raw={"path": p.nodes, "cost": p.cost, "labels": {n: labels[n] for n in p.nodes}, "choke_points": chokes,
+                 **({"crown_jewel": True, "crown_choke_points": crown_chokes} if jewel else {}),
                  "cluster": cluster,
                  "keys": {n: g.nodes[n]["keys"] for n in p.nodes},
                  "edges": [{"from": e.src, "to": e.dst, "technique": e.technique, "fix": e.fix,

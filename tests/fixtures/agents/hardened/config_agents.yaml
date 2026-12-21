@@ -1,0 +1,6 @@
+researcher:
+  role: Researcher
+  goal: Find anything about {topic}
+  backstory: Browses the web
+  allow_code_execution: true
+  code_execution_mode: safe

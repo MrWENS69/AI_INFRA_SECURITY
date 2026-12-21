@@ -18,7 +18,7 @@ anthropic = ["anthropic>=2.0"]
 rl = ["gymnasium>=1.0", "stable-baselines3>=2.3", "numpy>=1.26"]
 guard = [
     "onnxruntime>=1.20",
-    "tokenizers>=0.20,<1",
+    "tokenizers>=0.20,<2",          # 0.x and 1.x: aisec.ai.guard.load_tokenizer handles both APIs
 ]
 aws = [
     "boto3>=1.35",

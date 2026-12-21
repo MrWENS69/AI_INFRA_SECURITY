@@ -10,10 +10,29 @@ minor version may change Python import paths, never the command line without a n
 - `aisec sast --profile mcp`: Semgrep rules for MCP server code (Python mcp / FastMCP, TypeScript SDK): tool
   arguments reaching a shell, `eval`, SQL, file paths or URLs; secrets returned in tool results; computed tool
   descriptions; servers listening on every interface. Inspired by Cisco's MCP scanner. (#116)
+- OWASP Top 10 for LLM Applications, OWASP Top 10 for Agentic Applications and MITRE ATLAS ids on every AI
+  finding (`owasp-llm01`, `owasp-asi02`, `atlas-aml.t0051.001` tags), from one table (`aisec/core/taxonomy.py`).
+  Red team results get theirs from their OWASP tag. The report has an "AI risks" section, SARIF keeps the ids as rule
+  tags and OCSF puts them in `finding_info.types`. (#118)
+- Crown jewels: `crown_jewels:` in the configuration and `aisec paths --crown-jewel <glob>` (names, ARNs, labels,
+  `namespace:<glob>`). Paths to them rank first, are critical (one step away included), get +15 in triage, like the
+  findings on them, and the report lists the fixes that protect them. The BloodHound export marks them. (#119)
+- `aisec scan agents` (also in `aisec audit ai`): CrewAI, LangChain / LangGraph and AutoGen / AG2 agents that run
+  generated code on the host, get a shell or a REPL, turn off a safety switch, skip the human, loop without a limit or
+  pull their prompt from a hub without a commit. Python is parsed with `ast`, never run; CrewAI YAML and AutoGen JSON
+  configurations are read too. (#117)
+- `aisec audit ai --exclude <glob>` and the action's `exclude` input leave deliberately vulnerable test fixtures out
+  of the model file and agent framework scans (and of the AI-BOM). (#117)
+- Cisco AI Defense MCP Scanner results (`mcp-scanner --format raw`, printed or `--output`) become findings next to
+  `aisec scan mcp`: one per tool / prompt / resource and threat, with Cisco's AITech ids and the OWASP / ATLAS ids.
+  Fixtures recorded from mcp-scanner 4.8.9. KubeHound needs a recorded export first: #125. (#121)
 
 ### Changed
 
 - Releases group several merged tickets again (no version per pull request). (#116)
+- The guard extra moves to tokenizers 1.0 (its new compile-then-encode API, same encodings as 0.23 on the guard's
+  model, checked); 0.20+ still works and the CI tests both. Dependabot proposes tokenizers majors again. (#113)
+- Pull requests carry batches of 5 to 10 tickets, one commit each, so the full CI runs once per batch.
 
 ## v0.3.2 - 2026-12-21 - attack paths in BloodHound
 

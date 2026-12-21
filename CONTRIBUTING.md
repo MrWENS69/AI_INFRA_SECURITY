@@ -35,8 +35,9 @@ Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/AR
 
 ## Tickets and labels
 
-Every change starts from an issue (the forms ask what to remove before posting) and ends with one pull request
-that closes it.
+Every change starts from an issue (the forms ask what to remove before posting). Pull requests carry a batch of
+5 to 10 tickets, one commit per ticket, and close them all (`Closes #n` for each): the full CI, labs included, runs
+once per batch instead of once per ticket. A blocking bug fix may go alone.
 
 | Label | Values |
 |---|---|

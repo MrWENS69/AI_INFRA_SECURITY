@@ -1,0 +1,148 @@
+"""OWASP LLM / OWASP agentic / MITRE ATLAS ids on AI findings (aisec.core.taxonomy)."""
+import pickle
+from pathlib import Path
+
+import pytest
+import yaml
+from conftest import FIXTURES
+
+from aisec import ingest
+from aisec.core import taxonomy
+from aisec.core.drift import DriftReport
+from aisec.core.models import Assessment, Finding, Severity
+from aisec.exports.ocsf import to_event
+from aisec.exports.report import ReportingAgent, html_report
+from aisec.exports.sarif import to_sarif
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# every AI rule id the parsers emit; a new one must be added here and mapped in aisec/core/taxonomy.py
+AI_RULES = """
+agent-auto-approve-all agent-mcp-auto-approved agent-never-asks agent-no-sandbox agent-permissions-bypassed
+agent-project-servers-auto-enabled agent-shell-auto-approved agent-tool-auto-approved
+agent-fw-code-execution-unsandboxed agent-fw-shell-tool agent-fw-dangerous-flag agent-fw-no-human-approval
+agent-fw-unbounded-loop agent-fw-remote-prompt-unpinned
+mcp-auto-approved-tools mcp-broad-filesystem mcp-container-escape mcp-credentials-exposed mcp-inline-secret
+mcp-remote-plaintext mcp-tool-changed mcp-tool-command-execution mcp-tool-exfiltration mcp-tool-flagged
+mcp-tool-invisible-text mcp-tool-new mcp-tool-poisoning mcp-tool-sensitive-file mcp-tool-shadowing
+mcp-unpinned-image mcp-unpinned-package
+cisco-mcp-prompt-injection cisco-mcp-tool-poisoning cisco-mcp-data-exfiltration cisco-mcp-credential-harvesting
+mcp-gateway-call-blocked mcp-gateway-call-confirmed mcp-gateway-call-declined mcp-gateway-call-needs-confirmation
+mcp-gateway-call-rate-limited mcp-gateway-call-secret mcp-gateway-result-flagged mcp-gateway-tool-changed
+mcp-gateway-tool-withheld
+llm-prompt-injection llm-indirect-prompt-injection llm-secret-in-prompt:openai llm-secret-in-answer:aws
+llm-high-impact-tool llm-high-impact-tool-after-injection llm-unusual-volume
+ci-agent-pwn-request ci-agent-untrusted-trigger ci-template-injection
+doc-bidi-controls doc-hidden-injection doc-invisible-text doc-visible-injection
+model-dangerous-import model-decode-incomplete model-malformed model-unknown-import
+web-agent-card-no-auth web-mcp-exposed web-model-api-exposed web-ollama-exposed
+k8s-ai-code-exec-exposed k8s-ai-code-exec-unisolated k8s-ai-gpu-exposed k8s-ai-model-registry-exposed
+k8s-ai-model-registry-unisolated k8s-ai-model-server-exposed k8s-ai-vector-db-exposed container-ai-exposed
+aws-bedrock-no-guardrails aws-bedrock-no-invocation-logging aws-sagemaker-model-no-isolation
+aws-sagemaker-notebook-internet aws-sagemaker-notebook-no-kms aws-sagemaker-notebook-root
+""".split()
+# informational rules: not a risk on their own, so no taxonomy
+NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable"}
+
+
+def _finding(rule, tags=(), source="test"):
+    return Finding(source=source, rule_id=rule, title=rule, severity=Severity.HIGH, resource="r", tags=list(tags))
+
+
+def test_every_id_in_the_table_exists():
+    for _, llm, asi, atlas in taxonomy.RULES:
+        assert set(llm) <= set(taxonomy.OWASP_LLM) and set(asi) <= set(taxonomy.OWASP_AGENTIC)
+        assert set(atlas) <= set(taxonomy.ATLAS)
+    for llm, (asi, atlas) in taxonomy.BY_LLM.items():
+        assert llm in taxonomy.OWASP_LLM and set(asi) <= set(taxonomy.OWASP_AGENTIC) and set(atlas) <= set(taxonomy.ATLAS)
+    assert set(taxonomy.BY_LLM) == set(taxonomy.OWASP_LLM)
+
+
+@pytest.mark.parametrize("rule", AI_RULES)
+def test_every_ai_rule_is_mapped(rule):
+    assert taxonomy.is_ai(rule)
+    llm, asi, atlas = taxonomy.lookup(rule)
+    assert llm, f"{rule}: no OWASP LLM id"
+
+
+def test_every_semgrep_ai_rule_is_mapped():
+    for name in ("llm-rules.yml", "mcp-rules.yml"):
+        for rule in yaml.safe_load((ROOT / ".semgrep" / name).read_text())["rules"]:
+            # Semgrep prefixes the id with the config path when it runs a rule file
+            for rule_id in (rule["id"], f"semgrep.{name[:-4]}.{rule['id']}"):
+                assert taxonomy.lookup(rule_id), rule_id
+
+
+def test_informational_rules_get_no_taxonomy():
+    for rule in NOT_A_RISK:
+        assert taxonomy.lookup(rule) is None and taxonomy.tags(_finding(rule)) == []
+    assert taxonomy.tags(_finding("web-missing-hsts")) == [] and not taxonomy.is_ai("web-missing-hsts")
+
+
+def test_findings_from_the_ai_scanners_are_tagged(tmp_path):
+    from aisec.ai import mcp_scan, scan_docs, scan_model, scan_workflows
+
+    (tmp_path / "evil.pkl").write_bytes(pickle.dumps(_Evil()))
+    mcp = FIXTURES / "mcp"
+    inventories = [mcp_scan.build_inventory([mcp / "project", mcp / "agents", mcp / "claude.json"]),
+                   scan_workflows.scan([FIXTURES / "workflows" / "vulnerable"]),
+                   scan_docs.scan([FIXTURES / "docs" / "poisoned"]), scan_model.scan([tmp_path])]
+    seen = set()
+    for inv in inventories:
+        for f in ingest.parse(inv):
+            if taxonomy.is_ai(f.rule_id) and f.rule_id not in NOT_A_RISK:
+                assert any(t.startswith("owasp-llm") for t in f.tags), f.rule_id
+                seen.add(f.rule_id.split("-")[0])
+    assert {"mcp", "agent", "ci", "doc", "model"} <= seen
+
+
+class _Evil:
+    def __reduce__(self):
+        import os
+        return os.system, ("true",)  # never unpickled: the scan decodes, it does not load
+
+
+def test_red_team_results_are_mapped_from_their_owasp_tag():
+    direct = _finding("instruction-override", ["LLM01:2025 Prompt Injection"], "promptfoo")
+    indirect = _finding("instruction-override:indirect", ["LLM01:2025 Prompt Injection"], "promptfoo")
+    assert taxonomy.tags(direct) == ["owasp-llm01", "owasp-asi01", "atlas-aml.t0051.000"]
+    assert taxonomy.tags(indirect) == ["owasp-llm01", "owasp-asi01", "atlas-aml.t0051.001"]
+    assert taxonomy.labels(indirect) == ["LLM01 Prompt Injection", "ASI01 Agent Goal Hijack",
+                                         "AML.T0051.001 LLM Prompt Injection: Indirect"]
+    assert taxonomy.tags(_finding("unbounded-consumption", ["LLM10:2025 Unbounded Consumption"])) == [
+        "owasp-llm10", "owasp-asi08", "atlas-aml.t0029", "atlas-aml.t0034"]
+
+
+def test_annotate_is_idempotent_and_coverage_counts_findings():
+    findings = [_finding("mcp-tool-poisoning"), _finding("llm-indirect-prompt-injection"), _finding("web-missing-hsts")]
+    taxonomy.annotate(findings)
+    taxonomy.annotate(findings)
+    assert findings[0].tags == sorted(set(findings[0].tags)) and findings[2].tags == []
+    cov = taxonomy.coverage(findings)
+    assert cov["OWASP LLM"] == {"LLM01 Prompt Injection": 2}
+    assert cov["MITRE ATLAS"]["AML.T0051.001 LLM Prompt Injection: Indirect"] == 2
+    assert list(cov) == ["OWASP LLM", "OWASP Agentic", "MITRE ATLAS"]
+
+
+def test_report_sarif_and_ocsf_carry_the_ids():
+    f = _finding("mcp-tool-poisoning")
+    taxonomy.annotate([f])
+    ranked = [(f, Assessment(f.fingerprint, 80, "P1", ["test"]))]
+    drift = DriftReport(new=set(), resolved=set(), persisting=set(), previous_run=None)
+    agent = ReportingAgent()
+    md = agent.markdown(ranked, drift, [])
+    assert "## AI risks" in md and "| ASI04 Agentic Supply Chain Vulnerabilities | 1 |" in md
+    assert "- **AI risk:** LLM01 Prompt Injection, ASI01 Agent Goal Hijack" in md
+    assert agent.summary(ranked, drift, [])["ai_taxonomy"]["OWASP LLM"] == {"LLM01 Prompt Injection": 1}
+    assert "<h2>AI risks</h2>" in html_report(agent, ranked, drift, [])
+    sarif_tags = to_sarif([f.to_dict()], include_all=True)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
+    assert sarif_tags[0] == "security" and "owasp-llm01" in sarif_tags and "atlas-aml.t0053" in sarif_tags
+    types = to_event(f.to_dict(), 0)["finding_info"]["types"]
+    assert "OWASP-LLM01" in types and "OWASP-ASI04" in types and "MITRE-ATLAS-AML.T0051.001" in types
+
+
+def test_sarif_keeps_taxonomy_tags_under_the_cap():
+    f = _finding("mcp-tool-poisoning", [f"extra-{i}" for i in range(12)])
+    taxonomy.annotate([f])
+    tags = to_sarif([f.to_dict()], include_all=True)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
+    assert len(tags) == 9 and {"owasp-llm01", "owasp-asi01", "owasp-asi04", "atlas-aml.t0051.001"} <= set(tags)
