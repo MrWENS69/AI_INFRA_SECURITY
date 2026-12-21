@@ -222,9 +222,18 @@ def _hdf5_keras_lambdas(data: bytes) -> list[str]:
     return _keras_lambdas(data[start:end]) if end != -1 else []
 
 
+def _unsafe_member(name: str) -> bool:
+    """A zip member that would be written outside the extraction directory: an absolute path, a Windows drive, or a
+    ``..`` path segment (either separator). Unpacking such an archive is a zip-slip overwrite."""
+    n = name.replace("\\", "/")
+    if n.startswith("/") or (len(n) > 1 and n[1] == ":"):
+        return True
+    return any(part == ".." for part in n.split("/"))
+
+
 def scan_file(path: Path) -> dict:
     entry: dict = {"path": str(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None,
-                   "keras_lambda": []}
+                   "keras_lambda": [], "path_traversal": []}
     with path.open("rb") as fh:
         head = fh.read(16)
     blobs: list[tuple[str, bytes]] = []
@@ -239,6 +248,7 @@ def scan_file(path: Path) -> dict:
                                    else "keras" if is_keras else "npz" if path.suffix == ".npz" else "zip")
                 if is_keras and "config.json" in names and z.getinfo("config.json").file_size <= MAX_PICKLE:
                     entry["keras_lambda"] = _keras_lambdas(z.read("config.json"))
+                entry["path_traversal"] = [n for n in names if _unsafe_member(n)]
                 for n in names:
                     info = z.getinfo(n)
                     if info.file_size > MAX_PICKLE:

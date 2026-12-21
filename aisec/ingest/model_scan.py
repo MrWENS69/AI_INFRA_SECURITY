@@ -31,6 +31,13 @@ def parse(data: dict) -> list[Finding]:
             add("model-unknown-import", Severity.MEDIUM, f"Model file imports unusual callables: {path}",
                 f"{', '.join(unknown[:10])}{' ...' if len(unknown) > 10 else ''}: not what model files usually need. "
                 "Check them before loading; prefer the safetensors version of the model.", unknown)
+        traversal = f.get("path_traversal") or []
+        if traversal:
+            add("model-archive-path-traversal", Severity.HIGH, f"Model archive writes outside its folder: {path}",
+                f"This {fmt} archive has member(s) with an absolute path or a '..' segment "
+                f"({', '.join(traversal[:6])}): unpacking it overwrites files outside the extraction directory "
+                "(zip-slip). Do not extract it; find out where it came from. aisec read the archive index only.",
+                traversal)
         lambdas = f.get("keras_lambda") or []
         if lambdas:
             add("model-keras-lambda", Severity.HIGH, f"Keras model runs code when loaded (Lambda layer): {path}",

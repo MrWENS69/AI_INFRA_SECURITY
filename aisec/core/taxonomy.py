@@ -87,6 +87,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # model files
     (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
     (r"^model-keras-lambda$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
+    (r"^model-archive-path-traversal$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
     (r"^model-(unknown-import|malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
     # AI agents in CI workflows
     (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),

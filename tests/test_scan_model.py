@@ -160,3 +160,29 @@ def test_legacy_h5_keras_lambda_heuristic(tmp_path):
     m.write_bytes(blob)
     rules = _rules(m)
     assert rules.get("model-keras-lambda") == ["h5_lambda"]
+
+
+def test_zip_slip_member_is_flagged(tmp_path):
+    """A model zip whose member escapes the extraction directory (zip-slip): the index is read, nothing extracted."""
+    m = tmp_path / "evil.pt"
+    with zipfile.ZipFile(m, "w") as z:
+        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))
+        z.writestr("../../etc/evil.txt", "x")
+    rules = _rules(m)
+    assert rules.get("model-archive-path-traversal") == ["../../etc/evil.txt"]
+
+
+def test_absolute_member_is_flagged(tmp_path):
+    m = tmp_path / "abs.zip"
+    with zipfile.ZipFile(m, "w") as z:
+        z.writestr("normal.txt", "x")
+        z.writestr("/tmp/planted", "x")
+    assert _rules(m).get("model-archive-path-traversal") == ["/tmp/planted"]
+
+
+def test_normal_archive_has_no_traversal(tmp_path):
+    m = tmp_path / "ok.pt"
+    with zipfile.ZipFile(m, "w") as z:
+        z.writestr("archive/data.pkl", pickle.dumps({"ok": 1}))
+        z.writestr("archive/weights/0", b"\x00\x01\x02")
+    assert "model-archive-path-traversal" not in _rules(m)
