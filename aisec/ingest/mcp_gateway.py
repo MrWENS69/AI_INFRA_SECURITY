@@ -35,8 +35,9 @@ def parse(data: Any) -> list[Finding]:
         if kind == "tool-withheld":
             sev, title = ((Severity.HIGH, f"Poisoned MCP tool withheld by the gateway: {server}/{tool}") if strong else
                           (Severity.LOW, f"New MCP tool waiting for approval: {server}/{tool}"))
-            text = (f"The gateway did not pass this tool to the agent: it is not approved. {detail or 'No poisoning '
-                    'signal.'} Review it: aisec mcp-gateway pending --name {server}.")
+            signals_text = detail or "No poisoning signal."   # outside the f-string: Python 3.11 has no PEP 701
+            text = (f"The gateway did not pass this tool to the agent: it is not approved. {signals_text} "
+                    f"Review it: aisec mcp-gateway pending --name {server}.")
         elif kind == "tool-changed":
             sev, title = Severity.HIGH, f"MCP tool changed after approval, withheld: {server}/{tool}"
             text = (f"The description differs from the approved one (sha256 {str(e.get('previous_sha256'))[:12]} -> "
