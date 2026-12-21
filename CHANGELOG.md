@@ -7,13 +7,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
-- Detection gaps: `aisec research gaps` and the `kev-match` collector match the CVEs added to KEV lately with
-  the products in the inventories (images, nginx, OS, AI workloads) and tell which ones aisec can detect (nuclei
-  template, package advisory); the daily run opens a `detection-gap` issue per gap and closes it once covered. (#75)
-- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
-  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
-  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
-  `aisec intel update --summary --json-out`. (#73)
+- Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
+  request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
@@ -27,6 +22,13 @@ minor version may change Python import paths, never the command line without a n
 - Reusable GitHub Action (`uses: MrWENS69/AI_INFRA_SECURITY@<version>`): every AI check, SARIF to code
   scanning, a job summary; pre-commit hooks for workflows, MCP configurations, documents and model files;
   `--out -` and `--fail-on` on `aisec scan mcp|workflows|docs|model`. (#81)
+- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
+  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
+  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
+  `aisec intel update --summary --json-out`. (#73)
+- Detection gaps: `aisec research gaps` and the `kev-match` collector match the CVEs added to KEV lately with
+  the products in the inventories (images, nginx, OS, AI workloads) and tell which ones aisec can detect (nuclei
+  template, package advisory); the daily run opens a `detection-gap` issue per gap and closes it once covered. (#75)
 
 ### Changed
 
