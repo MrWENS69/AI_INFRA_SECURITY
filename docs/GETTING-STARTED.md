@@ -941,6 +941,44 @@ uv run aisec run -i out/shellcheck.json
 The CI runs ShellCheck (pinned, SHA-256 checked; ShellCheck publishes no checksum file, so the version is updated by
 hand) on this repository's scripts.
 
+### How noisy the language profiles are (measured)
+
+Each profile was run on one real open-source project per language, taken from its package registry (npm, the Go
+module proxy, Maven Central, wordpress.org), and every result was sorted by hand (#137):
+
+| Project (version, lines) | Profile | Results before | True positives | Results after |
+|---|---|---|---|---|
+| Ghost 6.85.0 (Node.js, 196k lines, bundled admin client left out) | `js` | 35 | 0 | 0 |
+| Caddy 2.11.9 (Go, 122k) | `go` | 4 | 0 | 0 |
+| Keycloak services 26.8.3 (Java, 229k) | `java` | 2 | 2 | 2 |
+| Contact Form 7 6.2.6 (WordPress plugin, PHP, 36k) | `php` | 0 | - | 0 |
+| bats-core 1.13.0 (shell, 5.9k) | `shell` | 11 | 0 | 0 |
+| n 12.0.0 (shell, 2.2k) | `shell` | 0 | - | 0 |
+
+What made the noise, and what changed:
+
+- `js-jwt-without-verification` (20): any `.decode()` matched (`zod.z.decode`, `iconv.decode`); now only JWT
+  libraries (`jwt`, `jsonwebtoken`, `jws`).
+- `js-sql-built-from-strings` (7): every query interpolated constants (table and index names) or generated `?` lists;
+  now a taint rule: request data (`req.query` / `params` / `body` / `headers` / `cookies`, Koa `ctx`) reaching SQL text
+  built by concatenation or a template string, with `Number()` / `parseInt()` / `escape()` as sanitizers. It no longer
+  follows a value into a helper function (Semgrep's open-source taint mode stays inside one function).
+- `js-express-reflected-request-data` (6): `$REQ.body` matched any `x.body` (file caches), and text/plain or PNG
+  responses were reported as XSS; now only `req` / `request` objects, and responses whose Content-Type is set to text,
+  JSON or a non-SVG image are left out.
+- `js-command-built-from-strings` (2): `RegExp.exec` and an UPPER_CASE constant; now `child_process` objects only, and
+  constants are not input.
+- `go-tls-verification-disabled` (4): options the operator turns on (`case "insecure_skip_verify":`, `if insecure {`)
+  and a test helper; conditional opt-ins and test code (`*_test.go`, `testdata`, `*test/`) are now left out.
+- `shell-eval-of-variable` (11): the `eval "$name=(...)"` assignment idiom and functions run by name; now eval of the
+  script's arguments (`$1`, `$@`), of a variable named like input or a command, or of `$(curl ...)` / `$(wget ...)`.
+- Kept as they are: the two Keycloak results are real (a trust-all `X509TrustManager` behind the
+  `disable-trust-manager` option, and `ObjectInputStream.readObject` on a stored Twitter request token); the PHP
+  profile found nothing on Contact Form 7.
+
+ShellCheck on the same shell projects: 36 comments, none raised to high (26 `SC1091` infos for sourced files it does
+not follow, 9 low warnings).
+
 ### LLM application code (`--profile llm`)
 
 ```bash

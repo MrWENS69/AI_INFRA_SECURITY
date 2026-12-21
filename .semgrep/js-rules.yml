@@ -7,18 +7,23 @@ rules:
     languages: [javascript, typescript]
     severity: ERROR
     metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: js}
-    patterns:
-      - pattern-either:
-          - pattern: $CP.exec($CMD, ...)
-          - pattern: $CP.execSync($CMD, ...)
-          - pattern: exec($CMD, ...)
-          - pattern: execSync($CMD, ...)
-      - metavariable-pattern:
-          metavariable: $CMD
-          pattern-either:
-            - pattern: '"..." + $X'
-            - pattern: '$X + "..."'
-            - pattern: '`...${$X}...`'
+    # measured on Ghost (#137): RegExp.exec and interpolated UPPER_CASE constants were the only results
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $CP.$EXEC("..." + $X, ...)
+              - pattern: $CP.$EXEC($X + "...", ...)
+              - pattern: $CP.$EXEC(`...${$X}...`, ...)
+          - metavariable-regex: {metavariable: $CP, regex: '(?i)^(child_?process|cp|proc|shell|shelljs)$|.*child_process'}
+          - metavariable-regex: {metavariable: $EXEC, regex: '^(exec|execSync)$'}
+          - metavariable-regex: {metavariable: $X, regex: '^(?![A-Z][A-Z0-9_]*$)'}
+      - patterns:
+          - pattern-either:
+              - pattern: $EXEC("..." + $X, ...)
+              - pattern: $EXEC($X + "...", ...)
+              - pattern: $EXEC(`...${$X}...`, ...)
+          - metavariable-regex: {metavariable: $EXEC, regex: '^(exec|execSync)$'}
+          - metavariable-regex: {metavariable: $X, regex: '^(?![A-Z][A-Z0-9_]*$)'}
 
   - id: js-spawn-with-shell
     message: spawn / execFile with shell enabled sends the arguments through a shell, which brings back command injection. Remove the shell option and pass arguments as an array.
@@ -52,21 +57,42 @@ rules:
           - pattern: setTimeout("...", ...)
 
   - id: js-sql-built-from-strings
-    message: SQL text built by concatenation or a template string and sent to the database. Use placeholders (`?` / `$1`) and pass the values separately.
+    message: Request data is put into SQL text by concatenation or a template string and sent to the database. Use placeholders (`?` / `$1`) and pass the values separately.
     languages: [javascript, typescript]
     severity: ERROR
     metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: js}
-    patterns:
-      - pattern: $DB.$METHOD($SQL, ...)
-      # string forms on the call itself: a metavariable-pattern with two languages reports each match several times
+    # taint since #137: on Ghost, all 7 string-built queries interpolated constants or generated "?" lists
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query
+              - pattern: $REQ.params
+              - pattern: $REQ.body
+              - pattern: $REQ.headers
+              - pattern: $REQ.cookies
+          - metavariable-regex: {metavariable: $REQ, regex: '^(req|request|ctx\.request|ctx)$'}
+    pattern-sanitizers:
       - pattern-either:
-          - pattern: $DB.$METHOD("..." + $X, ...)
-          - pattern: $DB.$METHOD($X + "...", ...)
-          - pattern: $DB.$METHOD(`...${$X}...`, ...)
-      - metavariable-regex:  # Prisma's methods start with $: a pattern would read them as metavariables
-          metavariable: $METHOD
-          regex: ^(query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)$
-      - pattern-regex: (?i)\(\s*["'`]\s*(select|insert|update|delete|replace|with|merge)\b  # SQL text, not any string
+          - pattern: Number(...)
+          - pattern: parseInt(...)
+          - pattern: parseFloat(...)
+          - pattern: $DB.escape(...)
+          - pattern: $DB.escapeId(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.$METHOD($SQL, ...)
+          - metavariable-regex:  # Prisma's methods start with $: a pattern would read them as metavariables
+              metavariable: $METHOD
+              regex: ^(query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)$
+          - metavariable-regex:  # SQL text, not any string (a pattern-regex here stops every taint match)
+              metavariable: $SQL
+              regex: (?is)^["'`]\s*(select|insert|update|delete|replace|with|merge)\b
+          - pattern-either:
+              - pattern: $DB.$METHOD("..." + $X, ...)
+              - pattern: $DB.$METHOD($X + "...", ...)
+              - pattern: $DB.$METHOD(`...${$X}...`, ...)
+          - focus-metavariable: $X
 
   - id: js-tls-verification-disabled
     message: TLS certificate verification is turned off. Any machine on the path can read and change the traffic. Fix the certificate chain or add the CA (NODE_EXTRA_CA_CERTS) instead.
@@ -84,16 +110,32 @@ rules:
     severity: WARNING
     metadata: {cwe: "CWE-79: Cross-site Scripting", category: security, profile: js}
     mode: taint
+    # since #137: $REQ.body matched any `x.body` (file caches on Ghost), and text/plain or image responses are not HTML
     pattern-sources:
-      - pattern-either:
-          - pattern: $REQ.query
-          - pattern: $REQ.params
-          - pattern: $REQ.body
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query
+              - pattern: $REQ.params
+              - pattern: $REQ.body
+          - metavariable-regex: {metavariable: $REQ, regex: '^(req|request)$'}
     pattern-sinks:
-      - pattern-either:
-          - pattern: $RES.send(...)
-          - pattern: $RES.write(...)
-          - pattern: $RES.end(...)
+      - patterns:
+          - pattern-either:
+              - pattern: $RES.send(...)
+              - pattern: $RES.write(...)
+              - pattern: $RES.end(...)
+          - pattern-not-inside: |
+              $RES.writeHead($CODE, {..., "Content-Type": "=~/^(text\/plain|image\/(?!svg)|application\/json)/", ...});
+              ...
+          - pattern-not-inside: |
+              $RES.set("Content-Type", "=~/^(text\/plain|image\/(?!svg)|application\/json)/");
+              ...
+          - pattern-not-inside: |
+              $RES.setHeader("Content-Type", "=~/^(text\/plain|image\/(?!svg)|application\/json)/");
+              ...
+          - pattern-not-inside: |
+              $RES.type("=~/^(text|txt|png|jpe?g|gif|webp|json|image\/(?!svg).*|text\/plain.*|application\/json.*)$/");
+              ...
     pattern-sanitizers:
       - pattern-either:
           - pattern: escape(...)
@@ -111,6 +153,8 @@ rules:
       - pattern: '$JWT.verify($T, $K, {..., algorithms: [..., "none", ...], ...}, ...)'
       - patterns:
           - pattern: $JWT.decode($T, ...)
+          # since #137: on Ghost, all 20 results were zod.z.decode / iconv.decode
+          - metavariable-regex: {metavariable: $JWT, regex: '(?i)^(jwt|jsonwebtoken|jws|jwtlib|jwtutils?|jsonwebtokenlib)$'}
           - pattern-inside: |
               function $F(...) { ... }
           - pattern-not-inside: |

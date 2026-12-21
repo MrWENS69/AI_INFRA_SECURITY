@@ -32,6 +32,14 @@ minor version may change Python import paths, never the command line without a n
   vulnerable lab and stopped by the hardened one (tested in process, over both lab APIs and through promptfoo's
   body). (#136)
 
+### Changed
+
+- Semgrep language profiles measured on real projects (Ghost, Caddy, Keycloak, Contact Form 7, bats-core, n): 54
+  results, 2 true positives. Six rules tightened: JWT decode limited to JWT libraries, SQL and reflected XSS as taint
+  rules from request objects (non-HTML responses left out), commands from `child_process` only, Go
+  `InsecureSkipVerify` without conditional opt-ins and test code, shell `eval` of arguments, input-like variables or a
+  download. After: 2 results, both true positives; numbers per rule in the guide. (#137)
+
 ## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
 
 Helm chart 0.2.4 (appVersion 0.3.4).
