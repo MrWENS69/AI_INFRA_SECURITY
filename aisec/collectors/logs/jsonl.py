@@ -1,5 +1,6 @@
-"""JSON-lines logs followed between runs: ``falco-log`` (Falco ``file_output``) and ``mcp-gateway-log`` (the
-decisions of ``aisec mcp-gateway``). Each run writes the lines added since the previous one."""
+"""JSON-lines logs followed between runs: ``falco-log`` (Falco ``file_output``), ``mcp-gateway-log`` (the decisions
+of ``aisec mcp-gateway``) and ``llm-gateway-log`` (LiteLLM / OpenAI-compatible gateway logs). Each run writes the
+lines added since the previous one."""
 from __future__ import annotations
 
 import json
@@ -10,6 +11,7 @@ from aisec.collectors.base import Context, register
 FOLLOW_MAX_BYTES = 50 * 1024 * 1024
 
 
+@register("llm-gateway-log", keys={"path"})
 @register("falco-log", keys={"path"})
 @register("mcp-gateway-log", keys={"path"})
 def scheduled(spec: dict, ctx: Context) -> Path | None:

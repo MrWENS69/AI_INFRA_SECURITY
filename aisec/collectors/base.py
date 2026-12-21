@@ -37,9 +37,11 @@ BUILTIN = {
     "scan-model": "aisec.collectors.ai.scanners",
     "falco-log": "aisec.collectors.logs.jsonl",
     "mcp-gateway-log": "aisec.collectors.logs.jsonl",
+    "llm-gateway-log": "aisec.collectors.logs.jsonl",
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",
     "intel": "aisec.collectors.images.research",
+    "kev-match": "aisec.collectors.intel.gaps",
 }
 
 

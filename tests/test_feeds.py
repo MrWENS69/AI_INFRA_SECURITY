@@ -162,3 +162,39 @@ def test_intel_collector_and_command_options():
     from aisec.cli import build_parser
     args = build_parser().parse_args(["intel", "update", "--nvd", "--ghsa", "--no-exploits"])
     assert args.nvd and args.ghsa and args.no_exploits
+
+
+def test_intel_summary_and_json(tmp_path, monkeypatch, capsys):
+    from aisec.cli import main
+
+    kb = KnowledgeBase(tmp_path / "kb.db")
+    f = Finding(source="osv", rule_id="CVE-2023-1111", title="SQL injection in example-cms | <b>x</b>",
+                severity=Severity.HIGH, resource="example-cms@1.0", cves=["CVE-2023-1111"])
+    kb.record_findings(kb.start_run(["test"]), [f])
+    event = {"cve": "CVE-2023-1111", "change": "exploit", "before": "poc",
+             "after": "Metasploit module exploit/unix/webapp/example_sqli (CVE-2023-1111)", "findings": [f.fingerprint]}
+    fake = {"kev": 1200, "epss": 1, "exploits": {"metasploit": 3, "exploitdb": -1}, "nvd": 0, "ghsa": 0,
+            "first_time": False, "events": [event], "slack": []}
+    monkeypatch.setattr(research, "update_intel", lambda *a, **kw: fake)
+    summary, out = tmp_path / "intel.md", tmp_path / "intel.json"
+    assert main(["intel", "update", "--dir", str(tmp_path / "intel"), "--kb", str(tmp_path / "kb.db"),
+                 "--summary", str(summary), "--json-out", str(out)]) == 0
+    text = summary.read_text()
+    assert "1 change(s) on open findings" in text and "weaponized public exploit" in text
+    assert "exploitdb: not updated" in text and "<b>" not in text        # scanner text is neutralized
+    assert json.loads(out.read_text())["events"] == [event] and "slack" not in json.loads(out.read_text())
+    assert "No change for open findings" in research.intel_summary({**fake, "events": []}, {})
+
+
+def test_a_new_kev_entry_on_a_dependency_is_reported_the_same_day(tmp_path):
+    """What the daily run posts: a CVE of an open finding (here a dependency advisory) that enters KEV today."""
+    kb = KnowledgeBase(tmp_path / "kb.db")
+    dep = Finding(source="osv", rule_id="GHSA-aaaa-bbbb-cccc", title="example-lib 1.0: prototype pollution",
+                  severity=Severity.MEDIUM, resource="pkg:npm/example-lib@1.0", cves=["CVE-2025-3333"])
+    kb.record_findings(kb.start_run(["osv"]), [dep])
+    yesterday, today = ThreatIntel(kev={"CVE-2020-0001"}), ThreatIntel(kev={"CVE-2020-0001", "CVE-2025-3333"})
+    events = research.intel_changes(yesterday, today, kb.open_findings())
+    assert [e["change"] for e in events] == ["kev"] and events[0]["findings"] == [dep.fingerprint]
+    summary = research.intel_summary({"kev": 2, "epss": 0, "events": events}, {dep.fingerprint: dep.title})
+    assert "now exploited in the wild" in summary and "CISA KEV" in summary and "example-lib 1.0" in summary
+    assert TriageAgent(today).assess(dep).score > TriageAgent(yesterday).assess(dep).score
