@@ -41,7 +41,8 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 
 A scheduled run refreshes the threat intelligence every morning (CISA KEV, EPSS, public exploits from Metasploit,
 Exploit-DB and nuclei, NVD records, GitHub advisories) and opens or updates one `daily-intel` issue when a CVE of an
-open finding enters KEV, gets a weaponized exploit or becomes likely to be exploited. An hour later the whole pipeline
+open finding enters KEV, gets a weaponized exploit or becomes likely to be exploited, and one `detection-gap`
+issue for each newly exploited CVE that aisec cannot detect yet (closed once it can). An hour later the whole pipeline
 runs with the latest scanner rules (Semgrep registry, Trivy database, nuclei templates), the live labs and the LLM red
 team, so a regression or a new risk shows up the same day. `aisec watch` does the same on your own systems.
 

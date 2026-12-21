@@ -4,7 +4,9 @@ name: Daily threat intelligence
 # nuclei templates), NVD records and GitHub advisories, compared with the open findings of main's knowledge base.
 # The refreshed cache is what every pipeline run triages with (PRs included). When a CVE of an open finding enters
 # KEV, gets a weaponized exploit or crosses an EPSS threshold, one issue labelled `daily-intel` gets the summary
-# (created once, then commented: no duplicates).
+# (created once, then commented: no duplicates). Then the detection-gap check: every CVE added to KEV in the last 30
+# days that aisec cannot detect (no nuclei template, no package advisory) gets one `detection-gap` issue, closed by
+# this workflow once a detection exists.
 
 on:
   schedule:
@@ -73,6 +75,47 @@ jobs:
           else
             gh issue create --title "Daily intel: risk changed on open findings" --label daily-intel --body-file out/intel.md
           fi
+      - name: Detection gaps (CVEs added to KEV lately that aisec cannot detect yet)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run aisec research gaps --intel data/intel --days 30 --out out/gaps.json --summary out/gaps.md \
+            --issues out/gap-issues > /dev/null
+          cat out/gaps.md >> "$GITHUB_STEP_SUMMARY"
+          gh label create detection-gap --color 5319E7 --force \
+            --description "A CVE exploited in the wild that aisec cannot detect yet"
+          known=$(gh issue list --label detection-gap --state all --limit 1000 --json title --jq '.[].title')
+          opened=0
+          for f in out/gap-issues/*.md; do
+            [ -e "$f" ] || break
+            title=$(head -n 1 "$f")
+            if ! grep -qxF -- "$title" <<<"$known"; then
+              tail -n +2 "$f" > gap-body.md
+              gh issue create --title "$title" --label detection-gap --body-file gap-body.md
+              opened=$((opened + 1))
+              if [ "$opened" -ge 10 ]; then echo "10 new gaps opened today, the rest tomorrow"; break; fi
+            fi
+          done
+          # close the open gaps that have a detection now (a nuclei template or a package advisory appeared)
+          gh issue list --label detection-gap --state open --limit 1000 --json number,title \
+            --jq '.[] | "\(.number) \(.title)"' > open-gaps.txt
+          python3 - <<'PY' > covered.txt
+          import json, re
+          exploits = json.load(open("data/intel/exploits.json")) if __import__("os").path.exists("data/intel/exploits.json") else {}
+          ghsa = json.load(open("data/intel/ghsa.json")).get("cves", {}) if __import__("os").path.exists("data/intel/ghsa.json") else {}
+          for line in open("open-gaps.txt"):
+              number, _, title = line.strip().partition(" ")
+              m = re.search(r"CVE-\d{4}-\d{4,}", title)
+              if not m:
+                  continue
+              how = (["nuclei template"] if (exploits.get(m.group(0)) or {}).get("nuclei") else []) + \
+                    (["package advisory"] if m.group(0) in ghsa else [])
+              if how:
+                  print(number, " and ".join(how))
+          PY
+          while read -r number how; do
+            gh issue close "$number" --comment "Covered now: a $how exists, so aisec detects it (daily detection-gap check)."
+          done < covered.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

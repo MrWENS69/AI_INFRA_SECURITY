@@ -126,6 +126,7 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 | Collector | What it does |
 |---|---|
 | `intel` | CISA KEV + EPSS, public exploit index (Metasploit, Exploit-DB, nuclei); `nvd: true` CVE records, `ghsa: true` GitHub advisories; alert when an open finding's CVE enters KEV, gets a weaponized exploit or its EPSS jumps |
+| `kev-match` | CVEs added to CISA KEV in the last `days` (30) against the products of the collectors named in `inventories_from` (images, nginx, OS, AI workloads): one finding per product that runs here |
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
 
@@ -577,6 +578,25 @@ uv run aisec run -i out/osv.json                                                
 uv run aisec intel update
 uv run aisec intel update --nvd --ghsa        # + CVE records (CVSS, CWE) of open findings, GitHub advisories
 ```
+
+### New exploited CVEs: do they run here, can aisec see them?
+
+```bash
+uv run aisec research gaps --inventory out/k8s.json --inventory out/host.json --out out/gaps.json --summary out/gaps.md
+uv run aisec run -i out/gaps.json      # the matches become findings, triaged with the rest
+```
+
+For every CVE that CISA added to KEV in the last 30 days (`--days`):
+
+- **Runs here**: the KEV vendor and product are matched with what the inventories show (container images of pods
+  and hosts with their tag, nginx and its version, the operating system, AI workloads). KEV lists no versions: a
+  match is a high finding (critical when CISA reports ransomware use) that says which version was seen and where,
+  to check against the advisory.
+- **Detection**: `nuclei` (a public template exists: `aisec scan nuclei` finds it on your sites), `packages` (a
+  GitHub advisory exists: SBOM and image scans find it), or `gap`. The daily run of this repository opens one
+  `detection-gap` issue per gap with the ways to close it, and closes it when a detection appears.
+
+The `kev-match` collector does the matching in `aisec watch` with the last inventories of other collectors.
 
 ### Public exploits and CVE records
 
