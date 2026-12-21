@@ -129,6 +129,10 @@ WEB_LOGS = [
     {"cs-method": "GET", "cs-uri-stem": "/api/v1/validate/code"},                  # not a POST: no rule
     {"cs-method": "POST", "cs-uri-stem": "/rest/login"},                           # ordinary login: no rule
     {"cs-method": "GET", "cs-uri-stem": "/"},                                      # home page: no rule
+    {"cs-method": "POST", "cs-uri-stem": "/api/pull"},                             # ollama model pull
+    {"cs-method": "POST", "cs-uri-stem": "/api/push"},                             # ollama model push
+    {"cs-method": "DELETE", "cs-uri-stem": "/api/delete"},                         # ollama model delete
+    {"cs-method": "GET", "cs-uri-stem": "/api/pull"},                              # a GET: no rule
 ]
 
 
@@ -143,6 +147,15 @@ def test_web_rules_fire_on_their_request_only():
     # the GET to validate/code and the ordinary login must not fire any web rule
     assert not any(sigma.matches(doc, WEB_LOGS[3]) or sigma.matches(doc, WEB_LOGS[4]) or sigma.matches(doc, WEB_LOGS[5])
                    for doc in docs.values())
+
+
+def test_ollama_abuse_rules():
+    docs = {r["name"]: sigma.to_sigma(r) for r in sigma.RULES if r["name"].startswith("aisec-ollama-")}
+    assert set(docs) == {"aisec-ollama-model-pulled-or-pushed", "aisec-ollama-model-deleted"}
+    pull = [e["cs-uri-stem"] for e in WEB_LOGS if sigma.matches(docs["aisec-ollama-model-pulled-or-pushed"], e)]
+    delete = [e for e in WEB_LOGS if sigma.matches(docs["aisec-ollama-model-deleted"], e)]
+    assert pull == ["/api/pull", "/api/push"]           # POSTs to the management routes, not the GET
+    assert delete == [{"cs-method": "DELETE", "cs-uri-stem": "/api/delete"}]
 
 
 def test_condition_evaluation():

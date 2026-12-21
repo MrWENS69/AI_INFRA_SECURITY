@@ -1,0 +1,27 @@
+title: Model pulled, pushed or created on an exposed Ollama
+id: 2fe3729e-5431-566b-b5b5-e2b5cdb030e2
+status: experimental
+description: 'A POST reached Ollama''s /api/pull, /api/push, /api/create or /api/copy. On an Ollama open to the network (no
+  authentication by default) anyone can pull models (disk and bandwidth, and a poisoned model), push a private model out,
+  or build new ones. MITRE ATLAS: AML.T0034.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0034
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.impact
+- attack.t1496
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem:
+    - /api/pull
+    - /api/push
+    - /api/create
+    - /api/copy
+  condition: selection
+falsepositives:
+- The owner or a deployment job managing models on an instance that is meant to be reachable
+level: medium

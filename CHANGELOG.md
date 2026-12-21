@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Sigma rules (log source `category: webserver`) for abuse of an exposed Ollama: models pulled, pushed or created
+  (POST `/api/pull`, `/api/push`, `/api/create`, `/api/copy`) and deleted (DELETE `/api/delete`). Grounded on
+  Ollama's API, verified on a running instance without pulling anything. (#183)
 - `aisec recon web` reads an open Ollama's version from `/api/version` and shows it in `web-ollama-exposed`
   (e.g. "Ollama 0.40.25 API open to anyone"). Checked against Ollama 0.40.25 run locally. (#180)
 - `aisec recon web` confirms a generic OpenAI-compatible API by checking that `/v1/chat/completions` exists (a GET,

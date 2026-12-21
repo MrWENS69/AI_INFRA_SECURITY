@@ -13,7 +13,8 @@ Two log sources:
   SigmaHQ already covers guardrails deleted or updated (``aws_cloudtrail_bedrock_guardrail_*``): use those.
 - Web / reverse-proxy access logs (``category: webserver``): exploitation of the AI services ``aisec recon web``
   finds exposed, keyed on the HTTP method and the URI path only (``cs-method``, ``cs-uri-stem``). Each path is one
-  a real service uses or a published CVE names; no request body or header is needed to fire.
+  a real service uses or a published CVE names; no request body or header is needed to fire. The same log source
+  catches abuse of an open Ollama (model pull/push/create and delete on ``/api/*``).
 
 Rule ids are UUIDv5 of the rule name, so they stay the same from one export to the next; the files under
 ``detections/sigma/`` are this module's output (a test keeps them in sync). ``matches`` evaluates the subset of
@@ -142,6 +143,23 @@ RULES: list[dict[str, Any]] = [
      "attack": ["attack.persistence", "attack.t1136"],
      "falsepositives": ["The legitimate first sign-up on a new Open WebUI, or ordinary sign-up on an instance that "
                         "allows it"]},
+    {"name": "aisec-ollama-model-pulled-or-pushed", "level": "medium", "logsource": WEB,
+     "title": "Model pulled, pushed or created on an exposed Ollama",
+     "description": "A POST reached Ollama's /api/pull, /api/push, /api/create or /api/copy. On an Ollama open to the "
+                    "network (no authentication by default) anyone can pull models (disk and bandwidth, and a "
+                    "poisoned model), push a private model out, or build new ones.",
+     "detection": {"selection": {"cs-method": "POST",
+                                 "cs-uri-stem": ["/api/pull", "/api/push", "/api/create", "/api/copy"]},
+                   "condition": "selection"},
+     "atlas": ["AML.T0034"], "attack": ["attack.impact", "attack.t1496"],
+     "falsepositives": ["The owner or a deployment job managing models on an instance that is meant to be reachable"]},
+    {"name": "aisec-ollama-model-deleted", "level": "medium", "logsource": WEB,
+     "title": "Model deleted on an exposed Ollama",
+     "description": "A DELETE reached Ollama's /api/delete. On an Ollama open to the network anyone can remove the "
+                    "models it serves (denial of service for whatever depends on them).",
+     "detection": {"selection": {"cs-method": "DELETE", "cs-uri-stem": "/api/delete"}, "condition": "selection"},
+     "attack": ["attack.impact", "attack.t1485"],
+     "falsepositives": ["The owner or a deployment job removing an old model"]},
 ]
 
 

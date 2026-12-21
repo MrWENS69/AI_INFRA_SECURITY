@@ -1861,6 +1861,8 @@ uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splun
 | `aisec-langflow-code-execution` | Web log (POST `/api/v1/validate/code`) | high | CVE-2025-3248 (ATT&CK T1190) |
 | `aisec-n8n-owner-account-takeover` | Web log (POST `/rest/owner/setup`) | high | (ATT&CK T1136) |
 | `aisec-open-webui-first-admin-takeover` | Web log (POST `/api/v1/auths/signup`) | medium | (ATT&CK T1136) |
+| `aisec-ollama-model-pulled-or-pushed` | Web log (POST `/api/pull`, `/api/push`, `/api/create`, `/api/copy`) | medium | AML.T0034 (ATT&CK T1496) |
+| `aisec-ollama-model-deleted` | Web log (DELETE `/api/delete`) | medium | (ATT&CK T1485) |
 
 The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
 map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
