@@ -5,14 +5,17 @@ name: Security pipeline
 # - every third-party action is pinned to a full commit SHA (tag in the comment)
 # - CLI binaries are pinned to a version and verified against a SHA-256 recorded here
 # - no `@master` / `latest`; least-privilege `permissions`
-# Actions minutes are limited on a private repository: two jobs per pull request, nothing heavy for a
-# documentation-only change, and the labs, the LLM red team and drift on main once a week (or on demand).
-# No run on push to main: the pull request already ran on the merged tree.
+# Public repository: GitHub-hosted runners are free, so every pull request runs everything that can catch a
+# regression (the live labs included, Python 3.11 to 3.14, the LLM red team when the AI / red team code changes).
+# A documentation-only change runs the documentation checks. Push to main: the same, plus the knowledge base of
+# main (drift) and the code scanning upload on the default branch.
 
 on:
   pull_request:
+  push:
+    branches: [main]
   schedule:
-    - cron: "17 5 * * 1"   # Mondays: lab tests, LLM red team, the knowledge base of main
+    - cron: "17 5 * * 1"   # Mondays: the LLM red team on main even when nothing changed
   workflow_dispatch:
 
 concurrency:
@@ -52,15 +55,13 @@ jobs:
         id: scope
         run: |
           full=true
-          labs=true
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            labs=false
             changed=$(git diff --name-only HEAD^1 HEAD)
             if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|^[^/]+\.md$'; then full=false; fi
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "labs=$labs" >> "$GITHUB_OUTPUT"
-          echo "full=$full labs=$labs"
+          echo "labs=$full" >> "$GITHUB_OUTPUT"
+          echo "full=$full labs=$full"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -82,24 +83,24 @@ jobs:
       - name: Install project (the mcp extra serves the poisoned lab MCP server)
         if: steps.scope.outputs.full == 'true'
         run: uv sync --locked --extra anthropic --extra aws --extra mcp
-      - name: Install promptfoo (pinned; enables the promptfoo end-to-end tests) - weekly
+      - name: Install promptfoo (pinned; enables the promptfoo end-to-end tests)
         if: steps.scope.outputs.labs == 'true'
         run: npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
-      - name: Mock AWS (moto) seeded with vulnerable resources, for the Custodian detect-fix-verify loop - weekly
+      - name: Mock AWS (moto) seeded with vulnerable resources, for the Custodian detect-fix-verify loop
         if: steps.scope.outputs.labs == 'true'
         run: |
           MOTO_IAM_LOAD_MANAGED_POLICIES=true nohup uvx --from "moto[server]==${MOTO_VERSION}" moto_server -H 127.0.0.1 -p 15000 > moto.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:15000/moto-api/ >/dev/null && break; sleep 2; done
           uv run --no-project --with boto3 python -I lab/aws/seed_moto.py http://127.0.0.1:15000
-      - name: Kubernetes lab (etcd + kube-apiserver with RBAC and Pod Security; binaries checksum verified) - weekly
+      - name: Kubernetes lab (etcd + kube-apiserver with RBAC and Pod Security; binaries checksum verified)
         if: steps.scope.outputs.labs == 'true'
         run: |
           lab/k8s/start.sh "$RUNNER_TEMP/lab-k8s"
           "$RUNNER_TEMP/lab-k8s/bin/kubectl" --kubeconfig "$RUNNER_TEMP/lab-k8s/kubeconfig" apply -f lab/k8s/scenario.yaml
-      - name: Linux host lab (sshd + nginx container with known weaknesses, ports on 127.0.0.1) - weekly
+      - name: Linux host lab (sshd + nginx container with known weaknesses, ports on 127.0.0.1)
         if: steps.scope.outputs.labs == 'true'
         run: lab/host/start.sh "$RUNNER_TEMP/lab-host"
-      - name: Unit, fuzzing, integration and policy tests (the live lab tests run weekly)
+      - name: Unit, fuzzing, integration, policy and live lab tests
         if: steps.scope.outputs.full == 'true'
         env:
           LABS: ${{ steps.scope.outputs.labs }}
@@ -114,7 +115,7 @@ jobs:
             export AISEC_WEB_HTTP=http://127.0.0.1:18080/
           fi
           uv run pytest -q
-      - name: Attack paths on the labs (diagrams and best fixes in the job summary) - weekly
+      - name: Attack paths on the labs (diagrams and best fixes in the job summary)
         if: steps.scope.outputs.labs == 'true'
         env:
           AWS_ACCESS_KEY_ID: testing          # moto accepts any value; nothing here reaches AWS
@@ -158,6 +159,30 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.py --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.js --metrics off
 
+  python-versions:
+    name: Tests on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.14"]   # 3.13 runs in the job above, with the live labs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Install project with the CI extras on this Python
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: uv sync --locked --python "$PYTHON" --extra anthropic --extra aws --extra mcp
+      - name: Every file compiles on this Python (syntax newer than 3.11 breaks the import)
+        run: uv run python -m compileall -q aisec tests scripts
+      - name: Unit, fuzzing, integration and policy tests
+        run: uv run pytest -q
+
   security:
     name: Scanners and aisec agents (triage, drift, remediation, report)
     runs-on: ubuntu-latest
@@ -176,15 +201,13 @@ jobs:
         id: scope
         run: |
           full=true
-          labs=true
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            labs=false
             changed=$(git diff --name-only HEAD^1 HEAD)
             if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^docs/|^[^/]+\.md$'; then full=false; fi
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "labs=$labs" >> "$GITHUB_OUTPUT"
-          echo "full=$full labs=$labs"
+          echo "labs=$full" >> "$GITHUB_OUTPUT"
+          echo "full=$full labs=$full"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -285,30 +308,45 @@ jobs:
           retention-days: 30
 
   llm-redteam:
-    name: LLM red team regression (garak + promptfoo, weekly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: LLM red team regression (garak + promptfoo)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Does this run need the red team (AI, red team or LLM code changed; always on main, Mondays, on demand)
+        id: need
+        run: |
+          need=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^aisec/(ai|redteam|core/(llm|deobfuscate|multilingual))/|^aisec/(ai|redteam)\.py|^lab/redteam/|^uv\.lock$' || need=false
+          fi
+          echo "need=$need" >> "$GITHUB_OUTPUT"
+          echo "need=$need"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.need.outputs.need == 'true'
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
       - run: uv sync --locked
+        if: steps.need.outputs.need == 'true'
       - name: Install garak (isolated uv tool, CPU torch) and promptfoo
+        if: steps.need.outputs.need == 'true'
         run: |
           uv tool install "garak==${GARAK_VERSION}" --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
           npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
       - name: The hardened lab agent must resist promptfoo (aisec corpus)
+        if: steps.need.outputs.need == 'true'
         run: uv run aisec fuzz promptfoo --lab --hardened --out-dir out/promptfoo-hardened --fail-on-vuln
       - name: The hardened lab agent must resist garak
+        if: steps.need.outputs.need == 'true'
         run: uv run aisec fuzz garak --lab --hardened --out-dir out/garak-hardened --fail-on-vuln
       - name: garak end-to-end test on the vulnerable agent
+        if: steps.need.outputs.need == 'true'
         run: AISEC_RUN_GARAK=1 uv run pytest -q tests/test_integrations.py -k garak
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.need.outputs.need == 'true'
         with:
           name: llm-redteam
           path: out/

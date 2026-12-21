@@ -43,7 +43,6 @@ maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
   weaken this.
 - Destructive remediations are never auto-applied: they go through `aisec approvals`.
 - GitHub Actions: pin third-party actions to full commit SHAs, verify downloaded binaries with SHA-256.
-- CI minutes can be limited: group related tickets in one pull request instead of one pull request per small
-  change, run the full suite and the lab tests locally before pushing, and do not add jobs or scheduled runs
-  without saying what they cost.
+- One pull request per ticket. The repository is public, so the CI runs everything on each pull request (live labs,
+  Python 3.11 to 3.14); still run the full suite locally before pushing, and keep jobs fast.
 - Never commit secrets; webhooks and API keys come from environment variables / CI secrets.
