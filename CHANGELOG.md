@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- GitHub wiki generated from `docs/wiki/` (install, quick start, collectors and scanners, AI security, deploy, CI
+  integration, daily updates, architecture, contributing, FAQ), published by `.github/workflows/wiki.yml`; links
+  checked by the tests. (#87)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
