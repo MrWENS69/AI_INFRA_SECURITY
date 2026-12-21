@@ -33,6 +33,15 @@ Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/AR
    exists (`aisec/core/scope.py`); do not weaken this.
 6. **Documentation** (`docs/`): update it with the capability, in English.
 
+## Releasing
+
+1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the
+   `## vX.Y.Z - <date> - <title>` section at the top of `CHANGELOG.md`.
+2. Merge it. `.github/workflows/release.yml` builds the sdist and wheel, checks the installed command, attests the
+   build provenance, creates the annotated tag `vX.Y.Z` and the GitHub release with the changelog section as notes.
+   Every tag gets its release; the workflow does nothing when the tag already exists.
+3. Check an artifact: `gh attestation verify <file> --repo MrWENS69/AI_INFRA_SECURITY`.
+
 ## Rules
 
 - Never commit secrets; webhooks and API keys come from environment variables or CI secrets.

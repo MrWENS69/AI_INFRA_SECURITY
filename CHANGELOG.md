@@ -3,10 +3,18 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
-## v0.2.0 - 2026-12-21
+## v0.2.0 - 2026-12-21 - modular architecture
 
-Architecture refactor: the platform is organized in layers that only depend downward. The command line, its
-options and its outputs do not change.
+Architecture refactor: the platform is organized in layers that only depend downward, so each part can grow (and
+later live in its own repository) without tangling the rest. **The command line, its options and its outputs do
+not change.**
+
+### Upgrade
+
+- Command-line users: update and run as before (`uv sync`).
+- **Configuration**: a typo in a `collect:` entry (unknown kind or key) now stops `aisec run` / `aisec watch` with a
+  clear error instead of silently disabling the collector: run `uv run aisec collect -c <your config>` once.
+- **Python code that imports aisec**: modules moved, see the table at the end of this section.
 
 ### Changed
 
@@ -30,6 +38,11 @@ options and its outputs do not change.
 
 - Collectors from other packages through the `aisec.collectors` entry-point group. (#67)
 - Apache License 2.0. (#64, #65)
+
+### Added (release)
+
+- Releases are published by `.github/workflows/release.yml`: a new version merged on `main` gets its annotated tag
+  and its GitHub release, with the sdist and wheel and their build provenance attestation. (#78)
 
 ### Fixed
 
@@ -55,7 +68,12 @@ options and its outputs do not change.
 | `findings_document` (in `aisec.fuzz.llm`) | `aisec.core.models.findings_document` |
 | `running_images` (in `aisec.agents.recon_host`) | `aisec.ingest.host.running_images` |
 
-## v0.1.0 - 2026-12-20
+### Known limits
+
+- AWS attack paths are validated on the moto mock only (#5); field tests on real clusters, servers and AI clients
+  are still to do (#1). Azure (#2) and GCP (#3) inventories are not implemented yet.
+
+## v0.1.0 - 2026-12-20 - first public release
 
 First public release: attack paths for AWS, Kubernetes and EKS; read-only collectors for cloud, clusters, Linux
 hosts and websites; AI security scanners (MCP, RAG documents, model files, CI agents), input guard and MCP gateway;
