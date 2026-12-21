@@ -1,0 +1,49 @@
+name: Wiki
+
+# The wiki is generated from docs/wiki/ in the repository (reviewed like code); this publishes it to the GitHub wiki
+# on every change on main. The wiki must have one page before the first run (create any page once in the GitHub
+# interface): GitHub creates the wiki repository then.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/wiki/**"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish docs/wiki to the GitHub wiki
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push to the wiki repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sync the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if ! git -c http.extraheader="$auth" clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" wiki; then
+            echo "::error::The wiki has no page yet: create any first page once in the GitHub interface, then re-run this workflow"
+            exit 1
+          fi
+          rsync -a --delete --exclude .git docs/wiki/ wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "wiki already up to date"; exit 0; fi
+          git commit -q -m "Sync from ${GITHUB_SHA::7}"
+          git -c http.extraheader="$auth" push -q origin HEAD
+          echo "wiki updated from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

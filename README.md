@@ -78,6 +78,8 @@ team, so a regression or a new risk shows up the same day. `aisec watch` does th
 
 ## Documentation
 
+The [wiki](https://github.com/MrWENS69/AI_INFRA_SECURITY/wiki) is the map; the guides below are the reference.
+
 - [First steps](docs/FIRST-STEPS.md): install, a first report and the whole loop on local labs in about 15 minutes.
 - [Getting started](docs/GETTING-STARTED.md): every feature with the commands to run it, by section.
 - [Field testing](docs/FIELD-TESTING.md): the checks still to do on real systems, and what to report back.

@@ -22,6 +22,9 @@ minor version may change Python import paths, never the command line without a n
 - Reusable GitHub Action (`uses: MrWENS69/AI_INFRA_SECURITY@<version>`): every AI check, SARIF to code
   scanning, a job summary; pre-commit hooks for workflows, MCP configurations, documents and model files;
   `--out -` and `--fail-on` on `aisec scan mcp|workflows|docs|model`. (#81)
+- GitHub wiki generated from `docs/wiki/` (install, quick start, collectors and scanners, AI security, deploy, CI
+  integration, daily updates, architecture, contributing, FAQ), published by `.github/workflows/wiki.yml`; links
+  checked by the tests. (#87)
 - AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
   high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
   caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
