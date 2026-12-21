@@ -185,6 +185,27 @@ jobs:
       - name: Unit, fuzzing, integration and policy tests
         run: uv run pytest -q
 
+  action:
+    name: aisec GitHub Action on this repository (action.yml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The reusable action, as other repositories use it
+        id: aisec
+        uses: ./
+        with:
+          fail-on: high
+          upload-sarif: "false"   # the security job uploads this repository's findings already
+      - name: The action's outputs
+        env:
+          FINDINGS: ${{ steps.aisec.outputs.findings }}
+          SARIF: ${{ steps.aisec.outputs.sarif }}
+        run: |
+          echo "findings: $FINDINGS"
+          test -s "$SARIF"
+
   security:
     name: Scanners and aisec agents (triage, drift, remediation, report)
     runs-on: ubuntu-latest

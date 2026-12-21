@@ -563,6 +563,31 @@ uv run aisec bench report out/bench/*.json --out out/bench/all.json         # me
 Results on 4 local models are in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` ("Model bench"). On CPU a 7B model
 takes about 20 s per call: run one configuration at a time (`--config`), and give each run its own `--out` file.
 
+### In CI and before each commit
+
+The repository is also a GitHub Action (`action.yml`): `aisec audit ai` on the caller's checkout, SARIF uploaded to
+its code scanning, the summary in the job summary, the HTML report in the `out-dir` folder.
+
+| Input | Default | |
+|---|---|---|
+| `path` | `.` | folder to check |
+| `fail-on` | `high` | fail the step when a finding reaches this severity (empty: never) |
+| `upload-sarif` | `true` | needs `security-events: write` in the calling job |
+| `sarif-category` | `aisec` | to tell several runs apart in code scanning |
+| `out-dir` | `aisec-out` | inventories, report, SARIF |
+
+Outputs: `findings` (count), `sarif`, `report`. Pin it to a commit SHA, as for any action.
+
+pre-commit (`.pre-commit-config.yaml`), on the staged files only, nothing written, failing on high or critical:
+
+```yaml
+- repo: https://github.com/MrWENS69/AI_INFRA_SECURITY
+  rev: v0.3.0
+  hooks: [{id: aisec-scan-workflows}, {id: aisec-scan-mcp}, {id: aisec-scan-docs}, {id: aisec-scan-model}]
+```
+
+The scan commands behind them take `--out -` (print the findings, write no inventory) and `--fail-on <severity>`.
+
 ## 17. Research Agent: new advisories and risk changes between scans
 
 Two cheap daily checks that do not need a full rescan:
