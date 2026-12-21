@@ -1,5 +1,7 @@
 # aisec - AI Cloud Security Platform
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MrWENS69/AI_INFRA_SECURITY/badge)](https://scorecard.dev/viewer/?uri=github.com/MrWENS69/AI_INFRA_SECURITY)
+
 Self-hosted security platform for cloud, Kubernetes, servers and AI systems: it finds what is exposed, ranks it by
 real exploitability, proposes fixes, applies them only after a human approves, and checks that they worked. It also
 covers the new attack surface that AI brings: agents, their tools (MCP), their documents, their models and the CI

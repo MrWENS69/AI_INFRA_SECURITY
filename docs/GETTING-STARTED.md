@@ -1318,6 +1318,11 @@ The CI uploads it to code scanning (`github/codeql-action/upload-sarif`, pinned)
 private repository needs GitHub Advanced Security for code scanning. The output is validated against the official
 SARIF 2.1.0 schema in the tests.
 
+This repository's Security tab gathers one category per tool: `aisec` (the findings above), `semgrep`, `trivy`
+(`trivy convert` of the same run) and `zizmor` (security-pipeline.yml), CodeQL for Python and the workflows with the
+security-extended queries (codeql.yml), and OpenSSF Scorecard (scorecard.yml, weekly and on `main`, published for the
+README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out.
+
 ## 32. AI bill of materials (`aisec export aibom`)
 
 What AI a project and its infrastructure run, as one CycloneDX 1.6 JSON document (security reviews, customer

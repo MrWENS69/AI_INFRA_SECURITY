@@ -29,6 +29,10 @@ minor version may change Python import paths, never the command line without a n
 - `aisec intel update --atlas`: the latest MITRE ATLAS release (current and legacy formats) and the coverage of its
   generative / agentic AI techniques by the attack corpus and the scanner rules, in the daily summary; one
   `atlas-coverage` issue per new technique nothing covers. 22 of 158 techniques covered on ATLAS 2026.11. (#104)
+- Code scanning gathers aisec, Semgrep, Trivy and zizmor (one SARIF category each), CodeQL (Python and workflows,
+  security-extended) and OpenSSF Scorecard (weekly, badge in the README). (#79)
+- Scorecard items in our hands: the scheduled Prowler scan asks for `id-token: write` in its job only and pins Prowler
+  (updated by the pinned-tools workflow); the lab image (`infra/Dockerfile`) pins its base images by digest. (#79)
 
 ### Fixed
 

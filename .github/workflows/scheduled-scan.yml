@@ -10,15 +10,18 @@ on:
 
 permissions:
   contents: read
-  id-token: write   # GitHub OIDC -> AWS role
 
 env:
   UV_VERSION: "0.11.32"
+  PROWLER_VERSION: "5.55.0"   # updated by .github/workflows/pinned-tools.yml
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     if: vars.AWS_SCAN_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC -> AWS role
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +32,7 @@ jobs:
       # Add aws-actions/configure-aws-credentials pinned to a commit SHA with role-to-assume: ${{ vars.AWS_SCAN_ROLE_ARN }}
       - name: Run Prowler (read-only role)
         run: |
-          uvx --from "prowler==5.*" prowler aws --output-formats json-ocsf --output-directory scans --output-filename prowler
+          uvx --from "prowler==${PROWLER_VERSION}" prowler aws --output-formats json-ocsf --output-directory scans --output-filename prowler
       - name: Triage with aisec agents
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
