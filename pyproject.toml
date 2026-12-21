@@ -1,6 +1,6 @@
 [project]
 name = "aisec"
-version = "0.2.0"
+version = "0.3.0"
 description = "AI Cloud Security Platform: scan ingestion, autonomous agents and lab-only fuzzing (LLM, API, Kubernetes policies)"
 readme = "README.md"
 license = "Apache-2.0"

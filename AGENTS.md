@@ -43,6 +43,9 @@ maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
   weaken this.
 - Destructive remediations are never auto-applied: they go through `aisec approvals`.
 - GitHub Actions: pin third-party actions to full commit SHAs, verify downloaded binaries with SHA-256.
-- One pull request per ticket. The repository is public, so the CI runs everything on each pull request (live labs,
-  Python 3.11 to 3.14); still run the full suite locally before pushing, and keep jobs fast.
+- One pull request per ticket, then the next one: finish it (CI green, merged, branch deleted) before opening
+  another. After v0.3.0, each pull request bumps the patch version (`pyproject.toml`, `aisec/__init__.py`,
+  `uv lock`) and adds its `CHANGELOG.md` section, so its merge publishes the release (CONTRIBUTING.md, Releasing).
+- The repository is public, so the CI runs everything on each pull request (live labs, Python 3.11 to 3.14); still
+  run the full suite locally before pushing, and keep jobs fast.
 - Never commit secrets; webhooks and API keys come from environment variables / CI secrets.
