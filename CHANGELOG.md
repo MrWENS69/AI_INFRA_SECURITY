@@ -33,6 +33,7 @@ options and its outputs do not change.
 
 ### Fixed
 
+- aisec failed to load on Python 3.11 (an f-string only valid since 3.12), although 3.11 is supported. (#90, #91)
 - SARIF export: duplicate rule tags made code scanning reject the upload. (#66)
 
 ### Moved Python modules (for code that imports aisec)
