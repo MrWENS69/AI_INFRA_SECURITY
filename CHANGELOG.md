@@ -3,46 +3,66 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
-## Unreleased
+## v0.3.0 - 2026-12-21 - up to date every day, deployable everywhere
+
+The public-repository release: aisec refreshes its threat intelligence and re-runs its labs and red team every day,
+tells which newly exploited CVEs run on your systems and which ones it cannot detect yet, reads LLM gateway traffic,
+and ships as a signed image, a Helm chart and a reusable GitHub Action. The command line of v0.2.0 is unchanged; new
+options and commands are additions.
+
+### Upgrade
+
+- `uv sync`, or pull `ghcr.io/mrwens69/aisec:0.3.0` (verify it: `docs/DEPLOY.md`, "Get the image").
+- `aisec intel update` now also downloads the public exploit index (about 30 MB the first time; `--no-exploits` to
+  skip it).
+- New collectors for `aisec watch`: `kev-match`, `llm-gateway-log`; `intel` takes `exploits`, `nvd`, `ghsa`;
+  `recon-k8s` takes `in_cluster`.
 
 ### Added
 
-- Automatic updates: Dependabot for Python packages, GitHub Actions and base images; a weekly job for the
-  scanners pinned in workflows and the image (`scripts/update_pins.py`: checksums from the published files, a
-  3-day wait after each release, known-bad releases denied). (#76)
-- Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
-  request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
+- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
+  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
+  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
+  `aisec intel update --summary --json-out`. (#73)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
   (`--ghsa`); +5 for CVEs used in ransomware campaigns (CISA KEV). (#74)
-- Helm chart `deploy/helm/aisec`: `aisec watch` as a Deployment or one cycle as a CronJob, read-only ClusterRole
-  (secret names opt-in), restricted pods, NetworkPolicy, knowledge base on a volume; installed on a kind cluster in
-  CI. `aisec recon k8s --in-cluster` (automatic in a pod): the pod's service account. (#80)
+- Detection gaps: `aisec research gaps` and the `kev-match` collector match the CVEs added to KEV lately with
+  the products in the inventories (images, nginx, OS, AI workloads) and tell which ones aisec can detect (nuclei
+  template, package advisory); the daily run opens a `detection-gap` issue per gap and closes it once covered. (#75)
+- AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
+  high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
+  caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
 - Container image on `ghcr.io/mrwens69/aisec` for amd64 and arm64: `edge` from `main`, the version, `<major>.<minor>`
   and `latest` with each release; scanned with Trivy before the push, signed with cosign (keyless), SBOM and build
   provenance attached and attested. (#77)
+- Helm chart `deploy/helm/aisec`: `aisec watch` as a Deployment or one cycle as a CronJob, read-only ClusterRole
+  (secret names opt-in), restricted pods, NetworkPolicy, knowledge base on a volume; installed on a kind cluster in
+  CI. `aisec recon k8s --in-cluster` (automatic in a pod): the pod's service account. (#80)
 - Reusable GitHub Action (`uses: MrWENS69/AI_INFRA_SECURITY@<version>`): every AI check, SARIF to code
   scanning, a job summary; pre-commit hooks for workflows, MCP configurations, documents and model files;
   `--out -` and `--fail-on` on `aisec scan mcp|workflows|docs|model`. (#81)
 - GitHub wiki generated from `docs/wiki/` (install, quick start, collectors and scanners, AI security, deploy, CI
   integration, daily updates, architecture, contributing, FAQ), published by `.github/workflows/wiki.yml`; links
   checked by the tests. (#87)
-- AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
-  high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
-  caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
-- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
-  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
-  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
-  `aisec intel update --summary --json-out`. (#73)
-- Detection gaps: `aisec research gaps` and the `kev-match` collector match the CVEs added to KEV lately with
-  the products in the inventories (images, nginx, OS, AI workloads) and tell which ones aisec can detect (nuclei
-  template, package advisory); the daily run opens a `detection-gap` issue per gap and closes it once covered. (#75)
+- Automatic updates: Dependabot for Python packages, GitHub Actions and base images; a weekly job for the
+  scanners pinned in workflows and the image (`scripts/update_pins.py`: checksums from the published files, a
+  3-day wait after each release, known-bad releases denied). (#76)
+- Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
+  request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
 
 ### Changed
 
 - CI: every pull request runs the live labs and the tests on Python 3.11, 3.12, 3.13 and 3.14; main runs the
   pipeline too; the LLM red team runs when the AI or red team code changes. (#72)
+
+### Known limits
+
+- AWS attack paths are validated on the moto mock only (#5); field tests on real clusters, servers and AI clients
+  are still to do (#1). Azure (#2) and GCP (#3) inventories are not implemented yet.
+- Two settings only the maintainer can change: the `aisec` container package is private until made public, and
+  the wiki needs its first page before the workflow can publish it.
 
 ## v0.2.0 - 2026-12-21 - modular architecture
 
