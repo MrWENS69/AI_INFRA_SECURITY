@@ -168,5 +168,23 @@
    "content_type": "application/json",
    "body": "[]"
   }
+ ],
+ "langflow-old": [
+  {
+   "path": "/api/v1/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"1.2.0\", \"main_version\": \"1.2.0\", \"package\": \"Langflow\"}",
+   "note": "shape from langflow-base 1.14.1's source (langflow/utils/version.py), not a running server"
+  }
+ ],
+ "langflow": [
+  {
+   "path": "/api/v1/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\": \"1.14.1\", \"main_version\": \"1.14.1\", \"package\": \"Langflow\"}",
+   "note": "shape from langflow-base 1.14.1's source (langflow/utils/version.py), not a running server"
+  }
  ]
 }

@@ -193,7 +193,7 @@ def osv_component(what: str, version: str, purl: str, site: str, tags: list[str]
 
 
 AI_SERVICE_PYPI = {"jupyter": "jupyter-server", "ray": "ray", "mlflow": "mlflow", "gradio": "gradio",
-                   "litellm": "litellm"}
+                   "litellm": "litellm", "langflow": "langflow"}
 
 
 def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,

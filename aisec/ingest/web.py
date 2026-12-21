@@ -33,16 +33,33 @@ AI_SERVICES = {
     "chroma": ("Chroma vector database", Severity.HIGH, "anyone can read, change and delete the collections behind "
                "the RAG application (data theft, RAG poisoning)", "Enable Chroma's authentication (token or basic "
                "auth provider) and keep the port private."),
+    "langflow": ("Langflow", Severity.MEDIUM, "the flow editor's API is reachable, and Langflow before 1.3.0 runs "
+                 "Python for anyone through /api/v1/validate/code (CVE-2025-3248, in CISA KEV, used by ransomware "
+                 "crews)", "Update Langflow (1.3.0 or later), turn authentication on (LANGFLOW_AUTO_LOGIN=false) and "
+                 "keep it off the internet."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
 }
 
 
+def _version(v: str) -> tuple:
+    parts = [int(x) for x in re.findall(r"\d+", v)[:3]]
+    return tuple(parts + [0] * (3 - len(parts)))
+
+
 def _ai_service(add, e: dict, site: str) -> None:
     name, severity, what, fix = AI_SERVICES.get(e["service"], (e["service"], Severity.MEDIUM, "", ""))
     version = f" {e['version']}" if e.get("version") else ""
     where = f"{site.rstrip('/')}{e.get('path') or ''}"
+    if e["service"] == "langflow":
+        exploited = bool(e.get("version")) and _version(e["version"]) < (1, 3, 0)
+        add("web-ai-service-known-exploited:langflow" if exploited else "web-ai-service-reachable:langflow",
+            Severity.CRITICAL if exploited else severity,
+            f"{name}{version} reachable" + (" (before 1.3.0: CVE-2025-3248, known exploited)" if exploited else ""),
+            f"The {name} API answered ({e.get('evidence')}): {what}.", location=where, category="llm",
+            remediation=fix, tags=["ai", "ai-service", "langflow"] + (["kev"] if exploited else []))
+        return
     if e.get("open"):
         add(f"web-ai-service-open:{e['service']}", severity, f"{name}{version} answers without credentials",
             f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.",

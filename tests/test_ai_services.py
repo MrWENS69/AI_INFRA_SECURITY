@@ -22,6 +22,7 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "mlflow": ("mlflow", True, "3.19.0"), "gradio": ("gradio", True, "6.34.0"),
     "litellm-open": ("litellm", True, None), "litellm-key": ("litellm", False, None),
     "qdrant": ("qdrant", True, "1.20.4"), "chroma": ("chroma", True, "1.0.0"),
+    "langflow-old": ("langflow", None, "1.2.0"), "langflow": ("langflow", None, "1.14.1"),
 }
 
 
@@ -61,6 +62,16 @@ def test_recon_on_the_lab_and_the_findings():
     assert results["ray-auth"]["web-ai-service-exposed:ray"].severity.label == "low"
     qdrant = results["qdrant"]["web-ai-service-open:qdrant"]
     assert qdrant.severity.label == "high" and "1.20.4" in qdrant.title and qdrant.remediation
+
+
+def test_langflow_before_the_fix_is_known_exploited():
+    found = {}
+    for name in ("langflow-old", "langflow"):
+        inv = {"url": "http://127.0.0.1/", "ai_endpoints": ai_services.fingerprint(replay(name))}
+        found[name] = {f.rule_id: f for f in web.parse(inv)}
+    old = found["langflow-old"]["web-ai-service-known-exploited:langflow"]
+    assert old.severity.label == "critical" and "CVE-2025-3248" in old.title and "kev" in old.tags
+    assert found["langflow"]["web-ai-service-reachable:langflow"].severity.label == "medium"
 
 
 def test_an_ordinary_site_is_no_ai_service():

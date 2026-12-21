@@ -1,5 +1,5 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant and Chroma, with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma and Langflow, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -113,7 +113,18 @@ def chroma(get: Get) -> dict | None:
             "evidence": "collections"}
 
 
-FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma)
+def langflow(get: Get) -> dict | None:
+    """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
+    what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
+    status, _, text = get("/api/v1/version")
+    data = _json(text)
+    if status != 200 or not isinstance(data, dict) or "langflow" not in str(data.get("package", "")).lower():
+        return None
+    return {"service": "langflow", "version": str(data.get("version") or ""), "open": None,
+            "evidence": "/api/v1/version"}
+
+
+FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, langflow)
 
 
 def fingerprint(get: Get) -> list[dict]:
