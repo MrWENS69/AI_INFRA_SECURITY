@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.8 - 2026-12-21 - model supply-chain hardening (Keras, zip-slip, GGUF) and MLflow registry detections
+
+Helm chart 0.2.8 (appVersion 0.3.8).
+
 ### Added
 
 - Sigma rules (log source `category: webserver`) for writes to an exposed MLflow model registry: a model registered
