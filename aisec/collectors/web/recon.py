@@ -354,15 +354,20 @@ class WebRecon:
         return inv
 
 
-def add_advisories(inv: dict, cache_dir: str | Path | None = None) -> dict:
+def add_advisories(inv: dict, cache_dir: str | Path | None = None, kev: set[str] | None = None) -> dict:
     """Known vulnerabilities of the detected CMS and AI service versions (``aisec.collectors.web.advisories``), stored
-    in the inventory as finding dicts so that reading it stays offline."""
+    in the inventory as finding dicts so that reading it stays offline. The advisories exploited in the wild are
+    flagged from the CISA KEV catalog of the intel cache (``cache_dir`` is ``<intel dir>/cms``; nothing is downloaded,
+    and without a catalog nothing is flagged)."""
     from aisec.collectors.web import advisories
+    from aisec.core.intel import ThreatIntel
 
+    if kev is None:
+        kev = ThreatIntel.load(Path(cache_dir).parent).kev if cache_dir else set()
     if inv.get("cms"):
-        found = advisories.lookup(inv["cms"], inv.get("url", ""), cache_dir=cache_dir)
+        found = advisories.lookup(inv["cms"], inv.get("url", ""), cache_dir=cache_dir, kev=kev)
         inv["cms"]["advisories"] = [f.to_dict() for f in found]
-    services = advisories.ai_services(inv.get("ai_endpoints") or [], inv.get("url", ""), cache_dir=cache_dir)
+    services = advisories.ai_services(inv.get("ai_endpoints") or [], inv.get("url", ""), cache_dir=cache_dir, kev=kev)
     if services:
         inv["ai_service_advisories"] = [f.to_dict() for f in services]
     return inv

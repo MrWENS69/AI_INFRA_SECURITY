@@ -110,9 +110,10 @@ def _wp_advisory(v: dict) -> dict:
 def _component_finding(what: str, version: str, site: str, advisories: list[dict], source: str,
                        tags: list[str], rule: str = "cms-vulnerable-component") -> Finding:
     """One finding per vulnerable component: the worst severity, every CVE, the version that fixes them all."""
-    advisories = sorted(advisories, key=lambda a: (-int(a["severity"]), -(a["score"] or 0)))
-    worst = advisories[0]["severity"]
+    # exploited in the wild first: a component on a public site with a CISA KEV vulnerability is critical
+    advisories = sorted(advisories, key=lambda a: (not a["kev"], -int(a["severity"]), -(a["score"] or 0)))
     kev = [a["id"] for a in advisories if a["kev"]]
+    worst = Severity.CRITICAL if kev else max(a["severity"] for a in advisories)
     fixed = [a["fixed"] for a in advisories if a["fixed"]]
     unfixed = [a for a in advisories if a["unfixed"]]
     counts = ", ".join(f"{n} {label}" for label, n in (
@@ -122,7 +123,7 @@ def _component_finding(what: str, version: str, site: str, advisories: list[dict
     return Finding(
         source=source, rule_id=rule,
         title=f"{what} {version}: {len(advisories)} known vulnerabilit{'y' if len(advisories) == 1 else 'ies'} "
-              f"({counts})", severity=worst,
+              f"({counts})" + (f", {len(kev)} exploited in the wild (CISA KEV)" if kev else ""), severity=worst,
         resource=f"{site.rstrip('/')} {what}@{version}", location=site, category="sca",
         description=(f"{what} {version} is affected by {len(advisories)} published advisories"
                      + (f", {len(kev)} exploited in the wild (CISA KEV: {', '.join(kev[:5])})" if kev else "")
@@ -132,17 +133,25 @@ def _component_finding(what: str, version: str, site: str, advisories: list[dict
                        "disable or replace it if they matter for this site." if unfixed else "."),
         cves=sorted({c for a in advisories for c in a["cves"]}), cwes=sorted({c for a in advisories for c in a["cwes"]}),
         references=[link for a in advisories[:3] for link in a["links"]][:4], public=True,
-        fix_available=bool(target) or not unfixed, exploit_maturity="mature" if kev else "", tags=["cms", *tags],
+        fix_available=bool(target) or not unfixed, exploit_maturity="mature" if kev else "",
+        tags=["cms", *tags] + (["kev"] if kev else []),
         raw={"advisories": [{"id": a["id"], "severity": a["severity"].label, "kev": a["kev"], "epss": a["epss"]}
                             for a in advisories]})
 
 
-def wordpress(cms: dict, site: str, client: WpVulnerability) -> list[Finding]:
+def _mark_kev(advisories: list[dict], kev: set[str] | None) -> list[dict]:
+    """Flag the advisories with a CVE in the local CISA KEV catalog (``aisec intel update``)."""
+    for a in advisories:
+        a["kev"] = bool(a.get("kev")) or bool(kev and set(a.get("cves") or []) & kev)
+    return advisories
+
+
+def wordpress(cms: dict, site: str, client: WpVulnerability, kev: set[str] | None = None) -> list[Finding]:
     out: list[Finding] = []
     if cms.get("version"):
         found = [_wp_advisory(v) for v in client.vulnerabilities("core", cms["version"])]
         if found:
-            out.append(_component_finding("WordPress", cms["version"], site, found, "wpvulnerability",
+            out.append(_component_finding("WordPress", cms["version"], site, _mark_kev(found, kev), "wpvulnerability",
                                           ["wordpress", "core"]))
     for c in cms.get("components") or []:
         kind, slug, version = c.get("kind"), c.get("slug", ""), c.get("version") or ""
@@ -161,25 +170,27 @@ def wordpress(cms: dict, site: str, client: WpVulnerability) -> list[Finding]:
             continue
         found = [_wp_advisory(v) for v in vulns if affects(v.get("operator"), version)]
         if found:
-            out.append(_component_finding(what, version, site, found, "wpvulnerability", ["wordpress", kind]))
+            out.append(_component_finding(what, version, site, _mark_kev(found, kev), "wpvulnerability",
+                                          ["wordpress", kind]))
     return out
 
 
 def lookup(cms: dict | None, site: str, wpv: WpVulnerability | None = None, osv: OsvClient | None = None,
-           cache_dir: str | Path | None = None) -> list[Finding]:
+           cache_dir: str | Path | None = None, kev: set[str] | None = None) -> list[Finding]:
     """Findings for the vulnerabilities of what ``WebRecon`` found in ``cms``."""
     if not cms or not cms.get("name"):
         return []
     if cms["name"] == "WordPress":
-        return wordpress(cms, site, wpv or WpVulnerability(cache_dir=cache_dir))
+        return wordpress(cms, site, wpv or WpVulnerability(cache_dir=cache_dir), kev)
     if cms["name"] in OSV_PURL and cms.get("version") and VERSION.match(cms["version"]):
         return osv_component(cms["name"], cms["version"], OSV_PURL[cms["name"]].format(v=cms["version"]), site,
-                             [cms["name"].lower(), "core"], osv, cache_dir)
+                             [cms["name"].lower(), "core"], osv, cache_dir, kev=kev)
     return []
 
 
 def osv_component(what: str, version: str, purl: str, site: str, tags: list[str], osv: OsvClient | None = None,
-                  cache_dir: str | Path | None = None, rule: str = "cms-vulnerable-component") -> list[Finding]:
+                  cache_dir: str | Path | None = None, rule: str = "cms-vulnerable-component",
+                  kev: set[str] | None = None) -> list[Finding]:
     """One grouped finding for the OSV advisories of a component seen on a site (CMS core, AI service)."""
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     found = osv_findings([purl], client, location=site)
@@ -189,7 +200,7 @@ def osv_component(what: str, version: str, purl: str, site: str, tags: list[str]
                    "score": None, "cves": f.cves, "cwes": f.cwes, "kev": False, "epss": None,
                    "fixed": (re.match(r"Upgrade \S+ to (\S+)$", f.remediation) or [None, ""])[1],
                    "unfixed": not f.fix_available, "links": f.references[:2]} for f in found]
-    return [_component_finding(what, version, site, advisories, "osv", tags, rule)]
+    return [_component_finding(what, version, site, _mark_kev(advisories, kev), "osv", tags, rule)]
 
 
 # AI service -> its package in OSV (PyPI, npm for n8n, Go for Weaviate)
@@ -200,7 +211,7 @@ AI_SERVICE_PACKAGES = {"jupyter": "pkg:pypi/jupyter-server", "ray": "pkg:pypi/ra
 
 
 def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,
-                cache_dir: str | Path | None = None) -> list[Finding]:
+                cache_dir: str | Path | None = None, kev: set[str] | None = None) -> list[Finding]:
     """Advisories of the AI services ``aisec recon web`` recognized with a version (their PyPI, npm or Go package in
     OSV)."""
     out: list[Finding] = []
@@ -209,9 +220,11 @@ def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,
         if e.get("kind") == "ai-service" and purl and VERSION.match(version):
             name = purl.split("/", 1)[1]
             out += osv_component(f"{e['service']} ({name})", version, f"{purl}@{version}", site,
-                                 ["ai-service", e["service"]], osv, cache_dir, rule="ai-service-vulnerable-version")
+                                 ["ai-service", e["service"]], osv, cache_dir, rule="ai-service-vulnerable-version",
+                                 kev=kev)
         manager = str(e.get("manager_version") or "")
         if e.get("kind") == "ai-service" and e.get("service") == "comfyui" and VERSION.match(manager):
             out += osv_component("ComfyUI-Manager (comfyui-manager)", manager, f"pkg:pypi/comfyui-manager@{manager}",
-                                 site, ["ai-service", "comfyui"], osv, cache_dir, rule="ai-service-vulnerable-version")
+                                 site, ["ai-service", "comfyui"], osv, cache_dir, rule="ai-service-vulnerable-version",
+                                 kev=kev)
     return out

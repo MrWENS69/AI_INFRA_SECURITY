@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `--advisories` flags the CMS and AI service versions with a CISA KEV vulnerability as exploited in the wild, from
+  the KEV catalog of the intel cache (no download): those advisories first, the finding critical with a `kev` tag and
+  mature exploit. With the 2026-12-18 catalog this flags Langflow versions the old `< 1.3.0` rule missed, and Ray,
+  MLflow and n8n versions. (#176)
 - `aisec recon web` recognizes ComfyUI (no authentication: high) and ComfyUI-Manager on it (critical: at its default
   security level it installs registry custom nodes for anyone, read from its source); `--advisories` looks the
   manager's version up in OSV (PyPI `comfyui-manager`). Written from ComfyUI 0.49.0 run locally alone and with

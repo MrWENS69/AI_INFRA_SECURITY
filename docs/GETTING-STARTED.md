@@ -1165,7 +1165,12 @@ uv run aisec recon web --url https://<site>/ --scope <site host> --authorized --
 One finding per vulnerable component (`cms-vulnerable-component`): the worst severity, every CVE (so CISA KEV and
 EPSS raise it in triage like any other CVE), the version that fixes them all, and the worst advisories in the
 description, e.g. "WordPress plugin elementor 3.18.0: 36 known vulnerabilities (1 critical, 5 high, 29 medium,
-1 low)". A plugin whose version is not visible from outside gives `cms-component-version-hidden` (low). The
+1 low)". When the intel cache holds the CISA KEV catalog
+(`aisec intel update`, read from `--intel-dir/kev.json`, nothing downloaded here), the advisories exploited in the
+wild come first and make the component critical, tagged `kev`: "n8n (n8n) 1.120.0: 140 known vulnerabilities (...),
+1 exploited in the wild (CISA KEV)". The same applies to the AI service versions (`ai-service-vulnerable-version`):
+with the 2026-12-18 catalog, Langflow 1.5.0 has four KEV entries, Ray 2.40.0, MLflow 2.18.0 and n8n 1.120.0 one
+each. A plugin whose version is not visible from outside gives `cms-component-version-hidden` (low). The
 `recon-web` collector takes `advisories: true`. The CI runs the official WordPress 6.4.2 image with its database and
 Contact Form 7 5.8.4 installed by WP-CLI, and checks that `aisec recon web --advisories` reads both versions and
 their advisories.

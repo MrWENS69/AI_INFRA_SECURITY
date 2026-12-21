@@ -240,3 +240,56 @@ def test_comfyui_manager_version_is_looked_up_on_pypi():
     adv.ai_services(endpoints, "http://127.0.0.1:18188/", osv=OsvClient(session=session))
     sent = json.dumps(session.sent)
     assert "pkg:pypi/comfyui-manager@3.0" in sent and "comfyui@0.49.0" not in sent  # ComfyUI itself is not in OSV
+
+
+class RecordedN8nOsv:
+    """OSV answering the real GHSA record of CVE-2025-68613 (n8n expression injection) for any n8n query."""
+    def __init__(self):
+        self.sent = []
+
+    def post(self, url, json=None, timeout=None):
+        self.sent.append(json)
+        return _Resp({"results": [{"vulns": [{"id": "GHSA-v98v-ff95-f3cp"}]} for _ in (json or {}).get("queries", [])]})
+
+    def get(self, url, timeout=None):
+        return _Resp(json.loads((FIXTURES / "cms-advisories" / f"osv-{url.rsplit('/', 1)[1]}.json").read_text()))
+
+
+KEV_EXTRACT = FIXTURES / "kev" / "ai-services-extract.json"
+
+
+def test_kev_vulnerability_makes_the_version_known_exploited(tmp_path):
+    """CISA KEV (catalog 2026.12.18) lists CVE-2025-68613: an n8n before 1.120.4 is exploited in the wild."""
+    from aisec.core.intel import ThreatIntel
+
+    (tmp_path / "kev.json").write_text(KEV_EXTRACT.read_text())
+    kev = ThreatIntel.load(tmp_path).kev
+    assert {"CVE-2025-68613", "CVE-2025-62593", "CVE-2026-64849"} <= kev
+    endpoints = [{"kind": "ai-service", "service": "n8n", "version": "1.120.0", "open": False, "state": ""}]
+    (f,) = adv.ai_services(endpoints, "http://127.0.0.1:15678/", osv=OsvClient(session=RecordedN8nOsv()), kev=kev)
+    assert f.severity.label == "critical" and "kev" in f.tags and f.exploit_maturity == "mature"
+    assert f.title.endswith("1 exploited in the wild (CISA KEV)") and "CISA KEV: GHSA-v98v-ff95-f3cp" in f.description
+    assert f.raw["advisories"][0]["kev"] is True
+
+
+def test_without_a_kev_catalog_nothing_is_flagged():
+    endpoints = [{"kind": "ai-service", "service": "n8n", "version": "1.120.0", "open": False, "state": ""}]
+    (f,) = adv.ai_services(endpoints, "http://127.0.0.1:15678/", osv=OsvClient(session=RecordedN8nOsv()))
+    assert "kev" not in f.tags and "exploited" not in f.title and f.exploit_maturity == ""
+
+
+def test_add_advisories_reads_the_catalog_of_the_intel_dir(tmp_path, monkeypatch):
+    """`aisec recon web --advisories --intel-dir D` caches OSV in D/cms and reads KEV from D/kev.json (offline)."""
+    from aisec.collectors.web import recon as web_recon
+
+    (tmp_path / "kev.json").write_text(KEV_EXTRACT.read_text())
+    seen = {}
+
+    def fake(endpoints, site, osv=None, cache_dir=None, kev=None):
+        seen["kev"] = kev
+        return []
+    monkeypatch.setattr(adv, "ai_services", fake)
+    web_recon.add_advisories({"url": "http://127.0.0.1:15678/", "ai_endpoints": []}, tmp_path / "cms")
+    assert "CVE-2025-68613" in seen["kev"]
+    web_recon.add_advisories({"url": "http://127.0.0.1:15678/", "ai_endpoints": []}, tmp_path / "empty" / "cms")
+    assert seen["kev"] == set()
