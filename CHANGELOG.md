@@ -30,6 +30,9 @@ minor version may change Python import paths, never the command line without a n
 ### Changed
 
 - Releases group several merged tickets again (no version per pull request). (#116)
+- The guard extra moves to tokenizers 1.0 (its new compile-then-encode API, same encodings as 0.23 on the guard's
+  model, checked); 0.20+ still works and the CI tests both. Dependabot proposes tokenizers majors again. (#113)
+- Pull requests carry batches of 5 to 10 tickets, one commit each, so the full CI runs once per batch.
 
 ## v0.3.2 - 2026-12-21 - attack paths in BloodHound
 

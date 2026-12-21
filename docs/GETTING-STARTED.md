@@ -282,7 +282,7 @@ injection itself before the model sees it. Two guards, measurable on the same co
 
 ```bash
 uv run aisec guard eval --guard heuristic          # no dependency: detection rate + false positives
-uv sync --extra guard                              # onnxruntime + tokenizers (no torch)
+uv sync --extra guard                              # onnxruntime + tokenizers 0.20+ or 1.x (no torch)
 uv run aisec guard eval --guard classifier         # ProtectAI deberta-v3 (Apache-2.0), ONNX, ~740 MB,
                                                    # pinned revision, hash-checked, cached in data/models
 uv run aisec fuzz llm --lab --lab-model qwen2.5:1.5b --hardened --lab-guard combined   # measure on a real model
