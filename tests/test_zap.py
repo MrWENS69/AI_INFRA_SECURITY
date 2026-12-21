@@ -1,0 +1,61 @@
+"""OWASP ZAP: the traditional JSON report (recorded from ZAP 2.17.1, passive baseline on lab/web/cms_lab.py) and the
+scope-guarded zap-baseline collector."""
+import json
+from pathlib import Path
+
+import pytest
+from conftest import FIXTURES
+
+from aisec import ingest
+from aisec.cli import main
+from aisec.collectors.web import zap
+from aisec.core.models import Severity
+from aisec.core.scope import ScopeError
+
+FIX = FIXTURES / "zap" / "zap-baseline.json"
+
+
+def test_recorded_report_is_parsed():
+    data = ingest.read_json_any(FIX)
+    assert ingest.detect_format(data) == "zap"
+    by_rule = {f.rule_id: f for f in ingest.parse(data)}
+    assert set(by_rule) == {"zap-10038", "zap-10020", "zap-10036", "zap-10021", "zap-10109"}
+    csp = by_rule["zap-10038"]
+    assert csp.severity is Severity.MEDIUM and csp.cwes == ["CWE-693"] and "<p>" not in csp.description
+    assert csp.remediation and csp.references and csp.resource == "site http://127.0.0.1:18090"
+    assert by_rule["zap-10109"].severity is Severity.INFO and by_rule["zap-10109"].cwes == []
+
+
+def test_false_positive_confidence_is_skipped():
+    data = json.loads(FIX.read_text())
+    data["site"][0]["alerts"][0]["confidence"] = "0"
+    assert "zap-10038" not in {f.rule_id for f in ingest.parse(data)}
+
+
+def test_baseline_command_is_passive_and_pinned(tmp_path):
+    cmd = zap.command("http://127.0.0.1:18090/", tmp_path)
+    assert "zap-baseline.py" in cmd and "-a" not in cmd  # no active rules
+    assert zap.IMAGE.startswith("ghcr.io/zaproxy/zaproxy:") and "@sha256:" in zap.IMAGE
+    assert cmd[cmd.index("-v") + 1].endswith(":/zap/wrk:rw")
+
+
+def test_scope_guard_comes_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(zap.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
+    with pytest.raises(ScopeError):
+        zap.scan("https://example.com/", tmp_path)
+    with pytest.raises(ScopeError):
+        zap.scan("https://example.com/", tmp_path, scope=("example.com",))  # not --authorized
+    assert main(["scan", "zap", "https://example.com/", "--work-dir", str(tmp_path)]) == 2
+
+
+def test_lab_scan_with_a_fake_engine(tmp_path, monkeypatch):
+    def fake_run(cmd, **kw):
+        work = Path(cmd[cmd.index("-v") + 1].split(":/zap/wrk")[0])
+        (work / "zap-report.json").write_text(FIX.read_text())
+        return type("P", (), {"returncode": 2, "stderr": ""})()
+
+    monkeypatch.setattr(zap, "engine", lambda: "docker")
+    monkeypatch.setattr(zap.subprocess, "run", fake_run)
+    out = tmp_path / "f.json"
+    assert main(["scan", "zap", "http://127.0.0.1:18090/", "--work-dir", str(tmp_path / "w"), "--out", str(out)]) == 0
+    assert len(json.loads(out.read_text())["findings"]) == 5

@@ -1013,6 +1013,22 @@ RDP, SMB, kubelet, Ollama, Jupyter, vector databases high; SSH medium; one step 
 groups do not open it. `--cloud-out` adds those ports to a copy of the inventory, and `aisec paths` turns them into
 moves from the internet. The `scan-network` collector runs it in `aisec watch`.
 
+### OWASP ZAP baseline (`aisec scan zap`)
+
+ZAP's baseline spiders a site for a minute and runs its passive rules (headers, cookies, information leaks; no attack
+payload) in ZAP's official image, pinned by digest, with Docker or Podman:
+
+```bash
+uv run aisec scan zap http://127.0.0.1:18090/                         # the CMS lab (python lab/web/cms_lab.py)
+uv run aisec scan zap https://<site>/ --scope <site host> --authorized   # your own site
+uv run aisec run -i out/zap-findings.json
+```
+
+One finding per alert (`zap-<plugin id>`), severity from ZAP's risk code, CWE ids kept; alerts ZAP itself marks as
+false positives are skipped. A report written elsewhere (`zap-baseline.py -J`, an automation plan's
+`traditional-json` report) is read by `aisec run -i` too. The `zap-baseline` collector runs it in `aisec watch`; the CI
+runs it on the CMS lab.
+
 ## 22. nuclei templates on your sites (`aisec scan nuclei`)
 
 nuclei's community templates cover thousands of known web issues (exposed panels and files, default

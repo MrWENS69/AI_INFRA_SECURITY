@@ -10,6 +10,9 @@ minor version may change Python import paths, never the command line without a n
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
   in the chart job; the CNI is detected, the NetworkPolicy-isolated pod is off the paths, the exposed Ray head is
   found, and RBAC and Pod Security are decided by the real API server (`tests/test_kind_cluster.py`). (#82)
+- OWASP ZAP baseline: `aisec scan zap` and the `zap-baseline` collector run ZAP's passive scan in its pinned image
+  (scope guard first), and ZAP's JSON report becomes findings (fixture recorded from ZAP 2.17.1 on the CMS lab); the
+  CI runs it on the CMS lab. Real PHP lab containers and CMS version advisories: #142. (#132)
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the

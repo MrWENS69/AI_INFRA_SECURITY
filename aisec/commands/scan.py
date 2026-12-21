@@ -109,6 +109,30 @@ def cmd_scan_workflows(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_zap(args) -> int:
+    from aisec.collectors.web import zap
+    from aisec.core import sanitize
+    from aisec.core.scope import ScopeError
+    from aisec.ingest import zap as zap_parser
+
+    try:
+        report = zap.scan(args.url, args.work_dir, tuple(args.scope or ()), args.authorized, args.minutes)
+    except ScopeError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    findings = zap_parser.parse(report)
+    from aisec.commands._common import _write_findings
+
+    _write_findings(args.out, findings)
+    print(f"ZAP baseline on {args.url}: {len(findings)} alert(s) -> {args.out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_network(args) -> int:
     from aisec.collectors.network import scan as netscan
     from aisec.core import sanitize
@@ -290,6 +314,16 @@ def register(sub) -> None:
     swf.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
+
+    szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
+    szap.add_argument("url", help="site to scan (lab hosts by default)")
+    szap.add_argument("--scope", action="append", help="host you may scan (with --authorized); repeatable")
+    szap.add_argument("--authorized", action="store_true", help="you own this site or have written permission")
+    szap.add_argument("--minutes", type=int, default=1, help="spider time (default 1)")
+    szap.add_argument("--work-dir", default="out/zap", help="where ZAP writes its report")
+    szap.add_argument("--out", default="out/zap-findings.json")
+    szap.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    szap.set_defaults(fn=cmd_scan_zap)
 
     snet = scs.add_parser("network", help="TCP connect scan of authorized ranges: what really answers, and where it "
                                            "disagrees with the cloud inventory")

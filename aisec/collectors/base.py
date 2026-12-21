@@ -32,6 +32,7 @@ BUILTIN = {
     "recon-web": "aisec.collectors.web.recon",
     "scan-network": "aisec.collectors.network.scan",
     "scan-nuclei": "aisec.collectors.web.nuclei",
+    "zap-baseline": "aisec.collectors.web.zap",
     "scan-mcp": "aisec.collectors.ai.scanners",
     "scan-docs": "aisec.collectors.ai.scanners",
     "scan-workflows": "aisec.collectors.ai.scanners",
