@@ -97,8 +97,13 @@ jobs:
         run: |
           kind get kubeconfig --name aisec > "$RUNNER_TEMP/kind.kubeconfig"
           # the scenario's stand-in calico-node DaemonSet is for the API-server-only lab: the real one runs here
-          uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; yaml.safe_dump_all(docs, sys.stdout)" \
-            | kubectl apply -f - > /dev/null
+          scenario() { uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; docs = [d for d in docs if d['kind'] == 'Namespace'] if sys.argv[1:] == ['ns'] else docs; yaml.safe_dump_all(docs, sys.stdout)" "$@"; }
+          # namespaces first: the controller creates their default ServiceAccounts, which the scenario then patches
+          scenario ns | kubectl apply -f - > /dev/null
+          for ns in $(scenario ns | kubectl apply --dry-run=client -o name -f - | cut -d/ -f2); do
+            for _ in $(seq 1 30); do kubectl -n "$ns" get serviceaccount default > /dev/null 2>&1 && break; sleep 1; done
+          done
+          scenario | kubectl apply -f - > /dev/null
           AISEC_KIND_KUBECONFIG="$RUNNER_TEMP/kind.kubeconfig" uv run pytest -q tests/test_kind_cluster.py
       - name: Install the chart (cycle mode, recon of this cluster only) and run one cycle
         run: |
