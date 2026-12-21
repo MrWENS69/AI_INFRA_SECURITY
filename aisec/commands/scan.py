@@ -158,6 +158,26 @@ def cmd_audit_ai(args) -> int:
     return 0
 
 
+def cmd_research_gaps(args) -> int:
+    from aisec.collectors.intel import gaps
+
+    result = gaps.analyze(args.intel, gaps.load_inventories(args.inventory), days=args.days)
+    text = gaps.summary(result)
+    print(text)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(result, indent=1, default=str))
+    if args.summary:
+        Path(args.summary).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.summary).write_text(text)
+    if args.issues:
+        Path(args.issues).mkdir(parents=True, exist_ok=True)
+        for entry in result["gaps"]:
+            title, body = gaps.gap_issue(entry)
+            (Path(args.issues) / f"{entry['cve']}.md").write_text(f"{title}\n{body}\n")
+    return 0
+
+
 def cmd_research_sbom(args) -> int:
     from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
     from aisec.core.models import findings_document
@@ -253,6 +273,14 @@ def register(sub) -> None:
 
     rs = sub.add_parser("research", help="threat research on what we run (SBOM -> OSV advisories)")
     rss = rs.add_subparsers(dest="kind", required=True)
+    rg = rss.add_parser("gaps", help="CVEs added to CISA KEV lately: do they run here, can aisec detect them?")
+    rg.add_argument("--intel", default="data/intel", help="intel cache (aisec intel update)")
+    rg.add_argument("--inventory", action="append", default=[], help="inventory file (recon k8s / host / aws), repeatable")
+    rg.add_argument("--days", type=int, default=30, help="KEV entries added in the last N days")
+    rg.add_argument("--out", help="full result as JSON; its findings can be fed to `aisec run -i`")
+    rg.add_argument("--summary", help="Markdown summary")
+    rg.add_argument("--issues", help="folder: one Markdown file per detection gap (first line: the issue title)")
+    rg.set_defaults(fn=cmd_research_gaps)
     rb = rss.add_parser("sbom", help="CycloneDX / SPDX JSON SBOM -> OSV.dev advisories as findings")
     rb.add_argument("sbom", help="e.g. uv export --format cyclonedx1.5 -o sbom.cdx.json")
     rb.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")

@@ -25,6 +25,13 @@ minor version may change Python import paths, never the command line without a n
 - AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
   high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
   caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
+- Daily run: threat intelligence refreshed every morning (KEV, EPSS, public exploits, NVD, GitHub advisories),
+  one `daily-intel` issue updated when the risk of an open finding changes, then the whole pipeline (labs, red
+  team, fresh scanner rules) every day instead of weekly; CI triage uses the refreshed intel.
+  `aisec intel update --summary --json-out`. (#73)
+- Detection gaps: `aisec research gaps` and the `kev-match` collector match the CVEs added to KEV lately with
+  the products in the inventories (images, nginx, OS, AI workloads) and tell which ones aisec can detect (nuclei
+  template, package advisory); the daily run opens a `detection-gap` issue per gap and closes it once covered. (#75)
 
 ### Changed
 

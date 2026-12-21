@@ -41,6 +41,7 @@ BUILTIN = {
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",
     "intel": "aisec.collectors.images.research",
+    "kev-match": "aisec.collectors.intel.gaps",
 }
 
 
