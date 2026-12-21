@@ -16,6 +16,10 @@ minor version may change Python import paths, never the command line without a n
   version field, a range; data, never code), kept only when it reports a vulnerable lab target vulnerable and
   recognizes the fixed twin as fixed; written as aisec's check and as a nuclei template for review. Lab targets only.
   (#102)
+- `aisec scan model --from-code <project>` and `aisec audit ai --hub`: the Hugging Face models a project loads (AST,
+  literal ids of `from_pretrained`, `pipeline`, `SentenceTransformer`, `hf_hub_download`...), a finding for each one
+  loaded without a commit-pinned revision, and with `--hub` their repositories checked on the Hub; listed in the
+  AI-BOM as `pkg:huggingface/...`. (#160)
 
 ### Fixed
 

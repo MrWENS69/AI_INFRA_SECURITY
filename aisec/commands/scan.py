@@ -85,9 +85,22 @@ def cmd_scan_model(args) -> int:
     from aisec.core import sanitize
     from aisec.ingest import hf_repo, model_scan
 
+    if not args.paths and not args.from_code:
+        print("give model files or folders, hf:org/name references, or --from-code <project>", file=sys.stderr)
+        return 2
     hub = [p for p in args.paths if p.startswith("hf:")]
     local = [p for p in args.paths if not p.startswith("hf:")]
     findings, docs = [], []
+    if args.from_code:
+        from aisec.ai import hub_models
+        from aisec.ingest import hub_models as hub_models_parser
+
+        found = hub_models.scan([args.from_code])
+        docs.append(found)
+        findings += hub_models_parser.parse(found)
+        print(f"{len(found['models'])} Hub model load(s) in {found['scanned']} Python file(s)")
+        if args.hub:
+            hub += [r for r in hub_models.refs(found) if r not in hub]
     if local:
         inv = scan_model.scan(local)
         docs.append(inv)
@@ -300,7 +313,8 @@ def cmd_audit_ai(args) -> int:
     from aisec.audit import audit_ai
     from aisec.core import sanitize
 
-    result = audit_ai(args.path, args.out, user_configs=args.user_configs, exclude=tuple(args.exclude or ()))
+    result = audit_ai(args.path, args.out, user_configs=args.user_configs, exclude=tuple(args.exclude or ()),
+                      hub=args.hub)
     for name, area in result["areas"].items():
         counts = area["findings"]
         shown = ", ".join(f"{n} {sev}" for sev, n in counts.items() if n) or "nothing to report"
@@ -395,8 +409,11 @@ def register(sub) -> None:
 
     smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy; never loaded), "
                                        "and Hugging Face repositories (hf:org/name[@revision])")
-    smo.add_argument("paths", nargs="+", help="model files or folders, or hf:org/name[@revision] (read through the "
+    smo.add_argument("paths", nargs="*", help="model files or folders, or hf:org/name[@revision] (read through the "
                                               "Hub's API, no download; HF_TOKEN for gated / private ones)")
+    smo.add_argument("--from-code", metavar="PATH",
+                     help="also find the Hugging Face models a project loads (from_pretrained, pipeline, ...), offline")
+    smo.add_argument("--hub", action="store_true", help="with --from-code: check the discovered repositories on the Hub")
     smo.add_argument("--out", default="out/model-scan.json")
     smo.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
@@ -497,6 +514,8 @@ def register(sub) -> None:
     aai.add_argument("--exclude", action="append", metavar="GLOB",
                      help="paths to leave out of the model file and agent framework scans, relative to the project "
                           "(e.g. 'tests/fixtures/*'); repeatable")
+    aai.add_argument("--hub", action="store_true",
+                     help="check the Hugging Face repositories of the models the code loads (the Hub's API)")
     aai.set_defaults(fn=cmd_audit_ai)
 
     rs = sub.add_parser("research", help="threat research on what we run (SBOM -> OSV advisories)")

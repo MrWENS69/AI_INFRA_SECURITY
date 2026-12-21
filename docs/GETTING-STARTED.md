@@ -1536,6 +1536,19 @@ known malicious-pickle demonstration gave the critical finding, and the two cust
 findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run, so
 a repository that changes shows up; `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
 them (section 20).
+
+The models a project loads are usually named in its code. `--from-code` finds them (Python parsed with `ast`, literal
+arguments of `from_pretrained`, `pipeline(model=...)`, `SentenceTransformer`, `CrossEncoder`, `hf_hub_download`,
+`snapshot_download`; offline), reports each one loaded without `revision=` pinned to a commit
+(`hub-model-revision-unpinned`, low; medium with `trust_remote_code=True`), and with `--hub` checks their
+repositories as above. `aisec audit ai --hub` does the same in the audit, and the AI-BOM lists them as
+`pkg:huggingface/<org>/<name>@<revision>` models. On the six model-loading PyPI packages of section 20, it found 65
+loads of 12 repositories in their code, docs and tests, none pinned.
+
+```bash
+uv run aisec scan model --from-code ~/code/rag-app            # offline: which models, pinned or not
+uv run aisec scan model --from-code ~/code/rag-app --hub      # and what their repositories would bring in
+```
 ## 28. AI agents in GitHub Actions (`aisec scan workflows`)
 
 An agent in a workflow that reacts to issues, comments or pull requests reads attacker-written text as

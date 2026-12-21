@@ -245,6 +245,31 @@ def _models(bom: _Bom, root: Path, hash_models: bool, exclude: tuple[str, ...] =
         bom.components.append(comp)
 
 
+def _hub_models(bom: _Bom, root: Path, exclude: tuple[str, ...] = ()) -> None:
+    """Models the code loads from the Hugging Face Hub by name (aisec.ai.hub_models), one component per repository
+    and revision."""
+    from aisec.ai import hub_models
+
+    seen: dict[tuple[str, str], dict] = {}
+    for m in hub_models.scan([root], exclude)["models"]:
+        key = (m["repo"], m.get("revision") or "")
+        where = _rel(m["location"].rsplit(":", 1)[0], root)
+        if key in seen:
+            seen[key]["_where"].add(where)
+            continue
+        p = purl("huggingface", m["repo"], m.get("revision") or None)
+        comp = {"type": "machine-learning-model", "bom-ref": bom.ref(p), "name": m["repo"], "purl": p,
+                "_where": {where}}
+        if m.get("revision"):
+            comp["version"] = m["revision"]
+        seen[key] = comp
+    for comp in seen.values():
+        where = sorted(comp.pop("_where"))
+        comp["properties"] = _props(source="huggingface-hub", found_in=where, pinned=bool(
+            hub_models.SHA.match(comp.get("version", ""))))
+        bom.components.append(comp)
+
+
 def _image_component(bom: _Bom, image: str, **props) -> dict:
     repo = ai_workloads.repository(image)
     name = image.split("@", 1)[0]
@@ -360,6 +385,7 @@ def build(repo: str | Path | None = None, inventories: list[dict] = (), hash_mod
     if root:
         _libraries(bom, root, tuple(exclude))
         _models(bom, root, hash_models, tuple(exclude))
+        _hub_models(bom, root, tuple(exclude))
         _mcp(bom, root)
     for inv in inventories:
         _inventory(bom, inv)

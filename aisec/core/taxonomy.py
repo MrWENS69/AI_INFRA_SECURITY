@@ -110,6 +110,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-file-flagged-(unsafe|caution)$", ("LLM03",), ("ASI04",), ("AML.T0011.000", "AML.T0010.003")),
     (r"^hf-pickle-only-weights$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
     (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"(^|\.)tf-bedrock-agent-without-guardrail$", ("LLM01",), ("ASI01",), ()),
     # AI services open to anyone (aisec recon web)
     (r"^web-ai-service-open:(jupyter|ray)$", (), ("ASI05",), ("AML.T0049",)),
