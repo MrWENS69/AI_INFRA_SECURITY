@@ -91,10 +91,39 @@ def check(refs: list[str], fetch: Fetch | None = None) -> dict:
     return {"format": FORMAT, "repos": repos}
 
 
+SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _summary(r: dict) -> dict:
+    return {"sha": r.get("sha"), "custom_code": bool((r.get("custom_code") or {}).get("auto_map")),
+            "remote_code": list((r.get("custom_code") or {}).get("remote_repos") or []),
+            "unsafe": sorted(f["path"] for f in r.get("files_with_issues") or [] if f.get("level") == "unsafe")}
+
+
+def remember(inv: dict, state_path: str | Path) -> dict:
+    """Compare each repository with the state of the previous run and record the new state. A repository loaded by
+    name (not pinned to a commit) whose commit changed gets ``previous`` (what it was), for ``hf-repo-changed``."""
+    path = Path(state_path)
+    before = json.loads(path.read_text()) if path.is_file() else {}
+    after = dict(before)
+    for r in inv.get("repos") or []:
+        if r.get("error") or not r.get("sha"):
+            continue
+        key = r["repo"] + (f"@{r['revision']}" if r.get("revision") else "")
+        old = before.get(key)
+        if old and old.get("sha") != r["sha"] and not SHA.match(r.get("revision") or ""):
+            r["previous"] = old
+        after[key] = _summary(r)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(after, indent=1, sort_keys=True))
+    return inv
+
+
 @register("hf-models", keys={"repos"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``hf-models``: Hugging Face model repositories (``org/name`` or ``org/name@revision``) checked every run, so
-    a repository that changes (new files, a scanner verdict, custom code) shows up."""
+    """``hf-models``: Hugging Face model repositories (``org/name`` or ``org/name@revision``) checked every run; a
+    repository that changes between two runs (new commit, custom code, flagged files) is reported."""
     inv = check([r if r.startswith("hf:") else f"hf:{r}" for r in as_list(spec.get("repos"))])
+    remember(inv, ctx.out.parent / f"{ctx.name}.hf-state.json")
     ctx.out.write_text(json.dumps(findings_document(hf_parser.parse(inv)), default=str))
     return ctx.out

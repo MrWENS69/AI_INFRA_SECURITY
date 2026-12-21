@@ -1533,8 +1533,10 @@ code pulled from another repository (`hf-custom-code-from-another-repo`, high: p
 that code), a disabled repository (high), scans not finished (low). Only the repository name and revision are sent;
 `HF_TOKEN` is used for gated or private repositories. Run on four public repositories: a clean model gave nothing, a
 known malicious-pickle demonstration gave the critical finding, and the two custom-code models gave the code
-findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run, so
-a repository that changes shows up; `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
+findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run and
+remembers each repository's commit: a repository loaded by name that moved to a new commit gives `hf-repo-changed`
+(medium; high when the new revision adds custom code, code from another repository or files flagged unsafe), and a
+reference pinned to a commit never does (`aisec scan model hf:... --state <file>` does the same outside `aisec watch`); `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
 them (section 20).
 
 The models a project loads are usually named in its code. `--from-code` finds them (Python parsed with `ast`, literal
