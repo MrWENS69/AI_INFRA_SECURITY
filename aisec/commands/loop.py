@@ -221,27 +221,19 @@ def cmd_intel(args) -> int:
     from aisec.core.kb import KnowledgeBase
     from aisec.core.notify import NotifyAgent
 
-    result = update_intel(args.dir, KnowledgeBase(args.kb), NotifyAgent(), exploits=not args.no_exploits,
-                          nvd=args.nvd, ghsa=args.ghsa)
+    result = update_intel(args.dir, KnowledgeBase(args.kb), NotifyAgent())
     print(f"KEV: {result['kev']} known exploited CVEs")
     if result["epss"]:
         print(f"EPSS: {result['epss']} CVEs scored")
-    for source, n in result["exploits"].items():
-        print(f"exploits from {source}: " + (f"{n} CVEs" if n >= 0 else "not updated (previous index kept)"))
-    if args.nvd:
-        print(f"NVD: {result['nvd']} new CVE record(s)")
-    if args.ghsa:
-        print(f"GitHub advisories: {result['ghsa']} read")
     for e in result["events"]:
-        detail = {"kev": "added to CISA KEV", "exploit": f"weaponized exploit: {e['after']}"}.get(
-            e["change"], f"EPSS {e['before']} -> {e['after']}")
+        detail = "added to CISA KEV" if e["change"] == "kev" else f"EPSS {e['before']} -> {e['after']}"
         print(f"  {e['cve']}: {detail} ({len(e['findings'])} open finding(s))")
     for r in result["slack"]:
         print(f"  slack {r['channel']}: {'sent' if r['sent'] else 'not configured (dry run)'}")
     if result["events"]:
         print("re-run `aisec run` (or let `aisec watch` do it) to re-prioritize with the new intel")
     elif not result["first_time"]:
-        print("no change in KEV / EPSS / exploits for open findings")
+        print("no change in KEV / EPSS for open findings")
     return 0
 
 
@@ -310,13 +302,10 @@ def register(sub) -> None:
     k.add_argument("--kb", default="data/aisec.db")
     k.set_defaults(fn=cmd_risk)
 
-    t = sub.add_parser("intel", help="download CISA KEV, EPSS, public exploits (and CVE records, GitHub advisories)")
+    t = sub.add_parser("intel", help="download CISA KEV and EPSS scores for prioritization")
     t.add_argument("action", choices=["update"])
     t.add_argument("--dir", default="data/intel")
     t.add_argument("--kb", default="data/aisec.db")
-    t.add_argument("--no-exploits", action="store_true", help="skip the Metasploit / Exploit-DB / nuclei index")
-    t.add_argument("--nvd", action="store_true", help="CVE records (CVSS, CWE) of open findings from the NVD (NVD_API_KEY)")
-    t.add_argument("--ghsa", action="store_true", help="GitHub reviewed advisories, incremental (GITHUB_TOKEN)")
     t.set_defaults(fn=cmd_intel)
 
     ln = sub.add_parser("learn", help="triage adjustments learned from the team's decisions (accepted risks, fixes)")

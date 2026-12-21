@@ -141,21 +141,17 @@ class NotifyAgent:
         return messages
 
     def intel_messages(self, events: list[dict], titles: dict[str, str]) -> list[tuple[str, str]]:
-        """Research Agent events (CVE entered KEV, weaponized exploit published, EPSS crossed a threshold) on open
-        findings."""
+        """Research Agent events (CVE entered KEV / EPSS crossed a threshold) on open findings."""
         kev = [e for e in events if e["change"] == "kev"]
-        exploit = [e for e in events if e["change"] == "exploit"]
         epss = [e for e in events if e["change"] == "epss"]
         messages = []
         for channel, items, head in (("critical", kev, "now exploited in the wild (CISA KEV)"),
-                                     ("high", exploit, "now have a weaponized public exploit"),
                                      ("high", epss, "exploitation now likely (EPSS)")):
             if items:
                 lines = [f"*{len(items)} CVE(s) in open findings {head}*"]
                 for e in items[:10]:
                     what = slack(titles.get(e["findings"][0], ""), 120)
-                    score = (f" EPSS {e['before']} -> {e['after']}" if e["change"] == "epss"
-                             else f" ({slack(e['after'], 80)})" if e["change"] == "exploit" else "")
+                    score = f" EPSS {e['before']} -> {e['after']}" if e["change"] == "epss" else ""
                     lines.append(f"• {slack(e['cve'])}{score} — {len(e['findings'])} finding(s), e.g. {what}")
                 messages.append((channel, "\n".join(lines)))
         return messages

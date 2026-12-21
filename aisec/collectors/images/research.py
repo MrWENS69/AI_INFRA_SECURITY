@@ -238,16 +238,10 @@ def upgrade_plan(findings: list[Finding]) -> dict[str, dict]:
 
 # ---------------------------------------------------------------- threat-intel changes on open findings
 def intel_changes(old, new, findings: list[Finding]) -> list[dict]:
-    """Events for open findings whose CVE entered KEV, whose EPSS crossed a threshold (0.1, 0.5), or that got a
-    weaponized public exploit (a Metasploit exploit module) since the last update."""
+    """Events for open findings whose CVE entered KEV or whose EPSS crossed a threshold (0.1, 0.5)."""
     events: dict[tuple[str, str], dict] = {}
-    compare_exploits = bool(old.exploits)   # the first exploit download is not "news"
     for f in findings:
         for cve in f.cves:
-            if compare_exploits and new.exploit([cve])[0] == "mature" and old.exploit([cve])[0] != "mature":
-                ev = events.setdefault((cve, "exploit"), {"cve": cve, "change": "exploit", "before": old.exploit([cve])[0],
-                                                          "after": new.exploit([cve])[1], "findings": []})
-                ev["findings"].append(f.fingerprint)
             if cve in new.kev and cve not in old.kev:
                 ev = events.setdefault((cve, "kev"), {"cve": cve, "change": "kev", "before": False, "after": True,
                                                       "findings": []})
@@ -259,19 +253,14 @@ def intel_changes(old, new, findings: list[Finding]) -> list[dict]:
                                                        "after": round(after, 4), "threshold": max(crossed),
                                                        "findings": []})
                 ev["findings"].append(f.fingerprint)
-    order = {"kev": 0, "exploit": 1, "epss": 2}
-    return sorted(events.values(), key=lambda e: (order[e["change"]],
-                                                  -float(e["after"]) if e["change"] == "epss" else 0, e["cve"]))
+    return sorted(events.values(), key=lambda e: (e["change"] != "kev", -float(e["after"]), e["cve"]))
 
 
-def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool = False, ghsa: bool = False) -> dict:
-    """Download KEV, score the open findings' CVEs with EPSS, refresh the public exploit index (Metasploit,
-    Exploit-DB, nuclei) and optionally the CVE records (NVD) and GitHub advisories, and report what changed for the
-    open findings.
+def update_intel(intel_dir, kb, notifier=None) -> dict:
+    """Download KEV, score the open findings' CVEs with EPSS, and report what changed for them.
 
-    Returns {"kev": n, "epss": n, "exploits": {source: n}, "nvd": n, "ghsa": n, "first_time": bool, "events": [...],
-    "slack": [...]}. Events are logged in the knowledge base and sent with ``notifier`` (a NotifyAgent) when given."""
-    from aisec.core import feeds
+    Returns {"kev": n, "epss": n, "first_time": bool, "events": [...], "slack": [...]}. Events are logged in the
+    knowledge base and sent with ``notifier`` (a NotifyAgent) when given."""
     from aisec.core.intel import ThreatIntel, update_epss, update_kev
 
     before = ThreatIntel.load(intel_dir)
@@ -280,16 +269,6 @@ def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool 
     open_findings = kb.open_findings(statuses=("open", "vex-not-affected"))
     cves = {c for f in open_findings for c in f.cves}
     epss = update_epss(intel_dir, cves) if cves else 0
-    extra: dict = {"exploits": {}, "nvd": 0, "ghsa": 0}
-    if exploits:
-        extra["exploits"] = feeds.update_exploits(intel_dir)
-    if nvd and cves:
-        extra["nvd"] = feeds.update_nvd(intel_dir, cves)
-    if ghsa:
-        try:
-            extra["ghsa"] = feeds.update_ghsa(intel_dir)
-        except requests.RequestException as exc:
-            log.warning("GitHub advisories not updated: %s", exc)
     first_time = not before.kev and not before.epss  # first download: everything would look "new"
     events = [] if first_time else intel_changes(before, ThreatIntel.load(intel_dir), open_findings)
     sent = []
@@ -298,14 +277,12 @@ def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool 
         if notifier is not None:
             titles = {f.fingerprint: f.title for f in open_findings}
             sent = notifier.send(notifier.intel_messages(events, titles))
-    return {"kev": kev, "epss": epss, **extra, "first_time": first_time, "events": events, "slack": sent}
+    return {"kev": kev, "epss": epss, "first_time": first_time, "events": events, "slack": sent}
 
 
-@register("intel", keys={"exploits", "nvd", "ghsa"}, records_output=False)
+@register("intel", records_output=False)
 def scheduled(spec: dict, ctx: Context) -> None:
-    """``intel``: CISA KEV + EPSS, public exploits (``exploits: false`` to skip), CVE records (``nvd: true``) and
-    GitHub advisories (``ghsa: true``); alerts on open findings whose risk changed. Nothing to ingest."""
-    result = update_intel(ctx.intel_dir, ctx.kb, ctx.notifier, exploits=spec.get("exploits", True),
-                          nvd=bool(spec.get("nvd")), ghsa=bool(spec.get("ghsa")))
+    """``intel``: CISA KEV + EPSS update; alerts on open findings whose risk changed. Nothing to ingest."""
+    result = update_intel(ctx.intel_dir, ctx.kb, ctx.notifier)
     ctx.kb.log(None, "collector", f"{ctx.name}:intel", {"kev": result["kev"], "events": len(result["events"])})
     return None
