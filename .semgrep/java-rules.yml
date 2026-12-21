@@ -1,0 +1,92 @@
+# Java profile (Spring, servlets, services). Tests: .semgrep/java-rules.java (`semgrep --test --config
+# .semgrep/java-rules.yml .semgrep/java-rules.java`). Scan a project in place with `aisec sast <path> --profile java`.
+rules:
+  - id: java-command-built-from-strings
+    message: A command line is built from a variable and run (Runtime.exec / ProcessBuilder through a shell). Anything a user controls in it runs as a command. Pass the program and its arguments as separate strings, without a shell.
+    languages: [java]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: java}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: (Runtime $RT).exec($CMD)
+              - pattern: Runtime.getRuntime().exec($CMD)
+          - metavariable-pattern:
+              metavariable: $CMD
+              pattern-either:
+                - pattern: '"..." + $X'
+                - pattern: '$X + "..."'
+                - pattern: String.format(...)
+      - patterns:
+          - pattern: new ProcessBuilder($SH, "-c", $CMD)
+          - metavariable-regex:
+              metavariable: $SH
+              regex: ^"(/bin/|/usr/bin/)?(sh|bash)"$
+          - pattern-not: new ProcessBuilder($SH, "-c", "...")
+
+  - id: java-sql-built-from-strings
+    message: SQL text built by concatenation or String.format and executed. Use a PreparedStatement with ? placeholders (or the framework's bound parameters).
+    languages: [java]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: java}
+    patterns:
+      - pattern-either:
+          - pattern: (java.sql.Statement $S).executeQuery($SQL)
+          - pattern: (java.sql.Statement $S).executeUpdate($SQL)
+          - pattern: (java.sql.Statement $S).execute($SQL)
+          - pattern: (java.sql.Connection $C).prepareStatement($SQL, ...)
+          - pattern: $JDBC.queryForList($SQL, ...)
+          - pattern: $JDBC.queryForObject($SQL, ...)
+          - pattern: $JDBC.update($SQL, ...)
+          - pattern: $EM.createNativeQuery($SQL, ...)
+          - pattern: $EM.createQuery($SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: '$X + "..."'
+            - pattern: String.format(...)
+
+  - id: java-unsafe-deserialization
+    message: ObjectInputStream.readObject on data from outside rebuilds any class on the classpath; gadget chains turn that into code execution. Use a data format (JSON with explicit types) or an ObjectInputFilter allowlist.
+    languages: [java]
+    severity: ERROR
+    metadata: {cwe: "CWE-502: Deserialization of Untrusted Data", category: security, profile: java}
+    patterns:
+      - pattern: (ObjectInputStream $IN).readObject()
+      - pattern-not-inside: |
+          $IN.setObjectInputFilter(...);
+          ...
+
+  - id: java-xml-external-entities
+    message: An XML parser is created without disabling DOCTYPE / external entities. A document with an external entity reads local files or reaches internal URLs (XXE). Set the disallow-doctype-decl feature to true.
+    languages: [java]
+    severity: WARNING
+    metadata: {cwe: "CWE-611: Improper Restriction of XML External Entity Reference", category: security, profile: java}
+    patterns:
+      - pattern-either:
+          - pattern: DocumentBuilderFactory.newInstance()
+          - pattern: SAXParserFactory.newInstance()
+          - pattern: XMLInputFactory.newInstance()
+      - pattern-not-inside: |
+          $F = $FACTORY.newInstance();
+          ...
+          $F.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      - pattern-not-inside: |
+          $F = $FACTORY.newInstance();
+          ...
+          $F.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+      - pattern-inside: |
+          $T $F = $FACTORY.newInstance();
+
+  - id: java-tls-trust-all
+    message: A TrustManager that accepts every certificate, or a HostnameVerifier that accepts every host, turns off TLS verification. Any machine on the path can read and change the traffic.
+    languages: [java]
+    severity: ERROR
+    metadata: {cwe: "CWE-295: Improper Certificate Validation", category: security, profile: java}
+    pattern-either:
+      - pattern: |
+          public void checkServerTrusted(...) {}
+      - pattern: |
+          public boolean verify(String $H, SSLSession $S) { return true; }
+      - pattern: (String $H, SSLSession $S) -> true

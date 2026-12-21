@@ -165,6 +165,10 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/llm-rules.yml .semgrep/llm-rules.js --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/mcp-rules.yml .semgrep/mcp-rules.py --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/mcp-rules.yml .semgrep/mcp-rules.ts --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/js-rules.yml .semgrep/js-rules.js --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/js-rules.yml .semgrep/js-rules.ts --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/go-rules.yml .semgrep/go-rules.go --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/java-rules.yml .semgrep/java-rules.java --metrics off
 
   python-versions:
     name: Tests on Python ${{ matrix.python }}

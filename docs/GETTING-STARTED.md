@@ -825,7 +825,7 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
-## 20. PHP web applications: Semgrep profile and scanning another project
+## 20. Source code: Semgrep profiles (PHP, JavaScript / TypeScript, Go, Java, LLM, MCP) and scanning another project
 
 `.semgrep/php-rules.yml` targets PHP web apps (Apache + PHP, MySQL / PostgreSQL):
 
@@ -852,6 +852,25 @@ uv run aisec run -i out/sast-shop.json                    # triage, report, prop
 
 Semgrep runs through `uvx` at the version the CI pins (`aisec/collectors/sast/semgrep.py`). The project's dependencies are covered by
 the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
+
+### JavaScript / TypeScript, Go and Java (`--profile js`, `go`, `java`) and `--profile auto`
+
+```bash
+uv run aisec sast ~/code/api --profile auto --out out/sast-api.json   # profiles picked from the project's files
+uv run aisec sast ~/code/api --profile go --out out/sast-api.json
+```
+
+| Profile | Rules |
+|---|---|
+| `js` (Node.js, Express, TypeScript) | shell commands built from strings (`child_process.exec`), `spawn` / `execFile` with `shell: true`, request data in `eval` / `new Function` / `vm` (taint), SQL built by concatenation or template strings (Prisma `$queryRawUnsafe` included), TLS verification off (`rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED`), request data reflected in HTML (taint), JWTs decoded without verification or with `none` allowed |
+| `go` | `sh -c` with a variable, SQL built with `fmt.Sprintf` / concatenation, `InsecureSkipVerify`, `math/rand` in functions that make tokens, keys or passwords, request data in file paths (taint) |
+| `java` | `Runtime.exec` / `ProcessBuilder("sh", "-c", ...)` built from strings, SQL built from strings (JDBC, Spring `JdbcTemplate`, JPA), `ObjectInputStream.readObject` without a filter, XML parsers without `disallow-doctype-decl`, trust-all `TrustManager` / `HostnameVerifier` |
+
+`auto` adds `php`, `js`, `go`, `java` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
+an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Every rule has positive and negative
+cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`), run by
+`semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
+misconfiguration scanner (section 4).
 
 ### LLM application code (`--profile llm`)
 

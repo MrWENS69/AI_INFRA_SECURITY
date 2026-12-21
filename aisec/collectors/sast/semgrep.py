@@ -3,13 +3,17 @@ repository's Semgrep profiles, and write the Semgrep JSON that `aisec run -i` in
 
 Profiles are rule files in `.semgrep/` of this checkout: `php` (PHP web applications: SQL built by string
 operations, XSS, file inclusion, command execution, unserialize, weak session cookies, POST handlers without a
-CSRF check, hardcoded credentials) and `llm` (LLM application code: model output reaching eval, a shell, SQL or
+CSRF check, hardcoded credentials), `llm` (LLM application code: model output reaching eval, a shell, SQL or
 HTML; agents given a shell or a Python REPL; frameworks' safety switches turned off; request data in the system
-prompt; calls without an output limit). Semgrep runs through uvx at the version the CI pins.
+prompt; calls without an output limit), `mcp` (MCP server code), `js` (Node.js / TypeScript), `go` and `java`
+(commands and SQL built from strings, TLS verification off, request data in eval / paths / HTML, unsafe
+deserialization and XML parsers, weak randomness for secrets). `auto` picks the profiles from the project's files.
+Semgrep runs through uvx at the version the CI pins.
 """
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -17,15 +21,47 @@ from aisec.collectors.base import Context, as_list, register
 
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
-PROFILES = {"php": ROOT / ".semgrep" / "php-rules.yml", "llm": ROOT / ".semgrep" / "llm-rules.yml",
-            "mcp": ROOT / ".semgrep" / "mcp-rules.yml"}
+PROFILES = {name: ROOT / ".semgrep" / f"{name}-rules.yml" for name in ("php", "llm", "mcp", "js", "go", "java")}
+EXTENSIONS = {"php": (".php",), "js": (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), "go": (".go",),
+              "java": (".java",)}
+SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "venv", "site-packages", "__pycache__", "dist", "build",
+             "target"}
+_LLM_SDK = re.compile(r"\b(openai|anthropic|langchain|langgraph|litellm|ollama|llama_index|crewai|autogen)\b")
+_MCP_SDK = re.compile(r"@modelcontextprotocol/sdk|\bfrom mcp\b|\bimport mcp\b|FastMCP|McpServer")
+
+
+def auto_profiles(path: str | Path, max_files: int = 5000) -> list[str]:
+    """The profiles a project needs: from its file extensions, plus ``llm`` / ``mcp`` when its Python or JavaScript
+    code imports an LLM SDK or the MCP SDK (dependencies and build output are skipped)."""
+    root, found, seen = Path(path), set(), 0
+    for f in root.rglob("*"):
+        if not f.is_file() or SKIP_DIRS & set(f.relative_to(root).parts):
+            continue
+        seen += 1
+        if seen > max_files:
+            break
+        found |= {name for name, exts in EXTENSIONS.items() if f.suffix in exts}
+        if f.suffix in (".py", ".js", ".mjs", ".ts") and not {"llm", "mcp"} <= found:
+            try:
+                text = f.read_text(encoding="utf-8", errors="ignore")[:200_000]
+            except OSError:
+                continue
+            found |= {"llm"} if _LLM_SDK.search(text) else set()
+            found |= {"mcp"} if _MCP_SDK.search(text) else set()
+    return sorted(found)
 
 
 def semgrep_command(path: str | Path, out: str | Path, profile: str, registry: list[str] | None = None) -> list[str]:
-    if profile not in PROFILES:
-        raise ValueError(f"unknown profile {profile!r} (known: {', '.join(PROFILES)})")
-    cmd = ["uvx", f"semgrep@{SEMGREP_VERSION}", "scan", "--metrics", "off", "--json", "--output", str(out),
-           "--config", str(PROFILES[profile])]
+    profiles = auto_profiles(path) if profile == "auto" else [profile]
+    for name in profiles:
+        if name not in PROFILES:
+            raise ValueError(f"unknown profile {name!r} (known: {', '.join(PROFILES)}, auto)")
+    if not profiles and not registry:
+        raise ValueError(f"no profile matches the files in {path} (PHP, JavaScript / TypeScript, Go, Java, LLM or "
+                         "MCP code): pass --profile or --registry")
+    cmd = ["uvx", f"semgrep@{SEMGREP_VERSION}", "scan", "--metrics", "off", "--json", "--output", str(out)]
+    for name in profiles:
+        cmd += ["--config", str(PROFILES[name])]
     for config in registry or []:  # e.g. p/php, p/owasp-top-ten (downloaded from the Semgrep registry)
         if not config.startswith(("p/", "r/")):
             raise ValueError(f"registry configs look like p/<name>: {config!r}")

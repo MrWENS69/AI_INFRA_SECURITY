@@ -39,6 +39,10 @@ minor version may change Python import paths, never the command line without a n
 - Documentation site: MkDocs Material built from `docs/` (`mkdocs build --strict`: a broken link fails), deployed to
   GitHub Pages from `main`; guides, design pages and the early exploration notes (marked as such) in the navigation,
   every page reachable (tested). (#106)
+- Semgrep profiles `js` (Node.js / TypeScript), `go` and `java`: commands and SQL built from strings, TLS verification
+  off, request data in eval / paths / HTML, unsafe deserialization and XML parsers, weak randomness for secrets, JWTs
+  without verification; positive and negative cases run by `semgrep --test` in CI. `aisec sast --profile auto` picks
+  the profiles from the project's files. Shell, PHP frameworks and noise measurements: #128. (#83)
 
 ### Fixed
 

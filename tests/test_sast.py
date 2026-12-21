@@ -102,3 +102,32 @@ def test_every_profile_has_test_cases_run_by_the_ci():
             assert f"--config .semgrep/{rules.name} .semgrep/{case}" in workflow, f"{case} is not tested in CI"
         text = (rules.parent / cases[0]).read_text()
         assert "# ruleid:" in text or "// ruleid:" in text
+
+
+def test_new_language_profiles_are_registered_with_cwe_ids():
+    import yaml
+    for name, lang in (("js", "javascript"), ("go", "go"), ("java", "java")):
+        rules = yaml.safe_load(sast.PROFILES[name].read_text())["rules"]
+        assert rules and all(r["id"].startswith(f"{name}-") for r in rules)
+        assert all(lang in r["languages"] and r["metadata"]["cwe"].startswith("CWE-") for r in rules)
+
+
+def test_auto_profile_picks_profiles_from_the_project(tmp_path):
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "index.php").write_text("<?php echo 1;")
+    (tmp_path / "api").mkdir()
+    (tmp_path / "api" / "server.ts").write_text('import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";')
+    (tmp_path / "svc.go").write_text("package main")
+    (tmp_path / "bot.py").write_text("from openai import OpenAI\n")
+    (tmp_path / "node_modules" / "x").mkdir(parents=True)
+    (tmp_path / "node_modules" / "x" / "A.java").write_text("class A {}")  # dependencies are skipped
+    assert sast.auto_profiles(tmp_path) == ["go", "js", "llm", "mcp", "php"]
+    cmd = sast.semgrep_command(tmp_path, tmp_path / "o.json", "auto")
+    assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--config"] == [
+        str(sast.PROFILES[p]) for p in ("go", "js", "llm", "mcp", "php")]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    (empty / "notes.txt").write_text("nothing to scan")
+    with pytest.raises(ValueError, match="no profile matches"):
+        sast.semgrep_command(empty, "o", "auto")
+    assert "p/python" in sast.semgrep_command(empty, "o", "auto", registry=["p/python"])
