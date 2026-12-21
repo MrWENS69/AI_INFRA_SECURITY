@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The daily detection-gap check (`aisec research gaps`) is scope-aware: a KEV CVE opens a `detection-gap` issue only
+  when its product is in aisec's domain (something it fingerprints or inventories) or actually runs in an inventory.
+  CVEs outside that scope (operating systems, browsers, network gear, industrial controllers, ERPs) are counted as
+  out-of-scope and open no issue, so the tracker stops flooding with CVEs aisec has no way to detect. (#212)
+
 ## v0.3.8 - 2026-12-21 - model supply-chain hardening (Keras, zip-slip, GGUF) and MLflow registry detections
 
 Helm chart 0.2.8 (appVersion 0.3.8).

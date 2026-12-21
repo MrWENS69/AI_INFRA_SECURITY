@@ -31,6 +31,30 @@ ALIASES = {"jupyternotebook": "jupyter", "jupyterlab": "jupyter", "jupyterhub": 
            "nginxplus": "nginx", "apachetomcat": "tomcat", "tomcat": "tomcat", "gitlabce": "gitlab",
            "gitlabee": "gitlab", "confluenceserver": "confluence", "confluencedatacenter": "confluence"}
 
+# aisec's detection domain: a KEV gap is worth an issue only when its product is something aisec fingerprints or
+# inventories (or it actually runs in an inventory). Everything else (operating systems, browsers, network gear,
+# industrial controllers, ERPs, phones) is a KEV entry, not an aisec detection gap. Keys are normalized (_norm),
+# matched against a KEV entry's product words (kev_keys), so e.g. "Google Chromium" -> {chromium} stays out while
+# "Apache Tomcat" -> {tomcat} and a Langflow CVE -> {langflow} stay in.
+DOMAIN = {
+    # AI apps and model servers aisec recon/scan recognizes
+    "langflow", "mlflow", "ray", "jupyter", "jupyterlab", "notebook", "vllm", "ollama", "triton", "tgi",
+    "textgenerationinference", "openwebui", "n8n", "flowise", "comfyui", "comfyuimanager", "gradio", "litellm",
+    "weaviate", "qdrant", "chroma", "milvus", "localai", "kubeflow", "anythingllm", "lmstudio", "sglang", "llamacpp",
+    # ML frameworks and supply-chain libraries aisec scans (models, AIBOM)
+    "pytorch", "torch", "tensorflow", "keras", "huggingface", "transformers", "langchain", "llamaindex", "onnx",
+    "onnxruntime", "vectordb", "pymilvus", "safetensors", "gguf",
+    # MCP / agent frameworks
+    "mcp", "modelcontextprotocol", "autogen", "crewai", "llamastack",
+    # CMS aisec detects with advisories
+    "wordpress", "drupal", "joomla",
+    # Kubernetes / container ecosystem aisec inventories
+    "kubernetes", "kubelet", "kubeapiserver", "etcd", "containerd", "docker", "runc", "moby", "calico", "cilium",
+    "istio", "argocd", "argo", "helm", "ingressnginx", "kyverno", "kubescape",
+    # cloud AI/compute surfaces aisec reasons about
+    "bedrock", "sagemaker", "vertexai",
+}
+
 
 def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
@@ -122,17 +146,21 @@ def analyze(intel_dir: str | Path, inventories: list[dict], days: int = 30, toda
         covered = coverage(cve, exploits, ghsa)
         keys = kev_keys(v)
         hits = [p for p in inventory_products if keys & p["names"]]
+        in_scope = bool(hits) or bool(keys & DOMAIN)
         entry = {"cve": cve, "vendor": v.get("vendorProject", ""), "product": v.get("product", ""),
                  "name": v.get("vulnerabilityName", ""), "added": v.get("dateAdded", ""),
                  "due": v.get("dueDate", ""), "action": v.get("requiredAction", ""),
                  "ransomware": str(v.get("knownRansomwareCampaignUse", "")).lower() == "known",
                  "description": v.get("shortDescription", ""), "coverage": covered or ["gap"],
+                 "in_scope": in_scope,
                  "metasploit": (exploits.get(cve) or {}).get("metasploit", []),
                  "runs_here": [{"product": h["product"], "version": h["version"], "where": h["where"]} for h in hits]}
         entries.append(entry)
         matches += [(entry, h) for h in hits]
+    gaps = [e for e in entries if e["coverage"] == ["gap"] and e["in_scope"]]
+    out_of_scope = sum(1 for e in entries if e["coverage"] == ["gap"] and not e["in_scope"])
     return {"format": FORMAT, "days": days, "kev_recent": len(entries),
-            "gaps": [e for e in entries if e["coverage"] == ["gap"]], "entries": entries,
+            "gaps": gaps, "out_of_scope_gaps": out_of_scope, "entries": entries,
             "findings": [f.to_dict() for f in match_findings(matches)]}
 
 
@@ -164,7 +192,9 @@ def summary(result: dict) -> str:
              f"{len(entries)} CVE(s) added to CISA KEV in the last {result['days']} days: "
              f"{sum('nuclei' in e['coverage'] for e in entries)} with a nuclei template, "
              f"{sum('packages' in e['coverage'] for e in entries)} with a package advisory, "
-             f"**{len(gaps)} that aisec cannot detect yet**; {len(result['findings'])} match(es) with the inventories."]
+             f"**{len(gaps)} relevant gap(s) aisec cannot detect yet** "
+             f"({result.get('out_of_scope_gaps', 0)} outside aisec's scope); "
+             f"{len(result['findings'])} match(es) with the inventories."]
     if entries:
         lines += ["", "| CVE | Product | Added | Detection | Runs here |", "|---|---|---|---|---|"]
         for e in entries[:50]:
