@@ -1460,6 +1460,23 @@ Download a model before loading it, scan it, and prefer its safetensors version;
 folder on a schedule. Tested on the real checkpoints of `hf-internal-testing/tiny-random-BertModel` and
 `tiny-random-gpt2` (nothing reported) and on malicious pickles built in the tests and never unpickled.
 
+
+### Hugging Face repositories, before loading them (`hf:`)
+
+```bash
+uv run aisec scan model hf:nomic-ai/nomic-embed-text-v1 hf:org/model@<commit>   # read through the Hub's API, no download
+```
+
+What loading the model would bring in: files the Hub's own scanners (picklescan, Protect AI, JFrog) flag as unsafe
+(`hf-file-flagged-unsafe`, critical) or caution (medium), weights only in pickle-based formats
+(`hf-pickle-only-weights`, medium), custom code the model needs (`hf-custom-code`, medium: `trust_remote_code`) or
+code pulled from another repository (`hf-custom-code-from-another-repo`, high: pinning this repository does not pin
+that code), a disabled repository (high), scans not finished (low). Only the repository name and revision are sent;
+`HF_TOKEN` is used for gated or private repositories. Run on four public repositories: a clean model gave nothing, a
+known malicious-pickle demonstration gave the critical finding, and the two custom-code models gave the code
+findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run, so
+a repository that changes shows up; `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
+them (section 20).
 ## 28. AI agents in GitHub Actions (`aisec scan workflows`)
 
 An agent in a workflow that reacts to issues, comments or pull requests reads attacker-written text as

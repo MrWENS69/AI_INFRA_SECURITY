@@ -1,0 +1,50 @@
+{
+ "id": "ykilcher/totally-harmless-model",
+ "modelId": "ykilcher/totally-harmless-model",
+ "author": "ykilcher",
+ "sha": "1a4e5eb4c41effa68c950ef1ff143a203969ce8a",
+ "lastModified": "2022-08-31T20:10:22.000Z",
+ "private": false,
+ "gated": false,
+ "disabled": false,
+ "library_name": "transformers",
+ "pipeline_tag": "feature-extraction",
+ "tags": [
+  "transformers",
+  "pytorch",
+  "distilbert",
+  "feature-extraction",
+  "en",
+  "endpoints_compatible",
+  "region:us"
+ ],
+ "config": {
+  "architectures": [
+   "DistilBertModel"
+  ],
+  "model_type": "distilbert"
+ },
+ "siblings": [
+  {
+   "rfilename": ".gitattributes"
+  },
+  {
+   "rfilename": "README.md"
+  },
+  {
+   "rfilename": "config.json"
+  },
+  {
+   "rfilename": "pytorch_model.bin"
+  }
+ ],
+ "securityRepoStatus": {
+  "scansDone": true,
+  "filesWithIssues": [
+   {
+    "path": "pytorch_model.bin",
+    "level": "unsafe"
+   }
+  ]
+ }
+}

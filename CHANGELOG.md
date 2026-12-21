@@ -15,6 +15,10 @@ minor version may change Python import paths, never the command line without a n
 - Semgrep `llm` profile: model loading that runs code: `trust_remote_code=True` without a commit-pinned revision,
   downloaded model files reaching a pickle-based loader (taint), `torch.load(weights_only=False)`; OWASP LLM03 and
   ATLAS AML.T0010.003 / AML.T0011.000. Measured on six model-loading packages: one result, a true one. (#152)
+- `aisec scan model hf:<org>/<name>[@revision]` (collector `hf-models`): what a Hugging Face model repository would
+  bring in, read through the Hub's API without downloading weights: files its scanners flag unsafe or caution,
+  pickle-only weights, custom code (`auto_map`) and code pulled from another repository, disabled or gated
+  repositories. Recorded on four public repositories. (#153)
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
   in the chart job; the CNI is detected, the NetworkPolicy-isolated pod is off the paths, the exposed Ray head is
   found, and RBAC and Pod Security are decided by the real API server (`tests/test_kind_cluster.py`). (#82)
