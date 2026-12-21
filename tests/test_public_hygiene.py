@@ -100,3 +100,17 @@ def test_agents_md_is_the_single_source_of_rules():
         assert rule in agents
     ignored = (ROOT / ".gitignore").read_text()
     assert "CLAUDE.local.md" in ignored and ".claude/settings.local.json" in ignored  # personal files stay local
+
+
+def test_vulnerable_fixtures_are_ignored_by_osv_scanner():
+    """Deliberately vulnerable lockfiles and SBOMs must not count against the repository (OpenSSF Scorecard runs
+    osv-scanner, which reads osv-scanner.toml only in the folder of the files it scans)."""
+    root = Path(__file__).resolve().parent / "fixtures"
+    names = ("package-lock.json", "yarn.lock", "composer.lock", "go.sum", "poetry.lock", "requirements.txt",
+             "Pipfile.lock", "Gemfile.lock", "Cargo.lock")
+    folders = {p.parent for p in root.rglob("*") if p.name in names or p.name.endswith((".cdx.json", ".spdx.json"))}
+    assert folders
+    for folder in folders:
+        cfg = folder / "osv-scanner.toml"
+        assert cfg.is_file(), f"{folder.relative_to(root)}: add an osv-scanner.toml (copy tests/fixtures/sbom's)"
+        assert "ignore = true" in cfg.read_text()

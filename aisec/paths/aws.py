@@ -375,6 +375,12 @@ def _build_aws(inv: dict, g: AttackGraph) -> AttackGraph:
         if ports and i.get("public_ip"):
             g.add_edge(INTERNET, nid, f"exposed service (port {', '.join(sorted(set(ports)))} open to the internet)", 1,
                        f"Restrict the security group(s) of {i['id']} to known sources")
+        # aisec scan network --cloud-inventory: ports that answered from outside although no security group opens them
+        seen = [str(p) for p in sorted((inv.get("observed_open") or {}).get(i["id"], []))]
+        if seen and i.get("public_ip"):
+            g.add_edge(INTERNET, nid, f"port {', '.join(seen)} answers from the internet (network scan), though no "
+                       "security group opens it", 1, f"Find what lets port {', '.join(seen)} of {i['id']} in "
+                       "(NACL, host firewall, another device on the address) and close it")
         if i.get("role") and f"role:{i['role']}" in g.nodes:
             if i.get("imds_v1"):
                 g.add_edge(nid, f"role:{i['role']}", "instance credentials via IMDSv1 (an SSRF is enough)", 1,

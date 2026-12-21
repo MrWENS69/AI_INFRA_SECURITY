@@ -38,6 +38,7 @@ def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()
     crown_chokes = choke_points(g, top=5, targets=crown) if crown else []
     cluster = inv.get("cluster") or next((i.get("cluster", "") for i in inv.get("parts", [])
                                           if i.get("cloud") == "kubernetes"), "")  # where Kubernetes plans apply
+    validation = inv.get("validation") or {}  # aisec paths --validate: replayed on a lab
     out = []
     for p in g.paths():
         jewel = p.target in crown
@@ -60,9 +61,12 @@ def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()
             remediation="Break the chain at any step (the first one is usually cheapest): " + "; ".join(fixes),
             cloud=inv.get("cloud", "aws"),
             public=True,
+            # replayed on a lab end to end, with at least one step exercised (not only read from the configuration)
+            validated=bool((validation.get(" -> ".join(p.nodes)) or {}).get("dynamic")),
             tags=["attack-path", "chained"] + (["crown-jewel"] if jewel else []),
             raw={"path": p.nodes, "cost": p.cost, "labels": {n: labels[n] for n in p.nodes}, "choke_points": chokes,
                  **({"crown_jewel": True, "crown_choke_points": crown_chokes} if jewel else {}),
+                 **({"validation": validation[" -> ".join(p.nodes)]} if " -> ".join(p.nodes) in validation else {}),
                  "cluster": cluster,
                  "keys": {n: g.nodes[n]["keys"] for n in p.nodes},
                  "edges": [{"from": e.src, "to": e.dst, "technique": e.technique, "fix": e.fix,

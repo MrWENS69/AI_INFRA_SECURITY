@@ -112,6 +112,46 @@ def parse(inv: dict) -> list[Finding]:
             add("web-agent-card-no-auth", Severity.LOW, f"A2A agent card without authentication ({e['path']})",
                 f"Agent '{e['name']}' advertises skills ({', '.join(e['skills'][:8])}) and declares no security "
                 "scheme: check that its endpoint really requires authentication.", location=where, category="llm")
+    cms = inv.get("cms") or {}
+    if cms:
+        name, version = cms["name"], cms.get("version") or "unknown version"
+        comps = cms.get("components") or []
+        shown = ", ".join(f"{c['kind']} {c['slug']} {c['version'] or '(version hidden)'}" for c in comps[:10])
+        add("web-cms-detected", Severity.INFO, f"{name} {version}",
+            f"The site runs {name} {version} (from {cms.get('source', 'the page')})"
+            + (f"; it loads {shown}" if shown else "") + ". Check each version against the advisories: "
+            "`aisec scan nuclei` runs the public templates for them on in-scope sites.")
+        if cms.get("version") and cms.get("source") in ("generator", "readme.html", "joomla.xml"):
+            add("web-cms-version-exposed", Severity.LOW, f"{name} version published ({version})",
+                f"The exact {name} version is readable ({cms['source']}): attackers pick exploits by version. Remove "
+                "the generator tag, readme.html / CHANGELOG.txt / manifests from the web root, and keep the core "
+                "updated.")
+        if cms.get("xmlrpc"):
+            add("web-wordpress-xmlrpc", Severity.MEDIUM, "WordPress xmlrpc.php is enabled",
+                "xmlrpc.php accepts password guesses in bulk (system.multicall) and pingbacks that make the site "
+                "request other URLs. Disable it (a plugin, or deny /xmlrpc.php in the server) unless a client needs it.",
+                location=f"{site.rstrip('/')}/xmlrpc.php")
+        if cms.get("users_listed"):
+            add("web-wordpress-user-enumeration", Severity.LOW,
+                f"WordPress lists {cms['users_listed']} user(s) to anyone",
+                "/wp-json/wp/v2/users gives login names (slugs) to anyone: half of a password-guessing attack. "
+                "Restrict the users endpoint to authenticated requests.",
+                location=f"{site.rstrip('/')}/wp-json/wp/v2/users")
+    for d in inv.get("debug_tools") or []:
+        where = f"{site.rstrip('/')}{d['path']}"
+        if d["tool"] == "Laravel Ignition":
+            run = d.get("can_execute_commands")
+            add("web-debug-tool-exposed", Severity.CRITICAL if run else Severity.HIGH,
+                f"Laravel Ignition reachable ({d['path']})" + (", can run solutions" if run else ""),
+                "Laravel's debug error page is on in production (APP_DEBUG). With runnable solutions on, old Ignition "
+                "versions give remote code execution (CVE-2021-3129, in CISA KEV): set APP_DEBUG=false, update "
+                "facade/ignition / spatie/laravel-ignition, and check the logs for calls to "
+                "/_ignition/execute-solution.", location=where)
+        else:
+            add("web-debug-tool-exposed", Severity.HIGH, f"{d['tool']} reachable ({d['path']})",
+                "A framework debug tool is on in production: it shows requests, configuration, environment "
+                "variables and often credentials. Turn debug mode off (APP_ENV=prod) and remove the profiler package "
+                "from production builds.", location=where)
     for d in inv.get("listings") or []:
         add("web-directory-listing", Severity.MEDIUM, f"Directory listing enabled ({d})",
             "Anyone can browse the files of this folder. Disable autoindex / Options -Indexes.", f"{site}{d.lstrip('/')}")

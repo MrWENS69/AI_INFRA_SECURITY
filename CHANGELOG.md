@@ -5,6 +5,35 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
+  labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
+  privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the
+  replay shows the path broken at the fixed step (`aisec demo aws`). (#120)
+- `aisec recon web` on PHP / CMS sites: WordPress, Drupal and Joomla with their version, WordPress plugins and themes
+  with versions, xmlrpc.php, the users REST endpoint (a count), Symfony profiler and Laravel Ignition left on,
+  `composer.json` and Drupal's `CHANGELOG.txt` served; GET only. Lab: `lab/web/cms_lab.py` and its hardened twin. ZAP
+  baseline: #132. (#84)
+- `aisec scan network` (collector `scan-network`): TCP connect scan of authorized ranges (scope guard on every
+  address, CIDR scopes, a size limit, bounded concurrency and rate, passive banners), findings by service, and ports
+  that answer on an instance's public address although its security groups do not open them; those become moves from
+  the internet in the attack graph. (#85)
+- Property-based tests (Hypothesis) on the code that handles untrusted text and decides scope: Markdown / code /
+  Mermaid / Slack escaping, terminal control characters, the scope guard on random addresses and ranges, format
+  detection and the taxonomy on random input. (#133)
+- Each release carries the Sigstore bundle of its build provenance (`aisec-<version>.sigstore.json`). (#133)
+- Semgrep profile `shell` (curl | sh, eval of variables, rm -rf on an unguarded variable, chmod 777, TLS off,
+  passwords on the command line) and framework rules in the `php` profile: Laravel raw SQL with request data, Symfony
+  `Process::fromShellCommandline`, WordPress `$wpdb` queries without `prepare()`. ShellCheck and noise numbers: #134.
+  (#128)
+
+### Fixed
+
+- osv-scanner (and OpenSSF Scorecard) counted the deliberately vulnerable test lockfiles and SBOMs as the project's
+  vulnerabilities (51 found, 0 in `uv.lock`): each fixture folder has an `osv-scanner.toml` that ignores them, and a
+  test keeps it that way. (#133)
+
 ## v0.3.3 - 2026-12-21 - AI taxonomies, agent frameworks, ATLAS coverage, code scanning, GitLab
 
 Helm chart 0.2.3 (appVersion 0.3.3).

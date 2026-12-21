@@ -1,0 +1,51 @@
+# Shell scripts profile (bash / sh: install scripts, CI steps, cron jobs). Tests: .semgrep/shell-rules.sh
+# (`semgrep --test --config .semgrep/shell-rules.yml .semgrep/shell-rules.sh`). Scan a project in place with
+# `aisec sast <path> --profile shell`.
+rules:
+  - id: shell-download-piped-to-shell
+    message: A script downloaded over the network is run straight away (curl | sh). Whoever controls that URL, its DNS or its CDN runs code here. Download to a file, check its SHA-256 or signature, then run it.
+    languages: [bash]
+    severity: ERROR
+    metadata: {cwe: "CWE-494: Download of Code Without Integrity Check", category: security, profile: shell}
+    pattern-either:
+      - pattern: curl ... | sh ...
+      - pattern: curl ... | bash ...
+      - pattern: curl ... | sudo ...
+      - pattern: wget ... | sh ...
+      - pattern: wget ... | bash ...
+      - pattern: wget ... | sudo ...
+
+  - id: shell-eval-of-variable
+    message: eval runs the content of a variable as shell code. If any part of it comes from input (arguments, files, environment, network), that input runs as commands. Use arrays and explicit commands instead.
+    languages: [bash]
+    severity: WARNING
+    metadata: {cwe: "CWE-95: Eval Injection", category: security, profile: shell}
+    pattern-regex: (?m)^\s*eval\s+["']?\$
+
+  - id: shell-rm-rf-unguarded-variable
+    message: rm -rf on a path that starts with a variable. If the variable is empty or unset, the command deletes from the root ("rm -rf /"). Use "${VAR:?}" so the script stops when it is empty, and set -u.
+    languages: [bash]
+    severity: WARNING
+    metadata: {cwe: "CWE-1188: Initialization of a Resource with an Insecure Default", category: security, profile: shell}
+    pattern-regex: rm\s+-[a-zA-Z]*[rR][a-zA-Z]*\s+["']?\$(\{)?(?![A-Za-z_][A-Za-z0-9_]*:\?)[A-Za-z_][A-Za-z0-9_]*\}?["']?/
+
+  - id: shell-world-writable
+    message: chmod 777 lets every user and every process on the machine change or replace the files (and run them). Give write access to the owner or a group only.
+    languages: [bash]
+    severity: WARNING
+    metadata: {cwe: "CWE-732: Incorrect Permission Assignment for Critical Resource", category: security, profile: shell}
+    pattern-regex: \bchmod\s+(-[a-zA-Z]+\s+)*0?777\b
+
+  - id: shell-tls-verification-disabled
+    message: TLS certificate verification is turned off (curl -k / --insecure, wget --no-check-certificate). Anyone on the path can change what is downloaded. Fix the certificate or pass the CA (--cacert).
+    languages: [bash]
+    severity: WARNING
+    metadata: {cwe: "CWE-295: Improper Certificate Validation", category: security, profile: shell}
+    pattern-regex: \b(curl\b[^\n|;]*\s(-k|--insecure)\b|wget\b[^\n|;]*--no-check-certificate)
+
+  - id: shell-password-on-command-line
+    message: A password is passed on the command line (sshpass -p, mysql -p<password>). Every user on the machine sees it in the process list and it stays in the shell history. Use a credentials file, an agent or an environment variable read by the tool.
+    languages: [bash]
+    severity: WARNING
+    metadata: {cwe: "CWE-214: Invocation of Process Using Visible Sensitive Information", category: security, profile: shell}
+    pattern-regex: (\bsshpass\s+-p\s*\S+|\bmysql(dump)?\b[^\n]*\s-p[^\s"'$-][^\s]*)

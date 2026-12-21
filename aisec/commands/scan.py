@@ -110,6 +110,35 @@ def cmd_scan_workflows(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_network(args) -> int:
+    from aisec.collectors.network import scan as netscan
+    from aisec.core import sanitize
+    from aisec.core.scope import ScopeError
+    from aisec.ingest import network
+
+    try:
+        scanner = netscan.NetworkScan(args.targets, netscan.parse_ports(args.ports), tuple(args.scope or ()),
+                                      args.authorized, concurrency=args.concurrency, rate=args.rate,
+                                      max_hosts=args.max_hosts)
+    except (ScopeError, ValueError) as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    cloud = json.loads(Path(args.cloud_inventory).read_text()) if args.cloud_inventory else None
+    inv = scanner.scan(cloud)
+    out = _write(args.out, inv)
+    findings = network.parse(inv)
+    opened = sum(len(h["open"]) for h in inv["hosts"])
+    print(f"{inv['scanned']['addresses']} address(es) x {inv['scanned']['ports']} port(s): {opened} open on "
+          f"{len(inv['hosts'])} host(s), {len(inv.get('discrepancies', []))} discrepancy(ies) -> {out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    if cloud is not None and args.cloud_out:
+        Path(args.cloud_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.cloud_out).write_text(json.dumps(netscan.observed(cloud, inv["hosts"]), indent=1))
+        print(f"cloud inventory with the observed ports -> {args.cloud_out} (`aisec paths` uses them)")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_agents(args) -> int:
     from aisec.ai import scan_agents
     from aisec.core import sanitize
@@ -263,6 +292,22 @@ def register(sub) -> None:
                     help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
 
+    snet = scs.add_parser("network", help="TCP connect scan of authorized ranges: what really answers, and where it "
+                                           "disagrees with the cloud inventory")
+    snet.add_argument("targets", nargs="+", help="addresses, CIDR ranges or host names (lab hosts by default)")
+    snet.add_argument("--ports", help="e.g. 22,80,443,8000-8010 (default: common services, admin and AI ports)")
+    snet.add_argument("--scope", action="append", help="host or CIDR range you may scan (with --authorized); repeatable")
+    snet.add_argument("--authorized", action="store_true", help="you own these ranges or have written permission")
+    snet.add_argument("--max-hosts", type=int, default=1024, help="refuse larger ranges (default 1024 addresses)")
+    snet.add_argument("--concurrency", type=int, default=64, help="connections in flight (default 64)")
+    snet.add_argument("--rate", type=float, default=200.0, help="new connections per second (default 200)")
+    snet.add_argument("--cloud-inventory", help="aisec recon aws inventory: report ports its security groups do not "
+                                                "open, and add them to the attack graph")
+    snet.add_argument("--cloud-out", help="with --cloud-inventory: write the inventory with the observed ports here")
+    snet.add_argument("--out", default="out/network-inventory.json")
+    snet.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    snet.set_defaults(fn=cmd_scan_network)
+
     sag = scs.add_parser("agents", help="dangerous switches in agent framework code and configuration "
                                         "(CrewAI, LangChain / LangGraph, AutoGen / AG2)")
     sag.add_argument("paths", nargs="*", help="projects, folders or files (default: the current folder)")
@@ -280,9 +325,10 @@ def register(sub) -> None:
 
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")
     sa.add_argument("path", help="folder of the project to scan")
-    sa.add_argument("--profile", default="php", choices=["php", "llm", "mcp", "js", "go", "java", "auto"],
-                    help="php: PHP web applications; llm: LLM application code; mcp: MCP server code; js: Node.js / "
-                         "TypeScript; go; java; auto: picked from the project's files")
+    sa.add_argument("--profile", default="php", choices=["php", "llm", "mcp", "js", "go", "java", "shell", "auto"],
+                    help="php: PHP web applications (Laravel, Symfony, WordPress included); llm: LLM application code; "
+                         "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; auto: picked "
+                         "from the project's files")
     sa.add_argument("--registry", action="append", default=[], help="add Semgrep registry rules, e.g. p/php")
     sa.add_argument("--out", default="out/sast.json")
     sa.set_defaults(fn=cmd_sast)

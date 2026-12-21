@@ -1,0 +1,8 @@
+# The lockfiles, SBOMs and images under tests/fixtures are deliberately vulnerable: aisec's tests check that their
+# known vulnerabilities are found. osv-scanner (and OpenSSF Scorecard, which runs it) must not count them against
+# this repository. The project's own dependencies are in uv.lock, at the root, outside this folder.
+# osv-scanner reads this file only in the folder of the files it scans: one copy per fixture folder (tested).
+[[PackageOverrides]]
+ignore = true
+effectiveUntil = 2030-01-01
+reason = "deliberately vulnerable test fixtures"

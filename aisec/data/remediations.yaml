@@ -186,6 +186,18 @@ entries:
     destructive: true
     verify: aisec recon web no longer reports ${location}.
 
+  - id: web-php-cms
+    match: {source: "^recon-web$", rule: "^web-(cms-version-exposed|wordpress-xmlrpc|wordpress-user-enumeration|debug-tool-exposed)$"}
+    title: Harden the PHP / CMS site ${resource_id} (${rule_id})
+    summary: CMS sites are attacked by version, by password guessing and through debug tools left on. Close each door that does not need to be open.
+    steps:
+      - "Debug tools: APP_DEBUG=false / APP_ENV=prod, profiler and Ignition packages out of production builds; check the logs for /_ignition/execute-solution and /_profiler calls."
+      - "WordPress: deny /xmlrpc.php unless a client needs it, restrict /wp-json/wp/v2/users to logged-in users, keep core, plugins and themes updated (auto-updates for minor releases)."
+      - "Versions: remove the generator tag, readme.html, CHANGELOG.txt and manifests from the web root; run aisec scan nuclei on the site for the CMS templates."
+    policy_kind: process
+    destructive: true
+    verify: aisec recon web no longer reports ${rule_id} for ${resource_id}.
+
   - id: web-client-api-key
     match: {source: "^recon-web$", rule: "^web-client-api-key$"}
     title: Revoke the key shipped in the JavaScript of ${resource_id}

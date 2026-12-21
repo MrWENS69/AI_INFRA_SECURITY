@@ -6,6 +6,9 @@
 - Files left in the web root: a fixed list of paths, GET only, each confirmed by a content signature and compared
   with the answer to a random path (a catch-all page that answers 200 everywhere is not a finding). Only the fact
   that a file is exposed is kept, never its content.
+- PHP / CMS sites: WordPress, Drupal and Joomla with their version, the WordPress plugins and themes the home page
+  loads (with versions), WordPress xmlrpc.php and user listing through the REST API (a count, never the names), and
+  framework debug tools left in production (Symfony profiler, Laravel Ignition).
 
 Active requests: targets go through the scope guard (``aisec/core/scope.py``): lab hosts by default, anything else listed
 in the scope and confirmed with ``--authorized``.
@@ -47,8 +50,17 @@ PATHS = {
     "backup.sql": ("database dump", r"(CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump)", "critical"),
     "dump.sql": ("database dump", r"(CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump)", "critical"),
     "composer.lock": ("dependency lock file (exact versions for attackers)", r'"packages"\s*:', "low"),
+    "composer.json": ("Composer manifest (dependencies and versions)", r'"require(-dev)?"\s*:\s*\{', "low"),
+    "CHANGELOG.txt": ("Drupal changelog (exact core version)", r"(?m)^Drupal \d+\.\d+", "low"),
     ".DS_Store": ("macOS folder index (file names)", r"Bud1", "low"),
 }
+# CMS fingerprints: the generator meta tag / header first, then files the CMS ships (GET only)
+GENERATOR = re.compile(r'<meta[^>]+name=["\']generator["\'][^>]+content=["\']([^"\']+)["\']', re.I)
+CMS_NAMES = (("WordPress", re.compile(r"WordPress\s*([\d.]+)?", re.I)), ("Drupal", re.compile(r"Drupal\s*([\d.]+)?", re.I)),
+             ("Joomla", re.compile(r"Joomla!?\s*([\d.]+)?", re.I)))
+WP_ASSET = re.compile(r"/wp-content/(plugins|themes)/([a-z0-9_-]{2,80})/[^\"'\s>]*?(?:\?ver=([\d.]+))?[\"'\s>]", re.I)
+STABLE_TAG = re.compile(r"(?mi)^\s*Stable tag:\s*([\d.]+)")
+MAX_PLUGINS = 15
 LISTING_DIRS = ["", "uploads/", "backup/", "backups/", "files/", "storage/"]
 LISTING = re.compile(r"<title>\s*Index of /|<h1>\s*Index of /|Directory listing for /", re.I)
 
@@ -236,6 +248,64 @@ class WebRecon:
         unique = {k["sha256"]: k for k in found}
         return list(unique.values())
 
+    def _text(self, url: str) -> str | None:
+        resp = _fetch(self.session, url, timeout=self.timeout)
+        return resp.content.decode("utf-8", "replace") if resp is not None and resp.status_code == 200 else None
+
+    def _cms(self, base: str, home) -> dict | None:
+        """CMS name and version (generator meta / header, readme.html, Drupal CHANGELOG.txt, Joomla manifest), and
+        the WordPress plugins and themes the home page loads, with their versions (?ver=, readme.txt Stable tag)."""
+        page = home.content.decode("utf-8", "replace") if home is not None and home.status_code == 200 else ""
+        hints = [m.group(1) for m in GENERATOR.finditer(page)] + [home.headers.get("X-Generator", "")] if home else []
+        cms = None
+        for name, rx in CMS_NAMES:
+            m = next((rx.search(h) for h in hints if h and rx.search(h)), None)
+            if m:
+                cms = {"name": name, "version": m.group(1) or "", "source": "generator"}
+                break
+        if cms is None and ("/wp-content/" in page or "/wp-includes/" in page):
+            cms = {"name": "WordPress", "version": "", "source": "paths"}
+        if cms is None:
+            return None
+        if cms["name"] == "WordPress":
+            if not cms["version"]:
+                readme = self._text(base + "readme.html") or ""
+                m = re.search(r"Version\s+([\d.]+)", readme)
+                cms.update({"version": m.group(1), "source": "readme.html"} if m else {})
+            assets: dict[tuple[str, str], str] = {}
+            for kind, slug, ver in WP_ASSET.findall(page):
+                key = (kind.lower()[:-1], slug.lower())
+                assets[key] = assets.get(key) or ver or ""
+            items = []
+            for (kind, slug), ver in sorted(assets.items())[:MAX_PLUGINS]:
+                if kind == "plugin" and not ver:
+                    m = STABLE_TAG.search(self._text(f"{base}wp-content/plugins/{slug}/readme.txt") or "")
+                    ver = m.group(1) if m else ""
+                items.append({"kind": kind, "slug": slug, "version": ver})
+            cms["components"] = items
+            xmlrpc = self._text(base + "xmlrpc.php") or ""
+            cms["xmlrpc"] = "XML-RPC server accepts POST requests only" in xmlrpc
+            users = self._json(base + "wp-json/wp/v2/users")
+            cms["users_listed"] = len(users) if isinstance(users, list) and users and isinstance(users[0], dict) \
+                and "slug" in users[0] else 0  # how many, never the names
+        elif cms["name"] == "Joomla" and not cms["version"]:
+            manifest = self._text(base + "administrator/manifests/files/joomla.xml") or ""
+            m = re.search(r"<version>([\d.]+)</version>", manifest)
+            cms.update({"version": m.group(1), "source": "joomla.xml"} if m else {})
+        return cms
+
+    def _debug(self, base: str) -> list[dict]:
+        """Framework debug tools left reachable in production (GET only)."""
+        found = []
+        profiler = self._text(base + "_profiler/") or ""
+        if re.search(r"<title>[^<]*Symfony Profiler", profiler, re.I):
+            found.append({"tool": "Symfony profiler", "path": "/_profiler/"})
+        health = self._json(base + "_ignition/health-check")
+        if isinstance(health, dict) and "can_execute_commands" in health:
+            found.append({"tool": "Laravel Ignition", "path": "/_ignition/health-check",
+                          "can_execute_commands": bool(health["can_execute_commands"])})
+        return found
+
     def collect(self) -> dict:
         base = self.url
         inv: dict = {"format": FORMAT, "url": base, "host": self.host, "collected_at": int(time.time())}
@@ -267,6 +337,8 @@ class WebRecon:
         inv["exposed"] = exposed
         inv["client_keys"] = self._client_keys(base, home)
         inv["ai_endpoints"] = self._ai_endpoints(base)
+        inv["cms"] = self._cms(base, home)
+        inv["debug_tools"] = self._debug(base)
         inv["listings"] = [d or "/" for d in LISTING_DIRS
                            if (r := _fetch(self.session, base + d, timeout=self.timeout)) is not None
                            and r.status_code == 200 and LISTING.search(r.content.decode("utf-8", "replace"))]

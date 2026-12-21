@@ -395,6 +395,29 @@ uv run aisec run -i out/inventory.json -i out/detect    # paths become findings;
 uv run aisec run -i out/inventory.json -i trivy-image.json
 ```
 
+### Prove a path on the labs (`--validate`)
+
+On the labs only (the moto mock of section 14, the local Kubernetes API server), aisec replays each path step by step
+against the lab as it is now:
+
+```bash
+uv run aisec paths out/inventory.json --validate --endpoint http://127.0.0.1:15000 --out out/validated.json
+uv run aisec paths out/lab-k8s.json --validate --kubeconfig .lab-k8s/kubeconfig
+uv run aisec run -i out/validated.json     # paths validated on the lab get +20 ("confirmed dynamically")
+```
+
+Every step must still be in the graph of a fresh read-only recon (the live configuration). Where the lab can decide,
+an active probe exercises it with the lab's own credentials, read-only or dry-run: STS issues the stolen role's
+credentials (IMDSv1, a compromised host, ECS task or Lambda execution roles), the console password still has no MFA,
+the Kubernetes API server answers a SubjectAccessReview for the service account (cluster-admin, escalation verbs,
+secret reads, exec) and admits or rejects a privileged hostPath pod in a server-side dry run made as that service
+account (Pod Security admission decides; nothing is created). A path is **validated** when every step holds and at
+least one was exercised; otherwise it "holds on the live configuration" (no +20) or is **broken at step N**, with the
+cost of any other route that still reaches the target. moto does not enforce IAM policies, so AWS permission steps
+are checked on the live configuration. After an approved fix, the same replay shows the path broken at the fixed
+step: `aisec demo aws --approve` does it. Any endpoint that is not a lab host (loopback, `*.lab`, `*.local`, `*.test`)
+is refused.
+
 ### Crown jewels: the assets that matter most
 
 Not every bucket or role matters the same. Name the ones that do (a glob on a name, an ARN or a label, or
@@ -839,6 +862,9 @@ in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs 
 | `php-weak-session-cookie` | session / cookie settings without Secure or HttpOnly |
 | `php-state-change-without-csrf-check` | a POST handler writing to the database with no visible CSRF check (low confidence) |
 | `php-hardcoded-credentials` | passwords, API keys and tokens written in the code or the PDO / mysqli connection |
+| `php-laravel-raw-sql-with-request-data` | Laravel: request data in `DB::raw`, `whereRaw`, `selectRaw`, `orderByRaw`, `DB::statement` / `select` / `unprepared` (taint) |
+| `php-symfony-process-from-shell-string` | Symfony: `Process::fromShellCommandline` with a variable |
+| `php-wordpress-query-without-prepare` | WordPress: SQL built from strings sent through `$wpdb` without `$wpdb->prepare()` |
 
 Every rule has positive and negative cases in `.semgrep/php-rules.php`, checked by `semgrep --test` in CI.
 
@@ -853,7 +879,7 @@ uv run aisec run -i out/sast-shop.json                    # triage, report, prop
 Semgrep runs through `uvx` at the version the CI pins (`aisec/collectors/sast/semgrep.py`). The project's dependencies are covered by
 the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
 
-### JavaScript / TypeScript, Go and Java (`--profile js`, `go`, `java`) and `--profile auto`
+### JavaScript / TypeScript, Go, Java and shell (`--profile js`, `go`, `java`, `shell`) and `--profile auto`
 
 ```bash
 uv run aisec sast ~/code/api --profile auto --out out/sast-api.json   # profiles picked from the project's files
@@ -865,10 +891,11 @@ uv run aisec sast ~/code/api --profile go --out out/sast-api.json
 | `js` (Node.js, Express, TypeScript) | shell commands built from strings (`child_process.exec`), `spawn` / `execFile` with `shell: true`, request data in `eval` / `new Function` / `vm` (taint), SQL built by concatenation or template strings (Prisma `$queryRawUnsafe` included), TLS verification off (`rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED`), request data reflected in HTML (taint), JWTs decoded without verification or with `none` allowed |
 | `go` | `sh -c` with a variable, SQL built with `fmt.Sprintf` / concatenation, `InsecureSkipVerify`, `math/rand` in functions that make tokens, keys or passwords, request data in file paths (taint) |
 | `java` | `Runtime.exec` / `ProcessBuilder("sh", "-c", ...)` built from strings, SQL built from strings (JDBC, Spring `JdbcTemplate`, JPA), `ObjectInputStream.readObject` without a filter, XML parsers without `disallow-doctype-decl`, trust-all `TrustManager` / `HostnameVerifier` |
+| `shell` (bash / sh) | `curl | sh` and `wget | bash`, `eval` of a variable, `rm -rf "$VAR/"` without `${VAR:?}`, `chmod 777`, `curl -k` / `wget --no-check-certificate`, passwords on the command line (`sshpass -p`, `mysql -p...`) |
 
-`auto` adds `php`, `js`, `go`, `java` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
+`auto` adds `php`, `js`, `go`, `java`, `shell` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
 an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Every rule has positive and negative
-cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`), run by
+cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`, `shell-rules.sh`), run by
 `semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
 misconfiguration scanner (section 4).
 
@@ -924,7 +951,15 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
   `initialize` and `tools/list` without authentication (high when a tool writes, sends or runs), an A2A agent card
   that declares no security scheme (low). Read-only discovery: model, tool and skill names are kept, nothing is
   generated or called. `recon-host` also flags model-server and vector-database ports on public addresses (Ollama
-  11434, LM Studio 1234, Qdrant 6333, Milvus 19530, Gradio 7860, Streamlit 8501).
+  11434, LM Studio 1234, Qdrant 6333, Milvus 19530, Gradio 7860, Streamlit 8501);
+- PHP / CMS sites: WordPress, Drupal or Joomla and its version (generator tag or header, `readme.html`, Drupal's
+  `CHANGELOG.txt`, Joomla's manifest: `web-cms-detected`, info; `web-cms-version-exposed`, low), the WordPress plugins
+  and themes the home page loads with their versions (`?ver=`, the plugin's `readme.txt` Stable tag), WordPress
+  `xmlrpc.php` enabled (`web-wordpress-xmlrpc`, medium: bulk password guessing, pingbacks) and the users REST endpoint
+  open to anyone (`web-wordpress-user-enumeration`, low: a count is kept, never the names), framework debug tools left
+  in production (`web-debug-tool-exposed`: Symfony profiler, high; Laravel Ignition, critical when it can run
+  solutions, the CVE-2021-3129 precondition), `composer.json` served. GET only. Check the versions with
+  `aisec scan nuclei` (section 22).
 
 ```bash
 uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
@@ -936,7 +971,31 @@ It sends requests to the site: lab hosts are allowed by default, anything else m
 `aisec watch`. Lab: the host lab (section 19) also serves a weak site on https://127.0.0.1:18443/ and
 http://127.0.0.1:18080/ (`.git`, `.env`, `phpinfo.php`, a browsable backup folder, a cookie without flags, and a
 JavaScript bundle with an API key generated at build time, and the answers of an Ollama API and of an
-OpenAI-compatible model list).
+OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
+on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
+
+### What really answers: `aisec scan network`
+
+Attack paths use what the cloud APIs say is open. A scan of the ranges you are allowed to scan shows what actually
+answers (forgotten hosts, on-premise servers) and where the two disagree:
+
+```bash
+uv run aisec scan network 127.0.0.1                                            # lab: the default port list
+uv run aisec scan network 203.0.113.0/28 --scope 203.0.113.0/24 --authorized --ports 22,80,443,6379
+uv run aisec scan network 203.0.113.0/28 --scope 203.0.113.0/24 --authorized \
+  --cloud-inventory out/inventory.json --cloud-out out/inventory-observed.json  # discrepancies, graph
+uv run aisec paths out/inventory-observed.json
+```
+
+TCP connect only (no raw packets, no root), at most `--concurrency` connections in flight and `--rate` new ones per
+second, banners read passively from services that talk first (nothing is sent). Every target goes through the scope
+guard: loopback and lab names by default, anything else inside a `--scope` entry (host or CIDR range) and confirmed
+with `--authorized`; a range above `--max-hosts` (1024) is refused, so a typo in a prefix cannot become an internet
+scan. Findings: `net-open-<service>` by service (Docker API, etcd and Redis critical on a public address; databases,
+RDP, SMB, kubelet, Ollama, Jupyter, vector databases high; SSH medium; one step lower on private addresses) and
+`net-port-not-in-cloud-inventory` (high): a port that answers on an instance's public address although its security
+groups do not open it. `--cloud-out` adds those ports to a copy of the inventory, and `aisec paths` turns them into
+moves from the internet. The `scan-network` collector runs it in `aisec watch`.
 
 ## 22. nuclei templates on your sites (`aisec scan nuclei`)
 
