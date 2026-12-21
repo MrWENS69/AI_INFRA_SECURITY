@@ -1,0 +1,2 @@
+# Parallel pull requests all add lines to the Unreleased section: keep both sides instead of a conflict.
+CHANGELOG.md merge=union

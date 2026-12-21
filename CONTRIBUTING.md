@@ -33,6 +33,20 @@ Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/AR
    exists (`aisec/core/scope.py`); do not weaken this.
 6. **Documentation** (`docs/`): update it with the capability, in English.
 
+## Tickets and labels
+
+Every change starts from an issue (the forms ask what to remove before posting) and ends with one pull request
+that closes it.
+
+| Label | Values |
+|---|---|
+| `type:` | `feature`, `bug`, `chore`, `refactor` |
+| `priority:` | `critical`, `high`, `medium`, `low` |
+| `status:` | `to-do` -> `in-progress` -> `done`; `blocked` (with a comment saying on what) |
+| topic | `security`, `kubernetes` |
+
+Milestones group the tickets of the next version.
+
 ## Releasing
 
 1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the
