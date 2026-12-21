@@ -70,6 +70,22 @@ def parse(inv: dict) -> list[Finding]:
                 "trust_remote_code=True, which runs that code on load.",
                 f"Review the code and pin revision={pin} when loading, or use an implementation shipped in the "
                 "library.", tags=["custom-code"])
+        before = r.get("previous") or {}
+        if before.get("sha") and before["sha"] != r.get("sha"):
+            new_code = bool(code.get("auto_map")) and not before.get("custom_code")
+            new_remote = sorted(set(code.get("remote_repos") or []) - set(before.get("remote_code") or []))
+            new_unsafe = sorted({f["path"] for f in r.get("files_with_issues") or [] if f.get("level") == "unsafe"}
+                                - set(before.get("unsafe") or []))
+            what = [x for x in (new_code and "it now needs custom code (trust_remote_code)",
+                                new_remote and f"it now loads code from {', '.join(new_remote)}",
+                                new_unsafe and f"new files flagged unsafe: {', '.join(new_unsafe)}") if x]
+            add("hf-repo-changed", f"changed since the last check ({before['sha'][:12]} -> {str(r.get('sha'))[:12]})",
+                Severity.HIGH if what else Severity.MEDIUM,
+                f"The repository moved from commit {before['sha']} to {r.get('sha')}. Code that loads it by name gets "
+                "the new revision on its next start" + (": " + "; ".join(what) + "." if what else
+                                                        "; nothing risky was added, but check what changed."),
+                "Review the change on the Hub (compare the two commits), then pin revision= to the commit you "
+                "accept.", tags=["drift"])
         if r.get("scans_done") is False:
             add("hf-scans-not-done", "the Hub has not finished scanning the files", Severity.LOW,
                 "The Hub's security scans are not complete for this revision: no verdict on its files yet.",

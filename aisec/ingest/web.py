@@ -33,6 +33,10 @@ AI_SERVICES = {
     "chroma": ("Chroma vector database", Severity.HIGH, "anyone can read, change and delete the collections behind "
                "the RAG application (data theft, RAG poisoning)", "Enable Chroma's authentication (token or basic "
                "auth provider) and keep the port private."),
+    "weaviate": ("Weaviate vector database", Severity.HIGH, "anyone can read, change and delete the collections "
+                 "behind the RAG application (data theft, RAG poisoning)", "Turn anonymous access off "
+                 "(AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=false) with API keys or OIDC, enable RBAC, and keep the "
+                 "port private."),
     "langflow": ("Langflow", Severity.MEDIUM, "the flow editor's API is reachable, and Langflow before 1.3.0 runs "
                  "Python for anyone through /api/v1/validate/code (CVE-2025-3248, in CISA KEV, used by ransomware "
                  "crews)", "Update Langflow (1.3.0 or later), turn authentication on (LANGFLOW_AUTO_LOGIN=false) and "

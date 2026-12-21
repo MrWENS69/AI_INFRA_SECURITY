@@ -186,5 +186,45 @@
    "body": "{\"version\": \"1.14.1\", \"main_version\": \"1.14.1\", \"package\": \"Langflow\"}",
    "note": "shape from langflow-base 1.14.1's source (langflow/utils/version.py), not a running server"
   }
+ ],
+ "weaviate-open": [
+  {
+   "path": "/v1/meta",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"hostname\":\"http://[::]:8080\",\"version\":\"1.41.3\",\"modules\":{},\"grpcMaxMessageSize\":104858000,\"license\":{\"documentationHref\":\"https://docs.weaviate.io/deploy/enterprise\",\"edition\":\"community\"}}"
+  },
+  {
+   "path": "/v1/schema",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"classes\":[]}"
+  },
+  {
+   "path": "/v1",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"links\":[{\"href\":\"/v1/meta\",\"name\":\"Meta information about this instance/cluster\"},{\"documentationHref\":\"https://docs.weaviate.io/deploy/enterprise\",\"href\":\"/v1/meta\",\"name\":\"Edition and license state of this instance (part of /v1/meta)\"},{\"documentationHref\":\"https://docs.weaviate.io/weaviate/api/rest#tag/schema\",\"href\":\"/v1/schema\",\"name\":\"view complete schema\"}]}"
+  }
+ ],
+ "weaviate-key": [
+  {
+   "path": "/v1/meta",
+   "status": 401,
+   "content_type": "text/plain",
+   "body": "{\"code\":401,\"message\":\"anonymous access not enabled. Please authenticate through one of the available methods: [API-keys]\"}"
+  },
+  {
+   "path": "/v1/schema",
+   "status": 401,
+   "content_type": "text/plain",
+   "body": "{\"code\":401,\"message\":\"anonymous access not enabled. Please authenticate through one of the available methods: [API-keys]\"}"
+  },
+  {
+   "path": "/v1",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"links\":[{\"href\":\"/v1/meta\",\"name\":\"Meta information about this instance/cluster\"},{\"documentationHref\":\"https://docs.weaviate.io/deploy/enterprise\",\"href\":\"/v1/meta\",\"name\":\"Edition and license state of this instance (part of /v1/meta)\"},{\"documentationHref\":\"https://docs.weaviate.io/weaviate/api/rest#tag/schema\",\"href\":\"/v1/schema\",\"name\":\"view complete schema\"}]}"
+  }
  ]
 }

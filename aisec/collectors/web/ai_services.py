@@ -1,11 +1,11 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant, Chroma and Langflow, with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma, Weaviate and Langflow, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
 ``tests/fixtures/ai-services/``): what identifies it, where the version is, and which read-only request tells an
 open API from one that asks for a token. Recent Ray and LiteLLM versions require a token by default; Jupyter
-(without a token), Qdrant, Chroma and MLflow are open unless configured.
+(without a token), Qdrant, Chroma, MLflow and Weaviate (anonymous access) are open unless configured.
 """
 from __future__ import annotations
 
@@ -113,6 +113,28 @@ def chroma(get: Get) -> dict | None:
             "evidence": "collections"}
 
 
+def weaviate(get: Get) -> dict | None:
+    """Open: /v1/meta gives the version and /v1/schema the collections. With API keys or OIDC both answer 401
+    ("anonymous access not enabled"), but /v1 still lists Weaviate's links (checked on Weaviate 1.41.3)."""
+    status, _, text = get("/v1/meta")
+    data = _json(text)
+    if status == 200 and isinstance(data, dict) and data.get("version") and "modules" in data and (
+            "hostname" in data or "grpcMaxMessageSize" in data):
+        s_status, _, s_text = get("/v1/schema")
+        schema = _json(s_text)
+        is_open = True if s_status == 200 and isinstance(schema, dict) and "classes" in schema else \
+            _auth_status(s_status) if s_status != 200 else None
+        return {"service": "weaviate", "version": str(data["version"]), "open": is_open, "evidence": "/v1/schema"}
+    if status in (401, 403) and "anonymous access not enabled" in (text or "").lower():
+        l_status, _, l_text = get("/v1")
+        root = _json(l_text) if l_status == 200 else None
+        links = root.get("links") if isinstance(root, dict) else None
+        if isinstance(links, list) and any("/v1/meta" == (x or {}).get("href") for x in links if isinstance(x, dict)) \
+                and "weaviate" in l_text.lower():
+            return {"service": "weaviate", "version": "", "open": False, "evidence": "/v1/meta"}
+    return None
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -124,7 +146,7 @@ def langflow(get: Get) -> dict | None:
             "evidence": "/api/v1/version"}
 
 
-FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, langflow)
+FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow)
 
 
 def fingerprint(get: Get) -> list[dict]:

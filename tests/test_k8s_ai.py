@@ -130,5 +130,8 @@ def test_ai_workloads_on_the_lab_api_server():
     inv = K8sRecon(kubeconfig=os.environ["AISEC_K8S_KUBECONFIG"]).collect()
     vllm = next(p for p in inv["pods"] if (p["namespace"], p["name"]) == ("ml", "vllm"))
     assert vllm["gpu"] == 1
-    found = {f.resource: f.rule_id for f in k8s_ai.parse(inv)}
-    assert found == {"pod ml/ray-head": "k8s-ai-code-exec-exposed", "pod ml/notebook": "k8s-ai-code-exec-unisolated"}
+    found = {(f.resource, f.rule_id) for f in k8s_ai.parse(inv)}
+    assert found == {("pod ml/ray-head", "k8s-ai-code-exec-exposed"), ("pod ml/notebook", "k8s-ai-code-exec-unisolated"),
+                     # how vLLM and Jupyter are started (#165)
+                     ("pod ml/vllm", "k8s-ai-trust-remote-code"), ("pod ml/vllm", "k8s-ai-model-api-without-key"),
+                     ("pod ml/notebook", "k8s-ai-jupyter-without-token")}

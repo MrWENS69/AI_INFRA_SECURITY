@@ -114,6 +114,8 @@ def cmd_scan_model(args) -> int:
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2
+        if args.state:
+            huggingface.remember(inv, args.state)
         docs.append(inv)
         findings += hf_repo.parse(inv)
         print(f"{len(inv['repos'])} Hugging Face repositor{'y' if len(inv['repos']) == 1 else 'ies'}")
@@ -414,6 +416,8 @@ def register(sub) -> None:
     smo.add_argument("--from-code", metavar="PATH",
                      help="also find the Hugging Face models a project loads (from_pretrained, pipeline, ...), offline")
     smo.add_argument("--hub", action="store_true", help="with --from-code: check the discovered repositories on the Hub")
+    smo.add_argument("--state", help="file remembering each repository's commit: report repositories that changed "
+                                     "since the previous run")
     smo.add_argument("--out", default="out/model-scan.json")
     smo.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
@@ -495,10 +499,11 @@ def register(sub) -> None:
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")
     sa.add_argument("path", help="folder of the project to scan")
     sa.add_argument("--profile", default="php",
-                    choices=["php", "llm", "mcp", "js", "go", "java", "shell", "terraform", "auto"],
+                    choices=["php", "llm", "mcp", "js", "go", "java", "shell", "terraform", "docker", "auto"],
                     help="php: PHP web applications (Laravel, Symfony, WordPress included); llm: LLM application code; "
                          "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; terraform: AI "
-                         "infrastructure as code (SageMaker, Bedrock, Azure OpenAI, Vertex AI); auto: picked from the "
+                         "infrastructure as code (SageMaker, Bedrock, Azure OpenAI, Vertex AI); docker: AI images (keys in "
+                         "layers, --trust-remote-code); auto: picked from the "
                          "project's files")
     sa.add_argument("--registry", action="append", default=[], help="add Semgrep registry rules, e.g. p/php")
     sa.add_argument("--out", default="out/sast.json")

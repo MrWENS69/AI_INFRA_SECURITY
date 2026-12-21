@@ -31,7 +31,9 @@ def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--ve
         return Check(area, name, False, "not on PATH", fix)
     try:
         out = subprocess.run([path, *version_args], capture_output=True, text=True, timeout=30)
-        version = (out.stdout or out.stderr).strip().splitlines()[0][:60] if (out.stdout or out.stderr) else ""
+        lines = (out.stdout or out.stderr or "").strip().splitlines()
+        # the first line with a digit: ShellCheck starts with a banner, Kubescape with a sentence
+        version = next((ln.strip() for ln in lines if any(ch.isdigit() for ch in ln)), lines[0] if lines else "")[:60]
     except (OSError, subprocess.SubprocessError):
         version = ""
     return Check(area, name, True, version or path)
@@ -69,10 +71,23 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
         _tool("nuclei", "see docs/GETTING-STARTED.md section 22 (pinned nuclei binary, checksum verified)", "scanners",
               ("-version",)),
         _tool("npx", "install Node.js (MCP inspector, promptfoo, npm-based MCP servers)", "ai agents"),
+        _tool("trufflehog", "GitHub release trufflehog_<version>_linux_amd64.tar.gz, checked with `sha256sum -c "
+              "--ignore-missing trufflehog_<version>_checksums.txt` (docs/GETTING-STARTED.md, TruffleHog)", "scanners"),
+        _tool("kubescape", "GitHub release kubescape_<version>_linux_amd64, checked with `sha256sum -c "
+              "--ignore-missing checksums.sha256` (docs/GETTING-STARTED.md, Kubescape)", "kubernetes", ("version",)),
+        _tool("shellcheck", "GitHub release shellcheck-v<version>.linux.x86_64.tar.xz at the version and SHA-256 "
+              "pinned in .github/workflows/security-pipeline.yml (SHELLCHECK_VERSION, SHELLCHECK_SHA256)", "scanners"),
     ]
-    checks.append(Check("scanners", "Semgrep profiles (php, llm)", bool(shutil.which("uvx")),
-                        "run through uvx at the pinned version" if shutil.which("uvx") else "uvx missing",
+    from aisec.collectors.sast.semgrep import PROFILES
+
+    uvx = bool(shutil.which("uvx"))
+    checks.append(Check("scanners", "Semgrep profiles", uvx,
+                        f"{', '.join(sorted(PROFILES))}, run through uvx at the pinned version" if uvx else "uvx missing",
                         "install uv (uvx runs semgrep without installing it)"))
+    checks.append(Check("scanners", "sigma-cli (Sigma rules check)", uvx,
+                        "run through uvx at the pinned version" if uvx else "uvx missing",
+                        'uvx --from "sigma-cli==<SIGMA_CLI_VERSION of .github/workflows/security-pipeline.yml>" '
+                        "sigma check detections/sigma"))
     from aisec.ai.guard import MODEL_REPO, MODEL_REVISION
 
     model = Path(env.get("AISEC_MODELS_DIR") or "data/models") / MODEL_REPO.replace("/", "__") / MODEL_REVISION

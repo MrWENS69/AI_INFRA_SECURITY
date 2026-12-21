@@ -192,17 +192,20 @@ def osv_component(what: str, version: str, purl: str, site: str, tags: list[str]
     return [_component_finding(what, version, site, advisories, "osv", tags, rule)]
 
 
-AI_SERVICE_PYPI = {"jupyter": "jupyter-server", "ray": "ray", "mlflow": "mlflow", "gradio": "gradio",
-                   "litellm": "litellm", "langflow": "langflow"}
+# AI service -> its package in OSV (PyPI, or Go for Weaviate)
+AI_SERVICE_PACKAGES = {"jupyter": "pkg:pypi/jupyter-server", "ray": "pkg:pypi/ray", "mlflow": "pkg:pypi/mlflow",
+                       "gradio": "pkg:pypi/gradio", "litellm": "pkg:pypi/litellm", "langflow": "pkg:pypi/langflow",
+                       "weaviate": "pkg:golang/github.com/weaviate/weaviate"}
 
 
 def ai_services(endpoints: list[dict], site: str, osv: OsvClient | None = None,
                 cache_dir: str | Path | None = None) -> list[Finding]:
-    """Advisories of the AI services ``aisec recon web`` recognized with a version (PyPI packages in OSV)."""
+    """Advisories of the AI services ``aisec recon web`` recognized with a version (their PyPI or Go package in OSV)."""
     out: list[Finding] = []
     for e in endpoints or []:
-        name, version = AI_SERVICE_PYPI.get(e.get("service", "")), str(e.get("version") or "")
-        if e.get("kind") == "ai-service" and name and VERSION.match(version):
-            out += osv_component(f"{e['service']} ({name})", version, f"pkg:pypi/{name}@{version}", site,
+        purl, version = AI_SERVICE_PACKAGES.get(e.get("service", "")), str(e.get("version") or "")
+        if e.get("kind") == "ai-service" and purl and VERSION.match(version):
+            name = purl.split("/", 1)[1]
+            out += osv_component(f"{e['service']} ({name})", version, f"{purl}@{version}", site,
                                  ["ai-service", e["service"]], osv, cache_dir, rule="ai-service-vulnerable-version")
     return out

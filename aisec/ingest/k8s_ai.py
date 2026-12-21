@@ -14,6 +14,38 @@ EXPOSED = {  # risk -> (rule, severity)
     "gpu": ("k8s-ai-gpu-exposed", Severity.MEDIUM),
 }
 INTERNAL = {"code-execution", "model-registry"}  # worth a finding even when only the cluster reaches them
+# how the workload is started (aisec.collectors.kubernetes.recon._ai_flags): (rule, severity, severity when the
+# internet reaches the pod, what it means, the fix)
+FLAGS = {
+    "trust-remote-code": ("k8s-ai-trust-remote-code", Severity.HIGH, Severity.HIGH,
+                          "the model server runs with --trust-remote-code: the model repository's Python files run in "
+                          "the pod at load time, with its service-account token and its data",
+                          "Use a model that needs no custom code, or pin --revision to a reviewed commit."),
+    "model-api-without-key": ("k8s-ai-model-api-without-key", Severity.MEDIUM, Severity.HIGH,
+                              "vLLM serves its OpenAI-compatible API without --api-key: whoever reaches the pod uses "
+                              "the model (and its GPUs)",
+                              "Start vLLM with --api-key (from a Secret, as VLLM_API_KEY) and admit only its clients "
+                              "with a NetworkPolicy."),
+    "jupyter-without-token": ("k8s-ai-jupyter-without-token", Severity.HIGH, Severity.CRITICAL,
+                              "Jupyter is started with an empty token: whoever reaches the pod runs code in it",
+                              "Remove the empty token setting (Jupyter then generates one) or put JupyterHub with "
+                              "authentication in front."),
+    "ollama-all-interfaces": ("k8s-ai-ollama-open", Severity.LOW, Severity.HIGH,
+                              "Ollama listens on every interface and has no authentication: whoever reaches the pod "
+                              "runs, pulls and deletes models",
+                              "Admit only Ollama's clients with a NetworkPolicy, or put an authenticating proxy in "
+                              "front."),
+    "ray-dashboard-all-interfaces": ("k8s-ai-ray-dashboard-open", Severity.MEDIUM, Severity.CRITICAL,
+                                     "the Ray dashboard listens on every interface: its jobs API runs commands on the "
+                                     "cluster for whoever reaches it",
+                                     "Turn Ray's token authentication on, and admit only its clients with a "
+                                     "NetworkPolicy."),
+}
+
+
+def _sentence(text: str) -> str:
+    """Capitalise the first word, but leave a name such as vLLM as it is."""
+    return text[:1].upper() + text[1:] if text[1:2].islower() else text
 
 
 def _kubernetes(inv: dict) -> dict | None:
@@ -28,16 +60,33 @@ def parse(inv: dict) -> list[Finding]:
         return []
     pods = {f"pod:{p['namespace']}/{p['name']}": p for p in k8s.get("pods", [])}
     found = {pid: w for pid, p in pods.items() if (w := ai_workloads.classify(p))}
-    if not found:
+    flagged = {pid for pid, p in pods.items() if p.get("ai_flags")}
+    if not found and not flagged:
         return []
     g = build_graph(inv)
     entry = {e.dst: e for e in g.edges if e.src == INTERNET and e.dst.startswith("k8s-svc:")}
     reached: dict[str, list] = {}  # pod -> [(internet -> service edge, service -> pod edge)]
     for e in g.edges:
-        if e.src in entry and e.dst in found:
+        if e.src in entry and (e.dst in found or e.dst in flagged):
             reached.setdefault(e.dst, []).append((entry[e.src], e))
     cluster = k8s.get("cluster", "")
     out: list[Finding] = []
+    for pid in sorted(flagged):
+        p, who = pods[pid], f"{pods[pid]['namespace']}/{pods[pid]['name']}"
+        public = pid in reached
+        for flag in p["ai_flags"]:
+            if flag not in FLAGS:
+                continue
+            rule, sev, sev_public, what, fix = FLAGS[flag]
+            out.append(Finding(
+                source="recon-k8s", rule_id=rule, severity=sev_public if public else sev, category="k8s",
+                resource=f"pod {who}", location=cluster, cloud="kubernetes", public=public,
+                title=f"{_sentence(what.split(':')[0])}: pod {who}"
+                      + (" (reachable from the internet)" if public else ""),
+                description=f"In pod {who} ({', '.join(p.get('images', []))}), {what}."
+                            + (" A service publishes the pod to the internet." if public else ""),
+                remediation=fix, tags=["ai-workload", "kubernetes", flag],
+                raw={"flag": flag, "images": p.get("images", []), "cluster": cluster}))
     for pid, w in sorted(found.items()):
         p = pods[pid]
         who = f"{p['namespace']}/{p['name']}"

@@ -36,6 +36,8 @@ def test_network_policy_cuts_the_isolated_admin_pod(inv):
 def test_exposed_ai_workloads_are_found(inv):
     rules = {f.rule_id for f in k8s_ai.parse(inv)}
     assert any(r.startswith("k8s-ai-code-exec") for r in rules)  # the Ray head behind a LoadBalancer
+    # how vLLM and Jupyter are started in the ml namespace (#165)
+    assert {"k8s-ai-trust-remote-code", "k8s-ai-model-api-without-key", "k8s-ai-jupyter-without-token"} <= rules
 
 
 def test_admission_and_rbac_are_decided_by_the_real_api_server():

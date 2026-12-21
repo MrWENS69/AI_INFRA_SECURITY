@@ -23,6 +23,7 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "litellm-open": ("litellm", True, None), "litellm-key": ("litellm", False, None),
     "qdrant": ("qdrant", True, "1.20.4"), "chroma": ("chroma", True, "1.0.0"),
     "langflow-old": ("langflow", None, "1.2.0"), "langflow": ("langflow", None, "1.14.1"),
+    "weaviate-open": ("weaviate", True, "1.41.3"), "weaviate-key": ("weaviate", False, ""),
 }
 
 
@@ -116,3 +117,48 @@ def test_versions_are_looked_up_as_pypi_packages():
     found = adv.ai_services(endpoints, "http://127.0.0.1:18888/", osv=OsvClient(session=session))
     assert len(found) == 1 and found[0].rule_id == "ai-service-vulnerable-version"
     assert "pkg:pypi/jupyter-server@2.17.0" in json.dumps(session.sent) and "127.0.0.1" not in json.dumps(session.sent)
+
+
+def test_weaviate_through_recon_web():
+    """The whole chain on the replayed Weaviate: recon web, then the findings."""
+    results = {}
+    for name in ("weaviate-open", "weaviate-key"):
+        server = LAB["serve"](name)
+        try:
+            inv = WebRecon(_site(server)).collect()
+        finally:
+            server.shutdown()
+        results[name] = {f.rule_id: f for f in web.parse(inv)}
+    opened = results["weaviate-open"]["web-ai-service-open:weaviate"]
+    assert opened.severity.label == "high" and "1.41.3" in opened.title and "ANONYMOUS" in opened.remediation
+    assert results["weaviate-key"]["web-ai-service-exposed:weaviate"].severity.label == "info"
+    assert "web-ai-service-open:weaviate" not in results["weaviate-key"]
+
+
+def test_weaviate_not_confused_with_other_401s():
+    """A 401 without Weaviate's message, or a /v1 that is not Weaviate's, is not Weaviate."""
+    def get(path):
+        return {"/v1/meta": (401, "application/json", '{"message":"unauthorized"}'),
+                "/v1": (200, "application/json", '[{"href":"/v1/meta"}]')}.get(path, (404, "text/plain", ""))
+    assert ai_services.weaviate(get) is None
+
+    def get2(path):
+        return {"/v1/meta": (401, "text/plain", '{"code":401,"message":"anonymous access not enabled"}'),
+                "/v1": (200, "application/json", '{"links":[{"href":"/v1/meta"}]}')}.get(path, (404, "text/plain", ""))
+    assert ai_services.weaviate(get2) is None  # no Weaviate link
+
+
+class NoVulnsOsv:
+    def __init__(self):
+        self.sent = []
+
+    def post(self, url, json=None, timeout=None):
+        self.sent.append(json)
+        return _Resp({"results": [{} for _ in (json or {}).get("queries", [])]})
+
+
+def test_weaviate_version_is_looked_up_as_a_go_package():
+    session = NoVulnsOsv()
+    endpoints = [{"kind": "ai-service", "service": "weaviate", "version": "1.25.0", "open": True}]
+    assert adv.ai_services(endpoints, "http://127.0.0.1:18080/", osv=OsvClient(session=session)) == []
+    assert "pkg:golang/github.com/weaviate/weaviate@1.25.0" in json.dumps(session.sent)

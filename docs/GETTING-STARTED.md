@@ -1044,6 +1044,24 @@ Trivy checks Terraform in general (`aisec scan iac`); these rules are the AI ser
 
 Defaults count: an attribute left out is reported when the provider's default is the unsafe value.
 
+### AI container images (`--profile docker`)
+
+```bash
+uv run aisec sast ~/code/model-server --profile docker   # Dockerfile, *.dockerfile, Dockerfile.<variant>, Containerfile
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `docker-ai-key-in-image` | high | an AI provider key (OpenAI, Anthropic, Hugging Face, Cohere, Mistral, Groq, Gemini...) in `ENV`, or as an `ARG` default: it stays in the layers and in `docker history` |
+| `docker-ai-key-build-arg` | medium | the key as a build argument (visible in the history when RUN uses it): use `RUN --mount=type=secret` |
+| `docker-ai-trust-remote-code` | medium | a model server started with `--trust-remote-code` without a pinned `--revision` |
+| `docker-ai-model-download-unpinned` | info | `huggingface-cli download` / `hf download` of a model without `--revision` |
+
+Semgrep reads `Dockerfile` and `*.dockerfile` in a folder; with `--profile docker` alone, `Dockerfile.<variant>` and
+`Containerfile` files are passed to it by name too (with `--profile auto` and other profiles, only the standard names
+are read). On the 16 Dockerfiles of vLLM 0.35.0, Open WebUI 0.14.3, LiteLLM 1.114.2 and Xinference 5.1.0 (from their
+PyPI source packages): no result, which is right (none bakes a key or starts with `--trust-remote-code`).
+
 ### MCP server code (`--profile mcp`)
 
 ```bash
@@ -1114,14 +1132,16 @@ and tells an API that answered without credentials from one that asked for them 
 | Ray dashboard (`/api/version`, `/api/jobs/`) | critical: the jobs API runs commands (ShadowRay) | low (recent Ray asks for a token by default) |
 | MLflow (`/version`, experiments search) | high: experiments, registered models and artifacts readable and writable | info |
 | LiteLLM proxy (`/openapi.json`, `/v1/models`) | high: the provider keys it holds are usable by anyone | info (a master key is required by recent versions) |
-| Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`) | high: the RAG collections can be read, changed or deleted | info |
+| Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`), Weaviate (`/v1/meta`, `/v1/schema`, `/v1`) | high: the RAG collections can be read, changed or deleted | info |
 | Gradio (`/config`) | low: the app's functions are callable through its API | - |
 | Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
 
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
-MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0; recorded in
-`tests/fixtures/ai-services/`; Langflow's answer comes from its source), and `lab/web/ai_services_lab.py --service <name>` replays them. With `--advisories`, the
-versions of Jupyter Server, Ray, MLflow, Gradio, LiteLLM and Langflow are looked up in OSV (PyPI): one
+MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 open and with API keys;
+recorded in `tests/fixtures/ai-services/`; Langflow's answer comes from its source), and
+`lab/web/ai_services_lab.py --service <name>` replays them. A Weaviate that asks for credentials still shows its
+`/v1` links, so it is recognized without its version. With `--advisories`, the versions of Jupyter Server, Ray,
+MLflow, Gradio, LiteLLM and Langflow (PyPI) and Weaviate (Go) are looked up in OSV: one
 `ai-service-vulnerable-version` finding per service, like the CMS components below.
 
 ### Known vulnerabilities of the CMS versions (`--advisories`)
@@ -1327,6 +1347,16 @@ uv run aisec scan secrets . --out out/secrets.json        # add --no-verificatio
 trufflehog git file://. --json --no-update > out/trufflehog.jsonl && uv run aisec run -i out/trufflehog.jsonl
 ```
 
+Install it from its GitHub release, checked against the release's checksum file (`aisec doctor` says whether it is
+on the PATH):
+
+```bash
+V=3.100.2   # the release you install
+curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_linux_amd64.tar.gz"
+curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_checksums.txt"
+sha256sum -c --ignore-missing "trufflehog_${V}_checksums.txt" && tar xzf "trufflehog_${V}_linux_amd64.tar.gz"
+```
+
 The command drops `Raw`, `RawV2`, `Redacted` and `SecretParts` before anything is written (tested), and the collector
 `scan-secrets` (`paths`, `verify`) runs it on a schedule.
 
@@ -1338,6 +1368,13 @@ stored: aisec keeps the detector, the file, the line, the commit and the rotatio
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
 ATT&CK Kubernetes frameworks. `aisec scan kubescape` runs it with `--keep-local` (nothing leaves the machine), or run it
 yourself and ingest the report:
+
+```bash
+V=4.0.23   # the release you install; checked against the release's checksum file before it runs
+curl -sSfLO "https://github.com/kubescape/kubescape/releases/download/v$V/kubescape_${V}_linux_amd64"
+curl -sSfLO "https://github.com/kubescape/kubescape/releases/download/v$V/checksums.sha256"
+sha256sum -c --ignore-missing checksums.sha256 && install -m 755 "kubescape_${V}_linux_amd64" ~/.local/bin/kubescape
+```
 
 ```bash
 uv run aisec scan kubescape --framework nsa --framework cis-v1.10.0 --kubeconfig ~/.kube/config --out out/kubescape.json
@@ -1533,8 +1570,10 @@ code pulled from another repository (`hf-custom-code-from-another-repo`, high: p
 that code), a disabled repository (high), scans not finished (low). Only the repository name and revision are sent;
 `HF_TOKEN` is used for gated or private repositories. Run on four public repositories: a clean model gave nothing, a
 known malicious-pickle demonstration gave the critical finding, and the two custom-code models gave the code
-findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run, so
-a repository that changes shows up; `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
+findings (fixtures in `tests/fixtures/huggingface/`). The `hf-models` collector (`repos`) checks a list every run and
+remembers each repository's commit: a repository loaded by name that moved to a new commit gives `hf-repo-changed`
+(medium; high when the new revision adds custom code, code from another repository or files flagged unsafe), and a
+reference pinned to a commit never does (`aisec scan model hf:... --state <file>` does the same outside `aisec watch`); `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
 them (section 20).
 
 The models a project loads are usually named in its code. `--from-code` finds them (Python parsed with `ast`, literal
@@ -1643,8 +1682,24 @@ tokens, secrets, the node or the AWS account come first. When a LoadBalancer or 
 the proposal is the same API call as for any exposed service (ClusterIP, through `aisec approvals`); otherwise the
 catalog entry says what to put in front of it.
 
-The lab scenario adds a namespace `ml`: a Ray head behind a LoadBalancer (CRITICAL), a private vLLM on a GPU (no
-finding) and a Jupyter server nothing isolates (MEDIUM).
+How the containers are started matters as much as the image. `aisec recon k8s` keeps, for each pod, the names of
+risky start-up settings it finds in the command, the arguments and a few environment variables (`ai_flags`; never an
+argument value or a secret, and only the address in `OLLAMA_HOST` and whether `JUPYTER_TOKEN` is empty):
+
+| Setting | Rule | Severity (internet: when the attack graph reaches the pod) |
+|---|---|---|
+| `--trust-remote-code` (any image, also inside `sh -c`) | `k8s-ai-trust-remote-code` | HIGH |
+| vLLM without `--api-key` nor a `VLLM_API_KEY` variable | `k8s-ai-model-api-without-key` | MEDIUM, internet HIGH |
+| Jupyter with `--ServerApp.token=` (or `NotebookApp`, `IdentityProvider`) empty, or `JUPYTER_TOKEN=""` | `k8s-ai-jupyter-without-token` | HIGH, internet CRITICAL |
+| `OLLAMA_HOST=0.0.0.0...` | `k8s-ai-ollama-open` | LOW, internet HIGH |
+| `ray start --dashboard-host 0.0.0.0` | `k8s-ai-ray-dashboard-open` | MEDIUM, internet CRITICAL |
+
+These do not depend on the image list: a home-made image that runs `vllm serve ... --trust-remote-code` is reported
+too, and so is its exposure.
+
+The lab scenario adds a namespace `ml`: a Ray head behind a LoadBalancer (CRITICAL), a private vLLM on a GPU started
+with `--trust-remote-code` and no API key (HIGH and MEDIUM) and a Jupyter server with an empty token that nothing
+isolates (HIGH, and MEDIUM for the missing isolation).
 
 ## 31. Findings in the GitHub Security tab (SARIF)
 
