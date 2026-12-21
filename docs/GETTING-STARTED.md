@@ -395,6 +395,20 @@ uv run aisec run -i out/inventory.json -i out/detect    # paths become findings;
 uv run aisec run -i out/inventory.json -i trivy-image.json
 ```
 
+### Explore the graph in BloodHound CE
+
+```bash
+uv run aisec export bloodhound out/aws.json out/k8s.json --out out/aisec.opengraph.json   # one inventory or several
+```
+
+Upload the file in BloodHound CE (Administration, File Ingest). Nodes are `AISec<Kind>` (`AISecRole`,
+`AISecPod`, `AISecServiceAccount`, `AISecBucket`, `AISecInternet`, `AISecAdmin`...), moves are relationship kinds
+such as `AISecReaches`, `AISecStealsCredentialsOf`, `AISecEscapesTo`, `AISecAdminOver`, each with its technique,
+cost and fix. What aisec computed is kept as properties: `on_attack_path` and `path_targets` for the cheapest paths,
+`choke_point` and `choke_score` for the moves whose fix cuts most of them. BloodHound's own pathfinding then works
+on aisec's graph, including the EKS moves from pods into IAM.
+
+
 On the moto lab: `internet -> instance web (ports 22, 443 open) -> role ci-deployer (IMDSv1: an SSRF is enough)
 -> account admin`, and `internet -> user wens (console, no MFA) -> bucket internal-logs (S3 read-only)`.
 The graph also holds `internet -> function report-export (public URL) -> role report-exporter -> internal-logs`

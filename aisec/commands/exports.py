@@ -34,6 +34,20 @@ def cmd_export_ocsf(args) -> int:
     return 0
 
 
+def cmd_export_bloodhound(args) -> int:
+    from aisec.exports import bloodhound
+
+    inventories = [json.loads(Path(f).read_text()) for f in args.inventories]
+    payload = bloodhound.export(inventories)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(payload, indent=1))
+    g = payload["graph"]
+    on_path = sum(1 for e in g["edges"] if e["properties"]["on_attack_path"])
+    print(f"{len(g['nodes'])} node(s), {len(g['edges'])} move(s) ({on_path} on attack paths) -> {args.out}: "
+          "upload it in BloodHound CE (Administration, File Ingest)")
+    return 0
+
+
 def cmd_export_aibom(args) -> int:
     from aisec.exports import aibom
 
@@ -113,6 +127,10 @@ def register(sub) -> None:
     exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])
     exo.add_argument("--ndjson", action="store_true", help="one event per line (log shippers) instead of a JSON array")
     exo.set_defaults(fn=cmd_export_ocsf)
+    exb = exs.add_parser("bloodhound", help="attack paths as a BloodHound OpenGraph payload (explore them in BloodHound CE)")
+    exb.add_argument("inventories", nargs="+", help="aisec inventories (recon aws / k8s); AWS + Kubernetes give the EKS graph")
+    exb.add_argument("--out", default="out/aisec.opengraph.json")
+    exb.set_defaults(fn=cmd_export_bloodhound)
     exa = exs.add_parser("aibom", help="AI bill of materials (CycloneDX 1.6): AI SDKs, models, MCP servers, AI "
                                        "workloads and cloud AI services")
     exa.add_argument("--repo", default=".", help="repository to read lockfiles, model files and MCP configurations from")
