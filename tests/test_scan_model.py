@@ -39,7 +39,7 @@ def test_real_checkpoint_and_safe_files_give_nothing(tmp_path):
     (tmp_path / "plain.pkl").write_bytes(pickle.dumps({"weights": [1.0, 2.0], "names": {"a", "b"}}, protocol=4))  # nosemgrep: python.lang.security.deserialization.pickle.avoid-pickle
     header = json.dumps({"w": {"dtype": "F32", "shape": [2], "data_offsets": [0, 8]}}).encode()
     (tmp_path / "w.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\x00" * 8)
-    (tmp_path / "m.gguf").write_bytes(b"GGUF" + b"\x00" * 20)
+    (tmp_path / "m.gguf").write_bytes(b"GGUF" + struct.pack("<I", 3) + struct.pack("<QQ", 0, 0))  # valid, no tensors/kv
     assert [f.rule_id for f in model_scan.parse(scan_model.scan([tmp_path]))] == []
 
 
@@ -199,3 +199,47 @@ def test_malformed_npy_does_not_crash(tmp_path):
         zf.writestr("arr.npy", b"\x93NUMPY\x01\x00\xff\xff")
     entry = scan_model.scan_file(z)                                      # must not raise
     assert entry["path"] == str(z)
+
+
+def _gguf(path, arch="llama", name="tiny-test", version=3, tensor_count=0, extra_kv=0):
+    """A minimal hand-built GGUF (magic, version, counts, two general.* string keys). No tensors, no inference lib."""
+    def s(x: bytes) -> bytes:
+        return struct.pack("<Q", len(x)) + x
+
+    def kv_string(key: str, val: str) -> bytes:
+        return s(key.encode()) + struct.pack("<I", 8) + s(val.encode())    # value-type 8 = string
+
+    kvs = kv_string("general.architecture", arch) + kv_string("general.name", name)
+    kv_count = 2 + extra_kv
+    out = b"GGUF" + struct.pack("<I", version) + struct.pack("<QQ", tensor_count, kv_count) + kvs
+    path.write_bytes(out)
+
+
+def test_gguf_metadata_is_read(tmp_path):
+    m = tmp_path / "model.gguf"
+    _gguf(m, arch="qwen2", name="Qwen-tiny")
+    entry = scan_model.scan_file(m)
+    assert entry["format"] == "gguf"
+    assert entry["gguf"]["kv"] == {"general.architecture": "qwen2", "general.name": "Qwen-tiny"}
+    assert entry["gguf"]["version"] == 3 and not entry["gguf"].get("error")
+    assert _rules(m) == {}                                  # a valid GGUF is not a finding
+
+
+def test_gguf_metadata_reaches_the_aibom(tmp_path):
+    from aisec.exports import aibom
+
+    _gguf(tmp_path / "m.gguf", arch="mistral", name="m-7b")
+    bom = aibom.build(tmp_path, hash_models=False)
+    model = next(c for c in bom["components"] if c["name"].endswith("m.gguf"))
+    props = {p["name"]: p["value"] for p in model["properties"]}
+    assert props["aisec:architecture"] == "mistral" and props["aisec:model-name"] == "m-7b"
+
+
+def test_absurd_gguf_header_is_reported_not_raised(tmp_path):
+    m = tmp_path / "bad.gguf"
+    m.write_bytes(b"GGUF" + struct.pack("<I", 3) + struct.pack("<QQ", 99999999999, 99999999999))
+    rules = _rules(m)
+    assert "model-malformed" in rules
+    truncated = tmp_path / "trunc.gguf"
+    truncated.write_bytes(b"GGUF" + struct.pack("<I", 3) + b"\x01")        # counts cut off
+    assert scan_model.scan_file(truncated)["gguf"].get("error")           # reported, no exception

@@ -5,6 +5,12 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec scan model` reads the GGUF header (version, tensor and metadata counts, and `general.*` string metadata such
+  as the architecture and name), bounded and without loading tensors; the architecture and name are surfaced in the
+  AIBOM, and an implausible or truncated header is reported (`model-malformed`) instead of crashing. (#202)
+
 ### Changed
 
 - The model-scanner test suite (`tests/test_scan_model.py`) carries targeted `# nosemgrep: ...avoid-pickle` markers:

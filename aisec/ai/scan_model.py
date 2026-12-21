@@ -12,7 +12,7 @@ row) and ``.npy`` / ``.npz`` object arrays.
   plain builtins...) is reported for review.
 - Keras models (`.keras` zip, legacy `.h5`/HDF5) run arbitrary Python on load when they carry a Lambda layer;
   the layer configuration is read (JSON, never Keras) and reported.
-- safetensors and GGUF cannot run code on load; their header is checked for sanity.
+- safetensors and GGUF cannot run code on load; their header is checked for sanity, and the GGUF metadata (architecture, name, counts) is read for the inventory.
 
 Nothing here imports torch, numpy or the pickled modules.
 """
@@ -169,6 +169,67 @@ def _safetensors(path: Path) -> str | None:
     return None
 
 
+_GGUF_SCALAR = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}  # GGUF value-type -> byte size
+_GGUF_STRING, _GGUF_ARRAY = 8, 9
+
+
+def _gguf_meta(data: bytes) -> dict | None:
+    """Read a GGUF header without loading tensors: version, tensor and metadata counts, and the string metadata
+    values (``general.architecture``, ``general.name``, ...). Bounds-checked: a truncated or malformed header returns
+    an ``{"error": ...}`` dict, never raises. Only the header prefix is read, so metadata past it may be missing."""
+    try:
+        if data[:4] != b"GGUF" or len(data) < 24:
+            return {"error": "truncated GGUF header"}
+        version, = struct.unpack_from("<I", data, 4)
+        tensor_count, kv_count = struct.unpack_from("<QQ", data, 8)
+        meta: dict = {"version": version, "tensor_count": tensor_count, "metadata_kv_count": kv_count, "kv": {}}
+        if version not in (2, 3) or kv_count > 1_000_000 or tensor_count > 10_000_000:
+            meta["error"] = "implausible GGUF counts"
+            return meta
+        pos = 24
+
+        def read_string(p: int) -> tuple[str, int]:
+            (n,) = struct.unpack_from("<Q", data, p)
+            p += 8
+            if n > 64 * 1024 or p + n > len(data):
+                raise ValueError("string past the buffer")
+            return data[p:p + n].decode("utf-8", "replace"), p + n
+
+        def skip_value(p: int, vtype: int, depth: int = 0) -> int:
+            if depth > 4:
+                raise ValueError("array nested too deep")
+            if vtype in _GGUF_SCALAR:
+                return p + _GGUF_SCALAR[vtype]
+            if vtype == _GGUF_STRING:
+                (n,) = struct.unpack_from("<Q", data, p)
+                return p + 8 + n
+            if vtype == _GGUF_ARRAY:
+                elem, count = struct.unpack_from("<IQ", data, p)
+                p += 12
+                if count > 10_000_000:
+                    raise ValueError("array too long")
+                for _ in range(count):
+                    p = skip_value(p, elem, depth + 1)
+                return p
+            raise ValueError(f"unknown value type {vtype}")
+
+        for _ in range(min(kv_count, 4096)):     # the general.* keys are at the front; a bounded walk is enough
+            if pos + 8 > len(data):
+                break
+            key, pos = read_string(pos)
+            (vtype,) = struct.unpack_from("<I", data, pos)
+            pos += 4
+            if vtype == _GGUF_STRING:
+                value, pos = read_string(pos)
+                if key.startswith("general.") and len(meta["kv"]) < 32:
+                    meta["kv"][key] = value[:200]
+            else:
+                pos = skip_value(pos, vtype)
+        return meta
+    except (struct.error, ValueError, IndexError, UnicodeDecodeError) as exc:
+        return {"error": f"malformed GGUF header: {exc}"}
+
+
 def _read(path: Path) -> bytes:
     with path.open("rb") as fh:
         return fh.read(MAX_PICKLE)
@@ -240,7 +301,7 @@ def _unsafe_member(name: str) -> bool:
 
 def scan_file(path: Path) -> dict:
     entry: dict = {"path": str(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None,
-                   "keras_lambda": [], "path_traversal": []}
+                   "keras_lambda": [], "path_traversal": [], "gguf": None}
     with path.open("rb") as fh:
         head = fh.read(16)
     blobs: list[tuple[str, bytes]] = []
@@ -275,6 +336,8 @@ def scan_file(path: Path) -> dict:
             blobs.append((path.name, inner))
     elif head[:4] == b"GGUF":
         entry["format"] = "gguf"
+        with path.open("rb") as fh:
+            entry["gguf"] = _gguf_meta(fh.read(4 * 1024 * 1024))   # the metadata KV block is at the start of the file
     elif head[:8] == b"\x89HDF\r\n\x1a\n":
         entry["format"] = "keras-hdf5"
         with path.open("rb") as fh:

@@ -1576,7 +1576,8 @@ uv run aisec run -i out/model-scan.json
 - Covered: plain pickles (protocols 0-5, memoized strings resolved for `STACK_GLOBAL`), the pickles inside PyTorch
   zip archives, legacy PyTorch files (several pickles in a row), `.npy` / `.npz` object arrays, and Keras Lambda
   layers (`.keras`, `.h5`). safetensors and GGUF cannot run code on load; a safetensors header that points outside
-  the file is reported as malformed.
+  the file is reported as malformed, and the GGUF header is read for its metadata (architecture, name, tensor and
+  metadata counts) — surfaced in the AIBOM, and an implausible or truncated header is reported (`model-malformed`).
 
 Download a model before loading it, scan it, and prefer its safetensors version; if a pickle must be loaded,
 `torch.load(path, weights_only=True)`. In `aisec watch`, a `scan-model` collector (`paths: [...]`) scans a models
