@@ -16,6 +16,8 @@ minor version may change Python import paths, never the command line without a n
 - `aisec scan image` and `aisec scan iac` run Trivy (the CI's pinned version; 0.69.4-0.69.6 refused) on container
   images and on Dockerfiles / Kubernetes / Helm / Terraform, with the `scan-image` and `scan-iac` collectors; fixture
   recorded from Trivy 0.77.0 on the Helm chart. (#145)
+- `aisec scan secrets` runs TruffleHog (git history for a repository, files otherwise; `--no-verification` offline)
+  and drops the raw secret fields before anything is written (tested); collector `scan-secrets`. (#146)
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the

@@ -1179,12 +1179,17 @@ ATLAS ids of section 35. Items the scanner calls safe are skipped.
 ### Secrets in the git history: TruffleHog
 
 [TruffleHog](https://github.com/trufflesecurity/trufflehog) (AGPL-3.0, run as a separate tool) scans files and every
-commit, deleted files included, and can ask the provider whether a credential still works. aisec reads its JSON lines:
+commit, deleted files included, and can ask the provider whether a credential still works. `aisec scan secrets` runs
+it (git history when the path is a repository, the files otherwise) and writes findings; or run it yourself and ingest
+its JSON lines:
 
 ```bash
-trufflehog git file://. --json --no-update > out/trufflehog.jsonl     # add --no-verification to stay offline
-uv run aisec run -i out/trufflehog.jsonl
+uv run aisec scan secrets . --out out/secrets.json        # add --no-verification to stay offline
+trufflehog git file://. --json --no-update > out/trufflehog.jsonl && uv run aisec run -i out/trufflehog.jsonl
 ```
+
+The command drops `Raw`, `RawV2`, `Redacted` and `SecretParts` before anything is written (tested), and the collector
+`scan-secrets` (`paths`, `verify`) runs it on a schedule.
 
 A verified credential is critical (it works right now), an unverified one high (rotate it anyway). The secret is never
 stored: aisec keeps the detector, the file, the line, the commit and the rotation guide when TruffleHog has one.

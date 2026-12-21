@@ -132,6 +132,29 @@ def cmd_scan_trivy(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_secrets(args) -> int:
+    from aisec.collectors.tools import runners
+    from aisec.commands._common import _write_findings
+    from aisec.core import sanitize
+    from aisec.ingest import trufflehog
+
+    findings = []
+    try:
+        for n, path in enumerate(args.paths):
+            rows = runners.scan_secrets(path, Path(args.out).with_suffix(f".{n}.trufflehog.jsonl"),
+                                        verify=not args.no_verification)
+            findings += trufflehog.parse(rows)
+    except (RuntimeError, FileNotFoundError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    _write_findings(args.out, findings)
+    live = sum("verified" in f.tags for f in findings)
+    print(f"TruffleHog on {len(args.paths)} path(s): {len(findings)} credential(s), {live} verified live")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    return _status(findings, args.fail_on, 0)
+
+
 def cmd_scan_zap(args) -> int:
     from aisec.collectors.web import zap
     from aisec.core import sanitize
@@ -348,6 +371,14 @@ def register(sub) -> None:
         st.add_argument("--out", default=f"out/{kind}-findings.json")
         st.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
         st.set_defaults(fn=cmd_scan_trivy, kind=kind)
+
+    ssec = scs.add_parser("secrets", help="TruffleHog on repositories (every commit) or folders; live credentials "
+                                           "verified with the provider")
+    ssec.add_argument("paths", nargs="+", help="git repositories or folders")
+    ssec.add_argument("--no-verification", action="store_true", help="do not ask the providers (offline)")
+    ssec.add_argument("--out", default="out/secrets-findings.json")
+    ssec.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    ssec.set_defaults(fn=cmd_scan_secrets)
 
     szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
     szap.add_argument("url", help="site to scan (lab hosts by default)")
