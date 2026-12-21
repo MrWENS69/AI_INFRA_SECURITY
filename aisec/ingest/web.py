@@ -13,14 +13,74 @@ def detect(data) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
+# what an anonymous caller can do when the service's API answers without credentials
+AI_SERVICES = {
+    "jupyter": ("Jupyter server", Severity.CRITICAL, "anyone can start a kernel and run code on the server, with its "
+                "files and credentials", "Set a token or password (ServerApp.token / identity provider) and do not "
+                "expose the port; use JupyterHub with authentication for shared access."),
+    "ray": ("Ray dashboard", Severity.CRITICAL, "the jobs API runs any command on the cluster (the ShadowRay attacks "
+            "used exactly this)", "Turn Ray's token authentication on (the default in recent versions), bind the "
+            "dashboard to localhost, and reach it through a tunnel."),
+    "mlflow": ("MLflow tracking server", Severity.HIGH, "anyone can read and change experiments, registered models and "
+               "their artifacts, and plant a model that runs code when loaded", "Enable MLflow authentication "
+               "(mlflow server --app-name basic-auth) or put an authenticating proxy in front."),
+    "litellm": ("LiteLLM proxy", Severity.HIGH, "anyone can call the models with the provider keys the proxy holds "
+                "(your bill) and read what it lists", "Set a master key (LITELLM_MASTER_KEY) and issue virtual keys "
+                "per caller."),
+    "qdrant": ("Qdrant vector database", Severity.HIGH, "anyone can read, change and delete the collections behind "
+               "the RAG application (data theft, RAG poisoning)", "Set an API key (QDRANT__SERVICE__API_KEY) and keep "
+               "the port private."),
+    "chroma": ("Chroma vector database", Severity.HIGH, "anyone can read, change and delete the collections behind "
+               "the RAG application (data theft, RAG poisoning)", "Enable Chroma's authentication (token or basic "
+               "auth provider) and keep the port private."),
+    "langflow": ("Langflow", Severity.MEDIUM, "the flow editor's API is reachable, and Langflow before 1.3.0 runs "
+                 "Python for anyone through /api/v1/validate/code (CVE-2025-3248, in CISA KEV, used by ransomware "
+                 "crews)", "Update Langflow (1.3.0 or later), turn authentication on (LANGFLOW_AUTO_LOGIN=false) and "
+                 "keep it off the internet."),
+    "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
+               "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
+               "keep Gradio updated (file-access advisories are frequent)."),
+}
+
+
+def _version(v: str) -> tuple:
+    parts = [int(x) for x in re.findall(r"\d+", v)[:3]]
+    return tuple(parts + [0] * (3 - len(parts)))
+
+
+def _ai_service(add, e: dict, site: str) -> None:
+    name, severity, what, fix = AI_SERVICES.get(e["service"], (e["service"], Severity.MEDIUM, "", ""))
+    version = f" {e['version']}" if e.get("version") else ""
+    where = f"{site.rstrip('/')}{e.get('path') or ''}"
+    if e["service"] == "langflow":
+        exploited = bool(e.get("version")) and _version(e["version"]) < (1, 3, 0)
+        add("web-ai-service-known-exploited:langflow" if exploited else "web-ai-service-reachable:langflow",
+            Severity.CRITICAL if exploited else severity,
+            f"{name}{version} reachable" + (" (before 1.3.0: CVE-2025-3248, known exploited)" if exploited else ""),
+            f"The {name} API answered ({e.get('evidence')}): {what}.", location=where, category="llm",
+            remediation=fix, tags=["ai", "ai-service", "langflow"] + (["kev"] if exploited else []))
+        return
+    if e.get("open"):
+        add(f"web-ai-service-open:{e['service']}", severity, f"{name}{version} answers without credentials",
+            f"The {name} API answered a read-only request ({e.get('evidence')}) without credentials: {what}.",
+            location=where, category="llm", remediation=fix, tags=["ai", "ai-service", e["service"]])
+    else:
+        add(f"web-ai-service-exposed:{e['service']}", Severity.LOW if e["service"] in ("jupyter", "ray") else
+            Severity.INFO, f"{name}{version} reachable (it asks for credentials)",
+            f"The {name} login or API is reachable from here and asks for credentials. Keep it off the internet if "
+            "it does not need to be there: a weak token or the next authentication bypass is all that separates it "
+            f"from: {what}.", location=where, category="llm", tags=["ai", "ai-service", e["service"]])
+
+
 def parse(inv: dict) -> list[Finding]:
     site = inv.get("url", "")
     out: list[Finding] = []
 
-    def add(rule: str, sev: Severity, title: str, description: str, location: str = "", category: str = "web") -> None:
+    def add(rule: str, sev: Severity, title: str, description: str, location: str = "", category: str = "web",
+            remediation: str = "", tags: list[str] | None = None) -> None:
         out.append(Finding(source="recon-web", rule_id=rule, title=title, severity=sev, resource=f"site {site}",
                            location=location or site, category=category, description=description, public=True,
-                           tags=["web", "external"]))
+                           remediation=remediation, tags=["web", "external", *(tags or [])]))
 
     tls = inv.get("tls")
     if tls and tls.get("reachable"):
@@ -90,7 +150,10 @@ def parse(inv: dict) -> list[Finding]:
     writes = re.compile(r"(write|delete|remove|send|exec|run|create|update|push|deploy|shell|command|transfer|pay|"
                         r"upload|edit)", re.I)
     for e in inv.get("ai_endpoints") or []:
-        where = f"{site.rstrip('/')}{e['path']}"
+        where = f"{site.rstrip('/')}{e.get('path') or ''}"
+        if e["kind"] == "ai-service":
+            _ai_service(add, e, site)
+            continue
         if e["kind"] == "ollama":
             add("web-ollama-exposed", Severity.HIGH, f"Ollama API open to anyone ({e['path']})",
                 f"Models {', '.join(e['models'][:8]) or '(none yet)'} can be run by anyone, and the API also lets "
@@ -139,6 +202,8 @@ def parse(inv: dict) -> list[Finding]:
                 "/wp-json/wp/v2/users gives login names (slugs) to anyone: half of a password-guessing attack. "
                 "Restrict the users endpoint to authenticated requests.",
                 location=f"{site.rstrip('/')}/wp-json/wp/v2/users")
+    for item in inv.get("ai_service_advisories") or []:   # aisec recon web --advisories
+        out.append(Finding.from_dict(item))
     for d in inv.get("debug_tools") or []:
         where = f"{site.rstrip('/')}{d['path']}"
         if d["tool"] == "Laravel Ignition":

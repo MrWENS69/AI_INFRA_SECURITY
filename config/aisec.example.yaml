@@ -74,6 +74,21 @@ collect:
   #   urls: [https://<site>/]
   #   scope: [<site host>]      # hosts that are not lab hosts: listed here...
   #   authorized: true          # ...and confirmed (you own them or have written permission)
+  #   advisories: true          # known vulnerabilities of the CMS / AI service versions seen (WPVulnerability, OSV)
+  #   every_hours: 24
+  # - kind: zap-baseline        # OWASP ZAP's passive scan in its pinned image (Docker or Podman)
+  #   urls: [https://<site>/]
+  #   scope: [<site host>]
+  #   authorized: true
+  #   minutes: 1                # spider time
+  #   every_hours: 24
+  # - kind: scan-network        # TCP connect scan of authorized ranges; ports that answer though the cloud says closed
+  #   targets: [<CIDR or host>]
+  #   scope: [<CIDR or host>]
+  #   authorized: true
+  #   ports: [22, 80, 443, 6379, 11434]   # default: a built-in list of risky services
+  #   max_hosts: 256
+  #   cloud_inventory: out/collect/recon-aws.json   # compare with what the security groups open
   #   every_hours: 24
   # - kind: scan-nuclei         # nuclei templates on in-scope sites (pinned nuclei, -omit-raw, no intrusive templates)
   #   urls: [https://<site>/]
@@ -89,11 +104,48 @@ collect:
   # - kind: scan-model          # model files that would run code when loaded (never loaded by aisec)
   #   paths: [<models folder>]
   #   every_hours: 24
+  # - kind: hf-models           # Hugging Face repositories you load: Hub scanner verdicts, pickles, custom code
+  #   repos: [<org>/<name>, <org>/<name>@<commit>]   # HF_TOKEN for gated / private ones
+  #   every_hours: 24
+  # - kind: scan-docs           # hidden prompt injections in RAG documents (CSS, comments, invisible Unicode)
+  #   paths: [<documents folder>]
+  #   every_hours: 24
+  # - kind: scan-workflows      # AI agents in GitHub Actions that untrusted people can trigger
+  #   paths: [<repository>]
+  #   every_hours: 24
+  # - kind: scan-image          # Trivy on container images (pinned Trivy)
+  #   images: [<registry>/<image>:<tag>]
+  #   every_hours: 24
+  # - kind: scan-iac            # Trivy on Dockerfiles, Kubernetes manifests, Helm charts, Terraform
+  #   paths: [<infrastructure folder>]
+  #   every_hours: 24
+  # - kind: scan-secrets        # TruffleHog on repositories (every commit) or folders; raw secrets never kept
+  #   paths: [<repository>]
+  #   verify: true              # ask the providers whether a credential still works (false: offline)
+  #   every_hours: 24
+  # - kind: scan-kubescape      # Kubescape frameworks on a cluster, results kept local
+  #   frameworks: [nsa, cis-v1.10.0]
+  #   kubeconfig: ~/.kube/config
+  #   every_hours: 24
+  # - kind: github-posture      # repository settings: branch rules, Actions token, deploy keys, webhooks, alerts
+  #   repos: [<owner>/<name>]   # token from GITHUB_TOKEN / GH_TOKEN (read-only)
+  #   # api: https://<host>/api/v3   # GitHub Enterprise Server
+  #   every_hours: 24
+  # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
+  #   inventories_from: [recon-k8s, recon-host]
+  #   days: 30
+  #   every_hours: 24
   # - kind: mcp-gateway-log     # decisions of aisec mcp-gateway (withheld tools, injected results)
   #   path: out/mcp-gateway.jsonl
   #   every_hours: 1
   # - kind: falco-log           # new lines of a Falco JSON log at each run (runtime alerts)
   #   path: /var/log/falco/events.json
+  #   every_hours: 1
+  # - kind: llm-gateway-log     # LiteLLM / OpenAI-compatible gateway logs: injections, secrets, tools, volume
+  #   path: <gateway log>.jsonl
+  #   every_hours: 1
+  # - kind: otel-genai-log      # OpenTelemetry GenAI traces (OTLP JSON from the Collector's file exporter)
+  #   path: <traces>.jsonl
   #   every_hours: 1
   # - kind: sast                # Semgrep profile on a project folder, scanned in place
   #   path: <path to the project>

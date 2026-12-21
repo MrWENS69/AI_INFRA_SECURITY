@@ -18,8 +18,8 @@ def doc_folders(root: Path) -> list[Path]:
 
 
 def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel",
-             exclude: tuple[str, ...] = ()) -> dict:
-    from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
+             exclude: tuple[str, ...] = (), hub: bool = False) -> dict:
+    from aisec.ai import hub_models, mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
     from aisec.core.inventory import write_inventory
     from aisec.orchestrator import Config, Orchestrator
 
@@ -49,13 +49,22 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     agents = scan_agents.scan([root], exclude)
     write("agents", agents, "agent framework code and configuration (CrewAI, LangChain / LangGraph, AutoGen)",
           agents["scanned"])
+    loads = hub_models.scan([root], exclude)
+    write("hub_models", loads, "Hugging Face models loaded by the code", len(loads["models"]))
+    if hub and loads["models"]:  # network: the Hub's API, only with --hub
+        from aisec.collectors.ai import huggingface
+
+        write("hub_repos", huggingface.check(hub_models.refs(loads)[:50]), "Hugging Face repositories of those models",
+              len(hub_models.refs(loads)[:50]))
 
     cfg = Config(kb_path=str(out / "aisec.db"), out_dir=str(out), inbox=str(out / "inbox"), intel_dir=intel_dir)
     result = Orchestrator(cfg).run_cycle(files)
     ranked = json.loads((out / f"findings-run{result.run_id}.json").read_text())["findings"]
     by_area = {"mcp": ("mcp",), "workflows": ("workflow-scan",), "docs": ("docs-scan",), "models": ("model-scan",),
-               "agents": ("agent-scan",)}
+               "agents": ("agent-scan",), "hub_models": ("hub-models",), "hub_repos": ("huggingface",)}
     for name, sources in by_area.items():
+        if name not in areas:
+            continue
         found = [f for f in ranked if f["source"] in sources]
         areas[name]["findings"] = {sev: sum(1 for f in found if f["severity"] == sev)
                                    for sev in ("critical", "high", "medium", "low", "info")}

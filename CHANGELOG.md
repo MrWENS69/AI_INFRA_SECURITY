@@ -5,6 +5,32 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
+  proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
+  for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services
+  run locally and replayed by `lab/web/ai_services_lab.py`; `--advisories` looks their versions up in OSV. Langflow
+  before 1.3.0 is critical (CVE-2025-3248, in CISA KEV). (#159)
+- `aisec intel draft`: with a model configured, an LLM-drafted version check for a KEV entry (one GET request, a
+  version field, a range; data, never code), kept only when it reports a vulnerable lab target vulnerable and
+  recognizes the fixed twin as fixed; written as aisec's check and as a nuclei template for review. Lab targets only.
+  (#102)
+- `aisec scan model --from-code <project>` and `aisec audit ai --hub`: the Hugging Face models a project loads (AST,
+  literal ids of `from_pretrained`, `pipeline`, `SentenceTransformer`, `hf_hub_download`...), a finding for each one
+  loaded without a commit-pinned revision, and with `--hub` their repositories checked on the Hub; listed in the
+  AI-BOM as `pkg:huggingface/...`. (#160)
+
+### Changed
+
+- `config/aisec.example.yaml` shows every collector kind (13 were missing: github-posture, hf-models, kev-match,
+  llm-gateway-log, otel-genai-log, scan-docs, scan-iac, scan-image, scan-kubescape, scan-network, scan-secrets,
+  scan-workflows, zap-baseline); a test fails when a kind has no example or an example uses an unknown key. (#161)
+
+### Fixed
+
+- The WordPress CI job retries the plugin download (wordpress.org answered 502 once). (#142)
+
 ## v0.3.5 - 2026-12-21 - runtime detections for SIEMs, model and CMS supply chain, real clusters and sites in CI
 
 Helm chart 0.2.5 (appVersion 0.3.5).

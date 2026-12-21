@@ -110,7 +110,13 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-file-flagged-(unsafe|caution)$", ("LLM03",), ("ASI04",), ("AML.T0011.000", "AML.T0010.003")),
     (r"^hf-pickle-only-weights$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
     (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"(^|\.)tf-bedrock-agent-without-guardrail$", ("LLM01",), ("ASI01",), ()),
+    # AI services open to anyone (aisec recon web)
+    (r"^web-ai-service-open:(jupyter|ray)$", (), ("ASI05",), ("AML.T0049",)),
+    (r"^web-ai-service-open:litellm$", ("LLM10",), (), ("AML.T0034",)),
+    (r"^web-ai-service-open:(qdrant|chroma)$", ("LLM08",), (), ("AML.T0070",)),
+    (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
