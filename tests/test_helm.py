@@ -54,10 +54,17 @@ def test_rbac_is_read_only_and_secrets_are_opt_in():
     role = kinds(render())["ClusterRole"]
     verbs = {v for r in role["rules"] for v in r["verbs"]}
     assert verbs <= {"get", "list", "watch"}
+    assert not any("*" in r["resources"] for r in role["rules"])     # scanners read a wildcard as "manage all"
     assert not any("secrets" in r["resources"] for r in role["rules"])
     with_secrets = kinds(render("rbac.secretNames=true"))["ClusterRole"]
     assert {"apiGroups": [""], "resources": ["secrets"], "verbs": ["list"]} in with_secrets["rules"]
     assert "ClusterRole" not in kinds(render("rbac.create=false"))
+
+
+def test_namespaced_objects_name_their_namespace():
+    for doc in render():
+        if doc["kind"] not in ("ClusterRole", "ClusterRoleBinding"):
+            assert doc["metadata"]["namespace"] == "default", doc["kind"]   # helm template's release namespace
 
 
 def test_network_policy_denies_ingress():

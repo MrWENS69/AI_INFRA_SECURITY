@@ -3,6 +3,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: {{ include "aisec.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "aisec.labels" . | nindent 4 }}
 spec:

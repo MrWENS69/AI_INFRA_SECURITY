@@ -30,8 +30,9 @@ rules:
   - apiGroups: [kyverno.io]
     resources: [clusterpolicies, policies]
     verbs: [get, list]
+  # Gatekeeper library constraints that stop pod escapes (what the admission check reads); no wildcard
   - apiGroups: [constraints.gatekeeper.sh]
-    resources: ["*"]
+    resources: [k8spspprivilegedcontainer, k8spsphostfilesystem, k8spsphostnamespace]
     verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
