@@ -970,6 +970,29 @@ JavaScript bundle with an API key generated at build time, and the answers of an
 OpenAI-compatible model list). `lab/web/cms_lab.py` answers like a WordPress site with Laravel and Symfony debug tools
 on, and `--hardened` like its fixed twin (static answers, no PHP runs): `uv run python lab/web/cms_lab.py --port 18090`.
 
+### What really answers: `aisec scan network`
+
+Attack paths use what the cloud APIs say is open. A scan of the ranges you are allowed to scan shows what actually
+answers (forgotten hosts, on-premise servers) and where the two disagree:
+
+```bash
+uv run aisec scan network 127.0.0.1                                            # lab: the default port list
+uv run aisec scan network 203.0.113.0/28 --scope 203.0.113.0/24 --authorized --ports 22,80,443,6379
+uv run aisec scan network 203.0.113.0/28 --scope 203.0.113.0/24 --authorized \
+  --cloud-inventory out/inventory.json --cloud-out out/inventory-observed.json  # discrepancies, graph
+uv run aisec paths out/inventory-observed.json
+```
+
+TCP connect only (no raw packets, no root), at most `--concurrency` connections in flight and `--rate` new ones per
+second, banners read passively from services that talk first (nothing is sent). Every target goes through the scope
+guard: loopback and lab names by default, anything else inside a `--scope` entry (host or CIDR range) and confirmed
+with `--authorized`; a range above `--max-hosts` (1024) is refused, so a typo in a prefix cannot become an internet
+scan. Findings: `net-open-<service>` by service (Docker API, etcd and Redis critical on a public address; databases,
+RDP, SMB, kubelet, Ollama, Jupyter, vector databases high; SSH medium; one step lower on private addresses) and
+`net-port-not-in-cloud-inventory` (high): a port that answers on an instance's public address although its security
+groups do not open it. `--cloud-out` adds those ports to a copy of the inventory, and `aisec paths` turns them into
+moves from the internet. The `scan-network` collector runs it in `aisec watch`.
+
 ## 22. nuclei templates on your sites (`aisec scan nuclei`)
 
 nuclei's community templates cover thousands of known web issues (exposed panels and files, default

@@ -12,6 +12,7 @@ Supported:
 - Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
 - aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
+- aisec network scans (``aisec scan network``): open ports, discrepancies with the cloud inventory
 - Cisco AI Defense MCP Scanner: ``mcp-scanner --format raw`` (printed or ``--output``)
 - aisec AI scans: MCP, model files, workflows, documents, agent frameworks (``aisec scan agents``), gateways
 """
@@ -39,6 +40,7 @@ from . import (
     mcp,
     mcp_gateway,
     model_scan,
+    network,
     nuclei,
     promptfoo,
     prowler,
@@ -70,6 +72,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("host", host.detect, host.parse),
     ("web", web.detect, web.parse),
     ("nuclei", nuclei.detect, nuclei.parse),
+    ("network", network.detect, network.parse),
     ("mcp", mcp.detect, mcp.parse),
     ("cisco-mcp-scanner", cisco_mcp.detect, cisco_mcp.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),

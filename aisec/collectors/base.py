@@ -30,6 +30,7 @@ BUILTIN = {
     "recon-k8s": "aisec.collectors.kubernetes.recon",
     "recon-host": "aisec.collectors.host.linux",
     "recon-web": "aisec.collectors.web.recon",
+    "scan-network": "aisec.collectors.network.scan",
     "scan-nuclei": "aisec.collectors.web.nuclei",
     "scan-mcp": "aisec.collectors.ai.scanners",
     "scan-docs": "aisec.collectors.ai.scanners",

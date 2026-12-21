@@ -51,6 +51,10 @@ minor version may change Python import paths, never the command line without a n
   with versions, xmlrpc.php, the users REST endpoint (a count), Symfony profiler and Laravel Ignition left on,
   `composer.json` and Drupal's `CHANGELOG.txt` served; GET only. Lab: `lab/web/cms_lab.py` and its hardened twin. ZAP
   baseline: #132. (#84)
+- `aisec scan network` (collector `scan-network`): TCP connect scan of authorized ranges (scope guard on every
+  address, CIDR scopes, a size limit, bounded concurrency and rate, passive banners), findings by service, and ports
+  that answer on an instance's public address although its security groups do not open them; those become moves from
+  the internet in the attack graph. (#85)
 
 ### Fixed
 
