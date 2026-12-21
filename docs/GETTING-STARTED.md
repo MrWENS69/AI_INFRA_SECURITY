@@ -704,6 +704,26 @@ For every CVE that CISA added to KEV in the last 30 days (`--days`):
 
 The `kev-match` collector does the matching in `aisec watch` with the last inventories of other collectors.
 
+#### Closing a gap: a drafted check, kept only if it passes on lab targets
+
+With a model configured (`AISEC_LLM`, section 6), `aisec intel draft` asks it for a version check for a KEV entry:
+one GET request to an endpoint that shows the version, where the version is, and the vulnerable range. The draft is
+data in aisec's own format, never code: the path, a JSON field or a regex, versions; anything else is refused. It is
+then run against two lab targets you give, one with a vulnerable version and one with a fixed version, and kept only
+if it reports the first vulnerable and recognizes the second as fixed:
+
+```bash
+uv run python lab/web/ai_services_lab.py --service langflow-old --port 18901 &   # Langflow 1.2.0 (vulnerable)
+uv run python lab/web/ai_services_lab.py --service langflow --port 18902 &       # Langflow 1.14.1 (fixed)
+AISEC_LLM=anthropic uv run aisec intel draft --cve CVE-2025-3248 \
+  --positive http://127.0.0.1:18901/ --negative http://127.0.0.1:18902/ --out out/drafts
+```
+
+A validated draft is written as `<CVE>.check.json` and as a nuclei template (`<CVE>.nuclei.yaml`, the same request
+and a `compare_versions` matcher) for a person to review; a rejected one prints why (wrong range, the fixed twin
+flagged, the product not recognized). The targets go through the scope guard, so the validation only reaches lab
+hosts. Without a model nothing is drafted.
+
 ### Public exploits and CVE records
 
 `aisec intel update` keeps, in `data/intel/`:
@@ -1096,11 +1116,12 @@ and tells an API that answered without credentials from one that asked for them 
 | LiteLLM proxy (`/openapi.json`, `/v1/models`) | high: the provider keys it holds are usable by anyone | info (a master key is required by recent versions) |
 | Qdrant (`/`, `/collections`), Chroma (`/api/v2/...`) | high: the RAG collections can be read, changed or deleted | info |
 | Gradio (`/config`) | low: the app's functions are callable through its API | - |
+| Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
 
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
 MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0; recorded in
-`tests/fixtures/ai-services/`), and `lab/web/ai_services_lab.py --service <name>` replays them. With `--advisories`, the
-versions of Jupyter Server, Ray, MLflow, Gradio and LiteLLM are looked up in OSV (PyPI): one
+`tests/fixtures/ai-services/`; Langflow's answer comes from its source), and `lab/web/ai_services_lab.py --service <name>` replays them. With `--advisories`, the
+versions of Jupyter Server, Ray, MLflow, Gradio, LiteLLM and Langflow are looked up in OSV (PyPI): one
 `ai-service-vulnerable-version` finding per service, like the CMS components below.
 
 ### Known vulnerabilities of the CMS versions (`--advisories`)

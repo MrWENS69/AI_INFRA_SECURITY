@@ -10,7 +10,12 @@ minor version may change Python import paths, never the command line without a n
 - `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
   proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
   for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services
-  run locally and replayed by `lab/web/ai_services_lab.py`; `--advisories` looks their versions up in OSV. (#159)
+  run locally and replayed by `lab/web/ai_services_lab.py`; `--advisories` looks their versions up in OSV. Langflow
+  before 1.3.0 is critical (CVE-2025-3248, in CISA KEV). (#159)
+- `aisec intel draft`: with a model configured, an LLM-drafted version check for a KEV entry (one GET request, a
+  version field, a range; data, never code), kept only when it reports a vulnerable lab target vulnerable and
+  recognizes the fixed twin as fixed; written as aisec's check and as a nuclei template for review. Lab targets only.
+  (#102)
 
 ### Fixed
 

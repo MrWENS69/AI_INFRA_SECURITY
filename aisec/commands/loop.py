@@ -217,6 +217,10 @@ def cmd_risk(args) -> int:
 
 
 def cmd_intel(args) -> int:
+    if args.action == "draft":
+        from aisec.commands import intel_draft
+
+        return intel_draft.cmd(args)
     from aisec.collectors.images.research import update_intel
     from aisec.core.kb import KnowledgeBase
     from aisec.core.notify import NotifyAgent
@@ -343,8 +347,9 @@ def register(sub) -> None:
     k.add_argument("--kb", default="data/aisec.db")
     k.set_defaults(fn=cmd_risk)
 
-    t = sub.add_parser("intel", help="download CISA KEV, EPSS, public exploits (and CVE records, GitHub advisories)")
-    t.add_argument("action", choices=["update"])
+    t = sub.add_parser("intel", help="download CISA KEV, EPSS, public exploits (and CVE records, GitHub advisories); "
+                                     "draft: an LLM-drafted check for a KEV entry, validated on lab targets")
+    t.add_argument("action", choices=["update", "draft"])
     t.add_argument("--dir", default="data/intel")
     t.add_argument("--kb", default="data/aisec.db")
     t.add_argument("--no-exploits", action="store_true", help="skip the Metasploit / Exploit-DB / nuclei index")
@@ -355,6 +360,12 @@ def register(sub) -> None:
     t.add_argument("--atlas-issues", help="with --atlas: write one issue file (title, body) per new uncovered technique")
     t.add_argument("--summary", help="write a Markdown summary (counts, changes on open findings) to this file")
     t.add_argument("--json-out", help="write the result (counts, events) as JSON to this file")
+    t.add_argument("--cve", help="draft: the KEV entry to write a check for")
+    t.add_argument("--kev-file", help="draft: KEV catalog or entry (default: <dir>/kev.json)")
+    t.add_argument("--positive", help="draft: lab target running a vulnerable version")
+    t.add_argument("--negative", help="draft: lab target running a fixed version")
+    t.add_argument("--reference", action="append", help="draft: reference URL given to the model (repeatable)")
+    t.add_argument("--out", default="out/drafts", help="draft: where a validated check is written")
     t.set_defaults(fn=cmd_intel)
 
     ln = sub.add_parser("learn", help="triage adjustments learned from the team's decisions (accepted risks, fixes)")
