@@ -3,8 +3,9 @@ name: Release
 # A new version on main (the version of pyproject.toml has no tag yet) becomes an annotated tag and a GitHub release:
 # sdist and wheel built with uv and checked by running the installed command, build provenance attested (Sigstore
 # through GitHub OIDC), notes taken from the CHANGELOG.md section of that version. Every tag gets its release.
-# Nothing happens when the tag already exists. To release: bump the version (pyproject.toml, aisec/__init__.py,
-# uv.lock) and add its CHANGELOG.md section in a pull request; merging it publishes the release.
+# Nothing happens when the tag already exists. The container image of that version is then published by image.yml.
+# To release: bump the version (pyproject.toml, aisec/__init__.py, uv.lock) and add its CHANGELOG.md section in a
+# pull request; merging it publishes the release.
 
 on:
   push:
@@ -29,6 +30,9 @@ jobs:
   release:
     name: Tag and release the version of main
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.version.outputs.exists == 'false' }}
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: write        # the tag and the release
       id-token: write        # Sigstore signature of the build provenance
@@ -114,3 +118,16 @@ jobs:
             echo
             echo "Verify an artifact: \`gh attestation verify dist/<file> --repo $GITHUB_REPOSITORY\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Container image of the new version
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
