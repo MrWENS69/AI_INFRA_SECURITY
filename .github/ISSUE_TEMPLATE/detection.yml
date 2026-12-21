@@ -1,0 +1,30 @@
+name: False positive or missed detection
+description: A finding that is wrong, or something aisec should have found.
+labels: ["type:bug", "status:to-do", "security"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before posting**, remove account ids, ARNs, hostnames, IP addresses, e-mail addresses, tokens and keys.
+        Describe the configuration; do not attach raw inventories.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [False positive (the finding is wrong), False negative (aisec missed it), Wrong severity or priority]
+    validations: {required: true}
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id and source
+      description: "e.g. `trivy:CVE-2024-1234`, `attack-path:internet-to-admin`, `mcp-unpinned-package`"
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is wrong, or what should have been found
+    validations: {required: true}
+  - type: textarea
+    id: shape
+    attributes:
+      label: Minimal configuration that shows it (cleaned)
+      render: yaml
