@@ -5,10 +5,6 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
-## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
-
-Helm chart 0.2.4 (appVersion 0.3.4).
-
 ### Added
 
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
@@ -24,6 +20,13 @@ Helm chart 0.2.4 (appVersion 0.3.4).
   and drops the raw secret fields before anything is written (tested); collector `scan-secrets`. (#146)
 - `aisec scan kubescape` runs Kubescape frameworks (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`, checked against a
   fixed list) with `--keep-local`, optionally on a given kubeconfig; collector `scan-kubescape`. (#147)
+
+## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
+
+Helm chart 0.2.4 (appVersion 0.3.4).
+
+### Added
+
 - `aisec paths --validate` (lab endpoints only): each attack path replayed step by step on the moto and Kubernetes
   labs, against a fresh recon and with active read-only / dry-run probes (STS credentials, SubjectAccessReviews, a
   privileged pod in a server-side dry run as the service account). Validated paths get +20 in triage; after a fix the
