@@ -1,0 +1,3690 @@
+{
+ "generationTime": "2026-12-21T04:25:14Z",
+ "clusterName": "lab",
+ "reportGUID": "00000000-0000-0000-0000-000000000000",
+ "summaryDetails": {
+  "complianceScore": 50.00554,
+  "frameworks": [
+   {
+    "name": "NSA",
+    "version": "",
+    "complianceScore": 50.00554
+   }
+  ],
+  "controls": {
+   "C-0002": {
+    "controlID": "C-0002",
+    "name": "Prevent containers from allowing command execution",
+    "status": "failed",
+    "scoreFactor": 5,
+    "severity": "Medium",
+    "category": {
+     "name": "Access control",
+     "id": "Cat-2"
+    },
+    "ResourceCounters": {
+     "passedResources": 58,
+     "failedResources": 3,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 95.08197
+   },
+   "C-0005": {
+    "controlID": "C-0005",
+    "name": "API server insecure port is enabled",
+    "status": "passed",
+    "scoreFactor": 9,
+    "severity": "Critical",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0012": {
+    "controlID": "C-0012",
+    "name": "Applications credentials in configuration files",
+    "status": "passed",
+    "scoreFactor": 8,
+    "severity": "High",
+    "category": {
+     "name": "Secrets",
+     "id": "Cat-3"
+    },
+    "ResourceCounters": {
+     "passedResources": 10,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0013": {
+    "controlID": "C-0013",
+    "name": "Non-root containers",
+    "status": "failed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0016": {
+    "controlID": "C-0016",
+    "name": "Allow privilege escalation",
+    "status": "failed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0017": {
+    "controlID": "C-0017",
+    "name": "Immutable container filesystem",
+    "status": "failed",
+    "scoreFactor": 3,
+    "severity": "Low",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0030": {
+    "controlID": "C-0030",
+    "name": "Ingress and Egress blocked",
+    "status": "failed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Network",
+     "id": "Cat-4"
+    },
+    "ResourceCounters": {
+     "passedResources": 4,
+     "failedResources": 7,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 36.363636
+   },
+   "C-0034": {
+    "controlID": "C-0034",
+    "name": "Automatic mapping of service account",
+    "status": "failed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Secrets",
+     "id": "Cat-3"
+    },
+    "ResourceCounters": {
+     "passedResources": 12,
+     "failedResources": 5,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 70.588234
+   },
+   "C-0035": {
+    "controlID": "C-0035",
+    "name": "Administrative Roles",
+    "status": "failed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Access control",
+     "id": "Cat-2"
+    },
+    "ResourceCounters": {
+     "passedResources": 59,
+     "failedResources": 2,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 96.721306
+   },
+   "C-0038": {
+    "controlID": "C-0038",
+    "name": "Host PID/IPC privileges",
+    "status": "passed",
+    "scoreFactor": 7,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 9,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0041": {
+    "controlID": "C-0041",
+    "name": "HostNetwork access",
+    "status": "passed",
+    "scoreFactor": 7,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Network",
+      "id": "Cat-4"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 9,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0044": {
+    "controlID": "C-0044",
+    "name": "Container hostPort",
+    "status": "passed",
+    "scoreFactor": 4,
+    "severity": "Medium",
+    "category": {
+     "name": "Network",
+     "id": "Cat-4"
+    },
+    "ResourceCounters": {
+     "passedResources": 9,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0046": {
+    "controlID": "C-0046",
+    "name": "Insecure capabilities",
+    "status": "passed",
+    "scoreFactor": 7,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 9,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0054": {
+    "controlID": "C-0054",
+    "name": "Cluster internal networking",
+    "status": "failed",
+    "scoreFactor": 4,
+    "severity": "Medium",
+    "category": {
+     "name": "Network",
+     "id": "Cat-4"
+    },
+    "ResourceCounters": {
+     "passedResources": 1,
+     "failedResources": 7,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 12.5
+   },
+   "C-0055": {
+    "controlID": "C-0055",
+    "name": "Linux hardening",
+    "status": "failed",
+    "scoreFactor": 4,
+    "severity": "Medium",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0057": {
+    "controlID": "C-0057",
+    "name": "Privileged container",
+    "status": "failed",
+    "scoreFactor": 8,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Node escape",
+      "id": "Cat-9"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 8,
+     "failedResources": 1,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 88.88889
+   },
+   "C-0058": {
+    "controlID": "C-0058",
+    "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+    "status": "passed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5"
+    },
+    "ResourceCounters": {
+     "passedResources": 9,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0059": {
+    "controlID": "C-0059",
+    "name": "CVE-2021-25742-nginx-ingress-snippet-annotation-vulnerability",
+    "status": "passed",
+    "scoreFactor": 8,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   },
+   "C-0066": {
+    "controlID": "C-0066",
+    "name": "Secret/etcd encryption enabled",
+    "status": "skipped",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0067": {
+    "controlID": "C-0067",
+    "name": "Audit logs enabled",
+    "status": "skipped",
+    "scoreFactor": 5,
+    "severity": "Medium",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0068": {
+    "controlID": "C-0068",
+    "name": "PSP enabled",
+    "status": "skipped",
+    "scoreFactor": 1,
+    "severity": "Low",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0069": {
+    "controlID": "C-0069",
+    "name": "Disable anonymous access to Kubelet service",
+    "status": "skipped",
+    "scoreFactor": 10,
+    "severity": "Critical",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0070": {
+    "controlID": "C-0070",
+    "name": "Enforce Kubelet client TLS authentication",
+    "status": "skipped",
+    "scoreFactor": 9,
+    "severity": "Critical",
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0270": {
+    "controlID": "C-0270",
+    "name": "Ensure CPU limits are set",
+    "status": "failed",
+    "scoreFactor": 8,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Resource management",
+      "id": "Cat-7"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0271": {
+    "controlID": "C-0271",
+    "name": "Ensure memory limits are set",
+    "status": "failed",
+    "scoreFactor": 8,
+    "severity": "High",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Resource management",
+      "id": "Cat-7"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 0,
+     "failedResources": 9,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 0
+   },
+   "C-0292": {
+    "controlID": "C-0292",
+    "name": "Nginx Ingress Controller End of Life",
+    "status": "passed",
+    "scoreFactor": 6,
+    "severity": "Medium",
+    "category": {
+     "name": "Workload",
+     "id": "Cat-5",
+     "subCategory": {
+      "name": "Resource management",
+      "id": "Cat-7"
+     }
+    },
+    "ResourceCounters": {
+     "passedResources": 1,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "complianceScore": 100
+   }
+  }
+ },
+ "results": [
+  {
+   "resourceID": "/ci/ServiceAccount/ci-bot/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/ci-bot-admin",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/jobs/ServiceAccount/runner/rbac.authorization.k8s.io/v1/jobs/Role/pod-creator/rbac.authorization.k8s.io/v1/jobs/RoleBinding/runner-pod-creator",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/attachdetach-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:attachdetach-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:attachdetach-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/bootstrap-signer/rbac.authorization.k8s.io/v1/kube-public/Role/system:controller:bootstrap-signer/rbac.authorization.k8s.io/v1/kube-public/RoleBinding/system:controller:bootstrap-signer",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:bootstrap-signer",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/certificate-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:certificate-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:certificate-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/cloud-provider/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:cloud-provider/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:cloud-provider",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:clusterrole-aggregation-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/cronjob-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:cronjob-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:cronjob-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:daemon-set-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/deployment-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:deployment-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:deployment-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/disruption-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:disruption-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:disruption-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpoint-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpoint-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpoint-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpointslice-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpointslice-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpointslice-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpointslicemirroring-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpointslicemirroring-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpointslicemirroring-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ephemeral-volume-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ephemeral-volume-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ephemeral-volume-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/expand-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:expand-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:expand-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:generic-garbage-collector",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/horizontal-pod-autoscaler/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:horizontal-pod-autoscaler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:horizontal-pod-autoscaler",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/job-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:job-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:job-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-dns/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-dns/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-dns",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-scheduler",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/leader-election-controller/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/legacy-service-account-token-cleaner/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:legacy-service-account-token-cleaner/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:legacy-service-account-token-cleaner",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/namespace-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:namespace-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:namespace-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/node-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:node-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:node-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:persistent-volume-binder",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pod-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pod-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pod-garbage-collector",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pv-protection-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pv-protection-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pv-protection-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pvc-protection-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pvc-protection-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pvc-protection-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replicaset-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/replication-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replication-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replication-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:resourcequota-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/root-ca-cert-publisher/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:root-ca-cert-publisher/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:root-ca-cert-publisher",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/route-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:route-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:route-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/selinux-warning-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:selinux-warning-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:selinux-warning-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-account-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-account-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-account-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-cidrs-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-cidrs-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-cidrs-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:statefulset-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/token-cleaner/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:token-cleaner/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:token-cleaner",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ttl-after-finished-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ttl-after-finished-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ttl-after-finished-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ttl-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ttl-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ttl-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/validatingadmissionpolicy-status-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:validatingadmissionpolicy-status-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:validatingadmissionpolicy-status-controller",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/shop/ServiceAccount/storefront/rbac.authorization.k8s.io/v1/shop/Role/secret-reader/rbac.authorization.k8s.io/v1/shop/RoleBinding/storefront-secrets",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/ci",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/default",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/jobs",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-node-lease",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-public",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-system",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/ml",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/shop",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ci/Pod/builder",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ci/ServiceAccount/ci-bot",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ci/ServiceAccount/default",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/jobs/ServiceAccount/default",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/jobs/ServiceAccount/runner",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/kube-system/ConfigMap/kube-apiserver-legacy-service-account-token-tracking",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ml/Pod/notebook",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ml/Pod/ray-head",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ml/Pod/vllm",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/ml/ServiceAccount/default",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/Pod/admin",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/Pod/debug",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/Pod/reports",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/Pod/storefront",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/default",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/reports",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/storefront",
+   "controls": [
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "apps/v1/kube-system/DaemonSet/calico-node",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0046",
+     "name": "Insecure capabilities",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0055",
+     "name": "Linux hardening",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0057",
+     "name": "Privileged container",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0058",
+     "name": "CVE-2021-25741 - Using symlink for arbitrary host file system access.",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0270",
+     "name": "Ensure CPU limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0271",
+     "name": "Ensure memory limits are set",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0292",
+     "name": "Nginx Ingress Controller End of Life",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "networking.k8s.io/v1/shop/NetworkPolicy/admin-same-namespace-only",
+   "controls": [
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "networking.k8s.io/v1/shop/NetworkPolicy/storefront-no-metadata",
+   "controls": [
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:basic-user/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:basic-user",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:discovery/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:discovery",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:public-info-viewer/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:public-info-viewer",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "failed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "failed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:monitoring/rbac.authorization.k8s.io/v1//ClusterRole/system:monitoring/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:monitoring",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:serviceaccounts/rbac.authorization.k8s.io/v1//ClusterRole/system:service-account-issuer-discovery/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:service-account-issuer-discovery",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:unauthenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:public-info-viewer/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:public-info-viewer",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-controller-manager",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/extension-apiserver-authentication-reader/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::extension-apiserver-authentication-reader",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-proxy/rbac.authorization.k8s.io/v1//ClusterRole/system:node-proxier/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:node-proxier",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-scheduler",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRole/system:volume-scheduler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:volume-scheduler",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/extension-apiserver-authentication-reader/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::extension-apiserver-authentication-reader",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-scheduler",
+   "controls": [
+    {
+     "controlID": "C-0002",
+     "name": "Prevent containers from allowing command execution",
+     "status": {
+      "status": "passed"
+     }
+    },
+    {
+     "controlID": "C-0035",
+     "name": "Administrative Roles",
+     "status": {
+      "status": "passed"
+     }
+    }
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "resourceID": "/ci/ServiceAccount/ci-bot/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/ci-bot-admin",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "ci-bot",
+    "namespace": "ci"
+   }
+  },
+  {
+   "resourceID": "/jobs/ServiceAccount/runner/rbac.authorization.k8s.io/v1/jobs/Role/pod-creator/rbac.authorization.k8s.io/v1/jobs/RoleBinding/runner-pod-creator",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "runner",
+    "namespace": "jobs"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/attachdetach-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:attachdetach-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:attachdetach-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "attachdetach-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/bootstrap-signer/rbac.authorization.k8s.io/v1/kube-public/Role/system:controller:bootstrap-signer/rbac.authorization.k8s.io/v1/kube-public/RoleBinding/system:controller:bootstrap-signer",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "bootstrap-signer",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:bootstrap-signer",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "bootstrap-signer",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/certificate-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:certificate-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:certificate-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "certificate-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/cloud-provider/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:cloud-provider/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:cloud-provider",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "cloud-provider",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:clusterrole-aggregation-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "clusterrole-aggregation-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/cronjob-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:cronjob-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:cronjob-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "cronjob-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:daemon-set-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "daemon-set-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/deployment-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:deployment-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:deployment-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "deployment-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/disruption-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:disruption-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:disruption-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "disruption-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpoint-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpoint-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpoint-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "endpoint-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpointslice-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpointslice-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpointslice-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "endpointslice-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/endpointslicemirroring-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:endpointslicemirroring-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:endpointslicemirroring-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "endpointslicemirroring-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ephemeral-volume-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ephemeral-volume-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ephemeral-volume-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "ephemeral-volume-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/expand-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:expand-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:expand-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "expand-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:generic-garbage-collector",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "generic-garbage-collector",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/horizontal-pod-autoscaler/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:horizontal-pod-autoscaler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:horizontal-pod-autoscaler",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "horizontal-pod-autoscaler",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/job-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:job-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:job-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "job-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "kube-controller-manager",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-dns/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-dns/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-dns",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "kube-dns",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-scheduler",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "kube-scheduler",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/leader-election-controller/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "leader-election-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/legacy-service-account-token-cleaner/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:legacy-service-account-token-cleaner/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:legacy-service-account-token-cleaner",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "legacy-service-account-token-cleaner",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/namespace-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:namespace-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:namespace-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "namespace-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/node-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:node-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:node-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "node-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:persistent-volume-binder",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "persistent-volume-binder",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pod-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pod-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pod-garbage-collector",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "pod-garbage-collector",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pv-protection-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pv-protection-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pv-protection-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "pv-protection-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/pvc-protection-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:pvc-protection-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:pvc-protection-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "pvc-protection-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replicaset-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "replicaset-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/replication-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replication-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replication-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "replication-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:resourcequota-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "resourcequota-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/root-ca-cert-publisher/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:root-ca-cert-publisher/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:root-ca-cert-publisher",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "root-ca-cert-publisher",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/route-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:route-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:route-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "route-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/selinux-warning-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:selinux-warning-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:selinux-warning-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "selinux-warning-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-account-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-account-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-account-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "service-account-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-cidrs-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-cidrs-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-cidrs-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "service-cidrs-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/service-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:service-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:service-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "service-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:statefulset-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "statefulset-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/token-cleaner/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:token-cleaner/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:token-cleaner",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "token-cleaner",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ttl-after-finished-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ttl-after-finished-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ttl-after-finished-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "ttl-after-finished-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/ttl-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:ttl-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:ttl-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "ttl-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/kube-system/ServiceAccount/validatingadmissionpolicy-status-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:validatingadmissionpolicy-status-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:validatingadmissionpolicy-status-controller",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "validatingadmissionpolicy-status-controller",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/shop/ServiceAccount/storefront/rbac.authorization.k8s.io/v1/shop/Role/secret-reader/rbac.authorization.k8s.io/v1/shop/RoleBinding/storefront-secrets",
+   "object": {
+    "kind": "ServiceAccount",
+    "name": "storefront",
+    "namespace": "shop"
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/ci",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "ci"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "default"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/jobs",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "jobs"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-node-lease",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "kube-node-lease"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-public",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "kube-public"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/kube-system",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "kube-system"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/ml",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "ml"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/shop",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ci/Pod/builder",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "builder",
+     "namespace": "ci"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ci/ServiceAccount/ci-bot",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "ci-bot",
+     "namespace": "ci"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ci/ServiceAccount/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "default",
+     "namespace": "ci"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/jobs/ServiceAccount/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "default",
+     "namespace": "jobs"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/jobs/ServiceAccount/runner",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "runner",
+     "namespace": "jobs"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/kube-system/ConfigMap/kube-apiserver-legacy-service-account-token-tracking",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "metadata": {
+     "name": "kube-apiserver-legacy-service-account-token-tracking",
+     "namespace": "kube-system"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ml/Pod/notebook",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "notebook",
+     "namespace": "ml"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ml/Pod/ray-head",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "ray-head",
+     "namespace": "ml"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ml/Pod/vllm",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "vllm",
+     "namespace": "ml"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/ml/ServiceAccount/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "default",
+     "namespace": "ml"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/Pod/admin",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "admin",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/Pod/debug",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "debug",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/Pod/reports",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "reports",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/Pod/storefront",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "storefront",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "default",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/reports",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "reports",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/shop/ServiceAccount/storefront",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+     "name": "storefront",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "apps/v1/kube-system/DaemonSet/calico-node",
+   "object": {
+    "apiVersion": "apps/v1",
+    "kind": "DaemonSet",
+    "metadata": {
+     "name": "calico-node",
+     "namespace": "kube-system"
+    }
+   }
+  },
+  {
+   "resourceID": "networking.k8s.io/v1/shop/NetworkPolicy/admin-same-namespace-only",
+   "object": {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+     "name": "admin-same-namespace-only",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "networking.k8s.io/v1/shop/NetworkPolicy/storefront-no-metadata",
+   "object": {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+     "name": "storefront-no-metadata",
+     "namespace": "shop"
+    }
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:basic-user/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:basic-user",
+   "object": {
+    "kind": "Group",
+    "name": "system:authenticated"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:discovery/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:discovery",
+   "object": {
+    "kind": "Group",
+    "name": "system:authenticated"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:authenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:public-info-viewer/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:public-info-viewer",
+   "object": {
+    "kind": "Group",
+    "name": "system:authenticated"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+   "object": {
+    "kind": "Group",
+    "name": "system:masters"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:monitoring/rbac.authorization.k8s.io/v1//ClusterRole/system:monitoring/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:monitoring",
+   "object": {
+    "kind": "Group",
+    "name": "system:monitoring"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:serviceaccounts/rbac.authorization.k8s.io/v1//ClusterRole/system:service-account-issuer-discovery/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:service-account-issuer-discovery",
+   "object": {
+    "kind": "Group",
+    "name": "system:serviceaccounts"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//Group/system:unauthenticated/rbac.authorization.k8s.io/v1//ClusterRole/system:public-info-viewer/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:public-info-viewer",
+   "object": {
+    "kind": "Group",
+    "name": "system:unauthenticated"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-controller-manager",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-controller-manager"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/extension-apiserver-authentication-reader/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::extension-apiserver-authentication-reader",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-controller-manager"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-controller-manager",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-controller-manager"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-proxy/rbac.authorization.k8s.io/v1//ClusterRole/system:node-proxier/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:node-proxier",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-proxy"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-scheduler",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-scheduler"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1//ClusterRole/system:volume-scheduler/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:volume-scheduler",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-scheduler"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/extension-apiserver-authentication-reader/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::extension-apiserver-authentication-reader",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-scheduler"
+   }
+  },
+  {
+   "resourceID": "rbac.authorization.k8s.io//User/system:kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-scheduler/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system::leader-locking-kube-scheduler",
+   "object": {
+    "kind": "User",
+    "name": "system:kube-scheduler"
+   }
+  }
+ ]
+}

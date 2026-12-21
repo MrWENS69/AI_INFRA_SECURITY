@@ -148,3 +148,20 @@ function wordpress($id, $name) {
     // ok: php-wordpress-query-without-prepare
     $wpdb->get_results($wpdb->prepare("SELECT * FROM wp_orders WHERE id = %d", $id));
 }
+
+// ---- php-wordpress-handler-without-nonce
+function shop_save_settings() {
+    // ruleid: php-wordpress-handler-without-nonce
+    update_option('shop_banner', sanitize_text_field($_POST['banner']));
+    wp_die();
+}
+function shop_save_settings_safe() {
+    check_ajax_referer('shop_settings');
+    if (!current_user_can('manage_options')) { wp_die(); }
+    // ok: php-wordpress-handler-without-nonce
+    update_option('shop_banner', sanitize_text_field($_POST['banner']));
+}
+function shop_read_settings() {
+    // ok: php-wordpress-handler-without-nonce
+    return get_option('shop_banner');
+}

@@ -40,6 +40,8 @@ env:
   MOTO_VERSION: "5.2.7"
   GARAK_VERSION: "0.18.0"
   ZIZMOR_VERSION: "1.33.1"
+  SHELLCHECK_VERSION: "0.12.0"   # no checksum file is published: SHA-256 recorded from the release tarball
+  SHELLCHECK_SHA256: "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
   RUFF_VERSION: "0.8.4"
   PROMPTFOO_DISABLE_TELEMETRY: "1"
   PROMPTFOO_DISABLE_UPDATE: "1"
@@ -261,6 +263,16 @@ jobs:
         run: |
           mkdir -p scans
           uvx "zizmor@${ZIZMOR_VERSION}" --offline --format sarif .github/workflows > scans/zizmor.sarif || [ $? -ge 10 ]
+      - name: ShellCheck on the repository's shell scripts (pinned, checksum verified)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          curl -sSfLo shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf shellcheck.tar.xz && rm shellcheck.tar.xz
+          mkdir -p scans
+          # the Semgrep rule tests and the test fixtures are deliberately broken scripts
+          git ls-files -z '*.sh' ':!:.semgrep/*' ':!:tests/fixtures/*' \
+            | xargs -0 --no-run-if-empty "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" -f json1 > scans/shellcheck.json || true
       - name: Trivy (dependencies, IaC, secrets; pinned, checksum verified - avoid 0.69.4-0.69.6, see CVE-2026-33634)
         if: steps.scope.outputs.full == 'true'
         run: |

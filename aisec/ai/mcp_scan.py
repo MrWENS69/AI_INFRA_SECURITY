@@ -28,6 +28,7 @@ from typing import Any
 import requests
 
 from aisec.core import multilingual
+from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
 
 FORMAT = "aisec-mcp-inventory/1"
@@ -53,10 +54,7 @@ MAX_RESPONSE = 4 * 1024 * 1024
 _SECRET_NAME = re.compile(r"(^|[_-])(TOKEN|SECRET|PASSWORD|PASSWD|PASS|PWD|PAT|AUTH|AUTHORIZATION|COOKIE|"
                           r"CREDENTIALS?|DSN|APIKEY|API[_-]?KEY|ACCESS[_-]?KEY|SECRET[_-]?KEY|PRIVATE[_-]?KEY|"
                           r"CLIENT[_-]?SECRET|CONNECTION[_-]?STRING|KEY)($|[_-])", re.I)
-_SECRET_VALUE = re.compile(
-    r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}"
-    r"|xox[abpre]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY")
+_SECRET_VALUE = SECRET_VALUE  # one list of credential shapes for the whole code base (aisec.core.inventory)
 _REFERENCE = re.compile(r"\$\{[^}]+\}|^\$[A-Za-z_][A-Za-z0-9_]*$|^%[A-Za-z_][A-Za-z0-9_]*%$|^\{\{.*\}\}$|^env:")
 _PLACEHOLDER = re.compile(r"^<[^>]*>$|^\[[^\]]*\]$|^(your|my|insert|enter|put|replace)[\s_-]|[\s_-]here$|^x{3,}$|^\*+$"
                           r"|^\.{3}$|placeholder|changeme|example|dummy|redacted|^(true|false|none|null|bearer)$",

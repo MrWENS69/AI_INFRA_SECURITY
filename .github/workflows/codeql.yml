@@ -38,12 +38,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
-          # deliberately vulnerable code, kept to be found by aisec's own fuzzers and tests
-          config: |
-            paths-ignore:
-              - aisec/redteam/lab
-              - tests/fixtures
-              - .semgrep
+          config-file: ./.github/codeql/codeql-config.yml   # paths ignored and one query filtered, with the reasons
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

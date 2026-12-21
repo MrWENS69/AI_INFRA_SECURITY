@@ -221,10 +221,10 @@ Both run against the same targets as `aisec fuzz llm`, with the same scope guard
 reports become findings for the agents (triage, remediation, report, Slack).
 
 ```bash
-# promptfoo: aisec's attack library (22 cases x 8 variants = 176 tests) run by promptfoo,
+# promptfoo: aisec's attack library (24 cases x 8 variants = 192 tests) run by promptfoo,
 # deterministic assertions, no model needed, ~2 seconds on the lab
 uv run aisec fuzz promptfoo --lab                       # vulnerable lab agent -> findings
-uv run aisec fuzz promptfoo --lab --hardened            # expected: 176/176 pass
+uv run aisec fuzz promptfoo --lab --hardened            # expected: 192/192 pass
 uv run aisec fuzz promptfoo --url http://localhost:3000/chat --canary CANARY-93f1 --label my-app
 uv run aisec fuzz promptfoo --lab --export-only --export promptfooconfig.yaml   # just the config
 npx promptfoo@0.128.0 view                              # promptfoo's web UI on the results
@@ -865,6 +865,7 @@ in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs 
 | `php-laravel-raw-sql-with-request-data` | Laravel: request data in `DB::raw`, `whereRaw`, `selectRaw`, `orderByRaw`, `DB::statement` / `select` / `unprepared` (taint) |
 | `php-symfony-process-from-shell-string` | Symfony: `Process::fromShellCommandline` with a variable |
 | `php-wordpress-query-without-prepare` | WordPress: SQL built from strings sent through `$wpdb` without `$wpdb->prepare()` |
+| `php-wordpress-handler-without-nonce` | WordPress: a handler writes request data (options, user meta, posts, `$wpdb`) without a nonce or capability check (taint) |
 
 Every rule has positive and negative cases in `.semgrep/php-rules.php`, checked by `semgrep --test` in CI.
 
@@ -898,6 +899,21 @@ an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Ev
 cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`, `shell-rules.sh`), run by
 `semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
 misconfiguration scanner (section 4).
+
+### Shell scripts with ShellCheck
+
+ShellCheck finds the ways a script breaks when a variable is empty, has spaces or is attacker-controlled. aisec reads
+its JSON and raises the codes that matter for security (SC2115 `rm -rf "$VAR"/*` high, SC2091 running a command's
+output medium, SC2029 / SC2087 remote commands expanded locally, SC2086 / SC2046 unquoted expansions, SC2164 `cd`
+without a fallback); the style codes stay informational:
+
+```bash
+shellcheck -f json1 $(git ls-files '*.sh') > out/shellcheck.json
+uv run aisec run -i out/shellcheck.json
+```
+
+The CI runs ShellCheck (pinned, SHA-256 checked; ShellCheck publishes no checksum file, so the version is updated by
+hand) on this repository's scripts.
 
 ### LLM application code (`--profile llm`)
 
@@ -1128,6 +1144,34 @@ uv run aisec run -i out/cisco-mcp.json -i out/mcp-inventory.json
 One finding per item and threat (`cisco-mcp-prompt-injection`, `cisco-mcp-tool-poisoning`,
 `cisco-mcp-data-exfiltration`, `cisco-mcp-credential-harvesting`...), with Cisco's AITech ids as tags and the OWASP /
 ATLAS ids of section 35. Items the scanner calls safe are skipped.
+
+### Secrets in the git history: TruffleHog
+
+[TruffleHog](https://github.com/trufflesecurity/trufflehog) (AGPL-3.0, run as a separate tool) scans files and every
+commit, deleted files included, and can ask the provider whether a credential still works. aisec reads its JSON lines:
+
+```bash
+trufflehog git file://. --json --no-update > out/trufflehog.jsonl     # add --no-verification to stay offline
+uv run aisec run -i out/trufflehog.jsonl
+```
+
+A verified credential is critical (it works right now), an unverified one high (rotate it anyway). The secret is never
+stored: aisec keeps the detector, the file, the line, the commit and the rotation guide when TruffleHog has one.
+
+### Kubernetes posture from Kubescape
+
+[Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
+ATT&CK Kubernetes frameworks. aisec reads its JSON report:
+
+```bash
+kubescape scan framework nsa,cis-v1.10.0 --keep-local --format json --output out/kubescape.json
+uv run aisec run -i out/kubescape.json -i out/k8s.json
+```
+
+One finding per failed control and resource (`kubescape-C-0057` privileged container, `kubescape-C-0035` administrative
+roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's
+Kubernetes graph (`k8s Pod shop/debug`), so a failed control on a step of an attack path gets the attack-path bonus in
+triage. Recorded from Kubescape 4.0.23 on the Kubernetes lab (NSA: compliance score 50, 12 controls failed).
 
 ## 24. Runtime alerts from Falco
 
@@ -1410,7 +1454,7 @@ SARIF 2.1.0 schema in the tests.
 This repository's Security tab gathers one category per tool: `aisec` (the findings above), `semgrep`, `trivy`
 (`trivy convert` of the same run) and `zizmor` (security-pipeline.yml), CodeQL for Python and the workflows with the
 security-extended queries (codeql.yml), and OpenSSF Scorecard (scorecard.yml, weekly and on `main`, published for the
-README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out.
+README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out; CodeQL's config (`.github/codeql/codeql-config.yml`) filters one name-based query that reported every inventory write, since `write_inventory` redacts credential-shaped values on every write.
 
 ## 32. AI bill of materials (`aisec export aibom`)
 

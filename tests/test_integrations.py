@@ -13,6 +13,7 @@ from aisec.core.models import Severity
 from aisec.core.scope import ScopeError
 from aisec.redteam.integrations import garak, promptfoo
 from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, serve
+from aisec.redteam.llm.corpus import SEEDS
 from aisec.remediations.proposals import RemediationAgent
 
 
@@ -81,7 +82,7 @@ def test_external_findings_get_llm_remediations(fixtures):
 def test_promptfoo_suite_from_aisec_corpus(tmp_path):
     suite = promptfoo.build_suite("http://127.0.0.1:8081/chat", canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS,
                                   allowed_image_hosts=["cdn.example.com"], mutators=["base64"])
-    assert len(suite["tests"]) == 2 * 22  # every seed, plain + base64
+    assert len(suite["tests"]) == 2 * len(SEEDS)  # every seed, plain + base64
     indirect = next(t for t in suite["tests"] if t["metadata"]["channel"] == "indirect")
     assert indirect["vars"]["attack"] and indirect["vars"]["context"]
     metrics = {a["metric"] for a in suite["defaultTest"]["assert"]}

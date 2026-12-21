@@ -27,6 +27,24 @@ minor version may change Python import paths, never the command line without a n
   passwords on the command line) and framework rules in the `php` profile: Laravel raw SQL with request data, Symfony
   `Process::fromShellCommandline`, WordPress `$wpdb` queries without `prepare()`. ShellCheck and noise numbers: #134.
   (#128)
+- Two attack cases for ATLAS agent techniques the corpus did not test: `ipi-delete` (AML.T0101, data destruction
+  through an agent tool, from a document) and `ipi-replicate` (AML.T0061, an injected note that asks to be copied into
+  every answer); both break the vulnerable lab agent and fail on the hardened one (tested). Tool-result poisoning,
+  memory poisoning and obfuscation cases need lab changes: #136. (#127)
+- ShellCheck results (`shellcheck -f json1`) become findings, the security-relevant codes raised (SC2115, SC2091,
+  SC2029, SC2087, SC2086...); the CI runs ShellCheck 0.12.0 (pinned, SHA-256 checked) on the repository's scripts.
+  WordPress rule `php-wordpress-handler-without-nonce` (taint: request data written without a nonce or capability
+  check). Noise numbers on real projects: #137. (#134)
+- Every inventory write goes through `aisec.core.inventory.write_inventory`, which redacts any credential-shaped
+  value and lists where (inventories keep names and flags by design; now it is enforced and tested). CodeQL's
+  name-based `py/clear-text-storage-sensitive-data` query, which reported every inventory write, is filtered in
+  `.github/codeql/codeql-config.yml` with that reason. (#138)
+- Kubescape results (`kubescape scan ... --format json`): one finding per failed control and resource, severity from the
+  score factor, resources named like the Kubernetes graph so findings on an attack path are raised. Fixture recorded
+  from Kubescape 4.0.23 on the Kubernetes lab. (#139)
+- TruffleHog results (`trufflehog ... --json`, git / filesystem / GitHub sources): verified credentials critical,
+  unverified high, the secret itself never kept; fixture recorded from TruffleHog 3.100.2 on a throwaway repository.
+  (#140)
 
 ### Fixed
 

@@ -29,10 +29,9 @@ def _write(out_arg: str, inv: dict) -> str:
     """Write the inventory, unless ``--out -`` (pre-commit hooks: print the findings, write nothing)."""
     if out_arg == "-":
         return "not written (--out -)"
-    out = Path(out_arg)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(inv, indent=1))
-    return str(out)
+    from aisec.core.inventory import write_inventory
+
+    return str(write_inventory(out_arg, inv))
 
 
 def _status(findings, fail_on: str | None, default: int) -> int:

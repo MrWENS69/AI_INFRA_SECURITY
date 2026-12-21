@@ -20,6 +20,7 @@ def doc_folders(root: Path) -> list[Path]:
 def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel",
              exclude: tuple[str, ...] = ()) -> dict:
     from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
+    from aisec.core.inventory import write_inventory
     from aisec.orchestrator import Config, Orchestrator
 
     root, out = Path(path), Path(out_dir)
@@ -29,7 +30,7 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
 
     def write(name: str, inv: dict, what: str, count: int) -> None:
         target = out / f"{name}.json"
-        target.write_text(json.dumps(inv, indent=1))
+        write_inventory(target, inv)
         files.append(target)
         areas[name] = {"what": what, "scanned": count, "file": str(target)}
 

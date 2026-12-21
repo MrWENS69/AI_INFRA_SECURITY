@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_network
 
 FORMAT = "aisec-network-inventory"
@@ -177,5 +178,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     cloud = json.loads(Path(spec["cloud_inventory"]).read_text()) if spec.get("cloud_inventory") else None
     inv = NetworkScan(as_list(spec.get("targets")), parse_ports(spec.get("ports")), scope,
                       bool(spec.get("authorized")), max_hosts=int(spec.get("max_hosts", 1024))).scan(cloud)
-    ctx.out.write_text(json.dumps(inv))
+    write_inventory(ctx.out, inv, indent=None)
     return ctx.out

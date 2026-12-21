@@ -12,6 +12,9 @@ Supported:
 - Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
 - aisec inventory (``aisec recon aws``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
+- ShellCheck: ``shellcheck -f json1``
+- TruffleHog: ``trufflehog ... --json`` (secrets in code and git history; the secret itself is never kept)
+- Kubescape: ``kubescape scan ... --format json`` (NSA, CIS, MITRE frameworks on a cluster)
 - aisec network scans (``aisec scan network``): open ports, discrepancies with the cloud inventory
 - Cisco AI Defense MCP Scanner: ``mcp-scanner --format raw`` (printed or ``--output``)
 - aisec AI scans: MCP, model files, workflows, documents, agent frameworks (``aisec scan agents``), gateways
@@ -36,6 +39,7 @@ from . import (
     garak,
     host,
     k8s_ai,
+    kubescape,
     llm_gateway,
     mcp,
     mcp_gateway,
@@ -47,8 +51,10 @@ from . import (
     pyrit,
     sarif,
     semgrep,
+    shellcheck,
     snyk,
     trivy,
+    trufflehog,
     web,
     workflows,
 )
@@ -77,6 +83,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("cisco-mcp-scanner", cisco_mcp.detect, cisco_mcp.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("falco", falco.detect, falco.parse),
+    ("kubescape", kubescape.detect, kubescape.parse),
     ("mcp-gateway", mcp_gateway.detect, mcp_gateway.parse),
     ("model-scan", model_scan.detect, model_scan.parse),
     ("workflow-scan", workflows.detect, workflows.parse),
@@ -84,6 +91,8 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("agent-scan", agent_frameworks.detect, agent_frameworks.parse),
     ("sarif", sarif.detect, sarif.parse),
     ("semgrep", semgrep.detect, semgrep.parse),
+    ("shellcheck", shellcheck.detect, shellcheck.parse),
+    ("trufflehog", trufflehog.detect, trufflehog.parse),
     ("trivy", trivy.detect, trivy.parse),
     ("snyk", snyk.detect, snyk.parse),
     ("prowler", prowler.detect, prowler.parse),

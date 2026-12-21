@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+from aisec.core.inventory import write_inventory
+
 
 def cmd_recon_aws(args) -> int:
     try:
@@ -15,8 +17,7 @@ def cmd_recon_aws(args) -> int:
         return 2
     scps = [json.loads(Path(f).read_text()) for f in args.scp or []]
     inv = AwsRecon(region=args.region, endpoint=args.endpoint, scps=scps).collect()
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(inv, indent=1))
+    write_inventory(args.out, inv)
     print(f"inventory: {len(inv['instances'])} instances, {len(inv['roles'])} roles, {len(inv['users'])} users, "
           f"{len(inv['buckets'])} buckets, {len(inv['databases'])} databases, {len(inv.get('functions', []))} functions, "
           f"{len(inv.get('services', []))} ECS services, {len(inv.get('load_balancers', []))} load balancers, "
@@ -30,8 +31,7 @@ def cmd_recon_k8s(args) -> int:
 
     inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
                    netpol_enforced=args.netpol_enforced, in_cluster=args.in_cluster).collect()
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(inv, indent=1))
+    write_inventory(args.out, inv)
     print(f"inventory: {len(inv['pods'])} pods, {len(inv['services'])} services, {len(inv['service_accounts'])} "
           f"service accounts, {len(inv['role_bindings']) + len(inv['cluster_role_bindings'])} bindings, "
           f"{len(inv['secrets'])} secrets (names only) -> {args.out}")
@@ -52,8 +52,7 @@ def cmd_recon_host(args) -> int:
     runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
                                                         known_hosts=args.known_hosts, authorized=args.authorized)
     inv = HostRecon(runner, args.name or runner.host).collect()
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(inv, indent=1))
+    write_inventory(args.out, inv)
     findings = host.parse(inv)
     print(f"host {inv['host']}: {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity)):
@@ -160,8 +159,7 @@ def _validate_paths(args, inv: dict, jewels: tuple[str, ...]) -> int:
           f"{sum(r.validated and not r.dynamic for r in results)} holding on the live configuration only, "
           f"{sum(not r.validated for r in results)} broken")
     if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(fresh, indent=1))
+        write_inventory(args.out, fresh)
         print(f"fresh inventory with the results -> {args.out} (`aisec run -i`: validated paths get +20 in triage)")
     return 0
 

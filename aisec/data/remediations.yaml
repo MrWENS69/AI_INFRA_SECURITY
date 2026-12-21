@@ -293,6 +293,30 @@ entries:
     destructive: true
     verify: aisec scan mcp no longer reports ${rule_id} for ${resource_id}.
 
+  - id: trufflehog
+    match: {source: "^trufflehog$"}
+    title: Rotate the ${rule_id} credential found in ${location}
+    summary: A credential in code or in the git history belongs to everyone who can read the repository, and to every clone. Deleting the file does not remove it.
+    steps:
+      - "Revoke / rotate the credential at the provider now (the finding links the rotation guide when TruffleHog knows it); check its usage logs for calls you did not make."
+      - "Remove it from the code and load it from the environment or a secret manager; rewriting history (git filter-repo) only helps if every clone is replaced, so rotation comes first."
+      - "Add secret scanning before the push (pre-commit, GitHub push protection) so the next one is stopped."
+    policy_kind: process
+    destructive: true
+    verify: TruffleHog no longer reports a verified ${rule_id} credential, and the old one is revoked at the provider.
+
+  - id: kubescape
+    match: {source: "^kubescape$"}
+    title: Fix ${resource_id} for Kubescape control ${rule_id}
+    summary: The resource fails a Kubernetes hardening control (NSA / CIS / MITRE frameworks). The control page says what to change and how to check it.
+    steps:
+      - "Open the control page in the finding's references and apply its fix to the manifest or Helm values (not with kubectl edit: the next deployment would undo it)."
+      - "Workloads: securityContext (runAsNonRoot, allowPrivilegeEscalation false, readOnlyRootFilesystem, drop ALL capabilities), resource limits, automountServiceAccountToken false when the pod does not call the API."
+      - "Cluster: least-privilege RBAC, NetworkPolicies with a default deny, Pod Security admission (restricted) per namespace; aisec fuzz k8s checks the Kyverno policies that enforce them."
+    policy_kind: process
+    destructive: true
+    verify: kubescape no longer fails ${rule_id} on ${resource_id}.
+
   - id: cisco-mcp-scanner
     match: {source: "^cisco-mcp-scanner$"}
     title: Review the MCP item ${resource_id} flagged by Cisco's MCP scanner (${rule_id})
