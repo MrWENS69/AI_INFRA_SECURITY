@@ -1,0 +1,121 @@
+# JavaScript / TypeScript profile (Node.js, Express). Tests: .semgrep/js-rules.js and .semgrep/js-rules.ts
+# (`semgrep --test --config .semgrep/js-rules.yml .semgrep/js-rules.js`). Scan a project in place with
+# `aisec sast <path> --profile js` (docs/GETTING-STARTED.md, section 20).
+rules:
+  - id: js-command-built-from-strings
+    message: A shell command is built from a variable and run by child_process. Anything in that variable that a user controls runs as a command. Use execFile / spawn with an argument array (no shell), and validate the values.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: js}
+    patterns:
+      - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+          - pattern: exec($CMD, ...)
+          - pattern: execSync($CMD, ...)
+      - metavariable-pattern:
+          metavariable: $CMD
+          pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: '$X + "..."'
+            - pattern: '`...${$X}...`'
+
+  - id: js-spawn-with-shell
+    message: spawn / execFile with shell enabled sends the arguments through a shell, which brings back command injection. Remove the shell option and pass arguments as an array.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: js}
+    pattern-either:
+      - pattern: '$CP.spawn($CMD, $ARGS, {..., shell: true, ...})'
+      - pattern: 'spawn($CMD, $ARGS, {..., shell: true, ...})'
+      - pattern: '$CP.execFile($CMD, $ARGS, {..., shell: true, ...})'
+
+  - id: js-eval-of-request-data
+    message: Request data reaches eval / new Function / vm. That runs attacker code on the server. Parse the data (JSON.parse) instead of evaluating it.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-95: Eval Injection", category: security, profile: js}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+          - pattern: $REQ.cookies
+    pattern-sinks:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+          - pattern: vm.runInNewContext(...)
+          - pattern: vm.runInThisContext(...)
+          - pattern: setTimeout("...", ...)
+
+  - id: js-sql-built-from-strings
+    message: SQL text built by concatenation or a template string and sent to the database. Use placeholders (`?` / `$1`) and pass the values separately.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: js}
+    patterns:
+      - pattern: $DB.$METHOD($SQL, ...)
+      # string forms on the call itself: a metavariable-pattern with two languages reports each match several times
+      - pattern-either:
+          - pattern: $DB.$METHOD("..." + $X, ...)
+          - pattern: $DB.$METHOD($X + "...", ...)
+          - pattern: $DB.$METHOD(`...${$X}...`, ...)
+      - metavariable-regex:  # Prisma's methods start with $: a pattern would read them as metavariables
+          metavariable: $METHOD
+          regex: ^(query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)$
+      - pattern-regex: (?i)\(\s*["'`]\s*(select|insert|update|delete|replace|with|merge)\b  # SQL text, not any string
+
+  - id: js-tls-verification-disabled
+    message: TLS certificate verification is turned off. Any machine on the path can read and change the traffic. Fix the certificate chain or add the CA (NODE_EXTRA_CA_CERTS) instead.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-295: Improper Certificate Validation", category: security, profile: js}
+    pattern-either:
+      - pattern: '{..., rejectUnauthorized: false, ...}'
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
+
+  - id: js-express-reflected-request-data
+    message: Request data is written back in an HTML response without escaping (reflected XSS). Use a template engine that escapes by default, or send JSON.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata: {cwe: "CWE-79: Cross-site Scripting", category: security, profile: js}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.body
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $RES.send(...)
+          - pattern: $RES.write(...)
+          - pattern: $RES.end(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: escape(...)
+          - pattern: escapeHtml(...)
+          - pattern: encodeURIComponent(...)
+          - pattern: DOMPurify.sanitize(...)
+          - pattern: JSON.stringify(...)
+
+  - id: js-jwt-without-verification
+    message: A JWT is decoded without checking its signature, or verified with the "none" algorithm allowed. Anyone can forge it. Use jwt.verify with an explicit algorithms list.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata: {cwe: "CWE-347: Improper Verification of Cryptographic Signature", category: security, profile: js}
+    pattern-either:
+      - pattern: '$JWT.verify($T, $K, {..., algorithms: [..., "none", ...], ...}, ...)'
+      - patterns:
+          - pattern: $JWT.decode($T, ...)
+          - pattern-inside: |
+              function $F(...) { ... }
+          - pattern-not-inside: |
+              function $F(...) {
+                ...
+                $JWT.verify(...);
+                ...
+              }

@@ -25,7 +25,7 @@ env:
 
 jobs:
   intel:
-    name: KEV, EPSS, exploits, NVD and GitHub advisories vs open findings
+    name: KEV, EPSS, exploits, NVD, GitHub advisories and MITRE ATLAS vs open findings and coverage
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,7 +58,7 @@ jobs:
         run: |
           mkdir -p out
           uv run aisec intel update --dir data/intel --kb data/aisec.db --nvd --ghsa \
-            --summary out/intel.md --json-out out/intel.json
+            --atlas --atlas-issues out/atlas-issues --summary out/intel.md --json-out out/intel.json
           cat out/intel.md >> "$GITHUB_STEP_SUMMARY"
       - name: One issue for the changes (created once, then commented)
         env:
@@ -116,6 +116,22 @@ jobs:
           while read -r number how; do
             gh issue close "$number" --comment "Covered now: a $how exists, so aisec detects it (daily detection-gap check)."
           done < covered.txt
+      - name: New MITRE ATLAS techniques that nothing covers (one issue each)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d out/atlas-issues ] || exit 0
+          gh label create atlas-coverage --color 0E8A16 --force \
+            --description "A MITRE ATLAS technique no corpus case or scanner rule covers yet"
+          known=$(gh issue list --label atlas-coverage --state all --limit 1000 --json title --jq '.[].title')
+          for f in out/atlas-issues/*.md; do
+            [ -e "$f" ] || break
+            title=$(head -n 1 "$f")
+            if ! grep -qxF -- "$title" <<<"$known"; then
+              tail -n +2 "$f" > atlas-body.md
+              gh issue create --title "$title" --label atlas-coverage --body-file atlas-body.md
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

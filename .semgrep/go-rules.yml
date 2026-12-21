@@ -1,0 +1,95 @@
+# Go profile (services, CLIs). Tests: .semgrep/go-rules.go (`semgrep --test --config .semgrep/go-rules.yml
+# .semgrep/go-rules.go`). Scan a project in place with `aisec sast <path> --profile go`.
+rules:
+  - id: go-shell-command-from-variable
+    message: A command is run through a shell (sh -c / bash -c) with a variable in it. Anything a user controls in that variable runs as a command. Call the program directly with exec.Command(name, args...).
+    languages: [go]
+    severity: ERROR
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: go}
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command($SH, "-c", $CMD)
+          - pattern: exec.CommandContext($CTX, $SH, "-c", $CMD)
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^"(/bin/|/usr/bin/)?(sh|bash|zsh|dash)"$
+      - pattern-not: exec.Command($SH, "-c", "...")
+      - pattern-not: exec.CommandContext($CTX, $SH, "-c", "...")
+
+  - id: go-sql-built-from-strings
+    message: SQL text built with fmt.Sprintf or concatenation and sent to the database. Use placeholders (? / $1) and pass the values as arguments.
+    languages: [go]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: go}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Query($SQL, ...)
+          - pattern: $DB.QueryContext($CTX, $SQL, ...)
+          - pattern: $DB.QueryRow($SQL, ...)
+          - pattern: $DB.QueryRowContext($CTX, $SQL, ...)
+          - pattern: $DB.Exec($SQL, ...)
+          - pattern: $DB.ExecContext($CTX, $SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern-either:
+            - pattern: fmt.Sprintf(...)
+            - pattern: '"..." + $X'
+            - pattern: '$X + "..."'
+
+  - id: go-tls-verification-disabled
+    message: InsecureSkipVerify turns off TLS certificate verification. Any machine on the path can read and change the traffic. Fix the certificate chain or add the CA to RootCAs.
+    languages: [go]
+    severity: ERROR
+    metadata: {cwe: "CWE-295: Improper Certificate Validation", category: security, profile: go}
+    pattern-either:
+      - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+      - pattern: $CFG.InsecureSkipVerify = true
+
+  - id: go-weak-random-for-secrets
+    message: math/rand is predictable. A token, password, key or session id made with it can be guessed. Use crypto/rand.
+    languages: [go]
+    severity: WARNING
+    metadata: {cwe: "CWE-338: Use of Cryptographically Weak PRNG", category: security, profile: go}
+    patterns:
+      - pattern-either:
+          - pattern: rand.Intn(...)
+          - pattern: rand.Int63(...)
+          - pattern: rand.Read(...)
+      - pattern-inside: |
+          import "math/rand"
+          ...
+      - pattern-inside: |
+          func $F(...) $R {
+            ...
+          }
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i).*(token|secret|password|passwd|key|session|nonce|salt|otp).*
+
+  - id: go-path-from-request
+    message: A file path comes from the request and is opened or served without being confined to a base folder (path traversal). Clean it, join it to the base and check the result stays under it, or use os.Root / http.FS.
+    languages: [go]
+    severity: WARNING
+    metadata: {cwe: "CWE-22: Path Traversal", category: security, profile: go}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PathValue(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: os.Open(...)
+          - pattern: os.ReadFile(...)
+          - pattern: os.OpenFile(...)
+          - pattern: http.ServeFile($W, $R, $P)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: filepath.Base(...)
+          - patterns:
+              - pattern: $X
+              - pattern-inside: |
+                  if !strings.HasPrefix($X, ...) {
+                    ...
+                  }
+                  ...

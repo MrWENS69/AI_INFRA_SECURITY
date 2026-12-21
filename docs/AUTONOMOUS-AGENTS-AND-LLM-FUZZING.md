@@ -244,8 +244,9 @@ Taxonomies: [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm
 Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/) (ASI01 Agent Goal Hijack ...
 ASI10 Rogue Agents) and [MITRE ATLAS](https://atlas.mitre.org/). The fuzz corpus uses the OWASP LLM ids and ATLAS
 technique ids (`aisec/redteam/llm/corpus.py`). Every AI finding gets all three as tags through one table,
-`aisec/core/taxonomy.py`, which only uses ATLAS ids we checked (AML.T0010, T0011.000, T0020, T0029, T0034, T0049,
-T0051.000/.001, T0053, T0054, T0055, T0056, T0057).
+`aisec/core/taxonomy.py`. Both are checked every day against the latest ATLAS release (`aisec intel update --atlas`,
+`aisec/redteam/llm/coverage.py`): ATLAS 2026.11 removed AML.T0056 and AML.T0057 (now AML.T0069.002 System Prompt and
+AML.T0024 / AML.T0086 exfiltration) and renamed others, and a test fails when an id aisec uses is gone or renamed.
 
 ## 5. Research: supply-chain alert that affected this repo
 

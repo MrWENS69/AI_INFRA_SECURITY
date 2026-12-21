@@ -30,7 +30,7 @@ def test_server_taxonomy_and_evidence():
     assert exfil.resource == "mcp-tool:static:calc.json/search_docs" and exfil.location == "static:calc.json"
     assert "AISubtech-8.2.3" in exfil.tags and "Data Exfiltration via Agent Tooling" in exfil.description
     assert "AITech-12.1" not in exfil.tags  # the tool poisoning taxonomy belongs to the other threat
-    assert {"owasp-llm02", "owasp-asi02", "atlas-aml.t0057"} <= set(exfil.tags)
+    assert {"owasp-llm02", "owasp-asi02", "atlas-aml.t0086"} <= set(exfil.tags)
     poisoned = next(f for f in findings if f.resource.endswith("/add"))
     assert "<IMPORTANT>" in poisoned.evidence  # the text that was flagged, rendered escaped in reports
 
@@ -48,7 +48,7 @@ def test_list_of_wrappers_and_unknown_threats():
     assert ingest.detect_format(data) == "cisco-mcp-scanner"
     (f,) = ingest.parse(data)
     assert f.rule_id == "cisco-mcp-something-new" and f.severity is Severity.MEDIUM
-    assert taxonomy.lookup(f.rule_id) == (("LLM03",), ("ASI04",), ("AML.T0053",))
+    assert taxonomy.lookup(f.rule_id) == (("LLM03",), ("ASI04",), ("AML.T0110",))
 
 
 def test_not_confused_with_other_lists():

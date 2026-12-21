@@ -21,6 +21,20 @@ def cmd_export_sarif(args) -> int:
     return 0
 
 
+def cmd_export_gitlab(args) -> int:
+    from aisec.exports import gitlab
+    from aisec.exports import sarif as export_sarif
+
+    source = args.findings or export_sarif.latest_findings(args.out_dir)
+    if not source:
+        print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
+        return 2
+    report = gitlab.export(source, args.out, args.root, args.min_severity)
+    print(f"{len(report['vulnerabilities'])} vulnerabilit{'y' if len(report['vulnerabilities']) == 1 else 'ies'} "
+          f"-> {args.out} (GitLab SAST report {gitlab.SCHEMA_VERSION}, from {source})")
+    return 0
+
+
 def cmd_export_ocsf(args) -> int:
     from aisec.exports import ocsf as export_ocsf
     from aisec.exports import sarif as export_sarif
@@ -119,6 +133,13 @@ def register(sub) -> None:
     exf.add_argument("--all", action="store_true", help="also findings on cloud resources (logical locations)")
     exf.add_argument("--min-severity", default="low", choices=[s.label for s in Severity])
     exf.set_defaults(fn=cmd_export_sarif)
+    exg = exs.add_parser("gitlab-sast", help="GitLab SAST report (gl-sast-report.json) for GitLab's security dashboards")
+    exg.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exg.add_argument("--out-dir", default="out")
+    exg.add_argument("--out", default="gl-sast-report.json")
+    exg.add_argument("--root", default=".", help="repository root (paths are made relative to it)")
+    exg.add_argument("--min-severity", default="low", choices=[s.label for s in Severity])
+    exg.set_defaults(fn=cmd_export_gitlab)
     exo = exs.add_parser("ocsf", help="OCSF 1.10.0 Detection Findings for a SIEM or security data lake (AWS Security "
                                       "Lake, Splunk, Sentinel...)")
     exo.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")

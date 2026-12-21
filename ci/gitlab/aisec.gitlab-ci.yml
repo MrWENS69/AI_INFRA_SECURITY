@@ -1,0 +1,51 @@
+# aisec AI security checks for GitLab CI: MCP configurations and agent settings, agent frameworks, AI agents in CI,
+# hidden prompt injections in documents, model files that run code on load, and an AI bill of materials.
+# Findings go to GitLab's security dashboards and merge request widget (SAST report), the HTML report is an artifact.
+#
+# In .gitlab-ci.yml (pin a release tag, better a commit SHA, as for any remote include):
+#   include:
+#     - remote: https://raw.githubusercontent.com/MrWENS69/AI_INFRA_SECURITY/<tag or sha>/ci/gitlab/aisec.gitlab-ci.yml
+#   variables:
+#     AISEC_IMAGE: ghcr.io/mrwens69/aisec:<version>@sha256:<digest>   # pin the image too
+#     AISEC_FAIL_ON: high                                             # empty: never fail the job
+#     AISEC_EXCLUDE: "tests/fixtures/*"                               # globs left out, space separated
+
+variables:
+  AISEC_IMAGE: ghcr.io/mrwens69/aisec:latest
+  AISEC_PATH: "."
+  AISEC_FAIL_ON: high
+  AISEC_EXCLUDE: ""
+
+aisec-ai-security:
+  stage: test
+  image:
+    name: $AISEC_IMAGE
+    entrypoint: [""]
+    # the image runs as an unprivileged user (uid 10001); if your runner's checkout is not writable for it:
+    # docker:
+    #   user: "0"
+  variables:
+    GIT_DEPTH: "1"
+  script:
+    - mkdir -p aisec-out
+    - |
+      set -f   # the exclude globs are for aisec, not for the shell
+      set -- audit ai "$AISEC_PATH" --out aisec-out
+      for glob in $AISEC_EXCLUDE; do set -- "$@" --exclude "$glob"; done
+      if [ -n "$AISEC_FAIL_ON" ]; then set -- "$@" --fail-on "$AISEC_FAIL_ON"; fi
+      set +f
+      status=0
+      aisec "$@" > aisec-out/audit.txt || status=$?
+      cat aisec-out/audit.txt
+      aisec export gitlab-sast --out-dir aisec-out --root "$AISEC_PATH" --out gl-sast-report.json
+      exit $status
+  artifacts:
+    when: always
+    expire_in: 30 days
+    reports:
+      sast: gl-sast-report.json
+    paths:
+      - aisec-out/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

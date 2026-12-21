@@ -1,5 +1,8 @@
 # aisec - AI Cloud Security Platform
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MrWENS69/AI_INFRA_SECURITY/badge)](https://scorecard.dev/viewer/?uri=github.com/MrWENS69/AI_INFRA_SECURITY)
+[Documentation site](https://mrwens69.github.io/AI_INFRA_SECURITY/) · [Wiki](https://github.com/MrWENS69/AI_INFRA_SECURITY/wiki)
+
 Self-hosted security platform for cloud, Kubernetes, servers and AI systems: it finds what is exposed, ranks it by
 real exploitability, proposes fixes, applies them only after a human approves, and checks that they worked. It also
 covers the new attack surface that AI brings: agents, their tools (MCP), their documents, their models and the CI
@@ -50,7 +53,7 @@ The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `
 | Cloud | `aisec recon aws`, `aisec paths` | the cheapest attack path from the internet to admin, data and secrets (IAM evaluated like AWS), SageMaker / Bedrock posture, the single fix that cuts most paths |
 | Kubernetes | `aisec recon k8s`, `aisec fuzz k8s` | exposed services, service-account tokens, RBAC escalation, privileged pods, EKS paths into the AWS account, exposed AI workloads (Ray, Jupyter, MLflow, model servers, vector databases); Kyverno policies checked against risky pod shapes |
 | Servers and sites | `aisec recon host`, `aisec recon web`, `aisec scan nuclei` | SSH, patching, Nginx / TLS, backups, containers (read-only over SSH); what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers |
-| Code and dependencies | `aisec sast`, `aisec research sbom` | Semgrep profiles (PHP, LLM apps), OSV advisories for SBOMs, images and lockfiles |
+| Code and dependencies | `aisec sast`, `aisec research sbom` | Semgrep profiles (PHP, JavaScript / TypeScript, Go, Java, LLM apps, MCP servers; `--profile auto`), OSV advisories for SBOMs, images and lockfiles |
 | Runtime | Falco log, MCP gateway log | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
 | The loop | `aisec run`, `aisec watch`, `aisec approvals` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, SARIF and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
 

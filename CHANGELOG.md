@@ -26,6 +26,28 @@ minor version may change Python import paths, never the command line without a n
 - Cisco AI Defense MCP Scanner results (`mcp-scanner --format raw`, printed or `--output`) become findings next to
   `aisec scan mcp`: one per tool / prompt / resource and threat, with Cisco's AITech ids and the OWASP / ATLAS ids.
   Fixtures recorded from mcp-scanner 4.8.9. KubeHound needs a recorded export first: #125. (#121)
+- `aisec intel update --atlas`: the latest MITRE ATLAS release (current and legacy formats) and the coverage of its
+  generative / agentic AI techniques by the attack corpus and the scanner rules, in the daily summary; one
+  `atlas-coverage` issue per new technique nothing covers. 22 of 158 techniques covered on ATLAS 2026.11. (#104)
+- Code scanning gathers aisec, Semgrep, Trivy and zizmor (one SARIF category each), CodeQL (Python and workflows,
+  security-extended) and OpenSSF Scorecard (weekly, badge in the README). (#79)
+- Scorecard items in our hands: the scheduled Prowler scan asks for `id-token: write` in its job only and pins Prowler
+  (updated by the pinned-tools workflow); the lab image (`infra/Dockerfile`) pins its base images by digest. (#79)
+- GitLab: `aisec export gitlab-sast` (SAST report 15.2.5, validated against the published schema, stable ids, CVE / CWE
+  / OWASP / ATLAS identifiers) and `ci/gitlab/aisec.gitlab-ci.yml`, a job template running `aisec audit ai` in the
+  published image with the report under `artifacts: reports: sast`. (#98)
+- Documentation site: MkDocs Material built from `docs/` (`mkdocs build --strict`: a broken link fails), deployed to
+  GitHub Pages from `main`; guides, design pages and the early exploration notes (marked as such) in the navigation,
+  every page reachable (tested). (#106)
+- Semgrep profiles `js` (Node.js / TypeScript), `go` and `java`: commands and SQL built from strings, TLS verification
+  off, request data in eval / paths / HTML, unsafe deserialization and XML parsers, weak randomness for secrets, JWTs
+  without verification; positive and negative cases run by `semgrep --test` in CI. `aisec sast --profile auto` picks
+  the profiles from the project's files. Shell, PHP frameworks and noise measurements: #128. (#83)
+
+### Fixed
+
+- ATLAS ids that ATLAS 2026.11 removed (AML.T0056, AML.T0057) are replaced in the taxonomy and the attack corpus by
+  their current techniques; names follow the current release, and a test checks them against a recorded release. (#104)
 
 ### Changed
 

@@ -613,6 +613,17 @@ its code scanning, the summary in the job summary, the HTML report in the `out-d
 
 Outputs: `findings` (count), `sarif`, `report`. Pin it to a commit SHA, as for any action.
 
+GitLab CI does not read SARIF: `ci/gitlab/aisec.gitlab-ci.yml` is a job template (`include: remote`, pinned to a tag or
+a commit) that runs `aisec audit ai` in the published image and hands GitLab a SAST report (`artifacts: reports: sast`):
+
+```bash
+uv run aisec export gitlab-sast --out gl-sast-report.json   # from the last cycle; schema 15.2.5, validated in the tests
+```
+
+Variables: `AISEC_IMAGE` (pin it), `AISEC_PATH`, `AISEC_FAIL_ON` (empty: never fail), `AISEC_EXCLUDE` (globs, space
+separated). Each vulnerability keeps a stable id across pipelines and lists the aisec rule, CVE, CWE, OWASP and ATLAS
+ids.
+
 pre-commit (`.pre-commit-config.yaml`), on the staged files only, nothing written, failing on high or critical:
 
 ```yaml
@@ -637,6 +648,7 @@ uv run aisec run -i out/osv.json                                                
 #    -> Slack (critical / high). Also refreshes the public exploit index (Metasploit, Exploit-DB, nuclei templates).
 uv run aisec intel update
 uv run aisec intel update --nvd --ghsa        # + CVE records (CVSS, CWE) of open findings, GitHub advisories
+uv run aisec intel update --atlas             # + MITRE ATLAS: which AI techniques aisec tests / detects
 ```
 
 ### New exploited CVEs: do they run here, can aisec see them?
@@ -669,6 +681,7 @@ The `kev-match` collector does the matching in `aisec watch` with the last inven
 | `exploits.json` | Metasploit module metadata, Exploit-DB, nuclei templates (metadata only, no exploit code) | a Metasploit exploit module is a mature exploit (+20, the module named in the reasons); an Exploit-DB entry, a nuclei template or a Metasploit auxiliary module is a public proof of concept (+10) |
 | `nvd.json` | NVD CVE API 2.0, `--nvd` (CVEs of open findings, once each) | CVSS, vector and CWE of CVEs that package advisories do not cover (servers, appliances) |
 | `ghsa.json` | GitHub reviewed advisories, `--ghsa` (incremental) | CVSS and CWE of package CVEs, the base of the daily detection-gap check |
+| `atlas.json` | MITRE ATLAS, `--atlas` (the latest release of `mitre-atlas/atlas-data`) | coverage: the generative and agentic AI techniques that no attack corpus case tests and no scanner rule detects, ids aisec uses that ATLAS removed or renamed |
 
 Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
 `NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
@@ -676,6 +689,15 @@ A source that fails keeps its previous cache; the others still update.
 
 Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
 CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.
+
+### MITRE ATLAS and OWASP coverage
+
+`aisec intel update --atlas` downloads the latest MITRE ATLAS release and checks aisec against it: the techniques for
+generative and agentic AI that a case of the attack corpus tests or a scanner rule detects (section 35), the ones
+nothing covers (seen in the wild first), the ids aisec uses that ATLAS no longer has, and the OWASP LLM / Agentic
+entries without a test. On ATLAS 2026.11: 22 of 158 techniques covered. The summary goes to `--summary`; with
+`--atlas-issues <dir>`, a technique that appeared since the last run and that nothing covers gets an issue file. The
+daily run of this repository opens one `atlas-coverage` issue for each.
 
 ### What actually runs: container images and other lockfiles
 
@@ -803,7 +825,7 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
-## 20. PHP web applications: Semgrep profile and scanning another project
+## 20. Source code: Semgrep profiles (PHP, JavaScript / TypeScript, Go, Java, LLM, MCP) and scanning another project
 
 `.semgrep/php-rules.yml` targets PHP web apps (Apache + PHP, MySQL / PostgreSQL):
 
@@ -830,6 +852,25 @@ uv run aisec run -i out/sast-shop.json                    # triage, report, prop
 
 Semgrep runs through `uvx` at the version the CI pins (`aisec/collectors/sast/semgrep.py`). The project's dependencies are covered by
 the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
+
+### JavaScript / TypeScript, Go and Java (`--profile js`, `go`, `java`) and `--profile auto`
+
+```bash
+uv run aisec sast ~/code/api --profile auto --out out/sast-api.json   # profiles picked from the project's files
+uv run aisec sast ~/code/api --profile go --out out/sast-api.json
+```
+
+| Profile | Rules |
+|---|---|
+| `js` (Node.js, Express, TypeScript) | shell commands built from strings (`child_process.exec`), `spawn` / `execFile` with `shell: true`, request data in `eval` / `new Function` / `vm` (taint), SQL built by concatenation or template strings (Prisma `$queryRawUnsafe` included), TLS verification off (`rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED`), request data reflected in HTML (taint), JWTs decoded without verification or with `none` allowed |
+| `go` | `sh -c` with a variable, SQL built with `fmt.Sprintf` / concatenation, `InsecureSkipVerify`, `math/rand` in functions that make tokens, keys or passwords, request data in file paths (taint) |
+| `java` | `Runtime.exec` / `ProcessBuilder("sh", "-c", ...)` built from strings, SQL built from strings (JDBC, Spring `JdbcTemplate`, JPA), `ObjectInputStream.readObject` without a filter, XML parsers without `disallow-doctype-decl`, trust-all `TrustManager` / `HostnameVerifier` |
+
+`auto` adds `php`, `js`, `go`, `java` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
+an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Every rule has positive and negative
+cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`), run by
+`semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
+misconfiguration scanner (section 4).
 
 ### LLM application code (`--profile llm`)
 
@@ -1306,6 +1347,11 @@ help. `--all` adds the findings on cloud resources with a logical location; `--m
 The CI uploads it to code scanning (`github/codeql-action/upload-sarif`, pinned) when the repository is public: a
 private repository needs GitHub Advanced Security for code scanning. The output is validated against the official
 SARIF 2.1.0 schema in the tests.
+
+This repository's Security tab gathers one category per tool: `aisec` (the findings above), `semgrep`, `trivy`
+(`trivy convert` of the same run) and `zizmor` (security-pipeline.yml), CodeQL for Python and the workflows with the
+security-extended queries (codeql.yml), and OpenSSF Scorecard (scorecard.yml, weekly and on `main`, published for the
+README badge). Deliberately vulnerable code (the labs, test fixtures, Semgrep test cases) is left out.
 
 ## 32. AI bill of materials (`aisec export aibom`)
 

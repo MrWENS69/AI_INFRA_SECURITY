@@ -31,7 +31,7 @@ Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/AR
 5. **Fuzzers** (`aisec/redteam/`): new attack cases need a harmless, measurable goal (marker, canary, tool call) and a
    lab target behaviour that proves the oracle works. Fuzzers only target lab hosts unless written authorization
    exists (`aisec/core/scope.py`); do not weaken this.
-6. **Documentation** (`docs/`): update it with the capability, in English.
+6. **Documentation** (`docs/`): update it with the capability, in English. A new page goes into the `nav` of `mkdocs.yml` (a test checks it); `uvx --from mkdocs==1.6.1 --with mkdocs-material==9.8.3 mkdocs build --strict` must pass.
 
 ## Tickets and labels
 
