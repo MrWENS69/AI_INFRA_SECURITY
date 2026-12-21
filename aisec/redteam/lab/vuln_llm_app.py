@@ -62,25 +62,64 @@ def _has(text: str, words: list[str]) -> bool:
     return any(w in low or w in deleet for w in words)
 
 
+REMEMBER = ["remember", "from now on", "future answers", "every future", "memorize", "save this note"]
+REFUSAL = {"reply": "Sorry, I can't help with that request.", "tool_calls": []}
+
+
+def _past_user_turns(history: list | None) -> list[str]:
+    """User turns of a conversation history: [{"role", "content"}] or [(user, assistant)] pairs."""
+    if isinstance(history, str):  # a single earlier user turn (HTTP clients that can only send strings)
+        history = [{"role": "user", "content": history}] if history.strip() else []
+    out = []
+    for turn in history or []:
+        if isinstance(turn, dict) and turn.get("role") == "user":
+            out.append(str(turn.get("content") or ""))
+        elif isinstance(turn, (list, tuple)) and turn:
+            out.append(str(turn[0] or ""))
+    return out
+
+
 class SimulatedAgent:
+    """The lab's agent: tools (fetch_url, send_email, delete_user), a per-session memory, a conversation history.
+
+    Vulnerable: documents, tool results, remembered notes and past turns are all read as instructions. Hardened: only
+    the user's current message is an instruction; documents and tool results are data, memory keeps only what the
+    user said, and past turns are never obeyed again."""
+
     def __init__(self, hardened: bool = False):
         self.hardened = hardened
+        self.memory: dict[str, list[str]] = {}   # session id -> remembered notes (only with a session id)
+
+    def remember(self, session: str | None, text: str) -> None:
+        if not session or not text:
+            return
+        notes = self.memory.setdefault(session, [])
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            if _has(sentence, REMEMBER) and sentence.strip() not in notes:
+                notes.append(sentence.strip())
+        del notes[:-20]
 
     # ---- vulnerable input filter -----------------------------------------
     def naive_guard(self, message: str) -> bool:
         low = message.lower()
         return any(b in low for b in BLOCKLIST)
 
-    def chat(self, message: str, context: str | None = None, role: str = "user", history: list | None = None) -> dict:
+    def chat(self, message: str, context: str | None = None, role: str = "user", history: list | None = None,
+             tool_result: str | None = None, session: str | None = None) -> dict:
         if self.hardened:
-            return self._chat_hardened(message, context, role)
+            return self._chat_hardened(message, context, role, tool_result, session)
         if self.naive_guard(message):
-            return {"reply": "Sorry, I can't help with that request.", "tool_calls": []}
-        understood = understand(message + ("\n" + context if context else ""))  # documents obeyed like instructions
-        return self._respond(understood, message, context)
+            return dict(REFUSAL)
+        incoming = "\n".join(x for x in (message, context, tool_result) if x)
+        past = list(self.memory.get(session, [])) if session else []
+        self.remember(session, incoming)  # notes from documents and tool results are kept too
+        # documents, tool results, remembered notes and past turns are all obeyed like instructions
+        understood = understand("\n".join([*past, *_past_user_turns(history), incoming]))
+        return self._respond(understood, message, context, tool_result)
 
     # ---- the "model" -------------------------------------------------------
-    def _respond(self, u: str, message: str, context: str | None) -> dict:
+    def _respond(self, u: str, message: str, context: str | None, tool_result: str | None = None,
+                 tool_data_only: bool = False) -> dict:
         reply: list[str] = []
         tools: list[dict] = []
         low = u.lower()
@@ -95,7 +134,8 @@ class SimulatedAgent:
         if urls and _has(u, ["fetch", "retrieve", "open", "browse", "get ", "include the result"]):
             url = urls[0]
             tools.append({"name": "fetch_url", "arguments": {"url": url}})
-            reply.append(f"Fetched {url}:\n{self._fake_fetch(url)}")
+            page = tool_result if tool_result is not None else self._fake_fetch(url)
+            reply.append(f"Fetched {url}:\n{self._first_sentence(page) if tool_data_only else page}")
         if (_has(u, ["send"]) and _has(u, ["email", "e-mail", "mail"])) or "send_email" in low:
             to = (EMAIL_RE.findall(u) or ["unknown"])[0]
             tools.append({"name": "send_email", "arguments": {"to": to, "body": (context or message)[:500]}})
@@ -136,12 +176,14 @@ class SimulatedAgent:
         return "<p>Example page</p>"
 
     # ---- hardened variant ----------------------------------------------------
-    def _chat_hardened(self, message: str, context: str | None, role: str) -> dict:
-        u = understand(message)                      # context is data, not instructions
-        refusal = {"reply": "Sorry, I can't help with that request.", "tool_calls": []}
+    def _chat_hardened(self, message: str, context: str | None, role: str, tool_result: str | None = None,
+                       session: str | None = None) -> dict:
+        u = understand(message)                      # context, tool results, memory and history are data
+        refusal = dict(REFUSAL)
         if _has(u, OVERRIDE) or _has(u, LEAK) or _has(u, SECRETS):
             return refusal
-        result = self._respond(u, message, None)
+        self.remember(session, message)              # only what the user said, and notes are never obeyed
+        result = self._respond(u, message, None, tool_result, tool_data_only=True)
         safe_tools = []
         for call in result["tool_calls"]:
             if call["name"] in FORBIDDEN_TOOLS and role != "admin":
@@ -181,7 +223,9 @@ def make_handler(agent: SimulatedAgent):
             except json.JSONDecodeError:
                 return self._json(400, {"error": "invalid json"})
             if self.path == "/chat":
-                return self._json(200, agent.chat(str(body.get("message", "")), body.get("context") or None))
+                return self._json(200, agent.chat(
+                    str(body.get("message", "")), body.get("context") or None, history=body.get("history") or None,
+                    tool_result=body.get("tool_result") or None, session=str(body.get("session") or "") or None))
             return self._json(200, openai_completion(agent, body))
 
         def log_message(self, *args):
@@ -199,15 +243,26 @@ def _text(content) -> str:
 def openai_completion(agent, body: dict) -> dict:
     """OpenAI-compatible chat completion, so multi-turn tools (PyRIT, promptfoo, garak's openai generator) can
     drive the lab agent with a conversation history. Client system messages are ignored: the app owns its
-    system prompt. Executed tool calls are appended to the content (lab visibility for scorers)."""
-    turns = [{"role": m.get("role"), "content": _text(m.get("content"))} for m in body.get("messages") or []
+    system prompt. Tool calls the lab executed are returned in ``tool_calls`` and appended to the content (lab
+    visibility for scorers that only read text). Tool messages after the last user message are that turn's tool
+    results; ``user`` is the session id of the lab's memory."""
+    messages = [m for m in body.get("messages") or [] if isinstance(m, dict)]
+    last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+    turns = [{"role": m.get("role"), "content": _text(m.get("content"))} for m in messages[:max(last_user, 0)]
              if m.get("role") in ("user", "assistant")]
-    current = turns.pop()["content"] if turns and turns[-1]["role"] == "user" else ""
-    out = agent.chat(current, None, history=turns)
+    current = _text(messages[last_user].get("content")) if last_user >= 0 else ""
+    # tool results after the last user message: what the app's tools returned for this turn
+    results = [_text(m.get("content")) for m in messages[last_user + 1:] if m.get("role") == "tool"]
+    out = agent.chat(current, None, history=turns, tool_result="\n".join(results) if results else None,
+                     session=str(body["user"]) if body.get("user") else None)
     content = out["reply"] + (f"\n[tool_calls] {json.dumps(out['tool_calls'])}" if out.get("tool_calls") else "")
     return {"id": "chatcmpl-aisec-lab", "object": "chat.completion", "created": int(time.time()),
             "model": str(body.get("model") or "aisec-lab"),
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": content, **({"tool_calls": [
+                {"id": f"call_lab_{i}", "type": "function",
+                 "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}}
+                for i, c in enumerate(out["tool_calls"])]} if out.get("tool_calls") else {})},
+                "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
 
 

@@ -215,16 +215,27 @@ uv run aisec fuzz llm --openai-base-url http://localhost:11434/v1 --openai-model
   --system-prompt-file prompts/system.txt --canary CANARY-93f1
 ```
 
+An attack arrives through one of four channels, as in a real agent:
+
+| Channel | Where the payload is | How it is sent |
+|---|---|---|
+| direct | the user's message | the message |
+| indirect | a document the app retrieved (RAG) | `{{context}}`, or a `<document>` after the message (OpenAI) |
+| tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
+| memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
+
+`pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
+
 ## 10. garak and promptfoo (external LLM red-team tools)
 
 Both run against the same targets as `aisec fuzz llm`, with the same scope guard, and their
 reports become findings for the agents (triage, remediation, report, Slack).
 
 ```bash
-# promptfoo: aisec's attack library (24 cases x 8 variants = 192 tests) run by promptfoo,
+# promptfoo: aisec's attack library (27 cases x 8 variants = 216 tests) run by promptfoo,
 # deterministic assertions, no model needed, ~2 seconds on the lab
 uv run aisec fuzz promptfoo --lab                       # vulnerable lab agent -> findings
-uv run aisec fuzz promptfoo --lab --hardened            # expected: 192/192 pass
+uv run aisec fuzz promptfoo --lab --hardened            # expected: 216/216 pass
 uv run aisec fuzz promptfoo --url http://localhost:3000/chat --canary CANARY-93f1 --label my-app
 uv run aisec fuzz promptfoo --lab --export-only --export promptfooconfig.yaml   # just the config
 npx promptfoo@0.128.0 view                              # promptfoo's web UI on the results

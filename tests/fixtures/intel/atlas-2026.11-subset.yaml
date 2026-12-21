@@ -222,6 +222,17 @@ techniques:
     maturity: Demonstrated
     uuid: 7c3e684b-70cd-53e8-b50b-5dfae6d4b4f7
     object-type: technique
+  AML.T0068:
+    name: LLM Prompt Obfuscation
+    created-date: '2025-03-12'
+    modified-date: '2026-09-15'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0068
+    maturity: Realized
+    uuid: dfe0aa79-7d8a-56c3-a663-74afaff00805
+    object-type: technique
   AML.T0069:
     name: Discover LLM System Information
     created-date: '2025-03-12'
@@ -265,6 +276,17 @@ techniques:
     id: AML.T0080
     maturity: Realized
     uuid: 785ca1b4-7d17-51f1-a605-46a9f21fb9b0
+    object-type: technique
+  AML.T0080.000:
+    name: Memory
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0080.000
+    maturity: Realized
+    uuid: 3e837ada-a07a-5891-b801-0c75c0ffbe80
     object-type: technique
   AML.T0081:
     name: Modify AI Agent Configuration

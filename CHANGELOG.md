@@ -24,6 +24,13 @@ minor version may change Python import paths, never the command line without a n
   default branch rules and ruleset bypasses, the Actions token's default permissions and PR approval, allowed
   actions, deploy keys that can push, webhooks without TLS or secret, open secret-scanning / Dependabot /
   code-scanning alerts; what the token cannot read is reported, nothing secret is kept. (#4)
+- Agent attacks through a poisoned tool result (`tool-poison`, AML.T0099), a poisoned memory (`memory-poison`,
+  AML.T0080.000: planted in turn 1, triggered by an innocent question in turn 2) and a base64-encoded instruction
+  (`pi-encoded`, AML.T0068). Targets take a tool result, a history and a session id (HTTP body placeholders
+  `{{tool_result}}` / `{{session}}`, OpenAI tool messages); the lab agent has a per-session memory and returns its
+  tool calls in the OpenAI format too; the promptfoo suite carries both channels. 27 cases, all breaking the
+  vulnerable lab and stopped by the hardened one (tested in process, over both lab APIs and through promptfoo's
+  body). (#136)
 
 ## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
 

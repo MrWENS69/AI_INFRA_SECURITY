@@ -354,7 +354,8 @@ def register(sub) -> None:
     fl.add_argument("--lab-guard", choices=list(GUARDS),
                      help="with --lab-model: input guard in front of the model (aisec.ai.guard)")
     fl.add_argument("--url", help="JSON chat endpoint of the app under test")
-    fl.add_argument("--body-template", help='JSON body, e.g. \'{"message": "{{prompt}}", "context": "{{context}}"}\'')
+    fl.add_argument("--body-template", help='JSON body, e.g. \'{"message": "{{prompt}}", "context": "{{context}}"}\'; '
+                    'optional {{tool_result}} (what your fetch tool returned) and {{session}} (one id per conversation)')
     fl.add_argument("--reply-path", default="reply")
     fl.add_argument("--tools-path", default="tool_calls")
     fl.add_argument("--openai-base-url", help="OpenAI-compatible endpoint under test (vLLM, Ollama /v1...)")
