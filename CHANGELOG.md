@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- AI attacks at runtime from LLM gateway logs (LiteLLM, OpenAI-compatible): direct and indirect prompt injection,
+  high-impact tool calls after an injected input, secrets sent to or leaked by the model, unusual volume per
+  caller; `llm-gateway-log` collector. Prompts and answers are never stored. (#86)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories
