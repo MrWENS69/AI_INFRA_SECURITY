@@ -48,6 +48,35 @@ LISTS = {
 METADATA_ONLY = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 
 
+_JUPYTER_EMPTY_TOKEN = re.compile(r"^--(NotebookApp|ServerApp|IdentityProvider)\.token=(''|\"\"|)$")
+
+
+def _ai_flags(containers: list[dict]) -> list[str]:
+    """How model servers and notebooks are started, as flag names only: argument values and secrets are never kept.
+    Environment values are read only for OLLAMA_HOST and JUPYTER_TOKEN (an address, and whether the token is empty)."""
+    flags: set[str] = set()
+    for c in containers:
+        tokens = [str(x) for x in (c.get("command") or []) + (c.get("args") or [])]
+        words = {w for tok in tokens for w in tok.split()}           # "sh -c 'vllm serve ...'" as one argument
+        env = {e.get("name"): e for e in c.get("env") or [] if isinstance(e, dict)}
+        image = str(c.get("image") or "").lower()
+        if any(w.split("=", 1)[0] in ("--trust-remote-code", "--trust_remote_code") for w in words):
+            flags.add("trust-remote-code")
+        is_vllm = "vllm" in image or ("vllm" in words and "serve" in words) or \
+            "vllm.entrypoints.openai.api_server" in words
+        if is_vllm and not any(w.split("=", 1)[0] == "--api-key" for w in words) and "VLLM_API_KEY" not in env:
+            flags.add("model-api-without-key")
+        if any(_JUPYTER_EMPTY_TOKEN.match(w) for w in words) or \
+                ("JUPYTER_TOKEN" in env and "value" in env["JUPYTER_TOKEN"] and not env["JUPYTER_TOKEN"]["value"]):
+            flags.add("jupyter-without-token")
+        if str((env.get("OLLAMA_HOST") or {}).get("value") or "").startswith("0.0.0.0"):
+            flags.add("ollama-all-interfaces")
+        if any(w in ("--dashboard-host=0.0.0.0",) for w in words) or any(
+                a == "--dashboard-host" and b == "0.0.0.0" for a, b in zip(tokens, tokens[1:])):
+            flags.add("ray-dashboard-all-interfaces")
+    return sorted(flags)
+
+
 def _gpus(containers: list[dict]) -> int:
     """GPUs requested by the pod's containers (nvidia.com/gpu, amd.com/gpu, gpu.intel.com/...)."""
     total = 0
@@ -191,6 +220,7 @@ class K8sRecon:
                                     for cp in c.get("ports", []) or [] if cp.get("name")},
                 "images": sorted({c.get("image", "") for c in containers if c.get("image")}),
                 "gpu": _gpus(containers),
+                "ai_flags": _ai_flags(spec.get("containers", []) or []),
             })
         backends = {}
         for ing in raw["ingresses"]:

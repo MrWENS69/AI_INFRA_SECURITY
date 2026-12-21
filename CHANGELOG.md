@@ -14,6 +14,10 @@ minor version may change Python import paths, never the command line without a n
   `ARG` defaults, keys as build arguments, `--trust-remote-code` without a pinned revision, model downloads without
   `--revision`; `Dockerfile.<variant>` and `Containerfile` passed by name with `--profile docker`. No result on 16 real
   Dockerfiles (vLLM, Open WebUI, LiteLLM, Xinference). (#164)
+- `aisec recon k8s` reads how model servers and notebooks are started: `--trust-remote-code`, vLLM without an API
+  key, Jupyter with an empty token, Ollama and the Ray dashboard on every interface (flag names only, never values),
+  with a higher severity when the attack graph reaches the pod from the internet; home-made images count too. The lab
+  `ml` namespace now starts vLLM and Jupyter that way; checked on the lab API server. (#165)
 - `aisec recon web` recognizes AI services that answer from outside: Jupyter, the Ray dashboard, MLflow, a LiteLLM
   proxy, Qdrant, Chroma and Gradio, with their version and whether their API answered without credentials (critical
   for Jupyter and Ray, high for MLflow, LiteLLM and the vector databases). Fingerprints written from the real services

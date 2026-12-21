@@ -111,6 +111,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-pickle-only-weights$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
     (r"^hf-(custom-code(-from-another-repo)?|repo-changed)$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^k8s-ai-trust-remote-code$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0010.003",)),
+    (r"^k8s-ai-(model-api-without-key|ollama-open)$", ("LLM10",), (), ("AML.T0034",)),
+    (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049",)),
     (r"(^|\.)tf-bedrock-agent-without-guardrail$", ("LLM01",), ("ASI01",), ()),
     # AI services open to anyone (aisec recon web)
     (r"^web-ai-service-open:(jupyter|ray)$", (), ("ASI05",), ("AML.T0049",)),

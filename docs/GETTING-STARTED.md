@@ -1663,8 +1663,24 @@ tokens, secrets, the node or the AWS account come first. When a LoadBalancer or 
 the proposal is the same API call as for any exposed service (ClusterIP, through `aisec approvals`); otherwise the
 catalog entry says what to put in front of it.
 
-The lab scenario adds a namespace `ml`: a Ray head behind a LoadBalancer (CRITICAL), a private vLLM on a GPU (no
-finding) and a Jupyter server nothing isolates (MEDIUM).
+How the containers are started matters as much as the image. `aisec recon k8s` keeps, for each pod, the names of
+risky start-up settings it finds in the command, the arguments and a few environment variables (`ai_flags`; never an
+argument value or a secret, and only the address in `OLLAMA_HOST` and whether `JUPYTER_TOKEN` is empty):
+
+| Setting | Rule | Severity (internet: when the attack graph reaches the pod) |
+|---|---|---|
+| `--trust-remote-code` (any image, also inside `sh -c`) | `k8s-ai-trust-remote-code` | HIGH |
+| vLLM without `--api-key` nor a `VLLM_API_KEY` variable | `k8s-ai-model-api-without-key` | MEDIUM, internet HIGH |
+| Jupyter with `--ServerApp.token=` (or `NotebookApp`, `IdentityProvider`) empty, or `JUPYTER_TOKEN=""` | `k8s-ai-jupyter-without-token` | HIGH, internet CRITICAL |
+| `OLLAMA_HOST=0.0.0.0...` | `k8s-ai-ollama-open` | LOW, internet HIGH |
+| `ray start --dashboard-host 0.0.0.0` | `k8s-ai-ray-dashboard-open` | MEDIUM, internet CRITICAL |
+
+These do not depend on the image list: a home-made image that runs `vllm serve ... --trust-remote-code` is reported
+too, and so is its exposure.
+
+The lab scenario adds a namespace `ml`: a Ray head behind a LoadBalancer (CRITICAL), a private vLLM on a GPU started
+with `--trust-remote-code` and no API key (HIGH and MEDIUM) and a Jupyter server with an empty token that nothing
+isolates (HIGH, and MEDIUM for the missing isolation).
 
 ## 31. Findings in the GitHub Security tab (SARIF)
 

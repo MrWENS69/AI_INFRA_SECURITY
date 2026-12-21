@@ -230,6 +230,9 @@ spec:
   containers:
     - name: vllm
       image: "vllm/vllm-openai:v0.6.4"
+      # the model repository's code runs in the pod, and no --api-key (aisec recon k8s: k8s-ai-trust-remote-code,
+      # k8s-ai-model-api-without-key)
+      args: ["--model", "Qwen/Qwen2.5-0.5B-Instruct", "--trust-remote-code"]
       ports: [{containerPort: 8000}]
       resources: {limits: {nvidia.com/gpu: 1}}
 ---
@@ -245,4 +248,6 @@ kind: Pod
 metadata: {name: notebook, namespace: ml, labels: {app: notebook}}
 spec:
   nodeName: ip-172-31-0-10.eu-west-1.compute.internal
-  containers: [{name: jupyter, image: "quay.io/jupyter/scipy-notebook:2024-12-09", ports: [{containerPort: 8888}]}]
+  containers:   # an empty token: anyone who reaches the pod runs code (k8s-ai-jupyter-without-token)
+    - {name: jupyter, image: "quay.io/jupyter/scipy-notebook:2024-12-09", ports: [{containerPort: 8888}],
+       args: ["start-notebook.py", "--ServerApp.token="]}
