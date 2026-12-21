@@ -301,6 +301,40 @@ def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool 
     return {"kev": kev, "epss": epss, **extra, "first_time": first_time, "events": events, "slack": sent}
 
 
+def intel_summary(result: dict, titles: dict[str, str]) -> str:
+    """Markdown summary of an intel update, for the daily run's job summary and issue (no secret, no raw data)."""
+    from aisec.core.sanitize import md_inline as markdown
+
+    lines = ["## Threat intelligence update", "",
+             f"- CISA KEV: {result.get('kev', 0)} known exploited CVEs",
+             f"- EPSS: {result.get('epss', 0)} CVEs of open findings scored"]
+    for source, n in (result.get("exploits") or {}).items():
+        lines.append(f"- public exploits from {source}: " + (f"{n} CVEs" if n >= 0 else "not updated (previous kept)"))
+    if result.get("nvd"):
+        lines.append(f"- NVD: {result['nvd']} new CVE record(s)")
+    if result.get("ghsa"):
+        lines.append(f"- GitHub advisories: {result['ghsa']} read")
+    events = result.get("events") or []
+    if not events:
+        lines += ["", "No change for open findings: no CVE entered KEV, got a weaponized exploit or crossed an EPSS "
+                      "threshold." if not result.get("first_time") else "First download: nothing to compare yet."]
+        return "\n".join(lines) + "\n"
+    what = {"kev": "now exploited in the wild (CISA KEV)", "exploit": "weaponized public exploit",
+            "epss": "exploitation likely (EPSS)"}
+    lines += ["", f"### {len(events)} change(s) on open findings", "", "| CVE | Change | Findings | Example |",
+              "|---|---|---|---|"]
+    for e in events:
+        detail = what[e["change"]]
+        if e["change"] == "epss":
+            detail += f" {e['before']} -> {e['after']}"
+        elif e["change"] == "exploit":
+            detail += f": {e['after']}"
+        example = titles.get(e["findings"][0], "") if e["findings"] else ""
+        lines.append(f"| {markdown(e['cve'])} | {markdown(detail)} | {len(e['findings'])} | {markdown(example[:100])} |")
+    lines += ["", "Re-run `aisec run` (or let `aisec watch` do it) to re-prioritize with the new intel."]
+    return "\n".join(lines) + "\n"
+
+
 @register("intel", keys={"exploits", "nvd", "ghsa"}, records_output=False)
 def scheduled(spec: dict, ctx: Context) -> None:
     """``intel``: CISA KEV + EPSS, public exploits (``exploits: false`` to skip), CVE records (``nvd: true``) and

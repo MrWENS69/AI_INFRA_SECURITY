@@ -221,8 +221,18 @@ def cmd_intel(args) -> int:
     from aisec.core.kb import KnowledgeBase
     from aisec.core.notify import NotifyAgent
 
-    result = update_intel(args.dir, KnowledgeBase(args.kb), NotifyAgent(), exploits=not args.no_exploits,
-                          nvd=args.nvd, ghsa=args.ghsa)
+    kb = KnowledgeBase(args.kb)
+    result = update_intel(args.dir, kb, NotifyAgent(), exploits=not args.no_exploits, nvd=args.nvd, ghsa=args.ghsa)
+    if args.summary or args.json_out:
+        from aisec.collectors.images.research import intel_summary
+
+        titles = {f.fingerprint: f.title for f in kb.open_findings(statuses=("open", "vex-not-affected"))}
+        if args.summary:
+            Path(args.summary).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.summary).write_text(intel_summary(result, titles))
+        if args.json_out:
+            Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.json_out).write_text(json.dumps({k: v for k, v in result.items() if k != "slack"}, indent=1))
     print(f"KEV: {result['kev']} known exploited CVEs")
     if result["epss"]:
         print(f"EPSS: {result['epss']} CVEs scored")
@@ -317,6 +327,8 @@ def register(sub) -> None:
     t.add_argument("--no-exploits", action="store_true", help="skip the Metasploit / Exploit-DB / nuclei index")
     t.add_argument("--nvd", action="store_true", help="CVE records (CVSS, CWE) of open findings from the NVD (NVD_API_KEY)")
     t.add_argument("--ghsa", action="store_true", help="GitHub reviewed advisories, incremental (GITHUB_TOKEN)")
+    t.add_argument("--summary", help="write a Markdown summary (counts, changes on open findings) to this file")
+    t.add_argument("--json-out", help="write the result (counts, events) as JSON to this file")
     t.set_defaults(fn=cmd_intel)
 
     ln = sub.add_parser("learn", help="triage adjustments learned from the team's decisions (accepted risks, fixes)")

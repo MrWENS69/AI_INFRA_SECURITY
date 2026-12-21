@@ -17,7 +17,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "37 5 * * 1"   # Mondays
+    - cron: "37 5 * * *"   # every day: the pinned base image and tools still resolve
   workflow_dispatch:
 
 concurrency:

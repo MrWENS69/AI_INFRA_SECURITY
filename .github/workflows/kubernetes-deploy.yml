@@ -18,7 +18,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "47 5 * * 1"   # Mondays: the chart still installs on the current kind node image
+    - cron: "47 5 * * *"   # every day: the chart still installs on the current kind node image
   workflow_dispatch:
 
 concurrency:
