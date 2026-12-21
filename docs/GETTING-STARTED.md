@@ -1703,6 +1703,26 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
 
+### OpenTelemetry GenAI traces
+
+Without a gateway, agent frameworks and LLM SDKs often emit OpenTelemetry spans that follow the GenAI semantic
+conventions: `chat` spans with the messages (`gen_ai.input.messages` / `gen_ai.output.messages`), `execute_tool`
+spans with the tool's arguments and result (`gen_ai.tool.call.arguments` / `.result`), `invoke_agent` spans with the
+agent's name. Write them to a file with the OpenTelemetry Collector's file exporter (OTLP JSON, one document per line)
+and read it like any other input:
+
+```bash
+uv run aisec run -i otel/genai-traces.jsonl
+```
+
+Each trace is one agent run, checked with the same rules as the gateway logs above: an injection in a tool result is
+an indirect injection (high), and a shell, deletion or payment tool called later in the same run is critical. The
+caller is the agent's name (`gen_ai.agent.name`), or the service. Message content is opt-in in most instrumentations
+(`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` for the Python ones): runs without it are counted in one
+`otel-genai-no-message-content` finding, since the injection checks need the text. The collector `otel-genai-log`
+(`path`) follows the file between runs. The test fixture was recorded with the OpenTelemetry SDK and its own OTLP
+encoder (`tests/fixtures/otel-genai/record.py`).
+
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 
 Every AI finding (MCP, agent settings, gateways, documents, model files, workflows, exposed AI services, LLM and MCP

@@ -45,6 +45,7 @@ BUILTIN = {
     "falco-log": "aisec.collectors.logs.jsonl",
     "mcp-gateway-log": "aisec.collectors.logs.jsonl",
     "llm-gateway-log": "aisec.collectors.logs.jsonl",
+    "otel-genai-log": "aisec.collectors.logs.jsonl",
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",
     "intel": "aisec.collectors.images.research",

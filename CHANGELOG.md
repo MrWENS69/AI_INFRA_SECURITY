@@ -35,6 +35,10 @@ minor version may change Python import paths, never the command line without a n
   after approval, prompt injection in a tool result, call carrying a secret, unapproved tool, rate limit) and Amazon
   Bedrock LLMjacking in CloudTrail (model access enabled, invocation logging deleted). Committed under
   `detections/sigma/`, checked by `sigma check` in CI, each gateway rule tested on real gateway events. (#149)
+- OpenTelemetry GenAI traces (OTLP JSON from the Collector's file exporter): each trace is an agent run checked like
+  an LLM gateway record (injection in user messages or tool results, a dangerous tool after an injection, secrets,
+  volume); runs without message content are reported; collector `otel-genai-log`. Fixture recorded with the
+  OpenTelemetry SDK. (#150)
 
 ### Changed
 
