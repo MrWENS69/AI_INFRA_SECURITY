@@ -30,6 +30,7 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "comfyui": ("comfyui", True, "0.49.0"), "comfyui-manager": ("comfyui", True, "0.49.0"),
     "vllm-open": ("vllm", True, "0.35.0"), "vllm-key": ("vllm", False, "0.35.0"), "tgi": ("tgi", None, "3.3.6-dev0"),
     "triton-open": ("triton", True, "2.77.0dev"), "triton-restricted": ("triton", False, "2.77.0dev"),
+    "flowise": ("flowise", None, "3.1.4"), "flowise-v2": ("flowise", None, "2.2.8"),
 }
 
 
@@ -337,3 +338,27 @@ def test_vllm_version_is_looked_up_on_pypi():
     adv.ai_services([{"kind": "ai-service", "service": "vllm", "version": "0.6.4", "open": True}],
                     "http://127.0.0.1:18000/", osv=OsvClient(session=session))
     assert "pkg:pypi/vllm@0.6.4" in json.dumps(session.sent)
+
+
+@pytest.mark.parametrize("name,version", [("flowise", "3.1.4"), ("flowise-v2", "2.2.8")])
+def test_flowise_is_reachable(name, version):
+    """Recorded from Flowise 2.2.8 and 3.1.4: /api/v1/version is public, the API routes are not, so it is reachable."""
+    found = {f.rule_id: f for f in web.parse({"url": "http://127.0.0.1:13000/",
+                                              "ai_endpoints": ai_services.fingerprint(replay(name))})}
+    assert set(found) == {"web-ai-service-reachable:flowise"}
+    assert version in found["web-ai-service-reachable:flowise"].title
+
+
+def test_flowise_needs_both_the_version_and_the_title():
+    """A bare {"version"} without the Flowise page title is not Flowise (it must not match vLLM or Jupyter)."""
+    def get(path):
+        return {"/api/v1/version": (200, "application/json", '{"version": "1.0"}'),
+                "/": (200, "text/html", "<title>Something else</title>")}.get(path, (404, "text/plain", ""))
+    assert ai_services.flowise(get) is None
+
+
+def test_flowise_version_is_looked_up_on_npm():
+    session = NoVulnsOsv()
+    adv.ai_services([{"kind": "ai-service", "service": "flowise", "version": "2.2.8", "open": None}],
+                    "http://127.0.0.1:13000/", osv=OsvClient(session=session))
+    assert "pkg:npm/flowise@2.2.8" in json.dumps(session.sent)

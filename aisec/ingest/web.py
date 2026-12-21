@@ -63,6 +63,9 @@ AI_SERVICES = {
                "configuration and statistics (and, with explicit model control, loads and unloads models)",
                "Restrict the APIs (--http-restricted-api) or put an authenticating proxy in front, and keep the HTTP "
                "and gRPC ports private."),
+    "flowise": ("Flowise", Severity.MEDIUM, "its flows run code and hold the credentials of every connected service, "
+                "and several versions have known authentication-bypass and remote-code-execution advisories",
+                "Keep Flowise behind an authenticating proxy or VPN, update it, and never expose it to the internet."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
@@ -70,7 +73,7 @@ AI_SERVICES = {
 
 
 # services whose protection is not visible from a GET: reported as reachable, not as asking for credentials
-REACHABLE_ONLY = {"tgi"}
+REACHABLE_ONLY = {"tgi", "flowise"}
 # what a fingerprint saw beyond open / asks for credentials: (rule, severity, title end, what it means, fix)
 STATES = {
     ("open-webui", "auth-off"): (

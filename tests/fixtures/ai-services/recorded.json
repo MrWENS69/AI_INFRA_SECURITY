@@ -384,5 +384,33 @@
    "content_type": "application/json",
    "body": "{\"error\":\"This API is restricted, expecting header 'admin-key'\"}"
   }
+ ],
+ "flowise": [
+  {
+   "path": "/api/v1/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\":\"3.1.4\"}"
+  },
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!DOCTYPE html><html lang=\"en\"><head><title>Flowise - Build AI Agents, Visually</title><link rel=\"icon\" href=\"favicon.ico\" /></head><body></body></html>"
+  }
+ ],
+ "flowise-v2": [
+  {
+   "path": "/api/v1/version",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"version\":\"2.2.8\"}"
+  },
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!DOCTYPE html><html lang=\"en\"><head><title>Flowise - Low-code LLM apps builder</title><link rel=\"icon\" href=\"favicon.ico\" /></head><body></body></html>"
+  }
  ]
 }

@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` recognizes Flowise from its public `/api/v1/version` and page title (reachable: medium, since the
+  API routes are authenticated); `--advisories` looks the version up in OSV (npm `flowise`), which flags the many
+  auth-bypass and RCE advisories of older versions (2.2.8: 91). Written from Flowise 2.2.8 and 3.1.4 run locally. (#172)
 - `aisec recon web` recognizes the model servers vLLM (open: high, with the served model names; with `--api-key`:
   info), Text Generation Inference (reachable: medium, since its key only guards POST routes) and Triton (open: high,
   with the loaded models; restricted APIs: info); `--advisories` looks vLLM up in OSV (PyPI). Written from their

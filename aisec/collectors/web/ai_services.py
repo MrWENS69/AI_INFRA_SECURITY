@@ -1,6 +1,6 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
 proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI, n8n, ComfyUI and
-the model servers vLLM, Text Generation Inference and Triton, with their version when they publish it and whether their API answered without
+the model servers vLLM, Text Generation Inference and Triton, and Flowise, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -270,6 +270,20 @@ def triton(get: Get) -> dict | None:
     return hit
 
 
+def flowise(get: Get) -> dict | None:
+    """Flowise's /api/v1/version is public (``{"version": "..."}``) and its home page title is "Flowise - ...".
+    Both are GET only; the API routes stay behind authentication, so this reports it as reachable, not open, and
+    ``--advisories`` surfaces the version's known vulnerabilities. Checked on Flowise 2.2.8 and 3.1.4."""
+    status, _, text = get("/api/v1/version")
+    data = _json(text)
+    if status != 200 or not isinstance(data, dict) or set(data) != {"version"} or not data.get("version"):
+        return None
+    _, _, home = get("/")
+    if "<title>Flowise" not in (home or ""):
+        return None
+    return {"service": "flowise", "version": str(data["version"]), "open": None, "evidence": "/api/v1/version"}
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -282,7 +296,7 @@ def langflow(get: Get) -> dict | None:
 
 
 FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n,
-                comfyui, vllm, tgi, triton)
+                comfyui, vllm, tgi, triton, flowise)
 
 
 def fingerprint(get: Get) -> list[dict]:
