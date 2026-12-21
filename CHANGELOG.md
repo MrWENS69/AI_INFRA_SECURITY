@@ -7,6 +7,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
+  request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
   Metasploit exploit module counts as a mature exploit, the others as a proof of concept; an alert when a CVE of an
   open finding gets a weaponized exploit. CVE records from the NVD (`--nvd`) and GitHub reviewed advisories

@@ -1,0 +1,32 @@
+name: Bug
+description: Something aisec does wrong (a crash, a wrong output, a command that fails).
+labels: ["type:bug", "status:to-do"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before posting**, remove from everything you paste: account ids, ARNs, hostnames, IP addresses, e-mail
+        addresses, tokens, keys and passwords, and the raw inventory files (they hold all of those).
+  - type: input
+    id: version
+    attributes:
+      label: aisec version
+      description: "`uv run python -c 'import aisec; print(aisec.__version__)'` or the image tag"
+    validations: {required: true}
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command, with placeholders instead of private values.
+      render: bash
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations: {required: true}
+  - type: textarea
+    id: output
+    attributes:
+      label: Output (cleaned)
+      render: text
