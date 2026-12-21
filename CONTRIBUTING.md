@@ -57,9 +57,9 @@ Milestones group the tickets of the next version.
 
 ## Releasing
 
-Versions: after v0.3.0, every merged ticket ships as the next patch version (v0.3.1, v0.3.2...): its pull request
-bumps the version and adds its changelog section, so merging it publishes the release. A minor version groups a
-larger change, announced in its own ticket.
+Versions: each pull request adds its entry to the `Unreleased` section of `CHANGELOG.md`; a release (the next
+patch version, v0.3.x) groups several merged tickets, in its own pull request. A minor version groups a larger
+change, announced in its own ticket.
 
 1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the
    `## vX.Y.Z - <date> - <title>` section at the top of `CHANGELOG.md`.

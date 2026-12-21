@@ -12,6 +12,7 @@ from aisec.cli import main
 from aisec.collectors.sast import semgrep as sast
 
 FIX = Path(__file__).resolve().parent / "fixtures"
+ROOT = FIX.parents[1]
 RULES = {"php-sql-built-with-string-operations": 4, "php-xss-request-data-echoed": 2, "php-include-from-request-data": 2,
          "php-command-from-request-data": 2, "php-unserialize-request-data": 2, "php-weak-session-cookie": 3,
          "php-state-change-without-csrf-check": 1, "php-hardcoded-credentials": 3}
@@ -89,3 +90,15 @@ def test_llm_profile_on_an_external_folder(tmp_path):
 
     severities = {f.rule_id.rsplit(".", 1)[-1]: f.severity.label for f in semgrep.parse(report)}
     assert severities["llm-output-to-shell"] == "high" and severities["llm-call-without-max-tokens"] in ("low", "info")
+
+
+def test_every_profile_has_test_cases_run_by_the_ci():
+    """Each profile's rules ship with positive / negative cases, and the CI runs `semgrep --test` on them."""
+    workflow = (ROOT / ".github/workflows/security-pipeline.yml").read_text()
+    for name, rules in sast.PROFILES.items():
+        cases = sorted(p.name for p in rules.parent.glob(rules.stem + ".*") if p.suffix != ".yml")
+        assert cases, f"profile {name}: no test file next to {rules.name}"
+        for case in cases:
+            assert f"--config .semgrep/{rules.name} .semgrep/{case}" in workflow, f"{case} is not tested in CI"
+        text = (rules.parent / cases[0]).read_text()
+        assert "# ruleid:" in text or "// ruleid:" in text

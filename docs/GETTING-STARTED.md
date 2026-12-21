@@ -825,6 +825,21 @@ without an output limit (info). Every rule has positive and negative cases (`.se
 open-source LLM applications (chat-langchain, opengpts, anthropic-quickstarts, openai-quickstart-python,
 create-llama) and on this repository's own code: one result, a chat call without `max_tokens`.
 
+
+### MCP server code (`--profile mcp`)
+
+```bash
+uv run aisec sast ~/code/my-mcp-server --profile mcp --out out/sast-mcp.json
+uv run aisec run -i out/sast-mcp.json
+```
+
+`aisec scan mcp` checks how agents are configured and what tools say; this profile checks what the code behind a
+tool does with the arguments the model sends (Python mcp / FastMCP and the TypeScript SDK): arguments reaching a
+shell or `eval`, SQL built from them, file paths not confined to a folder, URLs fetched without an allowlist (SSRF),
+secrets from the environment returned in a tool result, tool descriptions computed at run time (they can be
+poisoned or change after approval), servers listening on every interface. Inspired by Cisco's MCP scanner, which also
+reads server code.
+
 ## 21. Sites seen from outside (`aisec recon web`)
 
 `recon-host` reads a server's configuration; `recon web` checks what the internet actually gets (the two can
