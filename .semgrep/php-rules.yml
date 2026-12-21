@@ -18,6 +18,7 @@ rules:
           - pattern: mysqli_prepare($C, $SQL, ...)
           - pattern: pg_query($C, $SQL, ...)
           - pattern: pg_query($SQL)
+      - pattern-not: $wpdb->$M(...)  # WordPress: php-wordpress-query-without-prepare says how to fix it
       - metavariable-pattern:
           metavariable: $SQL
           patterns:
@@ -207,3 +208,61 @@ rules:
       - pattern: new PDO($DSN, $USER, "...")
       - pattern: mysqli_connect($HOST, $USER, "...", ...)
       - pattern: new mysqli($HOST, $USER, "...", ...)
+
+  # ---------------------------------------------------------------- frameworks: Laravel, Symfony, WordPress
+  - id: php-laravel-raw-sql-with-request-data
+    message: Request data reaches a raw SQL fragment (DB::raw, whereRaw, selectRaw, orderByRaw, DB::statement / select). Raw fragments are not escaped. Use the query builder with bound values (where('col', $value)) or bindings ([$value]).
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: php}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQUEST->input(...)
+          - pattern: $REQUEST->get(...)
+          - pattern: $REQUEST->query(...)
+          - pattern: request(...)
+          - pattern: Request::input(...)
+          - pattern: $_GET
+          - pattern: $_POST
+          - pattern: $_REQUEST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: DB::raw($SQL, ...)
+              - pattern: DB::statement($SQL, ...)
+              - pattern: DB::select($SQL, ...)
+              - pattern: DB::unprepared($SQL, ...)
+              - pattern: $Q->whereRaw($SQL, ...)
+              - pattern: $Q->selectRaw($SQL, ...)
+              - pattern: $Q->orderByRaw($SQL, ...)
+              - pattern: $Q->havingRaw($SQL, ...)
+          - focus-metavariable: $SQL
+
+  - id: php-symfony-process-from-shell-string
+    message: Process::fromShellCommandline runs a whole string through a shell. With a variable in it, anything a user controls runs as a command. Use new Process([$command, $arg1, ...]) with an argument array.
+    languages: [php]
+    severity: WARNING
+    metadata: {cwe: "CWE-78: OS Command Injection", category: security, profile: php}
+    patterns:
+      - pattern: Process::fromShellCommandline($CMD, ...)
+      - pattern-not: Process::fromShellCommandline("...", ...)
+
+  - id: php-wordpress-query-without-prepare
+    message: SQL built from strings is sent through $wpdb without $wpdb->prepare(). Wrap the query in $wpdb->prepare() with %s / %d placeholders.
+    languages: [php]
+    severity: ERROR
+    metadata: {cwe: "CWE-89: SQL Injection", category: security, profile: php}
+    patterns:
+      - pattern: $WPDB->$METHOD($SQL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(query|get_results|get_var|get_row|get_col)$
+      - metavariable-regex:
+          metavariable: $WPDB
+          regex: ^\$wpdb$
+      - pattern-either:
+          - pattern: $WPDB->$METHOD("..." . $X, ...)
+          - pattern: $WPDB->$METHOD($X . "...", ...)
+          - pattern: $WPDB->$METHOD("...$X...", ...)
+          - pattern: $WPDB->$METHOD("...$Y..." . $X, ...)

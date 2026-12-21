@@ -862,6 +862,9 @@ in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs 
 | `php-weak-session-cookie` | session / cookie settings without Secure or HttpOnly |
 | `php-state-change-without-csrf-check` | a POST handler writing to the database with no visible CSRF check (low confidence) |
 | `php-hardcoded-credentials` | passwords, API keys and tokens written in the code or the PDO / mysqli connection |
+| `php-laravel-raw-sql-with-request-data` | Laravel: request data in `DB::raw`, `whereRaw`, `selectRaw`, `orderByRaw`, `DB::statement` / `select` / `unprepared` (taint) |
+| `php-symfony-process-from-shell-string` | Symfony: `Process::fromShellCommandline` with a variable |
+| `php-wordpress-query-without-prepare` | WordPress: SQL built from strings sent through `$wpdb` without `$wpdb->prepare()` |
 
 Every rule has positive and negative cases in `.semgrep/php-rules.php`, checked by `semgrep --test` in CI.
 
@@ -876,7 +879,7 @@ uv run aisec run -i out/sast-shop.json                    # triage, report, prop
 Semgrep runs through `uvx` at the version the CI pins (`aisec/collectors/sast/semgrep.py`). The project's dependencies are covered by
 the `sbom` collector (`lockfile: <path>/composer.lock`, section 17).
 
-### JavaScript / TypeScript, Go and Java (`--profile js`, `go`, `java`) and `--profile auto`
+### JavaScript / TypeScript, Go, Java and shell (`--profile js`, `go`, `java`, `shell`) and `--profile auto`
 
 ```bash
 uv run aisec sast ~/code/api --profile auto --out out/sast-api.json   # profiles picked from the project's files
@@ -888,10 +891,11 @@ uv run aisec sast ~/code/api --profile go --out out/sast-api.json
 | `js` (Node.js, Express, TypeScript) | shell commands built from strings (`child_process.exec`), `spawn` / `execFile` with `shell: true`, request data in `eval` / `new Function` / `vm` (taint), SQL built by concatenation or template strings (Prisma `$queryRawUnsafe` included), TLS verification off (`rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED`), request data reflected in HTML (taint), JWTs decoded without verification or with `none` allowed |
 | `go` | `sh -c` with a variable, SQL built with `fmt.Sprintf` / concatenation, `InsecureSkipVerify`, `math/rand` in functions that make tokens, keys or passwords, request data in file paths (taint) |
 | `java` | `Runtime.exec` / `ProcessBuilder("sh", "-c", ...)` built from strings, SQL built from strings (JDBC, Spring `JdbcTemplate`, JPA), `ObjectInputStream.readObject` without a filter, XML parsers without `disallow-doctype-decl`, trust-all `TrustManager` / `HostnameVerifier` |
+| `shell` (bash / sh) | `curl | sh` and `wget | bash`, `eval` of a variable, `rm -rf "$VAR/"` without `${VAR:?}`, `chmod 777`, `curl -k` / `wget --no-check-certificate`, passwords on the command line (`sshpass -p`, `mysql -p...`) |
 
-`auto` adds `php`, `js`, `go`, `java` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
+`auto` adds `php`, `js`, `go`, `java`, `shell` from the file extensions and `llm` / `mcp` when Python or JavaScript code imports
 an LLM SDK or the MCP SDK (dependencies, `vendor/` and build output skipped). Every rule has positive and negative
-cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`), run by
+cases next to its profile (`.semgrep/js-rules.js` and `.ts`, `go-rules.go`, `java-rules.java`, `shell-rules.sh`), run by
 `semgrep --test` in CI. Dockerfiles, Terraform, Kubernetes manifests and Helm charts are covered by Trivy's
 misconfiguration scanner (section 4).
 

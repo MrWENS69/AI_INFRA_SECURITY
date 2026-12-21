@@ -23,6 +23,10 @@ minor version may change Python import paths, never the command line without a n
   Mermaid / Slack escaping, terminal control characters, the scope guard on random addresses and ranges, format
   detection and the taxonomy on random input. (#133)
 - Each release carries the Sigstore bundle of its build provenance (`aisec-<version>.sigstore.json`). (#133)
+- Semgrep profile `shell` (curl | sh, eval of variables, rm -rf on an unguarded variable, chmod 777, TLS off,
+  passwords on the command line) and framework rules in the `php` profile: Laravel raw SQL with request data, Symfony
+  `Process::fromShellCommandline`, WordPress `$wpdb` queries without `prepare()`. ShellCheck and noise numbers: #134.
+  (#128)
 
 ### Fixed
 

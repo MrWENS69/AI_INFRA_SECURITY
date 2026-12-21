@@ -114,3 +114,37 @@ $db_password = getenv("DB_PASSWORD");
 $pdo = new PDO($dsn, $user, getenv("DB_PASSWORD"));
 // ok: php-hardcoded-credentials
 $password = "";
+
+// ---- php-laravel-raw-sql-with-request-data
+function laravel($request, $query) {
+    $sort = $request->input('sort');
+    // ruleid: php-laravel-raw-sql-with-request-data
+    $query->orderByRaw($sort);
+    // ruleid: php-laravel-raw-sql-with-request-data
+    DB::select("SELECT * FROM users WHERE name = '" . $request->get('name') . "'");
+    // ok: php-laravel-raw-sql-with-request-data
+    DB::select("SELECT * FROM users WHERE name = ?", [$request->get('name')]);
+    // ok: php-laravel-raw-sql-with-request-data
+    $query->orderByRaw('created_at desc');
+}
+
+// ---- php-symfony-process-from-shell-string
+function symfony($file) {
+    // ruleid: php-symfony-process-from-shell-string
+    Process::fromShellCommandline('convert ' . $file . ' out.png')->run();
+    // ok: php-symfony-process-from-shell-string
+    Process::fromShellCommandline('ls -la')->run();
+    // ok: php-symfony-process-from-shell-string
+    (new Process(['convert', $file, 'out.png']))->run();
+}
+
+// ---- php-wordpress-query-without-prepare
+function wordpress($id, $name) {
+    global $wpdb;
+    // ruleid: php-wordpress-query-without-prepare
+    $wpdb->get_results("SELECT * FROM {$wpdb->prefix}orders WHERE id = " . $id);
+    // ruleid: php-wordpress-query-without-prepare
+    $wpdb->query("DELETE FROM wp_posts WHERE post_title = '$name'");
+    // ok: php-wordpress-query-without-prepare
+    $wpdb->get_results($wpdb->prepare("SELECT * FROM wp_orders WHERE id = %d", $id));
+}

@@ -7,7 +7,9 @@ CSRF check, hardcoded credentials), `llm` (LLM application code: model output re
 HTML; agents given a shell or a Python REPL; frameworks' safety switches turned off; request data in the system
 prompt; calls without an output limit), `mcp` (MCP server code), `js` (Node.js / TypeScript), `go` and `java`
 (commands and SQL built from strings, TLS verification off, request data in eval / paths / HTML, unsafe
-deserialization and XML parsers, weak randomness for secrets). `auto` picks the profiles from the project's files.
+deserialization and XML parsers, weak randomness for secrets) and `shell` (curl | sh, eval of variables, rm -rf on
+an unguarded variable, chmod 777, TLS off, passwords on the command line). `auto` picks the profiles from the
+project's files.
 Semgrep runs through uvx at the version the CI pins.
 """
 from __future__ import annotations
@@ -21,9 +23,10 @@ from aisec.collectors.base import Context, as_list, register
 
 ROOT = Path(__file__).resolve().parents[3]
 SEMGREP_VERSION = "1.190.0"  # keep in step with SEMGREP_VERSION in .github/workflows/security-pipeline.yml
-PROFILES = {name: ROOT / ".semgrep" / f"{name}-rules.yml" for name in ("php", "llm", "mcp", "js", "go", "java")}
+PROFILES = {name: ROOT / ".semgrep" / f"{name}-rules.yml"
+            for name in ("php", "llm", "mcp", "js", "go", "java", "shell")}
 EXTENSIONS = {"php": (".php",), "js": (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), "go": (".go",),
-              "java": (".java",)}
+              "java": (".java",), "shell": (".sh", ".bash")}
 SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "venv", "site-packages", "__pycache__", "dist", "build",
              "target"}
 _LLM_SDK = re.compile(r"\b(openai|anthropic|langchain|langgraph|litellm|ollama|llama_index|crewai|autogen)\b")
