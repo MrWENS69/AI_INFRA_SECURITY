@@ -2,7 +2,6 @@
 import json
 import runpy
 import threading
-from pathlib import Path
 
 from conftest import ROOT
 
@@ -36,11 +35,12 @@ def test_recon_net_finds_and_fingerprints_a_service(tmp_path, capsys):
     assert any(r.startswith("net-open-") for r in rules)  # the port itself is still reported
 
 
-def test_recon_net_refuses_out_of_scope(capsys):
-    rc = main(["recon", "net", "8.8.8.8", "--ports", "80", "--out", "/tmp/should-not-write.json"])
+def test_recon_net_refuses_out_of_scope(tmp_path, capsys):
+    out = tmp_path / "should-not-write.json"
+    rc = main(["recon", "net", "198.51.100.1", "--ports", "80", "--out", str(out)])   # RFC 5737 documentation IP
     assert rc == 2
     assert "refused" in capsys.readouterr().err
-    assert not Path("/tmp/should-not-write.json").exists()
+    assert not out.exists()
 
 
 def test_recon_net_no_fingerprint_flag(tmp_path):
