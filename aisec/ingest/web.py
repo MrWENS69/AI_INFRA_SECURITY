@@ -77,6 +77,8 @@ AI_SERVICES = {
 
 # services whose protection is not visible from a GET: reported as reachable, not as asking for credentials
 REACHABLE_ONLY = {"tgi", "flowise"}
+# named OpenAI-compatible model servers; when one is found, the generic web-model-api-exposed is redundant
+MODEL_API_SERVICES = {"vllm", "litellm", "localai", "tgi"}
 # what a fingerprint saw beyond open / asks for credentials: (rule, severity, title end, what it means, fix)
 STATES = {
     ("open-webui", "auth-off"): (
@@ -224,6 +226,9 @@ def parse(inv: dict) -> list[Finding]:
             category="secrets")
     writes = re.compile(r"(write|delete|remove|send|exec|run|create|update|push|deploy|shell|command|transfer|pay|"
                         r"upload|edit)", re.I)
+    # a named model server already identifies the OpenAI-compatible API; the generic finding is only a last resort
+    named_model_api = any(e.get("kind") == "ai-service" and e.get("service") in MODEL_API_SERVICES
+                          for e in inv.get("ai_endpoints") or [])
     for e in inv.get("ai_endpoints") or []:
         where = f"{site.rstrip('/')}{e.get('path') or ''}"
         if e["kind"] == "ai-service":
@@ -234,7 +239,7 @@ def parse(inv: dict) -> list[Finding]:
                 f"Models {', '.join(e['models'][:8]) or '(none yet)'} can be run by anyone, and the API also lets "
                 "anyone pull models (disk, bandwidth) and delete them. Bind Ollama to 127.0.0.1 (OLLAMA_HOST) and put "
                 "an authenticating proxy in front if it must be reached.", location=where, category="llm")
-        elif e["kind"] == "openai-compatible":
+        elif e["kind"] == "openai-compatible" and not named_model_api:
             add("web-model-api-exposed", Severity.HIGH, f"Model API answers without a key ({e['path']})",
                 f"An OpenAI-compatible server lists {', '.join(e['models'][:8])} without authentication: free "
                 "inference for anyone, and whatever the model can reach. Require an API key (vLLM --api-key, "

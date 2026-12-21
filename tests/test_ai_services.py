@@ -379,3 +379,18 @@ def test_localai_not_matched_without_its_system_shape():
         return {"/system": (200, "application/json", '{"foo": 1}'),
                 "/version": (200, "application/json", '{"version": "v5.3.0"}')}.get(path, (404, "text/plain", ""))
     assert ai_services.localai(get) is None
+
+
+def test_generic_model_api_is_a_last_resort():
+    """When a named model server (here LocalAI) is found, the generic web-model-api-exposed is not also reported."""
+    endpoints = ai_services.fingerprint(replay("localai")) + [
+        {"kind": "openai-compatible", "path": "/v1/models", "models": []}]
+    rules = {f.rule_id for f in web.parse({"url": "http://127.0.0.1:18880/", "ai_endpoints": endpoints})}
+    assert "web-ai-service-open:localai" in rules and "web-model-api-exposed" not in rules
+
+
+def test_generic_model_api_still_fires_when_unnamed():
+    """An OpenAI-compatible server that no named fingerprint matched still gives the generic finding."""
+    endpoints = [{"kind": "openai-compatible", "path": "/v1/models", "models": ["some-model"]}]
+    rules = {f.rule_id for f in web.parse({"url": "http://127.0.0.1:1234/", "ai_endpoints": endpoints})}
+    assert rules == {"web-model-api-exposed"}

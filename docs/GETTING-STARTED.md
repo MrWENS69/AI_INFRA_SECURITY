@@ -1144,6 +1144,8 @@ and tells an API that answered without credentials from one that asked for them 
 | Flowise (`/api/v1/version`, page title) | medium, `web-ai-service-reachable:flowise`: version public, API routes authenticated, but several versions have auth-bypass / RCE advisories (use `--advisories`) | - |
 | Langflow (`/api/v1/version`, public by design) | critical before 1.3.0 (CVE-2025-3248, in CISA KEV: `web-ai-service-known-exploited:langflow`), medium otherwise | - |
 
+When none of these match but an OpenAI-compatible API answers `/v1/models` without a key and has a `/v1/chat/completions` route (confirmed with a GET, never a prompt), that alone is reported as `web-model-api-exposed` (high) — a last resort, suppressed when a named model server above already identified the same API.
+
 Each fingerprint was written from the answers of the real service run locally (Jupyter Server 2.17.0, Ray 2.61.0,
 MLflow 3.19.0, Gradio 6.34.0, LiteLLM 1.114.2, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 open and with API keys,
 Open WebUI 0.14.3 in four states, n8n 2.50.17 before and after its owner account, ComfyUI 0.49.0

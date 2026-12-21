@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` confirms a generic OpenAI-compatible API by checking that `/v1/chat/completions` exists (a GET,
+  never a prompt) before reporting `web-model-api-exposed`, and no longer reports it when a named model server (vLLM,
+  LiteLLM, LocalAI, TGI) already identified the same API. (#182)
 - `aisec recon web` recognizes LocalAI from its public `/system` (backends, loaded models) and `/version`: open when
   `/v1/models` answers without a key (high: free inference, model download through its gallery). Written from LocalAI
   v5.3.0 run locally. (#181)

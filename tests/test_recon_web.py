@@ -183,7 +183,24 @@ class AISite(FakeSite):
                  "http://ai.lab/v1/models": json.dumps({"object": "list", "data": [{"id": "mistral-small"}]}),
                  "http://ai.lab/.well-known/agent.json": json.dumps({
                      "name": "Support agent", "skills": [{"id": "refund", "name": "Issue refunds"}]})}
+        if url == "http://ai.lab/v1/chat/completions":
+            return Resp(405, b"Method Not Allowed")        # the route exists (a GET is not allowed): a real inference API
         return Resp(200, pages[url].encode()) if url in pages else Resp(404, b"not found")
+
+
+class ModelListOnlySite(FakeSite):
+    """Something that answers /v1/models with a list but has no /v1/chat/completions: not an inference server."""
+
+    def get(self, url, **kw):
+        self.urls.append((url, kw.get("allow_redirects"), kw.get("verify")))
+        if url == "http://catalog.lab/v1/models":
+            return Resp(200, json.dumps({"object": "list", "data": [{"id": "a"}]}).encode())
+        return Resp(404, b"not found")
+
+
+def test_model_list_without_chat_endpoint_is_not_an_api():
+    inv = WebRecon("http://catalog.lab/", session=ModelListOnlySite()).collect()
+    assert all(e["kind"] != "openai-compatible" for e in inv["ai_endpoints"])
 
 
 def test_exposed_ai_endpoints():
