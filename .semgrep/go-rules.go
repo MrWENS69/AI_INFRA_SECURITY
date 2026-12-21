@@ -40,6 +40,15 @@ func clients() {
 	cfg.InsecureSkipVerify = true
 	// ok: go-tls-verification-disabled
 	_ = &tls.Config{MinVersion: tls.VersionTLS12}
+	if insecure {
+		// ok: go-tls-verification-disabled
+		cfg.InsecureSkipVerify = true
+	}
+	switch option {
+	case "insecure_skip_verify":
+		// ok: go-tls-verification-disabled
+		cfg.InsecureSkipVerify = true
+	}
 }
 
 func newSessionToken() string {

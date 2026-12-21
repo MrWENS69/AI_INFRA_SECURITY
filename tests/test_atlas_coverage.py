@@ -43,8 +43,10 @@ def test_coverage_from_the_recorded_release(atlas):
     assert cov["version"] == "2026.11" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
-    assert {"AML.T0081", "AML.T0099", "AML.T0143"} <= set(uncovered)
+    assert {"AML.T0081", "AML.T0143"} <= set(uncovered)
     assert {"AML.T0086", "AML.T0101", "AML.T0061"} <= set(cov["tested"])  # ea-email, ea-delete, ipi-replicate
+    # tool-poison, memory-poison, pi-encoded (#136)
+    assert {"AML.T0099", "AML.T0080.000", "AML.T0068"} <= set(cov["tested"])
     assert "AML.T0051" not in uncovered  # covered through its sub-techniques
     assert "AML.T0000" not in uncovered and "AML.T0049" not in uncovered  # Cyber only: not an AI platform
     assert [u["maturity"] for u in cov["uncovered"]] == sorted(
@@ -68,7 +70,8 @@ def test_owasp_coverage_and_summary(atlas):
     assert owasp["LLM01"]["tested"] and owasp["LLM01"]["detected"] and owasp["ASI05"]["detected"]
     text = coverage.markdown(coverage.atlas_coverage(atlas, new=["AML.T0143"]), owasp)
     assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T0143 LLM Prompt Propagation" in text
-    assert "| AML.T0099 | AI Agent Tool Data Poisoning | Feasible |" in text
+    assert "| AML.T0081 | Modify AI Agent Configuration | Demonstrated |" in text
+    assert "AML.T0099 |" not in text  # tested since #136
     title, body = coverage.issue({"id": "AML.T0143", "name": "LLM Prompt Propagation", "maturity": "Demonstrated"},
                                  "2026.11")
     assert title == "ATLAS coverage: AML.T0143 LLM Prompt Propagation" and "corpus.py" in body

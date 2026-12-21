@@ -35,6 +35,15 @@ def cmd_export_gitlab(args) -> int:
     return 0
 
 
+def cmd_export_sigma(args) -> int:
+    from aisec.exports import sigma
+
+    paths = sigma.export(args.out)
+    print(f"{len(paths)} Sigma rules -> {args.out} (MCP gateway log and Bedrock CloudTrail; convert them with "
+          "sigma-cli for your SIEM)")
+    return 0
+
+
 def cmd_export_ocsf(args) -> int:
     from aisec.exports import ocsf as export_ocsf
     from aisec.exports import sarif as export_sarif
@@ -148,6 +157,10 @@ def register(sub) -> None:
     exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])
     exo.add_argument("--ndjson", action="store_true", help="one event per line (log shippers) instead of a JSON array")
     exo.set_defaults(fn=cmd_export_ocsf)
+    exsg = exs.add_parser("sigma", help="Sigma rules for AI attacks at runtime (MCP gateway log, Bedrock LLMjacking "
+                                        "in CloudTrail), for any SIEM")
+    exsg.add_argument("--out", default="detections/sigma", help="folder for the rule files")
+    exsg.set_defaults(fn=cmd_export_sigma)
     exb = exs.add_parser("bloodhound", help="attack paths as a BloodHound OpenGraph payload (explore them in BloodHound CE)")
     exb.add_argument("inventories", nargs="+", help="aisec inventories (recon aws / k8s); AWS + Kubernetes give the EKS graph")
     exb.add_argument("--out", default="out/aisec.opengraph.json")

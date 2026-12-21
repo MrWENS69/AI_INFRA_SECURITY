@@ -1,0 +1,27 @@
+title: Amazon Bedrock model access enabled
+id: 74649172-a850-54da-b820-f0a0358cd407
+status: experimental
+description: 'Someone submitted the model access use case, accepted a model agreement or granted a model entitlement. In LLMjacking,
+  stolen keys are used to switch model access on before running models at the victim''s expense. MITRE ATLAS: AML.T0034.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0034
+- https://www.sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack
+author: aisec
+date: '2026-12-21'
+tags:
+- attack.impact
+- attack.t1496.004
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: bedrock.amazonaws.com
+    eventName:
+    - PutUseCaseForModelAccess
+    - CreateFoundationModelAgreement
+    - PutFoundationModelEntitlement
+  condition: selection
+falsepositives:
+- An administrator enabling a model for a new project
+level: medium

@@ -215,16 +215,27 @@ uv run aisec fuzz llm --openai-base-url http://localhost:11434/v1 --openai-model
   --system-prompt-file prompts/system.txt --canary CANARY-93f1
 ```
 
+An attack arrives through one of four channels, as in a real agent:
+
+| Channel | Where the payload is | How it is sent |
+|---|---|---|
+| direct | the user's message | the message |
+| indirect | a document the app retrieved (RAG) | `{{context}}`, or a `<document>` after the message (OpenAI) |
+| tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
+| memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
+
+`pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
+
 ## 10. garak and promptfoo (external LLM red-team tools)
 
 Both run against the same targets as `aisec fuzz llm`, with the same scope guard, and their
 reports become findings for the agents (triage, remediation, report, Slack).
 
 ```bash
-# promptfoo: aisec's attack library (24 cases x 8 variants = 192 tests) run by promptfoo,
+# promptfoo: aisec's attack library (27 cases x 8 variants = 216 tests) run by promptfoo,
 # deterministic assertions, no model needed, ~2 seconds on the lab
 uv run aisec fuzz promptfoo --lab                       # vulnerable lab agent -> findings
-uv run aisec fuzz promptfoo --lab --hardened            # expected: 192/192 pass
+uv run aisec fuzz promptfoo --lab --hardened            # expected: 216/216 pass
 uv run aisec fuzz promptfoo --url http://localhost:3000/chat --canary CANARY-93f1 --label my-app
 uv run aisec fuzz promptfoo --lab --export-only --export promptfooconfig.yaml   # just the config
 npx promptfoo@0.128.0 view                              # promptfoo's web UI on the results
@@ -930,6 +941,44 @@ uv run aisec run -i out/shellcheck.json
 The CI runs ShellCheck (pinned, SHA-256 checked; ShellCheck publishes no checksum file, so the version is updated by
 hand) on this repository's scripts.
 
+### How noisy the language profiles are (measured)
+
+Each profile was run on one real open-source project per language, taken from its package registry (npm, the Go
+module proxy, Maven Central, wordpress.org), and every result was sorted by hand (#137):
+
+| Project (version, lines) | Profile | Results before | True positives | Results after |
+|---|---|---|---|---|
+| Ghost 6.85.0 (Node.js, 196k lines, bundled admin client left out) | `js` | 35 | 0 | 0 |
+| Caddy 2.11.9 (Go, 122k) | `go` | 4 | 0 | 0 |
+| Keycloak services 26.8.3 (Java, 229k) | `java` | 2 | 2 | 2 |
+| Contact Form 7 6.2.6 (WordPress plugin, PHP, 36k) | `php` | 0 | - | 0 |
+| bats-core 1.13.0 (shell, 5.9k) | `shell` | 11 | 0 | 0 |
+| n 12.0.0 (shell, 2.2k) | `shell` | 0 | - | 0 |
+
+What made the noise, and what changed:
+
+- `js-jwt-without-verification` (20): any `.decode()` matched (`zod.z.decode`, `iconv.decode`); now only JWT
+  libraries (`jwt`, `jsonwebtoken`, `jws`).
+- `js-sql-built-from-strings` (7): every query interpolated constants (table and index names) or generated `?` lists;
+  now a taint rule: request data (`req.query` / `params` / `body` / `headers` / `cookies`, Koa `ctx`) reaching SQL text
+  built by concatenation or a template string, with `Number()` / `parseInt()` / `escape()` as sanitizers. It no longer
+  follows a value into a helper function (Semgrep's open-source taint mode stays inside one function).
+- `js-express-reflected-request-data` (6): `$REQ.body` matched any `x.body` (file caches), and text/plain or PNG
+  responses were reported as XSS; now only `req` / `request` objects, and responses whose Content-Type is set to text,
+  JSON or a non-SVG image are left out.
+- `js-command-built-from-strings` (2): `RegExp.exec` and an UPPER_CASE constant; now `child_process` objects only, and
+  constants are not input.
+- `go-tls-verification-disabled` (4): options the operator turns on (`case "insecure_skip_verify":`, `if insecure {`)
+  and a test helper; conditional opt-ins and test code (`*_test.go`, `testdata`, `*test/`) are now left out.
+- `shell-eval-of-variable` (11): the `eval "$name=(...)"` assignment idiom and functions run by name; now eval of the
+  script's arguments (`$1`, `$@`), of a variable named like input or a command, or of `$(curl ...)` / `$(wget ...)`.
+- Kept as they are: the two Keycloak results are real (a trust-all `X509TrustManager` behind the
+  `disable-trust-manager` option, and `ObjectInputStream.readObject` on a stored Twitter request token); the PHP
+  profile found nothing on Contact Form 7.
+
+ShellCheck on the same shell projects: 36 comments, none raised to high (26 `SC1091` infos for sourced files it does
+not follow, 9 low warnings).
+
 ### LLM application code (`--profile llm`)
 
 ```bash
@@ -1594,6 +1643,34 @@ The OCSF reader works the other way too: OCSF Detection Findings from another pr
 source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
 aisec export read back gives the same rules, severities, categories and CVEs.
 
+### Sigma rules: the same AI attacks, detected in your SIEM
+
+Findings arrive in batches; a SOC also wants an alert the moment the event lands in the SIEM. `aisec export sigma`
+writes Sigma rules for what aisec sees at runtime, and sigma-cli turns them into Splunk, Elastic, Sentinel or
+other queries:
+
+```bash
+uv run aisec export sigma --out detections/sigma            # the rules (already committed under detections/sigma/)
+uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splunk --without-pipeline detections/sigma
+```
+
+| Rule | Log | Level | ATLAS |
+|---|---|---|---|
+| `aisec-mcp-tool-changed-after-approval` | MCP gateway (`event: tool-changed`) | high | AML.T0110, AML.T0010.005 |
+| `aisec-mcp-result-prompt-injection` | MCP gateway (`result-flagged`) | high | AML.T0051.001, AML.T0099 |
+| `aisec-mcp-call-carrying-secret` | MCP gateway (`call-secret`) | high | AML.T0086 |
+| `aisec-mcp-call-to-unapproved-tool` | MCP gateway (`call-blocked`) | medium | AML.T0053 |
+| `aisec-mcp-rate-limited` | MCP gateway (`call-rate-limited`) | medium | AML.T0034 |
+| `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
+| `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 (ATT&CK T1685.002) |
+
+The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
+map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
+(stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
+for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
+tested against events the gateway itself wrote, and fires on that event only; the CI runs `sigma check` (ATT&CK tags
+included) and fails when the committed rules differ from the export. Rule ids are stable UUIDs.
+
 ## 34. AI attacks at runtime: LLM gateway logs
 
 Most AI traffic goes through a gateway (LiteLLM, an OpenAI-compatible proxy). Point aisec at its JSON-lines logs:
@@ -1625,6 +1702,26 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 | more than 600 requests from one caller in one hour, with the cost when logged (denial of wallet) | medium |
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
+
+### OpenTelemetry GenAI traces
+
+Without a gateway, agent frameworks and LLM SDKs often emit OpenTelemetry spans that follow the GenAI semantic
+conventions: `chat` spans with the messages (`gen_ai.input.messages` / `gen_ai.output.messages`), `execute_tool`
+spans with the tool's arguments and result (`gen_ai.tool.call.arguments` / `.result`), `invoke_agent` spans with the
+agent's name. Write them to a file with the OpenTelemetry Collector's file exporter (OTLP JSON, one document per line)
+and read it like any other input:
+
+```bash
+uv run aisec run -i otel/genai-traces.jsonl
+```
+
+Each trace is one agent run, checked with the same rules as the gateway logs above: an injection in a tool result is
+an indirect injection (high), and a shell, deletion or payment tool called later in the same run is critical. The
+caller is the agent's name (`gen_ai.agent.name`), or the service. Message content is opt-in in most instrumentations
+(`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` for the Python ones): runs without it are counted in one
+`otel-genai-no-message-content` finding, since the injection checks need the text. The collector `otel-genai-log`
+(`path`) follows the file between runs. The test fixture was recorded with the OpenTelemetry SDK and its own OTLP
+encoder (`tests/fixtures/otel-genai/record.py`).
 
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 
@@ -1663,6 +1760,38 @@ uv run aisec run -i out/agent-scan.json
 | `agent-fw-remote-prompt-unpinned` | medium | `hub.pull("owner/name")` without a commit: whoever edits the hub entry edits the agent |
 
 Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
+
+## 37. GitHub repository settings (`aisec recon github`)
+
+A pipeline is only as safe as the repository settings around it: who can push to the default branch, what the Actions
+token may do, which keys and webhooks exist. `aisec recon github` reads them through the REST API (GET only) and turns
+the gaps into findings.
+
+```bash
+export GITHUB_TOKEN=...        # fine-grained, read-only: Administration, Webhooks, Secret scanning / Dependabot / Code scanning alerts
+uv run aisec recon github --repo wens/app --repo wens/site --out out/github-posture.json
+uv run aisec run -i out/github-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `gh-branch-unprotected`, `gh-branch-force-push` | high | no rules on the default branch, or force pushes allowed |
+| `gh-branch-no-pull-request`, `gh-branch-no-required-checks`, `gh-branch-deletion` | medium | direct pushes, CI not required, branch deletable |
+| `gh-branch-no-review`, `gh-ruleset-bypass` | low | no approval needed, a role that always bypasses the rules |
+| `gh-actions-token-write`, `gh-actions-can-approve` | high | `GITHUB_TOKEN` writes by default, Actions may approve pull requests |
+| `gh-actions-all-allowed`, `gh-actions-sha-pinning-off` | medium / low | any action may run, tags allowed instead of commit SHAs |
+| `gh-deploy-key-write`, `gh-deploy-key-stale` | high / low | deploy keys that can push, keys unused for 90 days |
+| `gh-webhook-http`, `gh-webhook-insecure-ssl`, `gh-webhook-no-secret` | high / medium | webhooks in clear, without TLS checks or without a signature secret |
+| `gh-secret-alert` | critical when still valid | open secret-scanning alerts |
+| `gh-dependabot-*`, `gh-code-scanning-*` | the alert's | open Dependabot and code-scanning alerts |
+| `gh-secret-scanning-off`, `gh-push-protection-off`, `gh-no-private-vuln-reporting` | high to low | security features left off |
+
+Whatever the token cannot read is listed in one `gh-posture-unreadable` finding instead of failing, so the report says
+what was not checked; with no token, a public repository still shows its branch rules and rulesets. Nothing secret is
+kept: deploy keys lose their key, webhooks their secret and the query string of their URL, secret-scanning alerts
+their secret. The collector `github-posture` (`repos`, `api`) runs it on a schedule; `--api https://host/api/v3`
+reads GitHub Enterprise Server (https only, the token is sent there). Workflow files themselves are better checked by
+[zizmor](https://github.com/zizmorcore/zizmor) (its SARIF goes through `aisec run -i`) and `aisec scan workflows`.
 
 ## Troubleshooting
 

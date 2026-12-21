@@ -20,7 +20,11 @@ rules:
     languages: [bash]
     severity: WARNING
     metadata: {cwe: "CWE-95: Eval Injection", category: security, profile: shell}
-    pattern-regex: (?m)^\s*eval\s+["']?\$
+    # since #137: on bats-core, the 11 results were the `eval "$name=(...)"` assignment idiom and functions run by
+    # name. Kept: eval of the script's arguments, of a variable named like input or a command, or of a download.
+    pattern-either:
+      - pattern-regex: (?m)^\s*eval\s+["']?\$(\{)?([1-9@*]|[A-Za-z_]*(?i:input|cmd|command|query|request|payload|user_)[A-Za-z0-9_]*)\b(?!\}?=)
+      - pattern-regex: (?m)^\s*eval\s+["']?\$\((curl|wget)\b
 
   - id: shell-rm-rf-unguarded-variable
     message: rm -rf on a path that starts with a variable. If the variable is empty or unset, the command deletes from the root ("rm -rf /"). Use "${VAR:?}" so the script stops when it is empty, and set -u.

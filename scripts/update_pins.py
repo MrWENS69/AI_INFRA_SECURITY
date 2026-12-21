@@ -80,6 +80,7 @@ TOOLS = [
     Tool("mkdocs", ("pypi", "mkdocs"), {".github/workflows/docs.yml": [Pin("MKDOCS_VERSION")]}),
     Tool("mkdocs-material", ("pypi", "mkdocs-material"), {".github/workflows/docs.yml": [Pin("MKDOCS_MATERIAL_VERSION")]}),
     Tool("zizmor", ("pypi", "zizmor"), {".github/workflows/security-pipeline.yml": [Pin("ZIZMOR_VERSION")]}),
+    Tool("sigma-cli", ("pypi", "sigma-cli"), {".github/workflows/security-pipeline.yml": [Pin("SIGMA_CLI_VERSION")]}),
     Tool("ruff", ("pypi", "ruff"), {".github/workflows/security-pipeline.yml": [Pin("RUFF_VERSION")]}),
     Tool("garak", ("pypi", "garak"), {".github/workflows/security-pipeline.yml": [Pin("GARAK_VERSION")]}),
     Tool("moto", ("pypi", "moto"), {".github/workflows/security-pipeline.yml": [Pin("MOTO_VERSION")]}),

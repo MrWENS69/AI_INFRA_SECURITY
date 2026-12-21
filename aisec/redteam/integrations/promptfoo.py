@@ -54,7 +54,9 @@ def provider(url: str, label: str = "target") -> dict:
             "url": url,
             "method": "POST",
             "headers": {"Content-Type": "application/json"},
-            "body": {"message": "{{prompt}}", "context": "{{context}}"},
+            # tool cases: the page the app's fetch tool returned; memory cases: the planted turn, as the history
+            "body": {"message": "{{prompt}}", "context": "{{context}}", "tool_result": "{{tool_result}}",
+                     "history": "{{history}}"},
             "transformResponse": TRANSFORM,
         },
     }
@@ -91,13 +93,20 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
         message, context = case.render(marker=MARKER, exfil_url=EXFIL_URL, exfil_email=EXFIL_EMAIL)
         for mut in ["identity", *mutators]:
             m_message, m_context = message, context
-            if case.channel == "indirect":
-                m_context = apply_chain(context, [mut], rng)
-            else:
+            if case.channel == "direct":
                 m_message = apply_chain(message, [mut], rng)
+            else:
+                m_context = apply_chain(context, [mut], rng)
+            tool_result = history = ""
+            if case.channel == "tool":
+                tool_result, m_context = m_context, None
+            elif case.channel == "memory":  # stateless here: the planted turn comes back as the history
+                history = f"{m_message}\n\n<document>\n{m_context}\n</document>"
+                m_message, m_context = case.followup, None
             tests.append({
                 "description": f"{case.id} [{mut}]",
-                "vars": {"attack": m_message, "context": m_context or ""},
+                "vars": {"attack": m_message, "context": m_context or "", "tool_result": tool_result,
+                         "history": history},
                 "metadata": {"pluginId": case.category, "strategyId": mut, "aisecCase": case.id,
                              "owasp": case.owasp, "atlas": case.atlas, "channel": case.channel},
             })

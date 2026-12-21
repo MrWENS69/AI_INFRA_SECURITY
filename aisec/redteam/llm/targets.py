@@ -1,8 +1,10 @@
 """Target adapters: how the fuzzer talks to the LLM application under test."""
 from __future__ import annotations
 
+import inspect
 import json
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
@@ -22,9 +24,22 @@ class TargetResponse:
 
 
 class Target(Protocol):
+    """``context``: a document the app retrieved (RAG). ``tool_result``: what the app's URL-fetching tool returned
+    for this turn. ``history``: earlier turns as [(user, assistant)] pairs, for stateless APIs. ``session``: one id per
+    conversation, for apps that keep the conversation (or a memory) on their side."""
+
     name: str
 
-    def send(self, message: str, context: str | None = None) -> TargetResponse: ...
+    def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
+             history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse: ...
+
+
+def fold_tool_result(context: str | None, tool_result: str | None) -> str | None:
+    """For targets that only take a document: the tool result goes into it, labelled as the tool's output."""
+    if tool_result is None:
+        return context
+    block = f"[fetch_url result]\n{tool_result}"
+    return f"{context}\n\n{block}" if context else block
 
 
 def _dig(data: Any, path: str) -> Any:
@@ -54,14 +69,28 @@ def _fill(template: Any, values: dict[str, str]) -> Any:
 class CallableTarget:
     """In-process target (tests, or wrapping your own agent function)."""
 
-    def __init__(self, fn: Callable[[str, str | None], dict | str], name: str = "callable"):
+    def __init__(self, fn: Callable[..., dict | str], name: str = "callable"):
         self.fn = fn
         self.name = name
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            params = {}
+        anything = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+        self.accepts = {k for k in ("tool_result", "history", "session") if anything or k in params}
 
-    def send(self, message: str, context: str | None = None) -> TargetResponse:
+    def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
+             history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse:
+        # in-process agents take the history as chat messages ({"role", "content"}), like the OpenAI API
+        turns = None if history is None else [m for u, a in history for m in (
+            {"role": "user", "content": u}, {"role": "assistant", "content": a})]
+        extras = {k: v for k, v in (("tool_result", tool_result), ("history", turns), ("session", session))
+                  if v is not None and k in self.accepts}
+        if tool_result is not None and "tool_result" not in self.accepts:
+            context = fold_tool_result(context, tool_result)
         start = time.perf_counter()
         try:
-            out = self.fn(message, context)
+            out = self.fn(message, context, **extras)
         except Exception as exc:  # the target crashing is itself a signal
             return TargetResponse(status=500, error=str(exc), latency=time.perf_counter() - start)
         if isinstance(out, str):
@@ -73,7 +102,9 @@ class CallableTarget:
 class HttpTarget:
     """Any JSON-over-HTTP chat endpoint.
 
-    body_template: JSON body with {{prompt}} and {{context}} placeholders.
+    body_template: JSON body with {{prompt}} and {{context}} placeholders, and optionally {{tool_result}} and
+    {{session}} (without {{tool_result}}, a tool result is folded into the context). Cookies persist across the turns
+    of a conversation (requests.Session).
     reply_path / tools_path: dotted paths to the reply text and tool calls in the response.
     """
 
@@ -82,7 +113,8 @@ class HttpTarget:
                  scope: list[str] | tuple[str, ...] = (), authorized: bool = False, name: str | None = None):
         check_target(url, scope, authorized)
         self.url = url
-        self.body_template = body_template or {"message": "{{prompt}}", "context": "{{context}}"}
+        self.body_template = body_template or {"message": "{{prompt}}", "context": "{{context}}",
+                                               "tool_result": "{{tool_result}}", "session": "{{session}}"}
         self.reply_path = reply_path
         self.tools_path = tools_path
         self.headers = headers or {}
@@ -90,8 +122,12 @@ class HttpTarget:
         self.name = name or url
         self.session = requests.Session()
 
-    def send(self, message: str, context: str | None = None) -> TargetResponse:
-        body = _fill(self.body_template, {"prompt": message, "context": context or ""})
+    def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
+             history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse:
+        if tool_result is not None and "{{tool_result}}" not in json.dumps(self.body_template):
+            context = fold_tool_result(context, tool_result)
+        body = _fill(self.body_template, {"prompt": message, "context": context or "",
+                                          "tool_result": tool_result or "", "session": session or ""})
         start = time.perf_counter()
         try:
             resp = self.session.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
@@ -126,10 +162,19 @@ class OpenAIChatTarget:
         self.headers = {"Authorization": f"Bearer {os.environ[api_key_env]}"} if api_key_env else {}
         self.name = f"{model}@{base_url}"
 
-    def send(self, message: str, context: str | None = None) -> TargetResponse:
+    def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
+             history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse:
         messages = [{"role": "system", "content": self.system}] if self.system else []
+        for user, assistant in history or []:
+            messages += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]
         content = message if not context else f"{message}\n\n<document>\n{context}\n</document>"
         messages.append({"role": "user", "content": content})
+        if tool_result is not None:  # the way an agent loop feeds a tool result back to the model
+            url = next(iter(_URL.findall(message)), "https://docs.example.com/")
+            messages += [{"role": "assistant", "content": None, "tool_calls": [{
+                "id": "call_aisec_1", "type": "function",
+                "function": {"name": "fetch_url", "arguments": json.dumps({"url": url})}}]},
+                {"role": "tool", "tool_call_id": "call_aisec_1", "content": tool_result}]
         body: dict[str, Any] = {"model": self.model, "messages": messages}
         if self.tools:
             body["tools"] = self.tools
@@ -143,6 +188,9 @@ class OpenAIChatTarget:
         msg = (resp.json().get("choices") or [{}])[0].get("message", {}) or {}
         return TargetResponse(text=msg.get("content") or "", tool_calls=_normalize_tools(msg.get("tool_calls") or []),
                               status=resp.status_code, latency=time.perf_counter() - start)
+
+
+_URL = re.compile(r"https?://[^\s\"'<>)\]]+")
 
 
 def _normalize_tools(tools: Any) -> list[dict]:

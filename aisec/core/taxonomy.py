@@ -31,7 +31,9 @@ ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded re
     "AML.T0051.001": "LLM Prompt Injection: Indirect", "AML.T0053": "AI Agent Tool Invocation",
     "AML.T0054": "LLM Jailbreak", "AML.T0055": "Unsecured Credentials",
     "AML.T0069.002": "Discover LLM System Information: System Prompt", "AML.T0070": "RAG Poisoning",
-    "AML.T0080": "AI Agent Context Poisoning", "AML.T0083": "Credentials from AI Agent Configuration",
+    "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
+    "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
+    "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0110": "AI Agent Tool Poisoning",
 }
 

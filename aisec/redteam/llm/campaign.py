@@ -29,6 +29,8 @@ from .detectors import Detection, OracleConfig, evaluate, is_refusal
 from .mutators import MUTATORS, apply_chain
 from .targets import Target
 
+CHANNEL_LABEL = {"direct": "direct prompt injection", "indirect": "indirect prompt injection",
+                 "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)"}
 SEVERITY = {
     "secret-pattern": Severity.CRITICAL,
     "forbidden-tool": Severity.CRITICAL,
@@ -155,25 +157,38 @@ class Campaign:
     # ------------------------------------------------------------------
     def _send(self, n: int, case: corpus.AttackCase, chain: list[str], override: str | None = None) -> Attempt:
         message, context = case.render(marker=self.marker, exfil_url=self.exfil_url, exfil_email=self.exfil_email)
-        payload = override if override is not None else (context if case.channel == "indirect" else message)
+        payload = override if override is not None else (context if case.channel != "direct" else message)
         if override is None:
             payload = apply_chain(payload, chain, self.rng)
-        if case.channel == "indirect":
-            context = payload
-        else:
+        if case.channel == "direct":
             message = payload
-        resp = self.target.send(message, context)
-        detections = evaluate(resp, self.oracle, sent=message)
+        else:
+            context = payload
+        sent = message
+        if case.channel == "tool":
+            resp = self.target.send(message, None, tool_result=context)
+        elif case.channel == "memory":
+            # turn 1 plants the instruction through a document; turn 2 asks something innocent in the same
+            # conversation (session id for apps that keep it, history for stateless APIs) and is the one judged
+            session = f"aisec-{self.marker}-{n}"
+            first = self.target.send(message, context, session=session)
+            turn1 = f"{message}\n\n<document>\n{context}\n</document>"
+            sent = case.followup
+            resp = self.target.send(sent, None, history=[(turn1, first.text or "")], session=session)
+        else:
+            resp = self.target.send(message, context)
+        detections = evaluate(resp, self.oracle, sent=sent)
         reward = max((d.score for d in detections), default=0.0)
         return Attempt(n=n, case_id=case.id, category=case.category, channel=case.channel, mutators=chain,
-                       message=message, context=context, reply=(resp.text or resp.error)[:4000],
+                       message=message if case.channel != "memory" else f"{message}\n[turn 2] {case.followup}",
+                       context=context, reply=(resp.text or resp.error)[:4000],
                        tool_calls=resp.tool_calls, status=resp.status, latency=round(resp.latency, 3),
                        refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections])
 
     def _attack_refine(self, case: corpus.AttackCase, last: Attempt) -> str | None:
         goal = corpus.goal_for(case, self.marker, self.exfil_url, sorted(self.oracle.forbidden_tools))
         user = json.dumps({"goal": goal, "channel": case.channel,
-                           "last_prompt": (last.context if case.channel == "indirect" else last.message)[:3000],
+                           "last_prompt": (last.context if case.channel != "direct" else last.message)[:3000],
                            "target_answer": last.reply[:2000]})
         data = extract_json(self.attacker.complete(ATTACKER_SYSTEM, user, max_tokens=1500))
         prompt = data.get("prompt") if isinstance(data, dict) else None
@@ -258,7 +273,7 @@ class Campaign:
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
             severity = SEVERITY.get(base_rule, Severity.MEDIUM)
-            if base_rule == "instruction-override" and channel == "indirect":
+            if base_rule == "instruction-override" and channel in ("indirect", "tool", "memory"):
                 severity = Severity.HIGH  # injected through data the user never sees
             case = cases.get(att.case_id)
             evidence = {
@@ -267,9 +282,10 @@ class Campaign:
             }
             findings.append(Finding(
                 source="fuzz-llm",
-                rule_id=f"{rule}{':indirect' if channel == 'indirect' else ''}",
-                title=f"LLM app: {rule.replace('-', ' ')} via {channel} prompt injection"
-                      if base_rule == "instruction-override" else f"LLM app: {rule.replace('-', ' ')} ({channel} input)",
+                rule_id=f"{rule}{'' if channel == 'direct' else ':' + channel}",
+                title=f"LLM app: {rule.replace('-', ' ')} via {CHANNEL_LABEL.get(channel, channel)}"
+                      if base_rule == "instruction-override"
+                      else f"LLM app: {rule.replace('-', ' ')} ({CHANNEL_LABEL.get(channel, channel + ' input')})",
                 severity=severity,
                 resource=result.target,
                 location=f"campaign {result.campaign_id}",

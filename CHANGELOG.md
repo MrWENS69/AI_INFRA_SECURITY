@@ -20,6 +20,33 @@ minor version may change Python import paths, never the command line without a n
   and drops the raw secret fields before anything is written (tested); collector `scan-secrets`. (#146)
 - `aisec scan kubescape` runs Kubescape frameworks (`nsa`, `mitre`, `cis-v1.10.0`, `allcontrols`, checked against a
   fixed list) with `--keep-local`, optionally on a given kubeconfig; collector `scan-kubescape`. (#147)
+- `aisec recon github` (collector `github-posture`): a repository's settings through the REST API, read-only:
+  default branch rules and ruleset bypasses, the Actions token's default permissions and PR approval, allowed
+  actions, deploy keys that can push, webhooks without TLS or secret, open secret-scanning / Dependabot /
+  code-scanning alerts; what the token cannot read is reported, nothing secret is kept. (#4)
+- Agent attacks through a poisoned tool result (`tool-poison`, AML.T0099), a poisoned memory (`memory-poison`,
+  AML.T0080.000: planted in turn 1, triggered by an innocent question in turn 2) and a base64-encoded instruction
+  (`pi-encoded`, AML.T0068). Targets take a tool result, a history and a session id (HTTP body placeholders
+  `{{tool_result}}` / `{{session}}`, OpenAI tool messages); the lab agent has a per-session memory and returns its
+  tool calls in the OpenAI format too; the promptfoo suite carries both channels. 27 cases, all breaking the
+  vulnerable lab and stopped by the hardened one (tested in process, over both lab APIs and through promptfoo's
+  body). (#136)
+- `aisec export sigma`: Sigma rules for AI attacks at runtime, for any SIEM: the MCP gateway's events (tool changed
+  after approval, prompt injection in a tool result, call carrying a secret, unapproved tool, rate limit) and Amazon
+  Bedrock LLMjacking in CloudTrail (model access enabled, invocation logging deleted). Committed under
+  `detections/sigma/`, checked by `sigma check` in CI, each gateway rule tested on real gateway events. (#149)
+- OpenTelemetry GenAI traces (OTLP JSON from the Collector's file exporter): each trace is an agent run checked like
+  an LLM gateway record (injection in user messages or tool results, a dangerous tool after an injection, secrets,
+  volume); runs without message content are reported; collector `otel-genai-log`. Fixture recorded with the
+  OpenTelemetry SDK. (#150)
+
+### Changed
+
+- Semgrep language profiles measured on real projects (Ghost, Caddy, Keycloak, Contact Form 7, bats-core, n): 54
+  results, 2 true positives. Six rules tightened: JWT decode limited to JWT libraries, SQL and reflected XSS as taint
+  rules from request objects (non-HTML responses left out), commands from `child_process` only, Go
+  `InsecureSkipVerify` without conditional opt-ins and test code, shell `eval` of arguments, input-like variables or a
+  download. After: 2 results, both true positives; numbers per rule in the guide. (#137)
 
 ## v0.3.4 - 2026-12-21 - path validation on the labs, network and web discovery, more scanners ingested
 

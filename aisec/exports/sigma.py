@@ -1,0 +1,171 @@
+"""Sigma rules for the AI attacks aisec sees at runtime, to run in any SIEM (``aisec export sigma``).
+
+Two log sources:
+
+- aisec's MCP gateway log (``logsource: product aisec, service mcp-gateway``; JSON lines of format
+  ``aisec-mcp-gateway/1``): a tool definition changed after approval, a tool result that reads as a prompt injection,
+  a call carrying a secret, a call to an unapproved tool, a caller over its rate limit.
+- AWS CloudTrail for Amazon Bedrock (``product aws, service cloudtrail``): model access switched on and model
+  invocation logging deleted, the steps of LLMjacking (stolen keys used to run models at the victim's expense).
+  SigmaHQ already covers guardrails deleted or updated (``aws_cloudtrail_bedrock_guardrail_*``): use those.
+
+Rule ids are UUIDv5 of the rule name, so they stay the same from one export to the next; the files under
+``detections/sigma/`` are this module's output (a test keeps them in sync). ``matches`` evaluates the subset of
+Sigma these rules use, so tests can replay real events against them.
+"""
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+NAMESPACE = uuid.UUID("6f1c2a9e-4b7d-5e3f-9a1b-2c3d4e5f6a7b")
+DATE = "2026-12-21"
+ATLAS_URL = "https://atlas.mitre.org/techniques/"
+MCP = {"product": "aisec", "service": "mcp-gateway", "definition": "aisec mcp-gateway --log (JSON lines)"}
+CLOUDTRAIL = {"product": "aws", "service": "cloudtrail"}
+GW = "aisec-mcp-gateway/1"
+
+RULES: list[dict[str, Any]] = [
+    {"name": "aisec-mcp-tool-changed-after-approval", "level": "high", "logsource": MCP,
+     "title": "MCP tool definition changed after it was approved (rug pull)",
+     "description": "An MCP server changed the description or schema of a tool after it was reviewed and approved. "
+                    "The gateway withheld the new version; a changed description is how a trusted tool starts "
+                    "carrying hidden instructions.",
+     "detection": {"selection": {"format": GW, "event": "tool-changed"}, "condition": "selection"},
+     "atlas": ["AML.T0110", "AML.T0010.005"],
+     "falsepositives": ["A legitimate new version of the server: review the change, then approve it again"]},
+    {"name": "aisec-mcp-result-prompt-injection", "level": "high", "logsource": MCP,
+     "title": "MCP tool result reads as a prompt injection",
+     "description": "What a tool returned (a web page, a file, a ticket) contains instructions aimed at the AI "
+                    "agent. Depending on the gateway's setting the result was blocked or passed with a warning.",
+     "detection": {"selection": {"format": GW, "event": "result-flagged"}, "condition": "selection"},
+     "atlas": ["AML.T0051.001", "AML.T0099"], "falsepositives": ["Documentation about prompt injection"]},
+    {"name": "aisec-mcp-call-carrying-secret", "level": "high", "logsource": MCP,
+     "title": "MCP tool call carrying a secret",
+     "description": "An agent tried to send a credential (private key, token, password) through a tool call, the "
+                    "usual exfiltration step after a prompt injection. The gateway logs its type and hash, never "
+                    "its value.",
+     "detection": {"selection": {"format": GW, "event": "call-secret"}, "condition": "selection"},
+     "atlas": ["AML.T0086"], "attack": ["attack.exfiltration"],
+     "falsepositives": ["A tool whose job is to handle credentials (set its secrets policy to off)"]},
+    {"name": "aisec-mcp-call-to-unapproved-tool", "level": "medium", "logsource": MCP,
+     "title": "AI agent called an MCP tool that is not approved",
+     "description": "The agent called a tool the gateway does not list (withheld, never reviewed, or invented by an "
+                    "injected instruction). The server never received the call.",
+     "detection": {"selection": {"format": GW, "event": "call-blocked"}, "condition": "selection"},
+     "atlas": ["AML.T0053"], "falsepositives": ["A client caching an old tool list after a server update"]},
+    {"name": "aisec-mcp-rate-limited", "level": "medium", "logsource": MCP,
+     "title": "AI agent over its MCP tool rate limit",
+     "description": "An agent called a tool faster than its policy allows: a loop, or an injected instruction "
+                    "running up cost or hammering a backend.",
+     "detection": {"selection": {"format": GW, "event": "call-rate-limited"}, "condition": "selection"},
+     "atlas": ["AML.T0034"], "falsepositives": ["A batch job with a limit set too low"]},
+    {"name": "aisec-bedrock-model-access-enabled", "level": "medium", "logsource": CLOUDTRAIL,
+     "title": "Amazon Bedrock model access enabled",
+     "description": "Someone submitted the model access use case, accepted a model agreement or granted a model "
+                    "entitlement. In LLMjacking, stolen keys are used to switch model access on before running "
+                    "models at the victim's expense.",
+     "detection": {"selection": {"eventSource": "bedrock.amazonaws.com", "eventName": [
+         "PutUseCaseForModelAccess", "CreateFoundationModelAgreement", "PutFoundationModelEntitlement"]},
+         "condition": "selection"},
+     "atlas": ["AML.T0034"], "attack": ["attack.impact", "attack.t1496.004"],
+     "references": ["https://www.sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack"],
+     "falsepositives": ["An administrator enabling a model for a new project"]},
+    {"name": "aisec-bedrock-invocation-logging-deleted", "level": "high", "logsource": CLOUDTRAIL,
+     "title": "Amazon Bedrock model invocation logging deleted",
+     "description": "The account's model invocation logging was deleted: prompts and answers stop being recorded, "
+                    "which hides model abuse (LLMjacking) and leaked data.",
+     "detection": {"selection": {"eventSource": "bedrock.amazonaws.com",
+                                 "eventName": "DeleteModelInvocationLoggingConfiguration"}, "condition": "selection"},
+     "atlas": ["AML.T0034"], "attack": ["attack.defense-impairment", "attack.t1685.002"],  # ATT&CK v19+: was T1562.008
+     "falsepositives": ["Logging moved to another destination by an administrator"]},
+]
+
+
+def rule_id(name: str) -> str:
+    return str(uuid.uuid5(NAMESPACE, name))
+
+
+def to_sigma(rule: dict) -> dict:
+    """One rule as a Sigma document (field order as in the Sigma specification)."""
+    refs = [ATLAS_URL + t for t in rule.get("atlas", [])] + list(rule.get("references", []))
+    atlas = ", ".join(rule.get("atlas", []))
+    logsource = {k: v for k, v in rule["logsource"].items()}
+    return {
+        "title": rule["title"],
+        "id": rule_id(rule["name"]),
+        "status": "experimental",
+        "description": rule["description"] + (f" MITRE ATLAS: {atlas}." if atlas else ""),
+        "references": refs,
+        "author": "aisec",
+        "date": DATE,
+        "tags": list(rule.get("attack", [])),
+        "logsource": logsource,
+        "detection": rule["detection"],
+        "falsepositives": rule["falsepositives"],
+        "level": rule["level"],
+    }
+
+
+def export(out_dir: str | Path) -> list[Path]:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for rule in RULES:
+        doc = to_sigma(rule)
+        if not doc["tags"]:
+            doc.pop("tags")
+        path = out / f"{rule['name']}.yml"
+        path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120))
+        paths.append(path)
+    return paths
+
+
+# ---------------------------------------------------------------- evaluation (the subset of Sigma used above)
+def _field(event: dict, name: str) -> Any:
+    value: Any = event
+    for part in name.split("."):
+        value = value.get(part) if isinstance(value, dict) else None
+    return value
+
+
+def _value_matches(actual: Any, expected: Any, modifier: str) -> bool:
+    if isinstance(expected, list):
+        return any(_value_matches(actual, e, modifier) for e in expected)
+    if actual is None:
+        return expected is None
+    a, e = str(actual), str(expected)
+    if modifier == "contains":
+        return e.lower() in a.lower()
+    if modifier == "startswith":
+        return a.lower().startswith(e.lower())
+    if modifier == "endswith":
+        return a.lower().endswith(e.lower())
+    return a.lower() == e.lower()  # Sigma string matching is case-insensitive
+
+
+def _selection_matches(selection: dict, event: dict) -> bool:
+    for key, expected in selection.items():
+        name, _, modifier = key.partition("|")
+        if not _value_matches(_field(event, name), expected, modifier):
+            return False
+    return True
+
+
+def matches(doc: dict, event: dict) -> bool:
+    """Does a Sigma rule (as ``to_sigma`` writes it) match one event? Conditions: ``a``, ``a and not b``,
+    ``a or b``."""
+    det = doc["detection"]
+    cond = det["condition"].split()
+    result = _selection_matches(det[cond[0]], event)
+    i = 1
+    while i < len(cond):
+        op, negate = cond[i], cond[i + 1] == "not"
+        name = cond[i + 2] if negate else cond[i + 1]
+        value = _selection_matches(det[name], event) != negate
+        result = (result and value) if op == "and" else (result or value)
+        i += 3 if negate else 2
+    return result

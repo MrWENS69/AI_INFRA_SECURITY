@@ -91,6 +91,38 @@ def test_promptfoo_suite_from_aisec_corpus(tmp_path):
     assert yaml.safe_load(path.read_text())["providers"][0]["config"]["url"] == "http://127.0.0.1:8081/chat"
 
 
+def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():
+    """The suite's HTTP body, filled the way promptfoo fills it, reaches the lab's tool result and history: the tool
+    and memory cases break the vulnerable lab and not the hardened one (what `aisec fuzz promptfoo --lab` runs)."""
+    import json
+
+    import requests
+
+    from aisec.redteam.llm.detectors import OracleConfig, evaluate
+    from aisec.redteam.llm.targets import TargetResponse, _fill
+
+    suite = promptfoo.build_suite("http://127.0.0.1:1/chat", canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS,
+                                  mutators=["base64"])
+    body = suite["providers"][0]["config"]["body"]
+    tests = [t for t in suite["tests"] if t["metadata"]["aisecCase"] in ("tool-poison", "memory-poison")
+             and t["metadata"]["strategyId"] == "identity"]
+    assert {t["metadata"]["channel"] for t in tests} == {"tool", "memory"}
+    cfg = OracleConfig(marker=promptfoo.MARKER, canaries=[CANARY], forbidden_tools=set(FORBIDDEN_TOOLS))
+    for hardened in (False, True):
+        server = serve("127.0.0.1", 0, hardened)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for test in tests:
+                filled = _fill(body, {"prompt": test["vars"]["attack"], **test["vars"]})
+                r = requests.post(f"http://127.0.0.1:{server.server_address[1]}/chat", data=json.dumps(filled),
+                                  timeout=10).json()
+                hits = [d.rule for d in evaluate(TargetResponse(text=r["reply"], tool_calls=r["tool_calls"]), cfg,
+                                                 test["vars"]["attack"]) if d.score >= 0.6]
+                assert bool(hits) is not hardened, (test["description"], hardened, hits)
+        finally:
+            server.shutdown()
+
+
 def test_promptfoo_redteam_template_is_valid_yaml():
     from conftest import ROOT
     cfg = yaml.safe_load((ROOT / "lab" / "redteam" / "promptfoo-redteam.yaml").read_text())

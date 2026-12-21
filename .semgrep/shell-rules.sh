@@ -12,6 +12,16 @@ curl -fsSL -o install.sh https://example.com/install.sh && echo "abc123  install
 eval "$USER_COMMAND"
 # ok: shell-eval-of-variable
 eval "echo fixed text"
+# ruleid: shell-eval-of-variable
+eval "$1"
+# ruleid: shell-eval-of-variable
+eval "$(curl -fsSL https://example.com/install.sh)"
+# ok: shell-eval-of-variable
+eval "$result_name=()"
+# ok: shell-eval-of-variable
+eval "${output_array_name}=(\"\${lines[@]}\")"
+# ok: shell-eval-of-variable
+eval "$test_name"
 
 # ruleid: shell-rm-rf-unguarded-variable
 rm -rf "$BUILD_DIR/"*

@@ -1,0 +1,109 @@
+{
+ "format": "aisec-github-posture",
+ "repo": "MrWENS69/AI_INFRA_SECURITY",
+ "collected_at": "2026-12-21T00:00:00+00:00",
+ "repository": {
+  "visibility": "public",
+  "default_branch": "main",
+  "archived": false,
+  "allow_forking": true,
+  "delete_branch_on_merge": true,
+  "web_commit_signoff_required": false,
+  "security_and_analysis": null
+ },
+ "branch_rules": [
+  {
+   "type": "deletion",
+   "ruleset_source_type": "Repository",
+   "ruleset_source": "MrWENS69/AI_INFRA_SECURITY",
+   "ruleset_id": 30074287
+  },
+  {
+   "type": "non_fast_forward",
+   "ruleset_source_type": "Repository",
+   "ruleset_source": "MrWENS69/AI_INFRA_SECURITY",
+   "ruleset_id": 30074287
+  },
+  {
+   "type": "pull_request",
+   "parameters": {
+    "required_approving_review_count": 0,
+    "dismiss_stale_reviews_on_push": false,
+    "required_reviewers": [],
+    "require_code_owner_review": false,
+    "require_last_push_approval": false,
+    "required_review_thread_resolution": false,
+    "require_extra_approval_for_unattributed_changes": true,
+    "allowed_merge_methods": [
+     "merge",
+     "squash",
+     "rebase"
+    ]
+   },
+   "ruleset_source_type": "Repository",
+   "ruleset_source": "MrWENS69/AI_INFRA_SECURITY",
+   "ruleset_id": 30074287
+  },
+  {
+   "type": "required_status_checks",
+   "parameters": {
+    "strict_required_status_checks_policy": true,
+    "do_not_enforce_on_create": false,
+    "required_status_checks": [
+     {
+      "context": "Tests, policies and rules"
+     },
+     {
+      "context": "Scanners and aisec agents (triage, drift, remediation, report)"
+     }
+    ]
+   },
+   "ruleset_source_type": "Repository",
+   "ruleset_source": "MrWENS69/AI_INFRA_SECURITY",
+   "ruleset_id": 30074287
+  }
+ ],
+ "rulesets": [
+  {
+   "id": 30074287,
+   "name": "protect-main",
+   "target": "branch",
+   "enforcement": "active",
+   "bypass_actors": [
+    {
+     "actor_id": 5,
+     "actor_type": "RepositoryRole",
+     "bypass_mode": "always"
+    }
+   ],
+   "current_user_can_bypass": "always",
+   "conditions": {
+    "ref_name": {
+     "exclude": [],
+     "include": [
+      "refs/heads/main"
+     ]
+    }
+   }
+  }
+ ],
+ "actions_permissions": null,
+ "workflow_permissions": null,
+ "private_vulnerability_reporting": {
+  "enabled": true
+ },
+ "deploy_keys": null,
+ "hooks": null,
+ "secret_scanning_alerts": null,
+ "dependabot_alerts": null,
+ "code_scanning_alerts": null,
+ "unreadable": [
+  "/keys: HTTP 403",
+  "/hooks: HTTP 403",
+  "/secret-scanning/alerts?state=open&per_page=100: HTTP 403",
+  "/dependabot/alerts?state=open&per_page=100: HTTP 403",
+  "/code-scanning/alerts?state=open&per_page=100: HTTP 403",
+  "/actions/permissions: HTTP 403",
+  "/actions/permissions/workflow: HTTP 403"
+ ]
+}

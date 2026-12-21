@@ -113,7 +113,7 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
     from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT
 
     agent = agent_factory(cfg)
-    target = CallableTarget(lambda m, c: agent.chat(m, c), name=cfg.label)
+    target = CallableTarget(agent.chat, name=cfg.label)  # tool results, history and session pass through
     campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
                         budget=budget, seed=seed)
     start = time.perf_counter()

@@ -1,0 +1,21 @@
+title: AI agent over its MCP tool rate limit
+id: 32fae5d5-35ee-5b40-80af-14a6a161435d
+status: experimental
+description: 'An agent called a tool faster than its policy allows: a loop, or an injected instruction running up cost or
+  hammering a backend. MITRE ATLAS: AML.T0034.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0034
+author: aisec
+date: '2026-12-21'
+logsource:
+  product: aisec
+  service: mcp-gateway
+  definition: aisec mcp-gateway --log (JSON lines)
+detection:
+  selection:
+    format: aisec-mcp-gateway/1
+    event: call-rate-limited
+  condition: selection
+falsepositives:
+- A batch job with a limit set too low
+level: medium

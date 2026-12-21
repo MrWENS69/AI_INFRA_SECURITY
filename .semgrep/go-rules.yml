@@ -41,9 +41,26 @@ rules:
     languages: [go]
     severity: ERROR
     metadata: {cwe: "CWE-295: Improper Certificate Validation", category: security, profile: go}
-    pattern-either:
-      - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
-      - pattern: $CFG.InsecureSkipVerify = true
+    # since #137: on Caddy, the four results were options the operator turns on (a `case "insecure_skip_verify":`,
+    # an `if insecure {`) and a test helper. Conditional opt-ins and test code are left out; hard-coded ones stay.
+    paths:
+      exclude: ["*_test.go", "**/testdata/**", "**/*test/**"]
+    patterns:
+      - pattern-either:
+          - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+          - pattern: $CFG.InsecureSkipVerify = true
+      - pattern-not-inside: |
+          if $COND { ... }
+      - pattern-not-inside: |
+          switch $V {
+          case $C:
+            ...
+          }
+      - pattern-not-inside: |
+          switch {
+          case $C:
+            ...
+          }
 
   - id: go-weak-random-for-secrets
     message: math/rand is predictable. A token, password, key or session id made with it can be guessed. Use crypto/rand.
