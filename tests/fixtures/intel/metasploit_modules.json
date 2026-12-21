@@ -1,0 +1,16 @@
+{
+  "exploit_multi/http/log4shell_header_injection": {
+    "name": "Log4Shell HTTP Header Injection", "fullname": "exploit/multi/http/log4shell_header_injection",
+    "type": "exploit", "ref_name": "multi/http/log4shell_header_injection",
+    "references": ["CVE-2021-44228", "CVE-2021-45046", "URL-https://example.com/advisory"]
+  },
+  "auxiliary_scanner/ssl/openssl_heartbleed": {
+    "name": "OpenSSL Heartbeat (Heartbleed) Information Leak", "fullname": "auxiliary/scanner/ssl/openssl_heartbleed",
+    "type": "auxiliary", "ref_name": "scanner/ssl/openssl_heartbleed",
+    "references": ["CVE-2014-0160", "URL-https://example.com/heartbleed"]
+  },
+  "post_linux/gather/enum_system": {
+    "name": "Linux Gather System Information", "fullname": "post/linux/gather/enum_system",
+    "type": "post", "references": ["CVE-2099-0001"]
+  }
+}
