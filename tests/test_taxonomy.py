@@ -26,6 +26,7 @@ mcp-auto-approved-tools mcp-broad-filesystem mcp-container-escape mcp-credential
 mcp-remote-plaintext mcp-tool-changed mcp-tool-command-execution mcp-tool-exfiltration mcp-tool-flagged
 mcp-tool-invisible-text mcp-tool-new mcp-tool-poisoning mcp-tool-sensitive-file mcp-tool-shadowing
 mcp-unpinned-image mcp-unpinned-package
+cisco-mcp-prompt-injection cisco-mcp-tool-poisoning cisco-mcp-data-exfiltration cisco-mcp-credential-harvesting
 mcp-gateway-call-blocked mcp-gateway-call-confirmed mcp-gateway-call-declined mcp-gateway-call-needs-confirmation
 mcp-gateway-call-rate-limited mcp-gateway-call-secret mcp-gateway-result-flagged mcp-gateway-tool-changed
 mcp-gateway-tool-withheld

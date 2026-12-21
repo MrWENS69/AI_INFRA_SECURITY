@@ -1013,6 +1013,22 @@ In `aisec watch`, a `scan-mcp` collector (`paths`, `tools`, `urls`, `user_config
 compared with the previous one, so a changed tool description raises `mcp-tool-changed` (see
 `config/aisec.example.yaml`).
 
+### A second opinion: Cisco's MCP scanner
+
+Cisco AI Defense's [MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Apache-2.0) checks tool, prompt
+and resource texts with YARA rules, an LLM-as-judge or behavioral analysis. aisec reads its raw JSON, printed or
+written with `--output`:
+
+```bash
+uv tool install --python 3.13 cisco-ai-mcp-scanner
+mcp-scanner --analyzers yara --format raw --output out/cisco-mcp.json static --tools tools.json   # offline
+uv run aisec run -i out/cisco-mcp.json -i out/mcp-inventory.json
+```
+
+One finding per item and threat (`cisco-mcp-prompt-injection`, `cisco-mcp-tool-poisoning`,
+`cisco-mcp-data-exfiltration`, `cisco-mcp-credential-harvesting`...), with Cisco's AITech ids as tags and the OWASP /
+ATLAS ids of section 35. Items the scanner calls safe are skipped.
+
 ## 24. Runtime alerts from Falco
 
 Posture checks say what could happen; Falco says what is happening. aisec reads Falco's JSON alerts

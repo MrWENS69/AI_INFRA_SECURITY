@@ -281,6 +281,18 @@ entries:
     destructive: true
     verify: aisec scan mcp no longer reports ${rule_id} for ${resource_id}.
 
+  - id: cisco-mcp-scanner
+    match: {source: "^cisco-mcp-scanner$"}
+    title: Review the MCP item ${resource_id} flagged by Cisco's MCP scanner (${rule_id})
+    summary: The model obeys tool, prompt and resource texts. A flagged one must be blocked or contained until it is read by a person.
+    steps:
+      - "Disable the server (\"disabled\": true or remove it) or withhold the tool behind aisec mcp-gateway, then check what the agent did with it (logs, files read, mail sent)."
+      - "Compare with aisec scan mcp on the same configuration, and report the text to the server's maintainer."
+      - "Re-enable it only after reading the text, pinned to the reviewed version (aisec scan mcp --baseline catches later changes)."
+    policy_kind: process
+    destructive: true
+    verify: mcp-scanner no longer flags ${resource_id}.
+
   - id: mcp-gateway
     match: {source: "^mcp-gateway$"}
     title: Review what the MCP gateway stopped on ${resource_id} (${rule_id})

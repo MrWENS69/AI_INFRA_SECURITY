@@ -2,7 +2,7 @@
 
 | Risk | How aisec checks it |
 |---|---|
-| MCP servers given to agents: unpinned packages, secrets in configs, poisoned or changing tool descriptions, auto-approved tools | `aisec scan mcp`; the MCP gateway (`aisec mcp-gateway`) only passes approved tools, screens tool results, stops calls that carry secrets out |
+| MCP servers given to agents: unpinned packages, secrets in configs, poisoned or changing tool descriptions, auto-approved tools | `aisec scan mcp`; the MCP gateway (`aisec mcp-gateway`) only passes approved tools, screens tool results, stops calls that carry secrets out; Cisco's MCP scanner results are read too (`aisec run -i`) |
 | Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, six languages) | `aisec scan docs` |
 | Model files that run code when loaded (pickle, PyTorch, joblib, NumPy) | `aisec scan model` (never loads them) |
 | AI agents in GitHub Actions that anyone can steer through an issue or a pull request | `aisec scan workflows` |

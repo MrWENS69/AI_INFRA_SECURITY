@@ -23,6 +23,9 @@ minor version may change Python import paths, never the command line without a n
   configurations are read too. (#117)
 - `aisec audit ai --exclude <glob>` and the action's `exclude` input leave deliberately vulnerable test fixtures out
   of the model file and agent framework scans (and of the AI-BOM). (#117)
+- Cisco AI Defense MCP Scanner results (`mcp-scanner --format raw`, printed or `--output`) become findings next to
+  `aisec scan mcp`: one per tool / prompt / resource and threat, with Cisco's AITech ids and the OWASP / ATLAS ids.
+  Fixtures recorded from mcp-scanner 4.8.9. KubeHound needs a recorded export first: #125. (#121)
 
 ### Changed
 

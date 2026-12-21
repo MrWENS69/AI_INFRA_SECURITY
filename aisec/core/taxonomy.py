@@ -50,6 +50,14 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
      ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
     (r"^mcp-tool-(changed|new)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
     (r"^mcp-tool-command-execution$", ("LLM06",), ("ASI05",), ("AML.T0053",)),
+    # Cisco AI Defense MCP Scanner threats (YARA, LLM-as-judge): tool, prompt and resource texts
+    (r"^cisco-mcp-(prompt-injection|coercive-injection|tool-poisoning|tool-shadowing)$", ("LLM01",),
+     ("ASI01", "ASI04"), ("AML.T0051.001", "AML.T0053")),
+    (r"^cisco-mcp-data-exfiltration$", ("LLM02",), ("ASI02",), ("AML.T0057",)),
+    (r"^cisco-mcp-credential-harvesting$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    (r"^cisco-mcp-[a-z-]*(code-execution|command-injection|system-manipulation|script-injection|sql-injection)",
+     ("LLM06",), ("ASI05",), ("AML.T0053",)),
+    (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0053",)),
     # MCP gateway decisions
     (r"^mcp-gateway-(tool-withheld|tool-changed)$", ("LLM03",), ("ASI04",), ("AML.T0053",)),
     (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001",)),
@@ -107,7 +115,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
-AI_RULE = re.compile(r"^(agent-|mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|"
+AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|"
                      r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
 
 
