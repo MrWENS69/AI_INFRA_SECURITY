@@ -202,7 +202,9 @@ class WebRecon:
         tags = self._json(base + "api/tags")
         if isinstance(tags, dict) and isinstance(tags.get("models"), list):
             names = [str(m.get("name", "")) for m in tags["models"] if isinstance(m, dict)][:20]
-            found.append({"kind": "ollama", "path": "/api/tags", "models": names})
+            ver = self._json(base + "api/version")
+            version = str(ver.get("version") or "") if isinstance(ver, dict) else ""
+            found.append({"kind": "ollama", "path": "/api/tags", "models": names, "version": version})
         models = self._json(base + "v1/models")
         if isinstance(models, dict) and models.get("object") == "list" and isinstance(models.get("data"), list):
             # confirm it is really an inference server: /v1/chat/completions must exist (a GET gives 405, not 404);

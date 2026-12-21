@@ -7,6 +7,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` reads an open Ollama's version from `/api/version` and shows it in `web-ollama-exposed`
+  (e.g. "Ollama 0.40.25 API open to anyone"). Checked against Ollama 0.40.25 run locally. (#180)
 - `aisec recon web` confirms a generic OpenAI-compatible API by checking that `/v1/chat/completions` exists (a GET,
   never a prompt) before reporting `web-model-api-exposed`, and no longer reports it when a named model server (vLLM,
   LiteLLM, LocalAI, TGI) already identified the same API. (#182)

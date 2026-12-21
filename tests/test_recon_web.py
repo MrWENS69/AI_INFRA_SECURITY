@@ -180,6 +180,7 @@ class AISite(FakeSite):
     def get(self, url, **kw):
         self.urls.append((url, kw.get("allow_redirects"), kw.get("verify")))
         pages = {"http://ai.lab/api/tags": json.dumps({"models": [{"name": "llama3.2:3b"}, {"name": "qwen2.5:7b"}]}),
+                 "http://ai.lab/api/version": json.dumps({"version": "0.40.25"}),
                  "http://ai.lab/v1/models": json.dumps({"object": "list", "data": [{"id": "mistral-small"}]}),
                  "http://ai.lab/.well-known/agent.json": json.dumps({
                      "name": "Support agent", "skills": [{"id": "refund", "name": "Issue refunds"}]})}
@@ -207,6 +208,7 @@ def test_exposed_ai_endpoints():
     inv = WebRecon("http://ai.lab/", session=AISite()).collect()
     kinds = {e["kind"]: e for e in inv["ai_endpoints"]}
     assert kinds["ollama"]["models"] == ["llama3.2:3b", "qwen2.5:7b"]
+    assert kinds["ollama"]["version"] == "0.40.25"
     assert kinds["openai-compatible"]["models"] == ["mistral-small"] and kinds["a2a-agent-card"]["authentication"] is False
     found = {f.rule_id: f.severity.label for f in web.parse(inv)}
     assert found["web-ollama-exposed"] == "high" and found["web-model-api-exposed"] == "high"

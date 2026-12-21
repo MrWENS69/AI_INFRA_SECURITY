@@ -235,7 +235,8 @@ def parse(inv: dict) -> list[Finding]:
             _ai_service(add, e, site)
             continue
         if e["kind"] == "ollama":
-            add("web-ollama-exposed", Severity.HIGH, f"Ollama API open to anyone ({e['path']})",
+            ver = f" {e['version']}" if e.get("version") else ""
+            add("web-ollama-exposed", Severity.HIGH, f"Ollama{ver} API open to anyone ({e['path']})",
                 f"Models {', '.join(e['models'][:8]) or '(none yet)'} can be run by anyone, and the API also lets "
                 "anyone pull models (disk, bandwidth) and delete them. Bind Ollama to 127.0.0.1 (OLLAMA_HOST) and put "
                 "an authenticating proxy in front if it must be reached.", location=where, category="llm")
