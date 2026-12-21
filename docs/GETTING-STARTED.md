@@ -1643,6 +1643,34 @@ The OCSF reader works the other way too: OCSF Detection Findings from another pr
 source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
 aisec export read back gives the same rules, severities, categories and CVEs.
 
+### Sigma rules: the same AI attacks, detected in your SIEM
+
+Findings arrive in batches; a SOC also wants an alert the moment the event lands in the SIEM. `aisec export sigma`
+writes Sigma rules for what aisec sees at runtime, and sigma-cli turns them into Splunk, Elastic, Sentinel or
+other queries:
+
+```bash
+uv run aisec export sigma --out detections/sigma            # the rules (already committed under detections/sigma/)
+uvx --from sigma-cli==4.2.0 --with pysigma-backend-splunk sigma convert -t splunk --without-pipeline detections/sigma
+```
+
+| Rule | Log | Level | ATLAS |
+|---|---|---|---|
+| `aisec-mcp-tool-changed-after-approval` | MCP gateway (`event: tool-changed`) | high | AML.T0110, AML.T0010.005 |
+| `aisec-mcp-result-prompt-injection` | MCP gateway (`result-flagged`) | high | AML.T0051.001, AML.T0099 |
+| `aisec-mcp-call-carrying-secret` | MCP gateway (`call-secret`) | high | AML.T0086 |
+| `aisec-mcp-call-to-unapproved-tool` | MCP gateway (`call-blocked`) | medium | AML.T0053 |
+| `aisec-mcp-rate-limited` | MCP gateway (`call-rate-limited`) | medium | AML.T0034 |
+| `aisec-bedrock-model-access-enabled` | CloudTrail (`PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, `PutFoundationModelEntitlement`) | medium | AML.T0034 |
+| `aisec-bedrock-invocation-logging-deleted` | CloudTrail (`DeleteModelInvocationLoggingConfiguration`) | high | AML.T0034 |
+
+The gateway log source is `product: aisec, service: mcp-gateway` (the JSON lines of `aisec mcp-gateway --log`):
+map it to your index or sourcetype in your sigma-cli pipeline. The two Bedrock rules cover the steps of LLMjacking
+(stolen keys used to switch model access on and run models at the victim's expense); SigmaHQ already has the rules
+for guardrails deleted or updated (`aws_cloudtrail_bedrock_guardrail_*`), use those alongside. Each gateway rule is
+tested against events the gateway itself wrote, and fires on that event only; the CI runs `sigma check` (ATT&CK tags
+included) and fails when the committed rules differ from the export. Rule ids are stable UUIDs.
+
 ## 34. AI attacks at runtime: LLM gateway logs
 
 Most AI traffic goes through a gateway (LiteLLM, an OpenAI-compatible proxy). Point aisec at its JSON-lines logs:

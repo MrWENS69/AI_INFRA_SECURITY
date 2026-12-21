@@ -1,0 +1,23 @@
+title: MCP tool definition changed after it was approved (rug pull)
+id: 51d084b5-3b7f-59ec-86b0-1bd16c4dddc9
+status: experimental
+description: 'An MCP server changed the description or schema of a tool after it was reviewed and approved. The gateway withheld
+  the new version; a changed description is how a trusted tool starts carrying hidden instructions. MITRE ATLAS: AML.T0110,
+  AML.T0010.005.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0110
+- https://atlas.mitre.org/techniques/AML.T0010.005
+author: aisec
+date: '2026-12-21'
+logsource:
+  product: aisec
+  service: mcp-gateway
+  definition: aisec mcp-gateway --log (JSON lines)
+detection:
+  selection:
+    format: aisec-mcp-gateway/1
+    event: tool-changed
+  condition: selection
+falsepositives:
+- 'A legitimate new version of the server: review the change, then approve it again'
+level: high

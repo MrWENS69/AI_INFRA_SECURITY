@@ -40,6 +40,7 @@ env:
   MOTO_VERSION: "5.2.7"
   GARAK_VERSION: "0.18.0"
   ZIZMOR_VERSION: "1.33.1"
+  SIGMA_CLI_VERSION: "4.2.0"
   SHELLCHECK_VERSION: "0.12.0"   # no checksum file is published: SHA-256 recorded from the release tarball
   SHELLCHECK_SHA256: "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
   RUFF_VERSION: "0.8.4"
@@ -172,6 +173,12 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/go-rules.yml .semgrep/go-rules.go --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/java-rules.yml .semgrep/java-rules.java --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/shell-rules.yml .semgrep/shell-rules.sh --metrics off
+      - name: Sigma rules are valid and up to date (sigma-cli, ATT&CK tags checked)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          uv run aisec export sigma --out detections/sigma
+          git diff --exit-code detections/sigma
+          uvx --from "sigma-cli==${SIGMA_CLI_VERSION}" sigma check --fail-on-error --fail-on-issues detections/sigma
 
   python-versions:
     name: Tests on Python ${{ matrix.python }}

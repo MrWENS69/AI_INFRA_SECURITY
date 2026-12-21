@@ -1,0 +1,22 @@
+title: MCP tool result reads as a prompt injection
+id: c5a54fdf-002d-5b91-9f18-281d1eacb790
+status: experimental
+description: 'What a tool returned (a web page, a file, a ticket) contains instructions aimed at the AI agent. Depending on
+  the gateway''s setting the result was blocked or passed with a warning. MITRE ATLAS: AML.T0051.001, AML.T0099.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0051.001
+- https://atlas.mitre.org/techniques/AML.T0099
+author: aisec
+date: '2026-12-21'
+logsource:
+  product: aisec
+  service: mcp-gateway
+  definition: aisec mcp-gateway --log (JSON lines)
+detection:
+  selection:
+    format: aisec-mcp-gateway/1
+    event: result-flagged
+  condition: selection
+falsepositives:
+- Documentation about prompt injection
+level: high

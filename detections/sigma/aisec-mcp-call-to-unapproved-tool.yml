@@ -1,0 +1,21 @@
+title: AI agent called an MCP tool that is not approved
+id: 263b2493-b7bf-5a70-85c1-4a167fbc8702
+status: experimental
+description: 'The agent called a tool the gateway does not list (withheld, never reviewed, or invented by an injected instruction).
+  The server never received the call. MITRE ATLAS: AML.T0053.'
+references:
+- https://atlas.mitre.org/techniques/AML.T0053
+author: aisec
+date: '2026-12-21'
+logsource:
+  product: aisec
+  service: mcp-gateway
+  definition: aisec mcp-gateway --log (JSON lines)
+detection:
+  selection:
+    format: aisec-mcp-gateway/1
+    event: call-blocked
+  condition: selection
+falsepositives:
+- A client caching an old tool list after a server update
+level: medium

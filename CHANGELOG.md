@@ -31,6 +31,10 @@ minor version may change Python import paths, never the command line without a n
   tool calls in the OpenAI format too; the promptfoo suite carries both channels. 27 cases, all breaking the
   vulnerable lab and stopped by the hardened one (tested in process, over both lab APIs and through promptfoo's
   body). (#136)
+- `aisec export sigma`: Sigma rules for AI attacks at runtime, for any SIEM: the MCP gateway's events (tool changed
+  after approval, prompt injection in a tool result, call carrying a secret, unapproved tool, rate limit) and Amazon
+  Bedrock LLMjacking in CloudTrail (model access enabled, invocation logging deleted). Committed under
+  `detections/sigma/`, checked by `sigma check` in CI, each gateway rule tested on real gateway events. (#149)
 
 ### Changed
 
