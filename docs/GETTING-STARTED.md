@@ -994,6 +994,16 @@ without an output limit (info). Every rule has positive and negative cases (`.se
 open-source LLM applications (chat-langchain, opengpts, anthropic-quickstarts, openai-quickstart-python,
 create-llama) and on this repository's own code: one result, a chat call without `max_tokens`.
 
+Loading a model can run code too (OWASP LLM03, supply chain): `llm-trust-remote-code` (high) flags
+`from_pretrained` / `pipeline` / `SentenceTransformer` with `trust_remote_code=True` unless `revision=` is pinned to a
+commit SHA (the model repository's Python files run at load time), `llm-downloaded-model-deserialized` (high, taint)
+a file from `hf_hub_download`, `snapshot_download`, `requests` or `urlretrieve` reaching `pickle` / `joblib` / `dill`
+/ `read_pickle`, `np.load(allow_pickle=True)` or `torch.load(weights_only=False)`, and
+`llm-torch-load-without-weights-only` (medium) any `torch.load(..., weights_only=False)`. On six packages that load
+models (sentence-transformers 6.3.0, peft 0.22.0, llama-index-embeddings-huggingface 0.9.0, langchain-huggingface
+1.3.0, open-clip-torch 4.3.0, gradio 6.34.0): one result, a true one (open_clip retries an audio checkpoint with
+`weights_only=False` when the safe load refuses it, which is what a crafted checkpoint aims for).
+
 
 ### MCP server code (`--profile mcp`)
 

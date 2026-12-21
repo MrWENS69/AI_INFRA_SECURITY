@@ -60,7 +60,8 @@ def test_aisec_sast_on_an_external_folder(tmp_path):
 
 LLM_RULES = {"llm-output-to-code-execution": 2, "llm-output-to-shell": 3, "llm-output-to-sql": 1,
              "llm-output-to-template": 2, "llm-agent-shell-or-repl-tool": 3, "llm-dangerous-flag-enabled": 2,
-             "llm-user-input-in-system-prompt": 3, "llm-call-without-max-tokens": 1, "llm-output-to-html-js": 2}
+             "llm-user-input-in-system-prompt": 3, "llm-call-without-max-tokens": 1, "llm-output-to-html-js": 2,
+             "llm-trust-remote-code": 3, "llm-downloaded-model-deserialized": 3, "llm-torch-load-without-weights-only": 1}
 
 
 def test_llm_profile_is_registered_and_its_rules_carry_owasp_llm_ids():

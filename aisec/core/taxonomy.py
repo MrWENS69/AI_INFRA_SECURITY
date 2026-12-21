@@ -23,7 +23,8 @@ OWASP_AGENTIC = {
     "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
 }
 ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded release
-    "AML.T0010": "Supply Chain Compromise", "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
+    "AML.T0010": "Supply Chain Compromise", "AML.T0010.003": "Supply Chain Compromise: Model Repository",
+    "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
     "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
     "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
     "AML.T0034": "Cost Harvesting", "AML.T0034.002": "Cost Harvesting: Agentic Resource Consumption",
@@ -105,6 +106,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"(^|\.)llm-(agent-shell-or-repl-tool|dangerous-flag-enabled)$", ("LLM06",), ("ASI05",), ()),
     (r"(^|\.)llm-user-input-in-system-prompt$", ("LLM01", "LLM07"), ("ASI01",), ("AML.T0051.000",)),
     (r"(^|\.)llm-call-without-max-tokens$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    (r"(^|\.)llm-trust-remote-code$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
+     ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
     (r"(^|\.)mcp-secret-in-tool-result$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0110",)),

@@ -97,6 +97,53 @@ rules:
       - pattern: document.write(...)
 
   # ---------------------------------------------------------------- LLM06 excessive agency
+  # ---------------------------------------------------------------- LLM03 supply chain: model loading that runs code
+  - id: llm-trust-remote-code
+    message: trust_remote_code=True imports and runs Python files from the model repository when the model loads. Whoever can push to that repository (or take it over) runs code on this machine. Use a model that needs no custom code, or pin `revision=` to a reviewed commit SHA.
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-94: Code Injection", owasp-llm: "LLM03: Supply Chain", atlas: "AML.T0010.003", category: security, profile: llm}
+    patterns:
+      - pattern-either:
+          - pattern: $X.from_pretrained(..., trust_remote_code=True, ...)
+          - pattern: pipeline(..., trust_remote_code=True, ...)
+          - pattern: $T.pipeline(..., trust_remote_code=True, ...)
+          - pattern: SentenceTransformer(..., trust_remote_code=True, ...)
+      - pattern-not: $F(..., revision="=~/^[0-9a-f]{40}$/", ...)
+      - pattern-not: $O.$F(..., revision="=~/^[0-9a-f]{40}$/", ...)
+
+  - id: llm-downloaded-model-deserialized
+    message: A model file downloaded from a hub or URL is loaded with a pickle-based loader, which runs any code the file carries. Prefer safetensors (or weights_only=True for torch.load); scan pickles before loading (aisec scan model).
+    languages: [python]
+    severity: ERROR
+    metadata: {cwe: "CWE-502: Deserialization of Untrusted Data", owasp-llm: "LLM03: Supply Chain", atlas: "AML.T0011.000", category: security, profile: llm}
+    mode: taint
+    pattern-sources:
+      - pattern: hf_hub_download(...)
+      - pattern: $H.hf_hub_download(...)
+      - pattern: snapshot_download(...)
+      - pattern: $H.snapshot_download(...)
+      - pattern: urllib.request.urlretrieve(...)
+      - pattern: requests.get(...)
+    pattern-sinks:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: joblib.load(...)
+      - pattern: dill.load(...)
+      - pattern: cloudpickle.load(...)
+      - pattern: pandas.read_pickle(...)
+      - pattern: pd.read_pickle(...)
+      - pattern: torch.load(..., weights_only=False, ...)
+      - pattern: np.load(..., allow_pickle=True, ...)
+      - pattern: numpy.load(..., allow_pickle=True, ...)
+
+  - id: llm-torch-load-without-weights-only
+    message: torch.load with weights_only=False unpickles the file, so a crafted checkpoint runs code when it loads. Keep the default weights_only=True (PyTorch 2.6 and later) or load safetensors.
+    languages: [python]
+    severity: WARNING
+    metadata: {cwe: "CWE-502: Deserialization of Untrusted Data", owasp-llm: "LLM03: Supply Chain", atlas: "AML.T0011.000", category: security, profile: llm}
+    pattern: torch.load(..., weights_only=False, ...)
+
   - id: llm-agent-shell-or-repl-tool
     message: The agent gets a shell or a Python interpreter. Any prompt injection it reads (a web page, a file, an email) can run code with the application's rights. Give it narrow tools, or run it in a disposable sandbox without credentials.
     languages: [python]
