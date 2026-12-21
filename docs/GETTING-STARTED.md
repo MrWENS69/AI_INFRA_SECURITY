@@ -1567,9 +1567,16 @@ uv run aisec run -i out/model-scan.json
   numpy, collections, plain builtins, scikit-learn / joblib / xgboost / lightgbm classes).
 - `model-decode-incomplete` (low): decoding stopped early, so later imports were not checked (joblib files with
   NumPy arrays stop at the first array: the array bytes are not pickle opcodes).
+- `model-keras-lambda` (high): a Keras model (`.keras` zip, or legacy `.h5`/HDF5) carries a Lambda layer, which runs
+  arbitrary Python when the model is loaded (Keras added `safe_mode` to block this). aisec reads the layer
+  configuration as JSON and never loads Keras or decodes the serialized code.
+- `model-archive-path-traversal` (high): a model archive (PyTorch zip, `.keras`, `.npz`) has a member with an
+  absolute path or a `..` segment, so unpacking it overwrites files outside the target directory (zip-slip). aisec
+  reads the archive index only.
 - Covered: plain pickles (protocols 0-5, memoized strings resolved for `STACK_GLOBAL`), the pickles inside PyTorch
-  zip archives, legacy PyTorch files (several pickles in a row), `.npy` / `.npz` object arrays. safetensors and GGUF
-  cannot run code on load; a safetensors header that points outside the file is reported as malformed.
+  zip archives, legacy PyTorch files (several pickles in a row), `.npy` / `.npz` object arrays, and Keras Lambda
+  layers (`.keras`, `.h5`). safetensors and GGUF cannot run code on load; a safetensors header that points outside
+  the file is reported as malformed.
 
 Download a model before loading it, scan it, and prefer its safetensors version; if a pickle must be loaded,
 `torch.load(path, weights_only=True)`. In `aisec watch`, a `scan-model` collector (`paths: [...]`) scans a models

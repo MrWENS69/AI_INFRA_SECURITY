@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec scan model` no longer crashes on a truncated or malformed `.npy`/`.npz` (an uncaught `IndexError`); such a
+  file is reported, not raised. (#189)
+- `aisec scan model` flags path traversal (zip-slip) in a model archive: a PyTorch-zip, `.keras` or `.npz` member
+  with an absolute path or a `..` segment overwrites files outside the extraction directory when unpacked, reported
+  as `model-archive-path-traversal` (high). The archive index is read; nothing is extracted. (#188)
+- `aisec scan model` detects Keras Lambda-layer code execution: a `.keras` (zip) or legacy `.h5`/HDF5 model with a
+  Lambda layer runs arbitrary Python when loaded (Keras's `safe_mode` blocks it), reported as `model-keras-lambda`
+  (high). The layer configuration is read as JSON; Keras is never loaded and the serialized code is never decoded. (#187)
+
 ## v0.3.7 - 2026-12-21 - AI apps and model servers from outside, OpenAI-compatible fallback, SIEM detections for exposed services
 
 Helm chart 0.2.7 (appVersion 0.3.7).

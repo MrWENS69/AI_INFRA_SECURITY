@@ -31,6 +31,19 @@ def parse(data: dict) -> list[Finding]:
             add("model-unknown-import", Severity.MEDIUM, f"Model file imports unusual callables: {path}",
                 f"{', '.join(unknown[:10])}{' ...' if len(unknown) > 10 else ''}: not what model files usually need. "
                 "Check them before loading; prefer the safetensors version of the model.", unknown)
+        traversal = f.get("path_traversal") or []
+        if traversal:
+            add("model-archive-path-traversal", Severity.HIGH, f"Model archive writes outside its folder: {path}",
+                f"This {fmt} archive has member(s) with an absolute path or a '..' segment "
+                f"({', '.join(traversal[:6])}): unpacking it overwrites files outside the extraction directory "
+                "(zip-slip). Do not extract it; find out where it came from. aisec read the archive index only.",
+                traversal)
+        lambdas = f.get("keras_lambda") or []
+        if lambdas:
+            add("model-keras-lambda", Severity.HIGH, f"Keras model runs code when loaded (Lambda layer): {path}",
+                f"This {fmt} model has a Lambda layer ({', '.join(lambdas[:6])}): Keras runs the Python serialized in "
+                "it when the model is loaded (unless safe_mode is on). Load it only with safe_mode=True, or rebuild the "
+                "model without Lambda layers. aisec read the layer configuration without loading the model.", lambdas)
         broken = [p for p in f.get("pickles", []) if p.get("error")]
         if broken:
             add("model-decode-incomplete", Severity.LOW, f"Model file only partly decoded: {path}",
