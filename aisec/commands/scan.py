@@ -25,6 +25,23 @@ def cmd_scan_nuclei(args) -> int:
     return 0
 
 
+def _write(out_arg: str, inv: dict) -> str:
+    """Write the inventory, unless ``--out -`` (pre-commit hooks: print the findings, write nothing)."""
+    if out_arg == "-":
+        return "not written (--out -)"
+    out = Path(out_arg)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inv, indent=1))
+    return str(out)
+
+
+def _status(findings, fail_on: str | None, default: int) -> int:
+    """``--fail-on <severity>``: 1 when a finding reaches it; without it, the command's own rule (``default``)."""
+    if fail_on:
+        return 1 if any(f.severity >= Severity.parse(fail_on) for f in findings) else 0
+    return default
+
+
 def cmd_scan_mcp(args) -> int:
     import os
 
@@ -52,9 +69,7 @@ def cmd_scan_mcp(args) -> int:
     guard = get_guard(args.guard) if args.guard != "heuristic" else HeuristicGuard()
     inv = mcp_scan.build_inventory(paths, args.tools, args.url, headers, args.fetch_remote, tuple(args.scope),
                                    args.authorized, args.user_configs, baseline, guard)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(inv, indent=1))
+    out = _write(args.out, inv)
     findings = mcp.parse(inv)
     servers = sum(len(c["servers"]) for c in inv["configs"])
     print(f"{len(inv['configs'])} configuration(s), {servers} server(s), {len(inv['tools'])} tool(s): "
@@ -63,7 +78,7 @@ def cmd_scan_mcp(args) -> int:
         print(f"  ! {err['server']}: {sanitize.terminal(err['error'])}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
-    return 0
+    return _status(findings, args.fail_on, 0)
 
 
 def cmd_scan_model(args) -> int:
@@ -72,14 +87,12 @@ def cmd_scan_model(args) -> int:
     from aisec.ingest import model_scan
 
     inv = scan_model.scan(args.paths)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(inv, indent=1))
+    out = _write(args.out, inv)
     findings = model_scan.parse(inv)
     print(f"{len(inv['files'])} model file(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
-    return 1 if any(f.rule_id == "model-dangerous-import" for f in findings) else 0
+    return _status(findings, args.fail_on, 1 if any(f.rule_id == "model-dangerous-import" for f in findings) else 0)
 
 
 def cmd_scan_workflows(args) -> int:
@@ -88,15 +101,13 @@ def cmd_scan_workflows(args) -> int:
     from aisec.ingest import workflows
 
     inv = scan_workflows.scan(args.paths or ["."])
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(inv, indent=1))
+    out = _write(args.out, inv)
     findings = workflows.parse(inv)
     jobs = sum(len(w["jobs"]) for w in inv["workflows"])
     print(f"{len(inv['workflows'])} workflow(s), {jobs} job(s) running an AI agent: {len(findings)} finding(s) -> {out}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
-    return 0
+    return _status(findings, args.fail_on, 0)
 
 
 def cmd_scan_docs(args) -> int:
@@ -105,14 +116,12 @@ def cmd_scan_docs(args) -> int:
     from aisec.ingest import docs
 
     inv = scan_docs.scan(args.paths)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(inv, indent=1))
+    out = _write(args.out, inv)
     findings = docs.parse(inv)
     print(f"{len(inv['files'])} document(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)} ({sanitize.terminal(f.location)})")
-    return 1 if any(f.severity >= f.severity.HIGH for f in findings) else 0
+    return _status(findings, args.fail_on, 1 if any(f.severity >= f.severity.HIGH for f in findings) else 0)
 
 
 def cmd_sast(args) -> int:
@@ -201,21 +210,29 @@ def register(sub) -> None:
     sm.add_argument("--guard", default="heuristic", choices=["heuristic", "classifier", "combined", "layered"],
                     help="prompt-injection guard run on each description")
     sm.add_argument("--out", default="out/mcp-inventory.json")
+    sm.add_argument("--fail-on", choices=[s.label for s in Severity],
+                    help="exit 1 when a finding reaches this severity")
     sm.set_defaults(fn=cmd_scan_mcp)
 
     smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy); never loaded")
     smo.add_argument("paths", nargs="+", help="model files or folders")
     smo.add_argument("--out", default="out/model-scan.json")
+    smo.add_argument("--fail-on", choices=[s.label for s in Severity],
+                    help="exit 1 when a finding reaches this severity")
     smo.set_defaults(fn=cmd_scan_model)
 
     swf = scs.add_parser("workflows", help="AI agents in GitHub Actions that untrusted people can trigger")
     swf.add_argument("paths", nargs="*", help="repositories, workflow folders or files (default: the current folder)")
     swf.add_argument("--out", default="out/workflow-scan.json")
+    swf.add_argument("--fail-on", choices=[s.label for s in Severity],
+                    help="exit 1 when a finding reaches this severity")
     swf.set_defaults(fn=cmd_scan_workflows)
 
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
     sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML)")
     sdo.add_argument("--out", default="out/docs-scan.json")
+    sdo.add_argument("--fail-on", choices=[s.label for s in Severity],
+                    help="exit 1 when a finding reaches this severity")
     sdo.set_defaults(fn=cmd_scan_docs)
 
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")

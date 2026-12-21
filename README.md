@@ -23,6 +23,23 @@ MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server
 uv run aisec demo aws                     # attack paths -> proposal -> approval -> fix -> verification
 ```
 
+### In your CI and before each commit
+
+```yaml
+# .github/workflows/aisec.yml of any repository: AI checks, findings in code scanning and the job summary
+jobs:
+  aisec:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, security-events: write}
+    steps:
+      - uses: actions/checkout@v7   # pin both actions to a commit SHA
+      - uses: MrWENS69/AI_INFRA_SECURITY@v0.3.0
+        with: {fail-on: high}
+```
+
+The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `aisec-scan-docs`,
+`aisec-scan-model`): see `.pre-commit-hooks.yaml` and [the guide](docs/GETTING-STARTED.md#in-ci-and-before-each-commit).
+
 ## What it covers
 
 | Area | Commands | What it finds |
