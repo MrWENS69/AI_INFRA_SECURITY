@@ -71,3 +71,7 @@ uv run aisec demo aws                     # attack paths -> proposal -> approval
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); rules for AI coding agents are in [AGENTS.md](AGENTS.md). To report a
 vulnerability, see [SECURITY.md](SECURITY.md). Everything in the repository is in English.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
