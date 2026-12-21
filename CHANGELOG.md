@@ -3,6 +3,15 @@
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org/); before 1.0, a
 minor version may change Python import paths, never the command line without a note here.
 
+## v0.3.1 - 2026-12-21 - one updater per pin
+
+### Fixed
+
+- Dependabot and the pinned-tools job no longer fight over the same pins: the uv image of `deploy/Containerfile`
+  moves with the uv version of the workflows and the action (tag and digest, `scripts/update_pins.py`), the host
+  lab's Ubuntu LTS changes by hand, tokenizers majors wait for the guard migration (#113). Found on Dependabot's
+  first run (#110, #111). (#114)
+
 ## v0.3.0 - 2026-12-21 - up to date every day, deployable everywhere
 
 The public-repository release: aisec refreshes its threat intelligence and re-runs its labs and red team every day,

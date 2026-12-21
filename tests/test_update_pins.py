@@ -73,7 +73,8 @@ def test_no_update_when_current_and_source_errors_are_reported(repo):
 
 
 def test_uv_moves_in_workflows_and_the_action(repo):
-    updates = pins.plan([tool("uv")], repo, now=NOW, latest_fn=lambda t: ("9.1.0", NOW - timedelta(days=10)))
+    updates = pins.plan([tool("uv")], repo, now=NOW, latest_fn=lambda t: ("9.1.0", NOW - timedelta(days=10)),
+                        digest_fn=lambda image, tag: "sha256:" + "0" * 64)
     changed = pins.apply(updates, [tool("uv")], repo)
     assert "action.yml" in changed and 'version: "9.1.0"' in (repo / "action.yml").read_text()
     assert 'UV_VERSION: "9.1.0"' in (repo / ".github/workflows/release.yml").read_text()
@@ -91,3 +92,42 @@ def test_markdown_report():
     text = pins.markdown([{"tool": "trivy", "from": "0.77.0", "to": "0.78.0", "age_days": 4, "shas": {}},
                           {"tool": "semgrep", "from": "1.1", "to": "1.2", "skipped": "released 1 day(s) ago"}])
     assert "1 update(s)" in text and "| trivy | 0.77.0 | 0.78.0 |" in text and "semgrep 1.2: released" in text
+
+
+def test_uv_image_moves_with_the_uv_version(repo):
+    digest = "sha256:" + "f" * 64
+    updates = pins.plan([tool("uv")], repo, now=NOW, latest_fn=lambda t: ("9.1.0", NOW - timedelta(days=10)),
+                        digest_fn=lambda image, tag: digest if (image, tag) == ("ghcr.io/astral-sh/uv", "9.1.0") else "")
+    changed = pins.apply(updates, [tool("uv")], repo)
+    assert "deploy/Containerfile" in changed
+    assert f"FROM ghcr.io/astral-sh/uv:9.1.0@{digest} AS uv" in (repo / "deploy/Containerfile").read_text()
+
+
+def test_image_digest_from_the_registry():
+    class Resp:
+        def __init__(self, data=None, headers=None):
+            self.data, self.headers = data, headers or {}
+
+        def json(self):
+            return self.data
+
+        def raise_for_status(self):
+            pass
+
+    class Session:
+        def get(self, url, params=None, timeout=None):
+            assert url == "https://ghcr.io/token" and params == {"scope": "repository:astral-sh/uv:pull"}
+            return Resp({"token": "t"})
+
+        def head(self, url, timeout=None, headers=None):
+            assert url.endswith("/v2/astral-sh/uv/manifests/9.1.0") and headers["Authorization"] == "Bearer t"
+            return Resp(headers={"Docker-Content-Digest": "sha256:" + "a" * 64})
+
+    assert pins.image_digest("ghcr.io/astral-sh/uv", "9.1.0", Session()) == "sha256:" + "a" * 64
+
+
+def test_dependabot_leaves_the_pins_of_other_updaters_alone():
+    import yaml
+    cfg = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    ignored = {i["dependency-name"] for u in cfg["updates"] for i in u.get("ignore", [])}
+    assert {"ghcr.io/astral-sh/uv", "ubuntu", "tokenizers"} <= ignored

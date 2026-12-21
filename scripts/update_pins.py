@@ -11,7 +11,8 @@ pins current without weakening them:
     uv run python scripts/update_pins.py              # report
     uv run python scripts/update_pins.py --write      # apply to the files, print a Markdown table
 
-Kubernetes (the lab API server, kubectl, etcd) moves by hand: the lab binaries must match each other.
+Kubernetes (the lab API server, kubectl, etcd) moves by hand: the lab binaries must match each other. The uv image
+of deploy/Containerfile moves here with the uv version (Dependabot is told to leave it alone).
 """
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ class Tool:
     files: dict[str, list[Pin]]
     checksums: str = ""                     # checksum file name template in the release assets, or a URL template
     extra: list[tuple[str, str]] = field(default_factory=list)   # (file, regex with one version group) e.g. action.yml
+    images: list[tuple[str, str]] = field(default_factory=list)  # (file, image) pinned as image:<version>@sha256:...
 
 
 TOOLS = [
@@ -70,7 +72,8 @@ TOOLS = [
         f: [Pin("UV_VERSION")] for f in (".github/workflows/security-pipeline.yml", ".github/workflows/kubernetes-deploy.yml",
                                          ".github/workflows/release.yml", ".github/workflows/scheduled-scan.yml",
                                          ".github/workflows/daily-intel.yml")},
-        extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')]),
+        extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
+        images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
     Tool("zizmor", ("pypi", "zizmor"), {".github/workflows/security-pipeline.yml": [Pin("ZIZMOR_VERSION")]}),
     Tool("ruff", ("pypi", "ruff"), {".github/workflows/security-pipeline.yml": [Pin("RUFF_VERSION")]}),
@@ -136,6 +139,21 @@ def checksum_text(tool: Tool, version: str, session=requests) -> str:
     return r.text
 
 
+def image_digest(image: str, tag: str, session=requests) -> str:
+    """Digest of ``image:tag`` (the multi-arch index) from the registry, with an anonymous pull token (GHCR)."""
+    registry, _, repo = image.partition("/")
+    token = session.get(f"https://{registry}/token", params={"scope": f"repository:{repo}:pull"}, timeout=30)
+    token.raise_for_status()
+    r = session.head(f"https://{registry}/v2/{repo}/manifests/{tag}", timeout=30, headers={
+        "Authorization": f"Bearer {token.json()['token']}",
+        "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"})
+    r.raise_for_status()
+    digest = r.headers.get("Docker-Content-Digest", "")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise ValueError(f"no digest for {image}:{tag}")
+    return digest
+
+
 def sha_for(asset: str, text: str) -> str:
     for line in text.splitlines():
         parts = line.split()
@@ -148,7 +166,7 @@ def sha_for(asset: str, text: str) -> str:
 
 # ---------------------------------------------------------------- plan and apply
 def plan(tools=TOOLS, root: Path = ROOT, min_age_days: int = 3, now: datetime | None = None,
-         latest_fn=latest, checksum_fn=checksum_text) -> list[dict]:
+         latest_fn=latest, checksum_fn=checksum_text, digest_fn=image_digest) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     updates = []
     for tool in tools:
@@ -175,7 +193,8 @@ def plan(tools=TOOLS, root: Path = ROOT, min_age_days: int = 3, now: datetime | 
                     if pin.kind.startswith("sha:"):
                         asset = pin.kind[4:].format(v=want)
                         shas[asset] = sha_for(asset, text)
-        updates.append({"tool": tool.name, "from": have, "to": want, "age_days": age, "shas": shas})
+        digests = {image: digest_fn(image, want) for _, image in tool.images}
+        updates.append({"tool": tool.name, "from": have, "to": want, "age_days": age, "shas": shas, "digests": digests})
     return updates
 
 
@@ -197,6 +216,15 @@ def apply(updates: list[dict], tools=TOOLS, root: Path = ROOT) -> list[str]:
                     text = rx.sub(lambda m: m.group(1) + ("v" if m.group(2).startswith("v") else "") + want + m.group(3), text)
                 else:
                     text = rx.sub(lambda m, a=pin.kind[4:].format(v=want): m.group(1) + u["shas"][a] + m.group(3), text)
+            if text != f.read_text():
+                f.write_text(text)
+                changed.add(path)
+        for path, image in tool.images:
+            f = root / path
+            if not f.is_file():
+                continue
+            rx = re.compile(rf"{re.escape(image)}:[^@\s]+@sha256:[0-9a-f]{{64}}")
+            text = rx.sub(f"{image}:{want}@{u['digests'][image]}", f.read_text())
             if text != f.read_text():
                 f.write_text(text)
                 changed.add(path)
