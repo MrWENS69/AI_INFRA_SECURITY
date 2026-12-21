@@ -361,8 +361,10 @@ jobs:
           echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
           tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && rm trivy.tgz
           mkdir -p scans
+          # deliberately vulnerable on purpose: the labs, test fixtures and Semgrep rule test cases (not this project's code)
           trivy fs --scanners vuln,secret,misconfig --format json --output scans/trivy.json \
-            --skip-dirs aisec/redteam/lab --skip-dirs tests/fixtures --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
+            --skip-dirs aisec/redteam/lab --skip-dirs lab --skip-dirs .semgrep --skip-dirs tests/fixtures \
+            --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
           mkdir -p sarif
           trivy convert --format sarif --output sarif/trivy.sarif scans/trivy.json   # the same results, for code scanning
       - name: Snyk (only when SNYK_TOKEN is set)
