@@ -477,10 +477,12 @@ def register(sub) -> None:
 
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")
     sa.add_argument("path", help="folder of the project to scan")
-    sa.add_argument("--profile", default="php", choices=["php", "llm", "mcp", "js", "go", "java", "shell", "auto"],
+    sa.add_argument("--profile", default="php",
+                    choices=["php", "llm", "mcp", "js", "go", "java", "shell", "terraform", "auto"],
                     help="php: PHP web applications (Laravel, Symfony, WordPress included); llm: LLM application code; "
-                         "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; auto: picked "
-                         "from the project's files")
+                         "mcp: MCP server code; js: Node.js / TypeScript; go; java; shell: shell scripts; terraform: AI "
+                         "infrastructure as code (SageMaker, Bedrock, Azure OpenAI, Vertex AI); auto: picked from the "
+                         "project's files")
     sa.add_argument("--registry", action="append", default=[], help="add Semgrep registry rules, e.g. p/php")
     sa.add_argument("--out", default="out/sast.json")
     sa.set_defaults(fn=cmd_sast)

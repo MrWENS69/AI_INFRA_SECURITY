@@ -1005,6 +1005,25 @@ models (sentence-transformers 6.3.0, peft 0.22.0, llama-index-embeddings-hugging
 `weights_only=False` when the safe load refuses it, which is what a crafted checkpoint aims for).
 
 
+### AI infrastructure as code (`--profile terraform`)
+
+```bash
+uv run aisec sast ~/code/infra --profile terraform      # or --profile auto: picked for .tf files
+```
+
+Trivy checks Terraform in general (`aisec scan iac`); these rules are the AI services' own:
+
+| Rule | Severity | Found |
+|---|---|---|
+| `tf-sagemaker-notebook-root-access` | medium | a SageMaker notebook without `root_access = "Disabled"` (root is the default) |
+| `tf-sagemaker-notebook-direct-internet` | medium | a SageMaker notebook without `direct_internet_access = "Disabled"` (the default is on) |
+| `tf-bedrock-agent-without-guardrail` | medium | a Bedrock agent without `guardrail_configuration` (OWASP LLM01) |
+| `tf-azure-openai-public-network` | high | an Azure OpenAI / AI services account reachable from any network (no `public_network_access_enabled = false`, no deny-by-default `network_acls`) |
+| `tf-azure-openai-api-keys` | medium | an Azure OpenAI / AI services account that accepts API keys (`local_auth_enabled` not false) |
+| `tf-vertex-workbench-public-ip` | medium | a Vertex AI Workbench (or legacy notebooks) instance with a public IP |
+
+Defaults count: an attribute left out is reported when the provider's default is the unsafe value.
+
 ### MCP server code (`--profile mcp`)
 
 ```bash
@@ -1459,7 +1478,6 @@ Download a model before loading it, scan it, and prefer its safetensors version;
 `torch.load(path, weights_only=True)`. In `aisec watch`, a `scan-model` collector (`paths: [...]`) scans a models
 folder on a schedule. Tested on the real checkpoints of `hf-internal-testing/tiny-random-BertModel` and
 `tiny-random-gpt2` (nothing reported) and on malicious pickles built in the tests and never unpickled.
-
 
 ### Hugging Face repositories, before loading them (`hf:`)
 

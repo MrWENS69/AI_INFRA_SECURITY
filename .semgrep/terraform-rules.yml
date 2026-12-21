@@ -1,0 +1,120 @@
+# AI infrastructure as code (Terraform): SageMaker, Bedrock, Azure OpenAI, Vertex AI. General Terraform checks are
+# Trivy's (`aisec scan iac`); these are the AI services' own. Tests: .semgrep/terraform-rules.tf
+# (`semgrep --test --config .semgrep/terraform-rules.yml .semgrep/terraform-rules.tf`).
+rules:
+  - id: tf-sagemaker-notebook-root-access
+    message: The SageMaker notebook gives its users root (root_access defaults to "Enabled"). A user, or code run from a notebook, can change the instance and read every credential on it. Set root_access = "Disabled".
+    languages: [hcl]
+    severity: WARNING
+    metadata: {cwe: "CWE-250: Execution with Unnecessary Privileges", category: security, profile: terraform}
+    patterns:
+      - pattern: resource "aws_sagemaker_notebook_instance" $NAME {...}
+      - pattern-not: |
+          resource "aws_sagemaker_notebook_instance" $NAME {
+            ...
+            root_access = "Disabled"
+            ...
+          }
+
+  - id: tf-sagemaker-notebook-direct-internet
+    message: The SageMaker notebook has direct internet access (the default). Notebooks run downloaded code and hold data and role credentials; give them a VPC subnet and set direct_internet_access = "Disabled".
+    languages: [hcl]
+    severity: WARNING
+    metadata: {cwe: "CWE-668: Exposure of Resource to Wrong Sphere", category: security, profile: terraform}
+    patterns:
+      - pattern: resource "aws_sagemaker_notebook_instance" $NAME {...}
+      - pattern-not: |
+          resource "aws_sagemaker_notebook_instance" $NAME {
+            ...
+            direct_internet_access = "Disabled"
+            ...
+          }
+
+  - id: tf-bedrock-agent-without-guardrail
+    message: The Bedrock agent has no guardrail. Nothing screens prompt injections or sensitive data in what it reads and answers. Add a guardrail_configuration with an aws_bedrock_guardrail.
+    languages: [hcl]
+    severity: WARNING
+    metadata: {cwe: "CWE-1039: Inadequate Detection of Adversarial Input", owasp-llm: "LLM01: Prompt Injection", category: security, profile: terraform}
+    patterns:
+      - pattern: resource "aws_bedrockagent_agent" $NAME {...}
+      - pattern-not: |
+          resource "aws_bedrockagent_agent" $NAME {
+            ...
+            guardrail_configuration {...}
+            ...
+          }
+
+  - id: tf-azure-openai-public-network
+    message: The Azure OpenAI / AI services account accepts requests from any network (public_network_access_enabled defaults to true). Anyone with a key reaches the models from anywhere. Set it to false and use private endpoints, or network_acls with default_action = "Deny".
+    languages: [hcl]
+    severity: ERROR
+    metadata: {cwe: "CWE-668: Exposure of Resource to Wrong Sphere", category: security, profile: terraform}
+    patterns:
+      - pattern: |
+          resource "azurerm_cognitive_account" $NAME {
+            ...
+            kind = "=~/^(OpenAI|AIServices)$/"
+            ...
+          }
+      - pattern-not: |
+          resource "azurerm_cognitive_account" $NAME {
+            ...
+            public_network_access_enabled = false
+            ...
+          }
+      - pattern-not: |
+          resource "azurerm_cognitive_account" $NAME {
+            ...
+            network_acls {
+              ...
+              default_action = "Deny"
+              ...
+            }
+            ...
+          }
+
+  - id: tf-azure-openai-api-keys
+    message: The Azure OpenAI / AI services account accepts API keys (local_auth_enabled defaults to true). A leaked key works from anywhere until rotated and is not tied to anyone. Set local_auth_enabled = false and use Entra ID (managed identities).
+    languages: [hcl]
+    severity: WARNING
+    metadata: {cwe: "CWE-798: Use of Hard-coded Credentials", category: security, profile: terraform}
+    patterns:
+      - pattern: |
+          resource "azurerm_cognitive_account" $NAME {
+            ...
+            kind = "=~/^(OpenAI|AIServices)$/"
+            ...
+          }
+      - pattern-not: |
+          resource "azurerm_cognitive_account" $NAME {
+            ...
+            local_auth_enabled = false
+            ...
+          }
+
+  - id: tf-vertex-workbench-public-ip
+    message: The Vertex AI Workbench instance has a public IP. A notebook server holds data and service-account credentials and runs code; keep it on a private network (disable_public_ip = true) and reach it through IAP or a proxy.
+    languages: [hcl]
+    severity: WARNING
+    metadata: {cwe: "CWE-668: Exposure of Resource to Wrong Sphere", category: security, profile: terraform}
+    pattern-either:
+      - patterns:
+          - pattern: resource "google_workbench_instance" $NAME {...}
+          - pattern-not: |
+              resource "google_workbench_instance" $NAME {
+                ...
+                gce_setup {
+                  ...
+                  disable_public_ip = true
+                  ...
+                }
+                ...
+              }
+      - patterns:
+          - pattern: resource "google_notebooks_instance" $NAME {...}
+          - pattern-not: |
+              resource "google_notebooks_instance" $NAME {
+                ...
+                no_public_ip = true
+                ...
+              }

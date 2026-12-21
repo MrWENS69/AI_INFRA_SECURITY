@@ -19,6 +19,10 @@ minor version may change Python import paths, never the command line without a n
   bring in, read through the Hub's API without downloading weights: files its scanners flag unsafe or caution,
   pickle-only weights, custom code (`auto_map`) and code pulled from another repository, disabled or gated
   repositories. Recorded on four public repositories. (#153)
+- Semgrep profile `terraform` for AI infrastructure as code (picked by `--profile auto` for .tf files): SageMaker
+  notebooks with root or direct internet access, Bedrock agents without a guardrail, Azure OpenAI / AI services
+  reachable from any network or accepting API keys, Vertex AI Workbench with a public IP; unsafe provider defaults
+  count. (#154)
 - The Kubernetes lab scenario also runs on a real cluster in CI: kind with Calico (v3.33.1, manifest SHA-256 checked)
   in the chart job; the CNI is detected, the NetworkPolicy-isolated pod is off the paths, the exposed Ray head is
   found, and RBAC and Pod Security are decided by the real API server (`tests/test_kind_cluster.py`). (#82)

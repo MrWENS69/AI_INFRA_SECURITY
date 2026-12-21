@@ -173,6 +173,7 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/go-rules.yml .semgrep/go-rules.go --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/java-rules.yml .semgrep/java-rules.java --metrics off
           uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/shell-rules.yml .semgrep/shell-rules.sh --metrics off
+          uvx "semgrep@${SEMGREP_VERSION}" --test --config .semgrep/terraform-rules.yml .semgrep/terraform-rules.tf --metrics off
       - name: Sigma rules are valid and up to date (sigma-cli, ATT&CK tags checked)
         if: steps.scope.outputs.full == 'true'
         run: |
