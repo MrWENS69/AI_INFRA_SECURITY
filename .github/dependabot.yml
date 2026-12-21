@@ -1,0 +1,20 @@
+# Weekly, grouped updates; security updates come at once. GitHub Actions stay pinned to commit SHAs (Dependabot moves
+# the SHA and the version comment). The CLI tools pinned in workflows and in deploy/Containerfile are updated by
+# .github/workflows/pinned-tools.yml (checksums from the projects' own files, a few days after each release).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: {interval: weekly, day: monday}
+    groups:
+      actions: {patterns: ["*"]}
+  - package-ecosystem: uv
+    directory: "/"
+    schedule: {interval: weekly, day: monday}
+    groups:
+      python: {patterns: ["*"]}
+  - package-ecosystem: docker
+    directories: ["/deploy", "/infra", "/lab/host"]
+    schedule: {interval: weekly, day: monday}
+    groups:
+      base-images: {patterns: ["*"]}

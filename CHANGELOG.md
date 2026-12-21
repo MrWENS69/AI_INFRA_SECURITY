@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- Automatic updates: Dependabot for Python packages, GitHub Actions and base images; a weekly job for the
+  scanners pinned in workflows and the image (`scripts/update_pins.py`: checksums from the published files, a
+  3-day wait after each release, known-bad releases denied). (#76)
 - Issue forms (bug, false positive / missed detection, feature) that ask to remove private data first, a pull
   request template, `CODEOWNERS`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, labels documented. (#88)
 - Public exploit index (Metasploit modules, Exploit-DB, nuclei templates): triage names the exploit it found, a
