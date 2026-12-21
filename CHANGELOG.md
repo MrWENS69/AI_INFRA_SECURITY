@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.3.5 - 2026-12-21 - runtime detections for SIEMs, model and CMS supply chain, real clusters and sites in CI
+
+Helm chart 0.2.5 (appVersion 0.3.5).
+
 ### Added
 
 - `aisec recon web --advisories` (collector key `advisories`): the detected WordPress core, plugins and themes looked
