@@ -28,11 +28,18 @@ def engine() -> str:
     raise RuntimeError("ZAP baseline needs Docker or Podman to run ZAP's image")
 
 
-def command(url: str, workdir: Path, runtime: str = "docker", minutes: int = 1) -> list[str]:
+MARK = "===AISEC-ZAP-REPORT==="
+# zap-baseline.py writes into /zap/wrk as the image's zap user (uid 1000): a host folder mounted there would have to
+# be writable by that uid (world-writable in practice). A tmpfs inside the container avoids that; the report comes
+# back on stdout after a marker. The URL and the duration are positional arguments of sh, never parsed as shell code.
+SCRIPT = f'zap-baseline.py -t "$1" -m "$2" -J zap-report.json -I; echo {MARK}; cat /zap/wrk/zap-report.json'
+
+
+def command(url: str, runtime: str = "docker", minutes: int = 1) -> list[str]:
     """The container command: passive baseline only (no -a / active rules), host network so loopback lab sites are
-    reachable, the report written to the mounted work directory."""
-    return [runtime, "run", "--rm", "--network", "host", "-v", f"{workdir.resolve()}:/zap/wrk:rw", IMAGE,
-            "zap-baseline.py", "-t", url, "-m", str(minutes), "-J", "zap-report.json", "-I"]
+    reachable, the report printed after ``MARK``."""
+    return [runtime, "run", "--rm", "--network", "host", "--tmpfs", "/zap/wrk:rw,mode=1777", "--entrypoint", "sh",
+            IMAGE, "-c", SCRIPT, "sh", url, str(int(minutes))]
 
 
 def scan(url: str, out_dir: str | Path, scope: tuple[str, ...] = (), authorized: bool = False, minutes: int = 1,
@@ -40,11 +47,17 @@ def scan(url: str, out_dir: str | Path, scope: tuple[str, ...] = (), authorized:
     check_target(url, scope, authorized)  # before anything starts
     work = Path(out_dir)
     work.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(command(url, work, engine(), minutes), capture_output=True, text=True, timeout=timeout)
-    report = work / "zap-report.json"
-    if not report.is_file():  # exit codes 1 / 2 only mean warnings / failures were found
-        raise RuntimeError(f"ZAP baseline wrote no report (exit {proc.returncode}): {proc.stderr.strip()[-500:]}")
-    return json.loads(report.read_text())
+    proc = subprocess.run(command(url, engine(), minutes), capture_output=True, text=True, timeout=timeout)
+    _, mark, body = (proc.stdout or "").partition(MARK)
+    try:
+        report = json.loads(body) if mark else None
+    except ValueError:
+        report = None
+    if not isinstance(report, dict):  # zap-baseline's exit codes 1 / 2 only mean warnings / failures were found
+        tail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-800:]
+        raise RuntimeError(f"ZAP baseline returned no report (exit {proc.returncode}): {tail}")
+    (work / "zap-report.json").write_text(json.dumps(report, indent=1))
+    return report
 
 
 @register("zap-baseline", keys=SCOPE_KEYS | {"minutes"})
