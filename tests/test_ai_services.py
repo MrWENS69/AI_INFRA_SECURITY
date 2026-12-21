@@ -26,6 +26,7 @@ EXPECTED = {  # recorded service -> (service, open, version)
     "weaviate-open": ("weaviate", True, "1.41.3"), "weaviate-key": ("weaviate", False, ""),
     "open-webui": ("open-webui", False, "0.14.3"), "open-webui-no-admin": ("open-webui", True, "0.14.3"),
     "open-webui-signup": ("open-webui", False, "0.14.3"), "open-webui-auth-off": ("open-webui", True, "0.14.3"),
+    "n8n-no-owner": ("n8n", True, "2.50.17"), "n8n": ("n8n", False, "2.50.17"),
 }
 
 
@@ -185,3 +186,35 @@ def test_open_webui_version_is_looked_up_on_pypi():
     endpoints = [{"kind": "ai-service", "service": "open-webui", "version": "0.6.5", "open": False, "state": ""}]
     adv.ai_services(endpoints, "http://127.0.0.1:18081/", osv=OsvClient(session=session))
     assert "pkg:pypi/open-webui@0.6.5" in json.dumps(session.sent)
+
+
+def test_n8n_without_owner_is_critical():
+    """Recorded from n8n 2.50.17 before and after the owner account was set up."""
+    found = {f.rule_id: f for f in web.parse({"url": "http://127.0.0.1:15678/",
+                                               "ai_endpoints": ai_services.fingerprint(replay("n8n-no-owner"))})}
+    assert found["web-ai-service-unclaimed:n8n"].severity.label == "critical"
+    owned = {f.rule_id for f in web.parse({"url": "http://127.0.0.1:15678/",
+                                            "ai_endpoints": ai_services.fingerprint(replay("n8n"))})}
+    assert owned == {"web-ai-service-exposed:n8n"}
+
+
+def test_n8n_custom_rest_path_and_bad_meta():
+    """The REST path comes from the page; a broken meta tag gives no version, never an error."""
+    import base64
+
+    rest = base64.b64encode(b"api-internal").decode()
+    page = f'<meta name="n8n:config:rest-endpoint" content="{rest}"><meta name="n8n:config:sentry" content="!!">'
+    settings = '{"data":{"settingsMode":"public","userManagement":{"showSetupOnFirstLoad":false}}}'
+
+    def get(path):
+        return {"/": (200, "text/html", page), "/api-internal/settings": (200, "application/json", settings)}.get(
+            path, (404, "text/plain", ""))
+    hit = ai_services.n8n(get)
+    assert hit["evidence"] == "/api-internal/settings" and hit["version"] == "" and hit["open"] is False
+
+
+def test_n8n_version_is_looked_up_on_npm():
+    session = NoVulnsOsv()
+    endpoints = [{"kind": "ai-service", "service": "n8n", "version": "1.120.0", "open": False, "state": ""}]
+    adv.ai_services(endpoints, "http://127.0.0.1:15678/", osv=OsvClient(session=session))
+    assert "pkg:npm/n8n@1.120.0" in json.dumps(session.sent)

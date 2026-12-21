@@ -45,6 +45,9 @@ AI_SERVICES = {
                    "the admin, who runs Python on the server through functions and tools", "Keep authentication on "
                    "(WEBUI_AUTH=True), create the admin account before publishing it, and keep sign-up off unless the "
                    "instance is meant to be public."),
+    "n8n": ("n8n", Severity.HIGH, "its workflows run code and hold the credentials of every connected service",
+            "Keep n8n behind a VPN or an authenticating proxy, update it (several advisories are known exploited), and "
+            "set up the owner account before publishing it."),
     "gradio": ("Gradio app", Severity.LOW, "the app's functions can be called through its API by anyone, not only "
                "through the page", "Check the app is meant to be public; add auth=(...) to launch() otherwise, and "
                "keep Gradio updated (file-access advisories are frequent)."),
@@ -67,6 +70,11 @@ STATES = {
         "anyone can create an account; new accounts wait for an admin's approval by default (DEFAULT_USER_ROLE "
         "pending), unless that default was changed", "Turn sign-up off (ENABLE_SIGNUP=False, or in the admin "
         "settings) unless the instance is meant to be public, and keep DEFAULT_USER_ROLE=pending."),
+    ("n8n", "no-owner"): (
+        "web-ai-service-unclaimed:n8n", Severity.CRITICAL, "without an owner account",
+        "the owner account is not set up, so the first visitor creates it and then runs workflows, with code nodes "
+        "and every credential added later, on the server", "Set up the owner account now, or take the instance "
+        "offline until it is set up."),
 }
 
 

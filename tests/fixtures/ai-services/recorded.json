@@ -258,5 +258,33 @@
    "content_type": "application/json",
    "body": "{\"onboarding\":true,\"status\":true,\"name\":\"Open WebUI\",\"version\":\"0.14.3\",\"features\":{\"auth\":false,\"auth_trusted_header\":false,\"enable_signup\":false,\"enable_login_form\":true}}"
   }
+ ],
+ "n8n-no-owner": [
+  {
+   "path": "/rest/settings",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"data\":{\"settingsMode\":\"public\",\"userManagement\":{\"authenticationMethod\":\"email\",\"showSetupOnFirstLoad\":true}}}"
+  },
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!DOCTYPE html><html lang=\"en\"><head><meta name=\"n8n:config:rest-endpoint\" content=\"cmVzdA==\"><meta name=\"n8n:config:sentry\" content=\"eyJkc24iOiIiLCJlbnZpcm9ubWVudCI6ImRldmVsb3BtZW50IiwicmVsZWFzZSI6Im44bkAyLjUwLjE3In0=\"><title>n8n.io - Workflow Automation</title></head><body></body></html>"
+  }
+ ],
+ "n8n": [
+  {
+   "path": "/rest/settings",
+   "status": 200,
+   "content_type": "application/json",
+   "body": "{\"data\":{\"settingsMode\":\"public\",\"userManagement\":{\"authenticationMethod\":\"email\",\"showSetupOnFirstLoad\":false}}}"
+  },
+  {
+   "path": "/",
+   "status": 200,
+   "content_type": "text/html",
+   "body": "<!DOCTYPE html><html lang=\"en\"><head><meta name=\"n8n:config:rest-endpoint\" content=\"cmVzdA==\"><meta name=\"n8n:config:sentry\" content=\"eyJkc24iOiIiLCJlbnZpcm9ubWVudCI6ImRldmVsb3BtZW50IiwicmVsZWFzZSI6Im44bkAyLjUwLjE3In0=\"><title>n8n.io - Workflow Automation</title></head><body></body></html>"
+  }
  ]
 }

@@ -4,6 +4,8 @@ Ray 2.61.0 (token authentication on, and the same endpoints with the token), MLf
 1.114.2 without and with a master key, Qdrant 1.20.4, Chroma 1.0.0, Weaviate 1.41.3 with anonymous access and with
 API keys (its `hostname` replaced, `modules` emptied, `/v1` cut to its first links).
 Open WebUI 0.14.3: before the first sign-up, with the admin account set up, with sign-up reopened by the admin,
-and started with `WEBUI_AUTH=False` (`/api/config` cut to its version and the authentication flags). The two `langflow` entries are not recordings:
+and started with `WEBUI_AUTH=False` (`/api/config` cut to its version and the authentication flags).
+n8n 2.50.17 before and after its owner account was set up (`/rest/settings` cut to its user-management flags, the
+page cut to its `n8n:config` meta tags and title). The two `langflow` entries are not recordings:
 their shape comes from langflow-base 1.14.1's source (`langflow/utils/version.py`), with an old and a current version.
 `lab/web/ai_services_lab.py` replays them.

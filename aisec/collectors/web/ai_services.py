@@ -1,5 +1,5 @@
 """AI services that answer on a site (``aisec recon web``): Jupyter, the Ray dashboard, MLflow, Gradio, a LiteLLM
-proxy, Qdrant, Chroma, Weaviate, Langflow and Open WebUI, with their version when they publish it and whether their API answered without
+proxy, Qdrant, Chroma, Weaviate, Langflow, Open WebUI and n8n, with their version when they publish it and whether their API answered without
 credentials. GET only.
 
 Each fingerprint was written from the answers of the real service run locally (recorded in
@@ -9,6 +9,8 @@ open API from one that asks for a token. Recent Ray and LiteLLM versions require
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 from typing import Any, Callable
@@ -151,6 +153,38 @@ def open_webui(get: Get) -> dict | None:
             "state": state, "evidence": "/api/config"}
 
 
+def _n8n_meta(html: str, name: str) -> str:
+    m = re.search(rf'<meta name="n8n:config:{name}" content="([A-Za-z0-9+/=]+)"', html or "")
+    try:
+        return base64.b64decode(m.group(1)).decode("utf-8", "replace") if m else ""
+    except (binascii.Error, ValueError):
+        return ""
+
+
+def n8n(get: Get) -> dict | None:
+    """The page carries base64 meta tags: the REST path (``n8n:config:rest-endpoint``) and, in the Sentry settings,
+    ``"release": "n8n@<version>"``. ``<rest>/settings`` is public (the sign-in page reads it) and says whether the
+    owner account is set up (``showSetupOnFirstLoad``): before that, the first visitor becomes the owner. Checked on
+    n8n 2.50.17."""
+    p_status, _, page = get("/")
+    page = page if p_status == 200 else ""
+    rest = _n8n_meta(page, "rest-endpoint").strip("/") or "rest"
+    if not re.fullmatch(r"[\w.-]+(/[\w.-]+)*", rest):
+        rest = "rest"
+    status, _, text = get(f"/{rest}/settings")
+    data = _json(text)
+    data = data.get("data") if isinstance(data, dict) else None
+    users = data.get("userManagement") if isinstance(data, dict) else None
+    if status != 200 or not isinstance(users, dict) or "showSetupOnFirstLoad" not in users or "settingsMode" not in data:
+        return None
+    sentry = _json(_n8n_meta(page, "sentry"))
+    release = str(sentry.get("release") or "") if isinstance(sentry, dict) else ""
+    version = release[4:] if release.startswith("n8n@") and SEMVER.match(release[4:]) else ""
+    unclaimed = users.get("showSetupOnFirstLoad") is True
+    return {"service": "n8n", "version": version, "open": unclaimed, "state": "no-owner" if unclaimed else "",
+            "evidence": f"/{rest}/settings"}
+
+
 def langflow(get: Get) -> dict | None:
     """/api/v1/version is public by design ({"version", "main_version", "package"}, from langflow-base's source);
     what matters is the version: before 1.3.0, /api/v1/validate/code runs code for anyone (CVE-2025-3248, KEV)."""
@@ -162,7 +196,7 @@ def langflow(get: Get) -> dict | None:
             "evidence": "/api/v1/version"}
 
 
-FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui)
+FINGERPRINTS = (jupyter, ray, mlflow, gradio, litellm, qdrant, chroma, weaviate, langflow, open_webui, n8n)
 
 
 def fingerprint(get: Get) -> list[dict]:

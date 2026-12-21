@@ -7,6 +7,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon web` recognizes n8n: its version from the page's `n8n:config:sentry` meta tag, and critical when the
+  owner account is not set up (the first visitor becomes the owner and runs workflows); `--advisories` looks the
+  version up in OSV (npm `n8n`). Written from n8n 2.50.17 run locally before and after its owner account. (#173)
 - `aisec recon web` recognizes Open WebUI from its public `/api/config`: critical with authentication off (anyone
   gets an admin token, checked) or before the first sign-up (the first account is the admin), medium with sign-up
   open, info otherwise; `--advisories` looks its version up in OSV (PyPI `open-webui`). Written from Open WebUI 0.14.3
