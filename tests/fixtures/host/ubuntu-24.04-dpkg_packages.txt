@@ -1,0 +1,7 @@
+ii 	adduser	3.137ubuntu1
+ii 	curl	8.5.0-2ubuntu10.16
+ii 	curl	8.5.0-2ubuntu10.16
+ii 	openssl	3.0.13-0ubuntu3.16
+ii 	shadow	1:4.13+dfsg1-4ubuntu3.2
+ii 	slang2	2.3.3-3build2
+rc 	old-package	1.0-1

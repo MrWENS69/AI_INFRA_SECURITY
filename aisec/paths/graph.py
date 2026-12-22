@@ -170,23 +170,31 @@ def choke_points(g: AttackGraph, top: int = 10, targets: set[str] | None = None)
 _TOKEN = re.compile(r"[\s/:,]+")
 
 
-def _on(key: str, f: Finding) -> bool:
+def names(key: str, *texts: str) -> bool:
+    """Does one of the texts (a finding's resource, its location, a place it lists) name the graph node that has
+    this key (a name, an ARN, ``k8s:namespace/name``, ``image:<reference>``)?"""
+    texts = tuple(t for t in texts if t)
     if not key or len(key) < 3:
         return False
     if key.startswith("image:"):  # container image of a workload: Trivy / Snyk report it as the target or location
         image = key[len("image:"):]
-        return any(v == image or v.startswith(image + " ") or v.startswith(image + "@")
-                   for v in (f.location, f.resource) if v)
+        return any(v == image or v.startswith(image + " ") or v.startswith(image + "@") for v in texts)
     if key.startswith("k8s:"):  # namespace/name: bare names (default, debug...) are too common to match alone
         ref = re.escape(key[len("k8s:"):])
-        return any(re.search(r"(?:^|[\s/:,])" + ref + r"(?:$|[\s/:,])", v) for v in (f.resource, f.location) if v)
-    if key in (f.resource, f.location):
+        return any(re.search(r"(?:^|[\s/:,])" + ref + r"(?:$|[\s/:,])", v) for v in texts)
+    if key in texts:
         return True
-    tokens = set(_TOKEN.split(f.resource)) | set(_TOKEN.split(f.location))
-    if key in tokens:
+    if any(key in _TOKEN.split(v) for v in texts):
         return True
     # an ARN may be a prefix of the resource (arn:...:role/x -> arn:...:role/x/session) but not of a longer name
-    return key.startswith("arn:") and bool(re.search(re.escape(key) + r"(?:$|[/:\s,])", f.resource))
+    return key.startswith("arn:") and any(re.search(re.escape(key) + r"(?:$|[/:\s,])", v) for v in texts)
+
+
+def _on(key: str, f: Finding) -> bool:
+    """A finding names a node by its resource, its location, or one of the places it lists (``raw.where``: a product
+    version seen in several pods is one finding)."""
+    where = f.raw.get("where") if isinstance(f.raw.get("where"), list) else []
+    return names(key, f.resource, f.location, *(str(w) for w in where))
 
 
 def annotate(findings: list[Finding]) -> int:

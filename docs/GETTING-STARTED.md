@@ -127,9 +127,11 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 |---|---|
 | `intel` | CISA KEV + EPSS, public exploit index (Metasploit, Exploit-DB, nuclei); `nvd: true` CVE records, `ghsa: true` GitHub advisories; alert when an open finding's CVE enters KEV, gets a weaponized exploit or its EPSS jumps |
 | `kev-match` | CVEs added to CISA KEV in the last `days` (30) against the products of the collectors named in `inventories_from` (images, nginx, OS, AI workloads): one finding per product that runs here |
+| `version-match` | every product version in the last inventories named in `inventories_from` (pod and container images, AI services) -> OSV advisories, one finding per product version, CISA KEV first |
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
 | `recon-gcp` | read-only GCP project inventory -> attack paths (`project`, optional `endpoint` for the lab); the token comes from `AISEC_GCP_TOKEN` or gcloud |
+| `recon-azure` | read-only Azure subscription inventory -> attack paths (`subscription`, optional `endpoint` for the lab); the token comes from `AISEC_AZURE_TOKEN` or the Azure CLI |
 
 ```bash
 uv run aisec collect -c config/aisec.yaml           # run the due collectors once, show their last run / error
@@ -605,7 +607,7 @@ uv run aisec paths out/aws.json out/k8s.json          # --fixes / --mermaid work
   any of the requested values, so the policy only sets what differs; its filters pin both weaknesses, so a change
   that left IMDSv1 on is reported as unverified.
 
-In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws or recon-gcp collector>` does the same every cycle
+In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws, recon-gcp or recon-azure collector>` does the same every cycle
 (see `config/aisec.example.yaml`). Account admin and cluster admin are both CRITICAL targets.
 
 Lab: run the moto lab (section 14, `lab/aws/seed_moto.py`) and the Kubernetes lab above, then
@@ -673,6 +675,73 @@ How it is tested: the collector is written against the REST contract Google publ
 the collector calls only those and that the lab answers only in those shapes, and a weekly job reruns
 `scripts/gcp_discovery_extract.py --check` to catch a change on Google's side. It has not been validated on a
 live project yet: say so in a report that relies on it.
+
+### Azure subscriptions (`aisec recon azure`)
+
+The same graph for an Azure subscription: who can become which managed identity, and what that reaches.
+
+```bash
+uv run python lab/azure/api_lab.py --port 18471 &      # the lab: a deliberately vulnerable subscription, served locally
+uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 \
+    --endpoint http://127.0.0.1:18471 --out out/azure.json --paths
+
+export AISEC_AZURE_TOKEN=$(az account get-access-token --resource https://management.azure.com/ \
+    --query accessToken --output tsv)                    # a real subscription (or just be logged in with az)
+uv run aisec recon azure --subscription <subscription id> --out out/azure.json --paths
+uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
+```
+
+Read-only: thirteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
+secret and no key vault content is asked for: a vault is its name, its permission model and who its access
+policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).
+
+| Move | When |
+|---|---|
+| internet -> virtual machine | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides. Without any security group a Standard address lets nothing in, a Basic one everything |
+| virtual machine -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
+| internet -> external workload -> managed identity | a federated credential that trusts another issuer (a CI pipeline, another cluster): cost 3 |
+| principal -> subscription owner | `Owner`, or any role with `Microsoft.Authorization/roleAssignments/write` on the subscription |
+| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine it can change (`assign/action` with `virtualMachines/write`) |
+| principal -> virtual machine | Run Command (`runCommand/action` or `runCommands/write`): a script as root / System |
+| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet |
+| principal -> key vault secrets | the `getSecret` data action on an RBAC vault; on a vault with access policies, a policy that names it, or `Microsoft.KeyVault/vaults/write` (it gives itself a policy) |
+| principal -> cluster admin | `listClusterAdminCredential` on an AKS cluster that still has its local accounts |
+
+Roles are evaluated as Azure does: for each assignment at or above the resource, the role definition's actions
+minus its notActions (data actions and notDataActions for the data plane), with wildcards. `Contributor` is
+therefore everything but role assignment, and `Owner` does not read a secret of an RBAC vault by itself.
+
+Single-step findings come with the inventory (source `recon-azure`): security rules that really open an
+administration or database port to the internet, a public address with no security group, workload identities
+that can assign roles on the subscription, public containers, Shared Key, key vaults on access policies, an AKS
+API server open to every address, AKS local accounts.
+
+**AKS**: pass the cluster inventory too.
+
+```bash
+uv run aisec recon k8s --out out/k8s.json
+uv run aisec paths out/azure.json out/k8s.json
+```
+
+- **Workload identity**: a federated credential whose issuer is the cluster's OIDC issuer and whose subject is
+  `system:serviceaccount:<ns>:<name>` is a move from that service account to the managed identity.
+- **Kubelet identity**: pods reach the instance metadata service by default, so a pod (unless a NetworkPolicy
+  blocks `169.254.169.254`) and root on a node get the token of the kubelet identity.
+- The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
+
+What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
+evaluated), deny assignments, eligible (PIM) assignments, Microsoft Entra ID itself (a user or an application is
+a principal with no way in: sign-in protection and application credentials are not read), virtual machine scale
+sets, rules that use application security groups, Azure Firewall, private endpoints and the resource firewalls
+of storage accounts and key vaults, AKS IMDS restriction. Overlapping port ranges between an allow and a deny
+rule are not split.
+
+How it is tested: the collector is written against Microsoft's published specifications
+(github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by
+`scripts/azure_spec_extract.py`, holds the operations, their API versions and the fields read; the tests check
+that the collector calls exactly those and that the lab answers only with those fields. Role contents in the lab
+are the ones Microsoft documents for the built-in roles. It has not been validated on a live subscription yet:
+say so in a report that relies on it.
 
 ## 16. Compare lab configurations (model x variant x guard)
 
@@ -787,6 +856,93 @@ A validated draft is written as `<CVE>.check.json` and as a nuclei template (`<C
 and a `compare_versions` matcher) for a person to review; a rejected one prints why (wrong range, the fixed twin
 flagged, the product not recognized). The targets go through the scope guard, so the validation only reaches lab
 hosts. Without a model nothing is drafted.
+
+### Known vulnerabilities of everything that has a version (`aisec research versions`)
+
+A safety net over the targeted checks: whatever the inventories show with a version is looked up in OSV.dev,
+whether it was seen from outside, in a pod or in a container on a host.
+
+```bash
+uv run aisec research versions out/k8s.json out/host.json out/web.json out/net.json --out out/versions.json
+uv run aisec run -i out/versions.json
+```
+
+```
+3 product version(s) looked up in OSV: 3 with known vulnerabilities
+  [CRITICAL] Ollama 0.1.33: 15 known vulnerabilities (1 critical, 10 high, 3 medium, 1 low)  (prod: pod ai/ollama-0)
+  [CRITICAL] ingress-nginx 1.11.0: 10 known vulnerabilities (1 critical, 5 high, 3 medium, 1 low)  (prod: pod ingress/ctrl)
+  [HIGH] Jenkins 2.479: 24 known vulnerabilities (4 high, 19 medium, 1 low)  (prod: pod ci/builder)
+3 with a version but no known package in OSV, not looked up: busybox 1.36, nginx 1.27, python 3.13
+```
+
+- Where versions come from: container images of pods and of containers on hosts (the repository names the
+  product, the tag gives the version), the AI services and CMS `aisec recon web` and `aisec recon net`
+  recognized, in any mix of inventory files (a combined one too).
+- One finding per product version (rule `component-vulnerable-version`), listing every place it was seen. It is
+  critical when one of its CVEs is in the CISA KEV catalog (`--intel`, filled by `aisec intel update`), and
+  `public` when it was seen from outside. `--fail-on high` makes it a gate.
+- About 65 products are known (`SOFTWARE` in `aisec/collectors/intel/versions.py`): AI services and ML platforms,
+  Kubernetes and what usually runs in a cluster, code hosting, identity, databases, common web applications.
+  Each one names the package OSV files it under, checked against the live API. A product outside the table is
+  not guessed: it is listed as not looked up, so the coverage is visible.
+- Only package names and versions are sent, never an address or a resource name. Answers are cached (`--cache`).
+
+**Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk) as source package
+and version; passed to `aisec research versions`, each one is looked up under the distribution's own ecosystem in
+OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`), so a backported fix counts as fixed.
+
+```
+host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
+  [HIGH] glibc 2.39-0ubuntu8.12: 6 known vulnerabilities (1 high, 5 medium)  (host web-1)
+```
+
+- One finding per package with a fix to install whose worst vulnerability is high or critical, or that has a CVE
+  in CISA KEV (rule `host-package-vulnerable`); one finding for the other packages with a fix to install
+  (`host-packages-updates`, with the version to reach); one for what the distribution has not fixed yet, as a
+  count (`host-packages-no-fix`, low: nothing can be installed today).
+- Severity is the distribution's own (Ubuntu's priority, Debian's urgency), CVSS when it gives none: a 9.1 for
+  curl in general is often "low" for the distribution's package.
+- For a package with more than 150 advisories (the kernel) the most recent 150 are read, and the finding says so.
+- rpm-based distributions are not covered yet, nor is anything installed outside the package manager.
+
+Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
+image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control
+planes (a GKE, AKS or EKS version carries the provider's own patches). A `latest` tag has no version to look up.
+In `aisec watch`, the `version-match` collector does the same on the last inventories of other collectors.
+
+### Where the risks meet (the universal scan, end to end)
+
+Discover, fingerprint, look every version up, then let the report cross it all:
+
+```bash
+uv run aisec recon net 192.0.2.0/28 --scope 192.0.2.0/28 --authorized --out out/net.json   # what answers, and what it is
+uv run aisec recon k8s --out out/k8s.json                                                # the cluster and its paths
+uv run aisec recon host --target ssh://ops@<host> --out out/host.json                    # a host and its packages
+uv run aisec intel update                                                                # CISA KEV, EPSS
+uv run aisec research versions out/net.json out/k8s.json out/host.json --out out/versions.json
+uv run aisec run -i out/net.json -i out/k8s.json -i out/host.json -i out/versions.json
+```
+
+The report then has a section **Where the risks meet**: one row per place that runs a version with known
+vulnerabilities, with what the rest of the run says about that same place.
+
+| Where | Runs | Known vulnerabilities | Exploited in the wild | Exposed | On an attack path to |
+|---|---|---|---|---|---|
+| prod: pod shop/storefront | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | first workload behind an internet-facing endpoint | cluster node (container escape); secret shop/payment-api-key |
+| https://rag.example.com/ | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | seen from outside | - |
+| host gpu-1: docker vectors | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | - | - |
+
+- **Exploited in the wild**: an advisory of that version is in CISA KEV.
+- **Exposed**: the place was seen from outside (a site, a public address), another finding of the run marks it
+  public, or it is the first workload behind an internet-facing endpoint on an attack path.
+- **On an attack path**: the place is a step of a path from the internet, and to what.
+- Rows where at least two of these meet are listed, the most first; the line under the table says where to
+  start. The same rows are in the run's summary (`convergence` in `latest-summary.json`).
+- A column left empty means this run could not tell, not that the answer is no: a host that no attack graph
+  covers has no path column to fill. Nothing here is collected or guessed: it is a reading of the findings.
+
+A product version seen in several pods is one finding; it is now tied to an attack path through any of the
+places it lists, not only the first.
 
 ### Public exploits and CVE records
 
@@ -1484,6 +1640,39 @@ One finding per failed control and resource (`kubescape-C-0057` privileged conta
 roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's
 Kubernetes graph (`k8s Pod shop/debug`), so a failed control on a step of an attack path gets the attack-path bonus in
 triage. Recorded from Kubescape 4.0.23 on the Kubernetes lab (NSA: compliance score 50, 12 controls failed).
+
+### A second attack graph of the cluster: KubeHound
+
+[KubeHound](https://kubehound.io) (DataDog) builds its own attack graph of a cluster: container escapes, token
+theft, RBAC moves, each one a documented attack. It keeps the result in a graph database and has no file export,
+so `scripts/kubehound_export.py` asks it for the paths to critical assets and writes them as JSON.
+
+```bash
+kubehound backend up                                    # JanusGraph, MongoDB and the UI (Docker Compose)
+kubehound dump local /tmp/kh -y                         # collect the current kubeconfig context
+kubehound ingest local /tmp/kh/<cluster>/<file>.tar.gz  # build the graph
+uv run --no-project --with gremlinpython==3.7.3 python scripts/kubehound_export.py --out out/kubehound-paths.json
+uv run aisec run -i out/kubehound-paths.json -i out/k8s.json    # with aisec's own inventory of the cluster
+```
+
+- One finding per starting point (an endpoint, a container, an identity): its shortest path to a critical asset,
+  every step with KubeHound's attack name and MITRE ATT&CK technique, and how many critical assets it reaches.
+  A link to KubeHound's reference comes with each attack.
+- The exporter keeps the shortest path of each (start, critical asset) pair: the paths multiply fast.
+- Pods, containers, service accounts, Services and nodes are named as aisec names them, so a KubeHound finding on
+  a pod that is also on one of aisec's attack paths is tagged with it in the same run. On the kind lab cluster
+  the two tools find the same path on their own: the storefront Service, its pod, the service account's token,
+  `exec` into the privileged debug pod, the node (`tests/test_ingest_kubehound.py`). A path of aisec that ends on
+  a secret, or goes through a pod that is not running, has no KubeHound counterpart.
+- A built-in identity that simply holds its default role (`system:masters` is `cluster-admin`, a `kube-system`
+  controller has its controller role) is left out; other paths from a `kube-system` identity are LOW.
+- KubeHound's `exposure` of an endpoint says how it found it (container port, node IP, Service), not that the
+  internet reaches it: its findings are never marked public, and stay HIGH (MEDIUM when the start is an
+  identity). Whether a Service is reachable from outside is what `aisec recon k8s` works out.
+- KubeHound only looks at running pods.
+
+Written from a real export: the kind job of the CI runs KubeHound 1.6.7 on the lab cluster and keeps the export as
+the artifact `kubehound-paths`; `tests/fixtures/kubehound/` holds one of them.
 
 ## 24. Runtime alerts from Falco
 

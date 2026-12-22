@@ -4,9 +4,11 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
 
 * ``recon-aws``  read-only AWS inventory -> attack paths (``region``, optional ``endpoint`` for the moto lab)
 * ``recon-gcp``  read-only GCP project inventory -> attack paths (``project``, optional ``endpoint`` for the lab)
+* ``recon-azure`` read-only Azure subscription inventory -> attack paths (``subscription``, optional ``endpoint``)
 * ``recon-k8s``  read-only Kubernetes inventory -> attack paths (``kubeconfig`` / ``context`` / ``api``);
-  ``combine_with: <recon-aws or recon-gcp collector name>`` adds the pod -> cloud identity moves (EKS: IRSA, Pod
-  Identity, node role; GKE: Workload Identity, node service account)
+  ``combine_with: <recon-aws, recon-gcp or recon-azure collector name>`` adds the pod -> cloud identity moves
+  (EKS: IRSA, Pod Identity, node role; GKE: Workload Identity, node service account; AKS: workload identity,
+  kubelet identity)
 * ``recon-host`` read-only Linux host inventory over SSH (``target: ssh://user@host``, optional ``identity``,
   ``known_hosts``; ``authorized: true`` for hosts that are not lab hosts) -> host findings
 * ``recon-web``  external checks of sites (``urls``, optional ``http_url``; hosts that are not lab hosts must be in

@@ -1,0 +1,497 @@
+{
+ "_about": "Answers of api.osv.dev recorded on 2026-12-22 (querybatch ids per purl, then each advisory trimmed to the fields aisec reads).",
+ "querybatch": {
+  "pkg:golang/github.com/prometheus/prometheus@v2.40.0": [
+   "GHSA-4v48-4q5m-8vx4",
+   "GO-2026-5264"
+  ],
+  "pkg:golang/github.com/weaviate/weaviate@v1.24.0": [
+   "GHSA-7v39-2hx7-7c43",
+   "GHSA-jqpm-wf57-qx5c",
+   "GO-2025-4237",
+   "GO-2026-6140"
+  ],
+  "pkg:pypi/mlflow@99.0.0": []
+ },
+ "vulns": {
+  "GHSA-4v48-4q5m-8vx4": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus",
+      "purl": "pkg:golang/github.com/prometheus/prometheus"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "2.24.1"
+        },
+        {
+         "fixed": "2.37.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus",
+      "purl": "pkg:golang/github.com/prometheus/prometheus"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "2.38.0"
+        },
+        {
+         "fixed": "2.40.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus/v2",
+      "purl": "pkg:golang/github.com/prometheus/prometheus/v2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "2.24.1"
+        },
+        {
+         "fixed": "2.37.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus/v2",
+      "purl": "pkg:golang/github.com/prometheus/prometheus/v2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "2.38.0"
+        },
+        {
+         "fixed": "2.40.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-303"
+    ],
+    "severity": "HIGH"
+   },
+   "details": "### Impact\n\nPrometheus can be secured by a web.yml file that specifies usernames and hashed passwords for basic authentication.\n\nPasswords are hashed with bcrypt, which means that even if you have access to the hash, it is very hard to find the original password back.\n\nHowever, a flaw in the way this mechanism was implemented in the [exporter toolkit](https://github.com/prometheus/exporter-toolkit",
+   "id": "GHSA-4v48-4q5m-8vx4",
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/prometheus/prometheus/security/advisories/GHSA-4v48-4q5m-8vx4"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/prometheus/prometheus/commit/31a2db3ae9c0f4b486b6895973beabc1d1beac93"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/prometheus/prometheus/releases/tag/v2.37.4"
+    }
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Prometheus vulnerable to basic authentication bypass"
+  },
+  "GHSA-7v39-2hx7-7c43": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.30.20"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "1.31.0-rc.0"
+        },
+        {
+         "fixed": "1.31.19"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "1.32.0-rc.0"
+        },
+        {
+         "fixed": "1.32.16"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "1.33.0-rc.0"
+        },
+        {
+         "fixed": "1.33.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "CVE-2025-67818",
+    "GO-2025-4237"
+   ],
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-22",
+     "CWE-61"
+    ],
+    "severity": "HIGH"
+   },
+   "details": "An issue was discovered in Weaviate OSS before 1.33.4. An attacker with access to insert data into the database can craft an entry name with an absolute path (e.g., /etc/...) or use parent directory traversal (../../..) to escape the restore root when a backup is restored, potentially creating or overwriting files in arbitrary locations within the application's privilege scope.",
+   "id": "GHSA-7v39-2hx7-7c43",
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-67818"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/weaviate/weaviate/commit/169df2dc92bc232df62e8fab0a20db2e5371f7aa"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/weaviate/weaviate/commit/89c2270869e6d64f5b5276b8626c11cd816c6665"
+    }
+   ],
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+     "type": "CVSS_V4"
+    }
+   ],
+   "summary": "Weaviate OSS has a Path Traversal Vulnerability via Backup ZipSlip"
+  },
+  "GHSA-jqpm-wf57-qx5c": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.38.0-rc.0"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "CVE-2026-11500",
+    "GO-2026-6140"
+   ],
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-285"
+    ],
+    "severity": "LOW"
+   },
+   "details": "A vulnerability was identified in Weaviate up to 1.37.7. This vulnerability affects the function validateConfig of the file usecases/auth/authentication/apikey/client.go of the component Static API Key Handler. The manipulation of the argument StaticApiKey leads to authorization bypass. It is possible to initiate the attack remotely. The complexity of an attack is rather high. It is stated that th",
+   "id": "GHSA-jqpm-wf57-qx5c",
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-11500"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/weaviate/weaviate/issues/11392"
+    },
+    {
+     "type": "WEB",
+     "url": "https://github.com/weaviate/weaviate/commit/40f2cc32279f0f8a51016c3c6870a2c0c808e6c0"
+    }
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "CVSS:4.0/AV:N/AC:H/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N/E:P",
+     "type": "CVSS_V4"
+    }
+   ],
+   "summary": "Weaviate has an Improper Authorization issue"
+  },
+  "GO-2025-4237": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.30.20"
+        },
+        {
+         "introduced": "1.31.0-rc.0"
+        },
+        {
+         "fixed": "1.31.19"
+        },
+        {
+         "introduced": "1.32.0-rc.0"
+        },
+        {
+         "fixed": "1.32.16"
+        },
+        {
+         "introduced": "1.33.0-rc.0"
+        },
+        {
+         "fixed": "1.33.4"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "CVE-2025-67818",
+    "GHSA-7v39-2hx7-7c43"
+   ],
+   "database_specific": {},
+   "details": "Weaviate OSS has a Path Traversal Vulnerability via Backup ZipSlip in github.com/weaviate/weaviate",
+   "id": "GO-2025-4237",
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://github.com/advisories/GHSA-7v39-2hx7-7c43"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-67818"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/weaviate/weaviate/commit/169df2dc92bc232df62e8fab0a20db2e5371f7aa"
+    }
+   ],
+   "severity": [],
+   "summary": "Weaviate OSS has a Path Traversal Vulnerability via Backup ZipSlip in github.com/weaviate/weaviate"
+  },
+  "GO-2026-5264": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus",
+      "purl": "pkg:golang/github.com/prometheus/prometheus"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0.305.2"
+        },
+        {
+         "introduced": "0.306.0"
+        },
+        {
+         "fixed": "0.311.3"
+        },
+        {
+         "introduced": "1.0.0-rc.0"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/prometheus/prometheus/v2",
+      "purl": "pkg:golang/github.com/prometheus/prometheus/v2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "BIT-prometheus-2026-42154",
+    "CVE-2026-42154",
+    "GHSA-8rm2-7qqf-34qm"
+   ],
+   "database_specific": {},
+   "details": "Prometheus: Remote read endpoint allows denial of service via crafted snappy payload in github.com/prometheus/prometheus",
+   "id": "GO-2026-5264",
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://github.com/prometheus/prometheus/security/advisories/GHSA-8rm2-7qqf-34qm"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-42154"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/prometheus/prometheus/pull/18584"
+    }
+   ],
+   "severity": [],
+   "summary": "Prometheus: Remote read endpoint allows denial of service via crafted snappy payload in github.com/prometheus/prometheus"
+  },
+  "GO-2026-6140": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Go",
+      "name": "github.com/weaviate/weaviate",
+      "purl": "pkg:golang/github.com/weaviate/weaviate"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.38.0-rc.0"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "CVE-2026-11500",
+    "GHSA-jqpm-wf57-qx5c"
+   ],
+   "database_specific": {},
+   "details": "Weaviate has an Improper Authorization issue in github.com/weaviate/weaviate",
+   "id": "GO-2026-6140",
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://github.com/advisories/GHSA-jqpm-wf57-qx5c"
+    },
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-11500"
+    },
+    {
+     "type": "FIX",
+     "url": "https://github.com/weaviate/weaviate/commit/40f2cc32279f0f8a51016c3c6870a2c0c808e6c0"
+    }
+   ],
+   "severity": [],
+   "summary": "Weaviate has an Improper Authorization issue in github.com/weaviate/weaviate"
+  }
+ }
+}

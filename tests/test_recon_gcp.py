@@ -258,7 +258,7 @@ def test_gke_pods_reach_the_node_service_account_and_workload_identity(run):
     next(p for p in k8s["pods"] if p["name"] == "debug")["host_network"] = True
     host = _edges(build_graph(combine([gcp, k8s])))
     assert "host network" in host[("pod:shop/debug", f"gsa:{DEFAULT_SA}")].technique
-    with pytest.raises(ValueError, match="at most one AWS or GCP inventory"):
+    with pytest.raises(ValueError, match="at most one AWS, GCP or Azure inventory"):
         combine([gcp, gcp])
 
 

@@ -43,6 +43,9 @@ env:
   KYVERNO_SHA256: "c90520ba24fb8b8df003ec22d6d2621e4a3d3c7497665fdcf84e9eab4ff1dfe0"
   CALICO_VERSION: "v3.33.1"     # manifests/calico.yaml of the tag; SHA-256 recorded from it
   CALICO_SHA256: "3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495"
+  KUBEHOUND_VERSION: "1.6.7"    # no checksum file is published: SHA-256 recorded from the release asset
+  KUBEHOUND_SHA256: "e64fbd9ca6374b6f68685b0fd4309649bdfa69faf77a17a0dad4596976599255"
+  GREMLINPYTHON_VERSION: "3.7.3"
 
 jobs:
   chart:
@@ -97,7 +100,9 @@ jobs:
         run: |
           kind get kubeconfig --name aisec > "$RUNNER_TEMP/kind.kubeconfig"
           # the scenario's stand-in calico-node DaemonSet is for the API-server-only lab: the real one runs here
-          scenario() { uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; docs = [d for d in docs if d['kind'] == 'Namespace'] if sys.argv[1:] == ['ns'] else docs; yaml.safe_dump_all(docs, sys.stdout)" "$@"; }
+          # the shop pods (nginx, busybox, python) are left to the scheduler so they really run here: the other
+          # tools of this job (KubeHound) only look at running pods. The rest stays bound to the scenario's node.
+          scenario() { uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; [d['spec'].pop('nodeName', None) for d in docs if d['kind'] == 'Pod' and d['metadata'].get('namespace') == 'shop']; docs = [d for d in docs if d['kind'] == 'Namespace'] if sys.argv[1:] == ['ns'] else docs; yaml.safe_dump_all(docs, sys.stdout)" "$@"; }
           # namespaces first: the controller creates their default ServiceAccounts, which the scenario then patches
           scenario ns | kubectl apply -f - > /dev/null
           for ns in $(scenario ns | kubectl apply --dry-run=client -o name -f - | cut -d/ -f2); do
@@ -117,6 +122,36 @@ jobs:
           kubectl -n aisec logs job/aisec-now | tee job.log
           grep -q "collector recon-k8s done" job.log
           ! grep -q "collector recon-k8s failed" job.log
+      # KubeHound (DataDog) on the same cluster: its attack paths as JSON, the real input the ingest is written
+      # against (#125). A third-party stack (JanusGraph, MongoDB): its failure must not fail the chart job.
+      - name: KubeHound attack paths of the lab cluster
+        id: kubehound
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kind.kubeconfig
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/bin/kubehound" "https://github.com/DataDog/KubeHound/releases/download/v${KUBEHOUND_VERSION}/kubehound-Linux-x86_64"
+          echo "${KUBEHOUND_SHA256}  $RUNNER_TEMP/bin/kubehound" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/kubehound"
+          mkdir -p out "$RUNNER_TEMP/kh-dump"
+          kubectl -n shop wait --for=jsonpath='{.status.phase}'=Running pod --all --timeout=180s || true
+          kubectl get pods -A -o wide
+          # the three steps of a KubeHound run, spelled out: only `dump` has the non-interactive flag (-y)
+          kubehound backend up
+          kubehound dump local "$RUNNER_TEMP/kh-dump" -y || { kubehound dump local --help; exit 1; }
+          archive=$(find "$RUNNER_TEMP/kh-dump" -name '*.tar.gz' | head -n 1)
+          kubehound ingest local "${archive:-$RUNNER_TEMP/kh-dump}" || { find "$RUNNER_TEMP/kh-dump" | head -n 40; kubehound ingest local --help; exit 1; }
+          uv run --no-project --with "gremlinpython==${GREMLINPYTHON_VERSION}" python scripts/kubehound_export.py --out out/kubehound-paths.json
+          uv run --no-sync aisec recon k8s --kubeconfig "$KUBECONFIG" --out out/kind-k8s-inventory.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.kubehound.outcome == 'success'
+        with:
+          name: kubehound-paths
+          path: |
+            out/kubehound-paths.json
+            out/kind-k8s-inventory.json
+          retention-days: 14
       - name: Diagnostics on failure
         if: failure()
         run: |

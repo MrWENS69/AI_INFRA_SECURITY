@@ -52,6 +52,32 @@ def cmd_recon_gcp(args) -> int:
     return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
 
 
+def cmd_recon_azure(args) -> int:
+    from aisec.collectors.cloud.azure import AzureRecon
+    from aisec.paths.azure import Subscription
+
+    recon = AzureRecon(subscription=args.subscription, endpoint=args.endpoint)
+    if not recon.endpoint and not recon.token:
+        print("no access token: set AISEC_AZURE_TOKEN (e.g. from `az account get-access-token --query accessToken "
+              "-o tsv`) or log in with the Azure CLI", file=sys.stderr)
+        return 2
+    inv = recon.collect()
+    write_inventory(args.out, inv)
+    print(f"inventory: {len(inv['vms'])} virtual machines, {len(inv['identities'])} managed identities, "
+          f"{len(inv['role_assignments'])} role assignments, {len(inv['nsgs'])} network security groups, "
+          f"{len(inv['aks_clusters'])} AKS clusters, {len(inv['storage_accounts'])} storage accounts, "
+          f"{len(inv['key_vaults'])} key vaults (names only) -> {args.out}")
+    skipped = Subscription(inv).conditional
+    if skipped:
+        print(f"note: {skipped} role assignment(s) with a condition are not evaluated (left out of the graph)")
+    for e in inv["errors"]:
+        print(f"warning: {e['call']} answered {e['status']} {e['reason']}".rstrip() + ": that part is missing",
+              file=sys.stderr)
+    if not inv["role_assignments"] and any(e["call"] == "RoleAssignments_ListForSubscription" for e in inv["errors"]):
+        return 2   # no role assignment: nothing to build a graph on
+    return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
+
+
 def cmd_recon_k8s(args) -> int:
     from aisec.collectors.kubernetes.recon import K8sRecon
 
@@ -276,6 +302,13 @@ def register(sub) -> None:
     rg.add_argument("--out", default="out/gcp-inventory.json")
     rg.add_argument("--paths", action="store_true", help="print the attack paths right away")
     rg.set_defaults(fn=cmd_recon_gcp)
+
+    rz = rcs.add_parser("azure", help="Azure subscription (list operations only; the Reader role is enough)")
+    rz.add_argument("--subscription", required=True, help="subscription id")
+    rz.add_argument("--endpoint", help="in place of https://management.azure.com, e.g. the lab http://127.0.0.1:18471")
+    rz.add_argument("--out", default="out/azure-inventory.json")
+    rz.add_argument("--paths", action="store_true", help="print the attack paths right away")
+    rz.set_defaults(fn=cmd_recon_azure)
 
     rk = rcs.add_parser("k8s", help="Kubernetes (GET only; secrets listed as metadata, never their data)")
     rk.add_argument("--kubeconfig", help="default: $KUBECONFIG or ~/.kube/config (token or client certificate)")

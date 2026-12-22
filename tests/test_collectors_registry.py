@@ -30,8 +30,8 @@ def test_active_collectors_accept_the_scope_keys():
 def test_a_typo_is_a_configuration_error(tmp_path):
     with pytest.raises(ValueError, match="unknown keys.*'regoin'"):
         base.check({"kind": "recon-aws", "regoin": "eu-west-1"})
-    with pytest.raises(ValueError, match="unknown collector kind 'recon-azure'"):
-        base.check({"kind": "recon-azure"})
+    with pytest.raises(ValueError, match="unknown collector kind 'recon-mainframe'"):
+        base.check({"kind": "recon-mainframe"})
     with pytest.raises(ValueError, match="without a kind"):
         base.check({"name": "x"})
     cfg = tmp_path / "aisec.yaml"

@@ -23,6 +23,49 @@ minor version may change Python import paths, never the command line without a n
   and schemas used, the tests check the collector and the lab server (`lab/gcp/api_lab.py`, a deliberately
   vulnerable project) against it, and a weekly job reports a change on Google's side. Not validated on a live
   project yet; IAM conditions, deny policies and inherited roles are not evaluated. (#3)
+- `aisec recon azure --subscription <id>`: the attack graph for an Azure subscription. A read-only inventory
+  (thirteen list operations of Azure Resource Manager: role assignments and definitions, managed identities and
+  their federated credentials, virtual machines, network interfaces, public addresses, security groups, AKS
+  clusters, storage accounts and containers, key vaults) gives the paths from the internet to the subscription
+  owner, storage accounts, key vault secrets and cluster admin. Roles are evaluated as Azure RBAC does (actions
+  minus notActions, data actions, wildcards, scope inheritance); security groups by priority at the subnet and
+  the network interface; then the instance metadata token, federated credentials, Run Command, account keys,
+  access-policy vaults and the cluster-admin credentials. With a cluster inventory it adds the AKS moves (workload
+  identity, kubelet identity). Eight single-step findings (source `recon-azure`) and a `recon-azure` collector
+  come with it. Written against Microsoft's azure-rest-api-specs: `tests/fixtures/azure/arm-extract.json` holds the
+  operations, API versions and fields used, and the tests check the collector and the lab server
+  (`lab/azure/api_lab.py`) against it. Not validated on a live subscription yet; conditions, deny and PIM
+  assignments, Microsoft Entra ID, scale sets and application security groups are not evaluated. (#2)
+- `aisec research versions <inventory...>` (collector `version-match`): the generic version -> CVE pass of the
+  universal scan. Every product the inventories show with a version (pod and container images, the AI services
+  and CMS seen from outside, in any mix of Kubernetes, host, web and network inventories) is looked up in OSV.dev;
+  one finding per product version lists every place it was seen, is critical when a CVE is in CISA KEV and
+  `public` when it was seen from outside. About 65 products are mapped to the package OSV files them under (AI
+  services and ML platforms, the Kubernetes ecosystem, code hosting, identity, databases, web applications), each
+  checked against the live API; a product outside the table is listed as not looked up instead of guessed. Only
+  package names and versions are sent. Tested on recorded OSV answers. (#209)
+- KubeHound attack paths in aisec: `scripts/kubehound_export.py` asks a KubeHound backend for the paths to
+  critical assets (it has no file export) and writes them as JSON, read by `aisec run -i`. One finding per
+  starting point with its shortest path, each step with KubeHound's attack name and ATT&CK technique. Vertices
+  are named as aisec's Kubernetes graph names them, so findings of both tools on the same pod or service account
+  meet in a run; on the kind lab cluster both find, on their own, the path from the storefront Service to the node
+  through the privileged debug pod. The kind job of the CI runs KubeHound 1.6.7 (binary checked with SHA-256) on
+  the lab cluster and keeps the export as an artifact; the parser was written from it. In that job the `shop`
+  pods of the lab scenario now really run. (#125)
+- Host packages by version: `aisec recon host` now lists the installed packages (dpkg, apk: source package and
+  version, nothing else), and `aisec research versions` looks each one up in OSV under the distribution's own
+  ecosystem (Debian, Ubuntu, Alpine), so a backported fix counts as fixed. One finding per package with a high or
+  critical vulnerability to fix or a CVE in CISA KEV, one for the other pending security updates with the version
+  to reach, one count of what the distribution has not fixed yet. Severity is the distribution's own priority
+  rather than the CVSS base score. Tested on OSV answers recorded for real package sets (an Ubuntu 24.04 system,
+  the Alpine 3.19.1 mini root filesystem). rpm-based distributions are not covered yet. (#210)
+- "Where the risks meet" in the report (Markdown, HTML and the run summary): one row per place that runs a
+  version with known vulnerabilities, with what the rest of the run says about the same place: exploited in the
+  wild (CISA KEV), exposed (seen from outside, marked public by another finding, or the first workload behind an
+  internet-facing endpoint on an attack path) and the attack paths it is a step of. Rows where at least two
+  signals meet are listed, the most first. It reads the findings of the run and collects nothing. A product
+  version seen in several places is now tied to an attack path through any of them, and the findings written by
+  `aisec research versions` keep those places when read back. (#211)
 
 ### Changed
 

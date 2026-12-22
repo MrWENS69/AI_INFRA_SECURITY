@@ -151,6 +151,8 @@ class Proposal:
         return self.destructive
 
 
-def findings_document(findings: list[Finding], **meta) -> dict:
-    """The ``aisec-findings`` JSON document: findings written by a collector or a command, read back by ingest."""
-    return {"format": "aisec-findings", **meta, "findings": [f.to_dict() for f in findings]}
+def findings_document(findings: list[Finding], include_raw: bool = False, **meta) -> dict:
+    """The ``aisec-findings`` JSON document: findings written by a collector or a command, read back by ingest.
+    ``include_raw`` keeps each finding's ``raw`` details, for the ones later steps read (the places a product
+    version was seen, which of its advisories are exploited)."""
+    return {"format": "aisec-findings", **meta, "findings": [f.to_dict(include_raw=include_raw) for f in findings]}

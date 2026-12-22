@@ -295,9 +295,9 @@ class K8sRecon:
 
 @register("recon-k8s", keys={"kubeconfig", "api", "context", "combine_with", "in_cluster"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws or recon-gcp
-    collector>`` adds the pod -> cloud identity moves (EKS: IRSA, Pod Identity, node role; GKE: Workload Identity,
-    node service account)."""
+    """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws, recon-gcp or
+    recon-azure collector>`` adds the pod -> cloud identity moves (EKS: IRSA, Pod Identity, node role; GKE: Workload
+    Identity, node service account; AKS: workload identity, kubelet identity)."""
     inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context"),
                    in_cluster=bool(spec.get("in_cluster"))).collect()
     cloud = last_output(ctx.kb, spec["combine_with"]) if spec.get("combine_with") else None

@@ -1,0 +1,286 @@
+"""Read-only inventory of an Azure subscription for the attack graph (``aisec recon azure``).
+
+Plain REST calls on Azure Resource Manager, on the contract Microsoft publishes in azure-rest-api-specs: ``CALLS``
+lists the operations with their API version, and tests/fixtures/azure/arm-extract.json
+(scripts/azure_spec_extract.py) holds their paths and the fields read. Every call is a GET on a list operation:
+the Reader role is enough, and nothing is written.
+
+The inventory keeps identifiers, names and flags: no storage key, no secret, no key vault content is ever asked
+for (a key vault is its name, its permission model and who its access policies name).
+
+The access token comes from ``AISEC_AZURE_TOKEN`` or from ``az account get-access-token``.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import requests
+
+from aisec.collectors.base import Context, register
+from aisec.core.inventory import write_inventory
+from aisec.paths import FORMAT
+
+log = logging.getLogger(__name__)
+
+ARM = "https://management.azure.com"
+# operation id -> (path, api-version): the same as Microsoft's specifications (a test compares them)
+SUB = "/subscriptions/{subscriptionId}/providers/"
+GROUP = "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/"
+CALLS = {
+    "RoleAssignments_ListForSubscription": (SUB + "Microsoft.Authorization/roleAssignments", "2022-04-01"),
+    "RoleDefinitions_List": ("/{scope}/providers/Microsoft.Authorization/roleDefinitions", "2022-04-01"),
+    "UserAssignedIdentities_ListBySubscription": (SUB + "Microsoft.ManagedIdentity/userAssignedIdentities", "2024-11-30"),
+    "FederatedIdentityCredentials_List": (
+        GROUP + "Microsoft.ManagedIdentity/userAssignedIdentities/{resourceName}/federatedIdentityCredentials", "2024-11-30"),
+    "VirtualMachines_ListAll": (SUB + "Microsoft.Compute/virtualMachines", "2026-04-01"),
+    "NetworkInterfaces_ListAll": (SUB + "Microsoft.Network/networkInterfaces", "2025-03-01"),
+    "PublicIPAddresses_ListAll": (SUB + "Microsoft.Network/publicIPAddresses", "2025-03-01"),
+    "NetworkSecurityGroups_ListAll": (SUB + "Microsoft.Network/networkSecurityGroups", "2025-03-01"),
+    "VirtualNetworks_ListAll": (SUB + "Microsoft.Network/virtualNetworks", "2025-03-01"),
+    "ManagedClusters_List": (SUB + "Microsoft.ContainerService/managedClusters", "2026-10-01"),
+    "StorageAccounts_List": (SUB + "Microsoft.Storage/storageAccounts", "2026-09-01"),
+    "BlobContainers_List": (
+        GROUP + "Microsoft.Storage/storageAccounts/{accountName}/blobServices/default/containers", "2026-09-01"),
+    "Vaults_ListBySubscription": (SUB + "Microsoft.KeyVault/vaults", "2026-05-15"),
+}
+MAX_PAGES = 200
+
+
+def access_token() -> str:
+    """AISEC_AZURE_TOKEN, else the Azure CLI's token for Resource Manager. Empty when neither is there."""
+    token = os.getenv("AISEC_AZURE_TOKEN", "").strip()
+    if token or not shutil.which("az"):
+        return token
+    try:
+        done = subprocess.run(["az", "account", "get-access-token", "--resource", ARM + "/", "--query", "accessToken",
+                               "--output", "tsv"], capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _group(resource_id: str) -> str:
+    m = re.search(r"/resourcegroups/([^/]+)", resource_id, re.IGNORECASE)
+    return m.group(1) if m else ""
+
+
+def _key(resource_id: str) -> str:
+    return (resource_id or "").rstrip("/").lower()
+
+
+def _role_id(definition_id: str) -> str:
+    """The GUID of a role definition: assignments name it with or without the subscription prefix."""
+    return _key(definition_id).rsplit("/", 1)[-1]
+
+
+class AzureRecon:
+    """``endpoint`` replaces https://management.azure.com (the lab server); no token is sent then unless given."""
+
+    def __init__(self, subscription: str, endpoint: str | None = None, token: str | None = None,
+                 session: requests.Session | None = None, timeout: int = 30):
+        self.subscription = subscription
+        self.base = (endpoint or ARM).rstrip("/")
+        self.endpoint = endpoint
+        self.token = token if token is not None else ("" if endpoint else access_token())
+        self.session = session or requests.Session()
+        self.timeout = timeout
+        self.errors: list[dict] = []
+        self.requests: list[tuple[str, str]] = []   # (operation id, URL) of every call made
+
+    def _list(self, operation: str, **params: str) -> list[dict]:
+        """Every item of a list operation, following nextLink (only on the same host: the token goes nowhere else)."""
+        path, version = CALLS[operation]
+        url = self.base + path.format(subscriptionId=self.subscription, **params)
+        query: dict | None = {"api-version": version}
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        items: list[dict] = []
+        for _ in range(MAX_PAGES):
+            self.requests.append((operation, url))
+            try:
+                r = self.session.get(url, params=query, headers=headers, timeout=self.timeout)
+            except requests.RequestException as e:
+                self.errors.append({"call": operation, "status": 0, "reason": type(e).__name__})
+                break
+            if r.status_code != 200:
+                code = ""
+                try:
+                    code = str(((r.json() or {}).get("error") or {}).get("code") or "")
+                except ValueError:
+                    pass
+                self.errors.append({"call": operation, "status": r.status_code, "reason": code})
+                break
+            try:
+                page = r.json()
+            except ValueError:
+                self.errors.append({"call": operation, "status": 200, "reason": "not JSON"})
+                break
+            items.extend(page.get("value") or [])
+            url, query = page.get("nextLink") or "", None
+            if not url:
+                break
+            if not url.startswith(self.base + "/"):
+                self.errors.append({"call": operation, "status": 200, "reason": "nextLink on another host: not followed"})
+                break
+        return items
+
+    def _roles(self, assignments: list[dict]) -> dict:
+        used = {a["role_id"] for a in assignments}
+        out = {}
+        for d in self._list("RoleDefinitions_List", scope=f"subscriptions/{self.subscription}"):
+            rid = _role_id(d.get("id", ""))
+            if rid not in used:
+                continue
+            p = d.get("properties") or {}
+            out[rid] = {"name": p.get("roleName", ""), "custom": p.get("type") == "CustomRole",
+                        "permissions": [{"actions": list(b.get("actions") or []),
+                                         "not_actions": list(b.get("notActions") or []),
+                                         "data_actions": list(b.get("dataActions") or []),
+                                         "not_data_actions": list(b.get("notDataActions") or [])}
+                                        for b in p.get("permissions") or []]}
+        return out
+
+    def _identities(self) -> list[dict]:
+        out = []
+        for i in self._list("UserAssignedIdentities_ListBySubscription"):
+            p = i.get("properties") or {}
+            creds = self._list("FederatedIdentityCredentials_List", resourceGroupName=_group(i.get("id", "")),
+                               resourceName=i.get("name", ""))
+            out.append({"id": _key(i.get("id", "")), "name": i.get("name", ""), "principal_id": p.get("principalId", ""),
+                        "client_id": p.get("clientId", ""),
+                        "federated": [{"name": c.get("name", ""), "issuer": (c.get("properties") or {}).get("issuer", ""),
+                                       "subject": (c.get("properties") or {}).get("subject", ""),
+                                       "audiences": list((c.get("properties") or {}).get("audiences") or [])}
+                                      for c in creds]})
+        return out
+
+    def _network(self) -> tuple[dict, dict, dict]:
+        """Security groups by id, the security group of each subnet, and each network interface."""
+        def rule(r: dict) -> dict:
+            p = r.get("properties") or {}
+            return {"name": r.get("name", ""), "priority": p.get("priority", 65500), "direction": p.get("direction", ""),
+                    "access": p.get("access", ""), "protocol": p.get("protocol", "*"),
+                    "sources": [x for x in [p.get("sourceAddressPrefix"), *(p.get("sourceAddressPrefixes") or [])] if x],
+                    "destinations": [x for x in [p.get("destinationAddressPrefix"),
+                                                 *(p.get("destinationAddressPrefixes") or [])] if x],
+                    "ports": [x for x in [p.get("destinationPortRange"), *(p.get("destinationPortRanges") or [])] if x],
+                    "asg": bool(p.get("sourceApplicationSecurityGroups") or p.get("destinationApplicationSecurityGroups"))}
+
+        nsgs = {_key(n.get("id", "")): {"name": n.get("name", ""), "rules": [
+            rule(r) for r in [*((n.get("properties") or {}).get("securityRules") or []),
+                              *((n.get("properties") or {}).get("defaultSecurityRules") or [])]]}
+                for n in self._list("NetworkSecurityGroups_ListAll")}
+        subnets = {_key(sn.get("id", "")): _key(((sn.get("properties") or {}).get("networkSecurityGroup") or {}).get("id", ""))
+                   for vnet in self._list("VirtualNetworks_ListAll")
+                   for sn in (vnet.get("properties") or {}).get("subnets") or []}
+        public = {_key(p.get("id", "")): {"ip": (p.get("properties") or {}).get("ipAddress", ""),
+                                          "sku": (p.get("sku") or {}).get("name", "")}
+                  for p in self._list("PublicIPAddresses_ListAll")}
+        nics = {}
+        for n in self._list("NetworkInterfaces_ListAll"):
+            p = n.get("properties") or {}
+            configs = [c.get("properties") or {} for c in p.get("ipConfigurations") or []]
+            address = next((public[_key((c.get("publicIPAddress") or {}).get("id", ""))] for c in configs
+                            if _key((c.get("publicIPAddress") or {}).get("id", "")) in public), {})
+            subnet = next((_key((c.get("subnet") or {}).get("id", "")) for c in configs if c.get("subnet")), "")
+            nics[_key(n.get("id", ""))] = {
+                "name": n.get("name", ""), "nsg": _key((p.get("networkSecurityGroup") or {}).get("id", "")),
+                "subnet_nsg": subnets.get(subnet, ""),
+                "private_ip": next((c["privateIPAddress"] for c in configs if c.get("privateIPAddress")), ""),
+                # an address that is attached but not allocated yet still counts: it will answer once it is
+                "public_ip": address.get("ip") or ("unallocated" if address else ""), "public_ip_sku": address.get("sku", "")}
+        return nsgs, subnets, nics
+
+    def _vms(self, nics: dict) -> list[dict]:
+        out = []
+        for vm in self._list("VirtualMachines_ListAll"):
+            identity = vm.get("identity") or {}
+            kinds = str(identity.get("type") or "")
+            attached = [_key(n.get("id", "")) for n in
+                        ((vm.get("properties") or {}).get("networkProfile") or {}).get("networkInterfaces") or []]
+            out.append({"id": _key(vm.get("id", "")), "name": vm.get("name", ""),
+                        "system_identity": identity.get("principalId", "") if "SystemAssigned" in kinds else "",
+                        "user_identities": sorted(_key(i) for i in identity.get("userAssignedIdentities") or {}),
+                        "nics": [nics[n] for n in attached if n in nics]})
+        return out
+
+    def _clusters(self) -> list[dict]:
+        out = []
+        for c in self._list("ManagedClusters_List"):
+            p = c.get("properties") or {}
+            api = p.get("apiServerAccessProfile") or {}
+            aad = p.get("aadProfile") or {}
+            out.append({"id": _key(c.get("id", "")), "name": c.get("name", ""), "fqdn": p.get("fqdn", ""),
+                        "private_fqdn": p.get("privateFQDN", ""), "version": p.get("kubernetesVersion", ""),
+                        "identity": (c.get("identity") or {}).get("principalId", ""),
+                        "private": bool(api.get("enablePrivateCluster")) or p.get("publicNetworkAccess") == "Disabled",
+                        "authorized_ip_ranges": list(api.get("authorizedIPRanges") or []),
+                        "local_accounts_disabled": bool(p.get("disableLocalAccounts")),
+                        "entra": bool(aad.get("managed")), "azure_rbac": bool(aad.get("enableAzureRBAC")),
+                        "oidc_issuer": (p.get("oidcIssuerProfile") or {}).get("issuerURL", ""),
+                        "workload_identity": bool(((p.get("securityProfile") or {}).get("workloadIdentity") or {})
+                                                  .get("enabled")),
+                        "kubelet_identity": ((p.get("identityProfile") or {}).get("kubeletidentity") or {})
+                        .get("objectId", ""),
+                        "node_resource_group": p.get("nodeResourceGroup", "")})
+        return out
+
+    def _storage(self) -> list[dict]:
+        out = []
+        for a in self._list("StorageAccounts_List"):
+            p = a.get("properties") or {}
+            containers = self._list("BlobContainers_List", resourceGroupName=_group(a.get("id", "")),
+                                    accountName=a.get("name", ""))
+            out.append({"id": _key(a.get("id", "")), "name": a.get("name", ""),
+                        "allow_blob_public_access": p.get("allowBlobPublicAccess"),
+                        "shared_key": p.get("allowSharedKeyAccess") is not False,   # null is equivalent to true
+                        "public_network_access": p.get("publicNetworkAccess", ""),
+                        "default_action": (p.get("networkAcls") or {}).get("defaultAction", ""),
+                        "https_only": p.get("supportsHttpsTrafficOnly"),
+                        "containers": [{"name": c.get("name", ""),
+                                        "public_access": (c.get("properties") or {}).get("publicAccess") or "None"}
+                                       for c in containers]})
+        return out
+
+    def _vaults(self) -> list[dict]:
+        return [{"id": _key(v.get("id", "")), "name": v.get("name", ""),
+                 "rbac": bool((v.get("properties") or {}).get("enableRbacAuthorization")),
+                 "public_network_access": (v.get("properties") or {}).get("publicNetworkAccess", ""),
+                 "default_action": ((v.get("properties") or {}).get("networkAcls") or {}).get("defaultAction", ""),
+                 "access_policies": [{"object_id": p.get("objectId", ""),
+                                      "secrets": list((p.get("permissions") or {}).get("secrets") or []),
+                                      "keys": list((p.get("permissions") or {}).get("keys") or [])}
+                                     for p in (v.get("properties") or {}).get("accessPolicies") or []]}
+                for v in self._list("Vaults_ListBySubscription")]
+
+    def collect(self) -> dict:
+        assignments = [{"principal_id": (a.get("properties") or {}).get("principalId", ""),
+                        "principal_type": (a.get("properties") or {}).get("principalType", ""),
+                        "role_id": _role_id((a.get("properties") or {}).get("roleDefinitionId", "")),
+                        "scope": (a.get("properties") or {}).get("scope", ""),
+                        "conditional": bool((a.get("properties") or {}).get("condition"))}
+                       for a in self._list("RoleAssignments_ListForSubscription")]
+        nsgs, _subnets, nics = self._network()
+        inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
+               "role_assignments": assignments, "role_definitions": self._roles(assignments),
+               "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
+               "aks_clusters": self._clusters(), "storage_accounts": self._storage(), "key_vaults": self._vaults(),
+               "errors": self.errors}
+        for e in self.errors:
+            log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])
+        return inv
+
+
+@register("recon-azure", keys={"subscription", "endpoint"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-azure``: read-only Azure subscription inventory -> attack paths (``subscription``; ``endpoint`` for
+    the lab)."""
+    recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"))
+    if not recon.endpoint and not recon.token:
+        raise RuntimeError("no Azure access token: set AISEC_AZURE_TOKEN or log in with the Azure CLI")
+    write_inventory(ctx.out, recon.collect())
+    return ctx.out

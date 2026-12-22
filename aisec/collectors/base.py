@@ -28,6 +28,7 @@ SCOPE_KEYS = frozenset({"urls", "url", "scope", "authorized"})   # active checks
 BUILTIN = {
     "recon-aws": "aisec.collectors.cloud.aws",
     "recon-gcp": "aisec.collectors.cloud.gcp",
+    "recon-azure": "aisec.collectors.cloud.azure",
     "recon-k8s": "aisec.collectors.kubernetes.recon",
     "recon-host": "aisec.collectors.host.linux",
     "recon-web": "aisec.collectors.web.recon",
@@ -52,6 +53,7 @@ BUILTIN = {
     "sbom": "aisec.collectors.images.sbom",
     "intel": "aisec.collectors.images.research",
     "kev-match": "aisec.collectors.intel.gaps",
+    "version-match": "aisec.collectors.intel.versions",
 }
 
 

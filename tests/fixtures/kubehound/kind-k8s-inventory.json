@@ -1,0 +1,9714 @@
+{
+ "format": "aisec-inventory",
+ "cloud": "kubernetes",
+ "cluster": "127.0.0.1:46355",
+ "namespaces": [
+  {
+   "name": "aisec",
+   "labels": {
+    "kubernetes.io/metadata.name": "aisec",
+    "name": "aisec"
+   }
+  },
+  {
+   "name": "ci",
+   "labels": {
+    "kubernetes.io/metadata.name": "ci"
+   }
+  },
+  {
+   "name": "default",
+   "labels": {
+    "kubernetes.io/metadata.name": "default"
+   }
+  },
+  {
+   "name": "jobs",
+   "labels": {
+    "kubernetes.io/metadata.name": "jobs",
+    "pod-security.kubernetes.io/enforce": "baseline"
+   }
+  },
+  {
+   "name": "kube-node-lease",
+   "labels": {
+    "kubernetes.io/metadata.name": "kube-node-lease"
+   }
+  },
+  {
+   "name": "kube-public",
+   "labels": {
+    "kubernetes.io/metadata.name": "kube-public"
+   }
+  },
+  {
+   "name": "kube-system",
+   "labels": {
+    "kubernetes.io/metadata.name": "kube-system"
+   }
+  },
+  {
+   "name": "local-path-storage",
+   "labels": {
+    "kubernetes.io/metadata.name": "local-path-storage"
+   }
+  },
+  {
+   "name": "ml",
+   "labels": {
+    "kubernetes.io/metadata.name": "ml"
+   }
+  },
+  {
+   "name": "shop",
+   "labels": {
+    "kubernetes.io/metadata.name": "shop"
+   }
+  }
+ ],
+ "network_policies": [
+  {
+   "namespace": "aisec",
+   "name": "aisec",
+   "pod_selector": {
+    "matchLabels": {
+     "app.kubernetes.io/instance": "aisec",
+     "app.kubernetes.io/name": "aisec"
+    }
+   },
+   "policy_types": [
+    "Ingress",
+    "Egress"
+   ],
+   "ingress": [],
+   "egress": [
+    {
+     "ports": [
+      {
+       "protocol": "UDP",
+       "port": 53
+      },
+      {
+       "protocol": "TCP",
+       "port": 53
+      }
+     ]
+    },
+    {
+     "ports": [
+      {
+       "protocol": "TCP",
+       "port": 443
+      },
+      {
+       "protocol": "TCP",
+       "port": 6443
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "admin-same-namespace-only",
+   "pod_selector": {
+    "matchLabels": {
+     "app": "admin"
+    }
+   },
+   "policy_types": [
+    "Ingress"
+   ],
+   "ingress": [
+    {
+     "from": [
+      {
+       "podSelector": {}
+      }
+     ]
+    }
+   ],
+   "egress": []
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront-no-metadata",
+   "pod_selector": {
+    "matchLabels": {
+     "app": "storefront"
+    }
+   },
+   "policy_types": [
+    "Egress"
+   ],
+   "ingress": [],
+   "egress": [
+    {
+     "to": [
+      {
+       "ipBlock": {
+        "cidr": "0.0.0.0/0",
+        "except": [
+         "169.254.169.254/32"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "network_policy_enforcer": "Calico",
+ "kyverno_policies": [],
+ "kyverno_webhook": false,
+ "gatekeeper_webhook": false,
+ "gatekeeper_constraints": [],
+ "pods": [
+  {
+   "namespace": "aisec",
+   "name": "aisec-now-r2z29",
+   "labels": {
+    "app.kubernetes.io/instance": "aisec",
+    "app.kubernetes.io/name": "aisec",
+    "batch.kubernetes.io/controller-uid": "150e2c00-0617-45c3-a546-da9de47d759e",
+    "batch.kubernetes.io/job-name": "aisec-now",
+    "controller-uid": "150e2c00-0617-45c3-a546-da9de47d759e",
+    "job-name": "aisec-now"
+   },
+   "service_account": "aisec",
+   "automount": true,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "aisec:ci"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "ci",
+   "name": "builder",
+   "labels": {
+    "app": "builder"
+   },
+   "service_account": "ci-bot",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "jenkins/jenkins:2.479"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "calico-kube-controllers-79d7bcf7fd-rxdx7",
+   "labels": {
+    "k8s-app": "calico-kube-controllers",
+    "pod-template-hash": "79d7bcf7fd"
+   },
+   "service_account": "calico-kube-controllers",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "quay.io/calico/calico:v3.33.1"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "calico-node-zc9s2",
+   "labels": {
+    "controller-revision-hash": "7849f444d6",
+    "k8s-app": "calico-node",
+    "pod-template-generation": "1"
+   },
+   "service_account": "calico-node",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": true,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "quay.io/calico/calico:v3.33.1",
+    "quay.io/calico/node:v3.33.1",
+    "quay.io/calico/third-party-cni-plugins:v3.33.1"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "coredns-559f6c778d-25jsn",
+   "labels": {
+    "k8s-app": "kube-dns",
+    "pod-template-hash": "559f6c778d"
+   },
+   "service_account": "coredns",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {
+    "dns": 53,
+    "dns-tcp": 53,
+    "metrics": 9153,
+    "liveness-probe": 8080,
+    "readiness-probe": 8181
+   },
+   "images": [
+    "registry.k8s.io/coredns/coredns:v1.14.6"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "coredns-559f6c778d-djdlw",
+   "labels": {
+    "k8s-app": "kube-dns",
+    "pod-template-hash": "559f6c778d"
+   },
+   "service_account": "coredns",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {
+    "dns": 53,
+    "dns-tcp": 53,
+    "metrics": 9153,
+    "liveness-probe": 8080,
+    "readiness-probe": 8181
+   },
+   "images": [
+    "registry.k8s.io/coredns/coredns:v1.14.6"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "etcd-aisec-control-plane",
+   "labels": {
+    "component": "etcd",
+    "tier": "control-plane"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": false,
+   "container_ports": {
+    "probe-port": 2381
+   },
+   "images": [
+    "registry.k8s.io/etcd:3.7.0-0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-apiserver-aisec-control-plane",
+   "labels": {
+    "component": "kube-apiserver",
+    "tier": "control-plane"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": false,
+   "container_ports": {
+    "probe-port": 6443
+   },
+   "images": [
+    "registry.k8s.io/kube-apiserver:v1.37.0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-controller-manager-aisec-control-plane",
+   "labels": {
+    "component": "kube-controller-manager",
+    "tier": "control-plane"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": false,
+   "container_ports": {
+    "probe-port": 10257
+   },
+   "images": [
+    "registry.k8s.io/kube-controller-manager:v1.37.0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-proxy-rqvv7",
+   "labels": {
+    "controller-revision-hash": "6f6bf99bf5",
+    "k8s-app": "kube-proxy",
+    "pod-template-generation": "1"
+   },
+   "service_account": "kube-proxy",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": true,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "registry.k8s.io/kube-proxy:v1.37.0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-scheduler-aisec-control-plane",
+   "labels": {
+    "component": "kube-scheduler",
+    "tier": "control-plane"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": true,
+   "token_mounted": false,
+   "container_ports": {
+    "probe-port": 10259
+   },
+   "images": [
+    "registry.k8s.io/kube-scheduler:v1.37.0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "local-path-storage",
+   "name": "local-path-provisioner-75f7fc7dc5-4qn7f",
+   "labels": {
+    "app": "local-path-provisioner",
+    "pod-template-hash": "75f7fc7dc5"
+   },
+   "service_account": "local-path-provisioner-service-account",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "docker.io/kindest/local-path-provisioner:v20260820-69b56db7"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "ml",
+   "name": "notebook",
+   "labels": {
+    "app": "notebook"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": false,
+   "container_ports": {},
+   "images": [
+    "quay.io/jupyter/scipy-notebook:2024-12-09"
+   ],
+   "gpu": 0,
+   "ai_flags": [
+    "jupyter-without-token"
+   ]
+  },
+  {
+   "namespace": "ml",
+   "name": "ray-head",
+   "labels": {
+    "app": "ray-head"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": false,
+   "container_ports": {
+    "dashboard": 8265
+   },
+   "images": [
+    "rayproject/ray:2.40.0"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "ml",
+   "name": "vllm",
+   "labels": {
+    "app": "vllm"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": false,
+   "container_ports": {},
+   "images": [
+    "vllm/vllm-openai:v0.6.4"
+   ],
+   "gpu": 1,
+   "ai_flags": [
+    "model-api-without-key",
+    "trust-remote-code"
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "admin",
+   "labels": {
+    "app": "admin"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "nginx:1.27"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "shop",
+   "name": "debug",
+   "labels": {
+    "app": "debug"
+   },
+   "service_account": "default",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": true,
+   "host_path": true,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "busybox:1.36"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "shop",
+   "name": "reports",
+   "labels": {
+    "app": "reports"
+   },
+   "service_account": "reports",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": false,
+   "container_ports": {},
+   "images": [
+    "python:3.13-slim"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "labels": {
+    "app": "storefront"
+   },
+   "service_account": "storefront",
+   "automount": null,
+   "node": "aisec-control-plane",
+   "privileged": false,
+   "host_path": false,
+   "host_pid": false,
+   "host_network": false,
+   "token_mounted": true,
+   "container_ports": {},
+   "images": [
+    "nginx:1.27"
+   ],
+   "gpu": 0,
+   "ai_flags": []
+  }
+ ],
+ "services": [
+  {
+   "namespace": "ci",
+   "name": "builder-ui",
+   "type": "NodePort",
+   "selector": {
+    "app": "builder"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 8080,
+     "target_port": 8080,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": true
+  },
+  {
+   "namespace": "default",
+   "name": "kubernetes",
+   "type": "ClusterIP",
+   "selector": {},
+   "ingress": "",
+   "ports": [
+    {
+     "port": 443,
+     "target_port": 6443,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": false
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-dns",
+   "type": "ClusterIP",
+   "selector": {
+    "k8s-app": "kube-dns"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 53,
+     "target_port": 53,
+     "protocol": "UDP"
+    },
+    {
+     "port": 53,
+     "target_port": 53,
+     "protocol": "TCP"
+    },
+    {
+     "port": 9153,
+     "target_port": 9153,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": false
+  },
+  {
+   "namespace": "ml",
+   "name": "ray-dashboard",
+   "type": "LoadBalancer",
+   "selector": {
+    "app": "ray-head"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 8265,
+     "target_port": 8265,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": true
+  },
+  {
+   "namespace": "ml",
+   "name": "vllm",
+   "type": "ClusterIP",
+   "selector": {
+    "app": "vllm"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 8000,
+     "target_port": 8000,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": false
+  },
+  {
+   "namespace": "shop",
+   "name": "admin-ui",
+   "type": "LoadBalancer",
+   "selector": {
+    "app": "admin"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 443,
+     "target_port": 8080,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": true
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "type": "LoadBalancer",
+   "selector": {
+    "app": "storefront"
+   },
+   "ingress": "",
+   "ports": [
+    {
+     "port": 443,
+     "target_port": 8080,
+     "protocol": "TCP"
+    }
+   ],
+   "exposed": true
+  }
+ ],
+ "service_accounts": [
+  {
+   "namespace": "aisec",
+   "name": "aisec",
+   "automount": false,
+   "role_arn": ""
+  },
+  {
+   "namespace": "aisec",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "ci",
+   "name": "ci-bot",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "ci",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "default",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "jobs",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "jobs",
+   "name": "runner",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-node-lease",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-public",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "attachdetach-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "bootstrap-signer",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "calico-cni-plugin",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "calico-kube-controllers",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "calico-node",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "certificate-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "clusterrole-aggregation-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "coredns",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "cronjob-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "daemon-set-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "deployment-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "device-taint-eviction-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "disruption-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "endpoint-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "endpointslice-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "endpointslicemirroring-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "ephemeral-volume-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "expand-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "generic-garbage-collector",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "horizontal-pod-autoscaler",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "job-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-apiserver-serving-clustertrustbundle-publisher",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-proxy",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "legacy-service-account-token-cleaner",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "namespace-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "node-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "persistent-volume-binder",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "pod-garbage-collector",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "podcertificaterequestcleaner",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "pv-protection-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "pvc-protection-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "replicaset-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "replication-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "resource-claim-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "resourcequota-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "root-ca-cert-publisher",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "service-account-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "service-cidrs-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "statefulset-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "storage-version-migrator-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "token-cleaner",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "ttl-after-finished-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "ttl-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "validatingadmissionpolicy-status-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "kube-system",
+   "name": "volumeattributesclass-protection-controller",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "local-path-storage",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "local-path-storage",
+   "name": "local-path-provisioner-service-account",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "ml",
+   "name": "default",
+   "automount": false,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "default",
+   "automount": null,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "reports",
+   "automount": false,
+   "role_arn": ""
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront",
+   "automount": null,
+   "role_arn": "arn:aws:iam::123456789012:role/storefront-irsa"
+  }
+ ],
+ "nodes": [
+  {
+   "name": "aisec-control-plane",
+   "provider_id": "kind://docker/aisec/aisec-control-plane",
+   "addresses": [
+    "172.18.0.2",
+    "aisec-control-plane"
+   ],
+   "pool": ""
+  },
+  {
+   "name": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "provider_id": "",
+   "addresses": [
+    "172.31.0.10",
+    "ip-172-31-0-10.eu-west-1.compute.internal"
+   ],
+   "pool": ""
+  }
+ ],
+ "oidc_issuer": "https://kubernetes.default.svc.cluster.local",
+ "roles": [
+  {
+   "namespace": "jobs",
+   "name": "pod-creator",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-public",
+   "name": "kubeadm:bootstrap-signer-clusterinfo",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "cluster-info"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-public",
+   "name": "system:controller:bootstrap-signer",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "cluster-info"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "extension-apiserver-authentication-reader",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "extension-apiserver-authentication"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-proxy",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kube-proxy"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kubeadm:kubelet-config",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kubelet-config"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kubeadm:nodes-kubeadm-config",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kubeadm-config"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-controller-manager",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leasecandidates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-scheduler",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leasecandidates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:bootstrap-signer",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:cloud-provider",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:token-cleaner",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "local-path-storage",
+   "name": "local-path-provisioner-role",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "create",
+      "patch",
+      "update",
+      "delete"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "secret-reader",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/exec"
+     ]
+    }
+   ]
+  }
+ ],
+ "cluster_roles": [
+  {
+   "namespace": "",
+   "name": "admin",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy",
+      "secrets",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "impersonate"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/eviction"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "persistentvolumeclaims",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "secrets",
+      "serviceaccounts",
+      "services",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "replicasets",
+      "replicasets/scale",
+      "statefulsets",
+      "statefulsets/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "ingresses",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaimtemplates"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "endpoints",
+      "persistentvolumeclaims",
+      "persistentvolumeclaims/status",
+      "pods",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "serviceaccounts",
+      "services",
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "bindings",
+      "limitranges",
+      "namespaces/status",
+      "pods/log",
+      "pods/status",
+      "replicationcontrollers/status",
+      "resourcequotas",
+      "resourcequotas/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions",
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "statefulsets",
+      "statefulsets/scale",
+      "statefulsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers",
+      "horizontalpodautoscalers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "cronjobs/status",
+      "jobs",
+      "jobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets",
+      "poddisruptionbudgets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaims/status",
+      "resourceclaimtemplates"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "localsubjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "rbac.authorization.k8s.io"
+     ],
+     "resources": [
+      "rolebindings",
+      "roles"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "aisec-recon",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "services",
+      "serviceaccounts",
+      "namespaces",
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "rbac.authorization.k8s.io"
+     ],
+     "resources": [
+      "roles",
+      "clusterroles",
+      "rolebindings",
+      "clusterrolebindings"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      "admissionregistration.k8s.io"
+     ],
+     "resources": [
+      "validatingwebhookconfigurations"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      "kyverno.io"
+     ],
+     "resources": [
+      "clusterpolicies",
+      "policies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list"
+     ],
+     "apiGroups": [
+      "constraints.gatekeeper.sh"
+     ],
+     "resources": [
+      "k8spspprivilegedcontainer",
+      "k8spsphostfilesystem",
+      "k8spsphostnamespace"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-cni-plugin",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "nodes",
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "delete"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "blockaffinities",
+      "ipamblocks",
+      "ipamhandles",
+      "clusterinformations",
+      "ippools",
+      "ipreservations",
+      "ipamconfigurations",
+      "ipamconfigs"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "kubevirt.io"
+     ],
+     "resources": [
+      "virtualmachineinstances",
+      "virtualmachines"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-kube-controllers",
+   "rules": [
+    {
+     "verbs": [
+      "watch",
+      "list",
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services",
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "ipreservations"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "delete",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "blockaffinities",
+      "ipamblocks",
+      "ipamhandles",
+      "ipamconfigurations",
+      "ipamconfigs",
+      "tiers"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch",
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "ippools",
+      "ippools/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "delete",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "hostendpoints"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "clusterinformations"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "kubecontrollersconfigurations"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "kubecontrollersconfigurations/status"
+     ]
+    },
+    {
+     "verbs": [
+      "watch",
+      "list",
+      "get",
+      "create",
+      "update",
+      "delete"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "networkpolicies",
+      "stagednetworkpolicies",
+      "globalnetworkpolicies",
+      "stagedglobalnetworkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "create",
+      "update",
+      "patch"
+     ],
+     "apiGroups": [
+      "migration.projectcalico.org"
+     ],
+     "resources": [
+      "datastoremigrations",
+      "datastoremigrations/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "delete"
+     ],
+     "apiGroups": [
+      "apiextensions.k8s.io"
+     ],
+     "resources": [
+      "customresourcedefinitions"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "create",
+      "delete"
+     ],
+     "apiGroups": [
+      "apiregistration.k8s.io"
+     ],
+     "resources": [
+      "apiservices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "create",
+      "update",
+      "patch",
+      "delete"
+     ],
+     "apiGroups": [
+      "projectcalico.org"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "kubevirt.io"
+     ],
+     "resources": [
+      "virtualmachines",
+      "virtualmachineinstances"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-node",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ],
+     "resourceNames": [
+      "calico-cni-plugin"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "nodes",
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "watch",
+      "list"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "watch",
+      "list",
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "watch",
+      "list"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "watch",
+      "list"
+     ],
+     "apiGroups": [
+      "policy.networking.k8s.io"
+     ],
+     "resources": [
+      "clusternetworkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "namespaces",
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "globalfelixconfigs",
+      "globalbgpconfigs",
+      "felixconfigurations",
+      "bgppeers",
+      "bgpfilters",
+      "bgpconfigurations",
+      "ippools",
+      "ipreservations",
+      "ipamblocks",
+      "globalnetworkpolicies",
+      "stagedglobalnetworkpolicies",
+      "networkpolicies",
+      "stagednetworkpolicies",
+      "stagedkubernetesnetworkpolicies",
+      "globalnetworksets",
+      "networksets",
+      "clusterinformations",
+      "hostendpoints",
+      "blockaffinities",
+      "caliconodestatuses",
+      "tiers"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "tiers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "ippools",
+      "felixconfigurations",
+      "bgpconfigurations",
+      "clusterinformations"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "ippools/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "caliconodestatuses"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "update"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "bgpconfigurations",
+      "bgppeers"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "create"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "ipamconfigurations",
+      "ipamconfigs"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "create",
+      "update",
+      "delete"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "blockaffinities",
+      "ipamblocks",
+      "ipamhandles"
+     ]
+    },
+    {
+     "verbs": [
+      "watch"
+     ],
+     "apiGroups": [
+      "projectcalico.org",
+      "crd.projectcalico.org"
+     ],
+     "resources": [
+      "blockaffinities"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "kubevirt.io"
+     ],
+     "resources": [
+      "virtualmachineinstancemigrations"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-tier-getter",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "projectcalico.org"
+     ],
+     "resources": [
+      "tiers"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "cluster-admin",
+   "rules": [
+    {
+     "verbs": [
+      "*"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "*"
+     ],
+     "nonResourceURLs": [
+      "*"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "edit",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy",
+      "secrets",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "impersonate"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/eviction"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "persistentvolumeclaims",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "secrets",
+      "serviceaccounts",
+      "services",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "replicasets",
+      "replicasets/scale",
+      "statefulsets",
+      "statefulsets/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "ingresses",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaimtemplates"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "endpoints",
+      "persistentvolumeclaims",
+      "persistentvolumeclaims/status",
+      "pods",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "serviceaccounts",
+      "services",
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "bindings",
+      "limitranges",
+      "namespaces/status",
+      "pods/log",
+      "pods/status",
+      "replicationcontrollers/status",
+      "resourcequotas",
+      "resourcequotas/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions",
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "statefulsets",
+      "statefulsets/scale",
+      "statefulsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers",
+      "horizontalpodautoscalers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "cronjobs/status",
+      "jobs",
+      "jobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets",
+      "poddisruptionbudgets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaims/status",
+      "resourceclaimtemplates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:get-nodes",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "local-path-provisioner-role",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes",
+      "persistentvolumeclaims",
+      "configmaps",
+      "pods",
+      "pods/log"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch",
+      "create",
+      "patch",
+      "update",
+      "delete"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "storageclasses"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:aggregate-to-admin",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "localsubjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "rbac.authorization.k8s.io"
+     ],
+     "resources": [
+      "rolebindings",
+      "roles"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:aggregate-to-edit",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy",
+      "secrets",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "impersonate"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "pods/attach",
+      "pods/exec",
+      "pods/portforward",
+      "pods/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/eviction"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "persistentvolumeclaims",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "secrets",
+      "serviceaccounts",
+      "services",
+      "services/proxy"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "replicasets",
+      "replicasets/scale",
+      "statefulsets",
+      "statefulsets/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "deployments",
+      "deployments/rollback",
+      "deployments/scale",
+      "ingresses",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaimtemplates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:aggregate-to-view",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "endpoints",
+      "persistentvolumeclaims",
+      "persistentvolumeclaims/status",
+      "pods",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "serviceaccounts",
+      "services",
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "bindings",
+      "limitranges",
+      "namespaces/status",
+      "pods/log",
+      "pods/status",
+      "replicationcontrollers/status",
+      "resourcequotas",
+      "resourcequotas/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions",
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "statefulsets",
+      "statefulsets/scale",
+      "statefulsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers",
+      "horizontalpodautoscalers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "cronjobs/status",
+      "jobs",
+      "jobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets",
+      "poddisruptionbudgets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaims/status",
+      "resourceclaimtemplates"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:auth-delegator",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "tokenreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "subjectaccessreviews"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:basic-user",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "selfsubjectaccessreviews",
+      "selfsubjectrulesreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "selfsubjectreviews"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:certificatesigningrequests:nodeclient",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests/nodeclient"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests/selfnodeclient"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:kube-apiserver-client-approver",
+   "rules": [
+    {
+     "verbs": [
+      "approve"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kube-apiserver-client"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:kube-apiserver-client-kubelet-approver",
+   "rules": [
+    {
+     "verbs": [
+      "approve"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kube-apiserver-client-kubelet"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:kubelet-serving-approver",
+   "rules": [
+    {
+     "verbs": [
+      "approve"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kubelet-serving"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:certificates.k8s.io:legacy-unknown-approver",
+   "rules": [
+    {
+     "verbs": [
+      "approve"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/legacy-unknown"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:cluster-trust-bundle-discovery",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "clustertrustbundles"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:attachdetach-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims",
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "volumeattachments"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csidrivers"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csinodes"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:certificate-controller",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests/approval",
+      "certificatesigningrequests/status"
+     ]
+    },
+    {
+     "verbs": [
+      "approve"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kube-apiserver-client-kubelet"
+     ]
+    },
+    {
+     "verbs": [
+      "sign"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kube-apiserver-client",
+      "kubernetes.io/kube-apiserver-client-kubelet",
+      "kubernetes.io/kubelet-serving",
+      "kubernetes.io/legacy-unknown"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "subjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:clusterrole-aggregation-controller",
+   "rules": [
+    {
+     "verbs": [
+      "escalate",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "rbac.authorization.k8s.io"
+     ],
+     "resources": [
+      "clusterroles"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:cronjob-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:daemon-set-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "list",
+      "patch",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/binding"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:deployment-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "deployments"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "deployments/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "deployments/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:device-taint-eviction-controller",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "deviceclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "devicetaintrules/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "devicetaintrules"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:disruption-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "deployments"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "replicationcontrollers"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "statefulsets"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpoint-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints/restricted"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpointslice-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes",
+      "pods",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpointslicemirroring-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ephemeral-volume-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:expand-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:generic-garbage-collector",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:horizontal-pod-autoscaler",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "update"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "metrics.k8s.io"
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "custom.metrics.k8s.io"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "external.metrics.k8s.io"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:job-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "jobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "jobs/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "list",
+      "patch",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:kube-apiserver-serving-clustertrustbundle-publisher",
+   "rules": [
+    {
+     "verbs": [
+      "attest"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "signers"
+     ],
+     "resourceNames": [
+      "kubernetes.io/kube-apiserver-serving"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "clustertrustbundles"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:legacy-service-account-token-cleaner",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ],
+     "resourceNames": [
+      "kube-apiserver-legacy-service-account-token-tracking"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:namespace-controller",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces/finalize",
+      "namespaces/status"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:node-controller",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:persistent-volume-binder",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "storageclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pod-garbage-collector",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:podcertificaterequestcleaner",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "podcertificaterequests"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pv-protection-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pvc-protection-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:replicaset-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "list",
+      "patch",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:replication-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "replicationcontrollers"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "replicationcontrollers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "replicationcontrollers/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "list",
+      "patch",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:resource-claim-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims/binding"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:resourcequota-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "resourcequotas/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:root-ca-cert-publisher",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:route-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:selinux-warning-controller",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csidrivers"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-account-controller",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-cidrs-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "servicecidrs"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "servicecidrs/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "servicecidrs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ipaddresses"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:statefulset-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "statefulsets"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "statefulsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "statefulsets/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:storage-version-migrator-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "patch"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "apiextensions.k8s.io"
+     ],
+     "resources": [
+      "customresourcedefinitions"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      "apiextensions.k8s.io"
+     ],
+     "resources": [
+      "customresourcedefinitions/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      "storagemigration.k8s.io"
+     ],
+     "resources": [
+      "storageversionmigrations/status"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ttl-after-finished-controller",
+   "rules": [
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "jobs"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ttl-controller",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:validatingadmissionpolicy-status-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "admissionregistration.k8s.io"
+     ],
+     "resources": [
+      "validatingadmissionpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "admissionregistration.k8s.io"
+     ],
+     "resources": [
+      "validatingadmissionpolicies/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:volumeattributesclass-protection-controller",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "volumeattributesclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:coredns",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services",
+      "pods",
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:discovery",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/api",
+      "/api/*",
+      "/apis",
+      "/apis/*",
+      "/healthz",
+      "/livez",
+      "/openapi",
+      "/openapi/*",
+      "/readyz",
+      "/version",
+      "/version/"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:heapster",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "events",
+      "namespaces",
+      "nodes",
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "deployments"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-aggregator",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-controller-manager",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "update"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ],
+     "resourceNames": [
+      "kube-controller-manager"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets",
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "delete"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "namespaces",
+      "secrets",
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "secrets",
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "tokenreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "subjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "*"
+     ],
+     "resources": [
+      "*"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-dns",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-scheduler",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ],
+     "resourceNames": [
+      "kube-scheduler"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "deletecollection",
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leasecandidates"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "bindings",
+      "pods/binding"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "replicationcontrollers",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps",
+      "extensions"
+     ],
+     "resources": [
+      "replicasets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "statefulsets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims",
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "tokenreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "subjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csinodes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "volumeattachments"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csidrivers"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csistoragecapacities"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "deviceclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/finalizers"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceslices"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "devicetaintrules"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims/binding"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kubelet-api-admin",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "proxy"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "*"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/log",
+      "nodes/metrics",
+      "nodes/proxy",
+      "nodes/stats"
+     ]
+    },
+    {
+     "verbs": [
+      "*"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/configz",
+      "nodes/healthz",
+      "nodes/pods"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:monitoring",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/flagz",
+      "/healthz",
+      "/healthz/*",
+      "/livez",
+      "/livez/*",
+      "/metrics",
+      "/metrics/slis",
+      "/readyz",
+      "/readyz/*",
+      "/statusz"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:node",
+   "rules": [
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authentication.k8s.io"
+     ],
+     "resources": [
+      "tokenreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      "authorization.k8s.io"
+     ],
+     "resources": [
+      "localsubjectaccessreviews",
+      "subjectaccessreviews"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods"
+     ]
+    },
+    {
+     "verbs": [
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "pods/eviction"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "secrets"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims",
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "coordination.k8s.io"
+     ],
+     "resources": [
+      "leases"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "volumeattachments"
+     ]
+    },
+    {
+     "verbs": [
+      "create"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts/token"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csidrivers"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "csinodes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "node.k8s.io"
+     ],
+     "resources": [
+      "runtimeclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "deletecollection"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "clustertrustbundles"
+     ]
+    },
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "serviceaccounts"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "podcertificaterequests"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:node-bootstrapper",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "certificates.k8s.io"
+     ],
+     "resources": [
+      "certificatesigningrequests"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:node-problem-detector",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "patch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes/status"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:node-proxier",
+   "rules": [
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "endpoints",
+      "services"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "nodes"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "servicecidrs"
+     ]
+    },
+    {
+     "verbs": [
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:persistent-volume-provisioner",
+   "rules": [
+    {
+     "verbs": [
+      "create",
+      "delete",
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "storageclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "create",
+      "patch",
+      "update"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:public-info-viewer",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/healthz",
+      "/livez",
+      "/readyz",
+      "/version",
+      "/version/"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:service-account-issuer-discovery",
+   "rules": [
+    {
+     "verbs": [
+      "get"
+     ],
+     "nonResourceURLs": [
+      "/.well-known/openid-configuration",
+      "/.well-known/openid-configuration/",
+      "/openid/v1/jwks",
+      "/openid/v1/jwks/"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:volume-scheduler",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumes"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "storage.k8s.io"
+     ],
+     "resources": [
+      "storageclasses"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "patch",
+      "update",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "persistentvolumeclaims"
+     ]
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "view",
+   "rules": [
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "configmaps",
+      "endpoints",
+      "persistentvolumeclaims",
+      "persistentvolumeclaims/status",
+      "pods",
+      "replicationcontrollers",
+      "replicationcontrollers/scale",
+      "serviceaccounts",
+      "services",
+      "services/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "bindings",
+      "limitranges",
+      "namespaces/status",
+      "pods/log",
+      "pods/status",
+      "replicationcontrollers/status",
+      "resourcequotas",
+      "resourcequotas/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      ""
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "",
+      "events.k8s.io"
+     ],
+     "resources": [
+      "events"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "discovery.k8s.io"
+     ],
+     "resources": [
+      "endpointslices"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "apps"
+     ],
+     "resources": [
+      "controllerrevisions",
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "statefulsets",
+      "statefulsets/scale",
+      "statefulsets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "autoscaling"
+     ],
+     "resources": [
+      "horizontalpodautoscalers",
+      "horizontalpodautoscalers/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "batch"
+     ],
+     "resources": [
+      "cronjobs",
+      "cronjobs/status",
+      "jobs",
+      "jobs/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "extensions"
+     ],
+     "resources": [
+      "daemonsets",
+      "daemonsets/status",
+      "deployments",
+      "deployments/scale",
+      "deployments/status",
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies",
+      "replicasets",
+      "replicasets/scale",
+      "replicasets/status",
+      "replicationcontrollers/scale"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "policy"
+     ],
+     "resources": [
+      "poddisruptionbudgets",
+      "poddisruptionbudgets/status"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "networking.k8s.io"
+     ],
+     "resources": [
+      "ingresses",
+      "ingresses/status",
+      "networkpolicies"
+     ]
+    },
+    {
+     "verbs": [
+      "get",
+      "list",
+      "watch"
+     ],
+     "apiGroups": [
+      "resource.k8s.io"
+     ],
+     "resources": [
+      "resourceclaims",
+      "resourceclaims/status",
+      "resourceclaimtemplates"
+     ]
+    }
+   ]
+  }
+ ],
+ "role_bindings": [
+  {
+   "namespace": "jobs",
+   "name": "runner-pod-creator",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "pod-creator"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "runner",
+     "namespace": "jobs"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-public",
+   "name": "kubeadm:bootstrap-signer-clusterinfo",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "kubeadm:bootstrap-signer-clusterinfo"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:anonymous"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-public",
+   "name": "system:controller:bootstrap-signer",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system:controller:bootstrap-signer"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "bootstrap-signer",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kube-proxy",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "kube-proxy"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kubeadm:kubelet-config",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "kubeadm:kubelet-config"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:nodes"
+    },
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "kubeadm:nodes-kubeadm-config",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "kubeadm:nodes-kubeadm-config"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    },
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:nodes"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::extension-apiserver-authentication-reader",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "extension-apiserver-authentication-reader"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-controller-manager"
+    },
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-scheduler"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-controller-manager",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system::leader-locking-kube-controller-manager"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-controller-manager"
+    },
+    {
+     "kind": "ServiceAccount",
+     "name": "kube-controller-manager",
+     "namespace": "kube-system"
+    },
+    {
+     "kind": "ServiceAccount",
+     "name": "leader-election-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system::leader-locking-kube-scheduler",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system::leader-locking-kube-scheduler"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-scheduler"
+    },
+    {
+     "kind": "ServiceAccount",
+     "name": "kube-scheduler",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:bootstrap-signer",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system:controller:bootstrap-signer"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "bootstrap-signer",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:cloud-provider",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system:controller:cloud-provider"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "cloud-provider",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "kube-system",
+   "name": "system:controller:token-cleaner",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "system:controller:token-cleaner"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "token-cleaner",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "local-path-storage",
+   "name": "local-path-provisioner-bind",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "local-path-provisioner-role"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "local-path-provisioner-service-account",
+     "namespace": "local-path-storage"
+    }
+   ]
+  },
+  {
+   "namespace": "shop",
+   "name": "storefront-secrets",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "Role",
+    "name": "secret-reader"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "storefront",
+     "namespace": "shop"
+    }
+   ]
+  }
+ ],
+ "cluster_role_bindings": [
+  {
+   "namespace": "",
+   "name": "aisec-recon",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "aisec-recon"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "aisec",
+     "namespace": "aisec"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-cni-plugin",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "calico-cni-plugin"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "calico-cni-plugin",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-kube-controllers",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "calico-kube-controllers"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "calico-kube-controllers",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-node",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "calico-node"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "calico-node",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "calico-tier-getter",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "calico-tier-getter"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-controller-manager"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "ci-bot-admin",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "cluster-admin"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "ci-bot",
+     "namespace": "ci"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "cluster-admin",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "cluster-admin"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:masters"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:apiserver-kubelet-client",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:kubelet-api-admin"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "kube-apiserver-kubelet-client"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:cluster-admins",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "cluster-admin"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "kubeadm:cluster-admins"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:get-nodes",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "kubeadm:get-nodes"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:kubelet-bootstrap",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:node-bootstrapper"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:node-autoapprove-bootstrap",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:certificates.k8s.io:certificatesigningrequests:nodeclient"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:bootstrappers:kubeadm:default-node-token"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:node-autoapprove-certificate-rotation",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:nodes"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "kubeadm:node-proxier",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:node-proxier"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "kube-proxy",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "local-path-provisioner-bind",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "local-path-provisioner-role"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "local-path-provisioner-service-account",
+     "namespace": "local-path-storage"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:basic-user",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:basic-user"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:cluster-trust-bundle-discovery",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:cluster-trust-bundle-discovery"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:serviceaccounts"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:attachdetach-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:attachdetach-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "attachdetach-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:certificate-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:certificate-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "certificate-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:clusterrole-aggregation-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:clusterrole-aggregation-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "clusterrole-aggregation-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:cronjob-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:cronjob-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "cronjob-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:daemon-set-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:daemon-set-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "daemon-set-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:deployment-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:deployment-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "deployment-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:device-taint-eviction-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:device-taint-eviction-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "device-taint-eviction-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:disruption-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:disruption-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "disruption-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpoint-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:endpoint-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "endpoint-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpointslice-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:endpointslice-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "endpointslice-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:endpointslicemirroring-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:endpointslicemirroring-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "endpointslicemirroring-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ephemeral-volume-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:ephemeral-volume-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "ephemeral-volume-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:expand-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:expand-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "expand-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:generic-garbage-collector",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:generic-garbage-collector"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "generic-garbage-collector",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:horizontal-pod-autoscaler",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:horizontal-pod-autoscaler"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "horizontal-pod-autoscaler",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:job-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:job-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "job-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:kube-apiserver-serving-clustertrustbundle-publisher",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:kube-apiserver-serving-clustertrustbundle-publisher"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "kube-apiserver-serving-clustertrustbundle-publisher",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:legacy-service-account-token-cleaner",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:legacy-service-account-token-cleaner"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "legacy-service-account-token-cleaner",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:namespace-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:namespace-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "namespace-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:node-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:node-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "node-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:persistent-volume-binder",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:persistent-volume-binder"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "persistent-volume-binder",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pod-garbage-collector",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:pod-garbage-collector"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "pod-garbage-collector",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:podcertificaterequestcleaner",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:podcertificaterequestcleaner"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "podcertificaterequestcleaner",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pv-protection-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:pv-protection-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "pv-protection-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:pvc-protection-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:pvc-protection-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "pvc-protection-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:replicaset-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:replicaset-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "replicaset-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:replication-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:replication-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "replication-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:resource-claim-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:resource-claim-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "resource-claim-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:resourcequota-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:resourcequota-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "resourcequota-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:root-ca-cert-publisher",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:root-ca-cert-publisher"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "root-ca-cert-publisher",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:route-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:route-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "route-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:selinux-warning-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:selinux-warning-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "selinux-warning-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-account-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:service-account-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "service-account-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-cidrs-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:service-cidrs-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "service-cidrs-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:service-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:service-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "service-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:statefulset-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:statefulset-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "statefulset-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:storage-version-migrator-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:storage-version-migrator-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "storage-version-migrator-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ttl-after-finished-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:ttl-after-finished-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "ttl-after-finished-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:ttl-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:ttl-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "ttl-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:validatingadmissionpolicy-status-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:validatingadmissionpolicy-status-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "validatingadmissionpolicy-status-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:controller:volumeattributesclass-protection-controller",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:controller:volumeattributesclass-protection-controller"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "volumeattributesclass-protection-controller",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:coredns",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:coredns"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "coredns",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:discovery",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:discovery"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-controller-manager",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:kube-controller-manager"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-controller-manager"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-dns",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:kube-dns"
+   },
+   "subjects": [
+    {
+     "kind": "ServiceAccount",
+     "name": "kube-dns",
+     "namespace": "kube-system"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:kube-scheduler",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:kube-scheduler"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-scheduler"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:monitoring",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:monitoring"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:monitoring"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:node",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:node"
+   },
+   "subjects": []
+  },
+  {
+   "namespace": "",
+   "name": "system:node-proxier",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:node-proxier"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-proxy"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:public-info-viewer",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:public-info-viewer"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:authenticated"
+    },
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:unauthenticated"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:service-account-issuer-discovery",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:service-account-issuer-discovery"
+   },
+   "subjects": [
+    {
+     "kind": "Group",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:serviceaccounts"
+    }
+   ]
+  },
+  {
+   "namespace": "",
+   "name": "system:volume-scheduler",
+   "role_ref": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "system:volume-scheduler"
+   },
+   "subjects": [
+    {
+     "kind": "User",
+     "apiGroup": "rbac.authorization.k8s.io",
+     "name": "system:kube-scheduler"
+    }
+   ]
+  }
+ ],
+ "secrets": [
+  {
+   "namespace": "aisec",
+   "name": "sh.helm.release.v1.aisec.v1"
+  },
+  {
+   "namespace": "kube-system",
+   "name": "bootstrap-token-abcdef"
+  },
+  {
+   "namespace": "shop",
+   "name": "payment-api-key"
+  }
+ ],
+ "admission": {
+  "jobs": "Pod Security 'baseline' enforced"
+ },
+ "admission_notes": []
+}

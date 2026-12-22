@@ -10,12 +10,13 @@ Supported:
 - promptfoo: ``promptfoo eval -o results.json`` (aisec suite or promptfoo red team)
 - PyRIT:    results of ``aisec fuzz pyrit`` (multi-turn attacks)
 - Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
-- aisec inventory (``aisec recon aws`` / ``gcp`` / ``k8s``): multi-step attack paths (internet -> admin / data)
+- aisec inventory (``aisec recon aws`` / ``gcp`` / ``azure`` / ``k8s``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
 - ShellCheck: ``shellcheck -f json1``
 - OWASP ZAP: the traditional JSON report (``zap-baseline.py -J``, automation plans)
 - TruffleHog: ``trufflehog ... --json`` (secrets in code and git history; the secret itself is never kept)
 - Kubescape: ``kubescape scan ... --format json`` (NSA, CIS, MITRE frameworks on a cluster)
+- KubeHound: attack paths exported by ``scripts/kubehound_export.py`` (``format: kubehound-paths``)
 - aisec network scans (``aisec scan network``): open ports, discrepancies with the cloud inventory
 - Cisco AI Defense MCP Scanner: ``mcp-scanner --format raw`` (printed or ``--output``)
 - aisec AI scans: MCP, model files, workflows, documents, agent frameworks (``aisec scan agents``), gateways
@@ -33,6 +34,7 @@ from aisec.core.models import Finding
 from . import (
     agent_frameworks,
     aws_ai,
+    azure,
     cisco_mcp,
     custodian,
     docs,
@@ -44,6 +46,7 @@ from . import (
     host,
     hub_models,
     k8s_ai,
+    kubehound,
     kubescape,
     llm_gateway,
     mcp,
@@ -81,7 +84,8 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("promptfoo", promptfoo.detect, promptfoo.parse),
     ("pyrit", pyrit.detect, pyrit.parse),
     ("inventory", lambda d: isinstance(d, dict) and d.get("format") == attack_path.FORMAT,
-     lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + gcp.parse(inv) + k8s_ai.parse(inv)),
+     lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + gcp.parse(inv) + azure.parse(inv)
+     + k8s_ai.parse(inv)),
     ("host", host.detect, host.parse),
     ("web", web.detect, web.parse),
     ("nuclei", nuclei.detect, nuclei.parse),
@@ -93,6 +97,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
     ("kubescape", kubescape.detect, kubescape.parse),
+    ("kubehound", kubehound.detect, kubehound.parse),
     ("mcp-gateway", mcp_gateway.detect, mcp_gateway.parse),
     ("model-scan", model_scan.detect, model_scan.parse),
     ("hf-repo", hf_repo.detect, hf_repo.parse),
