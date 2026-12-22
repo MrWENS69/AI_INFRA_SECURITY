@@ -156,7 +156,7 @@ NAMESPACES = [{"name": n, "labels": {}} for n in ("default", "kube-node-lease", 
 
 def _webhook(selector=None, pods=True, objects=None) -> dict:
     return {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR if selector is None else selector,
-            "object_selector": objects or {}, "pods": pods}
+            "object_selector": objects or {}, "pods": pods, "failure_policy": "Fail"}
 
 
 def _cluster(**state) -> dict:
@@ -267,7 +267,8 @@ def test_the_collector_reads_what_kyverno_leaves_out():
             {"name": "validate-policy.kyverno.svc", "rules": rules, "clientConfig": {"service": {"namespace": "elsewhere"}}}]}]
     # only the webhooks that evaluate policies, and only what decides where they are called
     assert kyverno_webhooks(configurations) == [
-        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "object_selector": {}, "pods": True}]
+        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "object_selector": {}, "pods": True,
+         "failure_policy": "Fail"}]
     assert kyverno_service_namespaces(configurations) == {"kyverno"}
     # the names Kyverno gives them: kyverno.io policies (1.19 and older), ValidatingPolicy, NamespacedValidatingPolicy
     named = [{"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": [
@@ -532,3 +533,109 @@ def test_the_collector_reads_gatekeepers_webhook_and_config():
     api = FakeApi()
     plain = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
     assert "gatekeeper_config" not in plain and not any("/configs/" in u for u, _ in api.calls)
+
+
+# ------------------------------------------------------------------ #314: Kyverno policies that fail open
+def test_kyverno_policies_that_reject_and_fail_open_are_a_finding():
+    def ignoring(policies, name="disallow-privileged", **spec):
+        return [{**p, "spec": {**p["spec"], **spec}} if p["metadata"]["name"] == name else p for p in policies]
+
+    deny = _validating("Deny")
+    closed = {"kyverno_webhook": True, "kyverno_version": "1.20.0", "kyverno_policies": deny, "kyverno_webhooks": [_webhook()]}
+    assert admission.issues(closed) == []
+    # one policy set to failurePolicy: Ignore. What a cluster where Kyverno 1.20.0 runs then shows: a second webhook,
+    # -ignore, with failurePolicy Ignore; it does not say which policies it serves (both name them all in their path)
+    ignore = {**_webhook(), "name": "vpol.validate.kyverno.svc-ignore", "failure_policy": "Ignore"}
+    inv = {**closed, "kyverno_policies": ignoring(deny, failurePolicy="Ignore"), "kyverno_webhooks": [_webhook(), ignore]}
+    assert admission.issues(inv) == [{"code": "kyverno-fails-open", "webhooks": ["vpol.validate.kyverno.svc-ignore"],
+                                      "enforced": ["disallow-privileged"]}]
+    (finding,) = k8s_admission.parse({"cloud": "kubernetes", "admission_issues": admission.issues(inv)})
+    assert (finding.rule_id, finding.severity) == ("k8s-kyverno-fails-open", Severity.MEDIUM)
+    assert finding.title == "1 Kyverno policy that rejects fails open: when Kyverno does not answer, what it rejects is admitted"
+    assert finding.description.startswith("disallow-privileged: set to failurePolicy: Ignore.")
+    assert "(webhook vpol.validate.kyverno.svc-ignore, failurePolicy: Ignore)" in finding.description
+    assert RemediationAgent().propose(finding).policy_kind == "process"
+    # a policy that only reports: nothing is lost when it is skipped. The -ignore webhook alone says nothing
+    audit = ignoring(deny, failurePolicy="Ignore", validationActions=["Audit"])
+    assert admission.issues({**inv, "kyverno_policies": audit}) == []
+    assert admission.issues({**inv, "kyverno_policies": deny}) == []
+    # the policy says Ignore and the cluster shows no webhook that fails open: not said
+    assert admission.issues({**inv, "kyverno_webhooks": [_webhook()]}) == []
+    assert admission.issues({**inv, "kyverno_webhooks": [{**ignore, "pods": False}]}) == []
+    # an inventory without the webhooks (written before): from the policies alone
+    old = {k: v for k, v in inv.items() if k != "kyverno_webhooks"}
+    assert admission.issues(old) == [{"code": "kyverno-fails-open", "webhooks": [], "enforced": ["disallow-privileged"]}]
+    # kyverno.io policies (Kyverno 1.19 and older): spec.webhookConfiguration.failurePolicy, or the deprecated spec.failurePolicy
+    for spec in ({"webhookConfiguration": {"failurePolicy": "Ignore"}}, {"failurePolicy": "Ignore"}):
+        legacy = _policy("Enforce")
+        legacy["spec"].update(spec)
+        got = admission.issues({"kyverno_webhook": True, "kyverno_version": "1.19.4", "kyverno_policies": [legacy],
+                                "kyverno_webhooks": [{**ignore, "name": "validate.kyverno.svc-ignore"}]})
+        assert got == [{"code": "kyverno-fails-open", "webhooks": ["validate.kyverno.svc-ignore"], "enforced": ["high-priority-security"]}]
+    assert not admission.fails_open(_policy("Enforce")) and not admission.fails_open(deny[0])
+
+
+# ------------------------------------------------------------------ #315: Kubernetes' own admission policies, listed and not evaluated
+PODS = [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["pods"]}]
+
+
+def _vap(name: str, rules=None, **spec) -> dict:
+    return {"metadata": {"name": name}, "spec": {"matchConstraints": {"resourceRules": PODS if rules is None else rules},
+                                                 "validations": [{"expression": "object.spec.hostNetwork != true"}], **spec}}
+
+
+def _binding(name: str, policy: str, actions=("Deny",), **spec) -> dict:
+    return {"metadata": {"name": name}, "spec": {"policyName": policy, "validationActions": list(actions), **spec}}
+
+
+def test_native_admission_policies_that_deny_pods_are_listed_and_not_counted():
+    from aisec.collectors.kubernetes.recon import native_bindings
+
+    prod = {"matchLabels": {"env": "prod"}}
+    policies = [_vap("no-host-network"), _vap("only-deployments", rules=[{**PODS[0], "apiGroups": ["apps"], "resources": ["deployments"]}]),
+                _vap("skippable", failurePolicy="Ignore", matchConstraints={"resourceRules": PODS, "namespaceSelector": prod})]
+    bindings = [_binding("everywhere", "no-host-network"),
+                _binding("prod-only", "skippable", matchResources={"namespaceSelector": {"matchLabels": {"team": "shop"}}}),
+                _binding("warns", "no-host-network", actions=("Warn", "Audit")),          # does not deny
+                _binding("orphan", "deleted-policy"),                                    # "invalid and will be ignored"
+                _binding("deployments", "only-deployments"),                             # pods are not sent to it
+                _binding("narrowed", "no-host-network", matchResources={"resourceRules": [{**PODS[0], "resources": ["services"]}]})]
+    kept = native_bindings(policies, bindings)
+    assert kept == [
+        {"name": "everywhere", "policy": "no-host-network", "namespace_selectors": [], "object_selectors": False, "failure_policy": "Fail"},
+        {"name": "prod-only", "policy": "skippable", "namespace_selectors": [prod, {"matchLabels": {"team": "shop"}}],
+         "object_selectors": False, "failure_policy": "Ignore"}]
+    namespaces = [{"name": "shop", "labels": {"env": "prod", "team": "shop"}}, {"name": "ci", "labels": {"env": "prod"}},
+                  {"name": "jobs", "labels": {admission.PSA_LABEL: "baseline"}}]
+    blocked, notes = admission.evaluate({"namespaces": namespaces, "admission_policy_bindings": kept})
+    # nothing is counted as protected on their account; where nothing else protects, the move is an upper bound
+    assert blocked == {"jobs": "Pod Security 'baseline' enforced"}
+    assert notes == [
+        "ValidatingAdmissionPolicy no-host-network (binding everywhere) denies and applies to the pods of ci, shop. Its "
+        "rules are CEL expressions, not evaluated here: create pods -> node is kept there as an upper bound",
+        "ValidatingAdmissionPolicy skippable (binding prod-only) denies and applies to the pods of shop. Its rules are CEL "
+        "expressions, not evaluated here: create pods -> node is kept there as an upper bound"]
+    # every namespace it applies to is already protected: nothing to say
+    assert admission.evaluate({"namespaces": namespaces[2:], "admission_policy_bindings": kept}) == ({"jobs": "Pod Security 'baseline' enforced"}, [])
+    assert native_bindings([], bindings) == [] and native_bindings(policies, []) == []
+
+
+def test_the_collector_lists_native_admission_policies():
+    from aisec.collectors.kubernetes.recon import K8sRecon
+
+    class Api(FakeApi):
+        def get(self, url, params=None, timeout=None, verify=None, headers=None):
+            if url.endswith("/validatingadmissionpolicies"):
+                return _Resp({"items": [_vap("no-host-network")]})
+            if url.endswith("/validatingadmissionpolicybindings"):
+                return _Resp({"items": [_binding("everywhere", "no-host-network")]})
+            if url.endswith("/api/v1/namespaces"):
+                return _Resp({"items": [{"metadata": {"name": "shop", "labels": {}}}]})
+            return super().get(url, params, timeout, verify, headers)
+
+    inv = K8sRecon(api="http://127.0.0.1:8001", session=Api()).collect()
+    assert [(b["name"], b["policy"]) for b in inv["admission_policy_bindings"]] == [("everywhere", "no-host-network")]
+    assert inv["admission"] == {} and any("ValidatingAdmissionPolicy no-host-network (binding everywhere)" in n for n in inv["admission_notes"])
+    # an API server without them, or with none that denies pods: no key, no note
+    plain = K8sRecon(api="http://127.0.0.1:8001", session=FakeApi()).collect()
+    assert "admission_policy_bindings" not in plain and plain["admission_notes"] == []

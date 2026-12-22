@@ -353,6 +353,17 @@ def cmd_research_gaps(args) -> int:
     return 0
 
 
+def ubuntu_pro_line(state: str) -> str:
+    """What the summary of a host says of Ubuntu Pro, from the state `aisec recon host` read ("" when not read)."""
+    if state.startswith("without "):
+        return f"; Ubuntu Pro is attached {state} enabled"
+    return {"delivered": "; Ubuntu Pro is attached with both of its security services: the fixes published for it are "
+                         "counted as fixes to install",
+            "not attached": "; no Ubuntu Pro subscription is attached on this host",
+            "contract not valid": "; Ubuntu Pro is attached and its contract is no longer valid",
+            "services not read": "; Ubuntu Pro is attached, and which of its services are enabled was not read"}.get(state, "")
+
+
 def cmd_research_versions(args) -> int:
     from aisec.collectors.intel import versions
 
@@ -388,6 +399,7 @@ def cmd_research_versions(args) -> int:
                  + ("published for Ubuntu Pro only" if str(h["ecosystem"]).startswith("Ubuntu:")
                     else "in the long-term support of the service pack only")
                  if h.get("extended_support_only") else "")
+              + ubuntu_pro_line(str(h.get("ubuntu_pro") or ""))
               + (f"; the latest security advisory of its repository is dated {h['advisories_until']}"
                  if h.get("advisories_until") else "")
               + ("; its repository index only gives a SHA-1 for the advisories, which is what was checked"

@@ -248,9 +248,46 @@ _LATE_UBUNTU = ("are published for Ubuntu Pro only (Expanded Security Maintenanc
                 "maintenance. Whether this host has Ubuntu Pro is not read.")
 
 
-def _late(eco: str) -> str:
-    """What is said of the fixes that are published for an extended support only, for a distribution."""
-    return _LATE_UBUNTU if eco.startswith("Ubuntu:") else _LATE
+ESM_SERVICES = ("esm-infra", "esm-apps")     # the two services Ubuntu Pro delivers those fixes through
+
+
+def pro_state(pro: dict | None) -> str:
+    """What the host inventory says of Ubuntu Pro (``os.ubuntu_pro``, read from Canonical's client), in a word:
+    "" when it was not read, ``delivered`` when a subscription is attached, valid, with both Expanded Security
+    Maintenance services enabled."""
+    if not isinstance(pro, dict):
+        return ""
+    if not pro.get("attached"):
+        return "not attached"
+    if not pro.get("contract_valid"):
+        return "contract not valid"
+    if pro.get("services") is None:
+        return "services not read"
+    missing = [s for s in ESM_SERVICES if s not in pro["services"]]
+    return "delivered" if not missing else "without " + " and ".join(missing)
+
+
+def _late(eco: str, pro: dict | None = None) -> str:
+    """What is said of the fixes that are published for an extended support only, for a distribution. ``pro``: what
+    the host says of Ubuntu Pro, when it was read."""
+    if not eco.startswith("Ubuntu:"):
+        return _LATE
+    state, start = pro_state(pro), "are published for Ubuntu Pro only (Expanded Security Maintenance): "
+    other = "or by moving to a release that still has them in its standard security maintenance."
+    if state == "not attached":
+        return start + f"this host has no Ubuntu Pro subscription attached. It gets them by attaching one (pro attach), {other}"
+    if state == "contract not valid":
+        return (start + "this host is attached to Ubuntu Pro and its contract is no longer valid, so they are not "
+                f"delivered. It gets them by renewing it, {other}")
+    if state == "services not read":
+        return start + ("this host has Ubuntu Pro attached; which of its services are enabled was not read, so whether "
+                        "it gets them is not known.")
+    if state.startswith("without "):
+        missing = state.removeprefix("without ")
+        return start + (f"this host has Ubuntu Pro attached, without {missing} enabled. A fix published through a service "
+                        f"that is not enabled is not delivered (pro enable {missing.split(' and ')[0]}); which service a "
+                        "fix comes through is not in the advisory.")
+    return _LATE_UBUNTU
 
 
 def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
@@ -321,7 +358,7 @@ def _advisory(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[st
 
 def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str], tuple[list[dict], int]],
             with_advisories: int, skipped: int, kev: set[str] | None, source: str = "osv",
-            note: str = "", manager: str = "") -> tuple[list[Finding], dict]:
+            note: str = "", manager: str = "", pro: dict | None = None) -> tuple[list[Finding], dict]:
     """The findings and the summary of a host, from the advisories found for each source package:
     (name, version) -> (the advisories examined, how many there were). ``note``: what is said of where they came
     from, in each finding. ``manager``: the host's package manager (rpm, dpkg): the version proposed for a package
@@ -331,6 +368,8 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
     no_fix: list[tuple[str, str, int]] = []
     routine: list[dict] = []   # packages with a fix to install whose worst vulnerability is below high
     extended = 0               # fixes that are published for the extended support of the release only
+    state = pro_state(pro) if eco.startswith("Ubuntu:") else ""
+    delivered = state == "delivered"
     for (name, version), (found, total) in sorted(per_package.items()):
         advisories = mark_kev(found, kev)
         # a security notice (USN, DSA) repeats the per-CVE entries of the same package: count each CVE once
@@ -344,7 +383,9 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
             continue
         f = component_finding(name, version, f"host {host}", act, source, ["host-package", eco], RULE, public=False,
                               resource=f"host {host} {name}@{version}", context="this host", newest=newest)
-        late = sum(1 for a in act if a["extended"])     # fixes filed for the extended support of the service pack only
+        # fixes filed for the extended support of the release only. On an Ubuntu host with Ubuntu Pro attached and
+        # both services enabled they are delivered as any other: ordinary fixes to install
+        late = 0 if delivered else sum(1 for a in act if a["extended"])
         extended += late
         if f.severity < Severity.HIGH and "kev" not in f.tags:
             routine.append({"name": name, "version": version, "advisories": len(act), "cves": f.cves,
@@ -352,7 +393,7 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
                             "fixed": (re.search(r"Update \S+ to (\S+) or later", f.remediation) or [None, ""])[1]})
             continue
         if late:
-            f.description += f" {late} of the fixes {_late(eco)}"
+            f.description += f" {late} of the fixes {_late(eco, pro)}"
         if eco.startswith("Red Hat:"):
             f.description += " " + _stream(eco)
         if waiting:
@@ -373,7 +414,7 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
             severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
             category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
                                         + (", ..." if len(routine) > 12 else "") + "."
-                                        + (f" {late_routine} of the fixes {_late(eco)}" if (late_routine := sum(
+                                        + (f" {late_routine} of the fixes {_late(eco, pro)}" if (late_routine := sum(
                                             r.get("extended", 0) for r in routine)) else "")
                                         + (" " + _stream(eco) if eco.startswith("Red Hat:") else "") + note,
             remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
@@ -400,7 +441,8 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
     return findings, {"host": host, "ecosystem": eco, "packages": packages, "with_advisories": with_advisories,
                       "to_update": len(routine) + len([f for f in findings if f.rule_id == RULE]),
                       "no_fix": len(no_fix), "not_examined": skipped,
-                      **({"extended_support_only": extended} if extended else {})}
+                      **({"extended_support_only": extended} if extended else {}),
+                      **({"ubuntu_pro": state} if state else {})}
 
 
 def _epoch_unknown(sources: list[tuple], built: dict[str, list[tuple]]) -> set[str]:
@@ -533,7 +575,8 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
         also = frozenset(b for b, _ in built.get(name, []))
         per_package[(name, version)] = ([_advisory(details[i], ecos, name, also) for i in ids], len(hits[(name, version)]))
     findings, summary = _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
-                                manager=str((inv.get("packages") or {}).get("manager") or ""))
+                                manager=str((inv.get("packages") or {}).get("manager") or ""),
+                                pro=(inv.get("os") or {}).get("ubuntu_pro"))
     undecided = (inv.get("os") or {}).get("streams_enabled")
     if undecided and eco.startswith("Red Hat:"):      # repositories of several streams enabled together on the host
         summary["streams_enabled"] = list(undecided)

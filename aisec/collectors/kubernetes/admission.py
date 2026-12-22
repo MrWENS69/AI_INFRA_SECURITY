@@ -275,6 +275,16 @@ def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
     return out, notes
 
 
+def fails_open(policy: dict) -> bool:
+    """Is the policy set to be skipped when Kyverno does not answer? A ValidatingPolicy says it with
+    ``spec.failurePolicy``; a kyverno.io policy with ``spec.webhookConfiguration.failurePolicy`` (or the deprecated
+    ``spec.failurePolicy``). "Allowed values are Ignore or Fail. Defaults to Fail." (Kyverno's CRDs)"""
+    spec = policy.get("spec") or {}
+    if policy.get("kind") in VALIDATING_KINDS:
+        return spec.get("failurePolicy") == "Ignore"
+    return ((spec.get("webhookConfiguration") or {}).get("failurePolicy") or spec.get("failurePolicy")) == "Ignore"
+
+
 def _name(policy: dict) -> str:
     meta = policy.get("metadata") or {}
     return f"{meta['namespace']}/{meta.get('name', '')}" if meta.get("namespace") else meta.get("name", "")
@@ -291,7 +301,8 @@ def issues(inv: dict) -> list[dict]:
       object (``kyverno-resource-validating-webhook-cfg``);
     - ``kyverno-audit-only``: Kyverno policies that are called and none of which rejects;
     - ``gatekeeper-fails-open``: deny constraints behind a webhook with ``failurePolicy: Ignore`` (Gatekeeper's
-      default): when Gatekeeper does not answer, what they reject is admitted."""
+      default): when Gatekeeper does not answer, what they reject is admitted;
+    - ``kyverno-fails-open``: the same for Kyverno policies that reject and are set to ``failurePolicy: Ignore``."""
     out: list[dict] = []
     policies = inv.get("kyverno_policies") or []
     legacy = [p for p in policies if p.get("kind") not in VALIDATING_KINDS]
@@ -305,6 +316,14 @@ def issues(inv: dict) -> list[dict]:
                     "enforced": sorted(_name(p) for p in policies if enforced_rules([p]))})
     elif policies and not enforced_rules(policies):
         out.append({"code": "kyverno-audit-only", "policies": sorted(_name(p) for p in policies)})
+    # policies that reject and are set to fail open: when Kyverno does not answer, the API server admits what they
+    # reject. Read on each policy (the cluster's webhooks do not say which policies they serve), and confirmed by a
+    # webhook of Kyverno with failurePolicy Ignore that pods are sent to
+    open_ = sorted(_name(p) for p in policies if fails_open(p) and enforced_rules([p]))
+    ignoring = sorted(w.get("name", "") for w in inv.get("kyverno_webhooks") or []
+                      if w.get("pods") and str(w.get("failure_policy")) == "Ignore")
+    if open_ and (ignoring or inv.get("kyverno_webhooks") is None):
+        out.append({"code": "kyverno-fails-open", "webhooks": ignoring, "enforced": open_})
     constraints = inv.get("gatekeeper_constraints") or []
     deny = sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints if c.get("enforcement_action") == "deny")
     if constraints and not inv.get("gatekeeper_webhook"):
@@ -319,8 +338,30 @@ def issues(inv: dict) -> list[dict]:
     return out
 
 
+def native_not_evaluated(inv: dict, protected: dict[str, str]) -> list[str]:
+    """Notes on the admission policies of Kubernetes itself (ValidatingAdmissionPolicy) that deny and apply to
+    pods. Their rules are CEL expressions, not evaluated here: nothing is counted as protected on their account,
+    and where nothing else protects a namespace, the move to the node is an upper bound."""
+    notes = []
+    for b in inv.get("admission_policy_bindings") or []:
+        where = sorted(n["name"] for n in inv.get("namespaces", [])
+                       if n["name"] not in protected and all(netpol.selector_matches(
+                           s, {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})})
+                           for s in b.get("namespace_selectors") or []))
+        if where:
+            notes.append(f"ValidatingAdmissionPolicy {b.get('policy', '')} (binding {b.get('name', '')}) denies and applies to "
+                         f"the pods of {', '.join(where)}. Its rules are CEL expressions, not evaluated here: "
+                         "create pods -> node is kept there as an upper bound")
+    return notes
+
+
 def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], list[str]]:
     """Return ({namespace: why new escape pods are rejected}, notes). Namespaces not listed are not protected."""
+    blocked, notes = _evaluate(inv, kyverno)
+    return blocked, notes + native_not_evaluated(inv, blocked)
+
+
+def _evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], list[str]]:
     blocked: dict[str, str] = {}
     notes: list[str] = []
     namespaces = [n["name"] for n in inv.get("namespaces", [])]

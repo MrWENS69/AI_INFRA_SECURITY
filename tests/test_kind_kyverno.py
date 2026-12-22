@@ -272,3 +272,74 @@ def test_what_recon_says_of_each_namespace_is_what_a_dry_run_answers(deny):
         assert "Kyverno does not check this identity: excludeGroups: system:serviceaccounts:default" in to_node()
     finally:
         kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p", json.dumps({"data": {"excludeGroups": "system:nodes"}}))
+
+
+def test_a_policy_that_rejects_and_fails_open_is_reported(deny):
+    """#314: what the cluster's webhook configuration shows for a policy with failurePolicy: Ignore, and what
+    aisec recon k8s says of it."""
+    policy = next(d for d in yaml.safe_load_all(policies("Deny")) if d["metadata"]["name"] == "disallow-latest-tag")
+    policy["metadata"] = {"name": "aisec-fail-open"}
+    policy["spec"]["failurePolicy"] = "Ignore"
+    applied = kubectl("apply", "-f", "-", stdin=yaml.safe_dump(policy))
+    assert applied.returncode == 0, applied.stderr
+
+    def entries() -> list[tuple[str, str, str]]:
+        conf = json.loads(kubectl("get", "validatingwebhookconfiguration", WEBHOOKS, "-o", "json").stdout)
+        return [(w["name"], w.get("failurePolicy", ""), (w["clientConfig"].get("service") or {}).get("path", ""))
+                for w in conf.get("webhooks") or []]
+    try:
+        seen = wait("Kyverno's webhook to show the policy that fails open",
+                    lambda: (e := entries()) and any("aisec-fail-open" in path for _, _, path in e) and e, seconds=180)
+        print("\nwebhooks of", WEBHOOKS, "with a policy that fails open:")
+        for name, failure, path in seen:
+            print(f"  {name} | failurePolicy {failure} | {path}")
+        inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+        opened = [i for i in inv["admission_issues"] if i["code"] == "kyverno-fails-open"]
+        # both webhooks name every policy in their path: which one fails open is read on the policy itself
+        assert all("aisec-fail-open" in path and "disallow-privileged" in path for name, _, path in seen if name.startswith("vpol.")), seen
+        assert opened == [{"code": "kyverno-fails-open", "webhooks": ["vpol.validate.kyverno.svc-ignore"], "enforced": ["aisec-fail-open"]}], (
+            opened, inv["kyverno_webhooks"])
+        assert [f.rule_id for f in k8s_admission.parse(inv)] == ["k8s-kyverno-fails-open"]
+        assert "default" in inv["admission"]       # the namespaces stay counted as protected
+    finally:
+        kubectl("delete", "validatingpolicies.policies.kyverno.io", "aisec-fail-open", "--ignore-not-found", "--wait=false")
+
+
+def test_a_native_admission_policy_is_named_and_not_counted(deny):
+    """#315: Kubernetes' own ValidatingAdmissionPolicy. aisec does not evaluate its CEL rules: it must say where
+    such a policy applies, and count nothing as protected on its account. Here it protects kube-public, a namespace
+    Kyverno leaves out."""
+    from aisec.redteam.validate import K8sLab
+
+    objects = [
+        {"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicy", "metadata": {"name": "aisec-native"},
+         "spec": {"failurePolicy": "Fail",
+                  "matchConstraints": {"resourceRules": [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"],
+                                                          "resources": ["pods"]}]},
+                  "validations": [{"expression": "object.spec.containers.all(c, !has(c.securityContext) || "
+                                                 "!has(c.securityContext.privileged) || c.securityContext.privileged == false)",
+                                   "message": "privileged containers are not allowed (aisec-native)"}]}},
+        {"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicyBinding", "metadata": {"name": "aisec-native-kube-public"},
+         "spec": {"policyName": "aisec-native", "validationActions": ["Deny"],
+                  "matchResources": {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-public"}}}}}]
+    lab = K8sLab(kubeconfig=KUBECONFIG)
+    kubectl("create", "serviceaccount", "aisec-native-prober", "-n", "default")
+    kubectl("create", "clusterrole", "aisec-native-pod-creator", "--verb=create", "--resource=pods")
+    kubectl("create", "clusterrolebinding", "aisec-native-prober-creates-pods", "--clusterrole=aisec-native-pod-creator",
+            "--serviceaccount=default:aisec-native-prober")
+    assert lab.dry_run_escape_pod("default/aisec-native-prober", "kube-public")[0]        # admitted: Kyverno leaves it out
+    applied = kubectl("apply", "-f", "-", stdin=yaml.safe_dump_all(objects))
+    assert applied.returncode == 0, applied.stderr
+    try:
+        refused = wait("the API server to enforce the native policy",
+                       lambda: (r := lab.dry_run_escape_pod("default/aisec-native-prober", "kube-public")) and not r[0] and r, seconds=120)
+        print("\nrefused by the native policy:", refused[1][:200])
+        assert "aisec-native" in refused[1]
+        inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+        assert [(b["name"], b["policy"]) for b in inv["admission_policy_bindings"]] == [("aisec-native-kube-public", "aisec-native")]
+        assert "kube-public" not in inv["admission"]             # not evaluated: not counted as protected
+        assert any(n.startswith("ValidatingAdmissionPolicy aisec-native (binding aisec-native-kube-public) denies and applies to "
+                                "the pods of kube-public.") for n in inv["admission_notes"]), inv["admission_notes"]
+    finally:
+        kubectl("delete", "validatingadmissionpolicybinding", "aisec-native-kube-public", "--ignore-not-found", "--wait=false")
+        kubectl("delete", "validatingadmissionpolicy", "aisec-native", "--ignore-not-found", "--wait=false")

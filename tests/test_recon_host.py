@@ -426,3 +426,27 @@ def test_a_red_hat_host_says_its_stream_and_its_packages_are_looked_up_on_it():
     inv = HostRecon(Answers("hardened", dnf_repos=EUS_REPOS), "web-1").collect()
     assert "stream" not in inv["os"] and inv["os"]["id"] != "rhel"
 
+
+
+def test_ubuntu_pro_is_read_from_canonicals_client_and_nothing_of_the_subscription_is_kept():
+    """#297: the two calls of the Pro client that need neither root nor the network."""
+    from aisec.collectors.host.linux import parse_ubuntu_pro
+
+    assert COMMANDS["ubuntu_pro"] == ("pro api u.pro.status.is_attached.v1 2>/dev/null; echo; "
+                                      "pro api u.pro.status.enabled_services.v1 2>/dev/null")
+    # what the client really prints on a host with no subscription (Ubuntu 24.04, client 38)
+    unattached = (FIX / "ubuntu-pro-unattached.txt").read_text()
+    assert '"is_attached": false' in unattached and '"type": "EnabledServices"' in unattached
+    assert parse_ubuntu_pro(unattached) == {"attached": False, "contract_valid": False, "services": []}
+    # attached: the result fields of Canonical's API reference. Only the two security services are kept, and
+    # nothing of the contract (its status, the days left)
+    attached = parse_ubuntu_pro((FIX / "ubuntu-pro-attached.txt").read_text())
+    assert attached == {"attached": True, "contract_valid": True, "services": ["esm-infra", "esm-apps"]}
+    # the client is not installed, answers an error, or only the first call answered
+    assert parse_ubuntu_pro("") is None and parse_ubuntu_pro("\n\n") is None and parse_ubuntu_pro("pro: command not found") is None
+    assert parse_ubuntu_pro('{"result": "failure", "data": {"type": "IsAttached", "attributes": {"is_attached": true}}}') is None
+    assert parse_ubuntu_pro(unattached.splitlines()[0]) == {"attached": False, "contract_valid": False, "services": None}
+    # in the inventory: only for an Ubuntu host whose client answered
+    runner = FixtureRunner("weak")
+    inv = HostRecon(runner, "web-1").collect()
+    assert COMMANDS["ubuntu_pro"] in runner.commands and "ubuntu_pro" not in inv["os"]

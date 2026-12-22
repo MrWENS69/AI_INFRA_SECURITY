@@ -706,3 +706,52 @@ def test_ubuntu_fixes_published_for_ubuntu_pro_are_asked_and_counted_apart(monke
     assert summary["ecosystem"] == "Ubuntu:24.04:LTS" and "extended_support_only" not in summary
     assert not any("Ubuntu Pro" in f.description for f in found)
 
+
+
+def test_ubuntu_pro_fixes_follow_what_the_host_says_of_ubuntu_pro():
+    """#297: the same six packages, on hosts that say different things of Ubuntu Pro (os.ubuntu_pro, read by
+    aisec recon host from Canonical's client)."""
+    def run(pro):
+        return packages.host_findings(_host({**U1804, **({"ubuntu_pro": pro} if pro is not None else {})}, dpkg=U1804_DPKG),
+                                      OsvClient(session=Recorded()))
+
+    def said(found) -> str:
+        return next(f for f in found if f.rule_id == "host-package-vulnerable").description
+
+    not_read, base = run(None)
+    assert "ubuntu_pro" not in base and said(not_read).endswith("Whether this host has Ubuntu Pro is not read.")
+    # no subscription: the same counts, and what it takes
+    found, summary = run({"attached": False, "contract_valid": False, "services": []})
+    assert summary == {**base, "ubuntu_pro": "not attached"} and summary["extended_support_only"] == 6
+    assert "this host has no Ubuntu Pro subscription attached. It gets them by attaching one (pro attach)" in said(found)
+    assert "is not read" not in said(found)
+    # attached, valid, both services: the fixes are ordinary fixes to install, and nothing is counted apart
+    found, summary = run({"attached": True, "contract_valid": True, "services": ["esm-infra", "esm-apps"]})
+    assert summary == {**{k: v for k, v in base.items() if k != "extended_support_only"}, "ubuntu_pro": "delivered"}
+    assert summary["to_update"] == base["to_update"]
+    assert not any("Ubuntu Pro" in f.description for f in found)
+    assert next(f for f in found if f.rule_id == "host-package-vulnerable").remediation.startswith("Update apt to 1.6.19+esm1 or later")
+    routine = next(f for f in found if f.rule_id == "host-packages-updates")
+    assert all("extended" not in p for p in routine.raw["packages"])
+    # attached with one of the two services: said, with the one to enable
+    found, summary = run({"attached": True, "contract_valid": True, "services": ["esm-infra"]})
+    assert summary["ubuntu_pro"] == "without esm-apps" and summary["extended_support_only"] == 6
+    assert "this host has Ubuntu Pro attached, without esm-apps enabled." in said(found) and "(pro enable esm-apps)" in said(found)
+    assert run({"attached": True, "contract_valid": True, "services": []})[1]["ubuntu_pro"] == "without esm-infra and esm-apps"
+    # a contract that is no longer valid delivers nothing; services that were not read decide nothing
+    found, summary = run({"attached": True, "contract_valid": False, "services": ["esm-infra", "esm-apps"]})
+    assert summary["ubuntu_pro"] == "contract not valid" and "its contract is no longer valid, so they are not delivered" in said(found)
+    found, summary = run({"attached": True, "contract_valid": True, "services": None})
+    assert summary["ubuntu_pro"] == "services not read" and "whether it gets them is not known" in said(found)
+    # another distribution is not concerned
+    assert packages.pro_state(None) == "" and packages._late("SUSE:Linux Enterprise Server 15 SP5-LTSS", {"attached": False}) == packages._LATE
+    # the line of the command, for every state the report can give
+    from aisec.commands.scan import ubuntu_pro_line
+
+    assert ubuntu_pro_line("") == "" and ubuntu_pro_line("something newer") == ""
+    assert ubuntu_pro_line("not attached") == "; no Ubuntu Pro subscription is attached on this host"
+    assert ubuntu_pro_line("without esm-apps") == "; Ubuntu Pro is attached without esm-apps enabled"
+    assert "counted as fixes to install" in ubuntu_pro_line("delivered")
+    for pro in ({"attached": False}, {"attached": True, "contract_valid": False}, {"attached": True, "contract_valid": True, "services": None},
+                {"attached": True, "contract_valid": True, "services": []}, {"attached": True, "contract_valid": True, "services": ["esm-infra", "esm-apps"]}):
+        assert ubuntu_pro_line(packages.pro_state(pro)).startswith("; "), pro

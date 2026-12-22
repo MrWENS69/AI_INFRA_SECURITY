@@ -5,6 +5,23 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon host` reads whether an Ubuntu host has **Ubuntu Pro** attached, from Canonical's own client (two
+  local calls, no root, no network), and `aisec research versions` follows it: with a valid subscription and
+  both Expanded Security Maintenance services enabled, the fixes published for Ubuntu Pro are ordinary fixes to
+  install; otherwise the finding says what is missing (no subscription, a contract that is no longer valid,
+  `esm-apps` or `esm-infra` not enabled). Before, each finding ended with "Whether this host has Ubuntu Pro is
+  not read". Only attached or not, valid or not, and the two services are kept. (#297)
+- `aisec recon k8s`: Kyverno policies that reject and are set to `failurePolicy: Ignore` are a finding,
+  `k8s-kyverno-fails-open` (MEDIUM), as Gatekeeper's webhook is since v0.4.7: when Kyverno does not answer, the
+  API server admits what they reject. Which policies are concerned is read on each policy, and confirmed by a
+  webhook of Kyverno with `failurePolicy: Ignore` in the cluster. The namespaces stay counted as protected. (#314)
+- `aisec recon k8s` lists the admission policies of Kubernetes itself (`ValidatingAdmissionPolicy` bindings that
+  deny and apply to pods) and says where they apply. Their CEL rules are not evaluated, so nothing is counted as
+  protected on their account: the output tells that `create pods -> node` is an upper bound in those
+  namespaces. Before, nothing mentioned them. The Helm chart's role reads them. (#315)
+
 ### Fixed
 
 - `aisec paths --validate` (labs only): the server-side dry run of an escape pod, made as a service account, did

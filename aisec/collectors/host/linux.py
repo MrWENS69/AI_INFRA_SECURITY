@@ -107,6 +107,10 @@ COMMANDS = {
     # whether each is enabled, and no other line. A .repo file also holds URLs and the paths of the client
     # certificates of a subscription, which are not read.
     "dnf_repos": "grep -hsE '^[[:space:]]*(\\[[^]]+\\]|enabled[[:space:]]*=.*)$' /etc/yum.repos.d/*.repo 2>/dev/null",
+    # Ubuntu Pro: is a subscription attached, which services are enabled. Two calls of Canonical's client that need
+    # neither root nor the network ("Requires network access: No"); empty where the client is not installed
+    "ubuntu_pro": "pro api u.pro.status.is_attached.v1 2>/dev/null; echo; "
+                  "pro api u.pro.status.enabled_services.v1 2>/dev/null",
 }
 _SAFE_PATH = re.compile(r"^/[A-Za-z0-9._/@+-]{1,255}$")
 
@@ -158,6 +162,35 @@ class LocalRunner:
 
 
 # ---------------------------------------------------------------- parsers (raw output -> facts)
+ESM_SERVICES = ("esm-infra", "esm-apps")     # Expanded Security Maintenance: the Main repository, Main and Universe
+
+
+def parse_ubuntu_pro(text: str) -> dict | None:
+    """What Canonical's client says of Ubuntu Pro on the host: attached or not, the contract still valid or not,
+    and which of the two Expanded Security Maintenance services are enabled. Nothing else of the subscription is
+    kept (no contract, no account, no number of days). None when the client did not answer."""
+    attached = valid = None
+    services: list[str] | None = None
+    for line in text.splitlines():
+        try:
+            doc = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(doc, dict) or doc.get("result") != "success":
+            continue
+        data = doc.get("data") or {}
+        attrs = data.get("attributes") or {}
+        if data.get("type") == "IsAttached" and isinstance(attrs.get("is_attached"), bool):
+            attached, valid = attrs["is_attached"], bool(attrs.get("is_attached_and_contract_valid"))
+        elif data.get("type") == "EnabledServices" and isinstance(attrs.get("enabled_services"), list):
+            services = [s.get("name") for s in attrs["enabled_services"] if isinstance(s, dict)]
+    if attached is None:
+        return None
+    return {"attached": attached, "contract_valid": bool(valid),
+            # None: the client said whether a subscription is attached and not which services are enabled
+            "services": None if services is None else [s for s in ESM_SERVICES if s in services]}
+
+
 def parse_os(text: str) -> dict:
     kv = dict(re.findall(r'^([A-Z_]+)="?([^"\n]*)"?$', text, re.M))
     return {"id": kv.get("ID", ""), "version": kv.get("VERSION_ID", ""), "name": kv.get("PRETTY_NAME", "")}
@@ -600,6 +633,8 @@ class HostRecon:
         os_ = parse_os(raw["os"])
         if os_["id"] == "rhel":     # is it held on a minor release? what its enabled repositories say, nothing else
             os_ |= rhel_stream(parse_enabled_repos(raw["dnf_repos"]))
+        if os_["id"] == "ubuntu" and (pro := parse_ubuntu_pro(raw["ubuntu_pro"])) is not None:
+            os_["ubuntu_pro"] = pro     # without it, whether the host gets the fixes published for Ubuntu Pro is not known
         return {
             "format": FORMAT, "host": self.name, "collected_at": now,
             "os": os_,

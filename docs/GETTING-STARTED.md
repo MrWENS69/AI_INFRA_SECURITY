@@ -584,6 +584,12 @@ Kyverno, Gatekeeper checks `kube-system` unless told otherwise. Its webhook is i
 `failurePolicy: Ignore`: when Gatekeeper does not answer, the API server admits the request. The namespaces stay
 counted as protected, and it is a finding (`k8s-gatekeeper-fails-open`).
 
+Kubernetes has admission policies of its own (`ValidatingAdmissionPolicy` and its bindings). Their rules are CEL
+expressions, which aisec does not evaluate: nothing is counted as protected on their account. The bindings that
+deny and through which the creation of a pod goes are listed (`admission_policy_bindings` in the inventory), and
+where nothing else protects a namespace they apply to, the output says so: `create pods -> node` is an upper bound
+there, which such a policy may stop.
+
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
 
@@ -594,6 +600,7 @@ Admission objects that are not applied are findings too (`admission_issues` in t
 | Gatekeeper constraints and no Gatekeeper validating webhook | `k8s-gatekeeper-webhook-missing` | HIGH when some have the `deny` action, else MEDIUM |
 | Kyverno policies that are called and all in Audit | `k8s-kyverno-audit-only` | LOW |
 | Gatekeeper deny constraints behind a webhook with `failurePolicy: Ignore` (its default) | `k8s-gatekeeper-fails-open` | MEDIUM |
+| Kyverno policies that reject and are set to `failurePolicy: Ignore` | `k8s-kyverno-fails-open` | MEDIUM |
 
 The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
 version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
@@ -1366,7 +1373,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   in its standard security maintenance. Canonical: an LTS gets "5 years of standard security maintenance", and
   "If you continue to run Ubuntu 18.04 LTS without ESM, you will not receive any security updates after 31 May
   2023"; the `esm-apps` stream also covers the packages of universe on a release that is still supported.
-  Whether the host has Ubuntu Pro attached is not read. Checked on the current public images, read with dpkg
+  Whether the host has Ubuntu Pro attached is read by `aisec recon host` from Canonical's own client, with two
+  calls that need neither root nor the network (`pro api u.pro.status.is_attached.v1` and
+  `pro api u.pro.status.enabled_services.v1`), and kept as `os.ubuntu_pro`: attached or not, the contract still
+  valid or not, and which of `esm-infra` / `esm-apps` are enabled. Nothing else of the subscription is kept. With
+  a valid subscription and both services, these fixes are ordinary fixes to install and nothing is counted
+  apart; otherwise the finding says what is missing (no subscription, a contract that is no longer valid, a
+  service that is not enabled). Where the client is not installed or does not answer, it stays "not read". Checked on the current public images, read with dpkg
   itself: Ubuntu 18.04, 21 of 60 source packages with a fix to install, 94 fixes all published for Ubuntu Pro
   (under the release name alone: none, and "no fix yet" for vulnerabilities that have one); Ubuntu 16.04, 30
   of 62; Ubuntu 22.04, as before (3, none of them for Ubuntu Pro).

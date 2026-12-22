@@ -1,0 +1,3 @@
+{"_schema_version": "v1", "data": {"attributes": {"contract_remaining_days": 0, "contract_status": null, "is_attached": false, "is_attached_and_contract_valid": false}, "meta": {"environment_vars": []}, "type": "IsAttached"}, "errors": [], "result": "success", "version": "38ubuntu0~24.04", "warnings": []}
+
+{"_schema_version": "v1", "data": {"attributes": {"enabled_services": []}, "meta": {"environment_vars": []}, "type": "EnabledServices"}, "errors": [], "result": "success", "version": "38ubuntu0~24.04", "warnings": []}

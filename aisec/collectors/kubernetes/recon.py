@@ -46,6 +46,9 @@ LISTS = {
     "validating_policies": "/apis/policies.kyverno.io/v1/validatingpolicies",
     "namespaced_validating_policies": "/apis/policies.kyverno.io/v1/namespacedvalidatingpolicies",
     "webhooks": "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations",
+    # the admission policies of Kubernetes itself (stable since 1.30; 404 before): listed, not evaluated
+    "admission_policies": "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies",
+    "admission_policy_bindings": "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings",
     "nodes": "/api/v1/nodes",
     "network_policies": "/apis/networking.k8s.io/v1/networkpolicies",
     "system_daemonsets": "/apis/apps/v1/namespaces/kube-system/daemonsets",  # which CNI enforces NetworkPolicies
@@ -158,7 +161,10 @@ def kyverno_webhooks(configurations: list[dict]) -> list[dict]:
     """The webhooks through which the API server asks Kyverno to evaluate policies: for each, the namespaces it is
     called for (namespaceSelector), the objects (objectSelector) and whether pods are sent to it."""
     return [{"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
-             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or [])}
+             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or []),
+             # what the API server does when Kyverno does not answer. Which policies are behind a webhook is not
+             # in the webhook: the -fail and the -ignore entry of a cluster name the same list in their path
+             "failure_policy": w.get("failurePolicy") or "Fail"}
             for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
             if w.get("name", "").startswith(KYVERNO_POLICY_WEBHOOKS)]
 
@@ -167,6 +173,31 @@ def kyverno_service_namespaces(configurations: list[dict]) -> set[str]:
     """The namespace(s) of the service Kyverno's webhooks call: where Kyverno runs."""
     return {ns for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
             if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
+
+
+def native_bindings(policies: list[dict], bindings: list[dict]) -> list[dict]:
+    """The ValidatingAdmissionPolicyBindings that deny and through which the creation of a pod goes: the binding has
+    the Deny action, the policy it names exists ("If the referenced resource does not exist, this binding is
+    considered invalid and will be ignored") and its matchConstraints cover pods, as do the binding's own
+    resourceRules when it has some. Their rules are CEL expressions, which aisec does not evaluate: what is kept is
+    what they apply to (the two namespace selectors), not what they decide."""
+    by_name = {(p.get("metadata") or {}).get("name", ""): p.get("spec") or {} for p in policies}
+    out = []
+    for b in bindings:
+        spec = b.get("spec") or {}
+        policy = by_name.get(spec.get("policyName", ""))
+        if policy is None or "Deny" not in (spec.get("validationActions") or []):
+            continue
+        constraints, resources = policy.get("matchConstraints") or {}, spec.get("matchResources") or {}
+        if not _covers_pods(constraints.get("resourceRules") or []):
+            continue
+        if resources.get("resourceRules") and not _covers_pods(resources["resourceRules"]):
+            continue
+        out.append({"name": (b.get("metadata") or {}).get("name", ""), "policy": spec.get("policyName", ""),
+                    "namespace_selectors": [s for s in (constraints.get("namespaceSelector"), resources.get("namespaceSelector")) if s],
+                    "object_selectors": bool(constraints.get("objectSelector") or resources.get("objectSelector")),
+                    "failure_policy": policy.get("failurePolicy") or "Fail"})
+    return sorted(out, key=lambda b: b["name"])
 
 
 GATEKEEPER_WEBHOOK = "gatekeeper-validating"         # gatekeeper-validating-webhook-configuration
@@ -419,6 +450,9 @@ class K8sRecon:
             inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])
         if self.not_verified:
             inv["api_not_verified"] = dict(self.not_verified)
+        native = native_bindings(raw["admission_policies"], raw["admission_policy_bindings"])
+        if native:
+            inv["admission_policy_bindings"] = native
         if inv["gatekeeper_constraints"] or inv["gatekeeper_webhook"]:
             # the namespaces Gatekeeper is not asked about, and what its webhook does when it does not answer
             inv["gatekeeper_webhooks"] = gatekeeper_webhooks(raw["webhooks"])
