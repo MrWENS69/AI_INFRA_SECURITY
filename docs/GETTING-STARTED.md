@@ -896,8 +896,7 @@ uv run aisec paths out/azure.json out/k8s.json
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
 evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
-(named in the output), application gateways, Front Door and Azure Firewall in front of a machine (a machine
-that only an application gateway publishes has no way in here), AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
+(named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
 on-premises links.
 
 **Public load balancers.** A machine or a scale set without a public address of its own is reached through the
@@ -917,6 +916,24 @@ internal and is not kept):
   asked about; a rule on port 0 ("Any Port") exposes whatever the security groups let in;
 - the move names the security rule and the frontend: "allow-lb-https behind load balancer lb-jobs
   (203.0.113.70:443)".
+
+**Application gateways.** Not the same case as a load balancer. Microsoft: the gateway "opens a new TCP session
+with the backend server", and "the backend server sees the IP address of the application gateway". So the
+machine's own security groups never see the internet, and only one application is reached.
+
+- Read: `ApplicationGateways_ListAll`; kept: the gateways with a public frontend, and for each request routing
+  rule of a listener on it (basic, or path-based with the pools of its map) the frontend address and port, the
+  backend pool and the port of the backend HTTP settings. A listener on a private frontend leads nowhere from
+  outside. The host name of a listener is not kept.
+- A machine is in a pool by its interface, by its private address, or by the model of its scale set.
+- What filters the clients is the security group of the **gateway's** subnet, on the listener port. Microsoft
+  presents that group as optional ("You can use NSGs for your Application Gateway subnet"): without one, the
+  listener of an internet-facing gateway answers, and the move says so.
+- The move: "web application published by application gateway agw-shop (203.0.113.80:443 to port 8080 ...)",
+  with "behind its web application firewall" when the gateway has one. It is added for a machine that is not
+  already exposed by itself.
+- Not checked, and said in the move: whether the machine's security groups let the gateway's subnet in
+  (Microsoft's pages say nothing of the backend's security groups).
 
 **Resource firewalls.** A storage account or a key vault closed to public networks (public network access
 disabled, or a firewall that denies by default) is read with what it lets in: the subnets of its virtual

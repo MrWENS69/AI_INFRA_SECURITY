@@ -1,6 +1,142 @@
 {
  "commit": "35d1aadc2dfb3c0189bb20db583feed5c28c7c63",
  "operations": {
+  "ApplicationGateways_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/applicationGateways",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "backendAddressPools": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "backendAddresses": [
+           {
+            "fqdn": "string",
+            "ipAddress": "string"
+           }
+          ]
+         }
+        }
+       ],
+       "backendHttpSettingsCollection": [
+        {
+         "id": "string",
+         "properties": {
+          "port": "integer",
+          "protocol": "string"
+         }
+        }
+       ],
+       "firewallPolicy": {
+        "id": "string"
+       },
+       "frontendIPConfigurations": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "publicIPAddress": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "frontendPorts": [
+        {
+         "id": "string",
+         "properties": {
+          "port": "integer"
+         }
+        }
+       ],
+       "gatewayIPConfigurations": [
+        {
+         "properties": {
+          "subnet": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "httpListeners": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "frontendIPConfiguration": {
+           "id": "string"
+          },
+          "frontendPort": {
+           "id": "string"
+          },
+          "hostName": "string",
+          "protocol": "string"
+         }
+        }
+       ],
+       "requestRoutingRules": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "backendAddressPool": {
+           "id": "string"
+          },
+          "backendHttpSettings": {
+           "id": "string"
+          },
+          "httpListener": {
+           "id": "string"
+          },
+          "ruleType": "string",
+          "urlPathMap": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "urlPathMaps": [
+        {
+         "id": "string",
+         "properties": {
+          "defaultBackendAddressPool": {
+           "id": "string"
+          },
+          "defaultBackendHttpSettings": {
+           "id": "string"
+          },
+          "pathRules": [
+           {
+            "properties": {
+             "backendAddressPool": {
+              "id": "string"
+             },
+             "backendHttpSettings": {
+              "id": "string"
+             }
+            }
+           }
+          ]
+         }
+        }
+       ],
+       "webApplicationFirewallConfiguration": {
+        "enabled": "boolean"
+       }
+      }
+     }
+    ]
+   }
+  },
   "BlobContainers_List": {
    "api_version": "2026-09-01",
    "http": "GET",
@@ -200,6 +336,11 @@
         {
          "name": "string",
          "properties": {
+          "applicationGatewayBackendAddressPools": [
+           {
+            "id": "string"
+           }
+          ],
           "applicationSecurityGroups": [
            {
             "id": "string"
@@ -252,6 +393,11 @@
         {
          "name": "string",
          "properties": {
+          "applicationGatewayBackendAddressPools": [
+           {
+            "id": "string"
+           }
+          ],
           "applicationSecurityGroups": [
            {
             "id": "string"
@@ -700,6 +846,11 @@
              {
               "name": "string",
               "properties": {
+               "applicationGatewayBackendAddressPools": [
+                {
+                 "id": "string"
+                }
+               ],
                "loadBalancerBackendAddressPools": [
                 {
                  "id": "string"
