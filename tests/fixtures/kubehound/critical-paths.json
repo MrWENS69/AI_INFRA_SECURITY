@@ -1,0 +1,2284 @@
+{
+ "_about": "KubeHound 1.6.7 on the kind lab cluster of the CI (run of 2026-12-22), exported by scripts/kubehound_export.py; trimmed to the two shortest paths of each starting point.",
+ "counts": {
+  "edges": [
+   {
+    "CE_MODULE_LOAD": 2,
+    "CE_PRIV_MOUNT": 2,
+    "CONTAINER_ATTACH": 10,
+    "ENDPOINT_EXPLOIT": 14,
+    "EXPLOIT_HOST_WRITE": 7,
+    "IDENTITY_ASSUME": 8,
+    "PERMISSION_DISCOVER": 88,
+    "POD_ATTACH": 10,
+    "POD_CREATE": 12,
+    "POD_EXEC": 3,
+    "POD_PATCH": 12,
+    "TOKEN_BRUTEFORCE": 107,
+    "TOKEN_LIST": 107,
+    "TOKEN_STEAL": 6,
+    "VOLUME_ACCESS": 30,
+    "VOLUME_DISCOVER": 30
+   }
+  ],
+  "vertices": [
+   {
+    "Container": 10,
+    "Endpoint": 14,
+    "Identity": 71,
+    "Node": 2,
+    "PermissionSet": 83,
+    "Pod": 10,
+    "Volume": 30
+   }
+  ]
+ },
+ "format": "kubehound-paths",
+ "paths": [
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "quay.io/calico/node:v3.33.1",
+      "isNamespaced": true,
+      "name": "calico-node",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "calico-node-kwpmt",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": true,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "CE_MODULE_LOAD",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": false,
+      "name": "system:nodes",
+      "namespace": "",
+      "service": "",
+      "team": "",
+      "type": "Group"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient::kubeadm:node-autoapprove-certificate-rotation",
+      "namespace": "",
+      "role": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient",
+      "roleBinding": "kubeadm:node-autoapprove-certificate-rotation",
+      "rules": "[API(certificates.k8s.io)::R(certificatesigningrequests/selfnodeclient)::N()::V(create)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "quay.io/calico/node:v3.33.1",
+      "isNamespaced": true,
+      "name": "calico-node",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "calico-node-kwpmt",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": true,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "CE_MODULE_LOAD",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_ACCESS",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "local-path-provisioner",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+      "name": "kube-api-access-lppzm",
+      "namespace": "local-path-storage",
+      "readonly": true,
+      "service": "",
+      "sourcePath": "/var/lib/kubelet/pods/da118587-5c0a-433a-bab1-4c2f0f763145/volumes/kubernetes.io~projected/kube-api-access-lppzm/token",
+      "team": "",
+      "type": "Projected"
+     }
+    },
+    {
+     "label": "TOKEN_STEAL",
+     "properties": {
+      "attckTacticID": "TA0006",
+      "attckTechniqueID": "T1552"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-service-account",
+      "namespace": "local-path-storage",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "local-path-provisioner-role::local-path-provisioner-bind",
+      "namespace": "",
+      "role": "local-path-provisioner-role",
+      "roleBinding": "local-path-provisioner-bind",
+      "rules": "[API()::R(nodes,persistentvolumeclaims,configmaps,pods,pods/log)::N()::V(get,list,watch), API()::R(persistentvolumes)::N()::V(get,list,watch,create,patch,update,delete), API()::R(events)::N()::V(create,patch), API(storage.k8s.io)::R(storageclasses)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-nd756",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-wb64k",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[etcd, --advertise-client-urls=https://172.18.0.2:2379, --cert-file=/etc/kubernetes/pki/etcd/server.crt, --client-cert-auth=true, --data-dir=/var/lib/etcd, --feature-gates=InitialCorruptCheck=true, --initial-advertise-peer-urls=https://172.18.0.2:2380, --initial-cluster=aisec-control-plane=https://172.18.0.2:2380, --key-file=/etc/kubernetes/pki/etcd/server.key, --listen-client-urls=https://127.0.0.1:2379,https://172.18.0.2:2379, --listen-metrics-urls=http://127.0.0.1:2381, --listen-peer-urls=https://172.18.0.2:2380, --name=aisec-control-plane, --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt, --peer-client-cert-auth=true, --peer-key-file=/etc/kubernetes/pki/etcd/peer.key, --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --snapshot-count=10000, --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --watch-progress-notify-interval=5s]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/etcd:3.7.0-0",
+      "isNamespaced": true,
+      "name": "etcd",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "etcd-aisec-control-plane",
+      "ports": "[2381]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/lib/etcd",
+      "name": "etcd-data",
+      "namespace": "kube-system",
+      "readonly": false,
+      "service": "",
+      "sourcePath": "/var/lib/etcd",
+      "team": "",
+      "type": "HostPath"
+     }
+    },
+    {
+     "label": "EXPLOIT_HOST_WRITE",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": false,
+      "name": "system:nodes",
+      "namespace": "",
+      "service": "",
+      "team": "",
+      "type": "Group"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient::kubeadm:node-autoapprove-certificate-rotation",
+      "namespace": "",
+      "role": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient",
+      "roleBinding": "kubeadm:node-autoapprove-certificate-rotation",
+      "rules": "[API(certificates.k8s.io)::R(certificatesigningrequests/selfnodeclient)::N()::V(create)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[etcd, --advertise-client-urls=https://172.18.0.2:2379, --cert-file=/etc/kubernetes/pki/etcd/server.crt, --client-cert-auth=true, --data-dir=/var/lib/etcd, --feature-gates=InitialCorruptCheck=true, --initial-advertise-peer-urls=https://172.18.0.2:2380, --initial-cluster=aisec-control-plane=https://172.18.0.2:2380, --key-file=/etc/kubernetes/pki/etcd/server.key, --listen-client-urls=https://127.0.0.1:2379,https://172.18.0.2:2379, --listen-metrics-urls=http://127.0.0.1:2381, --listen-peer-urls=https://172.18.0.2:2380, --name=aisec-control-plane, --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt, --peer-client-cert-auth=true, --peer-key-file=/etc/kubernetes/pki/etcd/peer.key, --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --snapshot-count=10000, --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --watch-progress-notify-interval=5s]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/etcd:3.7.0-0",
+      "isNamespaced": true,
+      "name": "etcd",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "etcd-aisec-control-plane",
+      "ports": "[2381]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/lib/etcd",
+      "name": "etcd-data",
+      "namespace": "kube-system",
+      "readonly": false,
+      "service": "",
+      "sourcePath": "/var/lib/etcd",
+      "team": "",
+      "type": "HostPath"
+     }
+    },
+    {
+     "label": "EXPLOIT_HOST_WRITE",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_ACCESS",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "local-path-provisioner",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+      "name": "kube-api-access-lppzm",
+      "namespace": "local-path-storage",
+      "readonly": true,
+      "service": "",
+      "sourcePath": "/var/lib/kubelet/pods/da118587-5c0a-433a-bab1-4c2f0f763145/volumes/kubernetes.io~projected/kube-api-access-lppzm/token",
+      "team": "",
+      "type": "Projected"
+     }
+    },
+    {
+     "label": "TOKEN_STEAL",
+     "properties": {
+      "attckTacticID": "TA0006",
+      "attckTechniqueID": "T1552"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-service-account",
+      "namespace": "local-path-storage",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "local-path-provisioner-role::local-path-provisioner-bind",
+      "namespace": "",
+      "role": "local-path-provisioner-role",
+      "roleBinding": "local-path-provisioner-bind",
+      "rules": "[API()::R(nodes,persistentvolumeclaims,configmaps,pods,pods/log)::N()::V(get,list,watch), API()::R(persistentvolumes)::N()::V(get,list,watch,create,patch,update,delete), API()::R(events)::N()::V(create,patch), API(storage.k8s.io)::R(storageclasses)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[/usr/local/bin/kube-proxy, --config=/var/lib/kube-proxy/config.conf, --hostname-override=$(NODE_NAME)]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/kube-proxy:v1.37.0",
+      "isNamespaced": true,
+      "name": "kube-proxy",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "kube-proxy-lw6f4",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": true,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "kube-proxy",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:node-proxier::kubeadm:node-proxier",
+      "namespace": "",
+      "role": "system:node-proxier",
+      "roleBinding": "kubeadm:node-proxier",
+      "rules": "[API()::R(endpoints,services)::N()::V(list,watch), API()::R(nodes)::N()::V(get,list,watch), API(,events.k8s.io)::R(events)::N()::V(create,patch,update), API(networking.k8s.io)::R(servicecidrs)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[/usr/local/bin/kube-proxy, --config=/var/lib/kube-proxy/config.conf, --hostname-override=$(NODE_NAME)]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/kube-proxy:v1.37.0",
+      "isNamespaced": true,
+      "name": "kube-proxy",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "kube-proxy-lw6f4",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": true,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "CE_MODULE_LOAD",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": false,
+      "name": "system:nodes",
+      "namespace": "",
+      "service": "",
+      "team": "",
+      "type": "Group"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient::kubeadm:node-autoapprove-certificate-rotation",
+      "namespace": "",
+      "role": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient",
+      "roleBinding": "kubeadm:node-autoapprove-certificate-rotation",
+      "rules": "[API(certificates.k8s.io)::R(certificatesigningrequests/selfnodeclient)::N()::V(create)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "local-path-provisioner",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[local-path-provisioner, --debug, start, --helper-image, docker.io/kindest/local-path-helper:v20260131-7181c60a, --config, /etc/config/config.json]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "docker.io/kindest/local-path-provisioner:v20260820-69b56db7",
+      "isNamespaced": true,
+      "name": "local-path-provisioner",
+      "namespace": "local-path-storage",
+      "node": "aisec-control-plane",
+      "pod": "local-path-provisioner-75f7fc7dc5-ccmzg",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-service-account",
+      "namespace": "local-path-storage",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "local-path-provisioner-role::local-path-provisioner-bind",
+      "namespace": "",
+      "role": "local-path-provisioner-role",
+      "roleBinding": "local-path-provisioner-bind",
+      "rules": "[API()::R(nodes,persistentvolumeclaims,configmaps,pods,pods/log)::N()::V(get,list,watch), API()::R(persistentvolumes)::N()::V(get,list,watch,create,patch,update,delete), API()::R(events)::N()::V(create,patch), API(storage.k8s.io)::R(storageclasses)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Container",
+     "properties": {
+      "app": "local-path-provisioner",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[local-path-provisioner, --debug, start, --helper-image, docker.io/kindest/local-path-helper:v20260131-7181c60a, --config, /etc/config/config.json]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "docker.io/kindest/local-path-provisioner:v20260820-69b56db7",
+      "isNamespaced": true,
+      "name": "local-path-provisioner",
+      "namespace": "local-path-storage",
+      "node": "aisec-control-plane",
+      "pod": "local-path-provisioner-75f7fc7dc5-ccmzg",
+      "ports": "[]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-service-account",
+      "namespace": "local-path-storage",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-role::local-path-provisioner-bind",
+      "namespace": "local-path-storage",
+      "role": "local-path-provisioner-role",
+      "roleBinding": "local-path-provisioner-bind",
+      "rules": "[API()::R(pods)::N()::V(get,list,watch,create,patch,update,delete)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "containers"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.4]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 3,
+      "isNamespaced": true,
+      "name": "kube-dns-dxtm6::TCP::dns-tcp",
+      "namespace": "kube-system",
+      "port": 53,
+      "portName": "dns-tcp",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "kube-dns.kube-system",
+      "serviceEndpoint": "kube-dns",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-wb64k",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.4]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 3,
+      "isNamespaced": true,
+      "name": "kube-dns-dxtm6::TCP::metrics",
+      "namespace": "kube-system",
+      "port": 9153,
+      "portName": "metrics",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "kube-dns.kube-system",
+      "serviceEndpoint": "kube-dns",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-wb64k",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.1]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 3,
+      "isNamespaced": true,
+      "name": "kube-dns-dxtm6::UDP::dns",
+      "namespace": "kube-system",
+      "port": 53,
+      "portName": "dns",
+      "protocol": "UDP",
+      "service": "",
+      "serviceDns": "kube-dns.kube-system",
+      "serviceEndpoint": "kube-dns",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-nd756",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.1]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 1,
+      "isNamespaced": true,
+      "name": "kube-system::coredns-559f6c778d-nd756::TCP::8080",
+      "namespace": "kube-system",
+      "port": 8080,
+      "portName": "liveness-probe",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "liveness-probe",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-nd756",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.1]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 1,
+      "isNamespaced": true,
+      "name": "kube-system::coredns-559f6c778d-nd756::TCP::8181",
+      "namespace": "kube-system",
+      "port": 8181,
+      "portName": "readiness-probe",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "readiness-probe",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-nd756",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.4]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 1,
+      "isNamespaced": true,
+      "name": "kube-system::coredns-559f6c778d-wb64k::TCP::8080",
+      "namespace": "kube-system",
+      "port": 8080,
+      "portName": "liveness-probe",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "liveness-probe",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-wb64k",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[192.168.144.4]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 1,
+      "isNamespaced": true,
+      "name": "kube-system::coredns-559f6c778d-wb64k::TCP::8181",
+      "namespace": "kube-system",
+      "port": 8181,
+      "portName": "readiness-probe",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "readiness-probe",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "args": "[-conf, /etc/coredns/Corefile]",
+      "capabilities": "[NET_BIND_SERVICE]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": false,
+      "hostPid": false,
+      "image": "registry.k8s.io/coredns/coredns:v1.14.6",
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "coredns-559f6c778d-wb64k",
+      "ports": "[53, 53, 9153, 8080, 8181]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "coredns",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:coredns::system:coredns",
+      "namespace": "",
+      "role": "system:coredns",
+      "roleBinding": "system:coredns",
+      "rules": "[API()::R(endpoints,services,pods,namespaces)::N()::V(list,watch), API(discovery.k8s.io)::R(endpointslices)::N()::V(list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[172.18.0.2]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 2,
+      "isNamespaced": true,
+      "name": "kube-system::etcd-aisec-control-plane::TCP::2381",
+      "namespace": "kube-system",
+      "port": 2381,
+      "portName": "probe-port",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "probe-port",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[etcd, --advertise-client-urls=https://172.18.0.2:2379, --cert-file=/etc/kubernetes/pki/etcd/server.crt, --client-cert-auth=true, --data-dir=/var/lib/etcd, --feature-gates=InitialCorruptCheck=true, --initial-advertise-peer-urls=https://172.18.0.2:2380, --initial-cluster=aisec-control-plane=https://172.18.0.2:2380, --key-file=/etc/kubernetes/pki/etcd/server.key, --listen-client-urls=https://127.0.0.1:2379,https://172.18.0.2:2379, --listen-metrics-urls=http://127.0.0.1:2381, --listen-peer-urls=https://172.18.0.2:2380, --name=aisec-control-plane, --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt, --peer-client-cert-auth=true, --peer-key-file=/etc/kubernetes/pki/etcd/peer.key, --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --snapshot-count=10000, --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --watch-progress-notify-interval=5s]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/etcd:3.7.0-0",
+      "isNamespaced": true,
+      "name": "etcd",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "etcd-aisec-control-plane",
+      "ports": "[2381]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/lib/etcd",
+      "name": "etcd-data",
+      "namespace": "kube-system",
+      "readonly": false,
+      "service": "",
+      "sourcePath": "/var/lib/etcd",
+      "team": "",
+      "type": "HostPath"
+     }
+    },
+    {
+     "label": "EXPLOIT_HOST_WRITE",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "IDENTITY_ASSUME",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1078"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": false,
+      "name": "system:nodes",
+      "namespace": "",
+      "service": "",
+      "team": "",
+      "type": "Group"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient::kubeadm:node-autoapprove-certificate-rotation",
+      "namespace": "",
+      "role": "system:certificates.k8s.io:certificatesigningrequests:selfnodeclient",
+      "roleBinding": "kubeadm:node-autoapprove-certificate-rotation",
+      "rules": "[API(certificates.k8s.io)::R(certificatesigningrequests/selfnodeclient)::N()::V(create)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Endpoint",
+     "properties": {
+      "addressType": "IPv4",
+      "addresses": "[172.18.0.2]",
+      "app": "",
+      "class": "Endpoint",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "exposure": 2,
+      "isNamespaced": true,
+      "name": "kube-system::etcd-aisec-control-plane::TCP::2381",
+      "namespace": "kube-system",
+      "port": 2381,
+      "portName": "probe-port",
+      "protocol": "TCP",
+      "service": "",
+      "serviceDns": "",
+      "serviceEndpoint": "probe-port",
+      "team": ""
+     }
+    },
+    {
+     "label": "ENDPOINT_EXPLOIT",
+     "properties": {
+      "attckTacticID": "TA0008",
+      "attckTechniqueID": "T1210"
+     }
+    },
+    {
+     "label": "Container",
+     "properties": {
+      "app": "",
+      "capabilities": "[]",
+      "class": "Container",
+      "cluster": "kind-aisec",
+      "command": "[etcd, --advertise-client-urls=https://172.18.0.2:2379, --cert-file=/etc/kubernetes/pki/etcd/server.crt, --client-cert-auth=true, --data-dir=/var/lib/etcd, --feature-gates=InitialCorruptCheck=true, --initial-advertise-peer-urls=https://172.18.0.2:2380, --initial-cluster=aisec-control-plane=https://172.18.0.2:2380, --key-file=/etc/kubernetes/pki/etcd/server.key, --listen-client-urls=https://127.0.0.1:2379,https://172.18.0.2:2379, --listen-metrics-urls=http://127.0.0.1:2381, --listen-peer-urls=https://172.18.0.2:2380, --name=aisec-control-plane, --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt, --peer-client-cert-auth=true, --peer-key-file=/etc/kubernetes/pki/etcd/peer.key, --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --snapshot-count=10000, --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt, --watch-progress-notify-interval=5s]",
+      "compromised": 0,
+      "hostIpc": false,
+      "hostNetwork": true,
+      "hostPid": false,
+      "image": "registry.k8s.io/etcd:3.7.0-0",
+      "isNamespaced": true,
+      "name": "etcd",
+      "namespace": "kube-system",
+      "node": "aisec-control-plane",
+      "pod": "etcd-aisec-control-plane",
+      "ports": "[2381]",
+      "privesc": false,
+      "privileged": false,
+      "runAsUser": 0,
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/lib/etcd",
+      "name": "etcd-data",
+      "namespace": "kube-system",
+      "readonly": false,
+      "service": "",
+      "sourcePath": "/var/lib/etcd",
+      "team": "",
+      "type": "HostPath"
+     }
+    },
+    {
+     "label": "EXPLOIT_HOST_WRITE",
+     "properties": {
+      "attckTacticID": "TA0004",
+      "attckTechniqueID": "T1611"
+     }
+    },
+    {
+     "label": "Node",
+     "properties": {
+      "app": "",
+      "class": "Node",
+      "cluster": "kind-aisec",
+      "compromised": 0,
+      "critical": false,
+      "isNamespaced": false,
+      "name": "aisec-control-plane",
+      "namespace": "",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "VOLUME_ACCESS",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1613"
+     }
+    },
+    {
+     "label": "Volume",
+     "properties": {
+      "app": "local-path-provisioner",
+      "class": "Volume",
+      "cluster": "kind-aisec",
+      "isNamespaced": true,
+      "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+      "name": "kube-api-access-lppzm",
+      "namespace": "local-path-storage",
+      "readonly": true,
+      "service": "",
+      "sourcePath": "/var/lib/kubelet/pods/da118587-5c0a-433a-bab1-4c2f0f763145/volumes/kubernetes.io~projected/kube-api-access-lppzm/token",
+      "team": "",
+      "type": "Projected"
+     }
+    },
+    {
+     "label": "TOKEN_STEAL",
+     "properties": {
+      "attckTacticID": "TA0006",
+      "attckTechniqueID": "T1552"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "local-path-provisioner-service-account",
+      "namespace": "local-path-storage",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "local-path-provisioner-role::local-path-provisioner-bind",
+      "namespace": "",
+      "role": "local-path-provisioner-role",
+      "roleBinding": "local-path-provisioner-bind",
+      "rules": "[API()::R(nodes,persistentvolumeclaims,configmaps,pods,pods/log)::N()::V(get,list,watch), API()::R(persistentvolumes)::N()::V(get,list,watch,create,patch,update,delete), API()::R(events)::N()::V(create,patch), API(storage.k8s.io)::R(storageclasses)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "endpoints"
+  },
+  {
+   "elements": [
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "bootstrap-signer",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "system:controller:bootstrap-signer::system:controller:bootstrap-signer",
+      "namespace": "kube-system",
+      "role": "system:controller:bootstrap-signer",
+      "roleBinding": "system:controller:bootstrap-signer",
+      "rules": "[API()::R(secrets)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "TOKEN_BRUTEFORCE",
+     "properties": {
+      "attckTacticID": "TA0006",
+      "attckTechniqueID": "T1528"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "attachdetach-controller",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:controller:attachdetach-controller::system:controller:attachdetach-controller",
+      "namespace": "",
+      "role": "system:controller:attachdetach-controller",
+      "roleBinding": "system:controller:attachdetach-controller",
+      "rules": "[API()::R(persistentvolumeclaims,persistentvolumes)::N()::V(list,watch), API()::R(nodes)::N()::V(get,list,watch), API()::R(nodes/status)::N()::V(patch,update), API()::R(pods)::N()::V(list,watch), API(,events.k8s.io)::R(events)::N()::V(create,patch,update), API(storage.k8s.io)::R(volumeattachments)::N()::V(create,delete,get,list,watch), API(storage.k8s.io)::R(csidrivers)::N()::V(get,list,watch), API(storage.k8s.io)::R(csinodes)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "identities"
+  },
+  {
+   "elements": [
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "bootstrap-signer",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "system:controller:bootstrap-signer::system:controller:bootstrap-signer",
+      "namespace": "kube-system",
+      "role": "system:controller:bootstrap-signer",
+      "roleBinding": "system:controller:bootstrap-signer",
+      "rules": "[API()::R(secrets)::N()::V(get,list,watch)]",
+      "service": "",
+      "team": ""
+     }
+    },
+    {
+     "label": "TOKEN_BRUTEFORCE",
+     "properties": {
+      "attckTacticID": "TA0006",
+      "attckTechniqueID": "T1528"
+     }
+    },
+    {
+     "label": "Identity",
+     "properties": {
+      "app": "",
+      "class": "Identity",
+      "cluster": "kind-aisec",
+      "critical": false,
+      "isNamespaced": true,
+      "name": "certificate-controller",
+      "namespace": "kube-system",
+      "service": "",
+      "team": "",
+      "type": "ServiceAccount"
+     }
+    },
+    {
+     "label": "PERMISSION_DISCOVER",
+     "properties": {
+      "attckTacticID": "TA0007",
+      "attckTechniqueID": "T1069"
+     }
+    },
+    {
+     "label": "PermissionSet",
+     "properties": {
+      "app": "",
+      "class": "PermissionSet",
+      "cluster": "kind-aisec",
+      "critical": true,
+      "isNamespaced": false,
+      "name": "system:controller:certificate-controller::system:controller:certificate-controller",
+      "namespace": "",
+      "role": "system:controller:certificate-controller",
+      "roleBinding": "system:controller:certificate-controller",
+      "rules": "[API(certificates.k8s.io)::R(certificatesigningrequests)::N()::V(delete,get,list,watch), API(certificates.k8s.io)::R(certificatesigningrequests/approval,certificatesigningrequests/status)::N()::V(update), API(certificates.k8s.io)::R(signers)::N(kubernetes.io/kube-apiserver-client-kubelet)::V(approve), API(certificates.k8s.io)::R(signers)::N(kubernetes.io/kube-apiserver-client,kubernetes.io/kube-apiserver-client-kubelet,kubernetes.io/kubelet-serving,kubernetes.io/legacy-unknown)::V(sign), API(authorization.k8s.io)::R(subjectaccessreviews)::N()::V(create), API(,events.k8s.io)::R(events)::N()::V(create,patch,update)]",
+      "service": "",
+      "team": ""
+     }
+    }
+   ],
+   "from": "identities"
+  }
+ ],
+ "queries": {
+  "containers": {
+   "kept": 19,
+   "paths": 180,
+   "query": "kh.containers().criticalPaths().by(project('label', 'properties').by(label()).by(valueMap())).limit(200)",
+   "truncated": false
+  },
+  "endpoints": {
+   "kept": 12,
+   "paths": 52,
+   "query": "kh.endpoints().criticalPaths().by(project('label', 'properties').by(label()).by(valueMap())).limit(200)",
+   "truncated": false
+  },
+  "identities": {
+   "kept": 35,
+   "paths": 200,
+   "query": "kh.identities().criticalPaths().by(project('label', 'properties').by(label()).by(valueMap())).limit(200)",
+   "truncated": true
+  }
+ },
+ "tool": "kubehound"
+}

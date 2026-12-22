@@ -1589,6 +1589,36 @@ roles...), severity from Kubescape's score factor, at most 200 resources per con
 Kubernetes graph (`k8s Pod shop/debug`), so a failed control on a step of an attack path gets the attack-path bonus in
 triage. Recorded from Kubescape 4.0.23 on the Kubernetes lab (NSA: compliance score 50, 12 controls failed).
 
+### A second attack graph of the cluster: KubeHound
+
+[KubeHound](https://kubehound.io) (DataDog) builds its own attack graph of a cluster: container escapes, token
+theft, RBAC moves, each one a documented attack. It keeps the result in a graph database and has no file export,
+so `scripts/kubehound_export.py` asks it for the paths to critical assets and writes them as JSON.
+
+```bash
+kubehound backend up                                    # JanusGraph, MongoDB and the UI (Docker Compose)
+kubehound dump local /tmp/kh -y                         # collect the current kubeconfig context
+kubehound ingest local /tmp/kh/<cluster>/<file>.tar.gz  # build the graph
+uv run --no-project --with gremlinpython==3.7.3 python scripts/kubehound_export.py --out out/kubehound-paths.json
+uv run aisec run -i out/kubehound-paths.json -i out/k8s.json    # with aisec's own inventory of the cluster
+```
+
+- One finding per starting point (an endpoint, a container, an identity): its shortest path to a critical asset,
+  every step with KubeHound's attack name and MITRE ATT&CK technique, and how many critical assets it reaches.
+  A link to KubeHound's reference comes with each attack.
+- The exporter keeps the shortest path of each (start, critical asset) pair: the paths multiply fast.
+- Pods, containers, service accounts, Services and nodes are named as aisec names them, so a KubeHound finding on
+  a pod that is also on one of aisec's attack paths is tagged with it in the same run. On the kind lab cluster
+  the two tools agree step by step on the container escapes of the privileged system pods and on the mounted
+  service-account tokens (`tests/test_ingest_kubehound.py`).
+- KubeHound's `exposure` of an endpoint says how it found it (container port, node IP, Service), not that the
+  internet reaches it: its findings are never marked public, and stay HIGH (MEDIUM when the start is an
+  identity). Whether a Service is reachable from outside is what `aisec recon k8s` works out.
+- KubeHound only looks at running pods.
+
+Written from a real export: the kind job of the CI runs KubeHound 1.6.7 on the lab cluster and keeps the export as
+the artifact `kubehound-paths`; `tests/fixtures/kubehound/` holds one of them.
+
 ## 24. Runtime alerts from Falco
 
 Posture checks say what could happen; Falco says what is happening. aisec reads Falco's JSON alerts

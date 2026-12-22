@@ -100,7 +100,9 @@ jobs:
         run: |
           kind get kubeconfig --name aisec > "$RUNNER_TEMP/kind.kubeconfig"
           # the scenario's stand-in calico-node DaemonSet is for the API-server-only lab: the real one runs here
-          scenario() { uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; docs = [d for d in docs if d['kind'] == 'Namespace'] if sys.argv[1:] == ['ns'] else docs; yaml.safe_dump_all(docs, sys.stdout)" "$@"; }
+          # the shop pods (nginx, busybox, python) are left to the scheduler so they really run here: the other
+          # tools of this job (KubeHound) only look at running pods. The rest stays bound to the scenario's node.
+          scenario() { uv run --no-sync python -c "import sys, yaml; docs = [d for d in yaml.safe_load_all(open('lab/k8s/scenario.yaml')) if d and not (d.get('kind') == 'DaemonSet' and d['metadata']['name'] == 'calico-node')]; [d['spec'].pop('nodeName', None) for d in docs if d['kind'] == 'Pod' and d['metadata'].get('namespace') == 'shop']; docs = [d for d in docs if d['kind'] == 'Namespace'] if sys.argv[1:] == ['ns'] else docs; yaml.safe_dump_all(docs, sys.stdout)" "$@"; }
           # namespaces first: the controller creates their default ServiceAccounts, which the scenario then patches
           scenario ns | kubectl apply -f - > /dev/null
           for ns in $(scenario ns | kubectl apply --dry-run=client -o name -f - | cut -d/ -f2); do
@@ -133,6 +135,8 @@ jobs:
           echo "${KUBEHOUND_SHA256}  $RUNNER_TEMP/bin/kubehound" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kubehound"
           mkdir -p out "$RUNNER_TEMP/kh-dump"
+          kubectl -n shop wait --for=jsonpath='{.status.phase}'=Running pod --all --timeout=180s || true
+          kubectl get pods -A -o wide
           # the three steps of a KubeHound run, spelled out: only `dump` has the non-interactive flag (-y)
           kubehound backend up
           kubehound dump local "$RUNNER_TEMP/kh-dump" -y || { kubehound dump local --help; exit 1; }

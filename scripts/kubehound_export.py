@@ -79,6 +79,33 @@ def _ask(url: str, source: str, query: str, wait: int):
         time.sleep(5)   # the Gremlin server takes a while to accept connections
 
 
+INTERNAL = ("runID", "storeID")   # ids of KubeHound's own store: of no use outside it
+
+
+def flat(element: dict) -> dict:
+    """One path element with plain property values (the graph stores each vertex property as a list of one)."""
+    props = {k: (v[0] if isinstance(v, list) and len(v) == 1 else v)
+             for k, v in (element.get("properties") or {}).items() if k not in INTERNAL}
+    return {"label": element.get("label", ""), "properties": props}
+
+
+def _key(vertex: dict) -> tuple:
+    p = vertex["properties"]
+    return (vertex["label"], str(p.get("namespace", "")), str(p.get("pod", "")), str(p.get("name", "")))
+
+
+def shortest(paths: list[list[dict]]) -> list[list[dict]]:
+    """The shortest path for each (start, critical asset) pair: the DSL returns every path, and they multiply fast."""
+    best: dict[tuple, list[dict]] = {}
+    for path in paths:
+        if len(path) < 3:
+            continue
+        key = (_key(path[0]), _key(path[-1]))
+        if key not in best or len(path) < len(best[key]):
+            best[key] = path
+    return [best[k] for k in sorted(best)]
+
+
 def export(url: str, source: str, limit: int, wait: int) -> dict:
     _ask(url, source, "kh.V().limit(1).count()", wait)   # wait until the server answers
     out = {"format": FORMAT, "tool": "kubehound", "queries": {}, "paths": [], "counts": {}}
@@ -86,9 +113,10 @@ def export(url: str, source: str, limit: int, wait: int) -> dict:
         out["counts"][name] = _ask(url, source, query, 30)
     for name, template in QUERIES.items():
         query = template.format(limit=limit, element=ELEMENT)
-        found = _ask(url, source, query, 30)
-        out["queries"][name] = {"query": query, "paths": len(found)}
-        out["paths"] += [{"from": name, "elements": p} for p in found]
+        found = [[flat(e) for e in path] for path in _ask(url, source, query, 60)]
+        kept = shortest(found)
+        out["queries"][name] = {"query": query, "paths": len(found), "kept": len(kept), "truncated": len(found) >= limit}
+        out["paths"] += [{"from": name, "elements": p} for p in kept]
     return out
 
 
@@ -96,7 +124,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--url", default="ws://127.0.0.1:8182/gremlin", help="KubeHound's Gremlin endpoint")
     ap.add_argument("--source", default="kh", help="traversal source")
-    ap.add_argument("--limit", type=int, default=200, help="paths per starting point kind")
+    ap.add_argument("--limit", type=int, default=2000, help="paths asked per kind of starting point, before "
+                    "keeping the shortest per (start, critical asset)")
     ap.add_argument("--wait", type=int, default=180, help="seconds to wait for the Gremlin server")
     ap.add_argument("--out", default="out/kubehound-paths.json")
     args = ap.parse_args()

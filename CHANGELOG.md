@@ -44,6 +44,13 @@ minor version may change Python import paths, never the command line without a n
   services and ML platforms, the Kubernetes ecosystem, code hosting, identity, databases, web applications), each
   checked against the live API; a product outside the table is listed as not looked up instead of guessed. Only
   package names and versions are sent. Tested on recorded OSV answers. (#209)
+- KubeHound attack paths in aisec: `scripts/kubehound_export.py` asks a KubeHound backend for the paths to
+  critical assets (it has no file export) and writes them as JSON, read by `aisec run -i`. One finding per
+  starting point with its shortest path, each step with KubeHound's attack name and ATT&CK technique. Vertices
+  are named as aisec's Kubernetes graph names them, so findings of both tools on the same pod or service account
+  meet in a run; on the kind lab cluster the two agree on container escapes and token moves. The kind job of the
+  CI runs KubeHound 1.6.7 (binary checked with SHA-256) on the lab cluster and keeps the export as an artifact;
+  the parser was written from it. In that job the `shop` pods of the lab scenario now really run. (#125)
 
 ### Changed
 
