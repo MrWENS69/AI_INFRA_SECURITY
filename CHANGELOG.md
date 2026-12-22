@@ -28,6 +28,19 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- What a run marks as resolved was told per tool, which was wrong in both directions. A tool whose scan came
+  back with nothing never had its findings resolved: a run with no finding of a tool was compared with
+  nothing, so they stayed open for ever, and a finding that came back after it was not counted as new. And
+  the findings of an input that was not read were marked as resolved as soon as another input of the same
+  tool was in the run: a collector that failed next to one that reported, or a scanner output that was not
+  given. It is now told per input (a scanner output given with `-i`, a file of the inbox, the output of a
+  collector, each known by its name): a finding is resolved when the input it came from is read again and
+  does not report it; an input that was not read resolves nothing. **Behaviour change**: leaving a scanner
+  output out of a run no longer resolves its findings; give it again, even with nothing in it. A file given
+  under a new name at every run is still compared per tool, as before. And when an input that was not read at
+  one run is read again at the next (a collector that had failed), what it reports again is no longer counted
+  as new: it fired the gate and the notifications again for findings that had never gone away. Knowledge bases
+  created by an older version are upgraded in place. Measured before and after on each case. (#370)
 - `aisec run -i` exited 0 when an input could not be read: a scanner output that is not there (the scanner
   step failed, or wrote somewhere else), an empty file, a file that is no scanner output, a folder. It
   printed "ingest errors" and went on with nothing, so `aisec run -i scan.json --fail-on high`, the gate of a

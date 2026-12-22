@@ -106,12 +106,24 @@ def test_full_cycle_and_drift(tmp_path, fixtures, all_inputs):
     assert (tmp_path / "out" / "latest-report.md").read_text().startswith("# Security report")
     assert list((tmp_path / "out" / "proposals" / "pending").glob("*.yml"))
 
-    # second run: Prowler OCSF findings are gone -> resolved; nothing new -> gate passes
+    # second run: the Prowler OCSF output is not given. It was not read, so nothing of it is resolved; nothing is
+    # new, and the gate passes. (Until #370 its four findings were marked as resolved, because another Prowler
+    # output was in the run: an input that is not there is not an input that reports nothing)
+    again = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), intel_dir=str(tmp_path / "intel"),
+                   fail_on="critical")
     rest = [p for p in all_inputs if p.name != "prowler-ocsf.json"]
-    second = Orchestrator(Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"),
-                                 intel_dir=str(tmp_path / "intel"), fail_on="critical"), kb=kb).run_cycle(rest)
-    assert second.summary["drift"] == {"previous_run": first.run_id, "new": 0, "resolved": 4, "persisting": 11}
+    second = Orchestrator(again, kb=kb).run_cycle(rest)
+    assert second.summary["drift"] == {"previous_run": first.run_id, "new": 0, "resolved": 0, "persisting": 11}
     assert second.exit_code == 0
+    assert {r["status"] for r in kb.db.execute("SELECT status FROM findings")} == {"open"}
+
+    # third run: that output is read again, and reports one of its four findings: the three others are resolved,
+    # and the one it reports again is not new (it never went away)
+    reported = json.loads((fixtures / "prowler-ocsf.json").read_text())[:1]
+    (tmp_path / "prowler-ocsf.json").write_text(json.dumps(reported))
+    third = Orchestrator(again, kb=kb).run_cycle([*rest, tmp_path / "prowler-ocsf.json"])
+    assert third.summary["drift"] == {"previous_run": second.run_id, "new": 0, "resolved": 3, "persisting": 12}
+    assert third.exit_code == 0
     statuses = {r["status"] for r in kb.db.execute("SELECT status FROM findings")}
     assert statuses == {"open", "resolved"}
 
