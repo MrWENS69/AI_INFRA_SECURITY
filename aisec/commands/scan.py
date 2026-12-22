@@ -365,9 +365,12 @@ def cmd_research_versions(args) -> int:
     for f in sorted(found, key=lambda f: -Severity.parse(f["severity"])):
         if f in products or Severity.parse(f["severity"]) >= Severity.HIGH or "kev" in f.get("tags", []):
             print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
-    if unknown:
-        shown = ", ".join(f"{u['name']} {u['version']}" for u in unknown[:8]) + (", ..." if len(unknown) > 8 else "")
-        print(f"{len(unknown)} with a version but no known package in OSV, not looked up: {shown}")
+    for reason, what in (("floating tag", "whose image tag is not an exact version (it follows the latest patch release)"),
+                         ("no known package", "with a version but no known package in OSV")):
+        some = [u for u in unknown if str(u.get("reason", "no known package")).startswith(reason)]
+        if some:
+            shown = ", ".join(f"{u['name']} {u['version']}" for u in some[:8]) + (", ..." if len(some) > 8 else "")
+            print(f"{len(some)} {what}, not looked up: {shown}")
     for h in doc.get("hosts", []):
         if not h.get("ecosystem"):
             print(f"host {h['host']}: {h['packages']} package(s) not looked up ({h.get('reason')})")

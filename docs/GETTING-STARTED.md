@@ -885,6 +885,9 @@ uv run aisec run -i out/versions.json
   Kubernetes and what usually runs in a cluster, code hosting, identity, databases, common web applications.
   Each one names the package OSV files it under, checked against the live API. A product outside the table is
   not guessed: it is listed as not looked up, so the coverage is visible.
+- An image tag is a version only when it is exact: `traefik:v2.10` follows the latest 2.10.x, so it is listed as
+  a floating tag and not looked up (looking it up as 2.10.0 would report what later patch releases fixed). Pin
+  images to a full version, or scan them (`aisec scan image`).
 - Only package names and versions are sent, never an address or a resource name. Answers are cached (`--cache`).
 
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk) as source package
