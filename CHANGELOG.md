@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.15 - 2026-12-22 - What a run did not read again is still in its report and its exports
+
+Helm chart 0.3.15 (appVersion 0.4.15).
+
+A finding that is still open and that a run did not read again was missing from the report, the findings
+file and the exports of that run: uploaded as SARIF, such a run closes alerts that aisec holds open. A run
+now names these findings, lists them apart, and the exports keep them (`--this-run-only` leaves them out).
+`aisec intel update` names the sources it could not download and exits 2, after one more try for each. The
+options that take a file (a baseline, a saved tools list, a review queue) refuse one that is not there or is
+not what they read. Each was measured before and after.
+
 ### Added
 
 - `aisec intel update`: a download that fails with a connection error, a timeout or a status 429, 500, 502,
