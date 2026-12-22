@@ -27,6 +27,8 @@ Administrators, can add a secret to it and sign in as it; a Global Administrator
 roles on every subscription, and a Privileged Role Administrator can make itself one. Principals are then named.
 A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
 as an AWS console user without MFA is, unless Conditional Access closes its sign-in (conditional_access.py).
+Where it closes it on Azure management alone, the account is a way in through Microsoft Graph and to the data of
+resources, not through Azure Resource Manager: a second node carries those moves (Subscription._password_sessions).
 The members of the groups the graph names (nested groups flattened) hold what the group holds.
 A workload that holds one of the application permissions on Microsoft Graph that Microsoft puts a caution on
 reaches the directory, the other applications or a group without any role (_graph_permission_moves).
@@ -47,7 +49,7 @@ import re
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
-from aisec.paths.conditional_access import sign_in
+from aisec.paths.conditional_access import ARM, GRAPH, SignIn, sign_in
 from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph, subtract
 
 ASSIGN_ROLES = "Microsoft.Authorization/roleAssignments/write"
@@ -82,10 +84,21 @@ GRAPH_ESCALATION = {
                 "credentials lets an application act as other entities and use the privileges they were granted.",
 }
 ELIGIBLE = "+eligible"      # suffix of the node of a user once its eligible roles are activated
+# suffix of the node of an account signed in with its password alone where Conditional Access asks for more on
+# Azure Resource Manager only: what it does through Microsoft Graph and on the data of resources, and nothing that
+# goes through Azure Resource Manager. The groups it is in get such a node too.
+PASSWORD = "+password"
 GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
 ROLE_ADMIN = "e8611ab8-c189-46e8-94e1-60213ab1f814"            # Privileged Role Administrator
 APP_ADMINS = ("9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3",          # Application Administrator
               "158c047a-c907-4556-b7ef-446551a6b5f7")          # Cloud Application Administrator
+# The roles that change a Conditional Access policy, a request to Microsoft Graph (PATCH
+# /identity/conditionalAccess/policies/{id}). Its reference names "Security Administrator" and "Conditional Access
+# Administrator" as the least privileged ones; Global Administrator "can manage all aspects of Microsoft Entra ID"
+# (Microsoft Entra built-in roles, where the three template ids are read).
+POLICY_ADMINS = {"194ae4cb-b126-40b2-bd5b-6091b380977d": "Security Administrator",
+                 "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9": "Conditional Access Administrator",
+                 GLOBAL_ADMIN: "Global Administrator"}
 ANY_SOURCE = {"*", "any", "internet", "0.0.0.0/0", "::/0"}   # every address, or the Internet service tag
 ALL_PORTS = (0, 65535)
 PUBLIC_CONTAINER = ("Blob", "Container")
@@ -178,6 +191,39 @@ class Subscription:
                 self._principal(policy["object_id"], f"sp:{policy['object_id']}", "service-principal",
                                 f"principal {policy['object_id']}")
         self._eligible(inv)
+        self._password_sessions()
+
+    def _password_sessions(self) -> None:
+        """The accounts without a second factor, and what Conditional Access does to their sign-in for each
+        audience (``sign_ins``: object id -> (Azure Resource Manager, Microsoft Graph); None when Conditional Access
+        was not read). Where a policy on Azure management alone closes the first and not the second, the account
+        and the groups it is in get a second node (``PASSWORD``) that holds what they hold, without what goes
+        through Azure Resource Manager (``no_arm``)."""
+        self.sign_ins: dict[str, tuple[SignIn | None, SignIn | None]] = {}
+        self.no_arm: set[str] = set()
+        for oid, user in sorted((self.entra.get("users") or {}).items()):
+            if oid not in self.nodes or not user.get("enabled", True) or user.get("mfa_capable") is not False:
+                continue
+            arm, graph = sign_in(self.entra, oid, ARM), sign_in(self.entra, oid, GRAPH)
+            self.sign_ins[oid] = (arm, graph)
+            if not (arm and arm.closed and graph and not graph.closed):
+                continue
+            mine = [gid for gid, group in sorted((self.entra.get("groups") or {}).items())
+                    if gid in self.nodes and any(m["id"] == oid for m in group.get("members", []))]
+            for held in [oid, *mine]:
+                node, kind, label = self.nodes[held]
+                if held == oid:
+                    label += ", signed in with its password alone (Azure Resource Manager asks it for more)"
+                else:
+                    label += ", for a member signed in with its password alone"
+                self._principal(held + PASSWORD, node + PASSWORD, kind, label)
+                self.assignments[held + PASSWORD] = list(self.assignments.get(held, []))
+                self.no_arm.add(held + PASSWORD)
+
+    def real(self, object_id: str) -> str:
+        """The object id behind a node of this graph (a node of activated roles or of a password-only session is
+        the same principal)."""
+        return object_id.removesuffix(PASSWORD).removesuffix(ELIGIBLE)
 
     def _eligible(self, inv: dict) -> None:
         """Eligible role assignments (Privileged Identity Management). Microsoft: "If users are eligible for a role,
@@ -249,7 +295,11 @@ class Subscription:
         return self.nodes[object_id][0] if object_id in self.nodes else None
 
     def can(self, object_id: str, action: str, resource: str, data: bool = False) -> str | None:
-        """The name of a role that gives the principal the action on the resource, or None."""
+        """The name of a role that gives the principal the action on the resource, or None. A session that Azure
+        Resource Manager is closed to (``no_arm``) only has the data actions: those are requests to the resource
+        itself, with a token for it."""
+        if object_id in self.no_arm and not data:
+            return None
         for a in self.assignments.get(object_id, []):
             role = self.roles.get(a["role_id"])
             if role and in_scope(a["scope"], resource) and grants(role, action, data):
@@ -566,7 +616,7 @@ def _vault_access(s: Subscription, oid: str, who: str, kv: dict) -> tuple[str, s
     if kv.get("rbac"):
         role = s.can(oid, READ_SECRET, kv["id"], data=True)
         return (f"reads the secrets ({role})", f"Scope {role} of {who} to the secrets it needs") if role else None
-    if any(p["object_id"] == oid and {x.lower() for x in p.get("secrets", [])} & {"get", "all"}
+    if any(p["object_id"] == s.real(oid) and {x.lower() for x in p.get("secrets", [])} & {"get", "all"}
            for p in kv.get("access_policies", [])):
         return ("reads the secrets (vault access policy)",
                 f"Remove the secret permissions of {who} from the access policy of {kv['name']}")
@@ -765,11 +815,12 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                        f"Remove the client secrets of {name}: use a federated credential (workload identity "
                        "federation), a managed identity or a certificate")
         for owner in sorted({o for holder in [sp, *registered] for o in holder.get("owners", [])}):
-            src = s.node(owner)
-            if src and src != node:
-                g.add_edge(src, node, f"owner of application {name}: adds a client secret to it and signs in as it", 1,
-                           f"Remove {s.nodes[owner][2]} from the owners of {name}, or keep its roles to what an "
-                           "owner may hold")
+            # adding a credential is a request to Microsoft Graph: a password-only session has it too
+            for src in (s.node(owner), s.node(owner + PASSWORD)):
+                if src and src != node:
+                    g.add_edge(src, node, f"owner of application {name}: adds a client secret to it and signs in as it", 1,
+                               f"Remove {s.nodes[owner][2]} from the owners of {name}, or keep its roles to what an "
+                               "owner may hold")
     for oid, group in sorted((entra.get("groups") or {}).items()):
         dst = s.node(oid)
         name = group.get("name") or oid
@@ -779,14 +830,35 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                 g.add_edge(src, dst, f"member of group {name}: what the group holds, each member holds", 0,
                            f"Remove {s.nodes[member['id']][2]} from group {name}, or give the group only what every "
                            "member may hold")
+            alone, group_alone = s.node(member["id"] + PASSWORD), s.node(oid + PASSWORD)
+            if alone and group_alone and member["kind"] != "group":
+                g.add_edge(alone, group_alone, f"member of group {name}: what the group holds, each member holds "
+                           "(without what goes through Azure Resource Manager)", 0,
+                           f"Remove {s.nodes[member['id']][2]} from group {name}, or give the group only what every "
+                           "member may hold")
     for oid, user in sorted((entra.get("users") or {}).items()):
         node = s.node(oid)
         # an enabled account whose registered methods give it no second factor it may use: the password is all
         if node and user.get("enabled", True) and user.get("mfa_capable") is False:
             name = user.get("name") or oid
-            verdict = sign_in(entra, oid)
-            if verdict and verdict.closed:
+            verdict, graph = s.sign_ins.get(oid) or (sign_in(entra, oid, ARM), sign_in(entra, oid, GRAPH))
+            if graph and graph.closed:
                 continue      # Conditional Access asks for what a password alone does not give
+            alone = s.node(oid + PASSWORD)
+            if verdict and verdict.closed and alone:
+                # closed on Azure Resource Manager by a policy on Azure management alone, open on Microsoft Graph
+                g.add_edge(INTERNET, alone, f"password only: user {name} has no multifactor method it may use (password "
+                           "spraying / credential stuffing). Conditional Access asks for more on Azure management "
+                           f"only ({', '.join(verdict.by)}): the password does not sign in to Azure Resource Manager, "
+                           "and it does to Microsoft Graph, which that policy does not apply to. The data of storage "
+                           "accounts and key vaults is read with a token for another resource, which Microsoft does "
+                           f"not list under that policy either; for Microsoft Graph, {graph.why}"
+                           + (f"; not decided: {graph.note()}" if graph.undecided else ""), 2,
+                           f"Have {name} register a phishing-resistant method, and require multifactor "
+                           "authentication for all resources with Conditional Access, not for Azure management alone")
+                continue
+            if verdict and verdict.closed:
+                continue
             if verdict is None:
                 detail = "a Conditional Access policy may still ask for one at sign-in: not read"
             else:
@@ -820,10 +892,25 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
             hit = [oid for oid in targets if scope == "/" or scoped == oid or scoped in
                    {a["id"] for a in entra.get("applications", []) if s.service_principal(a) == oid}]
             for oid in hit:
-                if s.node(oid) != src:
-                    g.add_edge(src, s.node(oid), f"{role.get('role')}: adds a credential to application {targets[oid]} "
-                               "and signs in as it", 1, f"Remove {role.get('role')} from {who}, or scope it to the "
-                               "applications it manages")
+                # a request to Microsoft Graph: a password-only session of the holder has it too
+                for holder in (src, s.node(role["principal_id"] + PASSWORD) if src == s.node(role["principal_id"]) else None):
+                    if holder and s.node(oid) != holder:
+                        g.add_edge(holder, s.node(oid), f"{role.get('role')}: adds a credential to application "
+                                   f"{targets[oid]} and signs in as it", 1, f"Remove {role.get('role')} from {who}, or "
+                                   "scope it to the applications it manages")
+        # a session that Azure Resource Manager is closed to, of a holder that manages Conditional Access: the
+        # policies are changed through Microsoft Graph, which that session reaches
+        alone = s.node(role["principal_id"] + PASSWORD) if src == s.node(role["principal_id"]) else None
+        if alone and scope == "/" and role.get("template_id") in POLICY_ADMINS:
+            g.add_edge(alone, src, f"{POLICY_ADMINS[role['template_id']]}: changes, through Microsoft Graph, the "
+                       "Conditional Access policy that asks for more on Azure management, then signs in to Azure "
+                       "Resource Manager with the password", 1,
+                       f"Require multifactor authentication for all resources for {who}, not for Azure management alone")
+        elif alone and scope == "/" and role.get("template_id") == ROLE_ADMIN:
+            g.add_edge(alone, src, "Privileged Role Administrator: assigns itself a role that manages Conditional "
+                       "Access (a request to Microsoft Graph), changes the policy that asks for more on Azure "
+                       "management, then signs in to Azure Resource Manager with the password", 2,
+                       f"Require multifactor authentication for all resources for {who}, not for Azure management alone")
 
 
 def activation_asks(item: dict) -> str:

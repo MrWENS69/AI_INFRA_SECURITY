@@ -1066,8 +1066,34 @@ option.) The rule, and what it rests on in Microsoft's documentation:
     leaves a country out, or applies to some countries only, is stepped around and closes nothing;
   - a country looked up by GPS, address ranges as wide as the internet, a location that could not be read: not
     decided, and named.
+- **A policy on Azure management alone** ("Windows Azure Service Management API", the common "require
+  multifactor authentication for Azure management") is the one selection of applications that is decided, and
+  the sign-in is then decided per audience. Microsoft: that policy "is enforced for tokens issued to a set of
+  services closely bound to the portal" (Azure Resource Manager, the Azure portal, Azure Data Lake, Application
+  Insights API, Log Analytics API), and "It doesn't apply to Microsoft Graph PowerShell, which calls the
+  Microsoft Graph API". So, with the registration of security information protected too:
+  - the account does not sign in to **Azure Resource Manager** with its password: what it does there (use or
+    assign Azure roles, elevate access, list the keys of a storage account, run a command on a machine) is not a
+    move of that session;
+  - it does sign in to **Microsoft Graph**. The account gets a second node, "signed in with its password alone",
+    with what goes through Microsoft Graph: adding a credential to an application it owns or that its
+    application administrator role manages, and what the groups it is in give the same way. A Security
+    Administrator, Conditional Access Administrator or Global Administrator changes the policy itself there
+    (`PATCH /identity/conditionalAccess/policies/{id}`) and is back to a full session, a Privileged Role
+    Administrator in two steps;
+  - **the data** of storage accounts and key vaults (a data role, a vault's access policy) is read with a token
+    for another resource, which is in neither of Microsoft's lists: the policy is not said to cover it, so
+    those moves are kept on that second node, and the finding says so.
+
+  The finding is then high when the account holds a directory role and medium otherwise (aisec's choice), and
+  its title says "closes its sign-in to Azure Resource Manager only". The policy is recognized by the
+  application it names, whose id is read in Microsoft's documentation sources; of a policy, only "Azure
+  management alone: yes" is kept, no application id. With another application next to it, an exclusion or a
+  filter, it is a selection like any other: not decided. Not followed from that session: the eligible roles of
+  the account.
 - **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
-  applications or with applications left out, on a location that is not decided, with a device filter, whose
+  applications (other than Azure management alone) or with applications left out, on a location that is not
+  decided, with a device filter, whose
   grant is an approved application, a custom control or a strength that gives no multifactor claim, that names
   guests while the account is one, or that names a directory role the account holds through a group. A policy
   that is not decided closes nothing: the account stays a way in.

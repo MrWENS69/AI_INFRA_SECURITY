@@ -26,7 +26,7 @@ from aisec.paths.azure import (
     closed,
     grants,
 )
-from aisec.paths.conditional_access import sign_in
+from aisec.paths.conditional_access import ARM, GRAPH, sign_in
 
 # ports that should not answer the whole internet: remote administration, databases, cluster and model APIs
 ADMIN_PORTS = {22: "SSH", 3389: "RDP", 23: "telnet", 5900: "VNC", 3306: "MySQL", 5432: "PostgreSQL", 1433: "SQL Server",
@@ -257,7 +257,8 @@ def parse(inv: dict) -> list[Finding]:
         if not user.get("enabled", True) or user.get("mfa_capable") is not False:
             continue
         name = user.get("name") or oid
-        verdict = sign_in(entra, oid)
+        # per audience: a policy on Azure management alone counts for Azure Resource Manager, not for Microsoft Graph
+        verdict, graph = sign_in(entra, oid, ARM), sign_in(entra, oid, GRAPH)
         not_decided.update(dict(verdict.undecided) if verdict else {})
         # what the account holds itself, and through the groups it is a member of
         through = {gid: g.get("name") or gid for gid, g in (entra.get("groups") or {}).items()
@@ -275,6 +276,24 @@ def parse(inv: dict) -> list[Finding]:
             report = ("The authentication methods report says this account has no strong method registered that the "
                       "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
                                                   if user.get("mfa_registered") else ""))
+            if verdict and verdict.closed and graph and not graph.closed:
+                # closed on Azure Resource Manager only: what the account does through Microsoft Graph is still there
+                add("azure-user-no-mfa", Severity.HIGH if directory else Severity.MEDIUM,
+                    f"{holds} and has no multifactor method it may use; Conditional Access closes its sign-in to "
+                    "Azure Resource Manager only",
+                    f"{report}. {', '.join(verdict.by)} "
+                    + ("ask" if len(verdict.by) > 1 else "asks") + " for what a password does not give on Azure "
+                    "management, the registration of a method included, so a guessed or reused password does not "
+                    "sign in to Azure Resource Manager: the Azure roles of the account are not usable that way. It "
+                    "does sign in to Microsoft Graph, which a policy on Azure management does not apply to "
+                    "(Microsoft): the directory roles of the account, the applications it owns and the groups it "
+                    "manages are within reach, and a role that manages Conditional Access changes that policy. The "
+                    "data of storage accounts and key vaults is read with a token for another resource, which "
+                    f"Microsoft does not list under that policy. For Microsoft Graph: {graph.why}."
+                    + (f" Not decided: {graph.note()}." if graph.undecided else ""), f"user {name}",
+                    "Require multifactor authentication for all resources with Conditional Access, not for Azure "
+                    "management alone, and give the account a phishing-resistant method.")
+                continue
             if verdict and verdict.closed:   # no way in from outside: kept as a low finding, the account still has no method
                 where = " from outside the trusted locations" if verdict.outside_trusted_only else ""
                 add("azure-user-no-mfa", Severity.LOW,

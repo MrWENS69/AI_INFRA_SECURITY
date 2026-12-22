@@ -2108,3 +2108,158 @@ def test_delegated_grants_are_asked_once_with_the_filter_graph_supports(tmp_path
     assert got["entra"]["graph_delegated_not_read"] is True
     assert not any(path.endswith("/oauth2PermissionGrants") for path, _ in asked)
 
+
+
+# ---------------------------------------------------------------- a policy on Azure management alone, per audience (#264)
+ALONE = BUILD_USER + "+password"          # Build operator signed in with its password, without Azure Resource Manager
+SECURITY_ADMIN, POLICY_ROLE_ADMIN = "194ae4cb-b126-40b2-bd5b-6091b380977d", "e8611ab8-c189-46e8-94e1-60213ab1f814"
+
+
+def _role(inv, name):
+    return next(rid for rid, role in inv["role_definitions"].items() if role.get("name") == name)
+
+
+def _management_only(inv):
+    """The lab's two templates as a tenant often has them: multifactor authentication asked on Azure management
+    alone, and the registration of security information protected."""
+    _policy(inv, MFA_ALL, applications={"all": False, "selected": 1, "azure_management": True})
+    _policy(inv, REGISTRATION, state="enabled")
+    return inv
+
+
+def test_a_policy_on_azure_management_alone_is_kept_as_such():
+    from aisec.collectors.cloud.entra import AZURE_MANAGEMENT, EntraRecon
+
+    raw = copy.deepcopy(json.loads(LAB["SCENARIO"].read_text())["graph"]["conditional_access"][MFA_ALL])
+    assert raw["conditions"]["applications"]["includeApplications"] == ["All"]
+    assert "azure_management" not in EntraRecon._policy(raw, {})["applications"]
+    raw["conditions"]["applications"]["includeApplications"] = [AZURE_MANAGEMENT]
+    kept = EntraRecon._policy(raw, {})["applications"]
+    assert kept == {"all": False, "selected": 1, "excluded": 0, "filtered": False, "user_actions": [], "azure_management": True}
+    assert AZURE_MANAGEMENT not in json.dumps(kept)          # a flag: no application id is kept
+    # with another application, an exclusion or a filter, it is a selection like any other: not decided
+    for change in ({"includeApplications": [AZURE_MANAGEMENT, "abababab-0000-0000-0000-000000000002"]},
+                   {"excludeApplications": ["abababab-0000-0000-0000-000000000002"]},
+                   {"applicationFilter": {"mode": "exclude", "rule": "CustomSecurityAttribute.x -eq \"y\""}}):
+        other = copy.deepcopy(raw)
+        other["conditions"]["applications"].update(change)
+        assert "azure_management" not in EntraRecon._policy(other, {})["applications"], change
+
+
+def test_a_sign_in_is_decided_for_azure_resource_manager_and_for_microsoft_graph(inv):
+    entra = _management_only(inv)["entra"]
+    arm, graph = ca.sign_in(entra, BUILD_OID, ca.ARM), ca.sign_in(entra, BUILD_OID, ca.GRAPH)
+    assert arm.closed and arm.by == ["CA001: Require multifactor authentication for all users",
+                                     "CA002: Securing security info registration"]
+    # Microsoft Graph: that policy does not apply, and the registration alone asks nothing at sign-in
+    assert not graph.closed and graph.undecided == [] and graph.why.startswith("registering a method is protected (CA002")
+    # asked without an audience, it stays a policy on selected applications: not decided, as before
+    plain = ca.sign_in(entra, BUILD_OID)
+    assert not plain.closed and plain.undecided == [("CA001: Require multifactor authentication for all users",
+                                                     "it targets selected applications")]
+    # a selection that is not Azure management alone is not decided for any audience
+    other = copy.deepcopy(inv)
+    del other["entra"]["conditional_access"]["policies"][MFA_ALL]["applications"]["azure_management"]
+    for audience in (ca.ARM, ca.GRAPH):
+        verdict = ca.sign_in(other["entra"], BUILD_OID, audience)
+        assert not verdict.closed and verdict.undecided[0][1] == "it targets selected applications"
+    # a policy on all resources closes both, as it did
+    everything = copy.deepcopy(inv)
+    _policy(everything, MFA_ALL, applications={"all": True, "selected": 0, "azure_management": False})
+    assert ca.sign_in(everything["entra"], BUILD_OID, ca.ARM).closed and ca.sign_in(everything["entra"], BUILD_OID, ca.GRAPH).closed
+
+
+def test_an_account_stopped_on_azure_management_keeps_its_moves_through_microsoft_graph(inv):
+    sub = f"/subscriptions/{SUB}"
+    files = next(a for a in inv["storage_accounts"] if a["name"] == "stprodfiles")
+    internal = next(a for a in inv["storage_accounts"] if a["name"] == "stprodinternal")
+    legacy = next(kv for kv in inv["key_vaults"] if kv["name"] == "kv-prod-legacy")
+    # what the lab's Build operator holds, plus: Contributor of a storage account whose keys can be listed, a data
+    # role on another one, and a line in a vault's access policy
+    for role, scope in (("Contributor", files["id"]), ("Storage Blob Data Reader", internal["id"])):
+        inv["role_assignments"].append({"principal_id": BUILD_OID, "principal_type": "User", "conditional": False,
+                                        "role_id": _role(inv, role), "scope": scope})
+    legacy["access_policies"].append({"object_id": BUILD_OID, "secrets": ["get"]})
+    before = _edges(build_graph(inv))
+    assert not any(node.endswith("+password") for pair in before for node in pair)      # all resources: one node
+    assert (INTERNET, BUILD_USER) in before
+
+    g = build_graph(_management_only(inv))
+    edges = _edges(g)
+    assert (INTERNET, BUILD_USER) not in edges and (INTERNET, ALONE) in edges
+    way_in = edges[(INTERNET, ALONE)]
+    assert way_in.cost == 2 and "Conditional Access asks for more on Azure management only (CA001" in way_in.technique
+    assert "it does to Microsoft Graph, which that policy does not apply to" in way_in.technique
+    assert "for all resources with Conditional Access, not for Azure management alone" in way_in.fix
+    assert g.nodes[ALONE]["label"] == ("user Build operator, signed in with its password alone (Azure Resource Manager "
+                                       "asks it for more)")
+    mine = {dst: e.technique for (src, dst), e in edges.items() if src == ALONE}
+    # nothing through Azure Resource Manager: not the account keys its Contributor role lists
+    assert "bucket:stprodfiles" not in mine
+    assert before[(BUILD_USER, "bucket:stprodfiles")].technique.startswith("lists the account keys")
+    # through Microsoft Graph: the application it owns and the one its directory role manages, as before
+    assert mine[PIPELINE] == before[(BUILD_USER, PIPELINE)].technique and mine[OPS] == before[(BUILD_USER, OPS)].technique
+    # the data of resources, with a token for them: a data role, and a vault's access policy
+    assert mine["bucket:stprodinternal"].startswith("reads the blobs (Storage Blob Data Reader)")
+    assert mine["secret:kv/kv-prod-legacy"].startswith("reads the secrets (vault access policy)")
+    assert set(mine) == {PIPELINE, OPS, "bucket:stprodinternal", "secret:kv/kv-prod-legacy"}
+    # so the subscription is still reached, through the application and not through the account's own roles
+    assert [edges[pair].cost for pair in ((INTERNET, ALONE), (ALONE, OPS), (OPS, ADMIN))] == [2, 1, 1]
+    # the full session of the account is still in the graph, with no way to it from the internet
+    assert (BUILD_USER, "bucket:stprodfiles") in edges and not any(dst == BUILD_USER for (_src, dst) in edges)
+    # Owner of the subscription: a role assignment is written through Azure Resource Manager, so not by that session
+    owner = copy.deepcopy(inv)
+    owner["role_assignments"].append({"principal_id": BUILD_OID, "principal_type": "User", "conditional": False,
+                                      "role_id": _role(owner, "Owner"), "scope": sub})
+    owned = _edges(build_graph(owner))
+    assert owned[(BUILD_USER, ADMIN)].technique == "Owner of the subscription" and (ALONE, ADMIN) not in owned
+    assert not any(dst == BUILD_USER for (_src, dst) in owned)
+
+    finding = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa" and "Build operator" in f.title)
+    assert finding.severity == Severity.HIGH          # it holds a directory role, which is used through Microsoft Graph
+    assert finding.title.endswith("Conditional Access closes its sign-in to Azure Resource Manager only")
+    assert "does not sign in to Azure Resource Manager" in finding.description and "Microsoft Graph" in finding.description
+
+
+def test_a_role_that_manages_conditional_access_lifts_the_policy_through_microsoft_graph(inv):
+    _management_only(inv)
+    assert not any(dst == BUILD_USER for (_src, dst) in _edges(build_graph(inv)))
+    for template, name, cost, words in (
+            (SECURITY_ADMIN, "Security Administrator", 1, "Security Administrator: changes, through Microsoft Graph, the Conditional Access policy"),
+            ("b1be1c3e-b65d-4f19-8427-f6fa0d97feb9", "Conditional Access Administrator", 1, "Conditional Access Administrator: changes"),
+            ("62e90394-69f5-4237-9190-012177145e10", "Global Administrator", 1, "Global Administrator: changes"),
+            (POLICY_ROLE_ADMIN, "Privileged Role Administrator", 2, "Privileged Role Administrator: assigns itself a role that manages Conditional")):
+        held = copy.deepcopy(inv)
+        held["entra"]["directory_roles"].append({"principal_id": BUILD_OID, "role": name, "template_id": template, "scope": "/"})
+        edges = _edges(build_graph(held))
+        lift = edges[(ALONE, BUILD_USER)]
+        assert lift.cost == cost and lift.technique.startswith(words), name
+        # elevating access is a request to Azure Resource Manager: only the full session has it
+        assert (ALONE, ADMIN) not in edges and ((BUILD_USER, ADMIN) in edges) == (template != SECURITY_ADMIN and "Conditional" not in name)
+    # scoped to an object of the directory, the role does not manage the tenant's policies
+    scoped = copy.deepcopy(inv)
+    scoped["entra"]["directory_roles"].append({"principal_id": BUILD_OID, "role": "Security Administrator",
+                                               "template_id": SECURITY_ADMIN, "scope": "/abababab-0000-0000-0000-000000000002"})
+    assert (ALONE, BUILD_USER) not in _edges(build_graph(scoped))
+
+
+def test_the_groups_of_such_an_account_give_it_what_does_not_go_through_azure_resource_manager(inv):
+    # the lab's Night operator has no second factor and is a member of Platform team, which is Application
+    # Administrator; here the group is Owner of the subscription too
+    _management_only(inv)
+    inv["role_assignments"].append({"principal_id": PLATFORM[6:], "principal_type": "Group", "conditional": False,
+                                    "role_id": _role(inv, "Owner"), "scope": f"/subscriptions/{SUB}"})
+    g = build_graph(inv)
+    edges = _edges(g)
+    night, both = NIGHT + "+password", PLATFORM + "+password"
+    assert (INTERNET, NIGHT) not in edges and edges[(INTERNET, night)].cost == 2
+    assert edges[(night, both)].cost == 0 and "without what goes through Azure Resource Manager" in edges[(night, both)].technique
+    assert g.nodes[both]["label"] == "group Platform team, for a member signed in with its password alone"
+    # the group is Owner of the subscription and Application Administrator: the first is not for this session
+    assert (PLATFORM, ADMIN) in edges and (both, ADMIN) not in edges
+    managed = {dst for (src, dst) in edges if src == both}
+    assert managed and managed == {dst for (src, dst), e in edges.items() if src == PLATFORM and "Application Administrator" in e.technique}
+    # the two accounts without a second factor and the group one of them is in: no other node of the kind (the
+    # engineer of the same group has a second factor)
+    assert {node for node in g.nodes if node.endswith("+password")} == {ALONE, night, both}
+    assert (ENGINEER, PLATFORM) in edges and ENGINEER + "+password" not in g.nodes
