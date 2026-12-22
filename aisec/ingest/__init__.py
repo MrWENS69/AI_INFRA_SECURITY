@@ -10,7 +10,7 @@ Supported:
 - promptfoo: ``promptfoo eval -o results.json`` (aisec suite or promptfoo red team)
 - PyRIT:    results of ``aisec fuzz pyrit`` (multi-turn attacks)
 - Cloud Custodian: the output directory of ``custodian run -s <dir>`` (one finding per matched resource)
-- aisec inventory (``aisec recon aws`` / ``gcp`` / ``k8s``): multi-step attack paths (internet -> admin / data)
+- aisec inventory (``aisec recon aws`` / ``gcp`` / ``azure`` / ``k8s``): multi-step attack paths (internet -> admin / data)
 - aisec findings JSON (what ``aisec fuzz ... --out`` writes)
 - ShellCheck: ``shellcheck -f json1``
 - OWASP ZAP: the traditional JSON report (``zap-baseline.py -J``, automation plans)
@@ -33,6 +33,7 @@ from aisec.core.models import Finding
 from . import (
     agent_frameworks,
     aws_ai,
+    azure,
     cisco_mcp,
     custodian,
     docs,
@@ -81,7 +82,8 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("promptfoo", promptfoo.detect, promptfoo.parse),
     ("pyrit", pyrit.detect, pyrit.parse),
     ("inventory", lambda d: isinstance(d, dict) and d.get("format") == attack_path.FORMAT,
-     lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + gcp.parse(inv) + k8s_ai.parse(inv)),
+     lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + gcp.parse(inv) + azure.parse(inv)
+     + k8s_ai.parse(inv)),
     ("host", host.detect, host.parse),
     ("web", web.detect, web.parse),
     ("nuclei", nuclei.detect, nuclei.parse),

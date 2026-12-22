@@ -1,0 +1,357 @@
+"""Azure subscription graph: role assignments evaluated against the role definitions (actions, notActions and
+their data-plane counterparts, wildcards, scope inheritance), network security groups, virtual machines and their
+managed identities, federated credentials, storage accounts, key vaults, and with a cluster inventory the pod ->
+managed identity moves of AKS.
+
+Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
+Entra ID itself (users' authentication, application credentials and directory roles: a user or an application is
+a principal without a way in here), virtual machine scale sets, rules that use application security groups,
+Azure Firewall and other network appliances, private endpoints and the resource firewalls of storage accounts
+and key vaults. Overlapping port ranges between an allow and a deny rule are not split.
+"""
+from __future__ import annotations
+
+import functools
+import re
+
+from aisec.paths import netpol
+from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph
+
+ASSIGN_ROLES = "Microsoft.Authorization/roleAssignments/write"
+# Run Command: the action form and the managed form ("requires the ... runCommands/write permission")
+RUN_COMMAND = ("Microsoft.Compute/virtualMachines/runCommand/action", "Microsoft.Compute/virtualMachines/runCommands/write")
+VM_WRITE = "Microsoft.Compute/virtualMachines/write"
+ASSIGN_IDENTITY = "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action"
+ADD_FEDERATED = "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write"
+LIST_KEYS = "Microsoft.Storage/storageAccounts/listkeys/action"
+READ_BLOBS = "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"       # data action
+VAULT_WRITE = "Microsoft.KeyVault/vaults/write"
+READ_SECRET = "Microsoft.KeyVault/vaults/secrets/getSecret/action"                         # data action
+AKS_ADMIN = "Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action"
+
+OWNER = "Owner"
+ANY_SOURCE = {"*", "any", "internet", "0.0.0.0/0", "::/0"}   # every address, or the Internet service tag
+ALL_PORTS = (0, 65535)
+PUBLIC_CONTAINER = ("Blob", "Container")
+AKS_SUBJECT = re.compile(r"^system:serviceaccount:([^:]+):([^:]+)$")
+
+
+@functools.lru_cache(maxsize=4096)
+def _pattern(action: str) -> re.Pattern:
+    """An action pattern of a role definition: case-insensitive, ``*`` matches anything. A ``/*/`` also matches a
+    single ``/``: Managed Identity Operator lists ``userAssignedIdentities/*/assign/action`` for the action
+    ``userAssignedIdentities/assign/action``."""
+    parts = [".*".join(re.escape(x) for x in piece.split("*")) for piece in action.split("/*/")]
+    return re.compile("^" + "/(?:.*/)?".join(parts) + "$", re.IGNORECASE)
+
+
+def grants(role: dict, action: str, data: bool = False) -> bool:
+    """Does the role definition allow the action? Per permission block: actions minus notActions (control plane),
+    dataActions minus notDataActions (data plane)."""
+    allow, deny = ("data_actions", "not_data_actions") if data else ("actions", "not_actions")
+    return any(any(_pattern(a).match(action) for a in block.get(allow, []))
+               and not any(_pattern(a).match(action) for a in block.get(deny, []))
+               for block in role.get("permissions", []))
+
+
+def in_scope(scope: str, resource: str) -> bool:
+    """A role assignment applies at its scope and below; one made above the subscription (root, management group)
+    applies to all of it."""
+    s, r = scope.rstrip("/").lower(), resource.rstrip("/").lower()
+    return not s or s.startswith("/providers/microsoft.management/managementgroups/") or r == s or r.startswith(s + "/")
+
+
+def _name(resource_id: str) -> str:
+    return resource_id.rstrip("/").rsplit("/", 1)[-1]
+
+
+def _group(resource_id: str) -> str:
+    m = re.search(r"/resourcegroups/([^/]+)", resource_id, re.IGNORECASE)
+    return m.group(1) if m else ""
+
+
+class Subscription:
+    """Who holds which permission, on which scope. Building it changes no graph."""
+
+    def __init__(self, inv: dict):
+        self.inv = inv
+        self.id = inv.get("subscription", "")
+        self.scope = f"/subscriptions/{self.id}"
+        self.roles = inv.get("role_definitions") or {}
+        self.nodes: dict[str, tuple[str, str, list[str]]] = {}    # principal object id -> (node, kind, label)
+        self.identities: dict[str, dict] = {}                      # node -> user-assigned identity
+        for mi in inv.get("identities", []):
+            node = f"mi:{_group(mi['id'])}/{mi['name']}".lower()
+            self.identities[node] = mi
+            self._principal(mi.get("principal_id", ""), node, "managed-identity", f"managed identity {mi['name']}")
+        for vm in inv.get("vms", []):
+            self._principal(vm.get("system_identity", ""), f"mi:vm/{vm['name']}".lower(), "managed-identity",
+                            f"system-assigned identity of {vm['name']}")
+        for c in inv.get("aks_clusters", []):
+            self._principal(c.get("identity", ""), f"mi:aks/{c['name']}".lower(), "managed-identity",
+                            f"identity of AKS cluster {c['name']}")
+        self.assignments: dict[str, list[dict]] = {}
+        self.conditional = 0
+        for a in inv.get("role_assignments", []):
+            if a.get("conditional"):
+                self.conditional += 1
+                continue
+            kind = {"User": "user", "Group": "group"}.get(a.get("principal_type", ""), "service-principal")
+            self._principal(a["principal_id"], f"{'sp' if kind == 'service-principal' else kind}:{a['principal_id']}",
+                            kind, f"{kind.replace('-', ' ')} {a['principal_id']}")
+            self.assignments.setdefault(a["principal_id"], []).append(a)
+        for kv in inv.get("key_vaults", []):
+            for policy in kv.get("access_policies", []):
+                self._principal(policy["object_id"], f"sp:{policy['object_id']}", "service-principal",
+                                f"principal {policy['object_id']}")
+
+    def _principal(self, object_id: str, node: str, kind: str, label: str) -> None:
+        if object_id:
+            self.nodes.setdefault(object_id, (node, kind, label))
+
+    def node(self, object_id: str) -> str | None:
+        return self.nodes[object_id][0] if object_id in self.nodes else None
+
+    def can(self, object_id: str, action: str, resource: str, data: bool = False) -> str | None:
+        """The name of a role that gives the principal the action on the resource, or None."""
+        for a in self.assignments.get(object_id, []):
+            role = self.roles.get(a["role_id"])
+            if role and in_scope(a["scope"], resource) and grants(role, action, data):
+                return role.get("name") or a["role_id"]
+        return None
+
+    def cluster(self, k8s: dict | None) -> dict | None:
+        """The AKS cluster a Kubernetes inventory was read from: by OIDC issuer, API host, else the only one."""
+        clusters = self.inv.get("aks_clusters", [])
+        if not k8s:
+            return None
+        issuer, host = (k8s.get("oidc_issuer") or "").rstrip("/"), (k8s.get("cluster") or "").rsplit(":", 1)[0]
+        match = [c for c in clusters if (issuer and c.get("oidc_issuer", "").rstrip("/") == issuer)
+                 or (host and host in (c.get("fqdn"), c.get("private_fqdn")))]
+        return match[0] if match else (clusters[0] if len(clusters) == 1 else None)
+
+
+def _ranges(specs: list[str]) -> list[tuple[int, int]]:
+    out = []
+    for spec in specs:
+        if spec.strip() in ("*", ""):
+            out.append(ALL_PORTS)
+            continue
+        lo, _, hi = spec.partition("-")
+        try:
+            out.append((int(lo), int(hi or lo)))
+        except ValueError:
+            continue
+    return out
+
+
+def _from_internet(rule: dict) -> bool:
+    return bool({s.lower() for s in rule.get("sources", [])} & ANY_SOURCE)
+
+
+def _to(rule: dict, address: str) -> bool:
+    """Does the rule's destination cover this private address? Any, the VirtualNetwork tag or the address itself;
+    a prefix that is not one of these is not interpreted (the rule is then left out)."""
+    dests = {d.lower() for d in rule.get("destinations", [])}
+    return bool(dests & {"*", "any", "virtualnetwork", "0.0.0.0/0"}) or address in dests or f"{address}/32" in dests
+
+
+def allowed_from_internet(nsg: dict, address: str = "") -> list[tuple[tuple[int, int], str]]:
+    """(port range, rule) a network security group lets in from the internet: inbound rules in priority order, the
+    first match decides. A deny rule from the internet with a lower priority number removes the ranges it covers
+    entirely. Rules with application security groups are not evaluated."""
+    rules = sorted((r for r in nsg.get("rules", [])
+                    if r.get("direction") == "Inbound" and not r.get("asg") and _from_internet(r)
+                    and (not address or _to(r, address)) and str(r.get("protocol", "*")).lower() in ("*", "tcp", "udp")),
+                   key=lambda r: r.get("priority", 65500))
+    out = []
+    for i, rule in enumerate(rules):
+        if rule.get("access") != "Allow":
+            continue
+        for lo, hi in _ranges(rule.get("ports", [])):
+            denied = any(d.get("access") == "Deny" and str(d.get("protocol", "*")).lower() in ("*", str(rule.get("protocol", "*")).lower())
+                         and any(dlo <= lo and hi <= dhi for dlo, dhi in _ranges(d.get("ports", [])))
+                         for d in rules[:i])
+            if not denied:
+                out.append(((lo, hi), rule.get("name", "")))
+    return out
+
+
+def _both(first: list[tuple[tuple[int, int], str]], second: list[tuple[tuple[int, int], str]]) -> list:
+    """Ranges two security groups both let in (subnet, then network interface)."""
+    out = []
+    for (alo, ahi), arule in first:
+        for (blo, bhi), brule in second:
+            lo, hi = max(alo, blo), min(ahi, bhi)
+            if lo <= hi:
+                out.append(((lo, hi), arule if arule == brule else f"{arule} + {brule}"))
+    return out
+
+
+def _port(lo: int, hi: int) -> str:
+    return "all" if (lo, hi) == ALL_PORTS else (str(lo) if lo == hi else f"{lo}-{hi}")
+
+
+def open_ports(inv: dict, vm: dict) -> list[tuple[str, str]]:
+    """(port, rule) the internet reaches on the virtual machine, per network interface with a public address:
+    the subnet's security group, then the interface's; both must allow when both exist. Without any security
+    group a Standard public address lets nothing in; a Basic one (retired in 2025) lets everything in."""
+    nsgs = inv.get("nsgs") or {}
+    found: list[tuple[tuple[int, int], str]] = []
+    for nic in vm.get("nics", []):
+        if not nic.get("public_ip"):
+            continue
+        levels = [allowed_from_internet(nsgs[i], nic.get("private_ip", ""))
+                  for i in (nic.get("subnet_nsg"), nic.get("nsg")) if i and i in nsgs]
+        if not levels:
+            found += [(ALL_PORTS, "no network security group")] if nic.get("public_ip_sku") == "Basic" else []
+        else:
+            found += levels[0] if len(levels) == 1 else _both(levels[0], levels[1])
+    return sorted({(_port(lo, hi), rule) for (lo, hi), rule in found})
+
+
+def _public_containers(account: dict) -> list[str]:
+    if account.get("allow_blob_public_access") is not True:   # "the default interpretation is false"
+        return []
+    return [c["name"] for c in account.get("containers", []) if c.get("public_access") in PUBLIC_CONTAINER]
+
+
+def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGraph:
+    s = Subscription(inv)
+    g.add_node(ADMIN, "admin", f"subscription owner ({s.id})" if s.id else "subscription owner")
+    for _oid, (node, kind, label) in s.nodes.items():
+        g.add_node(node, kind, label, [_oid])
+    ours = s.cluster(k8s)
+    issuers = {c["oidc_issuer"].rstrip("/"): c for c in inv.get("aks_clusters", []) if c.get("oidc_issuer")}
+
+    for node, mi in s.identities.items():
+        for fc in mi.get("federated", []):
+            subject, issuer = fc.get("subject", ""), fc.get("issuer", "").rstrip("/")
+            ksa = AKS_SUBJECT.match(subject)
+            if ksa and issuer in issuers:
+                src = f"sa:{ksa.group(1)}/{ksa.group(2)}"
+                g.add_node(src, "service-account", f"service account {ksa.group(1)}/{ksa.group(2)}",
+                           [f"k8s:{ksa.group(1)}/{ksa.group(2)}"])
+                g.add_edge(src, node, f"workload identity: the service account token is exchanged for a token of "
+                           f"{mi['name']} (federated credential {fc.get('name', '')})", 0,
+                           f"Reduce the roles of {mi['name']} and keep its federated credential to this service account")
+            else:
+                src = f"oidc:{issuer}|{subject}"
+                g.add_node(src, "external", f"external workload {subject} ({issuer})", [subject])
+                g.add_edge(INTERNET, src, "compromise of the external workload a federated credential trusts "
+                           "(another cluster, a CI pipeline)", 3, "")
+                g.add_edge(src, node, f"federated credential {fc.get('name', '')}: its token is exchanged for a "
+                           f"token of {mi['name']}", 0,
+                           f"Review the federated credential {fc.get('name', '')} of {mi['name']}: issuer and subject")
+
+    for vm in inv.get("vms", []):
+        nid = f"vm:{vm['name']}".lower()
+        g.add_node(nid, "instance", f"virtual machine {vm['name']}", [vm["name"], vm.get("id", "")])
+        ports = open_ports(inv, vm)
+        if ports:
+            shown = ", ".join(sorted({port for port, _ in ports}))
+            rules = ", ".join(sorted({rule for _, rule in ports}))
+            g.add_edge(INTERNET, nid, f"exposed service (port {shown} open to the internet: {rules})", 1,
+                       f"Restrict the source of {rules} or remove the public address of {vm['name']}")
+        held = ([f"mi:vm/{vm['name']}".lower()] if vm.get("system_identity") else []) + \
+            [f"mi:{_group(i)}/{_name(i)}".lower() for i in vm.get("user_identities", [])]
+        for mi in held:
+            if mi in g.nodes:
+                g.add_edge(nid, mi, f"token of {g.nodes[mi]['label']} from the instance metadata service (it needs "
+                           "the `Metadata: true` header: code execution, or an SSRF that sets headers)", 2,
+                           f"Reduce the roles of {g.nodes[mi]['label']}")
+
+    for account in inv.get("storage_accounts", []):
+        nid = f"bucket:{account['name']}"
+        g.add_node(nid, "bucket", f"storage account {account['name']}", [account["name"], account.get("id", "")])
+        public = _public_containers(account)
+        if public:
+            g.add_edge(INTERNET, nid, f"public container {', '.join(public)}: anonymous read", 1,
+                       f"Set allowBlobPublicAccess to false on {account['name']} (or the container's access to private)")
+    for kv in inv.get("key_vaults", []):
+        g.add_node(f"secret:kv/{kv['name']}", "secret", f"secrets of key vault {kv['name']}", [kv["name"], kv.get("id", "")])
+    admins = {}
+    for c in inv.get("aks_clusters", []):
+        admins[c["name"]] = K8S_ADMIN if ours is c else f"aks-admin:{c['name']}"
+        if admins[c["name"]] not in g.nodes:
+            g.add_node(admins[c["name"]], "admin", f"cluster admin (AKS {c['name']})", [c["name"], c.get("id", "")])
+
+    for oid, (node, _kind, who) in s.nodes.items():
+        role = s.can(oid, ASSIGN_ROLES, s.scope)
+        if role:
+            if role == OWNER:
+                g.add_edge(node, ADMIN, "Owner of the subscription", 0, f"Replace the Owner role of {who} with the roles it needs")
+            else:
+                g.add_edge(node, ADMIN, f"assigns itself any role on the subscription ({ASSIGN_ROLES} from {role})", 1,
+                           f"Remove {role} of {who} on the subscription, or constrain it with a condition")
+            continue
+        for target, mi in s.identities.items():
+            if target == node:
+                continue
+            role = s.can(oid, ADD_FEDERATED, mi["id"])
+            if role:
+                g.add_edge(node, target, f"adds a federated credential to {mi['name']} and exchanges its own token for "
+                           f"a token of it ({role})", 1, f"Remove {role} of {who} on {mi['name']}")
+                continue
+            role = s.can(oid, ASSIGN_IDENTITY, mi["id"])
+            host = next((vm for vm in inv.get("vms", []) if role and s.can(oid, VM_WRITE, vm["id"])), None)
+            if host:
+                g.add_edge(node, target, f"attaches {mi['name']} to virtual machine {host['name']} it can change and "
+                           f"reads the token there ({role})", 2, f"Scope {role} of {who} to the identities it deploys")
+        for vm in inv.get("vms", []):
+            role = next((r for r in (s.can(oid, a, vm["id"]) for a in RUN_COMMAND) if r), None)
+            if role and f"mi:vm/{vm['name']}".lower() != node:
+                g.add_edge(node, f"vm:{vm['name']}".lower(), f"Run Command on {vm['name']}: a script as root / System "
+                           f"({role})", 1, f"Scope {role} of {who} to the machines it operates")
+        for account in inv.get("storage_accounts", []):
+            role = s.can(oid, LIST_KEYS, account["id"]) if account.get("shared_key") else None
+            if role:
+                g.add_edge(node, f"bucket:{account['name']}", f"lists the account keys: full access to the data ({role})", 1,
+                           f"Disable Shared Key authorization on {account['name']} (allowSharedKeyAccess false)")
+                continue
+            role = s.can(oid, READ_BLOBS, account["id"], data=True)
+            if role:
+                g.add_edge(node, f"bucket:{account['name']}", f"reads the blobs ({role})", 1,
+                           f"Scope {role} of {who} to the containers it needs")
+        for kv in inv.get("key_vaults", []):
+            target = f"secret:kv/{kv['name']}"
+            if kv.get("rbac"):
+                role = s.can(oid, READ_SECRET, kv["id"], data=True)
+                if role:
+                    g.add_edge(node, target, f"reads the secrets ({role})", 1, f"Scope {role} of {who} to the secrets it needs")
+                continue
+            policy = next((p for p in kv.get("access_policies", []) if p["object_id"] == oid
+                           and {x.lower() for x in p.get("secrets", [])} & {"get", "all"}), None)
+            role = s.can(oid, VAULT_WRITE, kv["id"])
+            if policy:
+                g.add_edge(node, target, "reads the secrets (vault access policy)", 1,
+                           f"Remove the secret permissions of {who} from the access policy of {kv['name']}")
+            elif role:
+                g.add_edge(node, target, f"gives itself an access policy and reads the secrets ({VAULT_WRITE} from "
+                           f"{role}; the vault uses access policies)", 1,
+                           f"Switch {kv['name']} to Azure RBAC authorization (enableRbacAuthorization)")
+        for c in inv.get("aks_clusters", []):
+            role = None if c.get("local_accounts_disabled") else s.can(oid, AKS_ADMIN, c["id"])
+            if role:
+                g.add_edge(node, admins[c["name"]], f"downloads the cluster-admin credentials of {c['name']} ({role})", 1,
+                           f"Disable local accounts on {c['name']} (disableLocalAccounts) and remove {role} of {who}")
+    return g
+
+
+def _bridge_k8s_azure(az: dict, k8s: dict, g: AttackGraph) -> None:
+    """Pods reach the instance metadata service by default: they get the kubelet identity, as root on a node does."""
+    s = Subscription(az)
+    cluster = s.cluster(k8s)
+    kubelet = s.node((cluster or {}).get("kubelet_identity", ""))
+    if not kubelet or kubelet not in g.nodes:
+        return
+    name = g.nodes[kubelet]["label"]
+    g.add_edge("node:cluster", kubelet, f"root on a node reads the token of the {name} (kubelet identity) from the "
+               "instance metadata service", 0, f"Keep the kubelet identity of {cluster['name']} to AcrPull")
+    for pod in k8s.get("pods", []):
+        pid = f"pod:{pod['namespace']}/{pod['name']}"
+        if pid in g.nodes and (pod.get("host_network") or netpol.egress_to(k8s, pod)[0]):
+            g.add_edge(pid, kubelet, f"the pod reads the token of the {name} (kubelet identity) from the instance "
+                       "metadata service, which pods reach by default", 1,
+                       "Block 169.254.169.254 for pods with a network policy (or AKS IMDS restriction) and keep the "
+                       f"kubelet identity of {cluster['name']} to AcrPull")

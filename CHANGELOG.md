@@ -23,6 +23,19 @@ minor version may change Python import paths, never the command line without a n
   and schemas used, the tests check the collector and the lab server (`lab/gcp/api_lab.py`, a deliberately
   vulnerable project) against it, and a weekly job reports a change on Google's side. Not validated on a live
   project yet; IAM conditions, deny policies and inherited roles are not evaluated. (#3)
+- `aisec recon azure --subscription <id>`: the attack graph for an Azure subscription. A read-only inventory
+  (thirteen list operations of Azure Resource Manager: role assignments and definitions, managed identities and
+  their federated credentials, virtual machines, network interfaces, public addresses, security groups, AKS
+  clusters, storage accounts and containers, key vaults) gives the paths from the internet to the subscription
+  owner, storage accounts, key vault secrets and cluster admin. Roles are evaluated as Azure RBAC does (actions
+  minus notActions, data actions, wildcards, scope inheritance); security groups by priority at the subnet and
+  the network interface; then the instance metadata token, federated credentials, Run Command, account keys,
+  access-policy vaults and the cluster-admin credentials. With a cluster inventory it adds the AKS moves (workload
+  identity, kubelet identity). Eight single-step findings (source `recon-azure`) and a `recon-azure` collector
+  come with it. Written against Microsoft's azure-rest-api-specs: `tests/fixtures/azure/arm-extract.json` holds the
+  operations, API versions and fields used, and the tests check the collector and the lab server
+  (`lab/azure/api_lab.py`) against it. Not validated on a live subscription yet; conditions, deny and PIM
+  assignments, Microsoft Entra ID, scale sets and application security groups are not evaluated. (#2)
 
 ### Changed
 

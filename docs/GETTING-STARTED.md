@@ -130,6 +130,7 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
 | `recon-gcp` | read-only GCP project inventory -> attack paths (`project`, optional `endpoint` for the lab); the token comes from `AISEC_GCP_TOKEN` or gcloud |
+| `recon-azure` | read-only Azure subscription inventory -> attack paths (`subscription`, optional `endpoint` for the lab); the token comes from `AISEC_AZURE_TOKEN` or the Azure CLI |
 
 ```bash
 uv run aisec collect -c config/aisec.yaml           # run the due collectors once, show their last run / error
@@ -605,7 +606,7 @@ uv run aisec paths out/aws.json out/k8s.json          # --fixes / --mermaid work
   any of the requested values, so the policy only sets what differs; its filters pin both weaknesses, so a change
   that left IMDSv1 on is reported as unverified.
 
-In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws or recon-gcp collector>` does the same every cycle
+In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws, recon-gcp or recon-azure collector>` does the same every cycle
 (see `config/aisec.example.yaml`). Account admin and cluster admin are both CRITICAL targets.
 
 Lab: run the moto lab (section 14, `lab/aws/seed_moto.py`) and the Kubernetes lab above, then
@@ -673,6 +674,73 @@ How it is tested: the collector is written against the REST contract Google publ
 the collector calls only those and that the lab answers only in those shapes, and a weekly job reruns
 `scripts/gcp_discovery_extract.py --check` to catch a change on Google's side. It has not been validated on a
 live project yet: say so in a report that relies on it.
+
+### Azure subscriptions (`aisec recon azure`)
+
+The same graph for an Azure subscription: who can become which managed identity, and what that reaches.
+
+```bash
+uv run python lab/azure/api_lab.py --port 18471 &      # the lab: a deliberately vulnerable subscription, served locally
+uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 \
+    --endpoint http://127.0.0.1:18471 --out out/azure.json --paths
+
+export AISEC_AZURE_TOKEN=$(az account get-access-token --resource https://management.azure.com/ \
+    --query accessToken --output tsv)                    # a real subscription (or just be logged in with az)
+uv run aisec recon azure --subscription <subscription id> --out out/azure.json --paths
+uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
+```
+
+Read-only: thirteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
+secret and no key vault content is asked for: a vault is its name, its permission model and who its access
+policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).
+
+| Move | When |
+|---|---|
+| internet -> virtual machine | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides. Without any security group a Standard address lets nothing in, a Basic one everything |
+| virtual machine -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
+| internet -> external workload -> managed identity | a federated credential that trusts another issuer (a CI pipeline, another cluster): cost 3 |
+| principal -> subscription owner | `Owner`, or any role with `Microsoft.Authorization/roleAssignments/write` on the subscription |
+| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine it can change (`assign/action` with `virtualMachines/write`) |
+| principal -> virtual machine | Run Command (`runCommand/action` or `runCommands/write`): a script as root / System |
+| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet |
+| principal -> key vault secrets | the `getSecret` data action on an RBAC vault; on a vault with access policies, a policy that names it, or `Microsoft.KeyVault/vaults/write` (it gives itself a policy) |
+| principal -> cluster admin | `listClusterAdminCredential` on an AKS cluster that still has its local accounts |
+
+Roles are evaluated as Azure does: for each assignment at or above the resource, the role definition's actions
+minus its notActions (data actions and notDataActions for the data plane), with wildcards. `Contributor` is
+therefore everything but role assignment, and `Owner` does not read a secret of an RBAC vault by itself.
+
+Single-step findings come with the inventory (source `recon-azure`): security rules that really open an
+administration or database port to the internet, a public address with no security group, workload identities
+that can assign roles on the subscription, public containers, Shared Key, key vaults on access policies, an AKS
+API server open to every address, AKS local accounts.
+
+**AKS**: pass the cluster inventory too.
+
+```bash
+uv run aisec recon k8s --out out/k8s.json
+uv run aisec paths out/azure.json out/k8s.json
+```
+
+- **Workload identity**: a federated credential whose issuer is the cluster's OIDC issuer and whose subject is
+  `system:serviceaccount:<ns>:<name>` is a move from that service account to the managed identity.
+- **Kubelet identity**: pods reach the instance metadata service by default, so a pod (unless a NetworkPolicy
+  blocks `169.254.169.254`) and root on a node get the token of the kubelet identity.
+- The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
+
+What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
+evaluated), deny assignments, eligible (PIM) assignments, Microsoft Entra ID itself (a user or an application is
+a principal with no way in: sign-in protection and application credentials are not read), virtual machine scale
+sets, rules that use application security groups, Azure Firewall, private endpoints and the resource firewalls
+of storage accounts and key vaults, AKS IMDS restriction. Overlapping port ranges between an allow and a deny
+rule are not split.
+
+How it is tested: the collector is written against Microsoft's published specifications
+(github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by
+`scripts/azure_spec_extract.py`, holds the operations, their API versions and the fields read; the tests check
+that the collector calls exactly those and that the lab answers only with those fields. Role contents in the lab
+are the ones Microsoft documents for the built-in roles. It has not been validated on a live subscription yet:
+say so in a report that relies on it.
 
 ## 16. Compare lab configurations (model x variant x guard)
 

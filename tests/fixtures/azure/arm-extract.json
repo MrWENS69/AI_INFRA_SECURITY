@@ -1,0 +1,466 @@
+{
+ "commit": "35d1aadc2dfb3c0189bb20db583feed5c28c7c63",
+ "operations": {
+  "BlobContainers_List": {
+   "api_version": "2026-09-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Storage/storageAccounts/{accountName}/blobServices/default/containers",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "publicAccess": "string"
+      }
+     }
+    ]
+   }
+  },
+  "FederatedIdentityCredentials_List": {
+   "api_version": "2024-11-30",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{resourceName}/federatedIdentityCredentials",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "audiences": [
+        "string"
+       ],
+       "issuer": "string",
+       "subject": "string"
+      }
+     }
+    ]
+   }
+  },
+  "ManagedClusters_List": {
+   "api_version": "2026-10-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.ContainerService/managedClusters",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "identity": {
+       "principalId": "string",
+       "type": "string"
+      },
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "aadProfile": {
+        "adminGroupObjectIDs": [
+         "string"
+        ],
+        "enableAzureRBAC": "boolean",
+        "managed": "boolean"
+       },
+       "apiServerAccessProfile": {
+        "authorizedIPRanges": [
+         "string"
+        ],
+        "enablePrivateCluster": "boolean"
+       },
+       "disableLocalAccounts": "boolean",
+       "enableRBAC": "boolean",
+       "fqdn": "string",
+       "identityProfile": {
+        "*": {
+         "clientId": "string",
+         "objectId": "string",
+         "resourceId": "string"
+        }
+       },
+       "kubernetesVersion": "string",
+       "nodeResourceGroup": "string",
+       "oidcIssuerProfile": {
+        "enabled": "boolean",
+        "issuerURL": "string"
+       },
+       "privateFQDN": "string",
+       "publicNetworkAccess": "string",
+       "securityProfile": {
+        "workloadIdentity": {
+         "enabled": "boolean"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "NetworkInterfaces_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/networkInterfaces",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "ipConfigurations": [
+        {
+         "name": "string",
+         "properties": {
+          "privateIPAddress": "string",
+          "publicIPAddress": {
+           "id": "string"
+          },
+          "subnet": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "networkSecurityGroup": {
+        "id": "string"
+       },
+       "virtualMachine": {
+        "id": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "NetworkSecurityGroups_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/networkSecurityGroups",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "defaultSecurityRules": [
+        {
+         "name": "string",
+         "properties": {
+          "access": "string",
+          "destinationAddressPrefix": "string",
+          "destinationAddressPrefixes": [
+           "string"
+          ],
+          "destinationApplicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ],
+          "destinationPortRange": "string",
+          "destinationPortRanges": [
+           "string"
+          ],
+          "direction": "string",
+          "priority": "integer",
+          "protocol": "string",
+          "sourceAddressPrefix": "string",
+          "sourceAddressPrefixes": [
+           "string"
+          ],
+          "sourceApplicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ]
+         }
+        }
+       ],
+       "securityRules": [
+        {
+         "name": "string",
+         "properties": {
+          "access": "string",
+          "destinationAddressPrefix": "string",
+          "destinationAddressPrefixes": [
+           "string"
+          ],
+          "destinationApplicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ],
+          "destinationPortRange": "string",
+          "destinationPortRanges": [
+           "string"
+          ],
+          "direction": "string",
+          "priority": "integer",
+          "protocol": "string",
+          "sourceAddressPrefix": "string",
+          "sourceAddressPrefixes": [
+           "string"
+          ],
+          "sourceApplicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "PublicIPAddresses_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/publicIPAddresses",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "ipAddress": "string",
+       "publicIPAllocationMethod": "string"
+      },
+      "sku": {
+       "name": "string"
+      }
+     }
+    ]
+   }
+  },
+  "RoleAssignments_ListForSubscription": {
+   "api_version": "2022-04-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/roleAssignments",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "condition": "string",
+       "principalId": "string",
+       "principalType": "string",
+       "roleDefinitionId": "string",
+       "scope": "string"
+      }
+     }
+    ]
+   }
+  },
+  "RoleDefinitions_List": {
+   "api_version": "2022-04-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/{scope}/providers/Microsoft.Authorization/roleDefinitions",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "assignableScopes": [
+        "string"
+       ],
+       "permissions": [
+        {
+         "actions": [
+          "string"
+         ],
+         "dataActions": [
+          "string"
+         ],
+         "notActions": [
+          "string"
+         ],
+         "notDataActions": [
+          "string"
+         ]
+        }
+       ],
+       "roleName": "string",
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "StorageAccounts_List": {
+   "api_version": "2026-09-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Storage/storageAccounts",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "kind": "string",
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "allowBlobPublicAccess": "boolean",
+       "allowSharedKeyAccess": "boolean",
+       "minimumTlsVersion": "string",
+       "networkAcls": {
+        "defaultAction": "string"
+       },
+       "publicNetworkAccess": "string",
+       "supportsHttpsTrafficOnly": "boolean"
+      }
+     }
+    ]
+   }
+  },
+  "UserAssignedIdentities_ListBySubscription": {
+   "api_version": "2024-11-30",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.ManagedIdentity/userAssignedIdentities",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "clientId": "string",
+       "principalId": "string",
+       "tenantId": "string"
+      }
+     }
+    ]
+   }
+  },
+  "Vaults_ListBySubscription": {
+   "api_version": "2026-05-15",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.KeyVault/vaults",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "accessPolicies": [
+        {
+         "objectId": "string",
+         "permissions": {
+          "certificates": [
+           "string"
+          ],
+          "keys": [
+           "string"
+          ],
+          "secrets": [
+           "string"
+          ]
+         },
+         "tenantId": "string"
+        }
+       ],
+       "enableRbacAuthorization": "boolean",
+       "networkAcls": {
+        "defaultAction": "string"
+       },
+       "publicNetworkAccess": "string",
+       "tenantId": "string",
+       "vaultUri": "string"
+      }
+     }
+    ]
+   }
+  },
+  "VirtualMachines_ListAll": {
+   "api_version": "2026-04-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Compute/virtualMachines",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "identity": {
+       "principalId": "string",
+       "tenantId": "string",
+       "type": "string",
+       "userAssignedIdentities": {
+        "*": {
+         "clientId": "string",
+         "principalId": "string"
+        }
+       }
+      },
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "networkProfile": {
+        "networkInterfaces": [
+         {
+          "id": "string"
+         }
+        ]
+       },
+       "osProfile": {
+        "computerName": "string"
+       },
+       "provisioningState": "string",
+       "vmId": "string"
+      }
+     }
+    ]
+   }
+  },
+  "VirtualNetworks_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/virtualNetworks",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "subnets": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "addressPrefix": "string",
+          "networkSecurityGroup": {
+           "id": "string"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ "source": "https://github.com/Azure/azure-rest-api-specs"
+}

@@ -1,0 +1,121 @@
+"""Single-step exposures of an Azure subscription from an ``aisec recon azure`` inventory: what is wrong on its
+own, before any chaining (the multi-step attack paths come from ``aisec.paths``).
+
+One finding per resource: security rules open to the internet on administration or database ports, public
+addresses with no security group, identities that can assign roles on the whole subscription, public blob
+containers, storage accounts that accept their account keys, key vaults on access policies, and the AKS settings
+that leave the API server or the cluster-admin credentials open.
+"""
+from __future__ import annotations
+
+from aisec.core.models import Finding, Severity
+from aisec.paths.azure import ALL_PORTS, ASSIGN_ROLES, OWNER, Subscription, _public_containers, allowed_from_internet
+
+# ports that should not answer the whole internet: remote administration, databases, cluster and model APIs
+ADMIN_PORTS = {22: "SSH", 3389: "RDP", 23: "telnet", 5900: "VNC", 3306: "MySQL", 5432: "PostgreSQL", 1433: "SQL Server",
+               27017: "MongoDB", 6379: "Redis", 9200: "Elasticsearch", 2379: "etcd", 10250: "kubelet",
+               2375: "Docker API", 8888: "Jupyter", 11434: "Ollama"}
+
+
+def _azure(inv: dict) -> dict | None:
+    if inv.get("cloud") == "azure":
+        return inv
+    return next((i for i in inv.get("parts", []) if i.get("cloud") == "azure"), None)
+
+
+def parse(inv: dict) -> list[Finding]:
+    az = _azure(inv)
+    if not az:
+        return []
+    s = Subscription(az)
+    out: list[Finding] = []
+
+    def add(rule, sev, title, text, res, fix, category="iam", public=False):
+        out.append(Finding(source="recon-azure", rule_id=rule, title=title, severity=sev, resource=res, location=s.id,
+                           category=category, description=text, remediation=fix, cloud="azure", public=public,
+                           tags=["azure"]))
+
+    for nsg in (az.get("nsgs") or {}).values():
+        rules = {r.get("name", ""): r for r in nsg.get("rules", [])}
+        effective: dict[str, list[tuple[int, int]]] = {}   # what each rule really lets in, deny rules applied
+        for ports, name in allowed_from_internet(nsg):
+            effective.setdefault(name, []).append(ports)
+        for name, ranges in effective.items():
+            rule = rules[name]
+            if str(rule.get("protocol", "*")).lower() not in ("*", "tcp"):
+                continue
+            everything = ALL_PORTS in ranges
+            named = sorted(f"{port} ({what})" for port, what in ADMIN_PORTS.items()
+                           if any(lo <= port <= hi for lo, hi in ranges))
+            if everything or named:
+                add("azure-nsg-open-to-internet", Severity.HIGH,
+                    f"Security rule {nsg['name']}/{name} opens {'every port' if everything else ', '.join(named)} "
+                    "to the internet",
+                    f"Inbound allow from {', '.join(rule.get('sources', []))} at priority {rule.get('priority')}. Whether "
+                    "a machine is reached also depends on its public address and on the other security group "
+                    "(subnet or network interface).",
+                    f"network security group {nsg['name']}", "Restrict the source to known addresses, or use Azure "
+                    "Bastion / just-in-time access for administration.", category="network", public=True)
+
+    for vm in az.get("vms", []):
+        for nic in vm.get("nics", []):
+            if nic.get("public_ip") and not nic.get("nsg") and not nic.get("subnet_nsg"):
+                basic = nic.get("public_ip_sku") == "Basic"
+                add("azure-public-ip-without-nsg", Severity.HIGH if basic else Severity.LOW,
+                    f"Virtual machine {vm['name']} has a public address and no network security group",
+                    "A Basic public address is open by default: every port of the machine answers the internet."
+                    if basic else "A Standard public address lets nothing in without a security group, so the address "
+                    "is unused or the filtering is done elsewhere: check which.", f"virtual machine {vm['name']}",
+                    "Associate a network security group with the subnet or the network interface"
+                    + (" and replace the Basic address (retired) with a Standard one." if basic else "."),
+                    category="network", public=basic)
+
+    for oid, (_node, kind, who) in s.nodes.items():
+        role = s.can(oid, ASSIGN_ROLES, s.scope) if kind in ("managed-identity", "service-principal") else None
+        if role:
+            add("azure-identity-can-assign-roles", Severity.HIGH,
+                f"{who[:1].upper() + who[1:]} can assign roles on the whole subscription ({role})",
+                "A workload identity with " + ("the Owner role" if role == OWNER else f"{ASSIGN_ROLES}")
+                + " controls the subscription: whoever runs code as it, or gets its token, can give itself any role.",
+                who, "Give the identity the roles its workload needs, at the narrowest scope; for a pipeline that "
+                "must assign roles, add a condition that limits which roles and to whom.")
+
+    for account in az.get("storage_accounts", []):
+        public = _public_containers(account)
+        if public:
+            add("azure-storage-public-container", Severity.HIGH,
+                f"Storage account {account['name']} serves container(s) {', '.join(public)} to anyone",
+                "The account allows anonymous access (allowBlobPublicAccess) and these containers are set to Blob or "
+                "Container level: their blobs are read without any credential.", f"storage account {account['name']}",
+                "Set allowBlobPublicAccess to false on the account, or the containers' access level to private.",
+                category="data", public=True)
+        if account.get("shared_key"):
+            add("azure-storage-shared-key", Severity.LOW,
+                f"Storage account {account['name']} accepts its account keys (Shared Key)",
+                "The account keys give full access to the data and cannot be scoped or traced to a person; anyone "
+                "allowed to list them (Contributor and above) holds them.", f"storage account {account['name']}",
+                "Use Microsoft Entra authorization and set allowSharedKeyAccess to false.", category="data")
+
+    for kv in az.get("key_vaults", []):
+        if not kv.get("rbac"):
+            add("azure-keyvault-access-policies", Severity.MEDIUM,
+                f"Key vault {kv['name']} uses access policies instead of Azure RBAC",
+                "With access policies, any role that includes Microsoft.KeyVault/vaults/write (Contributor, Key "
+                "Vault Contributor) can give itself access to the secrets by adding a policy.",
+                f"key vault {kv['name']}", "Switch the vault to Azure RBAC authorization (enableRbacAuthorization) "
+                "and grant Key Vault Secrets User where needed.")   # an authorization model, not an exposed secret
+
+    for c in az.get("aks_clusters", []):
+        who = f"AKS cluster {c['name']}"
+        if not c.get("private") and not c.get("authorized_ip_ranges"):
+            add("azure-aks-api-open", Severity.MEDIUM, f"The API server of {who} answers the whole internet",
+                "The cluster is not private and has no authorized IP ranges: every address can reach the Kubernetes "
+                "API (authentication still applies).", who,
+                "Set authorized IP ranges, or make the cluster private.", category="kubernetes", public=True)
+        if not c.get("local_accounts_disabled"):
+            add("azure-aks-local-accounts", Severity.MEDIUM, f"{who} still has its local accounts",
+                "Whoever may call listClusterAdminCredential downloads a cluster-admin certificate that Microsoft "
+                "Entra ID does not govern: no conditional access, no per-user audit trail.", who,
+                "Disable local accounts (disableLocalAccounts) once Microsoft Entra integration is on, then rotate "
+                "the cluster certificates.", category="kubernetes")
+    return out

@@ -70,10 +70,15 @@ collect:
   #   project: <project id>     # Security Reviewer)
   #   every_hours: 24
   #   # endpoint: http://127.0.0.1:18470   # the lab (lab/gcp/api_lab.py)
+  # - kind: recon-azure         # read-only subscription inventory -> attack paths (AISEC_AZURE_TOKEN or az; Reader)
+  #   subscription: <subscription id>
+  #   every_hours: 24
+  #   # endpoint: http://127.0.0.1:18471   # the lab (lab/azure/api_lab.py)
   # - kind: recon-k8s           # read-only cluster inventory -> attack paths (get/list, secrets as names only)
   #   kubeconfig: ~/.kube/config  # or api: http://127.0.0.1:8001 behind `kubectl proxy` (EKS / GKE / AKS auth plugins)
   #   combine_with: recon-aws   # EKS: one graph with the AWS account (IRSA, Pod Identity, node role via IMDS)
-  #                             # (or a recon-gcp collector for GKE: Workload Identity, node service account)
+  #                             # (or a recon-gcp collector for GKE: Workload Identity, node service account;
+  #                             #  or a recon-azure one for AKS: workload identity, kubelet identity)
   #   every_hours: 24
   # - kind: recon-web           # what the internet sees: TLS, redirect, headers, cookies, exposed files (GET only)
   #   urls: [https://<site>/]
