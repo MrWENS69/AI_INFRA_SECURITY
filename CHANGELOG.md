@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research versions --nvd` (and `nvd: true` on the `version-match` collector): server software that has no
+  package in OSV is looked up in the NVD by CPE name, from the tag of its official image: nginx, Apache httpd,
+  HAProxy, Redis, Memcached, PostgreSQL, MariaDB, MySQL, MongoDB, BusyBox, Python and PHP (each CPE checked
+  against the NVD API with an old version). One finding per product version with the fixed version when the NVD
+  gives one; requests are spaced for the NVD's rate limit and cached for a day; a CVE filed against every version
+  without a bound is left out and counted. Without the flag these products are listed as known to the NVD only.
+  Tests replay NVD answers recorded on 2026-12-22. (#224)
+
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 
 Helm chart 0.3.0 (appVersion 0.4.0).

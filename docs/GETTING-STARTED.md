@@ -885,6 +885,15 @@ uv run aisec run -i out/versions.json
   Kubernetes and what usually runs in a cluster, code hosting, identity, databases, common web applications.
   Each one names the package OSV files it under, checked against the live API. A product outside the table is
   not guessed: it is listed as not looked up, so the coverage is visible.
+- `--nvd` adds the server software that has no package in OSV, looked up in the NVD by CPE name: nginx, Apache
+  httpd, HAProxy, Redis, Memcached, PostgreSQL, MariaDB, MySQL, MongoDB, BusyBox, Python and PHP, from the tag of
+  their official image (`nginx:1.18.0`, `postgres:13.2-alpine`). One request per product version, cached for a
+  day; the NVD allows 5 requests per 30 seconds without a key, so calls are spaced (set `NVD_API_KEY` to go
+  faster). Scores are the NVD's CVSS base scores: the worst case for the software in general, not for your
+  configuration. A CVE filed against every version of a product without a bound is left out and counted in the
+  finding. A version that comes from a distribution package (an nginx installed with apt) is not looked up this
+  way, because distributions backport fixes: the host package lookup above is the source for those. Without
+  `--nvd` these products are listed as "known to the NVD only".
 - An image tag is a version only when it is exact: `traefik:v2.10` follows the latest 2.10.x, so it is listed as
   a floating tag and not looked up (looking it up as 2.10.0 would report what later patch releases fixed). Pin
   images to a full version, or scan them (`aisec scan image`).

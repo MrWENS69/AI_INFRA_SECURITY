@@ -98,7 +98,9 @@ def test_one_finding_per_product_version_with_every_place(tmp_path):
     # a version without a known package is not guessed: it is listed
     assert [(u["name"], u["version"]) for u in doc["not_looked_up"]] == [("busybox", "1.36"), ("nginx", "1.27"),
                                                                         ("tgi", "3.0.1")]
-    assert {u["reason"] for u in doc["not_looked_up"]} == {"no known package"}
+    # tgi has no package anywhere; nginx and busybox are in the NVD, but 1.27 and 1.36 are floating tags
+    assert {u["name"]: u["reason"] for u in doc["not_looked_up"]} == {
+        "busybox": versions.FLOATING, "nginx": versions.FLOATING, "tgi": versions.NO_PACKAGE}
     (tmp_path / "doc.json").write_text(json.dumps(doc, default=str))
     assert {f.resource for f in ingest.load_file(tmp_path / "doc.json")} == set(found)   # read back by aisec run -i
     # only package names and versions left the machine
@@ -159,7 +161,9 @@ def test_cli_and_collector(tmp_path, capsys, monkeypatch):
     assert "3 product version(s) looked up in OSV: 2 with known vulnerabilities; 1 finding(s) with a vulnerability " \
            "exploited in the wild (CISA KEV)" in printed
     assert "[CRITICAL] Weaviate 1.24.0" in printed
-    assert "3 with a version but no known package in OSV, not looked up: busybox 1.36, nginx 1.27, tgi 3.0.1" in printed
+    assert "2 whose image tag is not an exact version (it follows the latest patch release), not looked up: " \
+           "busybox 1.36, nginx 1.27" in printed
+    assert "1 with a version but no known package in OSV, not looked up: tgi 3.0.1" in printed
     assert {f.source for f in ingest.load_file(out)} == {"osv"}
     assert main(["research", "versions", str(files[0]), "--intel", str(tmp_path / "none"), "--cache", str(tmp_path)]) == 0
     assert base.get("version-match").keys >= {"inventories_from", "inventories", "cache"}

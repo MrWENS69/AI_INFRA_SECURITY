@@ -28,10 +28,12 @@ from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
 from aisec.collectors.base import Context, as_list, last_output, register
+from aisec.collectors.intel import cpe
 from aisec.collectors.intel.packages import host_findings
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories
 from aisec.core.intel import ThreatIntel
 from aisec.core.models import Finding, findings_document
+from aisec.core.nvd import NvdClient
 from aisec.core.osv import OsvClient
 
 RULE = "component-vulnerable-version"
@@ -168,8 +170,10 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
             c.where.append(where) if where not in c.where else None
             c.exposed = c.exposed or exposed
         elif name and VERSION.match(str(version or "")):
-            unknown.setdefault((name, version), {"name": name, "version": version, "where": where,
-                                                 "reason": NO_PACKAGE if exact or not product else FLOATING})
+            entry = unknown.setdefault((name, version), {
+                "name": name, "version": version, "where": where, "places": [],
+                "reason": NO_PACKAGE if exact or not product else FLOATING})
+            entry["places"].append(where) if where not in entry["places"] else None
 
     def image(ref: str, where: str) -> None:
         product, version = image_product(ref)
@@ -207,10 +211,25 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
     return sorted(found.values(), key=lambda c: c.purl), sorted(unknown.values(), key=lambda u: (u["name"], u["version"]))
 
 
-def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None) -> dict:
-    """The findings document: one finding per vulnerable product version, with what was and was not looked up."""
+def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
+              nvd: NvdClient | None = None) -> dict:
+    """The findings document: one finding per vulnerable product version, with what was and was not looked up.
+    With an NVD client, server software that has no OSV package is looked up by CPE name."""
     looked_up, unknown = components(inventories)
     findings: list[Finding] = []
+    by_cpe = []
+    for u in unknown:
+        if u["name"] not in cpe.PRODUCTS:
+            continue
+        if not cpe.exact(u["name"], u["version"]):
+            u["reason"] = FLOATING
+        elif nvd is None:
+            u["reason"] = "in the NVD only: run with --nvd"
+        else:
+            found = cpe.lookup(u["name"], u["version"], u["places"], nvd, kev)
+            findings += [found] if found else []
+            by_cpe.append(u)
+    unknown = [u for u in unknown if u not in by_cpe]
     for c in looked_up:
         advisories = mark_kev(osv_advisories(c.purl, osv), kev)
         if not advisories:
@@ -231,11 +250,13 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
                 hosts += [summary] if summary else []
     return findings_document(
         findings, include_raw=True, looked_up=[{"product": c.product, "version": c.version, "purl": c.purl, "where": c.where,
-                              "exposed": c.exposed} for c in looked_up], not_looked_up=unknown, hosts=hosts)
+                              "exposed": c.exposed} for c in looked_up]
+        + [{"product": u["name"], "version": u["version"], "where": u["places"], "exposed": False,
+            "cpe": ":".join(cpe.PRODUCTS[u["name"]][1:3])} for u in by_cpe], not_looked_up=unknown, hosts=hosts)
 
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,
-        osv: OsvClient | None = None) -> dict:
+        osv: OsvClient | None = None, nvd: bool = False) -> dict:
     inventories = []
     for p in paths:
         try:
@@ -246,15 +267,18 @@ def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir:
             inventories.append(data)
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     kev = set(ThreatIntel.load(intel_dir).kev) if intel_dir else None
-    return correlate(inventories, client, kev)
+    nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
+    return correlate(inventories, client, kev, nvd_client)
 
 
-@register("version-match", keys={"inventories_from", "inventories", "cache"})
+@register("version-match", keys={"inventories_from", "inventories", "cache", "nvd"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``version-match``: known vulnerabilities of every product version in the last output of the collectors named in
-    ``inventories_from`` (recon-k8s, recon-host...) and in the ``inventories`` files."""
+    ``inventories_from`` (recon-k8s, recon-host...) and in the ``inventories`` files; ``nvd: true`` adds the server
+    software the NVD knows by CPE name (slower: the NVD limits requests)."""
     files = [last_output(ctx.kb, name) for name in as_list(spec.get("inventories_from"))]
     files = [f for f in files if f] + [Path(p) for p in as_list(spec.get("inventories"))]
-    doc = run(files, intel_dir=ctx.intel_dir, cache_dir=spec.get("cache") or Path(ctx.out).parent / "cache")
+    doc = run(files, intel_dir=ctx.intel_dir, cache_dir=spec.get("cache") or Path(ctx.out).parent / "cache",
+              nvd=bool(spec.get("nvd")))
     ctx.out.write_text(json.dumps(doc, default=str))
     return ctx.out
