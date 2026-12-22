@@ -26,6 +26,12 @@ minor version may change Python import paths, never the command line without a n
   constraints that no webhook calls), `k8s-kyverno-audit-only` (LOW). The objects are named, the catalog has
   the fix, and an inventory written by an earlier version gives none of them. (#301)
 
+- CI: the Kyverno policies are applied to a kind cluster where Kyverno runs, and its admission controller
+  answers instead of the CLI: every risky shape of the fuzzer is created for real and must be refused with its
+  control named, the compliant pod must come in, a privileged pod must come in where Kyverno does not look
+  (`kube-system`, `kube-public`, `kube-node-lease`), and `aisec recon k8s` must count as protected what the
+  cluster protects. (#302)
+
 ### Changed
 
 - **The Kyverno policies are `ValidatingPolicy` objects** (`policies.kyverno.io/v1`), one per control, with the

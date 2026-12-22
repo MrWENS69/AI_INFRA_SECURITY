@@ -43,7 +43,8 @@ def test_every_workflow_that_pins_a_tool_is_known_to_the_script():
     # a pin the script does not know stays behind when the others move (the uv of the pinned tools workflow did)
     known = {(path, p.var) for t in pins.TOOLS for path, ps in t.files.items() for p in ps}
     moved_by_hand = {"KUBECTL_VERSION", "KUBECTL_SHA256", "CALICO_VERSION", "CALICO_SHA256", "KUBEHOUND_VERSION",
-                     "KUBEHOUND_SHA256", "GREMLINPYTHON_VERSION", "SHELLCHECK_VERSION", "SHELLCHECK_SHA256"}
+                     "KUBEHOUND_SHA256", "GREMLINPYTHON_VERSION", "SHELLCHECK_VERSION", "SHELLCHECK_SHA256",
+                     "KYVERNO_INSTALL_SHA256"}     # install.yaml is not in Kyverno's checksums.txt
     for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         path = f".github/workflows/{workflow.name}"
         for var in re.findall(r'^  ([A-Z0-9_]+_(?:VERSION|SHA256)): "', workflow.read_text(), re.M):
