@@ -21,7 +21,7 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 SCENARIO = HERE / "scenario.json"
@@ -105,6 +105,13 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
             return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
         expanded = (query.get("$expand") or [""])[0] == "policy($expand=rules)"
         return 200, {"value": [{k: v for k, v in item.items() if expanded or k != "policy"} for item in data[name]]}
+    if name == "graph_delegated_grants":    # the delegated grants: null = no permission; "$filter (eq)" on resourceId
+        if data.get(name) is None:
+            return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
+        on = re.fullmatch(r"resourceId eq '([^']+)'", (query.get("$filter") or [""])[0])
+        if (query.get("$filter") or [""])[0] and not on:
+            return error(400, "BadRequest", "The lab answers oauth2PermissionGrants with a filter on resourceId.")
+        items = [i for i in items if not on or i["resourceId"] == on.group(1)]
     if name == "eligible_roles" and data.get(name) is None:      # null in a scenario = no permission
         return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
     wanted = re.fullmatch(r"roleDefinitionId eq '([^']+)'", (query.get("$filter") or [""])[0])
@@ -113,10 +120,12 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
             return error(400, "BadRequest", "The lab answers roleAssignments with a filter on roleDefinitionId.")
         items = [i for i in items if i["roleDefinitionId"] == wanted.group(1)]
     start = int((query.get("$skiptoken") or ["0"])[0])
-    size = GRAPH_PAGE if name in ("service_principals", "graph_app_roles_granted") else len(items) or 1
+    size = GRAPH_PAGE if name in ("service_principals", "graph_app_roles_granted", "graph_delegated_grants") else len(items) or 1
     page = {"value": [shaped(i) for i in items[start:start + size]]}
     if start + size < len(items):
-        page["@odata.nextLink"] = f"{link}&$skiptoken={start + size}"
+        kept = (query.get("$filter") or [""])[0]        # the next page is the next page of the same question
+        page["@odata.nextLink"] = (f"{link}&$skiptoken={start + size}"
+                                   + (f"&$filter={quote(kept)}" if name == "graph_delegated_grants" and kept else ""))
     return 200, page
 
 

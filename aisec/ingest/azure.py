@@ -205,6 +205,41 @@ def parse(inv: dict) -> list[Finding]:
                 "takes Application.ReadWrite.All. No move is drawn from these permissions alone." + elsewhere, who,
                 "Replace the permission with the narrowest one the workload needs, scoped to the objects it "
                 "manages where Microsoft Graph allows it.")
+    # the same permissions in their delegated form, granted by an administrator for every user of the tenant. Not a
+    # move: what the application can do depends on who signs in to it, and that is not read
+    for sp in (entra or {}).get("service_principals", []):
+        delegated = sorted(sp.get("graph_delegated") or [])
+        if not delegated or not sp.get("enabled", True):
+            continue
+        name = sp.get("name") or sp["id"]
+        who = s.nodes[sp["id"]][2] if sp["id"] in s.nodes else f"application {name}"
+        caution = sorted(set(delegated) & set(GRAPH_ESCALATION))
+        add("azure-graph-delegated-permission-tenant-wide", Severity.MEDIUM if caution else Severity.LOW,
+            f"{who[:1].upper() + who[1:]} may use {', '.join(delegated)} on Microsoft Graph on behalf of any user",
+            "An administrator consented to these delegated permissions for the whole tenant (consent type "
+            "AllPrincipals: Microsoft, \"authorization to impersonate all users\"). The application then acts as "
+            "whoever signs in to it, within these permissions: Microsoft, \"the application can't access anything "
+            "the signed-in user couldn't access\". With an ordinary user it does little; with an administrator "
+            "signed in, it can use that administrator's rights"
+            + (f". {', '.join(caution)}: among the permissions Microsoft puts a caution on (granting privileges, "
+               "managing credentials)" if caution else "")
+            + ". No move is drawn from it: who signs in to the application is not read."
+            + (" It is not one of the applications registered in this tenant: its credentials are not managed here."
+               if sp.get("type") != "ManagedIdentity" and sp.get("app_id") not in ours else ""), who,
+            "If the application does not need these permissions for every user, remove the tenant-wide grant and "
+            "consent for the users who need it, require an assignment to sign in to the application, and prefer "
+            "the narrowest permission that does the job.")
+    if entra and (entra.get("graph_delegated_not_read") or entra.get("graph_delegated_truncated")):
+        part = "only in part" if entra.get("graph_delegated_truncated") else "not"
+        add("azure-graph-delegated-permissions-not-read", Severity.LOW,
+            f"The delegated permissions on Microsoft Graph were {part} read",
+            f"Which applications were granted a delegated permission on Microsoft Graph was {part} read"
+            + ("" if entra.get("graph_delegated_truncated") else
+               " (the Microsoft Graph service principal was not in the list, or the request was refused)")
+            + ". An application that may act on the directory on behalf of every user who signs in to it is "
+            "therefore not reported.", f"subscription {s.id}",
+            "Run the inventory with a Microsoft Graph token that has Directory.Read.All (the least privileged "
+            "permission Microsoft gives for listing delegated permission grants).")
     if entra and (entra.get("graph_permissions_not_read") or entra.get("graph_permissions_truncated")):
         part = "only in part" if entra.get("graph_permissions_truncated") else "not"
         add("azure-graph-permissions-not-read", Severity.LOW,

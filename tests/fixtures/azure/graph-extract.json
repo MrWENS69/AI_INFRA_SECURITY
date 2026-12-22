@@ -146,6 +146,21 @@
     "resourceId": "Edm.Guid"
    }
   },
+  "graph_delegated_grants": {
+   "entity": "microsoft.graph.oAuth2PermissionGrant",
+   "list": true,
+   "nested": {},
+   "path": "oauth2PermissionGrants",
+   "query": true,
+   "select": {
+    "clientId": "Edm.String",
+    "consentType": "Edm.String",
+    "id": "Edm.String",
+    "principalId": "Edm.String",
+    "resourceId": "Edm.String",
+    "scope": "Edm.String"
+   }
+  },
   "group": {
    "entity": "microsoft.graph.group",
    "list": false,

@@ -44,6 +44,10 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     # application permissions (app roles), in one list
     "graph_app_roles_granted": ("servicePrincipals/{id}/appRoleAssignedTo",
                                 ["id", "appRoleId", "principalId", "principalType", "resourceId"], {}),
+    # the delegated permissions granted on an API: asked with a filter on the Microsoft Graph service principal
+    # (resourceId), which the list supports ("$filter (eq)")
+    "graph_delegated_grants": ("oauth2PermissionGrants",
+                               ["id", "clientId", "consentType", "principalId", "resourceId", "scope"], {}),
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
     # userType and creationType: whether the account is a regular member of the tenant (a Conditional Access policy
     # may leave guests and external users out)

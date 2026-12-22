@@ -881,16 +881,25 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
     finding. For an application that is not registered in the tenant, the finding says its credentials are not
     managed there.
   - When the request is refused, or Microsoft Graph's service principal is not in the list, the inventory says
-    so (`azure-graph-permissions-not-read`) and no move is drawn. Delegated permissions (what an application
-    may do on behalf of a signed-in user) are not read.
+    so (`azure-graph-permissions-not-read`) and no move is drawn.
+  - **Delegated permissions** (what an application may do on behalf of a signed-in user) are read for the same
+    seven permissions, each of which also exists in a delegated form that requires admin consent (Microsoft's
+    published permission data). The grants on Microsoft Graph are listed once (`oauth2PermissionGrants`, with the
+    filter on the resource the list supports; `Directory.Read.All` is the least privileged permission Microsoft
+    gives for it). A grant made by an administrator **for every user** (`consentType` AllPrincipals: Microsoft,
+    "authorization to impersonate all users") is a finding, `azure-graph-delegated-permission-tenant-wide`:
+    medium for the three permissions Microsoft puts a caution on, low for the others. It is **not a move**:
+    Microsoft, "the application can't access anything the signed-in user couldn't access", so what the
+    application can do depends on who signs in to it, which is not read. A grant for one user is counted on the
+    application and the user is not kept. Refused or read in part: `azure-graph-delegated-permissions-not-read`.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible membership of a group, the delegated permissions of an application, and its
-  application permissions on other APIs than Microsoft Graph.
+  eligible membership of a group, who signs in to an application, and the permissions of an application on
+  other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
 account asked for more than its password? (`identity/conditionalAccess/policies` and

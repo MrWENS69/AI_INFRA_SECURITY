@@ -343,7 +343,8 @@ def test_single_step_findings(inv):
                           "azure-directory-role-on-application", "azure-user-no-mfa",
                           "azure-conditional-access-not-decided", "azure-graph-permission-escalation",
                           "azure-graph-permission-broad", "azure-eligible-role-self-activated",
-                          "azure-eligible-role-not-decided"}
+                          "azure-eligible-role-not-decided",
+                          "azure-graph-delegated-permission-tenant-wide"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -2026,4 +2027,84 @@ def test_the_security_groups_of_a_backend_are_read_for_the_gateways_subnet(inv):
     old = copy.deepcopy(inv)
     del old["application_gateways"][0]["subnet_prefix"]
     assert [a["backend_checked"] for a in published(old, _vm(old, "vm-shop"))] == [False]
+
+
+# ---------------------------------------------------------------- delegated permissions on Microsoft Graph (#281)
+def test_delegated_permissions_granted_for_every_user_are_reported_and_are_not_a_move(inv):
+    by_name = {sp["name"]: sp for sp in inv["entra"]["service_principals"]}
+    # an administrator consented for the whole tenant (AllPrincipals): the high-impact permissions are kept, by name
+    assert by_name["ops-automation"]["graph_delegated"] == ["RoleManagement.ReadWrite.Directory"]
+    assert by_name["ci-deployer"]["graph_delegated"] == ["Directory.ReadWrite.All", "Group.ReadWrite.All"]
+    # read permissions for every user: nothing is kept. Two users also consented for themselves to a write permission:
+    # counted, the users are not kept
+    assert "graph_delegated" not in by_name["identity-deployer"] and by_name["identity-deployer"]["graph_delegated_users"] == 2
+    assert "aaaaaaaa-0000-0000-0000-000000000002" not in json.dumps(by_name["identity-deployer"])
+    # the same name on another API than Microsoft Graph is not a Graph permission
+    assert not any("graph_delegated" in sp for sp in inv["entra"]["service_principals"] if sp["name"] == "old-reporting-tool")
+    assert "graph_delegated_not_read" not in inv["entra"] and "graph_delegated_truncated" not in inv["entra"]
+
+    found = {f.resource: f for f in azure_findings.parse(inv) if f.rule_id == "azure-graph-delegated-permission-tenant-wide"}
+    assert len(found) == 2
+    roles = next(f for f in found.values() if "ops-automation" in f.title)
+    assert roles.severity == Severity.MEDIUM            # one of the permissions Microsoft puts a caution on
+    assert roles.title.endswith("may use RoleManagement.ReadWrite.Directory on Microsoft Graph on behalf of any user")
+    assert '"authorization to impersonate all users"' in roles.description
+    assert "\"the application can't access anything the signed-in user couldn't access\"" in roles.description
+    assert "No move is drawn from it: who signs in to the application is not read." in roles.description
+    broad = next(f for f in found.values() if "ci-deployer" in f.title)
+    assert broad.severity == Severity.LOW and "Directory.ReadWrite.All, Group.ReadWrite.All" in broad.title
+    # it is a finding, not a step of a path: the graph is the same with and without the grants
+    without = json.loads(json.dumps(inv))
+    for sp in without["entra"]["service_principals"]:
+        sp.pop("graph_delegated", None)
+        sp.pop("graph_delegated_users", None)
+    edges = {(e.src, e.dst, e.technique) for e in build_graph(inv).edges}
+    assert edges == {(e.src, e.dst, e.technique) for e in build_graph(without).edges}
+    assert not any("delegated" in e.technique for e in build_graph(inv).edges)
+    # a disabled application signs nobody in: not reported
+    off = json.loads(json.dumps(inv))
+    next(sp for sp in off["entra"]["service_principals"] if sp["name"] == "ops-automation")["enabled"] = False
+    assert len([f for f in azure_findings.parse(off) if f.rule_id == "azure-graph-delegated-permission-tenant-wide"]) == 1
+
+
+def test_delegated_grants_are_asked_once_with_the_filter_graph_supports(tmp_path, capsys):
+    from aisec.cli import main
+
+    def collect(change):
+        scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+        change(scenario["graph"])
+        server = LAB["serve"](0, scenario=scenario)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            out = tmp_path / "az.json"
+            assert main(["recon", "azure", "--subscription", SUB, "--endpoint",
+                         f"http://127.0.0.1:{server.server_address[1]}", "--out", str(out)]) == 0
+            return json.loads(out.read_text()), capsys.readouterr().out, list(server.graph)
+        finally:
+            server.shutdown()
+
+    got, printed, asked = collect(lambda graph: None)
+    grants = [query for path, query in asked if path.endswith("/oauth2PermissionGrants")]
+    # one list, in two pages here, each with the filter on the Microsoft Graph service principal
+    assert len(grants) == 2 and all(q["$filter"] == "resourceId eq 'eeeeeeee-0000-0000-0000-000000000009'" for q in grants)
+    assert grants[0]["$select"] == "id,clientId,consentType,principalId,resourceId,scope" and "$skiptoken" in grants[1]
+    assert ("Microsoft Graph: 2 application(s) with a high-impact delegated permission granted for every user, 1 with "
+            "one granted for some users only") in printed
+    assert "  ops-automation: RoleManagement.ReadWrite.Directory" in printed
+    # refused: said, and reported as not read
+    got, printed, _ = collect(lambda graph: graph.update(graph_delegated_grants=None))
+    assert got["entra"]["graph_delegated_not_read"] is True
+    assert {"call": "graph.graph_delegated_grants", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    assert not any("graph_delegated" in sp for sp in got["entra"]["service_principals"])
+    assert "note: the delegated permissions on Microsoft Graph were not read" in printed
+    finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-graph-delegated-permissions-not-read")
+    assert finding.severity == Severity.LOW and "Directory.Read.All" in finding.remediation
+    assert got["entra"].get("graph_permissions_not_read") is None          # the application permissions were read
+
+    # the Microsoft Graph service principal is not in the list: nothing is asked, and it is said
+    def without_graph(graph):
+        graph["service_principals"] = [sp for sp in graph["service_principals"] if sp["displayName"] != "Microsoft Graph"]
+    got, _, asked = collect(without_graph)
+    assert got["entra"]["graph_delegated_not_read"] is True
+    assert not any(path.endswith("/oauth2PermissionGrants") for path, _ in asked)
 

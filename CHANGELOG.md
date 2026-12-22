@@ -38,6 +38,12 @@ minor version may change Python import paths, never the command line without a n
   of 175, 26 of 173 and 72 of 172 source packages with a fix, then none. Only identities seen on a real image
   are looked up (`sl-micro`, `sle-micro-rancher`); the others still say why. (#279)
 
+- `aisec recon azure`: **delegated permissions on Microsoft Graph**. The grants are listed once, and an
+  application that an administrator allowed to use a high-impact permission on behalf of every user of the
+  tenant is reported (`azure-graph-delegated-permission-tenant-wide`: medium for the permissions Microsoft puts
+  a caution on, low for the others). It is a finding and not a move: what the application can do depends on
+  who signs in to it, which is not read. Grants for single users are counted. (#281)
+
 ### Fixed
 
 - The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.
