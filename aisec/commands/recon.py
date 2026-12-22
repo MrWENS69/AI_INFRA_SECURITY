@@ -28,7 +28,7 @@ def cmd_recon_aws(args) -> int:
 
 def cmd_recon_gcp(args) -> int:
     from aisec.collectors.cloud.gcp import GcpRecon
-    from aisec.paths.gcp import Project
+    from aisec.paths.gcp import NOT_EVALUATED, Project
 
     recon = GcpRecon(project=args.project, endpoint=args.endpoint)
     if not recon.endpoint and not recon.token:
@@ -53,8 +53,11 @@ def cmd_recon_gcp(args) -> int:
     if p.expired:
         print(f"note: {p.expired} binding(s) with a time bound that has passed (or not begun) are not moves")
     if p.conditional:
-        print(f"note: {p.conditional} binding(s) with an IAM condition are not evaluated (left out of the graph): "
-              + "; ".join(sorted({u["title"] or u["expression"][:60] for u in p.unevaluated})[:6]))
+        # named from the bindings of the project and of the levels above; those set on one resource are counted only
+        wide = [b.get("condition") or {} for b in [*inv["bindings"], *(b for a in above for b in a["bindings"] or [])]]
+        named = sorted({c.get("title") or str(c.get("expression", ""))[:60] for c in wide if c.get("state") == NOT_EVALUATED})
+        print(f"note: {p.conditional} binding(s) with an IAM condition are not evaluated (left out of the graph)"
+              + (": " + "; ".join(named[:6]) if named else ""))
     for node, perm, policy in p.blocked():
         print(f"deny policy {policy} takes {perm} from {node.partition(':')[2]}: the moves it would allow are not in the graph")
     for rule in p.deny_unevaluated:
