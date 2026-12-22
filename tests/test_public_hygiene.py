@@ -85,20 +85,23 @@ def test_nothing_about_a_maintainer_or_their_environment():
 def test_the_rules_catch_what_they_should(monkeypatch):
     # the checks must actually fire: a fake tracked file with one of each problem (built at runtime, never committed)
     session = "claude.ai/code/" + "session_" + "01AbCdEfGhIjKlMnOp"
+    real_sa = f"build@{'acme'}-prod.iam.gserviceaccount.com"        # a service account of a real-looking project
+    real_default = f"{'9' * 12}-compute@developer.gserviceaccount.com"   # and a default one with its project number
     fake = [("docs/x.md", f"see https://{session} and https://www.{'not'}ion.so/page\n"
                           f"mail {'jane'}@{'corp'}.com from C:{chr(92)}Users{chr(92)}someone, host 8.8.4.4\n"
                           f"arn:aws:iam::{'4' * 12}:role/x, ask {'Al'}ice; Chrome/128.0.0.0 and 10.0.0.1 are fine\n"
-                          f"gcp: build@{'acme'}-prod.iam.gserviceaccount.com, {'9' * 12}-compute@developer.gserviceaccount.com,"
-                          " app@example-project.iam.gserviceaccount.com and 123456789012-compute@developer.gserviceaccount.com"
-                          " are placeholders\n")]
+                          f"gcp: {real_sa}, {real_default}, app@example-project.iam.gserviceaccount.com and"
+                          " 123456789012-compute@developer.gserviceaccount.com are placeholders\n")]
     monkeypatch.setattr(__import__(__name__), "_tracked", lambda: fake)
-    found = "\n".join(_problems())
+    problems = _problems()
+    found = "\n".join(problems)
     for expected in ("chat session link", "wiki / project log", "e-mail address", "workstation path",
                      "public IP address 8.8.4.4", "AWS account id", "placeholder name"):
         assert expected in found, expected
     assert "128.0.0.0" not in found and "10.0.0.1" not in found
-    assert "-prod.iam.gserviceaccount.com" in found and f"{'9' * 12}-compute@" in found   # a real-looking project
-    assert "example-project" not in found and "123456789012-compute" not in found       # the documentation ones
+    # GCP: only the documentation placeholders pass (example-project, project number 123456789012)
+    assert [p for p in problems if "gserviceaccount" in p] == [f"docs/x.md: e-mail address {real_sa}",
+                                                               f"docs/x.md: e-mail address {real_default}"]
 
 
 def test_agents_md_is_the_single_source_of_rules():
