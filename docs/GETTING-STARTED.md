@@ -1043,7 +1043,8 @@ uv run aisec run -i out/versions.json
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
 ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
-15.6`), so a backported fix counts as fixed.
+15.6`, and per repository or module for Red Hat Enterprise Linux 8 and 9 and SLES 15), so a backported fix counts
+as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1069,10 +1070,24 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119
   source packages, nothing pending) and packages of the 15.6 release repository, for which the fixed versions
   proposed are the ones the current image has.
+- **Red Hat Enterprise Linux 8 and 9**: Red Hat files its advisories per repository
+  (`Red Hat:enterprise_linux:9::baseos`, `::appstream`, `::crb`... twelve names, taken from OSV's own export),
+  and a package list does not say which repository a package came from: every repository of the release is
+  asked and the answers are counted together. Severity is Red Hat's CVSS vector. The **standard stream** is
+  assumed, and every finding says so: a host held on an Extended Update Support minor release
+  (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
+  minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
+  image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **SUSE Linux Enterprise Server 15 SPn**: filed per module (`SUSE:Linux Enterprise Module for Basesystem 15
+  SP6`... twenty-two names, from OSV's export), by source package, without a severity. Once the general support
+  of a service pack has ended, its fixes are filed under `Linux Enterprise Server 15 SPn-LTSS` and `Linux
+  Enterprise Server for SAP Applications 15 SPn` only: those are counted apart (`extended_support_only`) and
+  the finding says a host without that subscription gets them by moving to the next service pack. Checked on
+  SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix, 71 of the 78 fixes in the long-term
+  support only.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
-  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux (its advisories
-  are split by product and repository, which the package list does not give); SUSE Linux Enterprise and
-  Tumbleweed (filed per module or for a rolling release: not checked on a real package set yet); and anything
+  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux 10, SLES 12 and
+  16, SLED, SLE Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan

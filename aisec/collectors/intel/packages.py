@@ -3,7 +3,8 @@
 ``aisec recon host`` lists the installed packages as source package and version. Each one is looked up in OSV.dev
 under the distribution's own ecosystem (``Debian:12``, ``Ubuntu:24.04:LTS``, ``Alpine:v3.19``, ``Rocky Linux:9``,
 ``AlmaLinux:9``, ``openSUSE:Leap 15.6``): the answers are the distribution's security tracker for that exact
-version, so a backported fix counts as fixed.
+version, so a backported fix counts as fixed. Red Hat Enterprise Linux 8 and 9 and SUSE Linux Enterprise Server 15
+are filed per repository and per module: every one of the release is asked (``repositories``).
 
 rpm distributions: Rocky Linux files most advisories under the source package and AlmaLinux under the binary
 packages, so each source is asked under its own name and under the names of the binaries built from it, with the
@@ -19,13 +20,17 @@ What comes out, to stay readable on a real host (hundreds of packages, most of t
 Severity is the distribution's own (Ubuntu's priority, Debian's urgency, Red Hat's rating repeated by Rocky Linux
 and AlmaLinux), CVSS when it gives none.
 
-openSUSE Leap files its advisories under the source package and gives them no severity in OSV: its findings
-default to medium and say so.
+openSUSE Leap and SUSE Linux Enterprise file their advisories under the source package and give them no severity
+in OSV: their findings default to medium and say so. Once the general support of a SLES service pack has ended,
+its fixes are filed for the long-term support only: counted apart, and the finding says so.
+
+Red Hat's advisories are read for the standard stream of a release; a host held on an Extended Update Support
+minor release is not what they describe, and every finding says which stream was assumed.
 
 Only package names and versions are sent. Not covered, and reported as not looked up with the reason
 (``NOT_COVERED``): Amazon Linux, Oracle Linux, CentOS and Fedora (OSV has no advisories for them), Red Hat
-Enterprise Linux and SUSE Linux Enterprise (advisories split by repository or module); packages installed
-outside the package manager.
+Enterprise Linux 10, SLES 12 and 16, SLED, SLE Micro and Tumbleweed (filed under other names: not checked on a
+real package set); packages installed outside the package manager.
 """
 from __future__ import annotations
 
@@ -58,20 +63,69 @@ def ecosystem(os_: dict | None) -> str | None:
         return f"{RPM_ECOSYSTEMS[name]}:{major}"
     if name == "opensuse-leap" and major.isdigit() and minor.isdigit():
         return f"openSUSE:Leap {major}.{minor}"
+    if name == "rhel" and major in RHEL_RELEASES:
+        return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository, see repositories()
+    if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
+        return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
     return None
+
+
+def repositories(os_: dict | None) -> list[str]:
+    """The OSV ecosystems asked for a release. One for most distributions. Red Hat files its advisories per
+    repository and SUSE per module, and a package list does not say where a package came from: every repository
+    or module of the release is asked, and the answers are counted together."""
+    label = ecosystem(os_)
+    if not label:
+        return []
+    if label.startswith("Red Hat:"):
+        return [f"{label}::{repo}" for repo in RHEL_REPOSITORIES]
+    if label.startswith("SUSE:"):
+        sp = label.removeprefix("SUSE:Linux Enterprise ")
+        return [f"SUSE:{product.format(sp=sp)}" for product in SUSE_PRODUCTS + SUSE_EXTENDED]
+    return [label]
 
 
 # distributions whose advisories carry no severity in OSV (no rating, no CVSS): their findings default to medium,
 # and the summary says the severity is not known instead of "none above medium"
-UNRATED = {"openSUSE"}
+UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
 NOT_COVERED = {
     **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
-    "rhel": "Red Hat's advisories in OSV are split by product and repository, which the package list does not give",
-    **dict.fromkeys(("sles", "sled", "sle-micro", "opensuse-tumbleweed"),
-                    "SUSE's advisories in OSV are filed per module or for a rolling release: not checked on a real "
-                    "package set yet"),
+    "rhel": "of Red Hat Enterprise Linux, releases 8 and 9 are looked up: this one is filed differently in OSV and "
+            "was not checked on a real package set",
+    "sles": "of SUSE Linux Enterprise Server, 15 with a service pack is looked up: this release was not checked on "
+            "a real package set",
+    **dict.fromkeys(("sled", "sle-micro", "opensuse-tumbleweed"),
+                    "SUSE's advisories for this product are filed under other names or for a rolling release: not "
+                    "checked on a real package set yet"),
 }
+# Red Hat Enterprise Linux: one ecosystem per repository of a release (Red Hat:enterprise_linux:9::baseos). The
+# repository names are the ones of OSV's own export of Red Hat's advisories (read on 2026-12-22) for releases 8
+# and 9; release 10 is filed under other names. An advisory names the source package and the binary packages
+# built from it, and carries a CVSS vector.
+RHEL_RELEASES = {"8", "9"}
+RHEL_REPOSITORIES = ("baseos", "appstream", "crb", "highavailability", "resilientstorage", "nfv", "realtime",
+                     "fastdatapath", "extensions", "supplementary", "sap", "sap_hana")
+RHEL_STREAM = ("Red Hat's advisories are read for the standard stream of the release, every repository together: a "
+               "host held on an Extended Update Support minor release gets other package versions.")
+# SUSE Linux Enterprise 15: one ecosystem per module of a service pack (SUSE:Linux Enterprise Module for
+# Basesystem 15 SP6), by source package, without a severity. The names are the ones of OSV's export of SUSE's
+# advisories (2026-12-22) for 15 SP6 and SP7; a name that does not exist for a service pack answers nothing.
+SUSE_PRODUCTS = (
+    "Linux Enterprise Module for Basesystem {sp}", "Linux Enterprise Module for Server Applications {sp}",
+    "Linux Enterprise Module for Development Tools {sp}", "Linux Enterprise Module for Desktop Applications {sp}",
+    "Linux Enterprise Module for Containers {sp}", "Linux Enterprise Module for Python 3 {sp}",
+    "Linux Enterprise Module for Public Cloud {sp}", "Linux Enterprise Module for Legacy {sp}",
+    "Linux Enterprise Module for Web and Scripting {sp}", "Linux Enterprise Module for HPC {sp}",
+    "Linux Enterprise Module for Package Hub {sp}", "Package Hub {sp}",
+    "Linux Enterprise Module for Systems Management {sp}", "Linux Enterprise Module for Certifications {sp}",
+    "Linux Enterprise Module for Transactional Server {sp}", "Linux Enterprise Module for SAP Applications {sp}",
+    "Linux Enterprise Module for Confidential Computing Technical Preview {sp}",
+    "Linux Enterprise Workstation Extension {sp}", "Linux Enterprise High Availability Extension {sp}",
+    "Linux Enterprise Live Patching {sp}", "Real Time Module {sp}", "Linux Enterprise Installer Updates {sp}")
+# where the fixes of a service pack are filed once its general support has ended: a host gets them only with
+# that subscription (observed on a real SLES 15 SP6 package set: 12 of its 13 pending advisories)
+SUSE_EXTENDED = ("Linux Enterprise Server {sp}-LTSS", "Linux Enterprise Server for SAP Applications {sp}")
 
 
 # rpm distributions whose advisories were checked against a real package set. Red Hat Enterprise Linux itself
@@ -87,6 +141,8 @@ RATING = {"low": Severity.LOW, "moderate": Severity.MEDIUM, "important": Severit
 PRIORITY = {"negligible": Severity.INFO, "unimportant": Severity.INFO, "low": Severity.LOW, "medium": Severity.MEDIUM,
             "high": Severity.HIGH, "critical": Severity.CRITICAL}
 _PER_CVE = re.compile(r"^[A-Z]+-CVE-\d{4}-\d+$")   # UBUNTU-CVE-..., DEBIAN-CVE-..., ALPINE-CVE-...
+_LATE = ("are published for the long-term support of this service pack only (LTSS, or SLES for SAP): its general "
+         "support has ended, and a host without that subscription gets them by moving to the next service pack.")
 
 
 def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
@@ -99,9 +155,9 @@ def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
     return sorted(found)
 
 
-def _severity(detail: dict, eco: str, name: str) -> Severity:
+def _severity(detail: dict, ecos: tuple[str, ...], name: str) -> Severity:
     rating = str(detail.get("summary") or "").partition(":")[0].strip().lower()
-    if eco.split(":")[0] in RPM_ECOSYSTEMS.values() and rating in RATING:
+    if ecos[0].split(":")[0] in RPM_ECOSYSTEMS.values() and rating in RATING:
         return RATING[rating]
     for s in detail.get("severity") or []:
         if s.get("type") == "Ubuntu" and str(s.get("score", "")).lower() in PRIORITY:
@@ -109,7 +165,7 @@ def _severity(detail: dict, eco: str, name: str) -> Severity:
     for a in detail.get("affected") or []:
         pkg = a.get("package") or {}
         urgency = str((a.get("ecosystem_specific") or {}).get("urgency") or "").lower()
-        if pkg.get("name") == name and pkg.get("ecosystem") == eco and urgency in PRIORITY:
+        if pkg.get("name") == name and pkg.get("ecosystem") in ecos and urgency in PRIORITY:
             return PRIORITY[urgency]
     return osv_severity([detail])[0]
 
@@ -119,28 +175,37 @@ def _recent(advisory_id: str) -> tuple:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
-def _fixed(detail: dict, eco: str, name: str, also: frozenset[str] = frozenset()) -> str:
-    """The version that fixes the advisory in this release, or "" when the distribution has no fix yet. ``also``:
-    the binary packages built from the source package, for the distributions whose advisories name those."""
-    entries = sorted(detail.get("affected") or [], key=lambda a: (a.get("package") or {}).get("name") != name)
-    for a in entries:
+def _extended(eco: str) -> bool:
+    """A SUSE ecosystem of the long-term support of a service pack (or of SLES for SAP, which keeps it too)."""
+    return eco.startswith("SUSE:") and (eco.endswith("-LTSS") or " for SAP Applications " in eco)
+
+
+def _fixed(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[str] = frozenset()) -> tuple[str, bool]:
+    """(the version that fixes the advisory in this release, is it published for the extended support only?). ""
+    when the distribution has no fix yet. ``also``: the binary packages built from the source package, for the
+    distributions whose advisories name those."""
+    found: list[tuple[bool, bool, str]] = []
+    for a in detail.get("affected") or []:
         pkg = a.get("package") or {}
-        if (pkg.get("name") != name and pkg.get("name") not in also) or pkg.get("ecosystem") != eco:
+        if (pkg.get("name") != name and pkg.get("name") not in also) or pkg.get("ecosystem") not in ecos:
             continue
         for r in a.get("ranges") or []:
             for event in r.get("events") or []:
-                if event.get("fixed"):
-                    return str(event["fixed"]).removeprefix("0:")   # rpm: an epoch of 0 is not written
-    return ""
+                if event.get("fixed"):   # rpm: an epoch of 0 is not written
+                    found.append((_extended(pkg["ecosystem"]), pkg.get("name") != name, str(event["fixed"]).removeprefix("0:")))
+    if not found:
+        return "", False
+    found.sort()      # the general stream before the extended one, the package itself before what is built from it
+    return found[0][2], found[0][0]
 
 
-def _advisory(detail: dict, eco: str, name: str, also: frozenset[str] = frozenset()) -> dict:
-    severity = _severity(detail, eco, name)
+def _advisory(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[str] = frozenset()) -> dict:
+    severity = _severity(detail, ecos, name)
     text = " ".join((detail.get("summary") or detail.get("details") or "").split())
     text = "no description yet" if not text or text.startswith("[Unknown") else text
-    fixed = _fixed(detail, eco, name, also)
+    fixed, extended = _fixed(detail, ecos, name, also)
     return {"id": detail["id"], "title": text[:140], "severity": severity, "score": None, "cves": _cves(detail["id"], detail),
-            "cwes": [], "kev": False, "epss": None, "fixed": fixed, "unfixed": not fixed,
+            "cwes": [], "kev": False, "epss": None, "fixed": fixed, "unfixed": not fixed, "extended": extended,
             "links": [f"https://osv.dev/vulnerability/{detail['id']}"]}
 
 
@@ -157,7 +222,11 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     # are asked and what the binaries of a source return is counted with that source
     built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
     asked = list(dict.fromkeys(sources + [b for name, _ in sources for b in built.get(name, [])]))
-    answers = client.querybatch_packages(eco, asked)
+    ecos = tuple(repositories(inv.get("os")))   # one ecosystem, or every repository / module of the release
+    answers: dict[tuple[str, str], list[str]] = {}
+    for one in ecos:
+        for pkg, ids in client.querybatch_packages(one, asked).items():
+            answers.setdefault(pkg, []).extend(ids)
     hits: dict[tuple[str, str], list[str]] = {}
     for src in sources:
         ids = [i for pkg in [src, *built.get(src[0], [])] for i in answers.get(pkg, [])]
@@ -178,9 +247,10 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     findings: list[Finding] = []
     no_fix: list[tuple[str, str, int]] = []
     routine: list[dict] = []   # packages with a fix to install whose worst vulnerability is below high
+    extended = 0               # fixes that are published for the extended support of the release only
     for (name, version), ids in sorted(wanted.items()):
         also = frozenset(b for b, _ in built.get(name, []))
-        advisories = mark_kev([_advisory(details[i], eco, name, also) for i in ids], kev)
+        advisories = mark_kev([_advisory(details[i], ecos, name, also) for i in ids], kev)
         # a security notice (USN, DSA) repeats the per-CVE entries of the same package: count each CVE once
         per_cve = {c for a in advisories if _PER_CVE.match(a["id"]) for c in a["cves"]}
         advisories = [a for a in advisories if _PER_CVE.match(a["id"]) or not a["cves"] or not set(a["cves"]) <= per_cve]
@@ -192,11 +262,17 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
             continue
         f = component_finding(name, version, f"host {host}", act, "osv", ["host-package", eco], RULE, public=False,
                               resource=f"host {host} {name}@{version}", context="this host")
+        late = sum(1 for a in act if a["extended"])     # fixes filed for the extended support of the service pack only
+        extended += late
         if f.severity < Severity.HIGH and "kev" not in f.tags:
             routine.append({"name": name, "version": version, "advisories": len(act), "cves": f.cves,
-                            "severity": f.severity,
+                            "severity": f.severity, **({"extended": late} if late else {}),
                             "fixed": (re.search(r"Update \S+ to (\S+) or later", f.remediation) or [None, ""])[1]})
             continue
+        if late:
+            f.description += f" {late} of the fixes {_LATE}"
+        if eco.startswith("Red Hat:"):
+            f.description += " " + RHEL_STREAM
         if waiting:
             f.description += f" {len(waiting)} more ha{'s' if len(waiting) == 1 else 've'} no fix in {eco} yet."
         if len(hits[(name, version)]) > len(ids):
@@ -214,9 +290,12 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
                   + ("not rated by the distribution in OSV)" if eco.split(":")[0] in UNRATED else "none above medium)"),
             severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
             category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
-                                        + (", ..." if len(routine) > 12 else "") + ".",
+                                        + (", ..." if len(routine) > 12 else "") + "."
+                                        + (f" {late_routine} of the fixes {_LATE}" if (late_routine := sum(
+                                            r.get("extended", 0) for r in routine)) else "")
+                                        + (" " + RHEL_STREAM if eco.startswith("Red Hat:") else ""),
             remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
-                        "--security), and turn unattended security upgrades on so they do not pile up.",
+                        "--security / zypper patch), and turn unattended security upgrades on so they do not pile up.",
             cves=sorted({c for r in routine for c in r["cves"]})[:100], fix_available=True,
             tags=["host-package", eco],
             raw={"ecosystem": eco, "packages": [{k: (v.label if k == "severity" else v) for k, v in r.items()
@@ -238,4 +317,5 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
             raw={"ecosystem": eco, "packages": [{"name": n, "version": v, "advisories": c} for n, v, c in sorted(no_fix)]}))
     return findings, {"host": host, "ecosystem": eco, "packages": len(sources), "with_advisories": len(hits),
                       "to_update": len(routine) + len([f for f in findings if f.rule_id == RULE]),
-                      "no_fix": len(no_fix), "not_examined": skipped}
+                      "no_fix": len(no_fix), "not_examined": skipped,
+                      **({"extended_support_only": extended} if extended else {})}

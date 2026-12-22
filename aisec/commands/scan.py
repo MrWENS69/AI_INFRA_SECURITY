@@ -383,7 +383,9 @@ def cmd_research_versions(args) -> int:
             continue
         print(f"host {h['host']} ({h['ecosystem']}): {h['packages']} source packages, {h['to_update']} with a fix to "
               f"install or exploited in the wild, {h['no_fix']} with vulnerabilities that have no fix yet"
-              + (f"; {h['not_examined']} older advisories not examined" if h.get("not_examined") else ""))
+              + (f"; {h['not_examined']} older advisories not examined" if h.get("not_examined") else "")
+              + (f"; {h['extended_support_only']} of the fixes are in the long-term support of the service pack only"
+                 if h.get("extended_support_only") else ""))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(doc, indent=1, default=str))
