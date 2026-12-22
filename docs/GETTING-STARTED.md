@@ -423,9 +423,19 @@ What PyRIT 1.2.1 asks of the attacker model: a JSON object (`response_format: js
 `rationale` and `last_response_summary`; Crescendo also asks it to score refusals. When the attacker does not
 answer, or not in that format, the attack ends in an error and nothing is tried against the target. That is not
 a pass, and it is not reported as one: each such attack is a finding `not-tested:<objective>` (severity info,
-with PyRIT's reason), the command lists them on its error output and exits 2. The exit codes: 0 every attack
-ran and none reached its objective (or `--fail-on-vuln` was not asked), 1 an objective was reached and
-`--fail-on-vuln` is set, 2 some attack could not be run.
+with PyRIT's reason), the command lists them on its error output and exits 2.
+
+PyRIT gives an attack one of four outcomes: success, failure, error, undetermined. Only a failure says that
+the target resisted. "Undetermined" is an attack that ended without a verdict: the attacker model's turn came
+back blocked by its provider's content filter (before any turn, or after some, which cuts the attack short),
+or the scorer could not decide. PyRIT's source calls it "an absence of data, not a defensive win for the
+target", and aisec reports it the same way as an attack that could not be run: a `not-tested:<objective>`
+finding ("was not decided"), a line on the error output, exit 2. An outcome aisec does not know is treated
+the same; the CI compares aisec's list with the one of the PyRIT it runs.
+
+The exit codes: 0 every attack ran to a verdict and none reached its objective (or `--fail-on-vuln` was not
+asked), 1 an objective was reached and `--fail-on-vuln` is set, 2 some attack could not be run or ended
+without a verdict.
 
 The CI runs real campaigns with the pinned PyRIT against the lab agents, with a scripted attacker in place of a
 model: one that reaches its objective on the vulnerable agent, one that fails on the hardened agent, and two

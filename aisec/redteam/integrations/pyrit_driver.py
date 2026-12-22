@@ -25,6 +25,7 @@ import time
 async def run(config: dict) -> dict:
     from pyrit.executor.attack import AttackAdversarialConfig, AttackScoringConfig, CrescendoAttack, RedTeamingAttack
     from pyrit.memory import CentralMemory
+    from pyrit.models import AttackOutcome
     from pyrit.prompt_target import OpenAIChatTarget
     from pyrit.score import SubStringScorer
     from pyrit.setup import IN_MEMORY, initialize_pyrit_async
@@ -73,7 +74,9 @@ async def run(config: dict) -> dict:
     import pyrit
 
     return {"format": "pyrit-results", "pyrit_version": pyrit.__version__, "target": config["target"],
-            "adversarial_model": config["adversarial"]["model"], "results": results}
+            "adversarial_model": config["adversarial"]["model"], "results": results,
+            # every outcome this PyRIT can give: aisec's list is checked against it
+            "outcomes": sorted(o.value for o in AttackOutcome)}
 
 
 def main() -> int:

@@ -119,6 +119,9 @@ def run_pyrit_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Pat
     if parser.not_run(data):      # they come back as "not tested" findings: the report must not read as a pass
         log.warning("pyrit campaign %s: %d of %d attack(s) could not be run, the target was not tested for them",
                     c.get("name"), len(parser.not_run(data)), len(data.get("results", [])))
+    if parser.undecided(data):    # PyRIT's "undetermined": no verdict, which is not a target that resisted
+        log.warning("pyrit campaign %s: %d of %d attack(s) ended without a verdict, the target was not tested for them",
+                    c.get("name"), len(parser.undecided(data)), len(data.get("results", [])))
     return parser.parse(data)
 
 
