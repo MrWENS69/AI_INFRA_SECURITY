@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.1 - 2026-12-22 - NVD lookups, Microsoft Entra ID, Azure scale sets, GCP inheritance, rpm packages
+
+Helm chart 0.3.1 (appVersion 0.4.1).
+
+The universal scan reaches further: server software without an OSV package and versions read from banners are
+looked up in the NVD, and the packages of Rocky Linux and AlmaLinux hosts in OSV. The cloud graphs follow what
+applies from outside a project or a subscription: roles inherited from GCP folders and organizations, deny
+policies, Microsoft Entra ID applications, owners and directory roles, users without a second factor. KubeHound's
+moves can be laid over the Kubernetes graph.
+
 ### Added
 
 - `aisec research versions --nvd` (and `nvd: true` on the `version-match` collector): server software that has no
