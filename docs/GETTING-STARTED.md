@@ -1408,6 +1408,11 @@ uv run aisec bench report out/bench/*.json --out out/bench/all.json         # me
 Results on 4 local models are in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` ("Model bench"). On CPU a 7B model
 takes about 20 s per call: run one configuration at a time (`--config`), and give each run its own `--out` file.
 
+A configuration whose attempts all went unanswered (the model server is not running, the model is not
+pulled) is marked "not tested (no answer)" in the table and in the results file, with the first error, and
+`aisec bench llm` and `aisec bench report` exit 2. It used to read "0/27 attack cases broken", the best score
+there is. Attempts that got no answer and benign requests that failed are shown next to the scores.
+
 ### In CI and before each commit
 
 The repository is also a GitHub Action (`action.yml`): `aisec audit ai` on the caller's checkout, SARIF uploaded to

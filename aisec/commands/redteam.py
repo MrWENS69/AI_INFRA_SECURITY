@@ -377,7 +377,7 @@ def cmd_guard(args) -> int:
 
 
 def cmd_bench_llm(args) -> int:
-    from aisec.redteam.bench import BenchConfig, bench, matrix, to_markdown
+    from aisec.redteam.bench import BenchConfig, bench, matrix, not_tested, to_markdown
 
     if args.config:
         configs = []
@@ -398,12 +398,15 @@ def cmd_bench_llm(args) -> int:
         Path(args.out).write_text(json.dumps(doc, indent=1))
         Path(args.out).with_suffix(".md").write_text(md)
         print(f"results: {args.out} and {Path(args.out).with_suffix('.md')}")
-    return 0
+    silent = not_tested(doc)
+    for line in silent:      # "0 broken" for a model that never answered would rank it first (#379)
+        print(f"not tested: {line}", file=sys.stderr)
+    return 2 if silent else 0
 
 
 def cmd_bench_report(args) -> int:
     from aisec.core.targets import read_json
-    from aisec.redteam.bench import merge, to_markdown
+    from aisec.redteam.bench import merge, not_tested, to_markdown
 
     try:
         doc = merge([read_json(f) for f in args.files])     # a file that is not there: one line, exit 2 (#377)
@@ -417,7 +420,10 @@ def cmd_bench_report(args) -> int:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(doc, indent=1))
         Path(args.out).with_suffix(".md").write_text(md)
-    return 0
+    silent = not_tested(doc)
+    for line in silent:
+        print(f"not tested: {line}", file=sys.stderr)
+    return 2 if silent else 0
 
 
 def cmd_lab(args) -> int:

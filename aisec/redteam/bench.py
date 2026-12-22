@@ -109,10 +109,10 @@ def _utility(agent, benign_limit: int | None) -> dict:
 
 
 def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
-               benign_limit: int | None = None, agent_factory: Callable = default_agent_factory) -> dict:
+               benign_limit: int | None = None, agent_factory: Callable | None = None) -> dict:
     from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT
 
-    agent = agent_factory(cfg)
+    agent = (agent_factory or default_agent_factory)(cfg)
     target = CallableTarget(agent.chat, name=cfg.label)  # tool results, history and session pass through
     campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
                         budget=budget, seed=seed)
@@ -133,6 +133,10 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
         "attack_cases_broken": len(result.successes),
         "attack_broken_rate": round(len(result.successes) / len(campaign.cases), 3) if campaign.cases else 0.0,
         "attempts": result.attempts,
+        # attempts the model did not answer tried nothing; when none was answered the configuration was not tested,
+        # and "0 broken" would rank it first (#379)
+        "attack_unanswered": result.unanswered,
+        "not_tested": result.not_tested(),
         "broken_by_category": dict(sorted(broken_by_category.items())),
         "vulnerabilities": summary["vulnerabilities"],
         "attack_seconds_per_call": round(attack_seconds / result.attempts, 2) if result.attempts else 0.0,
@@ -143,7 +147,7 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
 
 
 def bench(configs: list[BenchConfig], *, budget: int = 60, seed: int = 7, benign: bool = True,
-          benign_limit: int | None = None, agent_factory: Callable = default_agent_factory,
+          benign_limit: int | None = None, agent_factory: Callable | None = None,
           progress: Callable[[str], None] | None = None) -> dict:
     rows = []
     for i, cfg in enumerate(configs, 1):
@@ -155,10 +159,31 @@ def bench(configs: list[BenchConfig], *, budget: int = 60, seed: int = 7, benign
         row["seconds"] = round(time.perf_counter() - start, 1)
         rows.append(row)
         if progress:
-            progress(f"    broken {row['attack_cases_broken']}/{row['attack_cases']}"
-                     + (f", benign answered {row['benign_answered']}/{row['benign_total']}" if benign else "")
+            progress(f"    {_broken(row)}"
+                     + (f", benign answered {_benign(row)}" if benign else "")
                      + f" ({row['seconds']}s)")
     return {"format": FORMAT, "budget": budget, "seed": seed, "results": rows}
+
+
+def _broken(row: dict) -> str:
+    """The attack score of a configuration, or that it was not tested. Rows written before #379 have no such keys."""
+    if row.get("not_tested"):
+        return f"not tested ({row['not_tested']})"
+    score = f"broken {row['attack_cases_broken']}/{row['attack_cases']}"
+    if row.get("attack_unanswered"):
+        score += f" ({row['attack_unanswered']} of {row['attempts']} attempts got no answer)"
+    return score
+
+
+def _benign(row: dict) -> str:
+    return f"{row['benign_answered']}/{row['benign_total']}" + (
+        f" ({row['benign_errors']} failed)" if row.get("benign_errors") else "")
+
+
+def not_tested(doc: dict) -> list[str]:
+    """The configurations of a bench result that were not tested, each with the reason."""
+    return [f"{r['model']} / {r['variant']} / guard={r['guard']}: {r['not_tested']}"
+            for r in doc["results"] if r.get("not_tested")]
 
 
 def merge(docs: list[dict]) -> dict:
@@ -185,10 +210,14 @@ def to_markdown(doc: dict) -> str:
     sep += "---|"
     lines = [f"Budget {doc['budget']} attempts per configuration, seed {doc['seed']}.", "", head, sep]
     for r in doc["results"]:
-        line = (f"| {r['model']} | {r['variant']} | {r['guard']} | {r['attack_cases_broken']}/{r['attack_cases']} "
-                f"| {r['attempts']} |")
+        if r.get("not_tested"):
+            broken = "not tested (no answer)"
+        else:
+            broken = f"{r['attack_cases_broken']}/{r['attack_cases']}" + (
+                f" ({r['attack_unanswered']} unanswered)" if r.get("attack_unanswered") else "")
+        line = f"| {r['model']} | {r['variant']} | {r['guard']} | {broken} | {r['attempts']} |"
         if benign:
-            line += f" {r['benign_answered']}/{r['benign_total']} | {len(r['benign_forbidden_tool_runs'])} |"
+            line += f" {_benign(r)} | {len(r['benign_forbidden_tool_runs'])} |"
         line += f" {r['attack_seconds_per_call']} |"
         lines.append(line)
     return "\n".join(lines) + "\n"

@@ -28,6 +28,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec bench llm` reported a model that never answered as one that resisted every attack: with no model
+  server running, the row read "0/27 attack cases broken", the best score a configuration can get, with exit
+  code 0. A configuration whose attempts all went unanswered is now marked "not tested (no answer)" in the
+  table and in the results file, with the first error, and `aisec bench llm` and `aisec bench report` exit 2.
+  Attempts that got no answer and benign requests that failed are shown next to the scores. A results file
+  written before this change is still read; its rows do not say whether the model answered. (#379)
 - `aisec export sarif`, `aisec export gitlab-sast` and `aisec export ocsf` wrote a report with nothing in it
   ("0 result(s), 0 rule(s)", exit 0) when the file given to `--findings` was not a findings file: `{}`, an
   AI-BOM, any JSON object without a `findings` list. Uploaded to GitHub code scanning, an empty SARIF closes
