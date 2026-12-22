@@ -41,7 +41,10 @@ HOSTS = {
     "container": "https://container.googleapis.com/",
     "storage": "https://storage.googleapis.com/",
     "secretmanager": "https://secretmanager.googleapis.com/",
+    "cloudidentity": "https://cloudidentity.googleapis.com/",   # Cloud Identity: who is in a group
 }
+MAX_GROUPS = 50      # groups whose members are read
+MAX_MEMBERS = 500    # members kept per group; a larger group is said to be read in part
 # method id -> (HTTP verb, path): the same as the Discovery documents (a test compares them)
 CALLS = {
     "crm.projects.get": ("GET", "v1/projects/{projectId}"),
@@ -60,6 +63,9 @@ CALLS = {
     "iam.organizations.roles.get": ("GET", "v1/organizations/{organizationsId}/roles/{rolesId}"),
     "compute.firewalls.list": ("GET", "compute/v1/projects/{project}/global/firewalls"),
     # the hierarchical and the global network firewall policies that apply to each network of the project
+    # the direct members of the groups the bindings name
+    "cloudidentity.groups.lookup": ("GET", "v1/groups:lookup"),
+    "cloudidentity.groups.memberships.list": ("GET", "v1/groups/{groupsId}/memberships"),
     "compute.networks.list": ("GET", "compute/v1/projects/{project}/global/networks"),
     "compute.networks.getEffectiveFirewalls": (
         "GET", "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls"),
@@ -215,6 +221,40 @@ class GcpRecon:
                  "target_service_accounts": list(f.get("targetServiceAccounts") or []),
                  "allowed": ports(f.get("allowed")), "denied": ports(f.get("denied"))}
                 for f in self._pages("compute.firewalls.list", "items", {"project": self.project})]
+
+    def _groups(self, emails: list[str]) -> dict[str, dict]:
+        """The direct members of the groups the bindings and the deny policies name, through the Cloud Identity API:
+        the group is looked up by its address, then its memberships are listed. A member is kept as the IAM
+        member it is (``user:``, ``serviceAccount:``, ``group:``); other kinds (devices, shared drives) are left
+        out. Reading memberships takes a Groups administrator role or the ownership of the group: a refusal is
+        the common case, so it is asked once and every group is then said not to be read."""
+        kinds = {"USER": "user", "SERVICE_ACCOUNT": "serviceAccount", "GROUP": "group"}
+        out: dict[str, dict] = {}
+        refused = False
+        for email in emails[:MAX_GROUPS]:
+            if refused:
+                out[email] = {"members_not_read": True}
+                continue
+            before = len(self.errors)
+            found = self._call("cloudidentity.groups.lookup", query={"groupKey.id": email})
+            name = str((found or {}).get("name") or "")
+            if not name.startswith("groups/"):
+                refused = bool(self.errors[before:]) and self.errors[-1]["status"] in (0, 401, 403)
+                if self.errors[before:] and self.errors[-1]["status"] == 404:
+                    del self.errors[before:]      # a group that is not found, or not visible to the caller: not an error
+                out[email] = {"members_not_read": True}
+                continue
+            before = len(self.errors)
+            listed = self._pages("cloudidentity.groups.memberships.list", "memberships", {"groupsId": name[len("groups/"):]},
+                                 {"view": "FULL", "pageSize": "500"})
+            if self.errors[before:]:
+                out[email] = {"members_not_read": True}
+                continue
+            members = sorted({f"{kinds[m.get('type')]}:{(m.get('preferredMemberKey') or {}).get('id', '')}"
+                              for m in listed if m.get("type") in kinds and (m.get("preferredMemberKey") or {}).get("id")})
+            out[email] = {"members": members[:MAX_MEMBERS], **({"members_truncated": True} if len(members) > MAX_MEMBERS else {})}
+        out.update({email: {"members_not_read": True} for email in emails[MAX_GROUPS:]})
+        return out
 
     def _firewall_policies(self) -> list[dict]:
         """Per network of the project: its enforcement order and the firewall policies that apply to it, as
@@ -384,6 +424,14 @@ class GcpRecon:
                "firewalls": self._firewalls(), "firewall_policies": self._firewall_policies(),
                "instances": self._instances(), "gke_clusters": self._clusters(),
                "buckets": self._buckets(), "secrets": self._secrets()}
+        # the groups a binding or a deny rule names: their direct members
+        everywhere = [*inv["bindings"], *(b for a in ancestors for b in a["bindings"] or []),
+                      *(b for kind in ("service_accounts", "buckets", "secrets") for item in inv[kind] for b in item["bindings"])]
+        named = {m.partition(":")[2] for b in everywhere for m in b.get("members", []) if m.startswith("group:")}
+        named |= {p.rsplit("/", 1)[-1] for d in deny for rule in d.get("rules") or []
+                  for p in [*(rule.get("denied_principals") or []), *(rule.get("exception_principals") or [])]
+                  if p.startswith("principalSet://goog/group/")}
+        inv["groups"] = self._groups(sorted(named)) if named else {}
         bound = {b["role"] for b in inv["bindings"]} | {b["role"] for a in ancestors for b in a["bindings"] or []}
         for kind in ("service_accounts", "buckets", "secrets"):
             bound |= {b["role"] for item in inv[kind] for b in item["bindings"]}

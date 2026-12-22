@@ -19,6 +19,7 @@ from aisec.paths.gcp import (
     Project,
     applies,
     firewall_policy_notes,
+    group_notes,
     is_default_compute_sa,
 )
 from aisec.paths.graph import INTERNET, OPEN_CIDRS
@@ -142,6 +143,15 @@ def parse(inv: dict) -> list[Finding]:
             + ("; ..." if len(p.unevaluated) > 8 else "") + ". Decided: conditions that bound the time, and "
             "conditions on a resource's name, type or service for the buckets and the secrets of the project.",
             f"project {project}", "Review these bindings by hand: a condition narrows a grant, it does not remove it.")
+
+    unread = group_notes(inv)
+    if unread:
+        add("gcp-group-members-not-read", Severity.LOW,
+            f"{len(unread)} point(s) about the members of the groups that hold roles are not known",
+            "; ".join(unread[:8]) + ("; ..." if len(unread) > 8 else "") + ". Whoever is in these groups holds their "
+            "roles and is missing from the attack paths; nobody is put in a group by guesswork.", f"project {project}",
+            "Give the identity that runs the inventory the Groups administrator role, or make it an owner of these "
+            "groups, and review nested groups by hand.")
 
     aside = firewall_policy_notes(inv)
     if aside:

@@ -708,6 +708,24 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
+**Groups.** A role given to a Google group is held by its members ("you grant roles to the group, and then
+manage group membership"). For the groups the bindings and the deny policies name, the direct members are read
+through the Cloud Identity API (`groups.lookup` by address, then `groups.memberships.list`):
+
+- a member that is a user or a service account becomes a principal of the graph, with a move to the group at
+  cost 0: "member of group engineering@example.com: what the group holds, each member holds". Other kinds of
+  members (devices, shared drives) are left out;
+- **a group that is a member of a group is listed and not followed.** Google's pages warn that nesting "can make
+  it difficult to determine who has access to what resources" but do not state how a nested group inherits, so
+  its members are not given the parent's roles by assumption. The transitive search of the API is not used: it
+  "is only available to Google Workspace Enterprise Standard, Enterprise Plus, and Enterprise for Education;
+  and Cloud Identity Premium accounts";
+- reading memberships takes the Groups administrator role, or the ownership of the group. A refusal is the
+  common case: it is asked once, every group is then said not to be read (`gcp-group-members-not-read`), and
+  nobody is put in a group by guesswork. A group that is not found, or not visible, is the same;
+- a deny rule whose exceptions name a group is decided for the members that were read in full; with a nested
+  group or a group read in part it stays listed as not applied.
+
 **Firewall policies.** For each network of the project, `compute.networks.getEffectiveFirewalls` gives the
 firewall policies that apply to it: the hierarchical policies of the organization and the folders, and the
 global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). What the internet
@@ -731,8 +749,8 @@ way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
   firewall policies. An instance in several networks keeps its VPC rules only.
 
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
-on the resource for buckets and secrets (listed, not evaluated), group membership, principal access boundary
-policies, regional firewall policies, VPC Service Controls.
+on the resource for buckets and secrets (listed, not evaluated), the members of nested groups and of the groups
+that could not be read, principal access boundary policies, regional firewall policies, VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that

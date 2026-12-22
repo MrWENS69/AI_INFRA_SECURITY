@@ -28,6 +28,7 @@ APIS = {
     "secretmanager": "https://secretmanager.googleapis.com/$discovery/rest?version=v1",
     "crm3": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",   # folders, organizations
     "iam2": "https://iam.googleapis.com/$discovery/rest?version=v2",                    # deny policies
+    "cloudidentity": "https://cloudidentity.googleapis.com/$discovery/rest?version=v1",   # who is in a group
 }
 # every call the collector makes: list / get, and getIamPolicy (a read, although two of them are POST)
 METHODS = {
@@ -41,6 +42,8 @@ METHODS = {
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
+    # the direct members of the groups the bindings name (the transitive search needs an Enterprise edition)
+    "cloudidentity": ["groups.lookup", "groups.memberships.list"],
 }
 # schemas whose fields are kept, with the fields the collector reads (everything else is dropped from the extract)
 SCHEMAS = {
@@ -91,6 +94,9 @@ SCHEMAS = {
     "storage": {"Buckets": None, "Bucket": ["name", "id", "location", "iamConfiguration", "kind"], "Policy": None},
     "secretmanager": {"ListSecretsResponse": None, "Secret": ["name", "createTime", "labels"], "Policy": None,
                       "Binding": None, "Expr": None},
+    "cloudidentity": {"LookupGroupNameResponse": None, "ListMembershipsResponse": None,
+                      "Membership": ["name", "preferredMemberKey", "roles", "type"], "EntityKey": None,
+                      "MembershipRole": ["name"]},
 }
 
 

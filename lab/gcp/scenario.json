@@ -974,5 +974,60 @@
     }
    ]
   }
+ },
+ "groups": {
+  "engineering@example.com": {
+   "name": "groups/01abcd23efgh456",
+   "memberships": [
+    {
+     "name": "groups/01abcd23efgh456/memberships/1001",
+     "preferredMemberKey": {
+      "id": "dev@example.com"
+     },
+     "roles": [
+      {
+       "name": "MEMBER"
+      }
+     ],
+     "type": "USER"
+    },
+    {
+     "name": "groups/01abcd23efgh456/memberships/1002",
+     "preferredMemberKey": {
+      "id": "contractors@example.com"
+     },
+     "roles": [
+      {
+       "name": "MEMBER"
+      }
+     ],
+     "type": "GROUP"
+    },
+    {
+     "name": "groups/01abcd23efgh456/memberships/1003",
+     "preferredMemberKey": {
+      "id": "0AAbCdEfGhIjKlMnOpQ"
+     },
+     "roles": [
+      {
+       "name": "MEMBER"
+      }
+     ],
+     "type": "SHARED_DRIVE"
+    },
+    {
+     "name": "groups/01abcd23efgh456/memberships/1004",
+     "preferredMemberKey": {
+      "id": "lead@example.com"
+     },
+     "roles": [
+      {
+       "name": "MEMBER"
+      }
+     ],
+     "type": "USER"
+    }
+   ]
+  }
  }
 }
