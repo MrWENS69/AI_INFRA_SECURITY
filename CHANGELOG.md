@@ -12,6 +12,14 @@ minor version may change Python import paths, never the command line without a n
   SHA-256 for amd64 and arm64 and follows the weekly check of pinned tools. Until now the `scan-secrets` and
   `scan-kubescape` collectors could be scheduled on an image that had neither tool. (#330)
 
+### Changed
+
+- The comparison of Alpine package versions is now checked against apk itself, as rpm's and dpkg's are against
+  their tools: the CI asks `apk version -t` and `apk version -c` of the official Alpine image (pinned by digest,
+  run without network) for 700 comparisons and the validity of 338 strings, among them the versions of a real
+  Alpine host, and compares each answer with aisec's. Until now it was written from Alpine's specification and
+  checked against apk-tools' test data only. (#286)
+
 ### Fixed
 
 - The always-on mode: a scheduled collector that failed was only a line in the log. With a collector whose

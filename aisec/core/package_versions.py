@@ -3,8 +3,9 @@
 Used to compare an installed package with the one an advisory ships, and to name the highest of several fixes.
 rpm and dpkg: each comparison follows the package manager's own algorithm and is checked against the tool itself
 in the tests (``rpm`` and ``dpkg --compare-versions``, where they are installed) and on verdicts recorded from
-them. apk: written from Alpine's specification of a version (apk-package(5)) and checked, when it was written,
-against the comparisons of apk-tools' own test data; it is not run against ``apk`` in the tests.
+them. apk: written from Alpine's specification of a version (apk-package(5)), checked when it was written against
+the comparisons of apk-tools' own test data, and checked against ``apk version -t`` and ``apk version -c``
+themselves by the CI, in the official Alpine image (tests/test_package_versions.py).
 """
 from __future__ import annotations
 

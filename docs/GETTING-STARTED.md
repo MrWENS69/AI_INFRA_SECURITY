@@ -1562,8 +1562,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   package manager.
 - **The version proposed** for a package is the highest of its fixes, compared the way its package manager
   compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
-  themselves, and Alpine's is written from its specification of a version (apk-package(5)) and agrees with the
-  738 comparisons of apk-tools' own test data (it is not run against `apk` here).
+  themselves, and Alpine's is written from its specification of a version (apk-package(5)), agrees with the
+  738 comparisons of apk-tools' own test data, and is checked by the CI against `apk version -t` and
+  `apk version -c` of the official Alpine image (700 comparisons, among them the versions of a real Alpine host).
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control

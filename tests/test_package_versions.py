@@ -1,6 +1,9 @@
 """How rpm, dpkg and apk order versions (aisec.core.package_versions): verdicts recorded from rpm and dpkg
-themselves, the tools asked again when they are installed, and Alpine's specification for apk."""
+themselves, the tools asked again when they are installed, and for apk Alpine's specification, then apk itself in
+the official Alpine image where the CI gives one."""
 import json
+import os
+import random
 import shutil
 import subprocess
 from pathlib import Path
@@ -84,3 +87,72 @@ def test_the_highest_of_several_versions_is_the_package_managers_own():
     assert pv.highest(["1.36.1-r16", "1.36.1-r17", "1.36.1-r19", "1.36.1-r21"], "apk") == "1.36.1-r21"
     with pytest.raises(KeyError):
         pv.highest(["1.0"], "pacman")
+
+
+# ---------------------------------------------------------------- apk itself, asked in the official Alpine image (#286)
+LADDER = ["1.0_alpha", "1.0_beta", "1.0_pre", "1.0_rc", "1.0", "1.0_cvs", "1.0_svn", "1.0_git", "1.0_hg", "1.0_p"]
+NOT_VERSIONS = ["a1", "1.0bc", "1.0_foo", "1.0-1", "1.", "1.0-r", "1.0~", "1.0-r1-r2", "1..0", "1.0_rc_", ".1", "1.0-r1a",
+                "1.0_", "1.0a1", "1.0_rc1a", "r1", "1.0-r1_p1", "1.0_p1.2"]
+APK_SCRIPT = r"""apk --version
+while read -r kind a b; do
+  if [ "$kind" = t ]; then
+    printf 't %s %s %s\n' "$a" "$b" "$(apk version -t "$a" "$b" 2>/dev/null)"
+  else
+    apk version -c "$a" > /dev/null 2>&1
+    printf 'c %s %s\n' "$a" "$?"
+  fi
+done"""
+
+
+def apk_candidates() -> tuple[list[tuple[str, str]], list[str]]:
+    """The pairs to order and the strings to check for validity, the same at every run: every form the
+    specification names (numbers with and without a leading zero, a letter, each suffix with and without a number,
+    several suffixes, the build number), the versions of a real Alpine host, and strings that are not versions."""
+    rnd = random.Random(286)
+    numbers = ["0", "1", "2", "9", "10", "01", "010", "02", "1.0", "1.2", "1.10", "1.0.1", "3.1.8", "1.36.1", "2024.1", "0.1",
+               "1.01", "1.010", "1.02", "1.1"]
+    suffixes = ["", "_alpha", "_beta", "_pre", "_rc", "_cvs", "_svn", "_git", "_hg", "_p", "_rc1", "_rc2", "_p1", "_p2",
+                "_git20230717", "_pre1_p2", "_alpha1_rc2"]
+    builds = ["", "-r0", "-r1", "-r9", "-r10", "-r21"]
+    pool = sorted({n + letter + s + b for n in numbers for letter in ("", "a", "b", "z") for s in suffixes for b in builds})
+    host = (FIX.parent / "host" / "alpine-3.19.1-apk_packages.txt").read_text().splitlines()
+    real = sorted({line[2:] for line in host if line.startswith("V:")})
+    versions = rnd.sample(pool, 300) + real
+    pairs = [(a, b) for i, a in enumerate(LADDER) for b in LADDER[i + 1:]] + [(v, v) for v in rnd.sample(versions, 20)]
+    while len(pairs) < 700:
+        pairs.append((rnd.choice(versions), rnd.choice(versions)))
+    return pairs, sorted(set(versions) | set(LADDER)) + NOT_VERSIONS
+
+
+def test_the_pairs_sent_to_apk_cover_what_the_specification_names():
+    pairs, strings = apk_candidates()
+    assert (pairs, strings) == apk_candidates() and len(pairs) == 700          # the same at every run
+    assert all(pv.apk_valid(v) for pair in pairs for v in pair)
+    assert {pv.apk_compare(a, b) for a, b in pairs} == {-1, 0, 1}
+    sides = {v for pair in pairs for v in pair}
+    for mark in ("_alpha", "_beta", "_pre", "_rc", "_cvs", "_svn", "_git", "_hg", "_p", "-r", "a", ".0"):
+        assert any(mark in v for v in sides), mark
+    assert [s for s in strings if not pv.apk_valid(s)] == NOT_VERSIONS
+
+
+@pytest.mark.skipif(not (os.getenv("AISEC_APK_IMAGE") and shutil.which("docker")),
+                    reason="set AISEC_APK_IMAGE to an Alpine image, with docker installed")
+def test_apk_itself_gives_the_same_order_and_the_same_validity():
+    """`apk version -t` and `apk version -c` of the image, without any network, on every pair and string."""
+    pairs, strings = apk_candidates()
+    asked = "".join(f"t {a} {b}\n" for a, b in pairs) + "".join(f"c {s}\n" for s in strings)
+    run = subprocess.run(["docker", "run", "--rm", "-i", "--network", "none", os.environ["AISEC_APK_IMAGE"], "sh", "-c",
+                          APK_SCRIPT], input=asked, capture_output=True, text=True, timeout=900)
+    assert run.returncode == 0, run.stderr[-800:]
+    said = run.stdout.splitlines()
+    assert said[0].startswith("apk-tools "), said[0]
+    order = [line.split(" ")[1:] for line in said[1:] if line.startswith("t ")]
+    valid = [line.split(" ")[1:] for line in said[1:] if line.startswith("c ")]
+    assert [(a, b) for a, b, *_ in order] == pairs and [s for s, _ in valid] == strings
+    sign = {"<": -1, "=": 0, ">": 1}
+    wrong = [(a, b, verdict, pv.apk_compare(a, b)) for a, b, *rest in order for verdict in ["".join(rest)]
+             if sign.get(verdict) != pv.apk_compare(a, b)]
+    assert wrong == [], (said[0], len(wrong), wrong[:20])
+    differ = [(s, code, pv.apk_valid(s)) for s, code in valid if (code == "0") != pv.apk_valid(s)]
+    assert differ == [], (said[0], differ)
+    print(f"{said[0]}: {len(order)} comparisons and {len(valid)} validity answers agree")
