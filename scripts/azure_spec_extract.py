@@ -41,6 +41,13 @@ RULE = {"name": 1, "properties": {
     "destinationAddressPrefix": 1, "destinationAddressPrefixes": [1], "destinationPortRange": 1,
     "destinationPortRanges": [1], "sourceApplicationSecurityGroups": [{"id": 1}],
     "destinationApplicationSecurityGroups": [{"id": 1}]}}
+IDENTITY = {"type": 1, "principalId": 1, "tenantId": 1, "userAssignedIdentities": {"*": {"principalId": 1, "clientId": 1}}}
+INTERFACE = {"id": 1, "name": 1, "properties": {
+    "networkSecurityGroup": {"id": 1}, "virtualMachine": {"id": 1},
+    "ipConfigurations": [{"name": 1, "properties": {"privateIPAddress": 1, "publicIPAddress": {"id": 1},
+                                                    "subnet": {"id": 1}, "applicationSecurityGroups": [{"id": 1}]}}]}}
+ADDRESS = {"id": 1, "name": 1, "sku": {"name": 1}, "properties": {"ipAddress": 1, "publicIPAllocationMethod": 1}}
+COMPUTE = ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json"
 # operation id -> (document, the fields the collector reads: 1 = a value, [x] = a list, {"*": x} = a map)
 OPERATIONS: dict[str, tuple[str, dict]] = {
     "RoleAssignments_ListForSubscription": (AUTH + "authorization-RoleAssignmentsCalls.json", {
@@ -55,20 +62,18 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
     "FederatedIdentityCredentials_List": (
         ROOT + "msi/resource-manager/Microsoft.ManagedIdentity/ManagedIdentity/stable/2024-11-30/ManagedIdentity.json",
         {"id": 1, "name": 1, "properties": {"issuer": 1, "subject": 1, "audiences": [1]}}),
-    "VirtualMachines_ListAll": (
-        ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json",
-        {"id": 1, "name": 1, "location": 1,
-         "identity": {"type": 1, "principalId": 1, "tenantId": 1,
-                      "userAssignedIdentities": {"*": {"principalId": 1, "clientId": 1}}},
-         "properties": {"provisioningState": 1, "vmId": 1, "networkProfile": {"networkInterfaces": [{"id": 1}]},
-                        "osProfile": {"computerName": 1}}}),
-    "NetworkInterfaces_ListAll": (NETWORK + "networkInterface.json", {
-        "id": 1, "name": 1, "properties": {
-            "networkSecurityGroup": {"id": 1}, "virtualMachine": {"id": 1},
-            "ipConfigurations": [{"name": 1, "properties": {"privateIPAddress": 1, "publicIPAddress": {"id": 1},
-                                                            "subnet": {"id": 1}}}]}}),
-    "PublicIPAddresses_ListAll": (NETWORK + "publicIpAddress.json", {
-        "id": 1, "name": 1, "sku": {"name": 1}, "properties": {"ipAddress": 1, "publicIPAllocationMethod": 1}}),
+    "VirtualMachines_ListAll": (COMPUTE, {
+        "id": 1, "name": 1, "location": 1, "identity": IDENTITY,
+        "properties": {"provisioningState": 1, "vmId": 1, "networkProfile": {"networkInterfaces": [{"id": 1}]},
+                       "osProfile": {"computerName": 1}}}),
+    "VirtualMachineScaleSets_ListAll": (COMPUTE, {
+        "id": 1, "name": 1, "location": 1, "sku": {"name": 1, "capacity": 1}, "identity": IDENTITY,
+        "properties": {"provisioningState": 1, "orchestrationMode": 1}}),
+    "NetworkInterfaces_ListAll": (NETWORK + "networkInterface.json", INTERFACE),
+    "PublicIPAddresses_ListAll": (NETWORK + "publicIpAddress.json", ADDRESS),
+    # the interfaces and addresses of the instances of a scale set: their own documents, on API version 2018-10-01
+    "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": (NETWORK + "vmssNetworkInterface.json", INTERFACE),
+    "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": (NETWORK + "vmssPublicIpAddress.json", ADDRESS),
     "NetworkSecurityGroups_ListAll": (NETWORK + "networkSecurityGroup.json", {
         "id": 1, "name": 1, "properties": {"securityRules": [RULE], "defaultSecurityRules": [RULE]}}),
     "VirtualNetworks_ListAll": (NETWORK + "virtualNetwork.json", {

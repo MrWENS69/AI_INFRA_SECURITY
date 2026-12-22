@@ -81,7 +81,8 @@ def cmd_recon_azure(args) -> int:
         return 2
     inv = recon.collect()
     write_inventory(args.out, inv)
-    print(f"inventory: {len(inv['vms'])} virtual machines, {len(inv['identities'])} managed identities, "
+    print(f"inventory: {len(inv['vms'])} virtual machines, {len(inv.get('scale_sets') or [])} scale sets, "
+          f"{len(inv['identities'])} managed identities, "
           f"{len(inv['role_assignments'])} role assignments, {len(inv['nsgs'])} network security groups, "
           f"{len(inv['aks_clusters'])} AKS clusters, {len(inv['storage_accounts'])} storage accounts, "
           f"{len(inv['key_vaults'])} key vaults (names only) -> {args.out}")

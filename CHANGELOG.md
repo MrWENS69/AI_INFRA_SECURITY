@@ -36,6 +36,21 @@ minor version may change Python import paths, never the command line without a n
   version to install. Verified live on the package set of the Rocky Linux 9.3 minimal container image (read with
   rpm itself; 38 of 97 source packages with a fix to install); tests replay the recorded answers. Red Hat
   Enterprise Linux, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE are reported as not covered. (#223)
+- `aisec recon azure`: **virtual machine scale sets** (in Uniform orchestration a scale set is one node with the
+  interfaces and public addresses of its instances and the identities of the set; Run Command on its instances
+  and attaching an identity to it are moves), **application security groups** (a rule to a group applies to the
+  interfaces that are members of it; a rule from a group is not about the internet), and **resource firewalls**
+  (a storage account or a key vault closed to public networks stays a target at a higher cost, the move says
+  why, and its public containers are no longer one step from the internet). Three operations added to the
+  specification extract (16), read from Microsoft's documents; the lab has an exposed scale set and a closed
+  vault and account. (#220)
+
+### Changed
+
+- `aisec recon azure`: a deny rule now takes its ports out of the allow rules that come after it even when it
+  covers a range in part (`8000-8100` with `8090` denied is `8000-8089, 8091-8100`); before, a range was only
+  removed when a deny rule covered all of it. One finding per machine for a public address without a security
+  group, instead of one per network interface. (#220)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

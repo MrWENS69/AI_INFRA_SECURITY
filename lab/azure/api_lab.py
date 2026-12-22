@@ -23,7 +23,10 @@ HERE = Path(__file__).resolve().parent
 SCENARIO = HERE / "scenario.json"
 CONTRACT = HERE.parents[1] / "tests" / "fixtures" / "azure" / "arm-extract.json"
 PAGE = 5
-PARENT = {"FederatedIdentityCredentials_List": "resourceName", "BlobContainers_List": "accountName"}   # lists per parent
+# lists per parent resource: operation -> the path parameter that names the parent
+PARENT = {"FederatedIdentityCredentials_List": "resourceName", "BlobContainers_List": "accountName",
+          "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": "virtualMachineScaleSetName",
+          "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": "virtualMachineScaleSetName"}
 
 
 def _routes(operations: dict) -> list[tuple[str, re.Pattern, str]]:

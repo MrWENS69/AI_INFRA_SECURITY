@@ -722,30 +722,49 @@ uv run aisec recon azure --subscription <subscription id> --out out/azure.json -
 uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
 ```
 
-Read-only: thirteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
+Read-only: sixteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
 secret and no key vault content is asked for: a vault is its name, its permission model and who its access
 policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).
 
 | Move | When |
 |---|---|
-| internet -> virtual machine | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides. Without any security group a Standard address lets nothing in, a Basic one everything |
-| virtual machine -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
+| internet -> virtual machine or scale set | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides, and a deny rule takes its ports out of the ranges allowed after it. Without any security group a Standard address lets nothing in, a Basic one everything |
+| virtual machine or scale set -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
 | internet -> external workload -> managed identity | a federated credential that trusts another issuer (a CI pipeline, another cluster): cost 3 |
 | principal -> subscription owner | `Owner`, or any role with `Microsoft.Authorization/roleAssignments/write` on the subscription |
-| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine it can change (`assign/action` with `virtualMachines/write`) |
-| principal -> virtual machine | Run Command (`runCommand/action` or `runCommands/write`): a script as root / System |
-| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet |
+| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine or a scale set it can change (`assign/action` with `virtualMachines/write` or `virtualMachineScaleSets/write`) |
+| principal -> virtual machine or scale set | Run Command (`runCommand/action` or `runCommands/write`, on the machine or on the instances of the scale set): a script as root / System |
+| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet, unless the account is closed to public networks |
 | principal -> key vault secrets | the `getSecret` data action on an RBAC vault; on a vault with access policies, a policy that names it, or `Microsoft.KeyVault/vaults/write` (it gives itself a policy) |
+| ... to a storage account or a vault closed to public networks | the same move at a higher cost (3 instead of 1), and the move says why: public network access disabled, or a firewall that denies by default. The credential has to be used from a network the resource allows |
 | principal -> cluster admin | `listClusterAdminCredential` on an AKS cluster that still has its local accounts |
 
 Roles are evaluated as Azure does: for each assignment at or above the resource, the role definition's actions
 minus its notActions (data actions and notDataActions for the data plane), with wildcards. `Contributor` is
 therefore everything but role assignment, and `Owner` does not read a secret of an RBAC vault by itself.
 
+**Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
+one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
+(read through the two operations Azure has for them) and the identities of the set, which its instances can
+use. In Flexible orchestration the instances are ordinary virtual machines and are read as such.
+
+```
+[HIGH] internet -> secrets of key vault kv-prod-internal (3 steps, cost 6)
+  internet -> scale set vmss-api (2 instances): exposed service (port 8000-8089, 8091-8100 open to the internet: allow-api) on at least one instance
+  scale set vmss-api (2 instances) -> system-assigned identity of scale set vmss-api: token ... from the instance metadata service
+  system-assigned identity of scale set vmss-api -> secrets of key vault kv-prod-internal: reads the secrets (Key Vault Secrets User); public network access is disabled: private endpoints only, so the token has to be used from an allowed network
+```
+
+**Application security groups.** A rule whose destination is an application security group applies to the
+network interfaces that are members of it, and to no other; a rule whose source is one is about its members,
+not the internet. In the lab `allow-api` opens 8000-8100 to the members of `asg-api`, and `deny-metrics`, with a
+lower priority number, takes 8090 out of it.
+
 Single-step findings come with the inventory (source `recon-azure`): security rules that really open an
-administration or database port to the internet, a public address with no security group, workload identities
-that can assign roles on the subscription, public containers, Shared Key, key vaults on access policies, an AKS
-API server open to every address, AKS local accounts.
+administration or database port to the internet (a rule to an application security group counts when the group
+has a member), a public address with no security group, workload identities that can assign roles on the
+subscription, public containers (medium instead of high behind the account's firewall), Shared Key, key vaults
+on access policies, an AKS API server open to every address, AKS local accounts.
 
 **AKS**: pass the cluster inventory too.
 
@@ -762,10 +781,10 @@ uv run aisec paths out/azure.json out/k8s.json
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
 evaluated), deny assignments, eligible (PIM) assignments, Microsoft Entra ID itself (a user or an application is
-a principal with no way in: sign-in protection and application credentials are not read), virtual machine scale
-sets, rules that use application security groups, Azure Firewall, private endpoints and the resource firewalls
-of storage accounts and key vaults, AKS IMDS restriction. Overlapping port ranges between an allow and a deny
-rule are not split.
+a principal with no way in: sign-in protection and application credentials are not read), load balancers and
+application gateways in front of a scale set (an instance without a public address of its own has no way in
+here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
+it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
 
 How it is tested: the collector is written against Microsoft's published specifications
 (github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by

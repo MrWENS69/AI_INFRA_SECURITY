@@ -13,7 +13,7 @@ from aisec.collectors.cloud.azure import CALLS, AzureRecon
 from aisec.core.models import Severity
 from aisec.ingest import azure as azure_findings
 from aisec.paths import ADMIN, INTERNET, K8S_ADMIN, build_graph, combine, inventory_findings
-from aisec.paths.azure import Subscription, allowed_from_internet, grants, in_scope, open_ports
+from aisec.paths.azure import Subscription, _minus, allowed_from_internet, closed, grants, in_scope, open_ports
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
@@ -107,7 +107,7 @@ def test_only_reads_with_the_published_api_version(lab, run):
 def test_inventory_keeps_identifiers_and_flags(run):
     recon, inv, _ = run
     assert inv["errors"] == [] and inv["cloud"] == "azure" and inv["subscription"] == SUB
-    assert len(inv["role_assignments"]) == 12   # three pages of the lab, through nextLink
+    assert len(inv["role_assignments"]) == 14   # three pages of the lab, through nextLink
     assert sum(a["conditional"] for a in inv["role_assignments"]) == 1
     names = {r["name"] for r in inv["role_definitions"].values()}
     assert "Owner" in names and "Pipeline deployer" in names and len(names) == 12
@@ -123,7 +123,8 @@ def test_inventory_keeps_identifiers_and_flags(run):
     assert reports["federated"][0]["subject"] == "system:serviceaccount:shop:reports"
     files = next(a for a in inv["storage_accounts"] if a["name"] == "stprodfiles")
     assert files["shared_key"] is True and files["allow_blob_public_access"] is False   # null means Shared Key is on
-    assert [(v["name"], v["rbac"]) for v in inv["key_vaults"]] == [("kv-prod", True), ("kv-prod-legacy", False)]
+    assert [(v["name"], v["rbac"]) for v in inv["key_vaults"]] == [("kv-prod", True), ("kv-prod-legacy", False),
+                                                                    ("kv-prod-internal", True)]
     cluster = inv["aks_clusters"][0]
     assert cluster["kubelet_identity"] and cluster["oidc_issuer"].startswith("https://westeurope.oic.prod-aks.azure.com/")
     assert not cluster["private"] and not cluster["local_accounts_disabled"]
@@ -284,6 +285,10 @@ def test_single_step_findings(inv):
     assert set(found) == {"azure-nsg-open-to-internet", "azure-public-ip-without-nsg", "azure-identity-can-assign-roles",
                           "azure-storage-public-container", "azure-storage-shared-key", "azure-keyvault-access-policies",
                           "azure-aks-api-open", "azure-aks-local-accounts"}
+    # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
+    behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
+    assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
+    assert next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stpublicassets").public
     assert all(f.source == "recon-azure" and f.cloud == "azure" and f.location == SUB and f.remediation
                for fs in found.values() for f in fs)
     # 22 is open; 3389 is not (a deny rule comes first), 443 and 8080 are not administration ports
@@ -347,3 +352,144 @@ def test_the_token_is_sent_as_a_bearer_and_never_stored(lab, monkeypatch):
     assert access_token() == fake
     inv = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{lab.server_address[1]}", token=fake, session=Spy()).collect()
     assert sent == {"Authorization": f"Bearer {fake}"} and fake not in json.dumps(inv)
+
+
+# ---------------------------------------------------------------- scale sets, application security groups, firewalls (#220)
+VMSS, VMSS_MI = "vmss:vmss-api", "mi:vmss/vmss-api"
+ASG = f"/subscriptions/{SUB}/resourcegroups/rg-prod/providers/microsoft.network/applicationsecuritygroups/"
+
+
+def test_a_scale_set_is_read_through_its_own_operations(lab, run):
+    recon, inv, _ = run
+    api, jobs = inv["scale_sets"]
+    assert (api["name"], api["orchestration"], api["capacity"], bool(api["system_identity"])) == ("vmss-api", "Uniform", 2, True)
+    assert [(n["private_ip"], n["public_ip"], n["public_ip_sku"]) for n in api["nics"]] == [
+        ("10.10.3.4", "203.0.113.60", "Standard"), ("10.10.3.5", "203.0.113.61", "Standard")]
+    assert all(n["asgs"] == [ASG + "asg-api"] and n["subnet_nsg"].endswith("/nsg-snet-api") and not n["nsg"] for n in api["nics"])
+    # Flexible orchestration: the instances are ordinary virtual machines, nothing is asked per scale set
+    assert (jobs["orchestration"], jobs["nics"]) == ("Flexible", [])
+    asked = [url for op, url in recon.requests if "VirtualMachineScaleSet" in op]
+    assert len(asked) == 3 and not any("vmss-jobs" in url for url in asked[1:])
+    # the two instance operations: their own API version, and the provider in lower case for the interfaces
+    seen = {path: version for _, path, version in lab.seen if "virtualMachineScaleSets/vmss-api/" in path}
+    assert seen == {
+        f"/subscriptions/{SUB}/resourceGroups/rg-prod/providers/microsoft.Compute/virtualMachineScaleSets/vmss-api/networkInterfaces": "2018-10-01",
+        f"/subscriptions/{SUB}/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachineScaleSets/vmss-api/publicipaddresses": "2018-10-01"}
+    rules = {r["name"]: r for r in next(n for n in inv["nsgs"].values() if n["name"] == "nsg-snet-api")["rules"]}
+    assert rules["allow-api"]["destination_asgs"] == [ASG + "asg-api"] and rules["allow-api"]["source_asgs"] == []
+    assert rules["allow-db-from-api"]["source_asgs"] == [ASG + "asg-api"] and rules["allow-db-from-api"]["sources"] == []
+
+
+def test_an_exposed_scale_set_gives_the_same_path_as_a_virtual_machine(inv):
+    g = build_graph(inv)
+    edges = _edges(g)
+    assert g.nodes[VMSS] == {"kind": "instance", "label": "scale set vmss-api (2 instances)", "keys": sorted(
+        ["vmss-api", f"/subscriptions/{SUB}/resourcegroups/rg-prod/providers/microsoft.compute/virtualmachinescalesets/vmss-api"])}
+    way_in = edges[(INTERNET, VMSS)]
+    # 8000-8100 to the members of asg-api, minus the port a deny rule with a lower priority number takes out
+    assert way_in.technique == "exposed service (port 8000-8089, 8091-8100 open to the internet: allow-api) on at least one instance"
+    assert "Metadata: true" in edges[(VMSS, VMSS_MI)].technique
+    paths = {p.target: p for p in g.paths()}
+    assert paths["secret:kv/kv-prod-internal"].nodes == [INTERNET, VMSS, VMSS_MI, "secret:kv/kv-prod-internal"]
+    assert paths["bucket:stprodinternal"].nodes == [INTERNET, VMSS, VMSS_MI, "bucket:stprodinternal"]
+    assert "vmss:vmss-jobs" not in g.nodes          # Flexible: its instances would be virtual machines
+    # the same shape as the virtual machine path of the lab: way in, token from the metadata service, the data
+    vm = paths["bucket:stprodfiles"]
+    assert [e.cost for e in vm.edges[:2]] == [e.cost for e in paths["bucket:stprodinternal"].edges[:2]] == [1, 2]
+    # no public address on the instances: no way in, the identity moves stay
+    quiet = copy.deepcopy(inv)
+    for nic in quiet["scale_sets"][0]["nics"]:
+        nic["public_ip"] = ""
+    assert (INTERNET, VMSS) not in _edges(build_graph(quiet)) and (VMSS, VMSS_MI) in _edges(build_graph(quiet))
+    # an inventory written before scale sets were read builds the graph it built
+    old = copy.deepcopy(inv)
+    del old["scale_sets"]
+    assert VMSS not in build_graph(old).nodes and "vm:vm-web" in build_graph(old).nodes
+
+
+def test_who_can_run_code_on_a_scale_set_or_attach_an_identity_to_it(inv):
+    oid, node = "12121212-0000-0000-0000-000000000001", "sp:12121212-0000-0000-0000-000000000001"
+    scope = f"/subscriptions/{SUB}/resourceGroups/rg-prod"
+
+    def having(*actions):
+        other = copy.deepcopy(inv)
+        other["role_definitions"]["r1"] = {"name": "Fleet operator", "custom": True, "permissions": [
+            {"actions": list(actions), "not_actions": [], "data_actions": [], "not_data_actions": []}]}
+        other["role_assignments"].append({"principal_id": oid, "principal_type": "ServicePrincipal", "role_id": "r1",
+                                          "scope": scope, "conditional": False})
+        return _edges(build_graph(other))
+
+    run_command = having("Microsoft.Compute/virtualMachineScaleSets/virtualMachines/runCommand/action")
+    assert run_command[(node, VMSS)].technique == "Run Command on an instance of vmss-api: a script as root / System (Fleet operator)"
+    assert (node, VMSS) in having("Microsoft.Compute/virtualMachineScaleSets/virtualMachines/runCommands/write")
+    assert (node, VMSS) not in having("Microsoft.Compute/virtualMachines/runCommand/action")   # the virtual machine action
+    attach = having("Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
+                    "Microsoft.Compute/virtualMachineScaleSets/write")
+    assert "attaches id-ci to scale set vmss-api it can change" in attach[(node, "mi:rg-prod/id-ci")].technique
+    assert (node, "mi:rg-prod/id-ci") not in having("Microsoft.ManagedIdentity/userAssignedIdentities/assign/action")
+
+
+def test_rules_with_application_security_groups():
+    api, admin, db = ASG + "asg-api", ASG + "asg-admin", ASG + "asg-db"
+
+    def ports(nsg, asgs=()):
+        return [(lo, hi) for (lo, hi), _ in allowed_from_internet(nsg, "10.10.3.4", frozenset(asgs))]
+
+    to_api = _nsg(("a", 100, "Allow", "Internet", "443", {"destinations": [], "source_asgs": [], "destination_asgs": [api]}))
+    assert ports(to_api, [api]) == [(443, 443)]          # the interface is a member of the group the rule names
+    assert ports(to_api, [admin]) == [] and ports(to_api) == []
+    # a rule whose source is a group is about its members, not the internet
+    between = _nsg(("a", 100, "Allow", "", "5432", {"sources": [], "source_asgs": [api], "destination_asgs": [db]}))
+    assert ports(between, [db]) == [] and ports(between, [api, db]) == []
+    # a deny to a group only takes ports from its members
+    deny = _nsg(("d", 100, "Deny", "*", "22", {"destinations": [], "source_asgs": [], "destination_asgs": [admin]}),
+                ("a", 200, "Allow", "*", "22"))
+    assert ports(deny, [admin]) == [] and ports(deny, [api]) == [(22, 22)]
+    # an inventory that only says the rule uses such groups: left out, as before
+    assert ports(_nsg(("a", 100, "Allow", "*", "22", {"asg": True})), [api]) == []
+    # the finding on the rule counts groups that have a member
+    inv = {"format": "aisec-inventory", "cloud": "azure", "subscription": SUB, "nsgs": {"n": _nsg(
+        ("ssh-to-admins", 100, "Allow", "Internet", "22", {"destinations": [], "source_asgs": [], "destination_asgs": [admin]}))},
+        "vms": [{"name": "jump", "id": "x", "nics": [{"asgs": [admin]}]}]}
+    found = [f for f in azure_findings.parse(inv) if f.rule_id == "azure-nsg-open-to-internet"]
+    assert len(found) == 1 and "to the members of application security group asg-admin" in found[0].description
+    inv["vms"][0]["nics"][0]["asgs"] = []
+    assert not [f for f in azure_findings.parse(inv) if f.rule_id == "azure-nsg-open-to-internet"]   # an empty group
+
+
+def test_a_deny_rule_takes_its_ports_out_of_the_ranges_after_it():
+    assert _minus((8000, 8100), [(8090, 8090)]) == [(8000, 8089), (8091, 8100)]
+    assert _minus((20, 30), [(0, 22), (28, 40)]) == [(23, 27)] and _minus((20, 30), [(0, 65535)]) == []
+    assert _minus((20, 30), [(40, 50)]) == [(20, 30)] and _minus((20, 30), [(20, 20), (30, 30)]) == [(21, 29)]
+
+    def ports(*rules):
+        return [(lo, hi) for (lo, hi), _ in allowed_from_internet(_nsg(*rules))]
+
+    assert ports(("d", 100, "Deny", "*", "8090"), ("a", 200, "Allow", "*", "8000-8100")) == [(8000, 8089), (8091, 8100)]
+    assert ports(("d", 100, "Deny", "*", "3389"), ("a", 200, "Allow", "*", "*")) == [(0, 3388), (3390, 65535)]
+    assert ports(("a", 100, "Allow", "*", "8000-8100"), ("d", 200, "Deny", "*", "8090")) == [(8000, 8100)]   # too late
+    assert ports(("d", 100, "Deny", "*", "22", {"protocol": "Udp"}), ("a", 200, "Allow", "*", "20-30")) == [(20, 30)]
+    assert ports(("d", 100, "Deny", "198.51.100.0/24", "22"), ("a", 200, "Allow", "*", "20-30")) == [(20, 30)]
+
+
+def test_a_resource_closed_to_public_networks_costs_more_and_says_so(inv):
+    assert closed({"public_network_access": "Disabled"}) == "public network access is disabled: private endpoints only"
+    assert closed({"public_network_access": "disabled", "default_action": "Allow"})    # key vaults write it in lower case
+    assert closed({"public_network_access": "Enabled", "default_action": "Deny"}) == \
+        "its firewall denies by default: the networks it lists only"
+    assert closed({"public_network_access": "Enabled", "default_action": "Allow"}) == "" and closed({}) == ""
+    edges = _edges(build_graph(inv))
+    vault = edges[(VMSS_MI, "secret:kv/kv-prod-internal")]
+    assert vault.cost == 3 and vault.technique == ("reads the secrets (Key Vault Secrets User); public network access is "
+                                                   "disabled: private endpoints only, so the token has to be used from an allowed network")
+    account = edges[(VMSS_MI, "bucket:stprodinternal")]
+    assert account.cost == 3 and "its firewall denies by default" in account.technique
+    # the open ones are what they were
+    assert edges[("mi:rg-prod/id-reports", "secret:kv/kv-prod")].cost == 1 and "allowed network" not in \
+        edges[("mi:rg-prod/id-reports", "secret:kv/kv-prod")].technique
+    # a public container behind the firewall is not one step from the internet; the open account still is
+    assert (INTERNET, "bucket:stprodinternal") not in edges and (INTERNET, "bucket:stpublicassets") in edges
+    opened = copy.deepcopy(inv)
+    next(a for a in opened["storage_accounts"] if a["name"] == "stprodinternal")["default_action"] = "Allow"
+    assert (INTERNET, "bucket:stprodinternal") in _edges(build_graph(opened))
+
