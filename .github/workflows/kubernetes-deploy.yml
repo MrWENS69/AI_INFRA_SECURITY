@@ -132,8 +132,12 @@ jobs:
           curl -sSfLo "$RUNNER_TEMP/bin/kubehound" "https://github.com/DataDog/KubeHound/releases/download/v${KUBEHOUND_VERSION}/kubehound-Linux-x86_64"
           echo "${KUBEHOUND_SHA256}  $RUNNER_TEMP/bin/kubehound" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kubehound"
-          mkdir -p out
-          kubehound -y
+          mkdir -p out "$RUNNER_TEMP/kh-dump"
+          # the three steps of a KubeHound run, spelled out: only `dump` has the non-interactive flag (-y)
+          kubehound backend up
+          kubehound dump local "$RUNNER_TEMP/kh-dump" -y || { kubehound dump local --help; exit 1; }
+          archive=$(find "$RUNNER_TEMP/kh-dump" -name '*.tar.gz' | head -n 1)
+          kubehound ingest local "${archive:-$RUNNER_TEMP/kh-dump}" || { find "$RUNNER_TEMP/kh-dump" | head -n 40; kubehound ingest local --help; exit 1; }
           uv run --no-project --with "gremlinpython==${GREMLINPYTHON_VERSION}" python scripts/kubehound_export.py --out out/kubehound-paths.json
           uv run --no-sync aisec recon k8s --kubeconfig "$KUBECONFIG" --out out/kind-k8s-inventory.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

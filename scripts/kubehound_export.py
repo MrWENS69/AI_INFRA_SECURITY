@@ -4,7 +4,9 @@ KubeHound (DataDog) keeps its results in a graph database and has no file export
 endpoint for the paths to critical assets and writes them as plain JSON, the input of `aisec ingest` (see
 aisec/ingest/kubehound.py).
 
-    kubehound -y                                             # collect the current cluster into the local backend
+    kubehound backend up                                     # JanusGraph, MongoDB and the UI (Docker Compose)
+    kubehound dump local /tmp/kh-dump -y                     # collect the current cluster (kubeconfig context)
+    kubehound ingest local /tmp/kh-dump/<archive>.tar.gz     # build the graph
     uv run --no-project --with gremlinpython==3.7.3 python scripts/kubehound_export.py --out out/kubehound-paths.json
     uv run aisec run -i out/kubehound-paths.json
 
