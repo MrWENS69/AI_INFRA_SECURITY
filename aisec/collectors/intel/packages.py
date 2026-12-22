@@ -458,5 +458,9 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
     for (name, version), ids in sorted(wanted.items()):
         also = frozenset(b for b, _ in built.get(name, []))
         per_package[(name, version)] = ([_advisory(details[i], ecos, name, also) for i in ids], len(hits[(name, version)]))
-    return _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
-                   manager=str((inv.get("packages") or {}).get("manager") or ""))
+    findings, summary = _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
+                                manager=str((inv.get("packages") or {}).get("manager") or ""))
+    undecided = (inv.get("os") or {}).get("streams_enabled")
+    if undecided and eco.startswith("Red Hat:"):      # repositories of several streams enabled together on the host
+        summary["streams_enabled"] = list(undecided)
+    return findings, summary

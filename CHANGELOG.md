@@ -17,6 +17,12 @@ minor version may change Python import paths, never the command line without a n
   enabled is not in a package list) and are counted. On real images: Amazon Linux 2023 of October 2024, 30 of 78
   source packages with a fix, the current image none; Oracle Linux 8.6, 53 of 137, 8.10 none. (#278)
 
+- `aisec recon host`: a Red Hat host says whether it is **held on an extended support stream** (EUS, E4S, AUS,
+  TUS...). The names of its enabled repositories are read (the section names and `enabled` lines of the `.repo`
+  files, nothing else), the stream is written in the inventory, and `aisec research versions` then reads that
+  stream without `--stream`. The standard and an extended stream enabled together is reported as not decided.
+  Only the stream is kept. (#280)
+
 ### Fixed
 
 - The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.

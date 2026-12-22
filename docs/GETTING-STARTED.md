@@ -1297,9 +1297,26 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
 - **A Red Hat host held on an extended support stream** gets other fixes than the standard stream, filed apart
   (`Red Hat:rhel_eus:9.4::baseos`, `rhel_e4s`, `rhel_aus`, `rhel_tus`, `rhel_eus_long_life` for releases 8 and
   9; `Red Hat:enterprise_linux_eus:10.0` for release 10; names from OSV's export). A package list does not say a
-  host is held, so it is a declaration: `aisec research versions --stream eus`, or `"stream": "eus"` in the
-  `os` of a host inventory. The stream of the host's own minor release is then asked **instead of** the
-  standard one, and every finding says so. A stream the release does not have is reported, and nothing is
+  host is held: **`aisec recon host` reads it from the repositories the host has enabled** and writes
+  `"stream": "eus"` in the `os` of its inventory, and for an inventory that does not say it, it is a
+  declaration: `aisec research versions --stream eus`. The stream of the host's own minor release is then asked
+  **instead of** the standard one, and every finding says so.
+  - What is read: the section names and the `enabled` lines of `/etc/yum.repos.d/*.repo`, and no other line
+    (a `.repo` file also holds URLs and the paths of the client certificates of a subscription). DNF: "all
+    *.repo files found under /etc/yum.repos.d", "The section name of the repository in brackets serve as repo ID
+    reference", and `enabled` "The default is True".
+  - How it is decided: Red Hat names the base repositories of a stream after it
+    (`rhel-9-for-x86_64-baseos-eus-rpms`, and `e4s`, `aus`, `tus`, `e6s`, `extended-eus`; taken from Red Hat's
+    own table of repositories, with the `rhui` names of cloud images), and says that EUS "can be activated for
+    individual systems by subscribing them to the matching EUS repository(s)" and that the standard base
+    repository "is mutually exclusive with any EUS repositories". One stream enabled and the standard
+    repositories off: the host is on that stream. Both enabled, or two streams: not decided, the standard
+    stream is read and the output says what is enabled.
+  - Only the stream is kept: the names of the repositories are not (a Satellite names them after the
+    organization), nor anything of the subscription. The release set with `subscription-manager release` is
+    not read (where it is kept is not in the pages read): the minor release is the one the host runs.
+    Not checked on a subscribed host: the repository names are Red Hat's, the file is in the format DNF
+    documents. A stream the release does not have is reported, and nothing is
   asked in its place. Checked on the packages of Red Hat's UBI 9.4 image (137 source packages): 24 have a fix
   in the extended stream of 9.4, at `el9_4` builds; on the standard stream the same list gives 48, at builds of
   later minor releases a held host does not get.
@@ -1357,8 +1374,7 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
 - **The version proposed** for a package is the highest of its fixes, compared the way its package manager
   compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
   themselves, and Alpine's is written from its specification of a version (apk-package(5)) and agrees with the
-  738 comparisons of apk-tools' own test data (it is not run against `apk` here). `aisec recon host` does not read whether a Red Hat host is held on a minor
-  release: without the declaration above, the standard stream is assumed and said.
+  738 comparisons of apk-tools' own test data (it is not run against `apk` here).
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control
