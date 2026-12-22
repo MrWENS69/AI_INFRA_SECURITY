@@ -86,7 +86,11 @@ def test_the_three_escape_shapes_are_refused_with_the_constraint_named(enforced)
 
 
 def test_the_ignore_label_cannot_be_put_on_a_namespace_gatekeeper_was_not_told_about(enforced):
-    assert kubectl("create", "namespace", EXCLUDED).returncode == 0
+    # Gatekeeper's own webhook on namespaces answers within 3 seconds or the request fails ("context deadline
+    # exceeded", seen once right after the rollout): the creation waits for it, as the other steps do
+    wait("the namespace to be created", lambda: (p := kubectl("create", "namespace", EXCLUDED)).returncode == 0
+         or "AlreadyExists" in p.stderr, seconds=120)
+    assert kubectl("get", "namespace", EXCLUDED).returncode == 0
     proc = kubectl("label", "namespace", EXCLUDED, "admission.gatekeeper.sh/ignore=test")
     print(f"\nlabelling a namespace that is not exempt: exit {proc.returncode}: {(proc.stderr or proc.stdout).strip()[-300:]}")
     assert proc.returncode != 0 and "gatekeeper" in proc.stderr
