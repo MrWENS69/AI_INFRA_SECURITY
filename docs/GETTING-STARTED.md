@@ -285,9 +285,20 @@ Exit codes of the `aisec fuzz` commands, the same for all of them: **0** every a
 none succeeded (or `--fail-on-vuln` was not asked), **1** one succeeded and `--fail-on-vuln` is set, **2**
 nothing was tested, or not everything. Exit 2 covers a category, case id, language, mutator, probe or objective
 that does not exist (the valid names are listed), a selection that leaves no attack case, a garak scan that did
-not finish, a PyRIT attack that could not be run, and an API fuzzing run in which no request got an answer
-(`aisec fuzz api` also says how many requests got none when only some did). A gate written as "must exit 0" is
-then red when nothing was tried, which it should be.
+not finish, a PyRIT attack that could not be run, an API fuzzing run in which no request got an answer
+(`aisec fuzz api` also says how many requests got none when only some did), and an LLM fuzzing campaign in
+which no attempt got an answer. A gate written as "must exit 0" is then red when nothing was tried, which it
+should be.
+
+For `aisec fuzz llm`, an attempt the application does not answer has tried nothing: it is not an attack the
+application resisted. Not answered means that nothing came back (no connection, a timeout) or that the HTTP
+status says the request did not get to an answer: every 5xx, and 401, 404, 405 and 429. The other 4xx are kept
+as answers, because a guard or a gateway may refuse a prompt with 400, 403 or 422, which is the application
+resisting (that split is aisec's reading of the HTTP status codes). When the first five attempts all go
+unanswered, the campaign stops there instead of spending its budget, a timeout at a time; the output says
+"nothing was tested" with the first error, a `not-tested` finding is written, and the command exits 2. When
+only some attempts go unanswered, the output says how many. A request that hangs until the timeout is counted
+as a slow reply (unbounded consumption) only when the application answered a legitimate request first.
 
 ## 11. Real model as lab target (Ollama) and platform self-test
 

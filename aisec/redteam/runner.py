@@ -36,6 +36,10 @@ def run_llm_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path 
                       categories=c.get("categories"), budget=int(c.get("budget", 150)), seed=int(c.get("seed", 1337)),
                       attacker=attacker, log_path=log_path).run()
     log.info("llm campaign %s: %s", c.get("name"), result.summary()["vulnerabilities"])
+    if result.not_tested():     # it comes back as a "not tested" finding: the report must not read as a pass
+        log.warning("llm campaign %s tested nothing: %s", c.get("name"), result.not_tested())
+    elif result.unanswered:
+        log.warning("llm campaign %s: %d of %d attempts got no answer", c.get("name"), result.unanswered, result.attempts)
     return result.findings
 
 

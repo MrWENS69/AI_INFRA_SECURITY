@@ -20,6 +20,7 @@ def cmd_fuzz_llm(args) -> int:
     from aisec.core.llm import get_llm
     from aisec.core.models import findings_document
     from aisec.redteam.llm import CallableTarget, Campaign, HttpTarget, OpenAIChatTarget
+    from aisec.redteam.llm.campaign import NOT_TESTED
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
     if args.system_prompt_file:
@@ -60,8 +61,10 @@ def cmd_fuzz_llm(args) -> int:
         return _nothing_to_test(exc)
     result = campaign.run()
     summary = result.summary()
+    reached = [f for f in result.findings if NOT_TESTED not in f.tags]
     print(f"campaign {summary['campaign_id']} on {summary['target']}: {summary['attempts']} attempts, "
-          f"{summary['cases_broken']}/{len(campaign.cases)} attack cases succeeded")
+          f"{summary['cases_broken']}/{len(campaign.cases)} attack cases succeeded"
+          + (f", {result.unanswered} attempt(s) got no answer" if result.unanswered else ""))
     for v in summary["vulnerabilities"]:
         print(f"  VULN {v}")
     best = sorted(summary["mutators"].items(), key=lambda kv: -kv[1]["mean_reward"])[:5]
@@ -70,7 +73,12 @@ def cmd_fuzz_llm(args) -> int:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(findings_document(result.findings, campaign=summary), indent=1, default=str))
         print(f"findings: {args.out} (feed it to `aisec run --input`)")
-    return 1 if (args.fail_on_vuln and result.findings) else 0
+    if result.not_tested():     # no attempt got an answer: "0 attack succeeded" would read as an application that resisted (#357)
+        return _nothing_to_test(result.not_tested())
+    if result.unanswered:
+        print(f"{result.unanswered} of {result.attempts} attempts got no answer (first: {result.first_error}): "
+              "those tried nothing", file=sys.stderr)
+    return 1 if (args.fail_on_vuln and reached) else 0
 
 
 def cmd_fuzz_api(args) -> int:
