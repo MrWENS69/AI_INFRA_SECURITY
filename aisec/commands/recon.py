@@ -197,7 +197,11 @@ def cmd_recon_host(args) -> int:
         return 2
     runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
                                                         known_hosts=args.known_hosts, authorized=args.authorized)
-    inv = HostRecon(runner, args.name or runner.host).collect()
+    try:
+        inv = HostRecon(runner, args.name or runner.host).collect()
+    except ConnectionError as exc:      # the host does not answer over ssh: said in a line, not a traceback
+        print(f"nothing was read: {exc}", file=sys.stderr)
+        return 2
     write_inventory(args.out, inv)
     findings = host.parse(inv)
     print(f"host {inv['host']}: {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")

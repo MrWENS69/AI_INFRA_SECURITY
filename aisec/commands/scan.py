@@ -312,7 +312,13 @@ def cmd_sast(args) -> int:
     from aisec.collectors.sast import semgrep as sast
     from aisec.ingest import semgrep
 
-    report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
+    try:
+        report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        # a folder that is not there, no profile for its files, Semgrep that failed or scanned no file: said in a
+        # line, and the exit code is not the one of a scan with nothing to report
+        print(f"nothing was scanned: {exc}", file=sys.stderr)
+        return 2
     findings = semgrep.parse(report)
     print(f"{len(findings)} finding(s) in {args.path} ({args.profile} profile) -> {args.out} "
           "(feed it to `aisec run -i`)")

@@ -86,6 +86,11 @@ def semgrep_command(path: str | Path, out: str | Path, profile: str, registry: l
     return cmd + targets
 
 
+class NothingScanned(RuntimeError):
+    """Semgrep ran and scanned no file: an empty folder (a volume that is not mounted, a checkout that did not
+    happen) or no file of the profile's languages. Not a project with nothing to report (#359)."""
+
+
 def scan(path: str | Path, out: str | Path, profile: str = "php", registry: list[str] | None = None,
          timeout: int = 1800) -> dict:
     if not Path(path).is_dir():
@@ -95,7 +100,14 @@ def scan(path: str | Path, out: str | Path, profile: str = "php", registry: list
                           timeout=timeout)
     if proc.returncode not in (0, 1):  # 1 = findings with --error, not a failure
         raise RuntimeError(f"semgrep failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
-    return json.loads(Path(out).read_text())
+    report = json.loads(Path(out).read_text())
+    # Semgrep's report lists the files it scanned (paths.scanned). None: nothing was looked at, which "0 findings"
+    # would hide. A report without that list (another version of Semgrep) is not judged.
+    scanned = (report.get("paths") or {}).get("scanned") if isinstance(report, dict) else None
+    if scanned is not None and not scanned:
+        Path(out).unlink(missing_ok=True)      # nothing to ingest: an empty report would read as a clean scan
+        raise NothingScanned(f"semgrep scanned no file in {path} with the {profile} profile: nothing was looked at")
+    return report
 
 
 @register("sast", keys={"path", "profile", "registry"})

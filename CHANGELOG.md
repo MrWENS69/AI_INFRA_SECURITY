@@ -18,6 +18,17 @@ minor version may change Python import paths, never the command line without a n
   modules, and Red Hat, whose repositories need an entitlement. Nothing is read from the version number.
   (#352)
 
+### Fixed
+
+- `aisec sast` (and the `sast` collector) reported a Semgrep scan of no file as a clean one: "0 finding(s)",
+  exit 0, on an empty folder (what a volume that is not mounted looks like) and on a folder with no file of
+  the profile's languages. Semgrep's own report lists the files it scanned; when that list is empty the scan
+  now fails ("nothing was scanned", exit 2, nothing written), and the collector run with it. Measured with
+  Semgrep 1.190.0 before and after. In the same family: ZAP is no longer started on a site that does not
+  answer (`aisec scan zap`, the `zap-baseline` collector), as the web reconnaissance and nuclei since #356,
+  and `aisec recon host` on a host that does not answer over ssh, `aisec sast` on a folder that is not there
+  or with no profile for its files, say it in one line and exit 2 instead of a traceback. (#359)
+
 ### Changed
 
 - The comparison of a module package with the advisories of its own stream is checked on two more real images,

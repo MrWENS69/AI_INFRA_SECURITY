@@ -165,6 +165,13 @@ the sites that did not answer, look at the others, and exit 2 when one was left 
 that does not answer, TruffleHog on a folder that is not there and the cloud inventories on an endpoint that
 does not answer already failed.
 
+The same holds for the three other collectors that go to a target. `zap-baseline` asks the site that first
+request too, and ZAP is not started on a site that does not answer. `sast` reads, in Semgrep's own report,
+the list of the files it scanned: when it is empty (an empty folder, which is what a volume that is not
+mounted looks like, or no file of the profile's languages), the run fails and nothing is written, where it
+gave "0 finding(s)". `recon-host` fails when the host does not answer over ssh. On the command line,
+`aisec scan zap`, `aisec sast` and `aisec recon host` say it in one line and exit 2.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)
