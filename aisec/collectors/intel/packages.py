@@ -389,6 +389,18 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
                       **({"extended_support_only": extended} if extended else {})}
 
 
+def _epoch_unknown(sources: list[tuple], built: dict[str, list[tuple]]) -> set[str]:
+    """The source packages whose epoch a package list does not give. rpm records, for each installed binary, its
+    own epoch and the source rpm it was built from (``lvm2-2.03.14-15.el8_10.3.src.rpm``): the version and release
+    of the source, not its epoch. The inventory takes it from an installed binary that has the version of the
+    source; when none has (``device-mapper-libs`` 1.02 is built from ``lvm2`` 2.03, epoch 8), the source is written
+    without an epoch. Comparing it as 0 would put every fix above it: it is not compared by its own name."""
+    def bare(version: str) -> str:
+        return version.rpartition(":")[2]
+    return {name for name, version in sources
+            if built.get(name) and not any(bare(v) == bare(version) for _, v in built[name])}
+
+
 def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tuple[list[Finding], dict]:
     """The same, for a distribution whose advisories are read from its own repository: an installed package older
     than the one an advisory ships has that fix to install. What has no fix yet is not in that source."""
@@ -404,6 +416,7 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
                     "reason": f"the advisories of {eco} could not be read from its repository"
                               + (f" ({'; '.join(unread)})" if unread else "")}
     per_package: dict[tuple[str, str], tuple[list[dict], int]] = {}
+    unknown = _epoch_unknown(sources, built)
     streams = 0     # installed packages built for a module stream: which stream is enabled is not in a package list
     for name, version in sources:
         found: dict[str, dict] = {}
@@ -411,7 +424,8 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
             streams += 1
             continue
         # the installed binary packages with the binary packages an advisory ships, the source with the sources
-        for key, installed in [((name, True), version), *(((b, False), v) for b, v in built.get(name, []))]:
+        for key, installed in [*([((name, True), version)] if name not in unknown else []),
+                               *(((b, False), v) for b, v in built.get(name, []))]:
             if updateinfo.modular(installed):
                 continue
             have = package_versions.evr(installed)
@@ -446,7 +460,9 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
                         "that still gets security updates, or to its extended support channel.",
             fix_available=False, tags=["host-package", eco, "end-of-updates"],
             raw={"ecosystem": eco, "advisories_until": until}))
+    left = len(unknown & {name for name, _ in sources})
     return findings, {**summary, **({"advisories_until": until} if until else {}),
+                      **({"sources_epoch_unknown": left} if left else {}),
                       **({"checksum": "sha1"} if repos.sha1_only(os_) else {}),
                       **({"module_streams_not_compared": streams} if streams else {}),
                       **({"repositories_not_read": unread} if unread else {})}
@@ -471,7 +487,11 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
     # rpm: an advisory names the source package (Rocky Linux, mostly) or the binary ones (AlmaLinux), so both
     # are asked and what the binaries of a source return is counted with that source
     built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
-    asked = list(dict.fromkeys(sources + [b for name, _ in sources for b in built.get(name, [])]))
+    # a source whose epoch is not known (no installed binary has its version) is not asked by its own name, as if
+    # its epoch were 0: its installed binaries are, with their exact version
+    unknown = _epoch_unknown(sources, built)
+    by_name = [src for src in sources if src[0] not in unknown]
+    asked = list(dict.fromkeys(by_name + [b for name, _ in sources for b in built.get(name, [])]))
     ecos = tuple(repositories(inv.get("os")))   # one ecosystem, or every repository / module of the release
     answers: dict[tuple[str, str], list[str]] = {}
     for one in ecos:
@@ -479,7 +499,7 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
             answers.setdefault(pkg, []).extend(ids)
     hits: dict[tuple[str, str], list[str]] = {}
     for src in sources:
-        ids = [i for pkg in [src, *built.get(src[0], [])] for i in answers.get(pkg, [])]
+        ids = [i for pkg in [*([src] if src[0] not in unknown else []), *built.get(src[0], [])] for i in answers.get(pkg, [])]
         if ids:
             hits[src] = list(dict.fromkeys(ids))
     wanted: dict[tuple[str, str], list[str]] = {}
@@ -503,4 +523,6 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
     undecided = (inv.get("os") or {}).get("streams_enabled")
     if undecided and eco.startswith("Red Hat:"):      # repositories of several streams enabled together on the host
         summary["streams_enabled"] = list(undecided)
+    if unknown & {name for name, _ in sources}:
+        summary["sources_epoch_unknown"] = len(unknown & {name for name, _ in sources})
     return findings, summary

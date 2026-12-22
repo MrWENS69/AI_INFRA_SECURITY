@@ -1288,7 +1288,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   from. Rocky Linux files most advisories under the source package, AlmaLinux under the binary packages, and
   Rocky Linux has some under a binary name only: each source is asked under its own name and under its
   binaries' names, and the answers are counted once per source. The epoch is part of the version
-  (`1:3.0.7-24.el9`); without it every older advisory would match. On the Rocky Linux 9.3 minimal container
+  (`1:3.0.7-24.el9`); without it every older advisory would match. rpm gives the epoch of each binary and the
+  source rpm it was built from, which carries no epoch: the source takes it from an installed binary of the
+  same version. When there is none (`device-mapper-libs` 1.02 is built from `lvm2` 2.03, epoch 8, and a minimal
+  system does not have `lvm2` itself), the epoch of the source is **not known** and it is not asked by its own
+  name: compared as 0, every fix would be above it. Its installed binaries are asked, with their exact
+  version, and the output counts such sources. Before that, the current AlmaLinux 8 image was told to update
+  lvm2 to an older build than the one it has. On the Rocky Linux 9.3 minimal container
   image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
 - **openSUSE Leap**: advisories are filed under the source package, and OSV has no severity for them: the
   packages with a fix to install come as one finding that says "not rated by the distribution in OSV" (a

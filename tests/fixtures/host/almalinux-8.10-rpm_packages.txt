@@ -1,0 +1,4 @@
+device-mapper	8:1.02.181-15.el8_10.3	lvm2-2.03.14-15.el8_10.3.src.rpm
+device-mapper-libs	8:1.02.181-15.el8_10.3	lvm2-2.03.14-15.el8_10.3.src.rpm
+expat	0:2.5.0-6.el8_10	expat-2.5.0-6.el8_10.src.rpm
+sqlite-libs	0:3.26.0-21.el8_10	sqlite-3.26.0-21.el8_10.src.rpm
