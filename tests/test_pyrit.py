@@ -318,11 +318,14 @@ def test_real_pyrit_campaigns_against_the_lab_with_a_scripted_attacker(tmp_path,
         Attacker.filtered_from = 0
     finally:
         server.shutdown()
-    # no attacker at all
+    # no attacker at all. The port stays bound, and not listening, while the campaign runs: a connection to it is
+    # refused, and the lab target, which the campaign starts on a free port, cannot be given it. Released first, it
+    # was given to the lab target once in the CI, and the "attacker" answered (#385).
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         closed = s.getsockname()[1]
-    code, results, findings, err = campaign("nobody", "--attack", "red_teaming", url=f"http://127.0.0.1:{closed}/v1")
+        code, results, findings, err = campaign("nobody", "--attack", "red_teaming",
+                                                url=f"http://127.0.0.1:{closed}/v1")
     assert [r["outcome"] for r in results["results"]] == ["error"]
     assert code == 2 and [f["rule_id"] for f in findings] == ["not-tested:canary-leak"]
     assert "canary-leak: ConnectError: All connection attempts failed" in err
