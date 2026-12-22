@@ -762,7 +762,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | internet -> application | a client secret that is not expired and older than 90 days, on the application or its service principal (cost 3, as an old AWS access key or GCP service-account key) |
 | owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
 | Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
-| internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access, which may still ask for a second factor at sign-in, is not read, and the move says so |
+| internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access is then read: the move is dropped when the policies close the sign-in, and says why they do not otherwise (see below) |
 | member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
@@ -787,11 +787,43 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   a group may be missing.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
-  holds a role and has no second factor it may use), and `azure-entra-not-read` when Graph could not be read:
-  the graph is then built as before, with principals shown by object id.
-- Not read: Conditional Access, the users the graph does not name, the groups a principal is in when no role
-  names them, roles scoped to an administrative unit, eligible (PIM) assignments, and the permissions an
-  application holds on Microsoft Graph itself.
+  holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
+  `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
+  by object id.
+- Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
+  eligible (PIM) assignments, named locations, and the permissions an application holds on Microsoft Graph
+  itself.
+
+**Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
+account asked for more than its password? (`identity/conditionalAccess/policies` and
+`policies/identitySecurityDefaultsEnforcementPolicy`, permission `Policy.Read.All`, both asked without query
+option.) The rule, and what it rests on in Microsoft's documentation:
+
+- Every enabled policy that applies must be satisfied; a policy in report-only mode is not enforced; an
+  exclusion wins over an inclusion; a group covers its nested groups; a directory role scoped to an
+  administrative unit or to one object is not counted.
+- A user who must do multifactor authentication and has no method is asked to register one. So "require
+  multifactor authentication for all users" does not stop whoever knows the password of such an account: the
+  way in stays, and the move says so. It is closed when an enforced policy also protects the user action
+  **Register security information** for that account (Microsoft's template for it is created in report-only
+  mode: a tenant that never switched it on is not protected). This step is our reading of Microsoft's
+  statements, not a sentence of theirs.
+- A policy that blocks, or that asks for a compliant or hybrid-joined device, closes the sign-in by itself.
+- A policy only counts when its conditions cannot be stepped around: every client app, every device platform
+  (Microsoft: the platform comes from the user agent and "isn't verified"), every location or every location but
+  the trusted ones (the finding then says "from outside the trusted locations"), no risk level.
+- **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
+  applications or with applications left out, on named locations, with a device filter, whose grant is an
+  approved application, a custom control or a strength that gives no multifactor claim, that names guests while
+  the account is one, or that names a directory role the account holds through a group. A policy that is not
+  decided closes nothing: the account stays a way in.
+- To decide "is this account in the group / does it hold the role a policy names", the members of those groups
+  and the holders of those roles are read (up to 40 of each); only the users the graph already names are kept.
+  Of the accounts a policy lists, likewise: an emergency account that the graph does not name is not copied.
+- When Graph refuses the policies (`azure-conditional-access-not-read`), the accounts without a second factor
+  are shown as a way in, and the move says the policies were not read.
+- Checked against Microsoft's published contract (the Graph metadata) and documentation, and on the lab server.
+  Not checked on a live tenant.
 
 **Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
 one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
@@ -830,8 +862,8 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Conditional Access in Microsoft Entra ID, load
-balancers and
+evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
+(named in the output), load balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
 here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
 it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
@@ -1011,7 +1043,8 @@ uv run aisec run -i out/versions.json
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
 ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
-15.6`), so a backported fix counts as fixed.
+15.6`, and per repository or module for Red Hat Enterprise Linux 8 and 9 and SLES 15), so a backported fix counts
+as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1037,10 +1070,24 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119
   source packages, nothing pending) and packages of the 15.6 release repository, for which the fixed versions
   proposed are the ones the current image has.
+- **Red Hat Enterprise Linux 8 and 9**: Red Hat files its advisories per repository
+  (`Red Hat:enterprise_linux:9::baseos`, `::appstream`, `::crb`... twelve names, taken from OSV's own export),
+  and a package list does not say which repository a package came from: every repository of the release is
+  asked and the answers are counted together. Severity is Red Hat's CVSS vector. The **standard stream** is
+  assumed, and every finding says so: a host held on an Extended Update Support minor release
+  (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
+  minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
+  image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **SUSE Linux Enterprise Server 15 SPn**: filed per module (`SUSE:Linux Enterprise Module for Basesystem 15
+  SP6`... twenty-two names, from OSV's export), by source package, without a severity. Once the general support
+  of a service pack has ended, its fixes are filed under `Linux Enterprise Server 15 SPn-LTSS` and `Linux
+  Enterprise Server for SAP Applications 15 SPn` only: those are counted apart (`extended_support_only`) and
+  the finding says a host without that subscription gets them by moving to the next service pack. Checked on
+  SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix, 71 of the 78 fixes in the long-term
+  support only.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
-  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux (its advisories
-  are split by product and repository, which the package list does not give); SUSE Linux Enterprise and
-  Tumbleweed (filed per module or for a rolling release: not checked on a real package set yet); and anything
+  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux 10, SLES 12 and
+  16, SLED, SLE Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan

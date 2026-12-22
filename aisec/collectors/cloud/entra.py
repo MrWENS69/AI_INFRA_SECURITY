@@ -10,8 +10,12 @@ directory itself (every user, every group, memberships) is not listed.
 Permissions: Application.Read.All and RoleManagement.Read.Directory; User.Read.All and Group.Read.All for the
 display names; AuditLog.Read.All for the authentication methods report (whether a named user has a second factor
 it may use: two booleans, nothing about the methods themselves); GroupMember.ReadBasic.All for the members of the
-groups the graph names (their id and what they are; Member.Read.Hidden for a group with hidden membership). The token comes from ``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource
-https://graph.microsoft.com/``. Without one, or when Graph refuses, the Azure graph is built without it.
+groups the graph names (their id and what they are; Member.Read.Hidden for a group with hidden membership);
+Policy.Read.All for Conditional Access, which is only read when a named user has no second factor: who each
+policy applies to, on what, from where and what it asks for (aisec/paths/conditional_access.py decides what that
+closes). Of the accounts a policy names, only the ones the graph already names are kept. The token comes from
+``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource https://graph.microsoft.com/``. Without
+one, or when Graph refuses, the Azure graph is built without it.
 """
 from __future__ import annotations
 
@@ -32,7 +36,7 @@ REQUESTS = {
     "service_principals": ("servicePrincipals", ("id", "appId", "displayName", "servicePrincipalType", "accountEnabled",
                                                  "passwordCredentials", "keyCredentials")),
     "service_principal_owners": ("servicePrincipals/{id}/owners", ("id",)),
-    "user": ("users/{id}", ("id", "displayName", "accountEnabled")),
+    "user": ("users/{id}", ("id", "displayName", "accountEnabled", "userType", "creationType")),
     "group": ("groups/{id}", ("id", "displayName")),
     "role_assignments": ("roleManagement/directory/roleAssignments", ("id", "principalId", "roleDefinitionId",
                                                                       "directoryScopeId")),
@@ -41,9 +45,34 @@ REQUESTS = {
                                                                                     "isMfaCapable")),
     # the members of a group the graph names, nested groups flattened: their id and what they are
     "group_members": ("groups/{id}/transitiveMembers", ("id",)),
+    # Conditional Access policies and security defaults, when a named user has no second factor
+    "conditional_access": ("identity/conditionalAccess/policies", ("id", "displayName", "state", "conditions",
+                                                                   "grantControls")),
+    "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ("id", "isEnabled")),
 }
 # requests sent without any OData query option: the fields are read from the whole answer
-PLAIN = {"registration", "group_members"}
+PLAIN = {"registration", "group_members", "conditional_access", "security_defaults"}
+# what is read inside a policy (the nested fields of the metadata extract; a test compares them)
+POLICY_FIELDS = {
+    "conditions": ("applications", "authenticationFlows", "clientAppTypes", "clientApplications", "devices",
+                   "insiderRiskLevels", "locations", "platforms", "servicePrincipalRiskLevels", "signInRiskLevels",
+                   "userRiskLevels", "users"),
+    "conditions.users": ("includeUsers", "excludeUsers", "includeGroups", "excludeGroups", "includeRoles",
+                         "excludeRoles", "includeGuestsOrExternalUsers", "excludeGuestsOrExternalUsers"),
+    "conditions.applications": ("includeApplications", "excludeApplications", "includeUserActions",
+                                "includeAuthenticationContextClassReferences", "applicationFilter"),
+    "conditions.locations": ("includeLocations", "excludeLocations"),
+    "conditions.platforms": ("includePlatforms", "excludePlatforms"),
+    "grantControls": ("operator", "builtInControls", "customAuthenticationFactors", "termsOfUse",
+                      "authenticationStrength"),
+    "grantControls.authenticationStrength": ("id", "displayName", "requirementsSatisfied"),
+}
+# the conditions of a policy besides who, what, from where and with which client: named when a policy sets one
+OTHER_CONDITIONS = ("authenticationFlows", "clientApplications", "devices", "insiderRiskLevels",
+                    "servicePrincipalRiskLevels", "signInRiskLevels", "userRiskLevels")
+EVERYONE = ("All", "None", "GuestsOrExternalUsers")   # what includeUsers may hold besides object ids
+MAX_POLICY_GROUPS = 40   # groups whose members are read because a policy (or a role it names) points at them
+MAX_POLICY_ROLES = 40    # directory roles a policy names whose holders are read
 MEMBER_KINDS = {"#microsoft.graph.user": "user", "#microsoft.graph.group": "group",
                 "#microsoft.graph.servicePrincipal": "service-principal"}
 MAX_MEMBERS = 500   # members read per group; a larger group is said to be read in part
@@ -196,7 +225,8 @@ class EntraRecon:
                 got = self._get(kind, id=oid)
                 if got:
                     (users if kind == "user" else groups)[oid] = (
-                        {"name": got[0].get("displayName", ""), "enabled": got[0].get("accountEnabled") is not False}
+                        {"name": got[0].get("displayName", ""), "enabled": got[0].get("accountEnabled") is not False,
+                         **self._outside(got[0])}
                         if kind == "user" else {"name": got[0].get("displayName", "")})
                     break
                 # an id that is not a user is not an error worth a warning: it is then asked as a group, or left
@@ -231,6 +261,132 @@ class EntraRecon:
             for member in group.get("members", []):
                 if member["kind"] == "user" and member["id"] not in users:
                     resolve(member["id"], ["user"])
-        return {"applications": applications, "service_principals": service_principals,
-                "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
-                **({"sign_in_not_read": state["report"]} if state["report"] else {})}
+        out = {"applications": applications, "service_principals": service_principals,
+               "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
+               **({"sign_in_not_read": state["report"]} if state["report"] else {})}
+        # Conditional Access is read for one question only: is an account without a second factor asked for more
+        # than its password? Without such an account among the named users, it is not read at all
+        if any(u.get("enabled") and u.get("mfa_capable") is False for u in users.values()):
+            access = self._conditional_access(users, groups, roles, {sp.get("id", "") for sp in listed})
+            if access is None:
+                out["conditional_access_not_read"] = ("Microsoft Graph did not give the Conditional Access policies "
+                                                      "(Policy.Read.All)")
+            else:
+                out["conditional_access"] = access
+        return out
+
+    @staticmethod
+    def _outside(user: dict) -> dict:
+        """Nothing for a regular member of the tenant (userType Member, created as a work account). A guest or an
+        account created another way may be one of the "guests or external users" of a policy: said so. When Graph
+        did not return the type, that is not known."""
+        if "userType" not in user:
+            return {"guest_or_external": None}
+        return {} if user.get("userType") == "Member" and user.get("creationType") is None else {"guest_or_external": True}
+
+    @staticmethod
+    def _policy(policy: dict, users: dict) -> dict:
+        """What is kept of a Conditional Access policy. Of the users it names, only the ones the graph names; of the
+        applications, whether it is all of them; of an authentication strength, whether it gives a multifactor claim."""
+        cond = policy.get("conditions") or {}
+        who, what = cond.get("users") or {}, cond.get("applications") or {}
+        where, platforms, grant = cond.get("locations"), cond.get("platforms"), policy.get("grantControls")
+        strength = (grant or {}).get("authenticationStrength")
+        targets = what.get("includeApplications") or []
+
+        def named(field: str) -> list[str]:
+            return sorted(v for v in who.get(field) or [] if v in users or v in EVERYONE)
+
+        return {
+            "id": policy.get("id", ""), "name": policy.get("displayName", ""), "state": policy.get("state", ""),
+            "users": {"include": named("includeUsers"), "exclude": named("excludeUsers"),
+                      "include_groups": sorted(who.get("includeGroups") or []),
+                      "exclude_groups": sorted(who.get("excludeGroups") or []),
+                      "include_roles": sorted(who.get("includeRoles") or []),
+                      "exclude_roles": sorted(who.get("excludeRoles") or []),
+                      "include_guests": bool(who.get("includeGuestsOrExternalUsers")),
+                      "exclude_guests": bool(who.get("excludeGuestsOrExternalUsers"))},
+            "applications": {"all": "All" in targets, "selected": len([a for a in targets if a not in ("All", "None")]),
+                             "excluded": len(what.get("excludeApplications") or []),
+                             "filtered": bool(what.get("applicationFilter")),
+                             "user_actions": sorted(what.get("includeUserActions") or [])},
+            "client_apps": sorted(cond.get("clientAppTypes") or []),
+            "locations": {"include": sorted(where.get("includeLocations") or []),
+                          "exclude": sorted(where.get("excludeLocations") or [])} if where else None,
+            "platforms": {"include": sorted(platforms.get("includePlatforms") or []),
+                          "exclude": sorted(platforms.get("excludePlatforms") or [])} if platforms else None,
+            "other_conditions": [name for name in OTHER_CONDITIONS if cond.get(name)],
+            "grant": {"operator": str(grant.get("operator") or "AND").upper(),
+                      "controls": sorted(grant.get("builtInControls") or []),
+                      "strength": {"name": strength.get("displayName", ""),
+                                   "satisfies": strength.get("requirementsSatisfied")} if strength else None,
+                      "terms_of_use": bool(grant.get("termsOfUse")),
+                      "custom": bool(grant.get("customAuthenticationFactors"))} if grant else None}
+
+    def _conditional_access(self, users: dict, groups: dict, roles: list[dict], workloads: set[str]) -> dict | None:
+        """The policies, and what deciding them for the named users needs: which of those users are in the groups a
+        policy names, and which hold the directory roles it names (themselves, at a narrower scope, or through a
+        group). ``workloads``: the service principals' ids, which are not groups. None when the policies cannot be
+        listed."""
+        listed = self._get("conditional_access")
+        if listed is None:
+            return None
+        policies = [self._policy(p, users) for p in listed]
+        live = [p for p in policies if p["state"] != "disabled" and p["grant"]]
+        memberships: dict[str, dict] = {}
+
+        def members(gid: str) -> dict:
+            """The named users in a group, nested groups included. An id that is not a group has none."""
+            if gid in memberships:
+                return memberships[gid]
+            known = groups.get(gid) or {}
+            if "members" in known:
+                got = {"members": sorted(m["id"] for m in known["members"] if m["kind"] == "user" and m["id"] in users),
+                       **({"truncated": True} if known.get("members_truncated") else {})}
+            elif known.get("members_not_read") or len(memberships) >= MAX_POLICY_GROUPS:
+                got = {"not_read": True}
+            else:
+                before = len(self.errors)
+                answer = self._get("group_members", limit=MAX_MEMBERS, id=gid)
+                if answer is None and self.errors[before:] and self.errors[-1]["status"] == 404:
+                    del self.errors[before:]      # not a group, or a group that is gone: nobody is in it
+                    got = {"members": []}
+                elif answer is None:
+                    got = {"not_read": True}
+                else:
+                    got = {"members": sorted({m.get("id", "") for m in answer[:MAX_MEMBERS]} & set(users)),
+                           **({"truncated": True} if len(answer) > MAX_MEMBERS else {})}
+            memberships[gid] = got
+            return got
+
+        named_groups = sorted({g for p in live for g in p["users"]["include_groups"] + p["users"]["exclude_groups"]})
+        named_roles = sorted({r for p in live for r in p["users"]["include_roles"] + p["users"]["exclude_roles"]})
+        in_groups = {gid: members(gid) for gid in named_groups}
+        holders: dict[str, dict] = {}
+        for template in named_roles:
+            if template in DIRECTORY_ROLES:    # already read for the graph
+                assigned = [{"principalId": r["principal_id"], "directoryScopeId": r["scope"]}
+                            for r in roles if r["template_id"] == template]
+            elif len(holders) >= MAX_POLICY_ROLES:
+                assigned = None
+            else:
+                assigned = self._get("role_assignments", {"$filter": f"roleDefinitionId eq '{template}'"})
+            if assigned is None:
+                holders[template] = {"not_read": True}
+                continue
+            direct, scoped, through, partial = set(), set(), set(), False
+            for a in assigned:
+                pid, scope = a.get("principalId", ""), a.get("directoryScopeId") or "/"
+                if pid in users:
+                    (direct if scope == "/" else scoped).add(pid)
+                    continue
+                if pid in workloads:
+                    continue
+                inside = members(pid)             # the holder may be a group
+                partial = partial or bool(inside.get("not_read") or inside.get("truncated"))
+                through |= set(inside.get("members", []))
+            holders[template] = {"direct": sorted(direct), "scoped": sorted(scoped - direct),
+                                 "through_groups": sorted(through - direct), **({"partial": True} if partial else {})}
+        defaults = self._get("security_defaults")
+        return {"policies": policies, "groups": in_groups, "roles": holders,
+                "security_defaults": defaults[0].get("isEnabled") if defaults else None}

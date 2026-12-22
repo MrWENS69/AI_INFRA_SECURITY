@@ -21,6 +21,7 @@ from aisec.paths.azure import (
     allowed_from_internet,
     closed,
 )
+from aisec.paths.conditional_access import sign_in
 
 # ports that should not answer the whole internet: remote administration, databases, cluster and model APIs
 ADMIN_PORTS = {22: "SSH", 3389: "RDP", 23: "telnet", 5900: "VNC", 3306: "MySQL", 5432: "PostgreSQL", 1433: "SQL Server",
@@ -132,10 +133,13 @@ def parse(inv: dict) -> list[Finding]:
                 + "Only the role names and who holds them are read.", f"application {name}",
                 "Give the application the Microsoft Graph permissions it needs instead of a directory role.")
 
+    not_decided: dict[str, str] = {}      # Conditional Access policy -> what was not read or not decided
     for oid, user in sorted(((entra or {}).get("users") or {}).items()):
         if not user.get("enabled", True) or user.get("mfa_capable") is not False:
             continue
         name = user.get("name") or oid
+        verdict = sign_in(entra, oid)
+        not_decided.update(dict(verdict.undecided) if verdict else {})
         # what the account holds itself, and through the groups it is a member of
         through = {gid: g.get("name") or gid for gid, g in (entra.get("groups") or {}).items()
                    if any(m["id"] == oid for m in g.get("members", []))}
@@ -147,16 +151,46 @@ def parse(inv: dict) -> list[Finding]:
             wide = "Owner" in held or bool(directory)
             via = sorted(name_ for gid, name_ in through.items() if s.assignments.get(gid) or any(
                 r["principal_id"] == gid for r in entra.get("directory_roles", [])))
+            holds = f"User {name} holds {', '.join(directory + held)}" + (
+                f" (through group {', '.join(via)})" if via else "")
+            report = ("The authentication methods report says this account has no strong method registered that the "
+                      "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
+                                                  if user.get("mfa_registered") else ""))
+            if verdict and verdict.closed:   # no way in from outside: kept as a low finding, the account still has no method
+                where = " from outside the trusted locations" if verdict.outside_trusted_only else ""
+                add("azure-user-no-mfa", Severity.LOW,
+                    f"{holds} and has no multifactor method it may use; Conditional Access closes its sign-in{where}",
+                    f"{report}. A password alone does not sign it in{where}: {', '.join(verdict.by)} "
+                    + ("apply" if len(verdict.by) > 1 else "applies") + " to the account and "
+                    + ("ask" if len(verdict.by) > 1 else "asks") + " for what a password does not give, the "
+                    "registration of a method included."
+                    + (" From a trusted location, the password is still enough." if where else ""), f"user {name}",
+                    "Give the account a phishing-resistant method (a Temporary Access Pass lets it register one), "
+                    "and keep the policies enforced.")
+                continue
             add("azure-user-no-mfa", Severity.HIGH if wide else Severity.MEDIUM,
-                f"User {name} holds {', '.join(directory + held)}"
-                + (f" (through group {', '.join(via)})" if via else "") + " and has no multifactor method it may use",
-                "The authentication methods report says this account has no strong method registered that the "
-                "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
-                                            if user.get("mfa_registered") else "")
-                + ": a guessed or reused password is enough to sign in, unless a Conditional Access policy asks for "
-                "multifactor authentication, which is not read here.", f"user {name}",
-                "Register a phishing-resistant method for the account and require multifactor authentication for "
-                "privileged roles with Conditional Access.")
+                f"{holds} and has no multifactor method it may use",
+                f"{report}: a guessed or reused password is enough to sign in"
+                + (", unless a Conditional Access policy asks for multifactor authentication, which was not read."
+                   if verdict is None else f". {verdict.why[0].upper()}{verdict.why[1:]}."
+                   + (f" Not decided: {verdict.note()}." if verdict.undecided else "")), f"user {name}",
+                "Register a phishing-resistant method for the account, require multifactor authentication for "
+                "privileged roles with Conditional Access, and protect the user action Register security "
+                "information with an enforced policy (a Temporary Access Pass lets a new account register).")
+    if not_decided:
+        listed = sorted(not_decided.items())
+        add("azure-conditional-access-not-decided", Severity.LOW,
+            f"{len(listed)} Conditional Access polic{'y' if len(listed) == 1 else 'ies'} could not be decided for the "
+            "accounts without a second factor",
+            "; ".join(f"{policy}: {reason}" for policy, reason in listed[:10]) + ("..." if len(listed) > 10 else "")
+            + ". A policy that is not decided closes nothing on the attack paths: the accounts it may protect are "
+            "still shown as a way in.", f"subscription {s.id}",
+            "Review these policies by hand for the accounts named in the azure-user-no-mfa findings.")
+    if (entra or {}).get("conditional_access_not_read"):
+        add("azure-conditional-access-not-read", Severity.LOW, "Conditional Access policies were not read",
+            f"{entra['conditional_access_not_read']}. Whether a policy stops an account without a second factor from "
+            "signing in with its password is therefore not known: these accounts are shown as a way in.",
+            f"subscription {s.id}", "Grant Policy.Read.All to the identity that runs the inventory.")
     unread = sorted(g.get("name") or gid for gid, g in ((entra or {}).get("groups") or {}).items()
                     if g.get("members_not_read") or g.get("members_truncated"))
     if unread:

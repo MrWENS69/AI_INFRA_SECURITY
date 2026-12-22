@@ -7,6 +7,20 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon azure`: **Conditional Access**, for the accounts without a second factor. The policies are read
+  through Microsoft Graph (with security defaults, the members of the groups and the holders of the directory
+  roles they name) and decided per account: a policy that requires multifactor authentication does not stop an
+  account that has no method, because Microsoft then asks whoever signs in to register one; the way in is closed
+  when an enforced policy also protects the registration of security information, or when a policy blocks or
+  asks for a managed device. A policy in report-only mode does not count, and the move says which one is waiting.
+  Policies that cannot be decided are named (`azure-conditional-access-not-decided`) and close nothing;
+  `azure-conditional-access-not-read` when Graph refuses them. (#238)
+- Host packages of **Red Hat Enterprise Linux 8 and 9** and of **SUSE Linux Enterprise Server 15**. Red Hat
+  files its advisories per repository and SUSE per module, which a package list does not give: every repository
+  or module of the release is asked (the names come from OSV's own export) and the answers are counted together.
+  Red Hat: the standard stream is assumed and each finding says so. SLES: fixes filed for the long-term support
+  of a service pack only are counted apart, and the finding says what a host without that subscription has to
+  do. Checked on Red Hat's UBI 9.3, 9 and 8 images and on SUSE's SLE BCI 15 SP6 image. (#243)
 - `aisec recon azure`: **what a group holds, its members hold**. The members of the groups the graph names are
   read through Microsoft Graph (`groups/{id}/transitiveMembers`, nested groups flattened, asked without query
   options, up to 500 members per group); each member reaches the group at cost 0, member users are named and

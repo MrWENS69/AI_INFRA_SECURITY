@@ -73,7 +73,7 @@ def test_package_lists_are_source_names_and_versions():
     assert packages.ecosystem(UBUNTU) == "Ubuntu:24.04:LTS" and packages.ecosystem(ALPINE) == "Alpine:v3.19"
     assert packages.ecosystem({"id": "ubuntu", "version": "24.10"}) == "Ubuntu:24.10"
     assert packages.ecosystem({"id": "debian", "version": "12"}) == "Debian:12"
-    assert packages.ecosystem({"id": "rhel", "version": "9.3"}) is None and packages.ecosystem(None) is None
+    assert packages.ecosystem({"id": "rhel", "version": "10.0"}) is None and packages.ecosystem(None) is None
 
 
 def test_ubuntu_host_what_to_update_and_what_has_no_fix():
@@ -125,11 +125,10 @@ def test_alpine_host_and_distributions_not_covered():
     fixed = [f for f in found if f.rule_id in ("host-package-vulnerable", "host-packages-updates")]
     assert all("Alpine:v3.19" in f.tags for f in fixed)
     # a distribution OSV has no ecosystem for here: said, not guessed
-    rhel = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "rhel", "version": "9.3"},
-            "packages": {"manager": "rpm", "sources": [["openssl", "1:3.0.7-16.el9_2"]]}}
-    assert packages.host_findings(rhel, OsvClient(session=Recorded())) == (
-        [], {"host": "db-1", "ecosystem": None, "packages": 1,
-             "reason": "Red Hat's advisories in OSV are split by product and repository, which the package list does not give"})
+    amazon = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "amzn", "version": "2023"},
+              "packages": {"manager": "rpm", "sources": [["openssl", "1:3.0.8-1.amzn2023.0.12"]]}}
+    assert packages.host_findings(amazon, OsvClient(session=Recorded())) == (
+        [], {"host": "db-1", "ecosystem": None, "packages": 1, "reason": "OSV has no advisories for this distribution"})
     assert packages.host_findings({"format": "aisec-host-inventory", "host": "x", "os": UBUNTU}, OsvClient(session=Recorded())) == ([], None)
 
 
@@ -187,18 +186,18 @@ def test_rpm_packages_by_source_with_the_epoch_and_the_binaries_built_from_it():
 def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     assert packages.ecosystem(ROCKY) == "Rocky Linux:9" and packages.ecosystem(ALMA) == "AlmaLinux:9"
     assert packages.ecosystem({"id": "rocky", "version": "8.10"}) == "Rocky Linux:8"
-    for other in ("rhel", "centos", "fedora", "amzn", "ol", "sles", "opensuse-tumbleweed"):
+    for other in ("centos", "fedora", "amzn", "ol", "sles", "opensuse-tumbleweed"):
         assert packages.ecosystem({"id": other, "version": "9.3"}) is None, other
     session = Recorded()
-    findings, summary = packages.host_findings(_host({"id": "rhel", "version": "9.3"}, rpm=RPM), OsvClient(session=session))
-    assert findings == [] and session.queries == []        # nothing is asked for a distribution that is not covered
+    findings, summary = packages.host_findings(_host({"id": "rhel", "version": "10.0"}, rpm=RPM), OsvClient(session=session))
+    assert findings == [] and session.queries == []        # nothing is asked for a release that is not covered
     assert summary["ecosystem"] is None and summary["packages"] == 11
-    assert summary["reason"].startswith("Red Hat's advisories in OSV are split by product and repository")
+    assert summary["reason"].startswith("of Red Hat Enterprise Linux, releases 8 and 9 are looked up")
     # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
     assert {reasons[i] for i in ("amzn", "ol", "centos", "fedora")} == {"OSV has no advisories for this distribution"}
-    assert reasons["sles"].startswith("SUSE's advisories in OSV are filed per module")
+    assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 15 with a service pack is looked up")
     assert reasons["unknown-linux"] == "distribution not covered"
 
 
@@ -278,4 +277,73 @@ def test_opensuse_leap_by_source_package_without_a_severity(tmp_path):
     exploited, _ = packages.host_findings(_host(LEAP, rpm=LEAP_RPM), OsvClient(session=Recorded()), kev={"CVE-2024-6197"})
     curl = next(f for f in exploited if f.rule_id == packages.RULE)
     assert curl.raw["package"] == "curl" and "kev" in curl.tags and curl.severity == Severity.CRITICAL
+
+
+# ---------------------------------------------------------------- Red Hat Enterprise Linux and SLES (#243)
+# a part of the packages of Red Hat's UBI 9.3 minimal image and of SUSE's SLE BCI 15 SP6 base image, as rpm lists them
+RHEL_RPM = (FIX / "host" / "rhel-9.3-rpm_packages.txt").read_text()
+SLES_RPM = (FIX / "host" / "sles-15.6-rpm_packages.txt").read_text()
+RHEL, SLES = {"id": "rhel", "version": "9.3"}, {"id": "sles", "version": "15.6"}
+
+
+def test_red_hat_is_asked_per_repository_by_binary_package():
+    assert packages.ecosystem(RHEL) == "Red Hat:enterprise_linux:9" and packages.ecosystem({"id": "rhel", "version": "8.10"}) == \
+        "Red Hat:enterprise_linux:8"
+    asked = packages.repositories(RHEL)
+    assert asked[:3] == ["Red Hat:enterprise_linux:9::baseos", "Red Hat:enterprise_linux:9::appstream",
+                         "Red Hat:enterprise_linux:9::crb"] and len(asked) == len(packages.RHEL_REPOSITORIES) == 12
+    assert packages.repositories(UBUNTU) == ["Ubuntu:24.04:LTS"] and packages.repositories({"id": "rhel", "version": "10.0"}) == []
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(RHEL, rpm=RHEL_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "Red Hat:enterprise_linux:9", "packages": 9, "with_advisories": 7,
+                       "to_update": 7, "no_fix": 0, "not_examined": 0}
+    assert {q["package"]["ecosystem"] for q in session.queries} == set(asked)             # every repository of the release
+    # Red Hat files an advisory under the source package and under each binary package built from it
+    recorded = RECORDED["ecosystems"]["Red Hat:enterprise_linux:9::baseos"]
+    assert {"krb5\t1.21.1-1.el9", "krb5-libs\t1.21.1-1.el9", "libcurl-minimal\t7.76.1-26.el9_3.3"} <= set(recorded)
+    assert recorded["krb5\t1.21.1-1.el9"] == recorded["krb5-libs\t1.21.1-1.el9"]
+    by_name = {f.raw.get("package"): f for f in findings if f.rule_id == packages.RULE}
+    assert set(by_name) == {"curl", "krb5", "libxml2", "openssl", "sqlite"}
+    curl = by_name["curl"]
+    assert curl.title == "curl 7.76.1-26.el9_3.3: 7 known vulnerabilities (5 high, 2 medium)"       # CVSS: Red Hat's own vector
+    # the version to install is the one the current UBI 9 image ships
+    assert curl.remediation.startswith("Update curl to 7.76.1-44.el9_9.1 or later")
+    assert "CVE-2024-2398" in curl.cves and "Red Hat:enterprise_linux:9" in curl.tags
+    # the stream that was assumed is said in every finding
+    assert all("standard stream of the release" in f.description and "Extended Update Support" in f.description for f in findings)
+    assert by_name["openssl"].title.startswith("openssl 1:3.0.7-25.el9_3: ")                       # the epoch is kept
+    rollup = next(f for f in findings if f.rule_id == packages.RULE_UPDATES)
+    assert rollup.title == "Host web-1: 2 more packages with a security fix to install (4 vulnerabilities, none above medium)"
+
+
+def test_sles_is_asked_per_module_and_says_when_a_fix_needs_long_term_support():
+    assert packages.ecosystem(SLES) == "SUSE:Linux Enterprise 15 SP6"
+    assert packages.ecosystem({"id": "sles", "version": "15"}) is None and packages.ecosystem({"id": "sles", "version": "12.5"}) is None
+    asked = packages.repositories(SLES)
+    assert "SUSE:Linux Enterprise Module for Basesystem 15 SP6" in asked and "SUSE:Linux Enterprise Server 15 SP6-LTSS" in asked
+    assert len(asked) == len(packages.SUSE_PRODUCTS) + len(packages.SUSE_EXTENDED) == 24
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(SLES, rpm=SLES_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "SUSE:Linux Enterprise 15 SP6", "packages": 9, "with_advisories": 6,
+                       "to_update": 6, "no_fix": 0, "not_examined": 0, "extended_support_only": 30}
+    # on this image (frozen when the general support of SP6 ended) every pending fix is in the long-term support
+    answered = {eco for eco, table in RECORDED["ecosystems"].items() if eco.startswith("SUSE:") and table}
+    assert answered == {"SUSE:Linux Enterprise Server 15 SP6-LTSS", "SUSE:Linux Enterprise Server for SAP Applications 15 SP6"}
+    assert [f.rule_id for f in findings] == [packages.RULE_UPDATES]         # no severity from SUSE in OSV: one finding
+    rollup = findings[0]
+    assert rollup.title == ("Host web-1: 6 more packages with a security fix to install (30 vulnerabilities, not rated "
+                            "by the distribution in OSV)")
+    assert "curl 8.14.1-150600.4.31.1 -> " in rollup.description
+    assert "30 of the fixes are published for the long-term support of this service pack only (LTSS, or SLES for SAP)" in rollup.description
+    assert "moving to the next service pack" in rollup.description and "zypper patch" in rollup.remediation
+    # an advisory filed under a module of the service pack is in its general support: not counted as long-term
+    detail = {"id": "SUSE-SU-0000:1-1", "affected": [
+        {"package": {"ecosystem": "SUSE:Linux Enterprise Server 15 SP6-LTSS", "name": "curl"},
+         "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "8.14.1-150600.4.40.1"}]}]},
+        {"package": {"ecosystem": "SUSE:Linux Enterprise Module for Basesystem 15 SP6", "name": "curl"},
+         "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "8.14.1-150600.4.40.1"}]}]}]}
+    assert packages._fixed(detail, tuple(asked), "curl") == ("8.14.1-150600.4.40.1", False)
+    del detail["affected"][1]
+    assert packages._fixed(detail, tuple(asked), "curl") == ("8.14.1-150600.4.40.1", True)
+    assert packages._fixed(detail, ("SUSE:Linux Enterprise Module for Basesystem 15 SP7",), "curl") == ("", False)
 

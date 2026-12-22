@@ -36,6 +36,7 @@ import re
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
+from aisec.paths.conditional_access import sign_in
 from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph, subtract
 
 ASSIGN_ROLES = "Microsoft.Authorization/roleAssignments/write"
@@ -499,11 +500,18 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
         # an enabled account whose registered methods give it no second factor it may use: the password is all
         if node and user.get("enabled", True) and user.get("mfa_capable") is False:
             name = user.get("name") or oid
+            verdict = sign_in(entra, oid)
+            if verdict and verdict.closed:
+                continue      # Conditional Access asks for what a password alone does not give
+            if verdict is None:
+                detail = "a Conditional Access policy may still ask for one at sign-in: not read"
+            else:
+                detail = verdict.why + (f"; not decided: {verdict.note()}" if verdict.undecided else "")
             g.add_edge(INTERNET, node, f"password only: user {name} has no multifactor method it may use (password "
-                       "spraying / credential stuffing; a Conditional Access policy may still ask for one at "
-                       "sign-in: not read)", 2,
-                       f"Have {name} register a phishing-resistant method and require multifactor authentication "
-                       "with Conditional Access")
+                       f"spraying / credential stuffing; {detail})", 2,
+                       f"Have {name} register a phishing-resistant method, require multifactor authentication with "
+                       "Conditional Access and protect the user action Register security information with an "
+                       "enforced policy")
     for role in entra.get("directory_roles", []):
         src, scope = s.node(role["principal_id"]), str(role.get("scope") or "/")
         if not src:

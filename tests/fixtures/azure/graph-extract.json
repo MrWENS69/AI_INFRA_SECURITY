@@ -39,6 +39,85 @@
     "passwordCredentials": "Collection(graph.passwordCredential)"
    }
   },
+  "conditional_access": {
+   "entity": "microsoft.graph.conditionalAccessPolicy",
+   "list": true,
+   "nested": {
+    "conditions": {
+     "applications": "graph.conditionalAccessApplications",
+     "authenticationFlows": "graph.conditionalAccessAuthenticationFlows",
+     "clientAppTypes": "Collection(graph.conditionalAccessClientApp)",
+     "clientApplications": "graph.conditionalAccessClientApplications",
+     "devices": "graph.conditionalAccessDevices",
+     "insiderRiskLevels": "graph.conditionalAccessInsiderRiskLevels",
+     "locations": "graph.conditionalAccessLocations",
+     "platforms": "graph.conditionalAccessPlatforms",
+     "servicePrincipalRiskLevels": "Collection(graph.riskLevel)",
+     "signInRiskLevels": "Collection(graph.riskLevel)",
+     "userRiskLevels": "Collection(graph.riskLevel)",
+     "users": "graph.conditionalAccessUsers"
+    },
+    "conditions.applications": {
+     "applicationFilter": "graph.conditionalAccessFilter",
+     "excludeApplications": "Collection(Edm.String)",
+     "includeApplications": "Collection(Edm.String)",
+     "includeAuthenticationContextClassReferences": "Collection(Edm.String)",
+     "includeUserActions": "Collection(Edm.String)"
+    },
+    "conditions.locations": {
+     "excludeLocations": "Collection(Edm.String)",
+     "includeLocations": "Collection(Edm.String)"
+    },
+    "conditions.platforms": {
+     "excludePlatforms": "Collection(graph.conditionalAccessDevicePlatform)",
+     "includePlatforms": "Collection(graph.conditionalAccessDevicePlatform)"
+    },
+    "conditions.users": {
+     "excludeGroups": "Collection(Edm.String)",
+     "excludeGuestsOrExternalUsers": "graph.conditionalAccessGuestsOrExternalUsers",
+     "excludeRoles": "Collection(Edm.String)",
+     "excludeUsers": "Collection(Edm.String)",
+     "includeGroups": "Collection(Edm.String)",
+     "includeGuestsOrExternalUsers": "graph.conditionalAccessGuestsOrExternalUsers",
+     "includeRoles": "Collection(Edm.String)",
+     "includeUsers": "Collection(Edm.String)"
+    },
+    "grantControls": {
+     "authenticationStrength": "graph.authenticationStrengthPolicy",
+     "builtInControls": "Collection(graph.conditionalAccessGrantControl)",
+     "customAuthenticationFactors": "Collection(Edm.String)",
+     "operator": "Edm.String",
+     "termsOfUse": "Collection(Edm.String)"
+    },
+    "grantControls.authenticationStrength": {
+     "displayName": "Edm.String",
+     "id": "Edm.String",
+     "requirementsSatisfied": "graph.authenticationStrengthRequirements"
+    }
+   },
+   "path": "identity/conditionalAccess/policies",
+   "properties": {
+    "conditions": "graph.conditionalAccessConditionSet",
+    "createdDateTime": "Edm.DateTimeOffset",
+    "deletedDateTime": "Edm.DateTimeOffset",
+    "description": "Edm.String",
+    "displayName": "Edm.String",
+    "grantControls": "graph.conditionalAccessGrantControls",
+    "id": "Edm.String",
+    "modifiedDateTime": "Edm.DateTimeOffset",
+    "sessionControls": "graph.conditionalAccessSessionControls",
+    "state": "graph.conditionalAccessPolicyState",
+    "templateId": "Edm.String"
+   },
+   "query": false,
+   "select": {
+    "conditions": "graph.conditionalAccessConditionSet",
+    "displayName": "Edm.String",
+    "grantControls": "graph.conditionalAccessGrantControls",
+    "id": "Edm.String",
+    "state": "graph.conditionalAccessPolicyState"
+   }
+  },
   "group": {
    "entity": "microsoft.graph.group",
    "list": false,
@@ -107,6 +186,24 @@
     "roleDefinitionId": "Edm.String"
    }
   },
+  "security_defaults": {
+   "entity": "microsoft.graph.identitySecurityDefaultsEnforcementPolicy",
+   "list": false,
+   "nested": {},
+   "path": "policies/identitySecurityDefaultsEnforcementPolicy",
+   "properties": {
+    "deletedDateTime": "Edm.DateTimeOffset",
+    "description": "Edm.String",
+    "displayName": "Edm.String",
+    "id": "Edm.String",
+    "isEnabled": "Edm.Boolean"
+   },
+   "query": false,
+   "select": {
+    "id": "Edm.String",
+    "isEnabled": "Edm.Boolean"
+   }
+  },
   "service_principal_owners": {
    "entity": "microsoft.graph.directoryObject",
    "list": true,
@@ -156,8 +253,10 @@
    "query": true,
    "select": {
     "accountEnabled": "Edm.Boolean",
+    "creationType": "Edm.String",
     "displayName": "Edm.String",
-    "id": "Edm.String"
+    "id": "Edm.String",
+    "userType": "Edm.String"
    }
   }
  },

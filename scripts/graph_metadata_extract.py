@@ -26,6 +26,10 @@ OUT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "azure" / "gr
 URL = "https://graph.microsoft.com/v1.0/$metadata"
 EDM = "{http://docs.oasis-open.org/odata/ns/edm}"
 CREDENTIAL = ["keyId", "displayName", "startDateTime", "endDateTime"]
+# every condition of a Conditional Access policy: the collector says which ones a policy sets
+CONDITIONS = ["applications", "authenticationFlows", "clientAppTypes", "clientApplications", "devices",
+              "insiderRiskLevels", "locations", "platforms", "servicePrincipalRiskLevels", "signInRiskLevels",
+              "userRiskLevels", "users"]
 # request -> (path from the service root, with {id} for a key; the fields selected; fields of nested complex types)
 REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     "applications": ("applications", ["id", "appId", "displayName", "passwordCredentials", "keyCredentials"],
@@ -37,7 +41,9 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
                            {"passwordCredentials": CREDENTIAL, "keyCredentials": [*CREDENTIAL, "type", "usage"]}),
     "service_principal_owners": ("servicePrincipals/{id}/owners", ["id"], {}),
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
-    "user": ("users/{id}", ["id", "displayName", "accountEnabled"], {}),
+    # userType and creationType: whether the account is a regular member of the tenant (a Conditional Access policy
+    # may leave guests and external users out)
+    "user": ("users/{id}", ["id", "displayName", "accountEnabled", "userType", "creationType"], {}),
     "group": ("groups/{id}", ["id", "displayName"], {}),
     # who is in a group the graph names, nested groups included. Asked without any query option (on this request
     # they need Graph's advanced query mode); only the id is read, and what each member is (its @odata.type)
@@ -48,12 +54,29 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     # asked once per directory role the graph reads, with a filter on roleDefinitionId, as Microsoft's examples do
     "role_assignments": ("roleManagement/directory/roleAssignments",
                          ["id", "principalId", "roleDefinitionId", "directoryScopeId"], {}),
+    # Conditional Access, read when a named user has no second factor: who a policy applies to, on what, from
+    # where, and what it asks for. Asked without query option, as in the sample answer of Microsoft's reference,
+    # where the authentication strength comes inline
+    "conditional_access": ("identity/conditionalAccess/policies", ["id", "displayName", "state", "conditions",
+                                                                    "grantControls"], {
+        "conditions": CONDITIONS,
+        "conditions.users": ["includeUsers", "excludeUsers", "includeGroups", "excludeGroups", "includeRoles",
+                             "excludeRoles", "includeGuestsOrExternalUsers", "excludeGuestsOrExternalUsers"],
+        "conditions.applications": ["includeApplications", "excludeApplications", "includeUserActions",
+                                    "includeAuthenticationContextClassReferences", "applicationFilter"],
+        "conditions.locations": ["includeLocations", "excludeLocations"],
+        "conditions.platforms": ["includePlatforms", "excludePlatforms"],
+        "grantControls": ["operator", "builtInControls", "customAuthenticationFactors", "termsOfUse",
+                          "authenticationStrength"],
+        "grantControls.authenticationStrength": ["id", "displayName", "requirementsSatisfied"]}),
+    # security defaults: on or off
+    "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ["id", "isEnabled"], {}),
 }
 
 
 # requests that take no OData query option (Microsoft's reference says so): the whole object comes back, and the
 # extract then lists every property of its type, to check the lab's answer
-PLAIN = {"registration", "group_members"}
+PLAIN = {"registration", "group_members", "conditional_access", "security_defaults"}
 
 
 class Metadata:
@@ -110,6 +133,16 @@ class Metadata:
             current, many = self._name(members[segment])
         return current, many
 
+    def inside(self, type_name: str, dotted: str, where: str) -> str:
+        """The type a dotted field ends on: ``conditions.users`` of a policy -> conditionalAccessUsers."""
+        current = type_name
+        for part in dotted.split("."):
+            members = self.members(current)
+            if part not in members:
+                raise SystemExit(f"{where}: {current} has no {part}")
+            current = self._name(members[part])[0]
+        return current
+
     def fields(self, type_name: str, wanted: list[str], where: str) -> dict[str, str]:
         members = self.members(type_name)
         missing = [f for f in wanted if f not in members]
@@ -127,7 +160,7 @@ def extract(xml: str) -> dict:
         out["requests"][name] = {
             "path": path, "entity": entity, "list": many, "query": name not in PLAIN, "select": fields,
             **({"properties": dict(sorted(meta.members(entity).items()))} if name in PLAIN else {}),
-            "nested": {field: meta.fields(meta._name(fields[field])[0], inner, f"{name}.{field}")
+            "nested": {field: meta.fields(meta.inside(entity, field, f"{name}.{field}"), inner, f"{name}.{field}")
                        for field, inner in sorted(nested.items())}}
     return out
 
