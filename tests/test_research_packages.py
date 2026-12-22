@@ -297,7 +297,8 @@ def test_red_hat_is_asked_per_repository_by_binary_package():
     asked = packages.repositories(RHEL)
     assert asked[:3] == ["Red Hat:enterprise_linux:9::baseos", "Red Hat:enterprise_linux:9::appstream",
                          "Red Hat:enterprise_linux:9::crb"] and len(asked) == len(packages.RHEL_REPOSITORIES) == 12
-    assert packages.repositories(UBUNTU) == ["Ubuntu:24.04:LTS"] and packages.repositories({"id": "rhel", "version": "7.9"}) == []
+    assert packages.repositories(UBUNTU) == ["Ubuntu:24.04:LTS", "Ubuntu:Pro:24.04:LTS"]
+    assert packages.repositories({"id": "rhel", "version": "7.9"}) == []
     session = Recorded()
     findings, summary = packages.host_findings(_host(RHEL, rpm=RHEL_RPM), OsvClient(session=session))
     assert summary == {"host": "web-1", "ecosystem": "Red Hat:enterprise_linux:9", "packages": 9, "with_advisories": 7,
@@ -659,4 +660,49 @@ def test_a_source_package_whose_epoch_is_not_known_is_not_compared_as_epoch_0(mo
     assert "sources_epoch_unknown" not in packages.host_findings(known, OsvClient(session=Recorded()))[1]
     # a package list without binaries (dpkg, apk): nothing to say
     assert packages._epoch_unknown([("glibc", "2.39-0ubuntu8")], {}) == set()
+
+
+# ---------------------------------------------------------------- Ubuntu fixes published for Ubuntu Pro only (#296)
+# six source packages of the current Ubuntu 18.04 image, as dpkg describes them: a release past its standard support
+U1804_DPKG = (FIX / "host" / "ubuntu-18.04-dpkg_packages.txt").read_text()
+U1804 = {"id": "ubuntu", "version": "18.04"}
+
+
+def test_ubuntu_fixes_published_for_ubuntu_pro_are_asked_and_counted_apart(monkeypatch):
+    # OSV: "Ubuntu:Pro:18.04:LTS" refers to fixes that landed in Ubuntu 18.04 LTS (bionic) under Ubuntu Pro/ESM
+    assert packages.repositories(U1804) == ["Ubuntu:18.04:LTS", "Ubuntu:Pro:18.04:LTS"]
+    assert packages.repositories({"id": "ubuntu", "version": "23.10"}) == ["Ubuntu:23.10"]       # not an LTS: one name
+    session = Recorded()
+    found, summary = packages.host_findings(_host(U1804, dpkg=U1804_DPKG), OsvClient(session=session))
+    assert {q["package"]["ecosystem"] for q in session.queries} == {"Ubuntu:18.04:LTS", "Ubuntu:Pro:18.04:LTS"}
+    assert summary == {"host": "web-1", "ecosystem": "Ubuntu:18.04:LTS", "packages": 6, "with_advisories": 5, "to_update": 5,
+                       "no_fix": 1, "not_examined": 0, "extended_support_only": 6}
+    apt = next(f for f in found if f.rule_id == "host-package-vulnerable")
+    assert apt.title == "apt 1.6.17: 1 known vulnerability (1 high)" and apt.severity == Severity.HIGH
+    assert apt.remediation.startswith("Update apt to 1.6.19+esm1 or later")
+    # the finding says what such a fix takes, and what is not known of the host
+    assert "of the fixes are published for Ubuntu Pro only (Expanded Security Maintenance)" in apt.description
+    assert apt.description.endswith("Whether this host has Ubuntu Pro is not read.")
+    assert "Ubuntu:18.04:LTS" in apt.tags
+    routine = next(f for f in found if f.rule_id == "host-packages-updates")
+    fixes = {p["name"]: (p["fixed"], p.get("extended", 0)) for p in routine.raw["packages"]}
+    assert set(fixes) == {"bzip2", "dpkg", "gzip", "sed"}
+    assert all("esm" in fixed and late >= 1 for fixed, late in fixes.values()), fixes
+    assert "published for Ubuntu Pro only" in routine.description
+    assert next(f for f in found if f.rule_id == "host-packages-no-fix").raw["packages"] == [
+        {"name": "dpkg", "version": "1.19.0.5ubuntu2.4", "advisories": 1}]
+
+    # under the name of the release alone, which is all that was asked before: nothing to install on this host
+    monkeypatch.setattr(packages, "repositories", lambda os_: ["Ubuntu:18.04:LTS"])
+    before, summary = packages.host_findings(_host(U1804, dpkg=U1804_DPKG), OsvClient(session=Recorded()))
+    assert summary["to_update"] == 0 and "extended_support_only" not in summary
+    assert not [f for f in before if f.rule_id in ("host-package-vulnerable", "host-packages-updates")]
+    monkeypatch.undo()
+
+    # a release in its standard support: asked under both names, reported as before
+    session = Recorded()
+    found, summary = packages.host_findings(_host(UBUNTU, dpkg=DPKG), OsvClient(session=session))
+    assert {q["package"]["ecosystem"] for q in session.queries} == {"Ubuntu:24.04:LTS", "Ubuntu:Pro:24.04:LTS"}
+    assert summary["ecosystem"] == "Ubuntu:24.04:LTS" and "extended_support_only" not in summary
+    assert not any("Ubuntu Pro" in f.description for f in found)
 

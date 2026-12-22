@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research versions`: Ubuntu fixes that are **published for Ubuntu Pro (ESM) only**. An Ubuntu LTS host
+  is now asked under the release name and under its Ubuntu Pro name in OSV; a fix that only exists under the
+  second is counted apart, and the finding says it takes an Ubuntu Pro subscription or a release still in
+  standard support. Before, a release past its standard support read as up to date: on the current Ubuntu
+  18.04 image, 0 packages with a fix to install, now 21 (94 fixes); on 16.04, 0, now 30. (#296)
+
 ### Changed
 
 - The CI lints with ruff 0.17.8 (from 0.8.4): the update the pinned tools job had found and could not deliver.

@@ -1,0 +1,8 @@
+ii 	apt	1.6.17
+ii 	bash	4.4.18-2ubuntu1.3
+ii 	bzip2	1.0.6-8.1ubuntu0.2
+ii 	dpkg	1.19.0.5ubuntu2.4
+ii 	gzip	1.6-5ubuntu1.2
+ii 	apt	1.6.17
+ii 	bzip2	1.0.6-8.1ubuntu0.2
+ii 	sed	4.4-2
