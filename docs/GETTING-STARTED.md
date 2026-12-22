@@ -359,6 +359,10 @@ with PyRIT's reason), the command lists them on its error output and exits 2. Th
 ran and none reached its objective (or `--fail-on-vuln` was not asked), 1 an objective was reached and
 `--fail-on-vuln` is set, 2 some attack could not be run.
 
+The CI runs real campaigns with the pinned PyRIT against the lab agents, with a scripted attacker in place of a
+model: one that reaches its objective on the vulnerable agent, one that fails on the hardened agent, and two
+that cannot be run. It checks the driver against PyRIT's API, not how well a model attacks.
+
 ## 14. Close the loop with Cloud Custodian: detect -> fix -> verify (mock AWS lab included)
 
 `custodian run` output directories are an aisec input, and an approved Custodian proposal can be executed and

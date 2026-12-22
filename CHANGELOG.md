@@ -16,6 +16,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- The PyRIT driver runs against the PyRIT it pins, in the CI: real campaigns against the lab agents with a
+  scripted attacker in place of a model (the objective reached on the vulnerable agent, not on the hardened
+  one, and two campaigns that cannot be run). It had never been run by a test, and its imports of PyRIT are
+  inside a function, so nothing even loaded the package. PyRIT's version is now followed by the weekly check
+  of pinned tools. (#331)
 - `aisec scan secrets` and `aisec scan kubescape` are run with the real TruffleHog (3.100.2) and Kubescape
   (4.0.23) on each pull request: a repository built by the test, whose history holds a made-up token, and the
   lab API server. Both tools are pinned by version and SHA-256, and the weekly check of pinned tools now
