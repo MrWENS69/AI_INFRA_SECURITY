@@ -58,6 +58,8 @@ CALLS = {
     # where the private endpoints of this subscription sit: a storage account or a key vault closed to public
     # networks still answers the virtual network one of its private endpoints is in
     "PrivateEndpoints_ListBySubscription": (SUB + "Microsoft.Network/privateEndpoints", "2025-03-01"),
+    # public load balancers: a machine without a public address of its own is reached through their rules
+    "LoadBalancers_ListAll": (SUB + "Microsoft.Network/loadBalancers", "2025-03-01"),
     "ManagedClusters_List": (SUB + "Microsoft.ContainerService/managedClusters", "2026-10-01"),
     "StorageAccounts_List": (SUB + "Microsoft.Storage/storageAccounts", "2026-09-01"),
     "BlobContainers_List": (
@@ -178,8 +180,9 @@ class AzureRecon:
                                       for c in creds]})
         return out
 
-    def _network(self) -> tuple[dict, dict, dict]:
-        """Security groups by id, the security group of each subnet, and each network interface."""
+    def _network(self) -> tuple[dict, dict, dict, list[dict]]:
+        """Security groups by id, the security group of each subnet, each network interface, and the public load
+        balancers."""
         def rule(r: dict) -> dict:
             p = r.get("properties") or {}
             return {"name": r.get("name", ""), "priority": p.get("priority", 65500), "direction": p.get("direction", ""),
@@ -205,7 +208,7 @@ class AzureRecon:
                                           "sku": (p.get("sku") or {}).get("name", "")}
                   for p in self._list("PublicIPAddresses_ListAll")}
         nics = {_key(n.get("id", "")): self._nic(n, public, subnets) for n in self._list("NetworkInterfaces_ListAll")}
-        return nsgs, subnets, nics
+        return nsgs, subnets, nics, self._load_balancers(public)
 
     @staticmethod
     def _nic(n: dict, public: dict, subnets: dict) -> dict:
@@ -222,7 +225,40 @@ class AzureRecon:
             # an address that is attached but not allocated yet still counts: it will answer once it is
             "public_ip": address.get("ip") or ("unallocated" if address else ""), "public_ip_sku": address.get("sku", ""),
             # the application security groups its IP configurations are members of
-            "asgs": sorted({_key(g.get("id", "")) for c in configs for g in c.get("applicationSecurityGroups") or []})}
+            "asgs": sorted({_key(g.get("id", "")) for c in configs for g in c.get("applicationSecurityGroups") or []}),
+            # the load balancer backend pools it is in, and the inbound NAT rules that point at it
+            "lb_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerBackendAddressPools") or []}),
+            "lb_nat_rules": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerInboundNatRules") or []})}
+
+    def _load_balancers(self, public: dict) -> list[dict]:
+        """The rules of the load balancers that have a public frontend: where each one sends traffic, and on which
+        port. A load balancer with private frontends only is internal: it takes nothing from the internet."""
+        out = []
+        for lb in self._list("LoadBalancers_ListAll"):
+            p = lb.get("properties") or {}
+            fronts = {}
+            for f in p.get("frontendIPConfigurations") or []:
+                address = _key(((f.get("properties") or {}).get("publicIPAddress") or {}).get("id", ""))
+                if address:
+                    fronts[_key(f.get("id", ""))] = (public.get(address) or {}).get("ip") or "unallocated"
+            rules = []
+            for kind, field in (("rule", "loadBalancingRules"), ("nat", "inboundNatRules"), ("nat-pool", "inboundNatPools")):
+                for r in p.get(field) or []:
+                    q = r.get("properties") or {}
+                    front = _key((q.get("frontendIPConfiguration") or {}).get("id", ""))
+                    if front not in fronts:
+                        continue
+                    first = q.get("frontendPortRangeStart") if q.get("frontendPortRangeStart") is not None else q.get("frontendPort")
+                    last = q.get("frontendPortRangeEnd") if q.get("frontendPortRangeEnd") is not None else first
+                    rules.append({"kind": kind, "id": _key(r.get("id", "")), "name": r.get("name", ""),
+                                  "frontend": fronts[front], "protocol": q.get("protocol", ""),
+                                  "frontend_ports": [first, last], "backend_port": q.get("backendPort"),
+                                  "pool": _key((q.get("backendAddressPool") or {}).get("id", "")),
+                                  "floating": bool(q.get("enableFloatingIP"))})
+            if rules:
+                out.append({"id": _key(lb.get("id", "")), "name": lb.get("name", ""),
+                            "sku": (lb.get("sku") or {}).get("name", ""), "rules": rules})
+        return out
 
     def _scale_sets(self, subnets: dict) -> list[dict]:
         """Virtual machine scale sets. In Uniform orchestration the instances are not virtual machines of their
@@ -241,7 +277,13 @@ class AzureRecon:
                           for a in self._list("PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses", **where)}
                 nics = [self._nic(n, public, subnets)
                         for n in self._list("NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces", **where)]
+            # what the model of the scale set says of its instances: their backend pools and inbound NAT pools
+            configs = [c.get("properties") or {} for n in ((((ss.get("properties") or {}).get("virtualMachineProfile") or {})
+                                                            .get("networkProfile") or {}).get("networkInterfaceConfigurations") or [])
+                       for c in (n.get("properties") or {}).get("ipConfigurations") or []]
             out.append({"id": _key(ss.get("id", "")), "name": ss.get("name", ""),
+                        "lb_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerBackendAddressPools") or []}),
+                        "lb_nat_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerInboundNatPools") or []}),
                         "orchestration": "Uniform" if uniform else "Flexible",
                         "capacity": (ss.get("sku") or {}).get("capacity", 0),
                         "system_identity": identity.get("principalId", "") if "SystemAssigned" in kinds else "",
@@ -357,12 +399,12 @@ class AzureRecon:
                         "scope": (a.get("properties") or {}).get("scope", ""),
                         "conditional": bool((a.get("properties") or {}).get("condition"))}
                        for a in self._list("RoleAssignments_ListForSubscription")]
-        nsgs, subnets, nics = self._network()
+        nsgs, subnets, nics, balancers = self._network()
         endpoints = self._private_endpoints()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
                "role_assignments": assignments, "role_definitions": self._roles(assignments),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
-               "scale_sets": self._scale_sets(subnets),
+               "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
                "key_vaults": self._vaults(endpoints),
                **self._directory(assignments), "errors": self.errors}

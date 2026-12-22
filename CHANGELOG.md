@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon azure`: **public load balancers**. A machine or a scale set without a public address of its own
+  is now a way in when a load-balancing rule, an inbound NAT rule or an inbound NAT pool of a public load balancer
+  sends traffic to it and its security groups let the internet reach the backend port (a Standard load balancer
+  is closed unless a security group allows the traffic; floating IP and "any port" rules are handled). AKS node
+  pools and most production scale sets are in that case. (#245)
 - `aisec recon gcp`: **IAM conditions on a resource's name, type or service** are decided for each bucket and
   each secret, instead of being left out. A binding counts for the resources its condition holds for; when it
   holds for a part of their objects only (a longer prefix, one exact name) the move says so; a prefix without

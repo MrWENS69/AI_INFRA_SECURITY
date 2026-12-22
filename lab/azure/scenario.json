@@ -578,6 +578,24 @@
      ]
     }
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachines/vm-queue",
+   "name": "vm-queue",
+   "location": "westeurope",
+   "properties": {
+    "provisioningState": "Succeeded",
+    "osProfile": {
+     "computerName": "vm-queue"
+    },
+    "networkProfile": {
+     "networkInterfaces": [
+      {
+       "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkInterfaces/nic-queue"
+      }
+     ]
+    }
+   }
   }
  ],
  "NetworkInterfaces_ListAll": [
@@ -649,6 +667,39 @@
      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachines/vm-legacy"
     }
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkInterfaces/nic-queue",
+   "name": "nic-queue",
+   "properties": {
+    "networkSecurityGroup": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-nic-queue"
+    },
+    "virtualMachine": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachines/vm-queue"
+    },
+    "ipConfigurations": [
+     {
+      "name": "ipconfig1",
+      "properties": {
+       "privateIPAddress": "10.10.2.9",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-internal"
+       },
+       "loadBalancerBackendAddressPools": [
+        {
+         "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/backendAddressPools/pool-jobs"
+        }
+       ],
+       "loadBalancerInboundNatRules": [
+        {
+         "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/inboundNatRules/ssh-queue"
+        }
+       ]
+      }
+     }
+    ]
+   }
   }
  ],
  "PublicIPAddresses_ListAll": [
@@ -672,6 +723,17 @@
    "properties": {
     "ipAddress": "203.0.113.51",
     "publicIPAllocationMethod": "Dynamic"
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/publicIPAddresses/pip-lb",
+   "name": "pip-lb",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "ipAddress": "203.0.113.70",
+    "publicIPAllocationMethod": "Static"
    }
   }
  ],
@@ -919,6 +981,64 @@
          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationSecurityGroups/asg-admin"
         }
        ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-nic-queue",
+   "name": "nsg-nic-queue",
+   "properties": {
+    "securityRules": [
+     {
+      "name": "allow-lb-https",
+      "properties": {
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "sourceAddressPrefix": "Internet",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "8443"
+      }
+     }
+    ],
+    "defaultSecurityRules": [
+     {
+      "name": "AllowVnetInBound",
+      "properties": {
+       "priority": 65000,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "*",
+       "sourceAddressPrefix": "VirtualNetwork",
+       "destinationAddressPrefix": "VirtualNetwork",
+       "destinationPortRange": "*"
+      }
+     },
+     {
+      "name": "AllowAzureLoadBalancerInBound",
+      "properties": {
+       "priority": 65001,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "*",
+       "sourceAddressPrefix": "AzureLoadBalancer",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "*"
+      }
+     },
+     {
+      "name": "DenyAllInBound",
+      "properties": {
+       "priority": 65500,
+       "direction": "Inbound",
+       "access": "Deny",
+       "protocol": "*",
+       "sourceAddressPrefix": "*",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "*"
       }
      }
     ]
@@ -1980,6 +2100,98 @@
      }
     ],
     "manualPrivateLinkServiceConnections": []
+   }
+  }
+ ],
+ "LoadBalancers_ListAll": [
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs",
+   "name": "lb-jobs",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "frontendIPConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/frontendIPConfigurations/fe-public",
+      "name": "fe-public",
+      "properties": {
+       "publicIPAddress": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/publicIPAddresses/pip-lb"
+       }
+      }
+     }
+    ],
+    "loadBalancingRules": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/loadBalancingRules/https",
+      "name": "https",
+      "properties": {
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/frontendIPConfigurations/fe-public"
+       },
+       "backendAddressPool": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/backendAddressPools/pool-jobs"
+       },
+       "protocol": "Tcp",
+       "frontendPort": 443,
+       "backendPort": 8443,
+       "enableFloatingIP": false
+      }
+     }
+    ],
+    "inboundNatRules": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/inboundNatRules/ssh-queue",
+      "name": "ssh-queue",
+      "properties": {
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-jobs/frontendIPConfigurations/fe-public"
+       },
+       "protocol": "Tcp",
+       "frontendPort": 50022,
+       "backendPort": 22,
+       "enableFloatingIP": false
+      }
+     }
+    ],
+    "inboundNatPools": []
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-internal",
+   "name": "lb-internal",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "frontendIPConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-internal/frontendIPConfigurations/fe-private",
+      "name": "fe-private",
+      "properties": {}
+     }
+    ],
+    "loadBalancingRules": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-internal/loadBalancingRules/db",
+      "name": "db",
+      "properties": {
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-internal/frontendIPConfigurations/fe-private"
+       },
+       "backendAddressPool": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/loadBalancers/lb-internal/backendAddressPools/pool-db"
+       },
+       "protocol": "Tcp",
+       "frontendPort": 5432,
+       "backendPort": 5432,
+       "enableFloatingIP": false
+      }
+     }
+    ],
+    "inboundNatRules": [],
+    "inboundNatPools": []
    }
   }
  ]

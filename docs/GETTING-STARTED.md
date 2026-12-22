@@ -874,10 +874,27 @@ uv run aisec paths out/azure.json out/k8s.json
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
 evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
-(named in the output), load balancers and
-application gateways in front of a scale set (an instance without a public address of its own has no way in
-here), Azure Firewall, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
+(named in the output), application gateways, Front Door and Azure Firewall in front of a machine (a machine
+that only an application gateway publishes has no way in here), AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
 on-premises links.
+
+**Public load balancers.** A machine or a scale set without a public address of its own is reached through the
+rules of a public load balancer (`LoadBalancers_ListAll`; a load balancer with private frontends only is
+internal and is not kept):
+
+- a **load-balancing rule** of a backend pool the interface is in, an **inbound NAT rule** that points at the
+  interface (or at its whole pool, with a range of frontend ports), an **inbound NAT pool** the model of the
+  scale set names;
+- the machine is exposed on the **backend** port of the rule, when its security groups let the internet reach
+  that port. Microsoft: for machines in load-balanced pools the source is "from the originating computer, not
+  the load balancer" and the destination is "for the destination computer, not the load balancer". A security
+  rule for the frontend port therefore exposes nothing;
+- a Standard load balancer is "closed to inbound flows unless allowed by a network security group": without
+  any security group nothing is exposed (a Basic one, retired in 2025, was open by default);
+- with **floating IP** the machine answers on the frontend's address and port, and that is what the groups are
+  asked about; a rule on port 0 ("Any Port") exposes whatever the security groups let in;
+- the move names the security rule and the frontend: "allow-lb-https behind load balancer lb-jobs
+  (203.0.113.70:443)".
 
 **Resource firewalls.** A storage account or a key vault closed to public networks (public network access
 disabled, or a firewall that denies by default) is read with what it lets in: the subnets of its virtual
