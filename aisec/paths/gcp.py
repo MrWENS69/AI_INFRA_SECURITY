@@ -423,9 +423,10 @@ def _common(span: tuple[int, int], spans: list[tuple[int, int]]) -> list[tuple[i
     return [(max(span[0], lo), min(span[1], hi)) for lo, hi in spans if max(span[0], lo) <= min(span[1], hi)]
 
 
-def _policy_rule(rule: dict, inst: dict, network: str) -> bool | str:
+def _policy_rule(rule: dict, inst: dict, network: str, policy: str = "") -> bool | str:
     """Does a firewall policy rule decide for the internet on this instance? False when it is not about it; a
-    sentence when that cannot be said from the inventory (the rule is then left aside and listed)."""
+    sentence when that cannot be said from the inventory (the rule is then left aside and listed). ``policy``: the
+    name of its policy, to tell whether a rule with secure tag targets came back for the instance."""
     if rule.get("direction", "INGRESS") != "INGRESS" or rule.get("disabled"):
         return False
     if rule.get("target_networks") and network not in rule["target_networks"]:
@@ -436,7 +437,11 @@ def _policy_rule(rule: dict, inst: dict, network: str) -> bool | str:
     if not (OPEN_CIDRS & ranges or (not ranges and rule.get("source_type") == "INTERNET")):
         return False      # from named sources: it neither opens a port to everyone nor closes it for everyone
     if rule.get("target_secure_tags"):
-        return "it targets secure tags, which are not read on the instances"
+        if "tag_rules" not in inst:
+            return ("it targets secure tags, and the rules that apply to this instance could not be read"
+                    if inst.get("tag_rules_not_read") else "it targets secure tags, which are not read on the instances")
+        if [policy, rule.get("priority", 0)] not in inst["tag_rules"]:
+            return False      # Google did not return it for this instance: its tags are not the rule's targets
     if rule.get("other_sources"):
         return f"it combines the internet with other source parameters ({', '.join(rule['other_sources'])})"
     if rule.get("destination_ranges"):
@@ -502,7 +507,7 @@ def _layers(inv: dict, inst: dict) -> tuple[list[tuple[tuple[int, int], str]], l
             label = policy.get("short_name") or policy.get("name", "")
             onward: list[tuple[int, int]] = []
             for rule in sorted(policy.get("rules", []), key=lambda r: r.get("priority", 0)):
-                decides = _policy_rule(rule, inst, network)
+                decides = _policy_rule(rule, inst, network, policy.get("name", ""))
                 spans = [span for l4 in rule.get("layer4") or [] if l4.get("protocol") in ("all", protocol)
                          for span in ([ALL_PORTS] if l4.get("protocol") == "all" else _spans(l4))]
                 hit = [piece for span in spans for piece in _common(span, entering)]
@@ -547,6 +552,8 @@ def firewall_policy_notes(inv: dict) -> list[str]:
     notes = [f"the effective firewalls of network {s.get('network', '')} could not be read: its firewall policies "
              "are not applied" for s in inv.get("firewall_policies") or [] if s.get("not_read")]
     for inst in inv.get("instances", []):
+        if not inst.get("public_ips"):      # no public address: no rule changes what the internet reaches on it
+            continue
         layered = _layers(inv, inst)
         notes += layered[1] if layered else []
     return list(dict.fromkeys(notes))

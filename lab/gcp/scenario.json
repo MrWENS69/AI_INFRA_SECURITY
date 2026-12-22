@@ -1173,11 +1173,347 @@
           }
          ]
         }
+       },
+       {
+        "kind": "compute#firewallPolicyRule",
+        "ruleName": "deny-metrics-on-batch",
+        "priority": 200,
+        "action": "deny",
+        "direction": "INGRESS",
+        "match": {
+         "srcIpRanges": [
+          "0.0.0.0/0"
+         ],
+         "layer4Configs": [
+          {
+           "ipProtocol": "tcp",
+           "ports": [
+            "9090"
+           ]
+          }
+         ]
+        },
+        "targetSecureTags": [
+         {
+          "name": "tagValues/281470000000001",
+          "state": "EFFECTIVE"
+         }
+        ]
        }
       ]
      }
     ]
    }
+  }
+ },
+ "instanceEffectiveFirewalls": {
+  "web-1": {
+   "firewallPolicys": [
+    {
+     "name": "500000000001",
+     "type": "HIERARCHY",
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "no-telnet",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "23"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1001,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "10.0.0.0/8",
+         "172.16.0.0/12",
+         "192.168.0.0/16"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1002,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ],
+        "srcThreatIntelligences": [
+         "iplist-tor-exit-nodes"
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1005,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ],
+        "srcRegionCodes": [
+         "CU",
+         "IR",
+         "KP",
+         "SY",
+         "XC",
+         "XD"
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 2147483647,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      }
+     ],
+     "shortName": "org-baseline"
+    },
+    {
+     "name": "regional-web",
+     "type": "NETWORK_REGIONAL",
+     "priority": 1000,
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "deny-alt-http",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "8080"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "shortName": "regional-web"
+    }
+   ]
+  },
+  "batch-1": {
+   "firewallPolicys": [
+    {
+     "name": "500000000001",
+     "type": "HIERARCHY",
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "no-telnet",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "23"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1001,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "10.0.0.0/8",
+         "172.16.0.0/12",
+         "192.168.0.0/16"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1002,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ],
+        "srcThreatIntelligences": [
+         "iplist-tor-exit-nodes"
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 1005,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ],
+        "srcRegionCodes": [
+         "CU",
+         "IR",
+         "KP",
+         "SY",
+         "XC",
+         "XD"
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 2147483647,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      }
+     ],
+     "shortName": "org-baseline"
+    },
+    {
+     "name": "regional-web",
+     "type": "NETWORK_REGIONAL",
+     "priority": 1000,
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "deny-alt-http",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "8080"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "deny-metrics-on-batch",
+       "priority": 200,
+       "action": "deny",
+       "direction": "INGRESS",
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "9090"
+          ]
+         }
+        ]
+       },
+       "targetSecureTags": [
+        {
+         "name": "tagValues/281470000000001",
+         "state": "EFFECTIVE"
+        }
+       ]
+      }
+     ],
+     "shortName": "regional-web"
+    }
+   ]
   }
  }
 }

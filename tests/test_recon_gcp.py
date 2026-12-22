@@ -760,6 +760,7 @@ def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
         _policy_rule(200, "deny", ["22"], other_sources=["srcRegionCodes"]),
         _policy_rule(300, "apply_security_profile_group", ["8080"]),
         _policy_rule(400, "deny", ["80"], target_secure_tags=1)]))          # 80: no rule opens it, it still is listed
+    del _web(tagged)["tag_rules"]            # as in an inventory where the rules of the instance were not asked for
     # as if these rules did not exist: the ports stay as the VPC rules say
     assert open_ports(tagged, _web(tagged)) == WEB_PORTS
     notes = firewall_policy_notes(tagged)
@@ -912,7 +913,8 @@ def test_the_regional_policies_are_read_for_the_regions_that_have_instances(lab,
     there = setting["regional"][REGION]["policies"]
     # Google: the regional method gives the regional policies, and the global and hierarchical ones again
     assert [(p["short_name"], p["type"]) for p in there] == [("org-baseline", "HIERARCHY"), ("regional-web", "NETWORK_REGIONAL")]
-    assert there[1]["rules"] == [_policy_rule(100, "deny", ["8080"], name="deny-alt-http")]
+    assert there[1]["rules"] == [_policy_rule(100, "deny", ["8080"], name="deny-alt-http"),
+                                 _policy_rule(200, "deny", ["9090"], name="deny-metrics-on-batch", target_secure_tags=1)]
     asked = [(verb, path) for verb, path in lab.seen if "/regions/" in path]
     assert asked and set(asked) == {("GET", f"/compute/v1/projects/example-project/regions/{REGION}/firewallPolicies/getEffectiveFirewalls")}
     assert ("compute.regionNetworkFirewallPolicies.getEffectiveFirewalls",
@@ -979,4 +981,74 @@ def test_regional_policies_that_cannot_be_read_or_a_region_that_is_not_known(inv
     old = copy.deepcopy(inv)
     del old["firewall_policies"][0]["regional"]
     assert open_ports(old, _web(old)) == WEB_PORTS and firewall_policy_notes(old) == []
+
+
+# ---------------------------------------------------------------- rules with secure tag targets (#268)
+def _batch(inv):
+    return next(i for i in inv["instances"] if i["name"] == "batch-1")
+
+
+def test_the_tagged_rules_of_an_exposed_instance_are_asked_to_google(lab, run):
+    recon, inv, _ = run
+    # the two instances with a public address, on the interface that has it; the others are not asked
+    asked = {path for verb, path in lab.seen if path.endswith("/getEffectiveFirewalls") and "/instances/" in path}
+    assert asked == {"/compute/v1/projects/example-project/zones/europe-west1-b/instances/batch-1/getEffectiveFirewalls",
+                     "/compute/v1/projects/example-project/zones/europe-west1-b/instances/web-1/getEffectiveFirewalls"}
+    assert _web(inv)["public_nics"] == ["nic0"] and CALLS["compute.instances.getEffectiveFirewalls"][0] == "GET"
+    # Google returns the rules that target the instance: the tagged rule for batch-1, not for web-1
+    assert _web(inv)["tag_rules"] == [] and _batch(inv)["tag_rules"] == [["regional-web", 200]]
+    assert all("tag_rules" not in i for i in inv["instances"] if not i["public_ips"])
+    assert "tagValues/" not in json.dumps(inv)                      # the tags themselves are not kept
+    assert firewall_policy_notes(inv) == [] and inv["errors"] == []
+
+
+def test_a_rule_with_a_secure_tag_target_applies_to_the_instances_it_came_back_for(inv):
+    assert open_ports(inv, _batch(inv)) == [("9000", "allow-batch")]      # what the VPC rules give the batch instance
+    tagged = _policy_rule(100, "deny", ["9000", "22"], name="closed-on-tagged", target_secure_tags=1)
+    with_rule = _regional(inv, ("regional-web", "SYSTEM_REGIONAL", [tagged]))        # evaluated before the VPC rules
+    web, batch = _web(with_rule), _batch(with_rule)
+    # the rule came back for the batch instance and not for the web one
+    batch["tag_rules"], web["tag_rules"] = [["1", 100]], []
+    assert open_ports(with_rule, web) == WEB_PORTS                       # not its target: as if the rule were not there
+    assert open_ports(with_rule, batch) == []                            # its target: the port is closed
+    assert firewall_policy_notes(with_rule) == []                        # decided for both: nothing left aside
+    # another policy's rule with the same priority is not this one
+    batch["tag_rules"] = [["another-policy", 100]]
+    assert open_ports(with_rule, batch) == [("9000", "allow-batch")]
+    # an allow rule for tagged instances opens the port for them only
+    opening = _regional(inv, ("org", "HIERARCHY", [_policy_rule(100, "allow", ["9100"], name="metrics", target_secure_tags=1)]))
+    _batch(opening)["tag_rules"], _web(opening)["tag_rules"] = [["1", 100]], []
+    assert ("9100", "rule metrics of firewall policy org") in open_ports(opening, _batch(opening))
+    assert "9100" not in {port for port, _ in open_ports(opening, _web(opening))}
+
+
+def test_tagged_rules_that_could_not_be_read_stay_left_aside():
+    scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    del scenario["instanceEffectiveFirewalls"]["web-1"]
+    # the tagged rule now sits where it would matter: before the VPC rules
+    scenario["networks"][0]["networkFirewallPolicyEnforcementOrder"] = "BEFORE_CLASSIC_FIREWALL"
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    web = _web(got)
+    assert web["tag_rules_not_read"] is True and "tag_rules" not in web and _batch(got)["tag_rules"] == [["regional-web", 200]]
+    assert {"call": "compute.instances.getEffectiveFirewalls", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
+    assert firewall_policy_notes(got) == ["rule deny-metrics-on-batch of firewall policy regional-web was left aside: it "
+                                          "targets secure tags, and the rules that apply to this instance could not be read"]
+    assert "gcp-firewall-policy-not-decided" in {f.rule_id for f in gcp_findings.parse(got)}
+    # a network without any rule on secure tags: no instance is asked
+    plain = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    for pol in plain["regionalEffectiveFirewalls"]["europe-west1"]["default"]["firewallPolicys"]:
+        pol["rules"] = [r for r in pol["rules"] if not r.get("targetSecureTags")]
+    server = LAB["serve"](0, scenario=plain)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+        asked = [path for _verb, path in server.seen if "/instances/" in path and path.endswith("/getEffectiveFirewalls")]
+    finally:
+        server.shutdown()
+    assert asked == [] and all("tag_rules" not in i for i in got["instances"])
 
