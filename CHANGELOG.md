@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research packages`: an advisory of a module whose title names no stream ("ruby security update") is
+  given the stream its fix was built for, on AlmaLinux and Rocky Linux. Such advisories were left out, so a
+  real fix could be missing for a host: 6 of 484 module advisories on AlmaLinux 8 and 7 of 423 on Rocky Linux
+  8, measured on OSV. Nothing in the OSV record names the stream; the build tag of the fixed package does,
+  through the module builds the distribution's AppStream repository lists (`modules.yaml`), which is read for
+  such an advisory only and checked against the repository's checksum. With the real metadata, 78 of the 88
+  package names of those advisories are decided on AlmaLinux and 39 of 40 on Rocky Linux. Not decided, and
+  still counted in the output: a build the metadata no longer lists, a package shipped by the builds of two
+  modules, and Red Hat, whose repositories need an entitlement. Nothing is read from the version number.
+  (#352)
+
 ## v0.4.13 - 2026-12-22 - A target that does not answer, or a tool that gives no verdict, is not a pass
 
 Helm chart 0.3.13 (appVersion 0.4.13).

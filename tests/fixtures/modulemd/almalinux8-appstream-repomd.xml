@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+  <data type="modules">
+    <checksum type="sha256">5a9e7d95e49762c22c82232a548cb46bb2a3365fa22b1ec6937f4bf29c2aca14</checksum>
+    <location href="repodata/almalinux8-appstream-modules.yaml.gz" />
+  </data>
+</repomd>
