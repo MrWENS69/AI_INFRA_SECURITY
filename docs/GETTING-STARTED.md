@@ -138,7 +138,21 @@ uv run aisec collect -c config/aisec.yaml           # run the due collectors onc
 uv run aisec collect -c config/aisec.yaml --force   # run them all now
 ```
 
-A failing collector is logged in the audit trail and retried at the next cycle; it never stops the loop.
+A failing collector never stops the loop: it is logged in the audit trail and retried at the next cycle. It is
+also said, because what it covers is then not tested, and a report that only lists what was found would hide it:
+
+- `aisec collect` shows it as `FAILING (N time(s) in a row): <error>` and exits 2 when a collector it ran failed;
+- the report of each cycle has a section "Not tested: collectors that did not run" (collector, since when, how
+  many times in a row, last successful run, error), which goes away when the collector runs again;
+- with notifications on, one message is sent when a collector starts failing, not at every cycle (a new one if
+  it fails again after it worked);
+- `uv run aisec doctor --config config/aisec.yaml` marks `!!` a program that a collector of that configuration
+  needs and that is missing (nuclei, TruffleHog, Kubescape, uvx for `sast`, ssh for `recon-host`), and exits 1.
+  Run it before a deployment: such a collector would fail at every cycle.
+
+One limit: a report is written when a cycle has something to process. If every collector fails and nothing
+comes into the inbox, there is no cycle and no report; the notification, the log and the two commands above are
+then what says it.
 
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 

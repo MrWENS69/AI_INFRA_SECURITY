@@ -106,3 +106,100 @@ def test_recon_collector_against_moto(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, [{"kind": "recon-aws", "region": "eu-west-1", "endpoint": os.environ["AISEC_MOTO_ENDPOINT"]}])
     produced = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path))
     assert json.loads(produced[0].read_text())["format"] == "aisec-inventory"
+
+
+# ---------------------------------------------------------------- a collector that fails is said, not only logged (#343)
+class _Sent:
+    def __init__(self):
+        self.messages = []
+
+    def send(self, messages, attachments=None):
+        self.messages += messages
+        return []
+
+
+def _failing(tmp_path):
+    """One collector whose input does not exist (it raises at each run), and one that works."""
+    return _cfg(tmp_path, [{"kind": "sbom", "name": "broken", "path": str(tmp_path / "missing.json"), "every_hours": 1},
+                           {"kind": "sbom", "name": "deps", "path": str(FIX / "osv/sbom.cdx.json"), "every_hours": 1}])
+
+
+def test_health_says_which_collector_fails_since_when_and_why(tmp_path, fake_osv):
+    cfg = _failing(tmp_path)
+    kb = KnowledgeBase(cfg.kb_path)
+    assert [(h["name"], h["failing"], h["last_ok"]) for h in collect.health(cfg, kb)] == [("broken", False, None), ("deps", False, None)]
+    now = time.time()
+    for cycle in range(3):
+        collect.run_collectors(cfg, kb, now=now + cycle * 7200)
+    broken, deps = collect.health(cfg, kb)
+    assert broken["failing"] and broken["failures"] == 3 and broken["last_ok"] is None and broken["kind"] == "sbom"
+    assert broken["failing_since"] <= broken["last_failure"] and "missing.json" in broken["error"]
+    assert not deps["failing"] and deps["failures"] == 0 and deps["last_ok"] and deps["error"] == ""
+    # it runs again: the entry goes away, and the time of that run is kept
+    (tmp_path / "missing.json").write_text((FIX / "osv/sbom.cdx.json").read_text())
+    collect.run_collectors(cfg, kb, now=now + 4 * 7200)
+    broken = collect.health(cfg, kb)[0]
+    assert not broken["failing"] and broken["failures"] == 0 and broken["last_ok"] and broken["error"] == ""
+
+
+def test_a_failure_is_notified_once_when_it_starts_not_at_every_cycle(tmp_path, fake_osv):
+    cfg, sent = _failing(tmp_path), _Sent()
+    kb = KnowledgeBase(cfg.kb_path)
+    now = time.time()
+    for cycle in range(3):
+        collect.run_collectors(cfg, kb, now=now + cycle * 7200, notifier=sent)
+    assert len(sent.messages) == 1
+    channel, text = sent.messages[0]
+    assert channel == "high" and text.startswith("*Collector broken (sbom) failed*: what it covers is not tested until it runs again.")
+    # after a run that worked, a new failure is a new one
+    target = tmp_path / "missing.json"
+    target.write_text((FIX / "osv/sbom.cdx.json").read_text())
+    collect.run_collectors(cfg, kb, now=now + 4 * 7200, notifier=sent)
+    target.unlink()
+    collect.run_collectors(cfg, kb, now=now + 6 * 7200, notifier=sent)
+    collect.run_collectors(cfg, kb, now=now + 8 * 7200, notifier=sent)
+    assert len(sent.messages) == 2
+
+    class Down:
+        def send(self, *a, **k):
+            raise RuntimeError("webhook down")
+
+    # a notification that cannot be sent does not stop the loop, and the other collector still runs
+    other = _cfg(tmp_path / "other", [{"kind": "sbom", "name": "broken", "path": str(tmp_path / "nope.json")},
+                                      {"kind": "sbom", "name": "deps", "path": str(FIX / "osv/sbom.cdx.json")}])
+    produced = collect.run_collectors(other, KnowledgeBase(other.kb_path), notifier=Down())
+    assert [p.name.split("-")[0] for p in produced] == ["deps"]
+
+
+def test_aisec_collect_does_not_exit_0_when_a_collector_failed(tmp_path, fake_osv, capsys):
+    """Measured before: 'never ran ok, last error: ...' and exit 0."""
+    config = tmp_path / "aisec.yaml"
+    config.write_text(json.dumps({"kb_path": str(tmp_path / "kb.db"), "out_dir": str(tmp_path / "out"), "collect": [
+        {"kind": "sbom", "name": "broken", "path": str(tmp_path / "missing.json")},
+        {"kind": "sbom", "name": "deps", "path": str(FIX / "osv/sbom.cdx.json")}]}))
+    assert main(["collect", "-c", str(config)]) == 2
+    printed = capsys.readouterr()
+    assert "broken (sbom): never ran ok, FAILING (1 time(s) in a row): " in printed.out and "deps (sbom): last ok" in printed.out
+    assert printed.err.strip().endswith("1 collector(s) failed: broken. What they cover is not tested.")
+    # a collector that failed is retried at each call, and counted
+    assert main(["collect", "-c", str(config)]) == 2
+    assert "FAILING (2 time(s) in a row)" in capsys.readouterr().out
+    (tmp_path / "missing.json").write_text((FIX / "osv/sbom.cdx.json").read_text())
+    assert main(["collect", "-c", str(config)]) == 0
+    printed = capsys.readouterr()
+    assert "FAILING" not in printed.out and "broken (sbom): last ok" in printed.out and printed.err == ""
+
+
+def test_the_report_of_a_cycle_lists_the_collectors_that_did_not_run(tmp_path, fake_osv):
+    cfg = _failing(tmp_path)
+    (result,) = Orchestrator(cfg).watch(interval=0, max_cycles=1, sleep=lambda s: None)
+    assert result.summary["collectors_failing"] == ["broken"]
+    report = (Path(cfg.out_dir) / "latest-report.md").read_text()
+    assert "## Not tested: collectors that did not run" in report
+    row = next(line for line in report.splitlines() if line.startswith("| broken |"))
+    assert "| sbom |" in row and "| 1 | never |" in row and "missing.json" in row
+    # and says nothing when every collector ran
+    fine = _cfg(tmp_path / "fine", [{"kind": "sbom", "name": "deps", "path": str(FIX / "osv/sbom.cdx.json")}])
+    (result,) = Orchestrator(fine).watch(interval=0, max_cycles=1, sleep=lambda s: None)
+    assert result.summary["collectors_failing"] == []
+    assert "Not tested" not in (Path(fine.out_dir) / "latest-report.md").read_text()

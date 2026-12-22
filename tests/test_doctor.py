@@ -64,3 +64,37 @@ def test_version_line_skips_banners(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     assert _tool("shellcheck", "", "scanners").detail == "version: 0.10.0"
     assert _tool("kubescape", "", "kubernetes", ("version",)).detail == "Your current version is: v4.0.23"
+
+
+def test_a_tool_that_a_configured_collector_needs_is_required(tmp_path, monkeypatch, capsys):
+    """#343: kubescape was listed as optional and doctor exited 0, with a scan-kubescape collector configured."""
+    from aisec.doctor import collector_needs, missing_required
+
+    config = tmp_path / "aisec.yaml"
+    config.write_text("collect:\n  - {kind: scan-kubescape, name: cluster-posture}\n  - {kind: sast, path: .}\n"
+                      "  - {kind: intel}\n")
+    assert collector_needs(config) == [("cluster-posture", "scan-kubescape", "kubescape"), ("sast", "sast", "uvx")]
+    assert collector_needs(tmp_path / "absent.yaml") == [] and collector_needs(__file__) == []
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setenv("PATH", str(bin_dir))        # neither program
+    monkeypatch.chdir(tmp_path)
+    checks = run_checks(str(config), env={"HOME": str(tmp_path), "OLLAMA_HOST": "http://127.0.0.1:1"})
+    needed = [c for c in checks if c.required]
+    assert [(c.name, c.ok) for c in needed] == [("kubescape for collector cluster-posture (scan-kubescape)", False),
+                                                ("uvx for collector sast (sast)", False)]
+    assert len(missing_required(checks)) == 2 and "fails at every cycle" in needed[0].detail
+    text = render(checks)
+    assert "  !!  collectors    kubescape for collector cluster-posture (scan-kubescape)" in text
+    assert text.endswith("2 item(s) marked !! are needed by this configuration and missing.")
+    assert main(["doctor", "--config", str(config)]) == 1
+    capsys.readouterr()
+    # with the programs there, nothing is missing and the command passes
+    for tool in ("kubescape", "uvx"):
+        (bin_dir / tool).write_text("#!/bin/sh\necho 1.0\n")
+        (bin_dir / tool).chmod(0o755)
+    checks = run_checks(str(config), env={"HOME": str(tmp_path), "OLLAMA_HOST": "http://127.0.0.1:1"})
+    assert missing_required(checks) == [] and all(c.ok for c in checks if c.required)
+    assert "!!" not in render(checks) and main(["doctor", "--config", str(config)]) == 0
+    # a configuration without such a collector asks for nothing
+    assert not any(c.required for c in run_checks(str(tmp_path / "absent.yaml"), env={"HOME": str(tmp_path)}))

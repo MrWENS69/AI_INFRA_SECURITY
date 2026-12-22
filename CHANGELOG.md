@@ -14,6 +14,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- The always-on mode: a scheduled collector that failed was only a line in the log. With a collector whose
+  program is missing (the container image has neither TruffleHog nor Kubescape unless built with them),
+  `aisec watch` logged a warning at each cycle, `aisec collect` printed the error and exited 0, and
+  `aisec doctor` listed the program as optional and exited 0. Nothing said that what the collector covers was
+  not tested. Now `aisec collect` exits 2 when a collector it ran failed, the report of each cycle lists the
+  collectors that did not run (since when, how many times in a row, the error), one notification is sent when
+  a collector starts failing, and `aisec doctor --config` marks a program that a configured collector needs as
+  required and exits 1 when it is missing. (#343)
 - `aisec fuzz api`: requests that got no answer were counted as tried. Against an address where nothing
   listens, the command printed "269 requests, 0 findings" and exited 0, `--fail-on-vuln` included. A run in
   which no request got an answer (or whose specification has no operation) is now a finding

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
+import yaml
 
 
 @dataclass
@@ -23,6 +24,7 @@ class Check:
     ok: bool
     detail: str = ""
     fix: str = ""
+    required: bool = False      # this configuration needs it: a collector it schedules fails without it
 
 
 def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--version",)) -> Check:
@@ -50,6 +52,24 @@ def _http(url: str, timeout: float = 3) -> bool:
         return requests.get(url, timeout=timeout).status_code < 500
     except requests.RequestException:
         return False
+
+
+# The program a scheduled collector runs, by kind, for the kinds that cannot work without one. `sbom` needs Trivy
+# for some of its sources only (an image, some lockfiles): it is left out rather than guessed.
+COLLECTOR_TOOLS = {"scan-nuclei": "nuclei", "scan-secrets": "trufflehog", "scan-kubescape": "kubescape",
+                   "sast": "uvx", "recon-host": "ssh"}
+
+
+def collector_needs(config_path: str | Path) -> list[tuple[str, str, str]]:
+    """(collector name, kind, program) for the collectors a configuration schedules that need a program. A file
+    that is missing or cannot be read gives none: the configuration has its own check."""
+    try:
+        data = yaml.safe_load(Path(config_path).read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    specs = data.get("collect") if isinstance(data, dict) else None
+    return [(str(s.get("name") or s.get("kind")), s["kind"], COLLECTOR_TOOLS[s["kind"]])
+            for s in specs or [] if isinstance(s, dict) and s.get("kind") in COLLECTOR_TOOLS]
 
 
 def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) -> list[Check]:
@@ -119,16 +139,30 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
     slack = sorted(k for k in env if k.startswith("SLACK_WEBHOOK_") and env[k])
     checks.append(Check("alerts", "Slack webhooks", bool(slack), ", ".join(slack) or "none set",
                         "export SLACK_WEBHOOK_URL=... (CI: repository secret)"))
+    # what this configuration schedules: a collector whose program is missing fails at every cycle (#343)
+    for name, kind, tool in collector_needs(cfg):
+        found = shutil.which(tool)
+        checks.append(Check("collectors", f"{tool} for collector {name} ({kind})", bool(found),
+                            found or "not on PATH: this collector fails at every cycle, and what it covers is not tested",
+                            "" if found else "install it (the tools above say how), or remove the collector from the "
+                            "configuration", required=True))
     return checks
 
 
 def render(checks: list[Check]) -> str:
     lines = []
     for c in checks:
-        mark = "ok " if c.ok else "-- "
+        mark = "ok " if c.ok else "!! " if c.required else "-- "
         lines.append(f"  {mark} {c.area:<13} {c.name:<48} {c.detail}")
         if not c.ok and c.fix:
             lines.append(f"      {'':<13} enable: {c.fix}")
     ready = sum(c.ok for c in checks)
     lines.append(f"{ready}/{len(checks)} ready. Everything marked -- is optional: aisec runs without it.")
+    missing = missing_required(checks)
+    if missing:
+        lines.append(f"{len(missing)} item(s) marked !! are needed by this configuration and missing.")
     return "\n".join(lines)
+
+
+def missing_required(checks: list[Check]) -> list[Check]:
+    return [c for c in checks if c.required and not c.ok]
