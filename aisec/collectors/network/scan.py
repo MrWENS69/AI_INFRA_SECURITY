@@ -36,9 +36,8 @@ SERVICES = {21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns", 80: "http
             9000: "http-alt", 9090: "prometheus", 9200: "elasticsearch", 10250: "kubelet", 11211: "memcached",
             11434: "ollama", 15672: "rabbitmq-ui", 19530: "milvus", 27017: "mongodb", 6333: "qdrant"}
 DEFAULT_PORTS = sorted(SERVICES)
-# open ports worth fingerprinting over HTTP(S) (aisec recon net hands these to the web/AI-service fingerprinters)
+# aisec recon net fingerprints every open port over HTTP; on these it speaks HTTPS
 HTTPS_PORTS = {443, 8443}
-HTTP_PORTS = {80, 3000, 5000, 5601, 6333, 7860, 8000, 8080, 8265, 8501, 8888, 9000, 9090, 9200, 11434} | HTTPS_PORTS
 MAX_BANNER = 256
 
 

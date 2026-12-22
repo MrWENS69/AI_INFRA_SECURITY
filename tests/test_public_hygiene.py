@@ -22,6 +22,11 @@ PRIVATE = {
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net", "users.noreply.github.com", "noreply.github.com",
                          ".test", ".example", ".invalid", ".localhost", ".lab")  # RFC 2606 + lab
+# GCP documentation placeholders: service accounts of the project `example-project`, and the default / Google-managed
+# accounts of project number 123456789012 (or with no number at all, as in a suffix or a pattern).
+GCP_PLACEHOLDER = re.compile(r"^(?:[a-z][a-z0-9-]*@example-project\.iam\.gserviceaccount\.com"
+                             r"|(?:123456789012|PROJECT_NUMBER)?(?:-compute)?@(?:developer|cloudservices)"
+                             r"\.gserviceaccount\.com)$")
 # Third-party notices that a license requires us to keep, by file: not about a maintainer.
 ALLOWED_THIRD_PARTY = {"tests/fixtures/cyclonedx/jsf-0.82.schema.json": {"anders.rundgren.net@gmail.com"}}
 # Placeholder first names often used in examples: only `wens` may appear (generic list, no real private name).
@@ -53,7 +58,8 @@ def _problems() -> list[str]:
         for m in EMAIL.finditer(text):
             address, domain = m.group(0), m.group(0).split("@", 1)[1].lower()
             allowed = any(domain.endswith(d) if d.startswith(".") else domain == d or domain.endswith("." + d)
-                          for d in ALLOWED_EMAIL_DOMAINS) or address in ALLOWED_THIRD_PARTY.get(rel, ())
+                          for d in ALLOWED_EMAIL_DOMAINS) or address in ALLOWED_THIRD_PARTY.get(rel, ()) \
+                or bool(GCP_PLACEHOLDER.match(address))
             if not allowed and not re.search(r"\.(?:png|jpg|svg)$", address):
                 problems.append(f"{rel}: e-mail address {address}")
         problems += [f"{rel}: placeholder name {m.group(0)!r} (use wens)" for m in NAMES.finditer(text)]
@@ -79,15 +85,23 @@ def test_nothing_about_a_maintainer_or_their_environment():
 def test_the_rules_catch_what_they_should(monkeypatch):
     # the checks must actually fire: a fake tracked file with one of each problem (built at runtime, never committed)
     session = "claude.ai/code/" + "session_" + "01AbCdEfGhIjKlMnOp"
+    real_sa = f"build@{'acme'}-prod.iam.gserviceaccount.com"        # a service account of a real-looking project
+    real_default = f"{'9' * 12}-compute@developer.gserviceaccount.com"   # and a default one with its project number
     fake = [("docs/x.md", f"see https://{session} and https://www.{'not'}ion.so/page\n"
                           f"mail {'jane'}@{'corp'}.com from C:{chr(92)}Users{chr(92)}someone, host 8.8.4.4\n"
-                          f"arn:aws:iam::{'4' * 12}:role/x, ask {'Al'}ice; Chrome/128.0.0.0 and 10.0.0.1 are fine\n")]
+                          f"arn:aws:iam::{'4' * 12}:role/x, ask {'Al'}ice; Chrome/128.0.0.0 and 10.0.0.1 are fine\n"
+                          f"gcp: {real_sa}, {real_default}, app@example-project.iam.gserviceaccount.com and"
+                          " 123456789012-compute@developer.gserviceaccount.com are placeholders\n")]
     monkeypatch.setattr(__import__(__name__), "_tracked", lambda: fake)
-    found = "\n".join(_problems())
+    problems = _problems()
+    found = "\n".join(problems)
     for expected in ("chat session link", "wiki / project log", "e-mail address", "workstation path",
                      "public IP address 8.8.4.4", "AWS account id", "placeholder name"):
         assert expected in found, expected
     assert "128.0.0.0" not in found and "10.0.0.1" not in found
+    # GCP: only the documentation placeholders pass (example-project, project number 123456789012)
+    assert [p for p in problems if "gserviceaccount" in p] == [f"docs/x.md: e-mail address {real_sa}",
+                                                               f"docs/x.md: e-mail address {real_default}"]
 
 
 def test_agents_md_is_the_single_source_of_rules():

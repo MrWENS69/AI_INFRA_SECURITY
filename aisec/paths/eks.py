@@ -1,5 +1,5 @@
-"""One graph for a cluster and an AWS account (EKS): IRSA, Pod Identity and the node role through the instance
-metadata service.
+"""One graph for a cluster and its cloud account: EKS (IRSA, Pod Identity and the node role through the instance
+metadata service) here, GKE in ``aisec.paths.gcp``.
 """
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 from aisec.paths import netpol
 from aisec.paths.aws import _as_list, _build_aws, _match
+from aisec.paths.gcp import _bridge_k8s_gcp, _build_gcp
 from aisec.paths.graph import ADMIN, FORMAT, K8S_ADMIN, AttackGraph
 from aisec.paths.kubernetes import _build_k8s
 
@@ -19,25 +20,32 @@ _SUB_OPERATORS = ("stringequals", "stringlike", "forallvalues:stringequals", "fo
 
 
 def combine(inventories: list[dict]) -> dict:
-    """One graph for an AWS account and a Kubernetes cluster (EKS): pod -> IAM role moves are added."""
+    """One graph for a cloud account and a Kubernetes cluster: the pod -> IAM role moves of EKS, or the pod ->
+    service account moves of GKE, are added."""
     if any(i.get("format") != FORMAT for i in inventories):
         raise ValueError("not an aisec inventory")
-    aws = [i for i in inventories if i.get("cloud", "aws") == "aws"]
+    clouds = [i for i in inventories if i.get("cloud", "aws") in ("aws", "gcp")]
     k8s = [i for i in inventories if i.get("cloud") == "kubernetes"]
-    if len(aws) > 1 or len(k8s) > 1 or len(aws) + len(k8s) != len(inventories):
-        raise ValueError("combine at most one AWS inventory with at most one Kubernetes inventory")
-    return {"format": FORMAT, "cloud": "combined", "parts": aws + k8s}
+    if len(clouds) > 1 or len(k8s) > 1 or len(clouds) + len(k8s) != len(inventories):
+        raise ValueError("combine at most one AWS or GCP inventory with at most one Kubernetes inventory")
+    return {"format": FORMAT, "cloud": "combined", "parts": clouds + k8s}
 
 
 def _build_combined(inv: dict, g: AttackGraph) -> AttackGraph:
-    aws = next((i for i in inv.get("parts", []) if i.get("cloud", "aws") == "aws"), None)
-    k8s = next((i for i in inv.get("parts", []) if i.get("cloud") == "kubernetes"), None)
+    parts = inv.get("parts", [])
+    aws = next((i for i in parts if i.get("cloud", "aws") == "aws"), None)
+    gcp = next((i for i in parts if i.get("cloud") == "gcp"), None)
+    k8s = next((i for i in parts if i.get("cloud") == "kubernetes"), None)
     if aws:
         _build_aws(aws, g)
     if k8s:
-        _build_k8s(k8s, g, admin=K8S_ADMIN if aws else ADMIN)
+        _build_k8s(k8s, g, admin=K8S_ADMIN if aws or gcp else ADMIN)
+    if gcp:  # after the cluster: a Workload Identity member is the cluster's own service-account node
+        _build_gcp(gcp, g)
     if aws and k8s:
         _bridge_k8s_aws(aws, k8s, g)
+    if gcp and k8s:
+        _bridge_k8s_gcp(gcp, k8s, g)
     return g
 
 

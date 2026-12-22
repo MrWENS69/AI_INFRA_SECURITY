@@ -129,6 +129,7 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 | `kev-match` | CVEs added to CISA KEV in the last `days` (30) against the products of the collectors named in `inventories_from` (images, nginx, OS, AI workloads): one finding per product that runs here |
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
+| `recon-gcp` | read-only GCP project inventory -> attack paths (`project`, optional `endpoint` for the lab); the token comes from `AISEC_GCP_TOKEN` or gcloud |
 
 ```bash
 uv run aisec collect -c config/aisec.yaml           # run the due collectors once, show their last run / error
@@ -604,7 +605,7 @@ uv run aisec paths out/aws.json out/k8s.json          # --fixes / --mermaid work
   any of the requested values, so the policy only sets what differs; its filters pin both weaknesses, so a change
   that left IMDSv1 on is reported as unverified.
 
-In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws collector>` does the same every cycle
+In `aisec watch`, a `recon-k8s` collector with `combine_with: <recon-aws or recon-gcp collector>` does the same every cycle
 (see `config/aisec.example.yaml`). Account admin and cluster admin are both CRITICAL targets.
 
 Lab: run the moto lab (section 14, `lab/aws/seed_moto.py`) and the Kubernetes lab above, then
@@ -613,6 +614,65 @@ role that reads every secret; `shop/storefront` has an IRSA role that reads `pay
 CI pod reads the node role from the metadata service and then `ci/registry-credentials`, a path no single-cloud
 view shows. `tests/test_k8s_paths.py` runs the whole loop on moto: proposal, approval, Custodian sets hop limit 1,
 verification, the pod -> node role move is gone.
+
+### GCP projects (`aisec recon gcp`)
+
+The same graph for a Google Cloud project: who can become which service account, and what that reaches.
+
+```bash
+uv run python lab/gcp/api_lab.py --port 18470 &        # the lab: a deliberately vulnerable project, served locally
+uv run aisec recon gcp --project example-project --endpoint http://127.0.0.1:18470 --out out/gcp.json --paths
+
+export AISEC_GCP_TOKEN=$(gcloud auth print-access-token)   # a real project (or just be logged in with gcloud)
+uv run aisec recon gcp --project <project id> --out out/gcp.json --paths
+uv run aisec run -i out/gcp.json                       # paths and single-step findings in the report
+```
+
+Read-only: every call is a `list`, a `get` or a `getIamPolicy` (Viewer and Security Reviewer are enough). The
+inventory keeps names, flags and counts: a service-account key is its age, a secret is its name, instance
+metadata is read only to name the kind of credential found in it.
+
+| Move | When |
+|---|---|
+| internet -> instance | an external address and an enabled ingress rule from `0.0.0.0/0` that applies to it (network, target tags or target service accounts); a deny rule with a higher or equal priority removes the ports it names |
+| instance -> service account | the token from the metadata server (it needs the `Metadata-Flavor` header: code execution, or an SSRF that sets headers). With an access scope narrower than `cloud-platform`, only the Cloud Storage reads are kept |
+| internet -> service account | a user-managed key older than 90 days (cost 3), or a binding to `allUsers` / `allAuthenticatedUsers` |
+| principal -> service account | `iam.serviceAccounts.getAccessToken` (Token Creator, Workload Identity User), `iam.serviceAccountKeys.create` (Editor, Key Admin), `iam.serviceAccounts.setIamPolicy`, or `iam.serviceAccounts.actAs` with a permission to create a VM, a function or a job; on the service account or on the whole project |
+| principal -> project owner | `roles/owner`, or any role with `resourcemanager.projects.setIamPolicy` |
+| principal -> bucket / secret | `storage.objects.get` / `secretmanager.versions.access`, on the resource or on the project; a public bucket is one step from the internet |
+
+Permissions are read from the role definitions (`roles.get`, custom roles of the project included), so the graph
+follows what a role really grants. When a definition cannot be read, a short table of what Google's role
+reference states is used instead, and nothing is guessed for a role outside it.
+
+Single-step findings come with the inventory (source `recon-gcp`): firewall rules open to the internet on
+administration or database ports, user-managed keys, service accounts with a basic role, public buckets,
+instances running as the default service account with every API in scope, credentials in instance metadata, a
+GKE control plane open to every address, node pools without the GKE metadata server or on the default account.
+
+**GKE**: pass the cluster inventory too, as for EKS.
+
+```bash
+uv run aisec recon k8s --out out/k8s.json
+uv run aisec paths out/gcp.json out/k8s.json
+```
+
+- **Workload Identity**: a binding whose member is a Kubernetes service account
+  (`serviceAccount:<project>.svc.id.goog[<ns>/<name>]`, or the `principal://.../subject/ns/<ns>/sa/<name>` form)
+  is a move from that service account, to the Google service account or straight to the bucket or secret.
+- **Node service account**: Kubernetes nodes are matched to instances (providerID, name, private address). Root
+  on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
+  (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
+
+What it does not see, so a clean result is not a proof: bindings with an IAM condition (counted, not evaluated),
+deny policies, roles inherited from the folder or the organization, hierarchical and network firewall policies,
+VPC Service Controls. Overlapping port ranges between an allow and a deny rule are not split.
+
+How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
+`tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that
+the collector calls only those and that the lab answers only in those shapes, and a weekly job reruns
+`scripts/gcp_discovery_extract.py --check` to catch a change on Google's side. It has not been validated on a
+live project yet: say so in a report that relies on it.
 
 ## 16. Compare lab configurations (model x variant x guard)
 

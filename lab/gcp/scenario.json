@@ -1,0 +1,658 @@
+{
+ "_about": "A deliberately vulnerable GCP project, in the shape of Google's REST APIs (lab/gcp/api_lab.py serves it). Role definitions are trimmed to the permissions aisec reads; the real roles hold many more.",
+ "project": {
+  "projectId": "example-project",
+  "projectNumber": "123456789012",
+  "name": "Example project",
+  "lifecycleState": "ACTIVE"
+ },
+ "projectPolicy": {
+  "version": 3,
+  "etag": "BwYlab0001=",
+  "bindings": [
+   {
+    "role": "roles/owner",
+    "members": [
+     "user:wens@example.com",
+     "serviceAccount:deployer@example-project.iam.gserviceaccount.com",
+     "serviceAccount:retired@example-project.iam.gserviceaccount.com"
+    ]
+   },
+   {
+    "role": "roles/owner",
+    "members": [
+     "user:contractor@example.com"
+    ],
+    "condition": {
+     "title": "until-2027",
+     "expression": "request.time < timestamp(\"2027-01-01T00:00:00Z\")"
+    }
+   },
+   {
+    "role": "roles/editor",
+    "members": [
+     "serviceAccount:123456789012-compute@developer.gserviceaccount.com",
+     "serviceAccount:123456789012@cloudservices.gserviceaccount.com"
+    ]
+   },
+   {
+    "role": "roles/storage.objectViewer",
+    "members": [
+     "serviceAccount:gke-nodes@example-project.iam.gserviceaccount.com"
+    ]
+   },
+   {
+    "role": "roles/secretmanager.secretAccessor",
+    "members": [
+     "serviceAccount:reports@example-project.iam.gserviceaccount.com"
+    ]
+   },
+   {
+    "role": "projects/example-project/roles/vmLauncher",
+    "members": [
+     "serviceAccount:ci@example-project.iam.gserviceaccount.com"
+    ]
+   },
+   {
+    "role": "roles/viewer",
+    "members": [
+     "group:engineering@example.com"
+    ]
+   }
+  ]
+ },
+ "serviceAccounts": [
+  {
+   "name": "projects/example-project/serviceAccounts/123456789012-compute@developer.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "123456789012-compute@developer.gserviceaccount.com",
+   "displayName": "Compute Engine default service account",
+   "uniqueId": "007722955540276463543"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/deployer@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "deployer@example-project.iam.gserviceaccount.com",
+   "displayName": "Terraform deployer",
+   "uniqueId": "005149719417456446105"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/app@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "app@example-project.iam.gserviceaccount.com",
+   "displayName": "Web application",
+   "uniqueId": "001219495086586863567"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/ci@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "ci@example-project.iam.gserviceaccount.com",
+   "displayName": "CI pipeline",
+   "uniqueId": "002447266009230829099"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/gke-nodes@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "gke-nodes@example-project.iam.gserviceaccount.com",
+   "displayName": "GKE nodes",
+   "uniqueId": "009108402405950469986"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/reports@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "reports@example-project.iam.gserviceaccount.com",
+   "displayName": "Reporting job",
+   "uniqueId": "006545239203802070115"
+  },
+  {
+   "name": "projects/example-project/serviceAccounts/retired@example-project.iam.gserviceaccount.com",
+   "projectId": "example-project",
+   "email": "retired@example-project.iam.gserviceaccount.com",
+   "displayName": "Retired automation",
+   "uniqueId": "007547917813969786075",
+   "disabled": true
+  }
+ ],
+ "serviceAccountKeys": {
+  "deployer@example-project.iam.gserviceaccount.com": [
+   {
+    "name": "projects/example-project/serviceAccounts/deployer@example-project.iam.gserviceaccount.com/keys/0f1e2d3c4b5a69788796a5b4c3d2e1f001020304",
+    "keyType": "USER_MANAGED",
+    "keyOrigin": "GOOGLE_PROVIDED",
+    "keyAlgorithm": "KEY_ALG_RSA_2048",
+    "validAfterTime": "2025-01-15T08:00:00Z",
+    "validBeforeTime": "9999-12-31T23:59:59Z"
+   }
+  ],
+  "ci@example-project.iam.gserviceaccount.com": [
+   {
+    "name": "projects/example-project/serviceAccounts/ci@example-project.iam.gserviceaccount.com/keys/a1b2c3d4e5f60718293a4b5c6d7e8f9001122334",
+    "keyType": "USER_MANAGED",
+    "keyOrigin": "GOOGLE_PROVIDED",
+    "keyAlgorithm": "KEY_ALG_RSA_2048",
+    "validAfterTime": "2026-11-20T08:00:00Z",
+    "validBeforeTime": "9999-12-31T23:59:59Z"
+   }
+  ]
+ },
+ "serviceAccountPolicies": {
+  "deployer@example-project.iam.gserviceaccount.com": {
+   "version": 1,
+   "etag": "BwYlab0002=",
+   "bindings": [
+    {
+     "role": "roles/iam.serviceAccountTokenCreator",
+     "members": [
+      "serviceAccount:ci@example-project.iam.gserviceaccount.com"
+     ]
+    }
+   ]
+  },
+  "app@example-project.iam.gserviceaccount.com": {
+   "version": 1,
+   "etag": "BwYlab0003=",
+   "bindings": [
+    {
+     "role": "roles/iam.serviceAccountUser",
+     "members": [
+      "serviceAccount:ci@example-project.iam.gserviceaccount.com"
+     ]
+    }
+   ]
+  },
+  "reports@example-project.iam.gserviceaccount.com": {
+   "version": 1,
+   "etag": "BwYlab0004=",
+   "bindings": [
+    {
+     "role": "roles/iam.workloadIdentityUser",
+     "members": [
+      "serviceAccount:example-project.svc.id.goog[shop/reports]"
+     ]
+    }
+   ]
+  }
+ },
+ "roles": {
+  "roles/owner": {
+   "name": "roles/owner",
+   "title": "Owner",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccountKeys.create",
+    "resourcemanager.projects.get",
+    "resourcemanager.projects.setIamPolicy"
+   ]
+  },
+  "roles/editor": {
+   "name": "roles/editor",
+   "title": "Editor",
+   "stage": "GA",
+   "includedPermissions": [
+    "compute.instances.create",
+    "iam.serviceAccountKeys.create",
+    "resourcemanager.projects.get"
+   ]
+  },
+  "roles/viewer": {
+   "name": "roles/viewer",
+   "title": "Viewer",
+   "stage": "GA",
+   "includedPermissions": [
+    "resourcemanager.projects.get"
+   ]
+  },
+  "roles/storage.objectViewer": {
+   "name": "roles/storage.objectViewer",
+   "title": "Storage Object Viewer",
+   "stage": "GA",
+   "includedPermissions": [
+    "storage.objects.get",
+    "storage.objects.list"
+   ]
+  },
+  "roles/secretmanager.secretAccessor": {
+   "name": "roles/secretmanager.secretAccessor",
+   "title": "Secret Manager Secret Accessor",
+   "stage": "GA",
+   "includedPermissions": [
+    "secretmanager.versions.access"
+   ]
+  },
+  "roles/iam.serviceAccountTokenCreator": {
+   "name": "roles/iam.serviceAccountTokenCreator",
+   "title": "Service Account Token Creator",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccounts.getAccessToken",
+    "iam.serviceAccounts.getOpenIdToken",
+    "iam.serviceAccounts.implicitDelegation",
+    "iam.serviceAccounts.signBlob",
+    "iam.serviceAccounts.signJwt"
+   ]
+  },
+  "roles/iam.serviceAccountUser": {
+   "name": "roles/iam.serviceAccountUser",
+   "title": "Service Account User",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccounts.actAs"
+   ]
+  },
+  "roles/iam.workloadIdentityUser": {
+   "name": "roles/iam.workloadIdentityUser",
+   "title": "Workload Identity User",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccounts.getAccessToken",
+    "iam.serviceAccounts.getOpenIdToken"
+   ]
+  },
+  "projects/example-project/roles/vmLauncher": {
+   "name": "projects/example-project/roles/vmLauncher",
+   "title": "VM launcher",
+   "stage": "GA",
+   "includedPermissions": [
+    "compute.instances.create",
+    "compute.instances.get"
+   ]
+  }
+ },
+ "firewalls": [
+  {
+   "kind": "compute#firewall",
+   "name": "allow-web-admin",
+   "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+   "direction": "INGRESS",
+   "priority": 1000,
+   "sourceRanges": [
+    "0.0.0.0/0"
+   ],
+   "targetTags": [
+    "web"
+   ],
+   "allowed": [
+    {
+     "IPProtocol": "tcp",
+     "ports": [
+      "22",
+      "3389",
+      "8080"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "compute#firewall",
+   "name": "deny-rdp",
+   "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+   "direction": "INGRESS",
+   "priority": 900,
+   "sourceRanges": [
+    "0.0.0.0/0"
+   ],
+   "denied": [
+    {
+     "IPProtocol": "tcp",
+     "ports": [
+      "3389"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "compute#firewall",
+   "name": "allow-batch",
+   "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+   "direction": "INGRESS",
+   "priority": 1000,
+   "sourceRanges": [
+    "0.0.0.0/0"
+   ],
+   "targetServiceAccounts": [
+    "app@example-project.iam.gserviceaccount.com"
+   ],
+   "allowed": [
+    {
+     "IPProtocol": "tcp",
+     "ports": [
+      "9000"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "compute#firewall",
+   "name": "allow-internal",
+   "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+   "direction": "INGRESS",
+   "priority": 65534,
+   "sourceRanges": [
+    "10.128.0.0/9"
+   ],
+   "allowed": [
+    {
+     "IPProtocol": "all"
+    }
+   ]
+  },
+  {
+   "kind": "compute#firewall",
+   "name": "old-open-all",
+   "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+   "direction": "INGRESS",
+   "priority": 1000,
+   "disabled": true,
+   "sourceRanges": [
+    "0.0.0.0/0"
+   ],
+   "allowed": [
+    {
+     "IPProtocol": "all"
+    }
+   ]
+  }
+ ],
+ "instances": {
+  "zones/europe-west1-b": [
+   {
+    "kind": "compute#instance",
+    "name": "web-1",
+    "zone": "https://www.googleapis.com/compute/v1/projects/example-project/zones/europe-west1-b",
+    "status": "RUNNING",
+    "tags": {
+     "items": [
+      "web"
+     ]
+    },
+    "networkInterfaces": [
+     {
+      "name": "nic0",
+      "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+      "networkIP": "10.132.0.2",
+      "accessConfigs": [
+       {
+        "kind": "compute#accessConfig",
+        "type": "ONE_TO_ONE_NAT",
+        "name": "External NAT",
+        "natIP": "203.0.113.21"
+       }
+      ]
+     }
+    ],
+    "serviceAccounts": [
+     {
+      "email": "123456789012-compute@developer.gserviceaccount.com",
+      "scopes": [
+       "https://www.googleapis.com/auth/cloud-platform"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "compute#instance",
+    "name": "batch-1",
+    "zone": "https://www.googleapis.com/compute/v1/projects/example-project/zones/europe-west1-b",
+    "status": "RUNNING",
+    "tags": {
+     "items": [
+      "batch"
+     ]
+    },
+    "networkInterfaces": [
+     {
+      "name": "nic0",
+      "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+      "networkIP": "10.132.0.3",
+      "accessConfigs": [
+       {
+        "kind": "compute#accessConfig",
+        "type": "ONE_TO_ONE_NAT",
+        "name": "External NAT",
+        "natIP": "203.0.113.22"
+       }
+      ]
+     }
+    ],
+    "serviceAccounts": [
+     {
+      "email": "app@example-project.iam.gserviceaccount.com",
+      "scopes": [
+       "https://www.googleapis.com/auth/devstorage.read_only",
+       "https://www.googleapis.com/auth/logging.write"
+      ]
+     }
+    ],
+    "metadata": {
+     "kind": "compute#metadata",
+     "items": [
+      {
+       "key": "startup-script",
+       "value": "#!/bin/sh\nexport DB_PASSWORD=changeme-lab-only\n/opt/batch/run.sh\n"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "compute#instance",
+    "name": "internal-db",
+    "zone": "https://www.googleapis.com/compute/v1/projects/example-project/zones/europe-west1-b",
+    "status": "RUNNING",
+    "tags": {
+     "items": [
+      "db"
+     ]
+    },
+    "networkInterfaces": [
+     {
+      "name": "nic0",
+      "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+      "networkIP": "10.132.0.4"
+     }
+    ],
+    "serviceAccounts": [
+     {
+      "email": "app@example-project.iam.gserviceaccount.com",
+      "scopes": [
+       "https://www.googleapis.com/auth/devstorage.read_only",
+       "https://www.googleapis.com/auth/logging.write"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "compute#instance",
+    "name": "gke-prod-default-pool-1a2b3c4d-x1y2",
+    "zone": "https://www.googleapis.com/compute/v1/projects/example-project/zones/europe-west1-b",
+    "status": "RUNNING",
+    "tags": {
+     "items": [
+      "gke-prod-node"
+     ]
+    },
+    "networkInterfaces": [
+     {
+      "name": "nic0",
+      "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+      "networkIP": "10.132.0.10"
+     }
+    ],
+    "serviceAccounts": [
+     {
+      "email": "123456789012-compute@developer.gserviceaccount.com",
+      "scopes": [
+       "https://www.googleapis.com/auth/cloud-platform"
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "compute#instance",
+    "name": "gke-prod-wi-pool-5e6f7a8b-z3w4",
+    "zone": "https://www.googleapis.com/compute/v1/projects/example-project/zones/europe-west1-b",
+    "status": "RUNNING",
+    "tags": {
+     "items": [
+      "gke-prod-node"
+     ]
+    },
+    "networkInterfaces": [
+     {
+      "name": "nic0",
+      "network": "https://www.googleapis.com/compute/v1/projects/example-project/global/networks/default",
+      "networkIP": "10.132.0.11"
+     }
+    ],
+    "serviceAccounts": [
+     {
+      "email": "gke-nodes@example-project.iam.gserviceaccount.com",
+      "scopes": [
+       "https://www.googleapis.com/auth/devstorage.read_only",
+       "https://www.googleapis.com/auth/logging.write"
+      ]
+     }
+    ]
+   }
+  ],
+  "zones/europe-west1-c": []
+ },
+ "clusters": [
+  {
+   "name": "prod",
+   "location": "europe-west1",
+   "endpoint": "203.0.113.10",
+   "currentMasterVersion": "1.33.5-gke.1080000",
+   "status": "RUNNING",
+   "privateClusterConfig": {
+    "enablePrivateNodes": true,
+    "publicEndpoint": "203.0.113.10",
+    "privateEndpoint": "10.132.15.2"
+   },
+   "masterAuthorizedNetworksConfig": {},
+   "controlPlaneEndpointsConfig": {
+    "ipEndpointsConfig": {
+     "enabled": true,
+     "enablePublicEndpoint": true,
+     "publicEndpoint": "203.0.113.10",
+     "privateEndpoint": "10.132.15.2",
+     "authorizedNetworksConfig": {}
+    }
+   },
+   "workloadIdentityConfig": {
+    "workloadPool": "example-project.svc.id.goog"
+   },
+   "legacyAbac": {},
+   "nodePools": [
+    {
+     "name": "default-pool",
+     "status": "RUNNING",
+     "config": {
+      "machineType": "e2-standard-4",
+      "serviceAccount": "default",
+      "oauthScopes": [
+       "https://www.googleapis.com/auth/cloud-platform"
+      ],
+      "workloadMetadataConfig": {
+       "mode": "GCE_METADATA"
+      }
+     }
+    },
+    {
+     "name": "wi-pool",
+     "status": "RUNNING",
+     "config": {
+      "machineType": "e2-standard-4",
+      "serviceAccount": "gke-nodes@example-project.iam.gserviceaccount.com",
+      "oauthScopes": [
+       "https://www.googleapis.com/auth/devstorage.read_only",
+       "https://www.googleapis.com/auth/logging.write"
+      ],
+      "workloadMetadataConfig": {
+       "mode": "GKE_METADATA"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "buckets": [
+  {
+   "kind": "storage#bucket",
+   "id": "example-project-data",
+   "name": "example-project-data",
+   "location": "EUROPE-WEST1",
+   "iamConfiguration": {
+    "uniformBucketLevelAccess": {
+     "enabled": true
+    },
+    "publicAccessPrevention": "enforced"
+   }
+  },
+  {
+   "kind": "storage#bucket",
+   "id": "example-project-public-assets",
+   "name": "example-project-public-assets",
+   "location": "EU",
+   "iamConfiguration": {
+    "uniformBucketLevelAccess": {
+     "enabled": true
+    },
+    "publicAccessPrevention": "inherited"
+   }
+  }
+ ],
+ "bucketPolicies": {
+  "example-project-data": {
+   "kind": "storage#policy",
+   "resourceId": "projects/_/buckets/example-project-data",
+   "version": 1,
+   "etag": "CAE=",
+   "bindings": [
+    {
+     "role": "roles/storage.objectViewer",
+     "members": [
+      "serviceAccount:app@example-project.iam.gserviceaccount.com"
+     ]
+    }
+   ]
+  },
+  "example-project-public-assets": {
+   "kind": "storage#policy",
+   "resourceId": "projects/_/buckets/example-project-public-assets",
+   "version": 1,
+   "etag": "CAI=",
+   "bindings": [
+    {
+     "role": "roles/storage.objectViewer",
+     "members": [
+      "allUsers"
+     ]
+    }
+   ]
+  }
+ },
+ "secrets": [
+  {
+   "name": "projects/123456789012/secrets/db-password",
+   "createTime": "2025-03-01T10:00:00Z"
+  },
+  {
+   "name": "projects/123456789012/secrets/billing-api-key",
+   "createTime": "2025-06-11T10:00:00Z"
+  }
+ ],
+ "secretPolicies": {
+  "db-password": {
+   "version": 1,
+   "etag": "BwYlab0005=",
+   "bindings": [
+    {
+     "role": "roles/secretmanager.secretAccessor",
+     "members": [
+      "serviceAccount:app@example-project.iam.gserviceaccount.com"
+     ]
+    }
+   ]
+  }
+ }
+}

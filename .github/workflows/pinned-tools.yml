@@ -5,6 +5,7 @@ name: Pinned tools
 # 3 days old, checksums come from the projects' published checksum files, known-bad releases are denied
 # (scripts/update_pins.py). The changes go to the branch automation/pinned-tools and one issue labelled
 # `dependencies` links them; the pull request is opened from that branch (the job token cannot open one).
+# A second job checks that the cloud API contracts the collectors are written against have not changed.
 
 on:
   schedule:
@@ -63,3 +64,18 @@ jobs:
           number=$(gh issue list --label dependencies --state open --search "Pinned tools in:title" --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then gh issue comment "$number" --body-file issue.md
           else gh issue create --title "Pinned tools: updates available" --label dependencies --body-file issue.md; fi
+
+  contracts:
+    name: Cloud API contracts still match (Google Discovery documents)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # `aisec recon gcp` is written against the methods and schemas of tests/fixtures/gcp/discovery-extract.json:
+      # a red run means Google changed one of them; rerun the script without --check and review the diff
+      - name: GCP methods and response schemas
+        run: uv run --no-project --with requests python scripts/gcp_discovery_extract.py --check

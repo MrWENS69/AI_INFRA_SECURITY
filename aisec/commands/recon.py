@@ -26,6 +26,32 @@ def cmd_recon_aws(args) -> int:
     return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
 
 
+def cmd_recon_gcp(args) -> int:
+    from aisec.collectors.cloud.gcp import GcpRecon
+    from aisec.paths.gcp import Project
+
+    recon = GcpRecon(project=args.project, endpoint=args.endpoint)
+    if not recon.endpoint and not recon.token:
+        print("no access token: set AISEC_GCP_TOKEN (e.g. from `gcloud auth print-access-token`) or log in with gcloud",
+              file=sys.stderr)
+        return 2
+    inv = recon.collect()
+    write_inventory(args.out, inv)
+    print(f"inventory: {len(inv['instances'])} instances, {len(inv['service_accounts'])} service accounts, "
+          f"{len(inv['bindings'])} project bindings, {len(inv['firewalls'])} firewall rules, "
+          f"{len(inv['gke_clusters'])} GKE clusters, {len(inv['buckets'])} buckets, {len(inv['secrets'])} secrets "
+          f"(names only) -> {args.out}")
+    skipped = Project(inv).conditional
+    if skipped:
+        print(f"note: {skipped} binding(s) with an IAM condition are not evaluated (left out of the graph)")
+    for e in inv["errors"]:
+        print(f"warning: {e['call']} answered {e['status']} {e['reason']}".rstrip() + ": that part is missing",
+              file=sys.stderr)
+    if not inv["bindings"] and any(e["call"] == "crm.projects.getIamPolicy" for e in inv["errors"]):
+        return 2   # no IAM policy: nothing to build a graph on
+    return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
+
+
 def cmd_recon_k8s(args) -> int:
     from aisec.collectors.kubernetes.recon import K8sRecon
 
@@ -243,6 +269,13 @@ def register(sub) -> None:
     ra.add_argument("--scp", action="append",
                     help="SCP JSON document that applies to the account (repeatable; include FullAWSAccess if attached)")
     ra.set_defaults(fn=cmd_recon_aws)
+
+    rg = rcs.add_parser("gcp", help="GCP project (list / get / getIamPolicy only; Viewer + Security Reviewer is enough)")
+    rg.add_argument("--project", required=True, help="project id")
+    rg.add_argument("--endpoint", help="one base URL for every API, e.g. the lab http://127.0.0.1:18470")
+    rg.add_argument("--out", default="out/gcp-inventory.json")
+    rg.add_argument("--paths", action="store_true", help="print the attack paths right away")
+    rg.set_defaults(fn=cmd_recon_gcp)
 
     rk = rcs.add_parser("k8s", help="Kubernetes (GET only; secrets listed as metadata, never their data)")
     rk.add_argument("--kubeconfig", help="default: $KUBECONFIG or ~/.kube/config (token or client certificate)")

@@ -1,4 +1,4 @@
-"""Inventory -> graph: the AWS, Kubernetes or combined graph for an ``aisec-inventory`` snapshot, and its
+"""Inventory -> graph: the AWS, GCP, Kubernetes or combined graph for an ``aisec-inventory`` snapshot, and its
 findings (one per cheapest path, plus the entry points).
 """
 from __future__ import annotations
@@ -6,6 +6,7 @@ from __future__ import annotations
 from aisec.core.models import Finding, Severity
 from aisec.paths.aws import _build_aws
 from aisec.paths.eks import _build_combined
+from aisec.paths.gcp import _build_gcp
 from aisec.paths.graph import FORMAT, INTERNET, AttackGraph, choke_points
 from aisec.paths.kubernetes import _build_k8s
 
@@ -20,6 +21,8 @@ def build_graph(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()) -> At
         g = _build_combined(inv, g)
     elif inv.get("cloud") == "kubernetes":
         g = _build_k8s(inv, g)
+    elif inv.get("cloud") == "gcp":
+        g = _build_gcp(inv, g)
     else:
         g = _build_aws(inv, g)
     patterns = [*inv.get("crown_jewels", []), *crown_jewels]

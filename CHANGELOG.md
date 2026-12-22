@@ -11,6 +11,18 @@ minor version may change Python import paths, never the command line without a n
   fingerprint of every open HTTP(S) port, so it adapts to what it finds (Ollama, vLLM, Jupyter, Qdrant, a CMS...) and
   reports those services next to the open ports. `--no-fingerprint` lists ports only. The first piece of the
   universal-adaptive-scan work (#208); active scanning stays behind the authorization scope guard. (#208)
+- `aisec recon gcp --project <id>`: the attack graph for a Google Cloud project. A read-only inventory (list / get /
+  getIamPolicy: service accounts and the age of their keys, project, service-account, bucket and secret bindings,
+  role definitions, firewall rules, instances, GKE clusters) gives the paths from the internet to the project owner,
+  buckets and secrets: exposed instances and the token of the service account they run as (limited by access
+  scopes), old user-managed keys, impersonation, key creation, `actAs` with a launch permission, public bindings.
+  Passed with a cluster inventory (`aisec paths gcp.json k8s.json`, or `combine_with` in `aisec watch`) it adds the
+  GKE moves: Workload Identity bindings and the node's service account through the metadata server. Eleven
+  single-step findings (source `recon-gcp`) come with it, and a `recon-gcp` collector for `aisec watch`.
+  Written against Google's API Discovery documents: `tests/fixtures/gcp/discovery-extract.json` holds the methods
+  and schemas used, the tests check the collector and the lab server (`lab/gcp/api_lab.py`, a deliberately
+  vulnerable project) against it, and a weekly job reports a change on Google's side. Not validated on a live
+  project yet; IAM conditions, deny policies and inherited roles are not evaluated. (#3)
 
 ### Changed
 
@@ -18,6 +30,12 @@ minor version may change Python import paths, never the command line without a n
   when its product is in aisec's domain (something it fingerprints or inventories) or actually runs in an inventory.
   CVEs outside that scope (operating systems, browsers, network gear, industrial controllers, ERPs) are counted as
   out-of-scope and open no issue, so the tracker stops flooding with CVEs aisec has no way to detect. (#212)
+
+### Fixed
+
+- The SageMaker and Bedrock findings of an AWS inventory were lost when it was combined with a cluster inventory
+  (`aisec paths aws.json k8s.json`, `combine_with`): the parser now reads the AWS part of a combined inventory. (#215)
+- Removed `HTTP_PORTS`, a constant `aisec recon net` never read (it fingerprints every open port). (#216)
 
 ## v0.3.8 - 2026-12-21 - model supply-chain hardening (Keras, zip-slip, GGUF) and MLflow registry detections
 
