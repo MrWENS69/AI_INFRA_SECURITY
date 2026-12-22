@@ -162,10 +162,16 @@ def cmd_recon_azure(args) -> int:
 
 
 def cmd_recon_k8s(args) -> int:
+    import requests
+
     from aisec.collectors.kubernetes.recon import K8sRecon
 
-    inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
-                   netpol_enforced=args.netpol_enforced, in_cluster=args.in_cluster).collect()
+    try:
+        inv = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context,
+                       netpol_enforced=args.netpol_enforced, in_cluster=args.in_cluster).collect()
+    except requests.ConnectionError as exc:      # the API server does not answer: said in a line, not a traceback
+        print(f"nothing was read: the API server did not answer: {' '.join(str(exc).split())[:300]}", file=sys.stderr)
+        return 2
     write_inventory(args.out, inv)
     print(f"inventory: {len(inv['pods'])} pods, {len(inv['services'])} services, {len(inv['service_accounts'])} "
           f"service accounts, {len(inv['role_bindings']) + len(inv['cluster_role_bindings'])} bindings, "
@@ -201,23 +207,31 @@ def cmd_recon_host(args) -> int:
 
 
 def cmd_recon_web(args) -> int:
-    from aisec.collectors.web.recon import WebRecon
+    from aisec.collectors.web.recon import NotReached, WebRecon
     from aisec.core.scope import ScopeError, check_target
     from aisec.ingest import web
 
-    docs = []
+    docs, gone = [], []
     for url in args.url:
         try:
             check_target(url, args.scope, args.authorized)
         except ScopeError as exc:
             print(f"refused: {exc}", file=sys.stderr)
             return 2
-        doc = WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect()
+        try:
+            doc = WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect()
+        except NotReached as exc:      # not an empty inventory, which would read as a site with nothing to report
+            print(f"not looked at: {exc}", file=sys.stderr)
+            gone.append(url)
+            continue
         if args.advisories:
             from aisec.collectors.web.recon import add_advisories
 
             add_advisories(doc, Path(args.intel_dir) / "cms")
         docs.append(doc)
+    if not docs:
+        print("nothing was looked at: no site answered", file=sys.stderr)
+        return 2
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
         f.to_dict() for d in docs for f in web.parse(d)]}, indent=1, default=str))
@@ -227,7 +241,7 @@ def cmd_recon_web(args) -> int:
         for f in sorted(findings, key=lambda f: -int(f.severity)):
             print(f"  [{f.severity.label}] {f.title}")
     print(f"-> {args.out} (feed it to `aisec run -i`)")
-    return 0
+    return 2 if gone else 0      # not every site was looked at
 
 
 def cmd_recon_net(args) -> int:

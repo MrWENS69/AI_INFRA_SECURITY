@@ -10,11 +10,21 @@ from aisec.core.models import Severity
 
 def cmd_scan_nuclei(args) -> int:
     from aisec.collectors.web import nuclei as scan_nuclei
-    from aisec.core.scope import ScopeError
+    from aisec.core.scope import ScopeError, check_target
     from aisec.ingest import load_file
 
     try:
-        out = scan_nuclei.scan(args.url, args.out, args.scope, args.authorized, args.templates, args.severity)
+        for url in args.url:
+            check_target(url, args.scope, args.authorized)      # before anything is sent
+        # a target that does not answer is named and left out: nuclei would scan it without a word (#356)
+        gone = scan_nuclei.not_reached(args.url)
+        for url, why in gone.items():
+            print(f"not scanned: {url} did not answer: {why}", file=sys.stderr)
+        if len(gone) == len(args.url):
+            print("nothing was scanned: no target answered", file=sys.stderr)
+            return 2
+        out = scan_nuclei.scan(args.url, args.out, args.scope, args.authorized, args.templates, args.severity,
+                               skip=tuple(gone))
     except ScopeError as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
@@ -22,7 +32,7 @@ def cmd_scan_nuclei(args) -> int:
     print(f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:20]:
         print(f"  [{f.severity.label}] {f.title} {f.location}")
-    return 0
+    return 2 if gone else 0      # not everything was scanned
 
 
 def _write(out_arg: str, inv: dict) -> str:

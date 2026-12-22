@@ -154,6 +154,17 @@ One limit: a report is written when a cycle has something to process. If every c
 comes into the inbox, there is no cycle and no report; the notification, the log and the two commands above are
 then what says it.
 
+A collector that reached nothing is a failed run too, not a clean one. A site that does not answer gave an
+empty result with `recon-web` and with `scan-nuclei` (nuclei scans such a target without a word), and an
+empty result reads as "nothing to report": the findings of an earlier run would then be marked as resolved.
+Both now ask the site one request first. When it gets no connection (an HTTP error page is an answer of the
+server), nothing is written and the run fails, with the site named: `aisec collect`, the report and the
+notification above show it. With several sites in one `scan-nuclei` collector, one that does not answer
+fails the whole run, for the same reason. On the command line, `aisec recon web` and `aisec scan nuclei` name
+the sites that did not answer, look at the others, and exit 2 when one was left out. Kubescape on a cluster
+that does not answer, TruffleHog on a folder that is not there and the cloud inventories on an endpoint that
+does not answer already failed.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)

@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.collectors.web.recon import NotReached, unreachable
 from aisec.core.scope import check_target
 
 NUCLEI_VERSION = "3.11.1"
@@ -61,13 +62,27 @@ def update_templates(templates: str | Path, nuclei: str | None = None, max_age_h
     return True
 
 
+def not_reached(urls: list[str], timeout: int = 10) -> dict[str, str]:
+    """The targets that do not answer a request, each with what the connection said. nuclei scans such a target
+    without a word and without a result, which reads as a target with nothing to report (#356)."""
+    return {url: why for url in urls if (why := unreachable(url, timeout))}
+
+
 def scan(urls: list[str], out: str | Path, scope: list[str], authorized: bool, templates: str | None = None,
-         severity: str = "low,medium,high,critical", nuclei: str | None = None, timeout: int = 3600) -> Path:
+         severity: str = "low,medium,high,critical", nuclei: str | None = None, timeout: int = 3600,
+         skip: tuple[str, ...] = ()) -> Path:
+    """``skip``: targets known not to answer, left out of the scan (the caller says so). Without it, a target that
+    does not answer stops the scan: NotReached, before nuclei is started."""
     for url in urls:
         check_target(url, scope, authorized)  # before anything is sent
     nuclei = nuclei or shutil.which("nuclei")
     if not nuclei:
         raise FileNotFoundError("nuclei not found: install the pinned release (docs, section 22)")
+    urls = [url for url in urls if url not in skip]
+    gone = not_reached(urls)
+    if gone or not urls:
+        raise NotReached("; ".join(f"{url} did not answer: {why}" for url, why in gone.items())
+                         or "no target left to scan")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(command(nuclei, urls, out, templates, severity), capture_output=True, text=True,
                           timeout=timeout, env=_env())

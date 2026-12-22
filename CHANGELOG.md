@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- A site that does not answer was reported as a site with nothing to report. `aisec recon web` printed
+  "0 finding(s)" and wrote an inventory with an empty home page; `aisec scan nuclei` printed "0 finding(s)"
+  and wrote an empty file (nuclei scans such a target without a word); both exited 0. As scheduled collectors
+  that was a clean run, after which the findings of an earlier run are marked as resolved. Both now ask the
+  site one request first: when it gets no connection, nothing is written, the commands name the site and exit
+  2, and the collector run fails, which `aisec collect`, the report of the cycle and the notification show.
+  One site of several that does not answer fails a `scan-nuclei` collector as a whole. `aisec recon k8s` on
+  an API server that does not answer says so in one line and exits 2, instead of a traceback. (#356)
 - `aisec fuzz garak` did not end on a target that answers errors: garak's REST generator retries a 5xx and a
   429 without end, so against a server that answers HTTP 500 to every request the scan was still running after
   150 seconds, and would have been until aisec's own limit of two hours, which then ended in a traceback.
