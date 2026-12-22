@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon gcp`: **hierarchical and network firewall policies**. The firewall policies that apply to each
+  network are read (`compute.networks.getEffectiveFirewalls`) and what the internet reaches follows Google's
+  order of evaluation: hierarchical policies, VPC rules and global network policies (in the network's
+  enforcement order), implied deny. A hierarchical deny removes the way in a VPC rule gave; a hierarchical allow
+  adds one. Rules that cannot be decided from the inventory (secure tags, combined source parameters) are left
+  aside and listed (`gcp-firewall-policy-not-decided`). (#246)
+
 ## v0.4.2 - 2026-12-22 - Conditional Access, cloud firewalls and load balancers, GCP conditions, RHEL and SUSE packages
 
 Helm chart 0.3.2 (appVersion 0.4.2).

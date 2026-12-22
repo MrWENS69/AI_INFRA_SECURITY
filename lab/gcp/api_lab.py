@@ -87,6 +87,13 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         ("GET", re.compile(rf"/compute/v1/projects/{p}/global/firewalls"),
          lambda m, q: {"kind": "compute#firewallList", "id": f"projects/{project}/global/firewalls",
                        "items": s["firewalls"]}),
+        # "networks": null in a scenario = the caller may not list them; a network without an entry in
+        # "effectiveFirewalls" = it may not read that network's effective firewalls
+        ("GET", re.compile(rf"/compute/v1/projects/{p}/global/networks"),
+         lambda m, q: DENIED if s.get("networks") is None else {
+             "kind": "compute#networkList", "id": f"projects/{project}/global/networks", "items": s["networks"]}),
+        ("GET", re.compile(rf"/compute/v1/projects/{p}/global/networks/([^/]+)/getEffectiveFirewalls"),
+         lambda m, q: (s.get("effectiveFirewalls") or {}).get(m.group(1), DENIED)),
         ("GET", re.compile(rf"/compute/v1/projects/{p}/aggregated/instances"), instances),
         ("GET", re.compile(rf"/v1/projects/{p}/locations/-/clusters"), lambda m, q: {"clusters": s["clusters"]}),
         ("GET", re.compile(r"/storage/v1/b"), lambda m, q: {"kind": "storage#buckets", "items": s["buckets"]}),

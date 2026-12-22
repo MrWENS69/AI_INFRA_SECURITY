@@ -18,6 +18,7 @@ from aisec.paths.gcp import (
     STALE_KEY_DAYS,
     Project,
     applies,
+    firewall_policy_notes,
     is_default_compute_sa,
 )
 from aisec.paths.graph import INTERNET, OPEN_CIDRS
@@ -141,6 +142,16 @@ def parse(inv: dict) -> list[Finding]:
             + ("; ..." if len(p.unevaluated) > 8 else "") + ". Decided: conditions that bound the time, and "
             "conditions on a resource's name, type or service for the buckets and the secrets of the project.",
             f"project {project}", "Review these bindings by hand: a condition narrows a grant, it does not remove it.")
+
+    aside = firewall_policy_notes(inv)
+    if aside:
+        add("gcp-firewall-policy-not-decided", Severity.LOW,
+            f"{len(aside)} point(s) of the firewall policies were left aside",
+            "; ".join(aside[:8]) + ("; ..." if len(aside) > 8 else "") + ". What is left aside is treated as if it did "
+            "not exist: an instance may be shown as exposed although one of these rules closes the port, or the "
+            "other way round. Regional network firewall policies and regional system firewall policies are not "
+            "read by the method used.", f"project {project}",
+            "Check these rules by hand for the instances the attack paths show as exposed.", category="network")
 
     if p.deny_unevaluated:
         add("gcp-deny-rule-not-applied", Severity.LOW,

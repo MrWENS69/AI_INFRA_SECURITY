@@ -708,9 +708,31 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
+**Firewall policies.** For each network of the project, `compute.networks.getEffectiveFirewalls` gives the
+firewall policies that apply to it: the hierarchical policies of the organization and the folders, and the
+global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). What the internet
+reaches on an instance follows Google's order of evaluation:
+
+1. the hierarchical policies; 2. the VPC firewall rules, then the global network firewall policies (the other
+way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
+
+- In a policy the first rule that matches decides: `allow`, `deny`, or `goto_next`, which hands the traffic to
+  the next step, as no match does. So a hierarchical deny removes a port a VPC rule allows, a hierarchical
+  allow opens a port no VPC rule gives (and a VPC deny cannot take it back), and a network policy only sees
+  what no VPC rule matched.
+- A rule decides for "the internet" when its source is `0.0.0.0/0` (or the internet network type). A rule from
+  named sources neither opens a port to everyone nor closes it for everyone: the deny rules on threat
+  intelligence lists and on geolocations that the console adds to every policy are read that way.
+- **Left aside and listed** (`gcp-firewall-policy-not-decided`), as if the rule did not exist: a rule that
+  targets secure tags (they are not read on the instances), one that combines the internet with other source
+  parameters, one with destination ranges, `apply_security_profile_group`. With several hierarchical policies
+  the order is the API's, which Google does not document as the order of evaluation, and that is said.
+- Not read by this method, as Google's reference says: regional network firewall policies and regional system
+  firewall policies. An instance in several networks keeps its VPC rules only.
+
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
-on the resource for buckets and secrets (listed, not evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
-VPC Service Controls.
+on the resource for buckets and secrets (listed, not evaluated), group membership, principal access boundary
+policies, regional firewall policies, VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that
