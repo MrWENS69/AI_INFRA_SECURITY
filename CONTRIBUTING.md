@@ -54,7 +54,10 @@ Milestones group the tickets of the next version.
 - Scanners pinned in workflows and `deploy/Containerfile`: `uv run --no-project --with requests python
   scripts/update_pins.py` reports newer releases, `--write` applies them (a release is taken once it is 3 days old,
   with the checksum from the project's published file; known-bad releases are denied). The weekly
-  `pinned-tools` workflow does it and pushes `automation/pinned-tools`.
+  `pinned-tools` workflow does it and delivers the update as a patch, in an issue labelled `dependencies` and as
+  an artifact of the run: the token of a job may not change a workflow file, and most pins live in one. Apply
+  it on a branch (`gh run download <run> -n pinned-tools-patch && git apply pinned-tools.patch`) and open a
+  pull request: the CI checks every new version.
 
 ## Releasing
 

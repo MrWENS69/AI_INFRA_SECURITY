@@ -3,8 +3,10 @@ name: Pinned tools
 # Weekly: newer releases of the scanners pinned in workflows and deploy/Containerfile (Trivy, nuclei, Kyverno, helm,
 # kind, uv, Semgrep, zizmor, ruff, garak, moto, Cloud Custodian, promptfoo, Snyk). A release is only taken once it is
 # 3 days old, checksums come from the projects' published checksum files, known-bad releases are denied
-# (scripts/update_pins.py). The changes go to the branch automation/pinned-tools and one issue labelled
-# `dependencies` links them; the pull request is opened from that branch (the job token cannot open one).
+# (scripts/update_pins.py). The update is delivered as a patch: an artifact of the run, shown in one issue labelled
+# `dependencies` with the commands that apply it. The token of a job may not create or update a workflow file, and
+# most pins live in one, so the job writes nothing to the repository: whoever opens the pull request applies the
+# patch, and the CI checks every new version.
 # A second job checks that the cloud API contracts the collectors are written against have not changed.
 
 on:
@@ -27,8 +29,8 @@ jobs:
     name: Newer pinned tools, with published checksums
     runs-on: ubuntu-latest
     permissions:
-      contents: write        # push the automation/pinned-tools branch
-      issues: write          # the issue that links it
+      contents: read
+      issues: write          # the issue that carries the patch
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,27 +45,44 @@ jobs:
           mkdir -p out
           uv run --no-project --with requests python scripts/update_pins.py --write --json out/pins.json > out/pins.md
           cat out/pins.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Branch and issue when something changed
+      - name: Patch and issue when something changed
+        id: patch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet; then echo "every pinned tool is current"; exit 0; fi
-          branch=automation/pinned-tools
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -b "$branch"
-          git commit -qam "chore(deps): newer pinned tools (checksums from the published files)"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" push -q --force origin "$branch"
+          git diff > out/pinned-tools.patch
+          echo "changed=true" >> "$GITHUB_OUTPUT"
           {
             cat out/pins.md
             echo
-            echo "Branch: [\`$branch\`](https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch). Open a pull request from it: the CI checks every new version."
+            echo "Apply the patch on a branch and open a pull request from it: the CI checks every new version."
+            echo
+            echo '```bash'
+            echo "gh run download ${GITHUB_RUN_ID} --repo ${GITHUB_REPOSITORY} -n pinned-tools-patch"
+            echo "git apply pinned-tools.patch"
+            echo '```'
+            echo
+            echo "<details><summary>The patch (also an artifact of the run, kept 30 days)</summary>"
+            echo
+            echo '```diff'
+            head -c 50000 out/pinned-tools.patch
+            echo
+            echo '```'
+            echo
+            echo "</details>"
           } > issue.md
           gh label create dependencies --color 0366D6 --force --description "Dependency and pinned tool updates"
           number=$(gh issue list --label dependencies --state open --search "Pinned tools in:title" --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then gh issue comment "$number" --body-file issue.md
           else gh issue create --title "Pinned tools: updates available" --label dependencies --body-file issue.md; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.patch.outputs.changed == 'true'
+        with:
+          name: pinned-tools-patch
+          path: out/pinned-tools.patch
+          if-no-files-found: error
+          retention-days: 30
 
   contracts:
     name: Cloud API contracts still match (Google Discovery documents, Microsoft Graph metadata)
