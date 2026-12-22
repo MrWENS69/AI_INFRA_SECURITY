@@ -13,7 +13,8 @@ own ecosystem: see ``aisec.collectors.intel.packages``.
 
 What is looked up among products: those of ``SOFTWARE``. Each entry names the package OSV files the product under, and was
 checked against api.osv.dev with an old version. A product that is not in the table is not guessed: it is
-listed under ``not_looked_up`` in the output, so the coverage is visible. Not covered here: the packages inside
+listed under ``not_looked_up`` in the output, so the coverage is visible. So is an image whose tag is not an
+exact version (``traefik:v2.10`` follows the latest 2.10.x). Not covered here: the packages inside
 container images and language dependencies (``aisec scan image``, the ``sbom`` collector), WordPress plugins and themes
 (``aisec recon web --advisories``), and managed control planes (GKE, AKS and EKS versions carry the provider's
 own patches).
@@ -121,6 +122,10 @@ SERVICES = {"jupyter": "jupyter", "ray": "ray", "mlflow": "mlflow", "gradio": "g
             "langflow": "langflow", "weaviate": "weaviate", "open-webui": "open-webui", "n8n": "n8n", "vllm": "vllm",
             "flowise": "flowise", "ollama": "ollama", "Drupal": "drupal", "Joomla": "joomla"}
 VERSION = re.compile(r"^v?(\d+(?:\.\d+){1,3})(?![\d.])")   # 1.2, v1.2.3, 2.9.0-python3.11; not "latest", not "3"
+# An image tag with two numeric parts (traefik:v2.10) follows the latest patch release: it is not an exact version,
+# and looking it up as x.y.0 would report what later patch releases fixed. Except where releases really have two.
+TWO_PART_RELEASES = {"jenkins"}   # weekly releases: 2.479
+NO_PACKAGE, FLOATING = "no known package", "floating tag: not an exact version"
 
 
 @dataclass
@@ -155,18 +160,21 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
     found: dict[str, Component] = {}
     unknown: dict[tuple[str, str], dict] = {}
 
-    def add(product: str | None, version: str, where: str, exposed: bool = False, name: str = "") -> None:
-        p = purl(product, version) if product else None
+    def add(product: str | None, version: str, where: str, exposed: bool = False, name: str = "",
+            exact: bool = True) -> None:
+        p = purl(product, version) if product and exact else None
         if p:
             c = found.setdefault(p, Component(product, VERSION.match(version.strip()).group(1), p))
             c.where.append(where) if where not in c.where else None
             c.exposed = c.exposed or exposed
         elif name and VERSION.match(str(version or "")):
-            unknown.setdefault((name, version), {"name": name, "version": version, "where": where})
+            unknown.setdefault((name, version), {"name": name, "version": version, "where": where,
+                                                 "reason": NO_PACKAGE if exact or not product else FLOATING})
 
     def image(ref: str, where: str) -> None:
         product, version = image_product(ref)
-        add(product, version, where, name=ai_workloads.repository(ref))
+        exact = version.count(".") >= 2 or product in TWO_PART_RELEASES
+        add(product, version, where, name=ai_workloads.repository(ref), exact=exact)
 
     def site(web: dict, where: str, exposed: bool) -> None:
         for e in web.get("ai_endpoints") or []:
