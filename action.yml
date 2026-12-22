@@ -44,7 +44,7 @@ runs:
   steps:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.11.32"
+        version: "0.14.0"
     - name: Install aisec (the version of this action, locked dependencies)
       shell: bash
       run: uv sync --project "$GITHUB_ACTION_PATH" --locked --no-dev --quiet

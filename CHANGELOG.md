@@ -15,6 +15,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- uv 0.14.0 (from 0.11.32) in the workflows, the action and the two images: the first update delivered by the
+  pinned tools job. The uv of the pinned tools workflow itself was not in the script's table and now moves with
+  the others. The same delivery proposed Kyverno 1.20.0, which is **not** taken: it no longer runs
+  `kyverno.io` `ClusterPolicy`, the type of the policies of this repository (tried with the CLI before taking
+  it). The pin is held below 1.20 with that reason until the policies are migrated (#299). (#298)
 - The CI lints with ruff 0.17.8 (from 0.8.4): the update the pinned tools job had found and could not deliver.
   One import moved (`tomllib` is part of the standard library). (#294)
 
