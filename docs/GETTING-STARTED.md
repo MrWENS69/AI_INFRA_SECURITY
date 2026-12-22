@@ -557,9 +557,17 @@ Kyverno decide that, and the offline CLI knows neither, so the collector reads t
 Such a namespace is not counted as protected and the output names it with the reason (`Kyverno does not check the
 pods of kube-system, kyverno (...)`). Of the ConfigMap, only the filters and the identities Kyverno does not check
 are kept (`kyverno_config`). When it cannot be read (no right to get it, or a name other than `kyverno`), the
-default filters are assumed and the output says so. Identities Kyverno is told not to check (`excludeGroups`,
-`excludeUsernames`, `excludeRoles`, `excludeClusterRoles`) are named in a note when there are others than the
-default `system:nodes`; the graph does not model them yet.
+default filters are assumed and the output says so.
+
+Kyverno also lets through, before any policy, the requests of the identities its ConfigMap excludes
+(`excludeGroups`, `excludeUsernames`, `excludeRoles`, `excludeClusterRoles`; by default the group `system:nodes`).
+A namespace that Kyverno alone protects is not protected from them: a service account among them that may create
+pods there keeps its move to the node, and the edge says which key and pattern (`Kyverno does not check this
+identity: excludeGroups: system:serviceaccounts:ci`). The matching is Kyverno's own: comma-separated patterns with
+`*` and `?`; `!pattern` is an inclusion and wins; a Role counts as `<namespace>:<name>` wherever it is bound; a
+ClusterRole counts when bound cluster-wide or by a RoleBinding of the namespace the pod is created in. Pod
+Security Admission and Gatekeeper are not concerned by these exclusions. When Kyverno's ConfigMap was not read,
+nothing is assumed about identities.
 
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
@@ -573,6 +581,13 @@ Admission objects that are not applied are findings too (`admission_issues` in t
 
 The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
 version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
+
+How the cluster was reached can be a finding too. With a kubeconfig that sets `insecure-skip-tls-verify: true`
+for the cluster (or an `http://` server), `aisec recon k8s` does what kubectl does: it does not check who answers.
+It no longer does so silently: the inventory records it (`api_not_verified`), the command prints it, and it is
+`k8s-api-certificate-not-verified`: HIGH when the kubeconfig authenticates with a bearer token (it goes to whoever
+answers at that address), MEDIUM with a client certificate (its key is not disclosed, but what is read can be
+forged). The token itself is never written anywhere.
 
 Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
 K8sPSPHostFilesystem without a writable allowed path, K8sPSPHostNamespace) that match the namespace, with the

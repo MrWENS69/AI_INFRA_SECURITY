@@ -174,9 +174,10 @@ def cmd_recon_k8s(args) -> int:
         print(f"admission: new escape pods rejected in {ns} ({why})")
     for note in inv["admission_notes"]:
         print(f"admission: {note}")
-    from aisec.ingest import k8s_admission
+    from aisec.ingest import k8s_access, k8s_admission
 
-    for f in k8s_admission.parse(inv):      # admission objects that are not applied: findings of `aisec run -i`
+    # admission objects that are not applied, an API server whose identity was not checked: findings of `aisec run -i`
+    for f in k8s_admission.parse(inv) + k8s_access.parse(inv):
         print(f"  [{f.severity.label}] {f.title}")
     return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=args.fixes)) if args.paths else 0
 

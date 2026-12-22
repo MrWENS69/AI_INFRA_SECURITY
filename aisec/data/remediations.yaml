@@ -230,6 +230,17 @@ entries:
       - "Run `aisec recon k8s` again: the namespace must show as protected (admission: new escape pods rejected in ...)."
     policy_kind: process
     verify: "`aisec recon k8s` no longer reports the finding and lists the namespaces as protected."
+  - id: k8s-api-not-verified
+    match: {source: "^recon-k8s$", rule: "^k8s-api-certificate-not-verified$"}
+    title: Make the kubeconfig check who the API server is (${rule_id})
+    summary: The kubeconfig used against the cluster does not verify the API server's certificate (insecure-skip-tls-verify, or an http address). Whoever answers at that address receives its bearer token and decides what the tools read.
+    steps:
+      - "Get the CA of the cluster (kubectl config view --raw on a trusted copy, the provider's console, or /etc/kubernetes/pki/ca.crt on a control plane node)."
+      - "Put it in the kubeconfig as certificate-authority-data and remove insecure-skip-tls-verify; use the https address of the API server."
+      - "Check the other copies of that kubeconfig: CI variables, shared documentation, images."
+      - "If the token travelled over a network you do not control, rotate it."
+    policy_kind: process
+    verify: "`aisec recon k8s` with that kubeconfig no longer reports the finding."
   - id: k8s-ai-workloads
     match: {source: "^recon-k8s$", rule: "^k8s-ai-"}
     title: Put ${resource} behind authentication and a NetworkPolicy (${rule_id})

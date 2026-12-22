@@ -26,6 +26,7 @@ import yaml
 
 from aisec.collectors.kubernetes.policies import MUTATIONS, SAFE_POD, VALIDATING_KINDS, find_kyverno, run_kyverno
 from aisec.paths import netpol
+from aisec.paths.kyverno import glob
 
 ESCAPES = ("privileged", "host-path", "host-pid")
 LEGACY_REMOVED = (1, 20)     # the Kyverno release that no longer runs kyverno.io ClusterPolicy and Policy
@@ -136,13 +137,6 @@ _VERSION = re.compile(r"^(v\d+((alpha|beta)\d+)?|\*)$")
 DEFAULT_FILTERED = ("kube-system", "kube-public", "kube-node-lease")
 
 
-def _glob(pattern: str, text: str) -> bool:
-    """Kyverno's wildcard match: ``*`` is any run of characters, ``?`` exactly one, an empty pattern matches only
-    an empty text."""
-    rx = "".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern)
-    return re.fullmatch(rx, text, flags=re.S) is not None
-
-
 def _kind_selector(text: str) -> tuple[str, str, str, str]:
     """(group, version, kind, subresource) of the kind field of a resource filter."""
     parts = text.split("/")
@@ -182,7 +176,7 @@ def filtered_pods(filters: list[tuple[str, str, str]], namespace: str) -> str:
     so a filter by name is a way around for them."""
     for kind, ns, name in filters:
         group, version, k, sub = _kind_selector(kind)
-        if _glob(group, "") and _glob(version, "v1") and _glob(k, "Pod") and _glob(sub, "") and _glob(ns, namespace):
+        if glob(group, "") and glob(version, "v1") and glob(k, "Pod") and glob(sub, "") and glob(ns, namespace):
             return f"[{kind},{ns},{name}]"
     return ""
 
@@ -225,7 +219,8 @@ def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
                       if config.get(key) and config[key] != "system:nodes"]
             if exempt:
                 notes.append("Kyverno does not check the requests of " + "; ".join(exempt) + " (its ConfigMap): a "
-                             "namespace counted as protected is not protected from them. Not modelled in the graph")
+                             "namespace counted as protected is not protected from them. The graph keeps the move to "
+                             "the node for the service accounts among them")
     return out, notes
 
 

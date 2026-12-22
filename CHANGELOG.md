@@ -32,6 +32,17 @@ minor version may change Python import paths, never the command line without a n
   (`kube-system`, `kube-public`, `kube-node-lease`), and `aisec recon k8s` must count as protected what the
   cluster protects. (#302)
 
+- Attack graph: a service account **Kyverno does not check** keeps its move to the node in a namespace that
+  Kyverno alone protects. Before any policy, Kyverno lets through the requests of the identities its
+  configuration excludes (`excludeGroups`, `excludeUsernames`, `excludeRoles`, `excludeClusterRoles`); the
+  namespace read as protected from everyone. The edge names the key and the pattern, and the matching follows
+  Kyverno's source (wildcards, `!` inclusions, which bindings give a request its roles). (#304)
+
+- `aisec recon k8s` says when the identity of the API server is not checked. With `insecure-skip-tls-verify` in
+  the kubeconfig (or an `http://` server) it did what kubectl does, silently. The inventory now records it and
+  it is a finding, `k8s-api-certificate-not-verified`: HIGH when a bearer token goes to whoever answers, MEDIUM
+  with a client certificate. The behaviour itself is unchanged: the kubeconfig is the user's. (#306)
+
 ### Changed
 
 - **The Kyverno policies are `ValidatingPolicy` objects** (`policies.kyverno.io/v1`), one per control, with the
