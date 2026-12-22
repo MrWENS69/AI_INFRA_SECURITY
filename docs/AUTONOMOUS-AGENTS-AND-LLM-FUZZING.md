@@ -283,8 +283,9 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    The hardened lab twin encodes exactly that and serves as a regression test.
 4. **Our own agents are an attack surface.** Scanner output (resource tags, code comments, Semgrep
    messages) is attacker-controllable. The Remediation Agent therefore treats it as quoted data and its
-   LLM output is text only - it cannot trigger actions. Next step: run `aisec fuzz llm` against our own
-   agents with injected scanner fixtures (AgentDojo-style), and add PromptGuard-like input filtering.
+   LLM output is text only - it cannot trigger actions. `aisec fuzz self` feeds poisoned scanner data through
+   triage, remediation, reports and notifications and checks that nothing escapes (with an LLM configured, also
+   the explanation of the Remediation Agent).
 5. **Do not adopt a heavyweight framework yet.** PentAGI/Strix are good references, but our loop is
    small, testable and auditable. Integrate external tools as *inputs* (garak / promptfoo JSON → findings)
    rather than rebuilding on them.
@@ -320,9 +321,10 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
 1. ~~Ingest garak / promptfoo reports as findings~~, ~~real local model as lab target~~, ~~input guard~~,
    ~~PyRIT~~, ~~Custodian detect-fix-verify~~, ~~larger local models (bench)~~, ~~layered guard~~ (done).
    Not now (opinion): fine-tuning the classifier on ~400 examples of our own corpus would overfit it; collect
-   the requests the layered guard flags in real use first. No Azure/GCP mock exists that is close enough to the
-   real APIs to test inventories offline.
-2. Multi-turn attacks (crescendo-style) in the LLM fuzzer; AgentDojo-style tests of our own agents.
+   the requests the layered guard flags in real use first.
+2. ~~Multi-turn attacks (crescendo-style)~~ (done through PyRIT: `aisec fuzz pyrit --attack crescendo` and
+   `--attack red_teaming`; the native fuzzer, `aisec fuzz llm`, sends single-turn attacks only), ~~tests of
+   our own agents with poisoned scanner data~~ (done: `aisec fuzz self`, `aisec/redteam/selftest.py`).
 3. ~~Learning from real signals~~ (done: `aisec/core/feedback.py`, bounded per-rule adjustments from the team's
    decisions instead of an RL policy; `agents/rl/` stays an experimental skeleton).
 4. ~~Attack-path graph (IAM + network)~~, ~~Deny / NotAction / permission boundary / SCP / trust policies~~,
@@ -334,8 +336,11 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    services, service-account tokens, container escape~~ (done: `aisec recon k8s`), ~~admission (Pod Security
    labels, Kyverno policies evaluated with `kyverno apply`)~~ (done), ~~EKS: IRSA, Pod Identity, node role via
    IMDS in one AWS + Kubernetes graph~~ (done: `aisec paths aws.json k8s.json`), ~~NetworkPolicies (ingress
-   from outside, egress to the metadata service, only when an enforcing CNI is detected)~~ (done). Next:
-   Azure/GCP inventories (AKS workload identity, GKE workload identity).
+   from outside, egress to the metadata service, only when an enforcing CNI is detected)~~ (done),
+   ~~Azure and GCP inventories, with AKS and GKE workload identity~~ (done: `aisec recon azure`, `aisec recon
+   gcp`, `aisec/paths/azure.py`, `aisec/paths/gcp.py`). They are written against the API contracts the vendors
+   publish, with a lab that answers only in those shapes, and are not validated on a live account yet
+   (`docs/FIELD-TESTING.md`). Next: Windows hosts (`aisec recon host` reads Linux hosts only).
 5. ~~Execute approved Custodian proposals (dry-run, then for real after approval, then verify)~~ (done), ~~same
    loop for Kubernetes steps (service -> ClusterIP, cluster-admin binding), server-side dry-run, verified by a
    fresh inventory~~ (done: `aisec/remediations/kubernetes.py`).
