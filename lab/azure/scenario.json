@@ -2583,5 +2583,167 @@
     }
    }
   }
- ]
+ ],
+ "RoleEligibilityScheduleInstances_ListForScope": [
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleEligibilityScheduleInstances/77777777-0000-0000-0000-000000000001",
+   "name": "77777777-0000-0000-0000-000000000001",
+   "properties": {
+    "scope": "/subscriptions/00000000-0000-0000-0000-000000000000",
+    "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/8e3af657-a8ff-443c-a75c-2fe8c4bcb635",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000002",
+    "principalType": "User",
+    "status": "Provisioned",
+    "memberType": "Direct",
+    "startDateTime": "2026-06-01T08:00:00Z"
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Authorization/roleEligibilityScheduleInstances/77777777-0000-0000-0000-000000000002",
+   "name": "77777777-0000-0000-0000-000000000002",
+   "properties": {
+    "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod",
+    "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000005",
+    "principalType": "User",
+    "status": "Provisioned",
+    "memberType": "Direct",
+    "startDateTime": "2026-06-01T08:00:00Z"
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleEligibilityScheduleInstances/77777777-0000-0000-0000-000000000003",
+   "name": "77777777-0000-0000-0000-000000000003",
+   "properties": {
+    "scope": "/subscriptions/00000000-0000-0000-0000-000000000000",
+    "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/18d7d88d-d35e-4fb5-a5c3-7773c20a72d9",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000003",
+    "principalType": "Group",
+    "status": "Provisioned",
+    "memberType": "Direct",
+    "startDateTime": "2026-06-01T08:00:00Z"
+   }
+  }
+ ],
+ "RoleManagementPolicyAssignments_ListForScope": {
+  "subscriptions/00000000-0000-0000-0000-000000000000": [
+   {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleManagementPolicyAssignments/66666666-0000-0000-0000-000000000001",
+    "name": "66666666-0000-0000-0000-000000000001",
+    "properties": {
+     "scope": "/subscriptions/00000000-0000-0000-0000-000000000000",
+     "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/8e3af657-a8ff-443c-a75c-2fe8c4bcb635",
+     "policyId": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleManagementPolicies/55555555-0000-0000-0000-000000000001",
+     "effectiveRules": [
+      {
+       "id": "Enablement_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "Justification"
+       ]
+      },
+      {
+       "id": "Approval_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyApprovalRule",
+       "setting": {
+        "isApprovalRequired": false
+       }
+      },
+      {
+       "id": "AuthenticationContext_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyAuthenticationContextRule",
+       "isEnabled": false,
+       "claimValue": ""
+      },
+      {
+       "id": "Enablement_Admin_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "Justification"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleManagementPolicyAssignments/66666666-0000-0000-0000-000000000003",
+    "name": "66666666-0000-0000-0000-000000000003",
+    "properties": {
+     "scope": "/subscriptions/00000000-0000-0000-0000-000000000000",
+     "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/18d7d88d-d35e-4fb5-a5c3-7773c20a72d9",
+     "policyId": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleManagementPolicies/55555555-0000-0000-0000-000000000003",
+     "effectiveRules": [
+      {
+       "id": "Enablement_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "MultiFactorAuthentication",
+        "Justification"
+       ]
+      },
+      {
+       "id": "Approval_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyApprovalRule",
+       "setting": {
+        "isApprovalRequired": false
+       }
+      },
+      {
+       "id": "AuthenticationContext_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyAuthenticationContextRule",
+       "isEnabled": false,
+       "claimValue": ""
+      },
+      {
+       "id": "Enablement_Admin_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "Justification"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod": [
+   {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Authorization/roleManagementPolicyAssignments/66666666-0000-0000-0000-000000000002",
+    "name": "66666666-0000-0000-0000-000000000002",
+    "properties": {
+     "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod",
+     "roleDefinitionId": "/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c",
+     "policyId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Authorization/roleManagementPolicies/55555555-0000-0000-0000-000000000002",
+     "effectiveRules": [
+      {
+       "id": "Enablement_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "MultiFactorAuthentication"
+       ]
+      },
+      {
+       "id": "Approval_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyApprovalRule",
+       "setting": {
+        "isApprovalRequired": true
+       }
+      },
+      {
+       "id": "AuthenticationContext_EndUser_Assignment",
+       "ruleType": "RoleManagementPolicyAuthenticationContextRule",
+       "isEnabled": false,
+       "claimValue": ""
+      },
+      {
+       "id": "Enablement_Admin_Assignment",
+       "ruleType": "RoleManagementPolicyEnablementRule",
+       "enabledRules": [
+        "Justification"
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ }
 }

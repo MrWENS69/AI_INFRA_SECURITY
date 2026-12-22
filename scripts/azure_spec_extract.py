@@ -27,7 +27,9 @@ ROOT = "specification/"
 NETWORK = ROOT + "network/resource-manager/Microsoft.Network/Network/stable/2025-03-01/"
 AUTH = ROOT + "authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/"
 # what a sparse checkout needs: the documents below and what they reference
-CHECKOUT = [AUTH, ROOT + "msi/resource-manager/Microsoft.ManagedIdentity/ManagedIdentity/stable/2024-11-30/",
+# Privileged Identity Management for Azure roles: eligible assignments, and what activating one asks for
+PIM = ROOT + "authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2020-10-01/"
+CHECKOUT = [AUTH, PIM, ROOT + "msi/resource-manager/Microsoft.ManagedIdentity/ManagedIdentity/stable/2024-11-30/",
             ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json",
             ROOT + "compute/resource-manager/Microsoft.Compute/Compute/common-types/",
             ROOT + "compute/resource-manager/Microsoft.Compute/common-types/", NETWORK + "*.json",
@@ -66,6 +68,16 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
     "RoleAssignments_ListForSubscription": (AUTH + "authorization-RoleAssignmentsCalls.json", {
         "id": 1, "name": 1, "properties": {"roleDefinitionId": 1, "principalId": 1, "principalType": 1, "scope": 1,
                                            "condition": 1}}),
+    # who is eligible for a role (not yet active), at the scope asked
+    "RoleEligibilityScheduleInstances_ListForScope": (PIM + "RoleEligibilityScheduleInstance.json", {
+        "id": 1, "name": 1, "properties": {"scope": 1, "roleDefinitionId": 1, "principalId": 1, "principalType": 1,
+                                           "status": 1, "memberType": 1, "condition": 1, "startDateTime": 1,
+                                           "endDateTime": 1}}),
+    # what activating a role at that scope asks of the end user: the rules in effect, each of its own kind
+    "RoleManagementPolicyAssignments_ListForScope": (PIM + "RoleManagementPolicyAssignment.json", {
+        "id": 1, "name": 1, "properties": {"scope": 1, "roleDefinitionId": 1, "policyId": 1, "effectiveRules": [{
+            "id": 1, "ruleType": 1, "enabledRules": [1], "setting": {"isApprovalRequired": 1}, "isEnabled": 1,
+            "claimValue": 1}]}}),
     "RoleDefinitions_List": (AUTH + "authorization-RoleDefinitionsCalls.json", {
         "id": 1, "name": 1, "properties": {"roleName": 1, "type": 1, "assignableScopes": [1], "permissions": [{
             "actions": [1], "notActions": [1], "dataActions": [1], "notDataActions": [1]}]}}),
@@ -187,6 +199,10 @@ class Specs:
         for part in schema.get("allOf", []):
             out.update(self.properties(base, part))
         out.update({name: (base, sub) for name, sub in (schema.get("properties") or {}).items()})
+        if schema.get("discriminator"):     # a type with kinds: an item may carry the fields of any of them
+            for other in (self.load(base).get("definitions") or {}).values():
+                if any(self.resolve(base, part)[1] is schema for part in other.get("allOf", [])):
+                    out.update({name: (base, sub) for name, sub in (other.get("properties") or {}).items()})
         return out
 
     def typed(self, base: str, schema: dict, reads, where: str):

@@ -29,6 +29,11 @@ minor version may change Python import paths, never the command line without a n
   evaluation places them: the regional system policies right after the hierarchical ones, the regional network
   policies after the global ones. The region of an instance is the one of its subnetwork, not a guess from the
   name of its zone. (#260)
+- `aisec recon azure`: **eligible role assignments** (Privileged Identity Management). A user who is eligible for
+  a role and activates it without an approval is one step from it: the move says what activation asks for. An
+  eligibility that needs an approval is not a move; one held by a group or a workload is listed, not followed.
+  New finding `azure-eligible-role-self-activated` for a role that assigns roles. The two operations are in the
+  contract extract, whose reader now follows the kinds of a polymorphic type. (#258)
 
 ## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
 

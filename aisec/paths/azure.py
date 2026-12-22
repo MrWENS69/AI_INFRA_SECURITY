@@ -31,7 +31,9 @@ The members of the groups the graph names (nested groups flattened) hold what th
 A workload that holds one of the application permissions on Microsoft Graph that Microsoft puts a caution on
 reaches the directory, the other applications or a group without any role (_graph_permission_moves).
 
-Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
+An eligible role assignment the user activates without an approval is one more step (Subscription._eligible).
+
+Left out rather than guessed: role assignments with a condition, deny assignments, eligible directory roles,
 the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
 scoped to an administrative unit, the delegated permissions of an application, Front Door, Azure
 Firewall and other network appliances in front of a machine (public load balancers and application gateways are
@@ -78,6 +80,7 @@ GRAPH_ESCALATION = {
     GRAPH_APPS: f"{GRAPH_APPS} manages every application and service principal: Microsoft warns that managing "
                 "credentials lets an application act as other entities and use the privileges they were granted.",
 }
+ELIGIBLE = "+eligible"      # suffix of the node of a user once its eligible roles are activated
 GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
 ROLE_ADMIN = "e8611ab8-c189-46e8-94e1-60213ab1f814"            # Privileged Role Administrator
 APP_ADMINS = ("9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3",          # Application Administrator
@@ -173,6 +176,37 @@ class Subscription:
             for policy in kv.get("access_policies", []):
                 self._principal(policy["object_id"], f"sp:{policy['object_id']}", "service-principal",
                                 f"principal {policy['object_id']}")
+        self._eligible(inv)
+
+    def _eligible(self, inv: dict) -> None:
+        """Eligible role assignments (Privileged Identity Management). Microsoft: "If users are eligible for a role,
+        then they must activate the role assignment before using the role", and activation "might include
+        performing a multifactor authentication (MFA) check" or "requesting approval from designated approvers".
+
+        A user who can activate by themselves gets a second node, the same user with those roles active: one more
+        step, which says what activation asks for. An approval puts another person in the way: no move. What is
+        not decided is listed (``eligible_aside``): an eligibility held by a group or a workload (how those
+        activate is not read), or one with a condition."""
+        self.activations: dict[str, list[dict]] = {}     # user object id -> the eligibilities it activates alone
+        self.eligible_aside: list[str] = []
+        self.eligible_approval = 0
+        for e in inv.get("eligible_assignments", []):
+            role = (self.roles.get(e["role_id"]) or {}).get("name") or e["role_id"]
+            where = _name(e["scope"]) if e["scope"].lower() != self.scope.lower() else "the subscription"
+            if e.get("conditional"):
+                self.eligible_aside.append(f"the eligible assignment of {role} on {where} has a condition")
+            elif e.get("principal_type") != "User":
+                self.eligible_aside.append(f"{role} on {where} is an eligible assignment of a "
+                                           f"{(e.get('principal_type') or 'principal').lower()}: how it is activated is not read")
+            elif (e.get("activation") or {}).get("approval"):
+                self.eligible_approval += 1
+            else:
+                self.activations.setdefault(e["principal_id"], []).append({**e, "role": role, "where": where})
+        for oid, items in self.activations.items():
+            self._directory_principal(oid, "User")
+            node, kind, label = self.nodes[oid]
+            self._principal(oid + ELIGIBLE, node + ELIGIBLE, kind, f"{label} with its eligible roles activated")
+            self.assignments[oid + ELIGIBLE] = [*self.assignments.get(oid, []), *items]
 
     def _principal(self, object_id: str, node: str, kind: str, label: str) -> None:
         if object_id:
@@ -603,6 +637,7 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
                 if access:
                     g.add_edge(nid, target, f"token of {g.nodes[mi]['label']} from the instance metadata service, used "
                                f"where it is taken: {how} ({access[0]})", 3, access[1])
+    _activation_moves(s, g)
     return g
 
 
@@ -683,6 +718,35 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                     g.add_edge(src, s.node(oid), f"{role.get('role')}: adds a credential to application {targets[oid]} "
                                "and signs in as it", 1, f"Remove {role.get('role')} from {who}, or scope it to the "
                                "applications it manages")
+
+
+def activation_asks(item: dict) -> str:
+    """What activating an eligible assignment asks of the user, as a few words."""
+    asked = item.get("activation")
+    if asked is None:
+        return "what activation asks for was not read"
+    words = {"MultiFactorAuthentication": "multifactor authentication", "Justification": "a justification",
+             "Ticketing": "a ticket number"}
+    parts = [words.get(a, a) for a in asked.get("asks") or []]
+    if asked.get("context"):
+        parts.append("an authentication context, which is not evaluated")
+    return f"activation asks for {', '.join(parts)}" if parts else "activation asks for nothing"
+
+
+def _activation_moves(s: Subscription, g: AttackGraph) -> None:
+    """A user -> the same user with its eligible roles active; what that node does that the user already did is
+    not shown twice."""
+    for oid, items in sorted(s.activations.items()):
+        src, dst = s.node(oid), s.node(oid + ELIGIBLE)
+        mine = {(e.dst, e.technique) for e in g.edges if e.src == src}
+        g.edges[:] = [e for e in g.edges if not (e.src == dst and (e.dst, e.technique) in mine)]
+        if not any(e.src == dst for e in g.edges):
+            g.nodes.pop(dst, None)      # the roles it would activate give it no move of the graph
+            continue
+        roles = "; ".join(sorted({f"{i['role']} on {i['where']} ({activation_asks(i)})" for i in items}))
+        g.add_edge(src, dst, f"activates its eligible role assignment: {roles}", 1,
+                   f"Require an approval to activate {', '.join(sorted({i['role'] for i in items}))}, or remove the "
+                   f"eligibility of {s.nodes[oid][2]}")
 
 
 def _graph_permission_moves(s: Subscription, g: AttackGraph, targets: dict[str, str]) -> None:

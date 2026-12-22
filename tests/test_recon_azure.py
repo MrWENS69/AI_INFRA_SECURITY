@@ -216,7 +216,9 @@ def test_attack_paths_of_the_lab_subscription(inv):
     ops = "sp:dddddddd-0000-0000-0000-000000000001"
     assert "vault access policy" in edges[(ops, "secret:kv/kv-prod-legacy")].technique
     assert edges[("user:aaaaaaaa-0000-0000-0000-000000000001", ADMIN)].cost == 0   # Owner; a user has no way in here
-    assert not any(src == "user:aaaaaaaa-0000-0000-0000-000000000002" for src, _ in edges)   # conditional assignment
+    # its assignment has a condition: no move from it. What it is eligible for is another matter (#258)
+    assert {dst for src, dst in edges if src == "user:aaaaaaaa-0000-0000-0000-000000000002"} == {
+        "user:aaaaaaaa-0000-0000-0000-000000000002+eligible"}
 
     found = {f.resource: f for f in inventory_findings(inv)}
     assert found[f"subscription owner ({SUB})"].severity == Severity.CRITICAL and found[f"subscription owner ({SUB})"].cloud == "azure"
@@ -326,7 +328,8 @@ def test_single_step_findings(inv):
                           "azure-aks-api-open", "azure-aks-local-accounts", "azure-app-client-secret-old",
                           "azure-directory-role-on-application", "azure-user-no-mfa",
                           "azure-conditional-access-not-decided", "azure-graph-permission-escalation",
-                          "azure-graph-permission-broad"}
+                          "azure-graph-permission-broad", "azure-eligible-role-self-activated",
+                          "azure-eligible-role-not-decided"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -1652,4 +1655,140 @@ def test_named_locations_that_cannot_be_read(tmp_path):
     assert not verdict.closed and ("CA002: Securing security info registration",
                                    "it leaves out named locations, which are not read") in verdict.undecided
     assert (INTERNET, BUILD_USER) in _edges(build_graph(got))
+
+
+# ---------------------------------------------------------------- eligible role assignments (#258)
+REVIEWER = "user:aaaaaaaa-0000-0000-0000-000000000002"
+ACTIVATED = REVIEWER + "+eligible"
+
+
+def _eligibility(inv, role):
+    return next(e for e in inv["eligible_assignments"] if inv["role_definitions"][e["role_id"]]["name"] == role)
+
+
+def test_eligible_assignments_and_what_activation_asks_are_read(lab, run):
+    _, inv, _ = run
+    listed = {(e["principal_id"][-2:], e["principal_type"], inv["role_definitions"][e["role_id"]]["name"]): e
+              for e in inv["eligible_assignments"]}
+    assert set(listed) == {("02", "User", "Owner"), ("05", "User", "Contributor"), ("03", "Group", "User Access Administrator")}
+    owner, contributor = listed[("02", "User", "Owner")], listed[("05", "User", "Contributor")]
+    assert owner == {"principal_id": REVIEWER[5:], "principal_type": "User", "role_id": owner["role_id"],
+                     "scope": f"/subscriptions/{SUB}", "conditional": False, "member_type": "Direct", "status": "Provisioned",
+                     # the rules of the end user's activation; the administrator's own rules are not read
+                     "activation": {"approval": False, "asks": ["Justification"], "context": False}}
+    assert contributor["scope"] == RG and contributor["activation"] == {
+        "approval": True, "asks": ["MultiFactorAuthentication"], "context": False}
+    # the eligibilities of the subscription, then the policies in effect at each scope one of them names
+    base = "/providers/Microsoft.Authorization/"
+    asked = {(path, version) for _verb, path, version in lab.seen if "roleEligibility" in path or "roleManagementPolic" in path}
+    assert asked == {(f"/subscriptions/{SUB}{base}roleEligibilityScheduleInstances", "2020-10-01"),
+                     (f"/subscriptions/{SUB}{base}roleManagementPolicyAssignments", "2020-10-01"),
+                     (f"{RG}{base}roleManagementPolicyAssignments", "2020-10-01")}
+    assert CALLS["RoleEligibilityScheduleInstances_ListForScope"][1] == "2020-10-01" and "eligible_not_read" not in inv
+    # a user who is only eligible is named like the others
+    assert inv["entra"]["users"][REVIEWER[5:]]["name"] == "Access reviewer"
+
+
+def test_a_user_who_activates_alone_is_one_step_from_the_role(inv):
+    g = build_graph(inv)
+    edges = _edges(g)
+    assert g.nodes[ACTIVATED]["label"] == "user Access reviewer with its eligible roles activated"
+    move = edges[(REVIEWER, ACTIVATED)]
+    assert move.cost == 1 and move.technique == (
+        "activates its eligible role assignment: Owner on the subscription (activation asks for a justification)")
+    assert move.fix == "Require an approval to activate Owner, or remove the eligibility of user Access reviewer"
+    assert edges[(ACTIVATED, ADMIN)].cost == 0                                # Owner, once active
+    # an approval puts another person in the way: no node, no move
+    assert ENGINEER + "+eligible" not in g.nodes and PLATFORM + "+eligible" not in g.nodes
+    s = Subscription(inv)
+    assert s.eligible_approval == 1 and s.eligible_aside == [
+        "User Access Administrator on the subscription is an eligible assignment of a group: how it is activated is not read"]
+    # the account has a password only: the internet is three moves from the subscription
+    weak = copy.deepcopy(inv)
+    weak["entra"]["users"][REVIEWER[5:]].update(mfa_capable=False, mfa_registered=False)
+    path = _through(build_graph(weak), REVIEWER, ACTIVATED)
+    assert path.nodes == [INTERNET, REVIEWER, ACTIVATED, ADMIN] and path.cost == 3
+    # what activation asks for is said, whatever it is
+    asks = copy.deepcopy(inv)
+    _eligibility(asks, "Owner")["activation"] = {"approval": False, "asks": ["MultiFactorAuthentication", "Ticketing"], "context": True}
+    assert _edges(build_graph(asks))[(REVIEWER, ACTIVATED)].technique.endswith(
+        "(activation asks for multifactor authentication, a ticket number, an authentication context, which is not evaluated)")
+    _eligibility(asks, "Owner")["activation"] = {"approval": False, "asks": [], "context": False}
+    assert _edges(build_graph(asks))[(REVIEWER, ACTIVATED)].technique.endswith("(activation asks for nothing)")
+    del _eligibility(asks, "Owner")["activation"]
+    assert _edges(build_graph(asks))[(REVIEWER, ACTIVATED)].technique.endswith("(what activation asks for was not read)")
+
+
+def test_eligibilities_that_are_not_moves(inv):
+    # an approval is required
+    approved = copy.deepcopy(inv)
+    _eligibility(approved, "Owner")["activation"]["approval"] = True
+    assert ACTIVATED not in build_graph(approved).nodes and Subscription(approved).eligible_approval == 2
+    # a condition on the eligibility: left aside and listed
+    conditional = copy.deepcopy(inv)
+    _eligibility(conditional, "Owner")["conditional"] = True
+    assert ACTIVATED not in build_graph(conditional).nodes
+    assert "the eligible assignment of Owner on the subscription has a condition" in Subscription(conditional).eligible_aside
+    # a role that gives no move of the graph: no node for it
+    reader = copy.deepcopy(inv)
+    _eligibility(reader, "Owner")["role_id"] = next(k for k, r in inv["role_definitions"].items() if r["name"] == "Reader")
+    assert ACTIVATED not in build_graph(reader).nodes
+    # the user already holds the role: activating adds nothing, and nothing is shown twice
+    both = copy.deepcopy(inv)
+    both["role_assignments"].append({"principal_id": REVIEWER[5:], "principal_type": "User", "conditional": False,
+                                     "role_id": _eligibility(inv, "Owner")["role_id"], "scope": f"/subscriptions/{SUB}"})
+    g = build_graph(both)
+    assert (REVIEWER, ADMIN) in _edges(g) and ACTIVATED not in g.nodes
+    # an inventory written before eligibilities were read
+    old = copy.deepcopy(inv)
+    del old["eligible_assignments"]
+    assert ACTIVATED not in build_graph(old).nodes and Subscription(old).eligible_aside == []
+    assert not [f for f in azure_findings.parse(old) if f.rule_id.startswith("azure-eligible")]
+
+
+def test_findings_on_eligible_roles(inv):
+    found = {f.rule_id: f for f in azure_findings.parse(inv) if f.rule_id.startswith("azure-eligible")}
+    assert set(found) == {"azure-eligible-role-self-activated", "azure-eligible-role-not-decided"}
+    alone = found["azure-eligible-role-self-activated"]
+    assert alone.severity == Severity.MEDIUM and alone.title == "User Access reviewer activates Owner without an approval"
+    assert alone.description.startswith("Owner on the subscription: activation asks for a justification.")
+    assert "does not ask for multifactor authentication" in alone.description and alone.category == "iam"
+    assert "eligible assignment of a group" in found["azure-eligible-role-not-decided"].description
+    assert found["azure-eligible-role-not-decided"].severity == Severity.LOW
+    # multifactor authentication on activation: still one step away, a lower finding
+    mfa = copy.deepcopy(inv)
+    _eligibility(mfa, "Owner")["activation"]["asks"] = ["Justification", "MultiFactorAuthentication"]
+    low = next(f for f in azure_findings.parse(mfa) if f.rule_id == "azure-eligible-role-self-activated")
+    assert low.severity == Severity.LOW and "does not ask for" not in low.description
+    # a role that does not assign roles is a move of the graph, not a finding of its own
+    other = copy.deepcopy(inv)
+    _eligibility(other, "Owner")["role_id"] = _eligibility(inv, "Contributor")["role_id"]
+    assert "azure-eligible-role-self-activated" not in {f.rule_id for f in azure_findings.parse(other)}
+
+
+def test_eligible_assignments_that_cannot_be_read():
+    def collect(operation):
+        scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+        scenario[operation] = None
+        server = LAB["serve"](0, scenario=scenario)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            return AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect(), list(server.seen)
+        finally:
+            server.shutdown()
+
+    got, seen = collect("RoleEligibilityScheduleInstances_ListForScope")
+    assert got["eligible_not_read"] is True and got["eligible_assignments"] == []
+    assert {"call": "RoleEligibilityScheduleInstances_ListForScope", "status": 403, "reason": "AuthorizationFailed"} in got["errors"]
+    assert not any("roleManagementPolicyAssignments" in path for _verb, path, _version in seen)    # nothing to ask them for
+    assert ACTIVATED not in build_graph(got).nodes
+    finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-eligible-roles-not-read")
+    assert finding.severity == Severity.LOW and "Privileged Identity Management" in finding.description
+    # the eligibilities are read but not what activation asks for: the move stays, and says so
+    got, _ = collect("RoleManagementPolicyAssignments_ListForScope")
+    assert all("activation" not in e for e in got["eligible_assignments"]) and "eligible_not_read" not in got
+    g = build_graph(got)
+    assert _edges(g)[(REVIEWER, ACTIVATED)].technique.endswith("Owner on the subscription (what activation asks for was not read)")
+    # ... and without the policy, the approval of the other eligibility is not known either: it is a move too
+    assert ENGINEER + "+eligible" in g.nodes
 

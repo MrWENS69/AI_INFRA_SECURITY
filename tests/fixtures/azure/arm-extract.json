@@ -669,6 +669,66 @@
     ]
    }
   },
+  "RoleEligibilityScheduleInstances_ListForScope": {
+   "api_version": "2020-10-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/{scope}/providers/Microsoft.Authorization/roleEligibilityScheduleInstances",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "condition": "string",
+       "endDateTime": "string",
+       "memberType": "string",
+       "principalId": "string",
+       "principalType": "string",
+       "roleDefinitionId": "string",
+       "scope": "string",
+       "startDateTime": "string",
+       "status": "string"
+      }
+     }
+    ]
+   }
+  },
+  "RoleManagementPolicyAssignments_ListForScope": {
+   "api_version": "2020-10-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/{scope}/providers/Microsoft.Authorization/roleManagementPolicyAssignments",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "effectiveRules": [
+        {
+         "claimValue": "string",
+         "enabledRules": [
+          "string"
+         ],
+         "id": "string",
+         "isEnabled": "boolean",
+         "ruleType": "string",
+         "setting": {
+          "isApprovalRequired": "boolean"
+         }
+        }
+       ],
+       "policyId": "string",
+       "roleDefinitionId": "string",
+       "scope": "string"
+      }
+     }
+    ]
+   }
+  },
   "StorageAccounts_List": {
    "api_version": "2026-09-01",
    "http": "GET",

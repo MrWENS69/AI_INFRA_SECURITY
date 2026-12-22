@@ -19,8 +19,10 @@ from aisec.paths.azure import (
     _machines,
     _name,
     _public_containers,
+    activation_asks,
     allowed_from_internet,
     closed,
+    grants,
 )
 from aisec.paths.conditional_access import sign_in
 
@@ -98,6 +100,34 @@ def parse(inv: dict) -> list[Finding]:
                 who, "Give the identity the roles its workload needs, at the narrowest scope; for a pipeline that "
                 "must assign roles, add a condition that limits which roles and to whom.")
 
+    for oid, items in sorted(s.activations.items()):
+        who = s.nodes[oid][2]
+        # the roles that assign roles on their scope: the ones an eligibility is usually there to protect
+        wide = [i for i in items if grants(s.roles.get(i["role_id"]) or {}, ASSIGN_ROLES)]
+        if not wide:
+            continue
+        alone = [i for i in wide if "MultiFactorAuthentication" not in ((i.get("activation") or {}).get("asks") or [])]
+        add("azure-eligible-role-self-activated", Severity.MEDIUM if alone else Severity.LOW,
+            f"{who[:1].upper() + who[1:]} activates {', '.join(sorted({i['role'] for i in wide}))} without an approval",
+            "; ".join(sorted({f"{i['role']} on {i['where']}: {activation_asks(i)}" for i in wide})) + ". An eligible "
+            "role is one step away for whoever holds the account: no other person stands in the way"
+            + (", and activation does not ask for multifactor authentication." if alone else "."), who,
+            "Require an approval to activate these roles (role settings of Privileged Identity Management), and "
+            "multifactor authentication on activation.", category="iam")
+    if s.eligible_aside:
+        add("azure-eligible-role-not-decided", Severity.LOW,
+            f"{len(s.eligible_aside)} eligible role assignment(s) are not in the attack paths",
+            "; ".join(s.eligible_aside[:8]) + ("; ..." if len(s.eligible_aside) > 8 else "") + ". They are left out "
+            "of the graph, not counted as harmless.", f"subscription {s.id}",
+            "Check by hand who can activate these roles and what activation asks for.", category="iam")
+    if az.get("eligible_not_read"):
+        add("azure-eligible-roles-not-read", Severity.LOW, "The eligible role assignments were not read",
+            "Privileged Identity Management did not give the eligible role assignments of the subscription (no "
+            "permission, or the tenant does not use it). A user who is eligible for a role and activates it by "
+            "themselves is therefore not in the attack paths.", f"subscription {s.id}",
+            "Run the inventory with an account that may read role eligibility schedules (Reader is enough where "
+            "Privileged Identity Management is in use).", category="iam")
+
     entra = az.get("entra")
     if entra is None and "entra_not_read" in az and az["entra_not_read"] != "not asked for":
         add("azure-entra-not-read", Severity.LOW, "Microsoft Entra ID was not read",
@@ -145,11 +175,11 @@ def parse(inv: dict) -> list[Finding]:
         elsewhere = ("" if sp.get("type") == "ManagedIdentity" or sp.get("app_id") in ours else
                      " It is not one of the applications registered in this tenant: its credentials are not "
                      "managed here.")
-        grants = sorted(held & set(GRAPH_ESCALATION))
-        if grants:
+        escalating = sorted(held & set(GRAPH_ESCALATION))
+        if escalating:
             add("azure-graph-permission-escalation", Severity.HIGH,
-                f"{who[:1].upper() + who[1:]} holds {', '.join(grants)} on Microsoft Graph",
-                " ".join(GRAPH_ESCALATION[p] for p in grants) + " An application permission is used without a "
+                f"{who[:1].upper() + who[1:]} holds {', '.join(escalating)} on Microsoft Graph",
+                " ".join(GRAPH_ESCALATION[p] for p in escalating) + " An application permission is used without a "
                 "signed-in user and needs no directory role: whoever signs in as the workload, owns it or can add "
                 "a credential to it gets it." + elsewhere, who,
                 "Remove the permission, or replace it with the narrowest one the workload needs "

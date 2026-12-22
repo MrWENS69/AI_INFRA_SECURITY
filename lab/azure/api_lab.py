@@ -32,7 +32,9 @@ GRAPH_PAGE = 3   # service principals per page, so @odata.nextLink is exercised
 # lists per parent resource: operation -> the path parameter that names the parent
 PARENT = {"FederatedIdentityCredentials_List": "resourceName", "BlobContainers_List": "accountName",
           "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": "virtualMachineScaleSetName",
-          "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": "virtualMachineScaleSetName"}
+          "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": "virtualMachineScaleSetName",
+          # the role management policies in effect at a scope: by that scope, as it is in the path
+          "RoleManagementPolicyAssignments_ListForScope": "scope"}
 
 
 def _routes(operations: dict) -> list[tuple[str, re.Pattern, str]]:
