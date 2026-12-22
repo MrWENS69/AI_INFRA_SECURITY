@@ -1,0 +1,136 @@
+"""Read-only inventory of a Windows host (#397, part of #393).
+
+One script, ``aisec/data/windows_inventory.ps1``, is run with Windows PowerShell 5.1, which a Windows host has
+without installing anything. It reads each part on its own and changes nothing. It was written from what a probe
+returned on real Windows Server 2022 and 2025 machines (#395), and the inventory keeps what the host said:
+
+* the full build of the system is two values of the registry, ``CurrentBuild`` and ``UBR``;
+* an enumeration is kept as the text the host gives for it (``Enabled: "True"``, ``Status: "Running"``): Windows
+  PowerShell writes it as a number in JSON, and no number is given a meaning here;
+* ``Get-HotFix`` lists the updates of one servicing mechanism only: Microsoft documents that the class it reads
+  "returns only the updates supplied by Component Based Servicing". The list is kept as what it is, marked as not
+  complete, and is not what a missing update is told from (#398);
+* a part the account could not read is listed in ``not_read`` with the error, not left out.
+
+The output has the format of the other host inventories (``aisec-host-inventory``), with ``os.id`` "windows" and
+what is specific to Windows under ``windows``.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+import time
+from importlib import resources
+from pathlib import Path
+
+FORMAT = "aisec-host-inventory"
+RAW_FORMAT = "aisec-windows-raw/1"
+PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall", "shares",
+         "listening", "remote_desktop", "winrm")
+
+
+def script() -> str:
+    """The PowerShell script, as shipped in the package."""
+    return resources.files("aisec").joinpath("data/windows_inventory.ps1").read_text(encoding="ascii")
+
+
+class PowerShellRunner:
+    """Windows PowerShell on this machine (aisec running on the Windows host itself). The script is written to a
+    file of its own and run with ``-File``: no quoting, no length limit. ``-ExecutionPolicy Bypass`` holds for
+    that one process: the script only reads."""
+
+    def __init__(self, timeout: int = 300):
+        self.host, self.timeout = "localhost", timeout
+
+    def run_script(self, text: str) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "aisec-inventory.ps1"
+            path.write_text(text, encoding="ascii")
+            proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                                   "-File", str(path)], capture_output=True, timeout=self.timeout)
+        return proc.returncode, proc.stdout.decode("utf-8-sig", errors="replace")
+
+
+def _rows(part) -> list[dict]:
+    """The objects of a part: ConvertTo-Json writes one object as an object and several as a list."""
+    value = part.get("value") if isinstance(part, dict) else None
+    if isinstance(value, dict):
+        return [value]
+    return [row for row in value or [] if isinstance(row, dict)]
+
+
+def parse(raw: dict, name: str, now: int | None = None) -> dict:
+    """What the script returned -> a host inventory. ValueError when it is not the script's output."""
+    if not isinstance(raw, dict) or raw.get("format") != RAW_FORMAT:
+        raise ValueError("not the output of the Windows inventory script")
+    not_read = [{"what": key, "error": str((raw.get(key) or {}).get("error") or "not in the output")}
+                for key in PARTS if not (isinstance(raw.get(key), dict) and raw[key].get("ok"))]
+    version = (_rows(raw.get("version")) or [{}])[0]
+    system = (_rows(raw.get("system")) or [{}])[0]
+    build, ubr = version.get("CurrentBuild"), version.get("UBR")
+    desktop = (_rows(raw.get("remote_desktop")) or [{}])[0]
+    winrm = (_rows(raw.get("winrm")) or [{}])[0]
+    listening = [{"proto": "tcp", "address": str(row.get("LocalAddress") or ""), "port": int(row["LocalPort"]),
+                  "pid": row.get("OwningProcess")}
+                 for row in _rows(raw.get("listening")) if str(row.get("LocalPort", "")).isdigit()]
+    return {
+        "format": FORMAT, "host": name, "collected_at": int(now if now is not None else time.time()),
+        "os": {"id": "windows", "name": version.get("ProductName") or system.get("OsName"),
+               "version": version.get("DisplayVersion"),
+               # the full build is CurrentBuild.UBR; without UBR the build is not complete and is not made up
+               "build": f"{build}.{ubr}" if build and ubr is not None else None,
+               "current_build": build, "edition": version.get("EditionID"),
+               "installation_type": version.get("InstallationType"), "os_version": system.get("OsVersion"),
+               "architecture": system.get("OsArchitecture"), "product_type": system.get("OsProductType"),
+               "part_of_domain": system.get("CsPartOfDomain"), "domain_role": system.get("CsDomainRole")},
+        "administrator": bool(raw.get("administrator")),      # whether the account that read the host is one
+        "powershell": raw.get("powershell"),
+        "listening": listening if isinstance(raw.get("listening"), dict) and raw["listening"].get("ok") else None,
+        "windows": {
+            "updates": {"source": "Get-HotFix", "complete": False,
+                        "installed": [{"id": row.get("HotFixID"), "description": row.get("Description"),
+                                       "installed_on": row.get("InstalledOn")} for row in _rows(raw.get("updates"))]},
+            "software": sorted(({"name": row.get("DisplayName"), "version": row.get("DisplayVersion"),
+                                 "publisher": row.get("Publisher")} for row in _rows(raw.get("software"))),
+                               key=lambda item: (str(item["name"]).lower(), str(item["version"]))),
+            "services": [{"name": row.get("Name"), "display_name": row.get("DisplayName"), "state": row.get("State"),
+                          "start_mode": row.get("StartMode"), "account": row.get("StartName"),
+                          "command": row.get("PathName")} for row in _rows(raw.get("services"))],
+            "administrators": [{"name": row.get("Name"), "class": row.get("ObjectClass"),
+                                "source": row.get("PrincipalSource"), "sid": row.get("SID")}
+                               for row in _rows(raw.get("administrators"))],
+            "users": [{"name": row.get("Name"), "enabled": row.get("Enabled"),
+                       "password_required": row.get("PasswordRequired"),
+                       "password_last_set": row.get("PasswordLastSet"),
+                       "password_expires": row.get("PasswordExpires"), "last_logon": row.get("LastLogon"),
+                       "sid": row.get("SID")} for row in _rows(raw.get("users"))],
+            "firewall": [{"profile": row.get("Name"), "enabled": row.get("Enabled"),
+                          "default_inbound": row.get("DefaultInboundAction"),
+                          "default_outbound": row.get("DefaultOutboundAction")} for row in _rows(raw.get("firewall"))],
+            "shares": [{"name": row.get("Name"), "path": row.get("Path"), "description": row.get("Description"),
+                        "special": row.get("Special"), "type": row.get("ShareType")}
+                       for row in _rows(raw.get("shares"))],
+            # the registry value as the host has it: what each number means is Microsoft's to say, not guessed here
+            "remote_desktop": {"fDenyTSConnections": desktop.get("fDenyTSConnections")},
+            "winrm": {"status": winrm.get("Status"), "start_type": winrm.get("StartType")},
+        },
+        "not_read": not_read,
+    }
+
+
+class WindowsRecon:
+    def __init__(self, runner, name: str):
+        self.runner, self.name = runner, name
+
+    def collect(self) -> dict:
+        code, out = self.runner.run_script(script())
+        start = out.find("{")
+        try:
+            raw = json.loads(out[start:]) if start >= 0 else None
+        except ValueError:
+            raw = None
+        if raw is None:
+            raise ConnectionError(f"the inventory script returned no JSON (exit code {code}): "
+                                  f"{' '.join(out.split())[:300] or 'no output'}")
+        return parse(raw, self.name)

@@ -92,7 +92,7 @@ TOOLS = [
         f: [Pin("UV_VERSION")] for f in (".github/workflows/security-pipeline.yml", ".github/workflows/kubernetes-deploy.yml",
                                          ".github/workflows/release.yml", ".github/workflows/scheduled-scan.yml",
                                          ".github/workflows/daily-intel.yml", ".github/workflows/docs.yml",
-                                         ".github/workflows/pinned-tools.yml")},
+                                         ".github/workflows/pinned-tools.yml", ".github/workflows/windows-probe.yml")},
         extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
         images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv"), ("infra/Dockerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
