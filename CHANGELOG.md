@@ -7,6 +7,16 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec research versions` tells the security updates a Windows Server host is missing, from its build. It
+  reads what Microsoft publishes for machines (the API of its Security Response Center, one document per
+  month) and compares the build of the host (`CurrentBuild.UBR`) with the build that has the fix of each
+  vulnerability: the finding lists the vulnerabilities not fixed, worst first, the ones exploited in the
+  wild marked, and the update to install. Checked on two real hosts, whose build is the fixed build of the
+  newest update Microsoft lists, and run against the real API: one update behind gives the one
+  vulnerability of that update. A host that may follow the hotpatch updates is reported as not decided, and
+  one that matches no product (a client Windows) as not looked up. Before, a Windows inventory was passed
+  over by the lookup without a word. (#398)
+
 - `aisec recon host --local` on a Windows host writes its inventory: the system and its full build
   (`CurrentBuild.UBR`), the installed software, the services with their account and command line, the local
   administrators and users, the firewall profiles, the shares, the listening ports, remote desktop and WinRM.

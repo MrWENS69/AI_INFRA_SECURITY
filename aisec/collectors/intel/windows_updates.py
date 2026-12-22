@@ -1,0 +1,140 @@
+"""The security updates a Windows host is missing, told from its build (#398).
+
+A host inventory gives the product (``os.name``, ``os.installation_type``) and the full build
+(``os.build``, the registry's ``CurrentBuild.UBR``). Microsoft's monthly documents give, for each vulnerability and
+each product, the KB article that fixes it and the build that has the fix (``aisec.core.msrc``). On two real hosts
+the build of the host is the fixed build of its newest update, so: a vulnerability whose KB for the host's product
+has a fixed build above the host's build is not fixed on that host.
+
+What the build alone does not tell is said, not guessed:
+
+* **hotpatch**: some products have two lines of updates for the same vulnerability, "Security Update" and
+  "Security Hotpatch Update", whose builds interleave. A host below the regular fixed build and at or above the
+  hotpatch one may be on the hotpatch line: the vulnerability is reported as not decided;
+* a host whose name matches no product of the documents (a client Windows, an installation type not seen) is
+  reported as not looked up;
+* the other Microsoft products of the host (.NET, Office...) have their own products and builds: not looked at.
+"""
+from __future__ import annotations
+
+import re
+
+from aisec.core.advisories import component_finding, mark_kev
+from aisec.core.models import Finding, Severity
+from aisec.core.msrc import MsrcClient
+
+RULE = "windows-missing-security-updates"
+MAX_MONTHS = 36
+# Microsoft's ratings -> the severities of the findings. The mapping is ours: "Important" is read as high.
+RATINGS = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "moderate": Severity.MEDIUM, "low": Severity.LOW}
+
+
+def product_name(os_: dict | None) -> str | None:
+    """The name Microsoft's documents give to this host's system, or None when it is not one the lookup matches.
+    Seen on real hosts: the registry says "Windows Server 2022 Datacenter" with the installation type "Server",
+    and the documents say "Windows Server 2022" and "Windows Server 2022 (Server Core installation)"."""
+    found = re.match(r"^(Windows Server \d{4}(?: R2)?)\b", str((os_ or {}).get("name") or ""))
+    kind = str((os_ or {}).get("installation_type") or "")
+    if not found:
+        return None
+    if kind == "Server":
+        return found.group(1)
+    if "core" in kind.lower():      # not seen on a real host yet: the documents' own wording is followed
+        return f"{found.group(1)} (Server Core installation)"
+    return None
+
+
+def build(text) -> tuple[int, int] | None:
+    """("20348", "6019") of "20348.6019" (a host) or of "10.0.20348.6019" (a fixed build): its last two numbers."""
+    parts = str(text or "").split(".")
+    if len(parts) < 2 or not all(p.isdigit() for p in parts[-2:]):
+        return None
+    return int(parts[-2]), int(parts[-1])
+
+
+def missing(os_: dict | None, client: MsrcClient, max_months: int = MAX_MONTHS) -> dict:
+    """What Microsoft's documents say the host's build does not have. ``looked_up`` False with the reason when the
+    comparison cannot be made at all."""
+    name, host = product_name(os_), build((os_ or {}).get("build"))
+    if not name:
+        return {"looked_up": False, "reason": f"no product of Microsoft's documents is matched for "
+                f"{(os_ or {}).get('name')!r} (installation type {(os_ or {}).get('installation_type')!r})"}
+    if not host:
+        return {"looked_up": False, "reason": "the full build of the host (CurrentBuild.UBR) is not in its inventory"}
+    months, not_fixed, undecided, newest = [], {}, {}, None
+    for entry in client.index()[:max_months]:
+        month = client.month(entry)
+        pids = {pid for pid, product in month["products"].items() if product == name}
+        rows = [(r, fixed) for r in month["rows"] if pids & set(r["products"])
+                if (fixed := build(r["build"])) and fixed[0] == host[0]]
+        if not rows:
+            continue                    # a month with nothing for this product and this build line
+        months.append(entry["id"])
+        pid = sorted(pids)[0]
+        regular = [(r, fixed) for r, fixed in rows if "hotpatch" not in r["subtype"].lower()]
+        hotpatch = {r["cve"]: fixed for r, fixed in rows if "hotpatch" in r["subtype"].lower()}
+        if newest is None and regular:      # the newest update of the newest month: what to install
+            latest, fixed = max(regular, key=lambda pair: pair[1])
+            newest = (latest["kb"], fixed)
+        for r, fixed in regular:
+            if fixed[1] <= host[1]:
+                continue
+            on_hotpatch_line = r["cve"] in hotpatch and hotpatch[r["cve"]][1] <= host[1]
+            (undecided if on_hotpatch_line else not_fixed).setdefault(r["cve"], {
+                "cve": r["cve"], "title": r["title"], "kb": r["kb"], "build": f"{fixed[0]}.{fixed[1]}", "month": entry["id"],
+                "url": r["url"], "rating": r["severity"].get(pid, ""), "impact": r["impact"].get(pid, ""),
+                "score": r["score"].get(pid), "cwes": r["cwes"],
+                **({"hotpatch_build": f"{hotpatch[r['cve']][0]}.{hotpatch[r['cve']][1]}"} if on_hotpatch_line else {})})
+        if regular and max(fixed for _, fixed in regular)[1] <= host[1]:
+            break       # the host is at or above every fixed build of this month, so of every older month too
+    return {"looked_up": True, "product": name, "build": f"{host[0]}.{host[1]}", "months": months,
+            "missing": list(not_fixed.values()), "undecided": list(undecided.values()),
+            "newest": {"kb": newest[0], "build": f"{newest[1][0]}.{newest[1][1]}"} if newest else None}
+
+
+def host_findings(inv: dict, client: MsrcClient | None, kev: set[str] | None = None) -> tuple[list[Finding], dict]:
+    """(findings, summary) for a Windows host inventory."""
+    host, os_ = inv.get("host", "host"), inv.get("os") or {}
+    if client is None:
+        return [], {"host": host, "windows": True, "looked_up": False,
+                    "reason": "Microsoft's security updates were not asked for"}
+    result = missing(os_, client)
+    summary = {"host": host, "windows": True, **{k: v for k, v in result.items() if k not in ("missing", "undecided")},
+               "missing": len(result.get("missing") or []), "undecided": len(result.get("undecided") or [])}
+    if not result["looked_up"]:
+        return [], summary
+    findings: list[Finding] = []
+    label = f"{result['product']} build"
+    if result["missing"]:
+        fixes = {f"KB{m['kb']} (build {m['build']})": build(m["build"]) for m in result["missing"]}
+        advisories = mark_kev([{
+            "id": m["cve"], "title": m["title"][:160], "severity": RATINGS.get(m["rating"].lower(), Severity.MEDIUM),
+            "score": m["score"], "cves": [m["cve"]], "cwes": m["cwes"], "kev": False, "epss": None,
+            "fixed": f"KB{m['kb']} (build {m['build']})", "unfixed": False, "links": [m["url"]] if m["url"] else [],
+        } for m in result["missing"]], kev)
+        f = component_finding(label, result["build"], f"host {host}", advisories, "msrc", ["host", "windows"], RULE,
+                              public=False, resource=f"host {host}", context="this host",
+                              newest=lambda fixed: max(fixed, key=lambda text: fixes[text]))
+        f.category = "host"
+        if result["newest"]:
+            f.remediation = (f"Install KB{result['newest']['kb']} (build {result['newest']['build']}), the newest update "
+                             f"Microsoft's documents list for {result['product']}, or a later one.")
+        f.description += (f" Told from the build of the host against the fixed build Microsoft publishes for each "
+                          f"vulnerability, over {len(result['months'])} monthly document(s) "
+                          f"({', '.join(result['months'][:6])}{', ...' if len(result['months']) > 6 else ''}).")
+        f.raw = {**f.raw, "product": result["product"], "build": result["build"], "months": result["months"],
+                 "updates": sorted({(m["kb"], m["build"]) for m in result["missing"]}, key=lambda kb: build(kb[1]))}
+        findings.append(f)
+    if result["undecided"]:
+        some = ", ".join(u["cve"] for u in result["undecided"][:5]) + (", ..." if len(result["undecided"]) > 5 else "")
+        findings.append(Finding(
+            source="msrc", rule_id="not-tested:windows-hotpatch",
+            title=f"{result['product']} build {result['build']}: {len(result['undecided'])} vulnerabilities not decided "
+                  "(the host may follow the hotpatch updates)",
+            severity=Severity.INFO, resource=f"host {host}", location=f"host {host}", category="host",
+            description=(f"For {len(result['undecided'])} vulnerabilities ({some}) Microsoft publishes two updates, a "
+                         "Security Update and a Security Hotpatch Update, whose builds interleave. The build of this "
+                         "host is below the first and at or above the second: its build alone does not say which "
+                         "line it follows, so these vulnerabilities are neither reported as fixed nor as missing."),
+            tags=["host", "windows", "not-tested"], raw={"undecided": result["undecided"][:200]}))
+    return findings, summary

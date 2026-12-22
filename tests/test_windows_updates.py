@@ -1,0 +1,174 @@
+"""The security updates a Windows host is missing, told from its build (#398).
+
+The fixtures of ``tests/fixtures/msrc`` are what Microsoft's API returned in December 2026: the index of its
+monthly documents (three entries) and the three documents reduced by ``scripts/msrc_extract.py`` to the Windows
+Server 2022 and 2025 products and, for each of their KB articles, the first two vulnerabilities (the "Early
+Security Updates" document has none of these products: it is kept to show that). The two hosts are the real ones of ``tests/test_recon_windows.py``:
+on both, the build the registry gives is the fixed build of the newest update Microsoft's document lists."""
+import json
+
+import pytest
+from conftest import FIXTURES
+
+from aisec.cli import main
+from aisec.collectors.host import windows
+from aisec.collectors.intel import versions
+from aisec.collectors.intel import windows_updates as wu
+from aisec.core import msrc
+
+MSRC = FIXTURES / "msrc"
+
+
+class Published:
+    """Microsoft's API, answered from the fixtures; every address asked is kept."""
+
+    def __init__(self):
+        self.asked = []
+        self.revised: dict[str, str] = {}
+
+    def __call__(self, url: str) -> dict:
+        self.asked.append(url)
+        assert url.startswith("https://api.msrc.microsoft.com/cvrf/v3.0/")
+        name = url.rsplit("/", 1)[-1]
+        doc = json.loads((MSRC / f"{name}.json").read_text())
+        if name == "updates":
+            for entry in doc["value"]:
+                entry["CurrentReleaseDate"] = self.revised.get(entry["ID"], entry["CurrentReleaseDate"])
+        return doc
+
+
+def _client(tmp_path=None) -> msrc.MsrcClient:
+    return msrc.MsrcClient(cache_dir=tmp_path, get=Published())
+
+
+def _host(label: str, ubr: int | None = None, name: str = "srv") -> dict:
+    raw = json.loads((FIXTURES / "host" / f"{label}-windows-raw.json").read_text())
+    inv = windows.parse(raw, name, 1)
+    if ubr is not None:
+        inv["os"]["build"] = f"{inv['os']['current_build']}.{ubr}"
+    return inv
+
+
+def test_a_month_is_reduced_to_the_windows_server_products():
+    client = _client()
+    assert [e["id"] for e in client.index()] == ["2026-Dec", "Dec-2026", "2026-Nov"]      # newest first
+    december = client.month(client.index()[0])
+    assert december["title"] == "December 2026 Security Updates"
+    assert december["products"] == {"11923": "Windows Server 2022", "11924": "Windows Server 2022 (Server Core installation)",
+                                    "12436": "Windows Server 2025", "12437": "Windows Server 2025 (Server Core installation)"}
+    row = next(r for r in december["rows"] if r["kb"] == "5143584")
+    assert row["build"] == "10.0.20348.6019" and row["supersedes"] == "5133464" and row["subtype"] == "Security Update"
+    assert row["severity"] == {"11923": "Critical", "11924": "Critical"} and row["cve"].startswith("CVE-2026-")
+    assert {r["subtype"] for r in december["rows"]} == {"Security Update", "Security Hotpatch Update"}
+    early = client.month(client.index()[1])                # the "Early Security Updates" document: no Windows product
+    assert early["products"] == {} and early["rows"] == []
+
+
+@pytest.mark.parametrize("label, product, build, kb", [
+    ("windows-server-2022", "Windows Server 2022", "20348.6019", "5143584"),
+    ("windows-server-2025", "Windows Server 2025", "26100.34034", "5143580")])
+def test_the_two_real_hosts_have_every_update(label, product, build, kb):
+    """Their build is the fixed build of the newest update of December, which ``Get-HotFix`` lists on each."""
+    inv = _host(label)
+    assert kb in {u["id"].removeprefix("KB") for u in inv["windows"]["updates"]["installed"]}
+    result = wu.missing(inv["os"], _client())
+    assert result == {"looked_up": True, "product": product, "build": build, "months": ["2026-Dec"], "missing": [],
+                      "undecided": [], "newest": {"kb": kb, "build": build}}
+    findings, summary = wu.host_findings(inv, _client())
+    assert findings == [] and summary["missing"] == 0 and summary["newest"] == {"kb": kb, "build": build}
+
+
+def test_a_host_behind_is_told_what_it_does_not_have():
+    one_behind = wu.missing(_host("windows-server-2022", 6016)["os"], _client())
+    assert [(m["cve"], m["kb"], m["build"], m["rating"]) for m in one_behind["missing"]] == [
+        ("CVE-2026-105519", "5143584", "20348.6019", "Critical")]
+    assert one_behind["months"] == ["2026-Dec", "2026-Nov"]            # November is read, and has nothing above the host
+    older = wu.missing(_host("windows-server-2022", 5800)["os"], _client())
+    assert sorted((kb, n) for kb, n in __import__("collections").Counter(m["kb"] for m in older["missing"]).items()) == [
+        ("5131090", 6), ("5133464", 5), ("5143584", 1)]
+    findings, summary = wu.host_findings(_host("windows-server-2022", 5800, "old"), _client(), kev={"CVE-2026-105576"})
+    (f,) = findings
+    assert f.source == "msrc" and f.rule_id == "windows-missing-security-updates" and f.category == "host"
+    assert f.title == ("Windows Server 2022 build 20348.5800: 12 known vulnerabilities (3 critical, 9 high), "
+                       "1 exploited in the wild (CISA KEV)")
+    assert f.severity.label == "critical" and "kev" in f.tags and f.resource == "host old"
+    assert f.remediation == ("Install KB5143584 (build 20348.6019), the newest update Microsoft's documents list for "
+                             "Windows Server 2022, or a later one.")
+    assert len(f.cves) == 12 and summary["missing"] == 12
+    assert f.raw["updates"] == [("5131090", "20348.5870"), ("5133464", "20348.6016"), ("5143584", "20348.6019")]
+    assert "over 2 monthly document(s) (2026-Dec, 2026-Nov)" in f.description
+
+
+def test_a_host_that_may_follow_the_hotpatch_updates_is_not_decided():
+    """Windows Server 2025 has two updates for the same vulnerability, whose builds interleave: a host below the
+    Security Update and at or above the Security Hotpatch Update is neither fixed nor missing by its build alone."""
+    result = wu.missing(_host("windows-server-2025", 33920)["os"], _client())
+    assert sorted((u["cve"], u["build"], u["hotpatch_build"]) for u in result["undecided"]) == [
+        ("CVE-2026-103566", "26100.34029", "26100.33917"), ("CVE-2026-105576", "26100.34029", "26100.33917"),
+        ("CVE-2026-116709", "26100.34029", "26100.33917"), ("CVE-2026-122215", "26100.34029", "26100.33919")]
+    assert {m["kb"] for m in result["missing"]} == {"5143580", "5134635"}       # those have no hotpatch update at or below
+    findings, summary = wu.host_findings(_host("windows-server-2025", 33920), _client())
+    assert [f.rule_id for f in findings] == ["windows-missing-security-updates", "not-tested:windows-hotpatch"]
+    assert findings[1].severity.label == "info" and "not-tested" in findings[1].tags and summary["undecided"] == 4
+    assert "4 vulnerabilities not decided" in findings[1].title
+    # below every hotpatch build too: nothing to hesitate about
+    assert wu.missing(_host("windows-server-2025", 33000)["os"], _client())["undecided"] == []
+
+
+def test_what_cannot_be_compared_is_not_looked_up():
+    os_ = _host("windows-server-2022")["os"]
+    assert wu.product_name(os_) == "Windows Server 2022"
+    assert wu.product_name({**os_, "installation_type": "Server Core"}) == "Windows Server 2022 (Server Core installation)"
+    assert wu.product_name({**os_, "name": "Windows Server 2012 R2 Standard"}) == "Windows Server 2012 R2"
+    for changed, why in (({"name": "Windows 11 Pro", "installation_type": "Client"}, "no product of Microsoft's documents"),
+                         ({"installation_type": "Nano"}, "no product of Microsoft's documents"),
+                         ({"build": None}, "the full build of the host")):
+        result = wu.missing({**os_, **changed}, _client())
+        assert result["looked_up"] is False and why in result["reason"]
+    findings, summary = wu.host_findings(_host("windows-server-2022"), None)
+    assert findings == [] and summary == {"host": "srv", "windows": True, "looked_up": False,
+                                          "reason": "Microsoft's security updates were not asked for"}
+    assert wu.build("10.0.20348.6019") == wu.build("20348.6019") == (20348, 6019) and wu.build("21H2") is None
+
+
+def test_a_month_is_fetched_once_and_again_when_microsoft_revises_it(tmp_path):
+    published = Published()
+    client = msrc.MsrcClient(cache_dir=tmp_path, get=published)
+    wu.missing(_host("windows-server-2022", 6016)["os"], client)
+    months = [u.rsplit("/", 1)[-1] for u in published.asked]
+    assert months == ["updates", "2026-Dec", "Dec-2026", "2026-Nov"]
+    again = Published()
+    wu.missing(_host("windows-server-2022", 6016)["os"], msrc.MsrcClient(cache_dir=tmp_path, get=again))
+    assert [u.rsplit("/", 1)[-1] for u in again.asked] == ["updates"]              # the months come from the cache
+    revised = Published()
+    revised.revised["2026-Dec"] = "2026-12-23T08:00:00Z"
+    wu.missing(_host("windows-server-2022", 6016)["os"], msrc.MsrcClient(cache_dir=tmp_path, get=revised))
+    assert [u.rsplit("/", 1)[-1] for u in revised.asked] == ["updates", "2026-Dec"]  # only the month that changed
+
+
+def test_research_versions_looks_a_windows_host_up(tmp_path, capsys, monkeypatch):
+    """Before, a Windows inventory has no package list and was passed over without a word."""
+    behind, current = tmp_path / "behind.json", tmp_path / "current.json"
+    behind.write_text(json.dumps(_host("windows-server-2022", 6016, "behind")))
+    current.write_text(json.dumps(_host("windows-server-2025", None, "current")))
+    monkeypatch.setattr(versions, "MsrcClient", lambda cache_dir=None: msrc.MsrcClient(cache_dir=cache_dir, get=Published()))
+    out = tmp_path / "versions.json"
+    intel = str(tmp_path / "intel")        # an empty one: the catalog of exploited vulnerabilities is not the subject
+    assert main(["research", "versions", str(behind), str(current), "--cache", str(tmp_path / "cache"),
+                 "--intel", intel, "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "[CRITICAL] Windows Server 2022 build 20348.6016: 1 known vulnerability (1 critical)  (host behind)" in printed
+    assert ("host behind (Windows Server 2022, build 20348.6016): 1 vulnerability not fixed; newest update: KB5143584, "
+            "build 20348.6019; 2 monthly document(s) of Microsoft read") in printed
+    assert ("host current (Windows Server 2025, build 26100.34034): no security update missing; newest update: "
+            "KB5143580, build 26100.34034; 1 monthly document(s) of Microsoft read") in printed
+    doc = json.loads(out.read_text())
+    assert [f["rule_id"] for f in doc["findings"]] == ["windows-missing-security-updates"]
+    assert [h["host"] for h in doc["hosts"]] == ["behind", "current"] and (tmp_path / "cache" / "msrc").is_dir()
+    # a host that is not matched is said, not passed over
+    other = tmp_path / "client.json"
+    client_host = _host("windows-server-2022", None, "desk")
+    client_host["os"].update(name="Windows 11 Pro", installation_type="Client")
+    other.write_text(json.dumps(client_host))
+    assert main(["research", "versions", str(other), "--cache", str(tmp_path / "cache"), "--intel", intel]) == 0
+    assert "host desk (Windows): not looked up (no product of Microsoft's documents is matched for 'Windows 11 Pro'" in capsys.readouterr().out

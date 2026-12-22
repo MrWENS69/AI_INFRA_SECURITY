@@ -1,0 +1,38 @@
+{
+ "DocumentTitle": {
+  "Value": "December 2026 Early Security Updates"
+ },
+ "DocumentTracking": {
+  "Identification": {
+   "ID": {
+    "Value": "Dec-2026"
+   },
+   "Alias": {
+    "Value": "Dec-2026"
+   }
+  },
+  "Status": 2,
+  "Version": "1.0",
+  "RevisionHistory": [
+   {
+    "Number": "3",
+    "Date": "2026-12-08T08:00:00",
+    "Description": {
+     "Value": "December 2026 Early Security Updates"
+    }
+   }
+  ],
+  "InitialReleaseDate": "2026-12-03T08:00:00",
+  "CurrentReleaseDate": "2026-12-08T08:00:00"
+ },
+ "ProductTree": {
+  "FullProductName": [
+   {
+    "ProductID": "16792",
+    "CPE": "cpe:2.3:a:microsoft:exchange_server_se:*:RTM:*:*:*:*:*:*",
+    "Value": "Microsoft Exchange Server Subscription Edition RTM"
+   }
+  ]
+ },
+ "Vulnerability": []
+}
