@@ -1,0 +1,556 @@
+Warning: clusterpolicy.yml: kyverno.io/v1 ClusterPolicy is deprecated and will be removed in a future release; migrate to ValidatingPolicy, MutatingPolicy, GeneratingPolicy or ImageValidatingPolicy (policies.kyverno.io), see https://kyverno.io/docs/guides/migration-to-cel/
+apiVersion: openreports.io/v1alpha1
+kind: ClusterReport
+metadata:
+  name: merged
+results:
+- category: Pod Security
+  message: 'validation error: Privileged containers are not allowed (containers, initContainers,
+    ephemeralContainers). rule autogen-disallow-privileged failed at path /spec/template/spec/initContainers/0/securityContext/privileged/'
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: fail
+  rule: autogen-disallow-privileged
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-privilege-escalation' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-privilege-escalation
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-host-namespaces' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-host-namespaces
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-host-path' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-host-path
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-host-ports' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-host-ports
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-require-run-as-non-root' anyPattern[0] passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-require-run-as-non-root
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-run-as-uid-0' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-run-as-uid-0
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-restrict-capabilities' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-restrict-capabilities
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-restrict-seccomp' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-restrict-seccomp
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'autogen-disallow-latest-tag' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: fzd-privileged-init
+    namespace: default
+  result: pass
+  rule: autogen-disallow-latest-tag
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-privileged' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-privileged
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-privilege-escalation' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-privilege-escalation
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-namespaces' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-host-namespaces
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-path' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-host-path
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-ports' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-host-ports
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'require-run-as-non-root' anyPattern[0] passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: require-run-as-non-root
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-run-as-uid-0' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-run-as-uid-0
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'restrict-capabilities' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: restrict-capabilities
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'restrict-seccomp' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: restrict-seccomp
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-latest-tag' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-safe
+    namespace: default
+  result: pass
+  rule: disallow-latest-tag
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: 'validation error: Privileged containers are not allowed (containers, initContainers,
+    ephemeralContainers). rule disallow-privileged failed at path /spec/initContainers/0/securityContext/privileged/'
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: fail
+  rule: disallow-privileged
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-privilege-escalation' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-privilege-escalation
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-namespaces' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-host-namespaces
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-path' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-host-path
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-host-ports' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-host-ports
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'require-run-as-non-root' anyPattern[0] passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: require-run-as-non-root
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-run-as-uid-0' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-run-as-uid-0
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'restrict-capabilities' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: restrict-capabilities
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'restrict-seccomp' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: restrict-seccomp
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+- category: Pod Security
+  message: validation rule 'disallow-latest-tag' passed.
+  policy: high-priority-security
+  properties:
+    process: background scan
+  resources:
+  - apiVersion: v1
+    kind: Pod
+    name: fz-privileged-init
+    namespace: default
+  result: pass
+  rule: disallow-latest-tag
+  scored: true
+  severity: high
+  source: kyverno
+  timestamp:
+    nanos: 0
+    seconds: 1797945224
+source: ""
+summary:
+  error: 0
+  fail: 2
+  pass: 28
+  skip: 0
+  warn: 0
+

@@ -48,6 +48,11 @@ env:
   # install.yaml of the same release, for the cluster of the kyverno job. It is not in the release's checksums.txt:
   # SHA-256 recorded from the asset, to move by hand with KYVERNO_VERSION
   KYVERNO_INSTALL_SHA256: "a93cbe980ce77142f6a5b2c0fdee72a2aaa7b1d0434116d2adbed1909dc9483e"
+  # The last Kyverno that runs kyverno.io policies, for the kyverno-legacy job: its CLI (SHA-256 from the release's
+  # checksums.txt) and its install.yaml (recorded from the asset). Moved by hand: the point is to stay on 1.19
+  KYVERNO_LEGACY_VERSION: "1.19.2"
+  KYVERNO_LEGACY_SHA256: "357eaf1df8bc24ddd5a73979fadeaae6a032e8710f11af264229756e4956bf4a"
+  KYVERNO_LEGACY_INSTALL_SHA256: "4f785937dc7fe49a0731108b15def1538923c73d9236255bc69d94d498037969"
   # Gatekeeper of the gatekeeper job: deploy/gatekeeper.yaml of the tag and three templates of its policy library
   # at a fixed commit. No checksum file is published for them: SHA-256 recorded from the files, moved by hand
   GATEKEEPER_VERSION: "3.24.0"
@@ -219,6 +224,59 @@ jobs:
           kubectl get validatingpolicies.policies.kyverno.io -o wide || true
           kubectl get validatingwebhookconfigurations || true
           kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o yaml | head -n 120 || true
+          kubectl -n kyverno logs deployment/kyverno-admission-controller --tail=120 || true
+
+  # The same for a cluster that has not migrated (#321): Kyverno 1.19, the last one that runs kyverno.io policies,
+  # with the legacy ClusterPolicy and the CLI of that release. What aisec says of such a cluster had only been
+  # written from the CLI and from Kyverno 1.20.
+  kyverno-legacy:
+    name: Legacy ClusterPolicy on a kind cluster where Kyverno 1.19 runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kind, kubectl and the kyverno CLI of that release (pinned, checksum verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/kyverno-cli_v${KYVERNO_LEGACY_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_LEGACY_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
+          chmod +x "$RUNNER_TEMP/bin/"*
+          rm -f kyverno.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: kind cluster with Kyverno 1.19 (the release's install manifest)
+        run: |
+          kind create cluster --name kyverno-legacy
+          curl -sSfLo "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/install.yaml"
+          echo "${KYVERNO_LEGACY_INSTALL_SHA256}  $RUNNER_TEMP/kyverno-install.yaml" | sha256sum -c - || {
+            echo "::error::install.yaml of Kyverno ${KYVERNO_LEGACY_VERSION} does not have the recorded SHA-256: KYVERNO_LEGACY_INSTALL_SHA256 moves by hand with KYVERNO_LEGACY_VERSION"; exit 1; }
+          kubectl create -f "$RUNNER_TEMP/kyverno-install.yaml" > /dev/null
+          kubectl -n kyverno rollout status deployment/kyverno-admission-controller --timeout=300s
+          kubectl -n default get serviceaccount default > /dev/null 2>&1 || sleep 10
+          kind get kubeconfig --name kyverno-legacy > "$RUNNER_TEMP/kyverno-legacy.kubeconfig"
+      - name: The legacy policy against Kyverno's admission controller
+        run: |
+          uv sync --locked
+          AISEC_KYVERNO_LEGACY_KUBECONFIG="$RUNNER_TEMP/kyverno-legacy.kubeconfig" AISEC_KYVERNO_LEGACY_VERSION="$KYVERNO_LEGACY_VERSION" \
+            uv run pytest -q -s tests/test_kind_kyverno_legacy.py
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl get clusterpolicies.kyverno.io -o wide || true
+          kubectl get validatingpolicies.policies.kyverno.io -o wide || true
+          kubectl get validatingwebhookconfigurations || true
+          kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o yaml | head -n 160 || true
           kubectl -n kyverno logs deployment/kyverno-admission-controller --tail=120 || true
 
   # What aisec recon k8s says Gatekeeper protects, against a cluster where Gatekeeper runs (#308): the namespaces

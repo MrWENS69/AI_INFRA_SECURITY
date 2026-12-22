@@ -19,7 +19,7 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 | Orchestrator | `aisec/orchestrator.py`, `aisec/collect.py` | The autonomous loop, `watch` mode (inbox + scheduled collectors: threat intel, SBOM -> OSV, AWS recon), approval gate, CI gate on *new* findings |
 | LLM app fuzzer | `aisec/redteam/llm/` | Seed corpus (OWASP LLM 2025 / ATLAS), 15 mutators, UCB1 bandit, PAIR-style attacker LLM, deterministic oracles |
 | API fuzzer | `aisec/redteam/api/` | OpenAPI-driven, payload families, baseline-differential oracles, optional LLM payloads |
-| Policy fuzzer | `aisec/collectors/kubernetes/policies.py` | Generates risky pod shapes, runs `kyverno apply`, reports gaps, writes a `kyverno test` suite. The policies are `ValidatingPolicy` objects (Kyverno 1.20 and later); a CLI that does not run the policy type of a file is refused, not believed |
+| Policy fuzzer | `aisec/collectors/kubernetes/policies.py` | Generates risky pod shapes, runs `kyverno apply`, reports gaps, writes a `kyverno test` suite. The policies are `ValidatingPolicy` objects (a Kyverno CLI of 1.17 or later runs them); a CLI that does not run the policy type of a file is refused, not believed |
 | Lab | `aisec/redteam/lab/` | Vulnerable LLM agent and vulnerable API, each with a `--hardened` twin |
 | Guardrail | `aisec/core/scope.py` | Fuzzers refuse non-lab hosts unless listed **and** `--authorized` |
 | garak bridge | `aisec/redteam/integrations/garak.py`, `aisec/ingest/garak.py` | Runs NVIDIA garak (isolated uv tool) on an HTTP endpoint; `report.jsonl` → findings with OWASP tags |

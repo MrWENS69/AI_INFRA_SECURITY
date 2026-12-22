@@ -5,6 +5,27 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- A kind cluster where Kyverno 1.19.2 runs, in the CI, next to the one on 1.20.0: what aisec says of a cluster
+  that still runs the legacy `ClusterPolicy` had only been written from the CLI and from Kyverno 1.20. On it the
+  policy is accepted, the 28 shapes the API server lets through are refused by their rule (the generated
+  `autogen-` rule for a deployment), `aisec recon k8s` with the CLI of that release counts as protected
+  exactly the namespaces where a dry run of an escape pod is refused, a policy set to fail open is reported
+  (`validate.kyverno.svc-ignore`), and the `ValidatingPolicy` form is enforced by that Kyverno too. Nothing in
+  the collector had to change. (#321)
+
+### Fixed
+
+- `aisec fuzz k8s` and `aisec recon k8s` with a Kyverno CLI of 1.17 to 1.19, found by running the two policy
+  files of this repository with six CLIs (1.15.2, 1.16.4, 1.17.2, 1.18.2, 1.19.2, 1.20.0). Three defects: the
+  1.19 CLI prints a deprecation warning before its report when it is given a `ClusterPolicy`, and the report was
+  then not read (an error instead of an answer); the rule Kyverno generates for a controller from a
+  `ClusterPolicy` (`autogen-<rule>`) was not counted for its control since v0.4.7, so 15 of the 31 shapes read
+  as gaps for a policy that blocks them all; and a `ValidatingPolicy` was refused with a CLI of 1.17 to 1.19,
+  which runs it. The limits are now the ones observed: `ValidatingPolicy` from 1.17, `ClusterPolicy` until
+  1.19. (#320)
+
 ## v0.4.8 - 2026-12-22 - Ubuntu Pro read on the host, admission policies that fail open or are not evaluated, GCP policy order
 
 Helm chart 0.3.8 (appVersion 0.4.8).

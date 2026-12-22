@@ -7,8 +7,8 @@
   as protected only if every shape is rejected by a rule in Enforce mode and Kyverno's resource validating webhook
   is installed (without it, policies are never called). Both policy types are read: ``kyverno.io`` ClusterPolicy
   and Policy, and the ``policies.kyverno.io`` ValidatingPolicy that Kyverno 1.20 and later run instead (its
-  ``validationActions`` has ``Deny`` when it rejects). A Kyverno CLI evaluates one of the two types: what the
-  installed one cannot run is said, not counted as protection.
+  ``validationActions`` has ``Deny`` when it rejects). A Kyverno CLI before 1.17 only evaluates the first type,
+  one from 1.20 only the second: what the installed one cannot run is said, not counted as protection.
 - Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer, K8sPSPHostFilesystem,
   K8sPSPHostNamespace) matching the namespace (namespaces, excludedNamespaces, namespaceSelector), with the
   Gatekeeper webhook installed. Custom constraint templates are not interpreted.
@@ -422,9 +422,9 @@ def _evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], li
               for n in inv.get("namespaces", [])}
     pods = [p for ns in todo for p in escape_pods(ns)]
     failed: dict[str, set[str]] = {}
-    # the two policy types are evaluated apart: a Kyverno CLI runs one of them (1.20 and later no longer load
-    # kyverno.io policies, earlier ones do not know policies.kyverno.io). What the installed CLI cannot evaluate
-    # is said, and the edge to the node stays for what those policies would have stopped
+    # the two policy types are evaluated apart: a Kyverno CLI before 1.17 only runs kyverno.io policies, one from
+    # 1.20 only policies.kyverno.io ones (1.17 to 1.19 run both). What the installed CLI cannot evaluate is said,
+    # and the edge to the node stays for what those policies would have stopped
     for name, group in (("ValidatingPolicy", [p for p in policies if p.get("kind") in VALIDATING_KINDS]),
                         ("ClusterPolicy and Policy", [p for p in policies if p.get("kind") not in VALIDATING_KINDS])):
         if not enforced_rules(group):
@@ -438,8 +438,8 @@ def _evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], li
                 got = {}
         if not got:
             notes.append(f"Kyverno {name} objects in Enforce mode not evaluated: the installed kyverno CLI does not "
-                         "run that policy type (Kyverno 1.20 and later no longer run kyverno.io policies, earlier "
-                         "ones do not know policies.kyverno.io). create pods -> node kept as an upper bound")
+                         "run that policy type (a CLI from 1.20 no longer runs kyverno.io policies, one before 1.17 "
+                         "does not run policies.kyverno.io). create pods -> node kept as an upper bound")
             continue
         for resource, controls in got.items():
             failed.setdefault(resource, set()).update(controls)

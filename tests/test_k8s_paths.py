@@ -231,22 +231,29 @@ def test_admission_with_kyverno_cli():
     from aisec.collectors.kubernetes import admission
     from aisec.collectors.kubernetes import policies as k8s_policies
 
-    current = k8s_policies.cli_version("kyverno") >= k8s_policies.VALIDATING_SINCE
-    ours, other = (_validating("Deny"), [_policy("Enforce")]) if current else ([_policy("Enforce")], _validating("Deny"))
-    inv = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True, "kyverno_policies": ours}
-    blocked, notes = admission.evaluate(inv)
-    assert set(blocked) == {"b"} and "disallow-privileged" in blocked["b"] and "disallow-host-path" in blocked["b"]
-    assert not any("not evaluated" in n for n in notes)
-    partial = [p for p in ours if p["metadata"]["name"] != "disallow-host-path"] if current else [_policy("Enforce")]
-    if not current:
-        partial[0]["spec"]["rules"] = [r for r in partial[0]["spec"]["rules"] if r["name"] != "disallow-host-path"]
-    assert admission.evaluate({**inv, "kyverno_policies": partial})[0] == {}  # hostPath still lets the pod out
-    # the other type: this CLI does not run it. Not counted as protection, and said
-    blocked, notes = admission.evaluate({**inv, "kyverno_policies": other})
-    assert blocked == {} and any("not evaluated: the installed kyverno CLI does not run that policy type" in n for n in notes)
-    # both types installed: what this CLI runs protects the namespace, the rest is said
-    blocked, notes = admission.evaluate({**inv, "kyverno_policies": [*ours, *other]})
-    assert set(blocked) == {"b"} and any("not evaluated" in n for n in notes)
+    version = k8s_policies.cli_version("kyverno")
+    runs_new, runs_old = version >= k8s_policies.VALIDATING_SINCE, version < k8s_policies.LEGACY_UNTIL
+    base = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True}
+
+    def partial(policies):       # the same policies without the control on hostPath
+        if policies[0]["kind"] == "ClusterPolicy":
+            only = _policy("Enforce")
+            only["spec"]["rules"] = [r for r in only["spec"]["rules"] if r["name"] != "disallow-host-path"]
+            return [only]
+        return [p for p in policies if p["metadata"]["name"] != "disallow-host-path"]
+
+    # a CLI before 1.17 only runs kyverno.io policies, one from 1.20 only policies.kyverno.io ones, the others both
+    for policies, runs in ((_validating("Deny"), runs_new), ([_policy("Enforce")], runs_old)):
+        blocked, notes = admission.evaluate({**base, "kyverno_policies": policies})
+        if runs:
+            assert set(blocked) == {"b"} and "disallow-privileged" in blocked["b"] and "disallow-host-path" in blocked["b"]
+            assert not any("not evaluated" in n for n in notes)
+            assert admission.evaluate({**base, "kyverno_policies": partial(policies)})[0] == {}  # hostPath still lets the pod out
+        else:       # not counted as protection, and said
+            assert blocked == {} and any("not evaluated: the installed kyverno CLI does not run that policy type" in n for n in notes)
+    # both types installed: what this CLI runs protects the namespace, what it does not run is said
+    blocked, notes = admission.evaluate({**base, "kyverno_policies": [_policy("Enforce"), *_validating("Deny")]})
+    assert set(blocked) == {"b"} and any("not evaluated" in n for n in notes) == (not (runs_new and runs_old))
 
 
 @pytest.mark.skipif(not os.getenv("AISEC_K8S_KUBECONFIG"), reason="set AISEC_K8S_KUBECONFIG to the lab API server")
