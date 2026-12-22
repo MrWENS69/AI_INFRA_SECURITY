@@ -6,13 +6,26 @@ Permissions come from the role definitions the collector read (``roles``: role -
 looks at). ``KNOWN_ROLES`` is the fallback for a role whose definition could not be read; it only holds what
 Google's role reference states.
 
-Left out rather than guessed: bindings with an IAM condition, deny policies, roles inherited from the folder or
-the organization, hierarchical and network firewall policies, VPC Service Controls. An access scope narrower than
-``cloud-platform`` limits a token from the metadata server: only its Cloud Storage reads are modelled.
+What applies from above is evaluated when the collector could read it: the role bindings of the folders and the
+organization are the project's too (allow policies add up down the hierarchy), and a deny policy attached to the
+project or above removes the permissions it names from the principals it names, whatever grants them.
+
+IAM conditions: one that only bounds the time (``request.time < timestamp("...")``) is decided at collection time,
+so an expired grant is not a move. Any other condition is left out and listed (``Project.unevaluated``).
+
+Deny rules that cannot be decided here are not applied, so the graph stays an upper bound there, and are listed
+(``Project.deny_unevaluated``): a rule with a condition (it holds for the resources that carry a tag, which the
+inventory does not read), and a rule whose exceptions name a set whose members are not known (a group, a
+workforce pool). A principal that is denied only as a member of a group is not known to be denied either.
+
+Left out rather than guessed: hierarchical and network firewall policies, VPC Service Controls, principal access
+boundary policies. An access scope narrower than ``cloud-platform`` limits a token from the metadata server: only
+its Cloud Storage reads are modelled.
 """
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
@@ -71,6 +84,72 @@ def is_default_compute_sa(email: str) -> bool:
     return email.endswith(DEFAULT_COMPUTE_SA)
 
 
+# ---------------------------------------------------------------- IAM conditions
+ACTIVE, EXPIRED, NOT_STARTED, NOT_EVALUATED = "active", "expired", "not-started", "not-evaluated"
+_TIME_BOUND = re.compile(r"""^\s*request\.time\s*(<=|<|>=|>)\s*timestamp\(\s*(["'])([^"']+)\2\s*\)\s*$""")
+
+
+def condition_state(expression: str, now: datetime) -> str:
+    """What a condition comes to at ``now`` when it only bounds the time: one comparison of ``request.time`` with a
+    ``timestamp("...")``, or several joined by ``&&``. Anything else is not evaluated."""
+    state = ACTIVE
+    for part in expression.split("&&"):
+        m = _TIME_BOUND.match(part)
+        if not m:
+            return NOT_EVALUATED
+        try:
+            bound = datetime.fromisoformat(m.group(3).replace("Z", "+00:00"))
+            if bound.tzinfo is None:
+                return NOT_EVALUATED
+            op = m.group(1)
+            if op.startswith("<") and not (now < bound or (op == "<=" and now == bound)):
+                state = EXPIRED
+            elif op.startswith(">") and not (now > bound or (op == ">=" and now == bound)) and state == ACTIVE:
+                state = NOT_STARTED
+        except ValueError:
+            return NOT_EVALUATED
+    return state
+
+
+def applies(binding: dict) -> bool:
+    """Does this role binding count? One without a condition, or with a time bound that held when it was read."""
+    if not binding.get("conditional"):
+        return True
+    return (binding.get("condition") or {}).get("state") == ACTIVE
+
+
+# ---------------------------------------------------------------- deny policies
+# service part of a permission -> the service name deny policies use ({service_fqdn}/{resource}.{verb})
+_DENY_SERVICE = {"resourcemanager": "cloudresourcemanager.googleapis.com"}
+_SA_PRINCIPAL = "principal://iam.googleapis.com/projects/-/serviceAccounts/"
+_EVERYONE = "principalSet://goog/public:all"
+_ALL_SAS = re.compile(r"^principalSet://cloudresourcemanager\.googleapis\.com/(projects|folders|organizations)/([^/]+)"
+                      r"/type/ServiceAccount$")
+
+
+def deny_form(permission: str) -> str:
+    """``iam.serviceAccountKeys.create`` as deny policies write it: ``iam.googleapis.com/serviceAccountKeys.create``."""
+    service, _, rest = permission.partition(".")
+    return f"{_DENY_SERVICE.get(service, service + '.googleapis.com')}/{rest}"
+
+
+def _names_permission(entries: list[str], permission: str) -> bool:
+    """Is the permission named by one of these entries of a deny rule? Exactly, or by one of the three permission
+    groups Google documents: ``FQDN/RESOURCE.*``, ``FQDN/*.VERB`` and ``FQDN/*.*``."""
+    wanted = deny_form(permission)
+    service, _, rest = wanted.partition("/")
+    resource, _, verb = rest.rpartition(".")
+    for entry in entries:
+        if entry == wanted:
+            return True
+        e_service, _, e_rest = entry.partition("/")
+        e_resource, _, e_verb = e_rest.rpartition(".")
+        if e_service == service and "*" in (e_resource, e_verb) \
+                and e_resource in ("*", resource) and e_verb in ("*", verb):
+            return True
+    return False
+
+
 class Project:
     """Who holds which watched permission, on the project or on one resource. Building it changes no graph."""
 
@@ -82,9 +161,29 @@ class Project:
         self.nodes: dict[str, tuple[str, str, list[str]]] = {}   # principal node -> (kind, label, keys)
         self.external: set[str] = set()                           # service accounts of another project
         self.grants: dict[str, list[tuple[tuple[str, str], str, frozenset[str]]]] = {}
-        self.conditional = 0
+        self.conditional = 0                       # bindings left out: a condition that is not evaluated
+        self.expired = 0                           # bindings left out: a time bound that has passed (or not begun)
+        self.unevaluated: list[dict] = []          # those conditions: role, title, expression
+        self.number = str(inv.get("project_number") or "")
+        self.above = [(a["type"], str(a["id"])) for a in inv.get("ancestors") or []]   # nearest first
+        self.deny_rules = [{**rule, "policy": d.get("name", ""), "attached_to": d.get("attached_to", "")}
+                           for d in inv.get("deny_policies") or [] for rule in d.get("rules") or []]
+        self.deny_unevaluated: list[str] = []      # deny rules that were not applied, and why
+        self.denied: set[tuple[str, str, str]] = set()   # (principal node, permission, policy) that a rule removed
+        for rule in self.deny_rules:
+            why = ""
+            if rule.get("condition"):
+                why = "it has a condition on resource tags"
+            elif any(self._is("", e) is None for e in rule.get("exception_principals") or []):
+                why = "its exceptions name a group or a pool, whose members are not known"
+            rule["skipped"] = why
+            if why:
+                self.deny_unevaluated.append(f"{rule['policy']} ({rule['attached_to']}): {why}")
         for b in inv.get("bindings", []):
             self._grant(b, PROJECT)
+        for a in inv.get("ancestors") or []:       # set on a folder or the organization: the project inherits them
+            for b in a.get("bindings") or []:
+                self._grant(b, (a["type"], str(a["id"])))
         for kind, items, key in (("sa", inv.get("service_accounts", []), "email"),
                                  ("bucket", inv.get("buckets", []), "name"),
                                  ("secret", inv.get("secrets", []), "name")):
@@ -125,8 +224,15 @@ class Project:
         return None
 
     def _grant(self, binding: dict, scope: tuple[str, str]) -> None:
-        if binding.get("conditional"):
-            self.conditional += 1
+        if not applies(binding):
+            condition = binding.get("condition") or {}
+            if condition.get("state") in (EXPIRED, NOT_STARTED):
+                self.expired += 1
+            else:
+                self.conditional += 1
+                self.unevaluated.append({"role": binding.get("role", ""), "title": condition.get("title", ""),
+                                         "expression": condition.get("expression", ""),
+                                         "on": " ".join(scope).strip()})
             return
         perms = self.permissions(binding.get("role", ""))
         for member in binding.get("members", []) if perms else []:
@@ -134,11 +240,63 @@ class Project:
             if node:
                 self.grants.setdefault(node, []).append((scope, binding["role"], perms))
 
-    def why(self, node: str, perm: str, scope: tuple[str, str] = PROJECT) -> tuple[str, bool] | None:
-        """(role, granted on the project?) that gives the permission on the resource, the resource's own first."""
-        hits = [(role, s == PROJECT) for s, role, perms in self.grants.get(node, [])
-                if perm in perms and s in (PROJECT, scope)]
-        return min(hits, key=lambda h: h[1]) if hits else None
+    def _is(self, node: str, principal: str) -> bool | None:
+        """Is the graph node this principal of a deny rule? None when it cannot be known (a group's members)."""
+        if principal == _EVERYONE:
+            return True
+        kind, _, value = node.partition(":")
+        if principal.startswith(_SA_PRINCIPAL):
+            return kind == "gsa" and value == principal[len(_SA_PRINCIPAL):]
+        if principal.startswith("principal://goog/subject/"):
+            return kind == "user" and value == principal.rsplit("/", 1)[-1]
+        if principal.startswith("principalSet://goog/group/"):
+            # the group itself when a binding names it; whether another principal is one of its members is not known
+            return True if (kind, value) == ("group", principal.rsplit("/", 1)[-1]) else None
+        every = _ALL_SAS.match(principal)
+        if every:
+            level, ident = every.groups()
+            ours = (level == "projects" and ident in (self.number, self.name)) or (level[:-1], ident) in self.above
+            return kind == "gsa" and value in self.sas and ours
+        ksa = _KSA_PRINCIPAL.match(principal)
+        if ksa:
+            return node == "sa:{}/{}".format(*ksa.groups())
+        return None   # workforce and workload pools, customer ids, deleted principals: members not known
+
+    def denies(self, node: str, perm: str) -> str:
+        """The deny policy that takes this permission from the principal, or ''. Deny wins over any allow, on the
+        project and everything in it."""
+        for rule in self.deny_rules:
+            if rule["skipped"] or not _names_permission(rule.get("denied_permissions") or [], perm) \
+                    or _names_permission(rule.get("exception_permissions") or [], perm):
+                continue
+            if any(self._is(node, d) is True for d in rule.get("denied_principals") or []) \
+                    and not any(self._is(node, e) is True for e in rule.get("exception_principals") or []):
+                self.denied.add((node, perm, rule["policy"]))
+                return rule["policy"]
+        return ""
+
+    def blocked(self) -> list[tuple[str, str, str]]:
+        """(principal node, permission, deny policy) for every watched permission a role gives and a deny policy
+        takes away: what the deny policies are worth in this project."""
+        out = []
+        for node in sorted(self.grants):
+            for perm in sorted({perm for _, _, perms in self.grants[node] for perm in perms}):
+                policy = self.denies(node, perm)
+                if policy:
+                    out.append((node, perm, policy))
+        return out
+
+    def why(self, node: str, perm: str, scope: tuple[str, str] = PROJECT) -> tuple[str, bool, str] | None:
+        """(role, granted above the resource?, where) that gives the permission on the resource: the resource's own
+        binding first, then the project's, then the nearest ancestor's. None when no binding gives it, or when a
+        deny policy takes it away."""
+        order = {PROJECT: 1, **{level: n for n, level in enumerate(self.above, 2)}}
+        hits = [(0 if s == scope and s != PROJECT else order[s], role, s) for s, role, perms in self.grants.get(node, [])
+                if perm in perms and (s == scope or s in order)]
+        if not hits or self.denies(node, perm):
+            return None
+        rank, role, level = min(hits, key=lambda h: h[0])
+        return role, rank > 0, "the project" if level == PROJECT else (f"{level[0]} {level[1]}" if rank > 1 else "")
 
     def can(self, node: str, perm: str, scope: tuple[str, str] = PROJECT) -> bool:
         return self.why(node, perm, scope) is not None
@@ -208,31 +366,31 @@ def _sa_move(p: Project, node: str, email: str, who: str) -> tuple[str, int, str
     """How the principal becomes the service account, cheapest first, with the fix."""
     scope = ("sa", email)
 
-    def where(on_project: bool) -> str:
-        return "the project" if on_project else "this service account"
+    def where(hit: tuple[str, bool, str]) -> str:
+        return hit[2] or "this service account"
 
     hit = p.why(node, GET_TOKEN, scope)
     if hit:
-        role, on_project = hit
+        role = hit[0]
         if node.startswith("sa:"):
             return (f"Workload Identity: the Kubernetes service account token is exchanged for a token of {email} "
-                    f"({role} on {where(on_project)})", 0,
+                    f"({role} on {where(hit)})", 0,
                     f"Reduce the permissions of {email} and keep its {role} binding to the workloads that need it")
-        return (f"impersonate {email} ({GET_TOKEN} from {role} on {where(on_project)})", 1,
-                f"Remove {role} of {who} on {where(on_project)}")
+        return (f"impersonate {email} ({GET_TOKEN} from {role} on {where(hit)})", 1,
+                f"Remove {role} of {who} on {where(hit)}")
     hit = p.why(node, CREATE_KEY, scope)
     if hit:
-        return (f"create a key for {email} ({CREATE_KEY} from {hit[0]} on {where(hit[1])})", 1,
-                f"Remove {hit[0]} of {who} on {where(hit[1])} (constraint iam.disableServiceAccountKeyCreation)")
+        return (f"create a key for {email} ({CREATE_KEY} from {hit[0]} on {where(hit)})", 1,
+                f"Remove {hit[0]} of {who} on {where(hit)} (constraint iam.disableServiceAccountKeyCreation)")
     hit = p.why(node, SET_SA_IAM, scope)
     if hit:
-        return (f"grant itself Token Creator on {email} ({SET_SA_IAM} from {hit[0]} on {where(hit[1])})", 1,
-                f"Remove {hit[0]} of {who} on {where(hit[1])}")
+        return (f"grant itself Token Creator on {email} ({SET_SA_IAM} from {hit[0]} on {where(hit)})", 1,
+                f"Remove {hit[0]} of {who} on {where(hit)}")
     hit = p.why(node, ACT_AS, scope)
     launch = next((perm for perm in LAUNCH if p.can(node, perm)), None)
     if hit and launch:
         return (f"attach {email} to a new VM, function or job and run code as it ({ACT_AS} from {hit[0]} on "
-                f"{where(hit[1])}, with {launch})", 2, f"Scope {hit[0]} of {who} to the service accounts it deploys")
+                f"{where(hit)}, with {launch})", 2, f"Scope {hit[0]} of {who} to the service accounts it deploys")
     return None
 
 
@@ -291,12 +449,13 @@ def _build_gcp(inv: dict, g: AttackGraph) -> AttackGraph:
         public = "public binding (allUsers / allAuthenticatedUsers): " if node == INTERNET else ""
         admin = p.why(node, SET_PROJECT_IAM)
         if admin:
+            inherited = "" if admin[2] == "the project" else f", inherited from {admin[2]}"
             if admin[0] == "roles/owner":
-                g.add_edge(node, ADMIN, f"{public}project owner (roles/owner)", 0,
-                           f"Replace roles/owner of {who} with the roles it needs")
+                g.add_edge(node, ADMIN, f"{public}project owner (roles/owner{inherited})", 0,
+                           f"Replace roles/owner of {who} with the roles it needs" + (f" on {admin[2]}" if inherited else ""))
             else:
-                g.add_edge(node, ADMIN, f"{public}grants itself any role ({SET_PROJECT_IAM} from {admin[0]})", 1,
-                           f"Remove {admin[0]} of {who} on the project")
+                g.add_edge(node, ADMIN, f"{public}grants itself any role ({SET_PROJECT_IAM} from {admin[0]}{inherited})",
+                           1, f"Remove {admin[0]} of {who} on {admin[2]}")
             continue
         for email in p.sas:
             move = _sa_move(p, node, email, who) if node != f"gsa:{email}" and p.usable(email) else None
@@ -310,13 +469,13 @@ def _build_gcp(inv: dict, g: AttackGraph) -> AttackGraph:
                            "public access prevention")
             elif hit:
                 g.add_edge(node, f"bucket:{b['name']}", f"reads the objects ({hit[0]} on "
-                           f"{'the project' if hit[1] else 'the bucket'})", 1,
+                           f"{hit[2] or 'the bucket'})", 1,
                            f"Scope the Cloud Storage roles of {who} to the buckets it needs")
         for s in inv.get("secrets", []):
             hit = p.why(node, READ_SECRET, ("secret", s["name"]))
             if hit:
                 g.add_edge(node, f"secret:{s['name']}", f"{public}reads the secret ({hit[0]} on "
-                           f"{'the project' if hit[1] else 'the secret'})", 1,
+                           f"{hit[2] or 'the secret'})", 1,
                            f"Scope {hit[0]} of {who} to the secrets it needs")
     return g
 

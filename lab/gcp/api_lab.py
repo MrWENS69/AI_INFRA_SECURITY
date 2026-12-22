@@ -5,7 +5,8 @@
     uv run aisec recon gcp --project example-project --endpoint http://127.0.0.1:18470 --paths
 
 It is not an emulator: nothing can be created or changed, and only the methods the collector calls exist (list,
-get, getIamPolicy). The paths and field names are checked against Google's API Discovery documents by the tests
+get, getIamPolicy, getAncestry). The project sits under a folder and an organization, with their allow policies
+and the deny policies attached at each level. The paths and field names are checked against Google's API Discovery documents by the tests
 (tests/fixtures/gcp/discovery-extract.json). Service accounts are served three per page so paging is exercised.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 SCENARIO = Path(__file__).resolve().parent / "scenario.json"
 PAGE = 3
+DENIED = (403, "PERMISSION_DENIED")   # what a handler answers for something the caller may not read
 
 
 def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
@@ -47,9 +49,36 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         return {"kind": "compute#instanceAggregatedList", "id": f"projects/{project}/aggregated/instances",
                 "items": {zone: ({"instances": found} if found else {}) for zone, found in s["instances"].items()}}
 
+    def above(kind: str):   # a level missing from the scenario answers as one the caller may not read
+        return lambda m, q: s.get("ancestorPolicies", {}).get(f"{kind}/{m.group(1)}", DENIED)
+
+    def attached(m) -> list | None:
+        kind, ident = m.group(1), m.group(2)
+        key = f"projects/{number}" if kind == "projects" and ident in (project, number) else f"{kind}/{ident}"
+        known = [f"projects/{number}"] + [f"{a['resourceId']['type']}s/{a['resourceId']['id']}"
+                                          for a in s.get("ancestry", {}).get("ancestor", [])[1:]]
+        return s.get("denyPolicies", {}).get(key, []) if key in known and key not in s.get("denyUnreadable", []) else None
+
+    def deny_list(m, q):   # names and metadata only: the rules come with policies.get
+        found = attached(m)
+        return DENIED if found is None else \
+            ({"policies": [{k: v for k, v in d.items() if k != "rules"} for d in found]} if found else {})
+
+    def deny_get(m, q):
+        return next((d for d in attached(m) or [] if d["name"].rsplit("/", 1)[-1] == m.group(3)), None)
+
+    point = r"/v2/policies/cloudresourcemanager\.googleapis\.com/(projects|folders|organizations)/([^/]+)/denypolicies"
     return [
         ("GET", re.compile(rf"/v1/projects/{p}"), lambda m, q: s["project"]),
         ("POST", re.compile(rf"/v1/projects/{p}:getIamPolicy"), lambda m, q: s["projectPolicy"]),
+        ("POST", re.compile(rf"/v1/projects/{p}:getAncestry"),
+         lambda m, q: s.get("ancestry") or {"ancestor": [{"resourceId": {"type": "project", "id": project}}]}),
+        ("POST", re.compile(r"/v3/folders/([^/:]+):getIamPolicy"), above("folders")),
+        ("POST", re.compile(r"/v3/organizations/([^/:]+):getIamPolicy"), above("organizations")),
+        ("GET", re.compile(point), deny_list),
+        ("GET", re.compile(point + r"/([^/]+)"), deny_get),
+        ("GET", re.compile(r"/v1/organizations/([^/]+)/roles/([^/]+)"),
+         lambda m, q: s["roles"].get(f"organizations/{m.group(1)}/roles/{m.group(2)}", DENIED)),
         ("GET", re.compile(rf"/v1/projects/{p}/serviceAccounts"), accounts),
         ("GET", re.compile(rf"/v1/projects/{p}/serviceAccounts/([^/:]+)/keys"), keys),
         ("POST", re.compile(rf"/v1/projects/{p}/serviceAccounts/([^/:]+):getIamPolicy"), policy("serviceAccountPolicies")),
@@ -69,7 +98,7 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
 
 
 def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) -> ThreadingHTTPServer:
-    """The server; ``server.seen`` lists every (verb, path) it was asked."""
+    """The server; ``server.seen`` lists every (verb, path) it was asked, ``server.raw`` the paths as they were sent."""
     routes = _routes(scenario or json.loads(SCENARIO.read_text()))
 
     class Handler(BaseHTTPRequestHandler):
@@ -77,13 +106,14 @@ def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) 
             url = urlparse(self.path)
             path = unquote(url.path)
             self.server.seen.append((verb, path))
+            self.server.raw.append((verb, url.path))   # as sent: a deny policy's attachment point keeps its %2F
             if verb == "POST":
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
             known = [(v, handler, rx.fullmatch(path)) for v, rx, handler in routes if rx.fullmatch(path)]
             hit = next(((handler, m) for v, handler, m in known if v == verb), None)
             body = hit[0](hit[1], parse_qs(url.query)) if hit else None
-            if body is None:   # the error shape of Google's APIs
-                code, status = (405, "METHOD_NOT_ALLOWED") if known and not hit else (404, "NOT_FOUND")
+            if body is None or isinstance(body, tuple):   # the error shape of Google's APIs
+                code, status = body or ((405, "METHOD_NOT_ALLOWED") if known and not hit else (404, "NOT_FOUND"))
                 body = {"error": {"code": code, "status": status, "message": f"{verb} {path}"}}
             else:
                 code = 200
@@ -109,7 +139,7 @@ def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) 
             pass
 
     server = ThreadingHTTPServer((host, port), Handler)
-    server.seen = []
+    server.seen, server.raw = [], []
     return server
 
 

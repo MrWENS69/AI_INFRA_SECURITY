@@ -2,8 +2,10 @@
 
 Plain REST calls on the contract Google publishes in its API Discovery documents: ``CALLS`` is the list of methods,
 and tests/fixtures/gcp/discovery-extract.json (scripts/gcp_discovery_extract.py) holds their paths and response
-schemas. Every call is a ``list``, a ``get`` or a ``getIamPolicy`` (a read, although two of them are POST): the
-identity needs Viewer and Security Reviewer, nothing that writes.
+schemas. Every call is a ``list``, a ``get``, a ``getIamPolicy`` or ``getAncestry`` (reads, although some are
+POST): the identity needs Viewer and Security Reviewer, nothing that writes. What applies to the project from
+above (the allow policies of its folders and organization, the deny policies attached at each level) is read when
+the identity may; the levels that could not be read are listed in ``not_read``.
 
 The inventory keeps names, flags and counts. A service-account key is its age, never its data; instance metadata
 (startup scripts) is read only to name the kind of credential found in it.
@@ -26,13 +28,15 @@ from aisec.collectors.base import Context, register
 from aisec.collectors.cloud.aws import USER_DATA_SECRETS
 from aisec.core.inventory import write_inventory
 from aisec.paths import FORMAT
-from aisec.paths.gcp import DEFAULT_COMPUTE_SA, WATCHED
+from aisec.paths.gcp import DEFAULT_COMPUTE_SA, WATCHED, condition_state
 
 log = logging.getLogger(__name__)
 
 HOSTS = {
     "iam": "https://iam.googleapis.com/",
+    "iam2": "https://iam.googleapis.com/",                    # IAM v2: deny policies
     "crm": "https://cloudresourcemanager.googleapis.com/",
+    "crm3": "https://cloudresourcemanager.googleapis.com/",   # Resource Manager v3: folders and organizations
     "compute": "https://compute.googleapis.com/",
     "container": "https://container.googleapis.com/",
     "storage": "https://storage.googleapis.com/",
@@ -42,12 +46,18 @@ HOSTS = {
 CALLS = {
     "crm.projects.get": ("GET", "v1/projects/{projectId}"),
     "crm.projects.getIamPolicy": ("POST", "v1/projects/{resource}:getIamPolicy"),
+    "crm.projects.getAncestry": ("POST", "v1/projects/{projectId}:getAncestry"),
+    "crm3.folders.getIamPolicy": ("POST", "v3/folders/{foldersId}:getIamPolicy"),
+    "crm3.organizations.getIamPolicy": ("POST", "v3/organizations/{organizationsId}:getIamPolicy"),
+    "iam2.policies.listPolicies": ("GET", "v2/policies/{policiesId}/{policiesId1}"),
+    "iam2.policies.get": ("GET", "v2/policies/{policiesId}/{policiesId1}/{policiesId2}"),
     "iam.projects.serviceAccounts.list": ("GET", "v1/projects/{projectsId}/serviceAccounts"),
     "iam.projects.serviceAccounts.keys.list": ("GET", "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}/keys"),
     "iam.projects.serviceAccounts.getIamPolicy":
         ("POST", "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}:getIamPolicy"),
     "iam.roles.get": ("GET", "v1/roles/{rolesId}"),
     "iam.projects.roles.get": ("GET", "v1/projects/{projectsId}/roles/{rolesId}"),
+    "iam.organizations.roles.get": ("GET", "v1/organizations/{organizationsId}/roles/{rolesId}"),
     "compute.firewalls.list": ("GET", "compute/v1/projects/{project}/global/firewalls"),
     "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
     "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
@@ -57,6 +67,8 @@ CALLS = {
     "secretmanager.projects.secrets.getIamPolicy": ("GET", "v1/projects/{projectsId}/secrets/{secretsId}:getIamPolicy"),
 }
 POLICY_VERSION = 3   # the version that shows conditional role bindings
+DENY_KIND = "denypolicies"
+ATTACHMENT = "cloudresourcemanager.googleapis.com/{}"   # full resource name a deny policy is attached to
 
 
 def access_token() -> str:
@@ -72,9 +84,19 @@ def access_token() -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def _bindings(policy: dict | None) -> list[dict]:
-    return [{"role": b.get("role", ""), "members": sorted(b.get("members") or []),
-             "conditional": bool(b.get("condition"))} for b in (policy or {}).get("bindings") or []]
+def _bindings(policy: dict | None, now: datetime | None = None) -> list[dict]:
+    """Role bindings as the graph reads them. A condition keeps its title and expression, and what it comes to
+    at collection time when it only bounds the time (``condition_state``)."""
+    out = []
+    for b in (policy or {}).get("bindings") or []:
+        entry = {"role": b.get("role", ""), "members": sorted(b.get("members") or []),
+                 "conditional": bool(b.get("condition"))}
+        if b.get("condition"):
+            expression = str(b["condition"].get("expression") or "")
+            entry["condition"] = {"title": str(b["condition"].get("title") or ""), "expression": expression,
+                                  "state": condition_state(expression, now or datetime.now(timezone.utc))}
+        out.append(entry)
+    return out
 
 
 def _last(url: str) -> str:
@@ -161,7 +183,7 @@ class GcpRecon:
                         "keys": [{"age_days": self._age_days(k.get("validAfterTime", "")),
                                   "expired": self._expired(k.get("validBeforeTime", "")),
                                   "disabled": bool(k.get("disabled"))} for k in keys.get("keys") or []],
-                        "bindings": _bindings(policy)})
+                        "bindings": _bindings(policy, self.now)})
         return out
 
     def _role(self, role: str) -> list[str] | None:
@@ -170,7 +192,10 @@ class GcpRecon:
             got = self._call("iam.roles.get", {"rolesId": role.split("/", 1)[1]})
         elif role.startswith(f"projects/{self.project}/roles/"):
             got = self._call("iam.projects.roles.get", {"projectsId": self.project, "rolesId": _last(role)})
-        else:  # a custom role of the organization: not readable with project access
+        elif role.startswith("organizations/") and role.count("/") == 3:   # needs access on the organization
+            got = self._call("iam.organizations.roles.get",
+                             {"organizationsId": role.split("/")[1], "rolesId": _last(role)})
+        else:
             return None
         return None if got is None else sorted(WATCHED & set(got.get("includedPermissions") or []))
 
@@ -243,7 +268,7 @@ class GcpRecon:
             out.append({"name": b.get("name", ""), "location": b.get("location", ""),
                         "public_access_prevention": iam.get("publicAccessPrevention", ""),
                         "uniform": bool((iam.get("uniformBucketLevelAccess") or {}).get("enabled")),
-                        "bindings": _bindings(policy)})
+                        "bindings": _bindings(policy, self.now)})
         return out
 
     def _secrets(self) -> list[dict]:
@@ -253,19 +278,74 @@ class GcpRecon:
             policy = self._call("secretmanager.projects.secrets.getIamPolicy",
                                 {"projectsId": self.project, "secretsId": name},
                                 {"options.requestedPolicyVersion": POLICY_VERSION})
-            out.append({"name": name, "bindings": _bindings(policy)})   # the name and who reads it, never a version
+            out.append({"name": name, "bindings": _bindings(policy, self.now)})   # the name and who reads it, never a version
         return out
+
+    def _ancestors(self) -> list[dict]:
+        """The folders and the organization above the project, nearest first, each with the role bindings set on
+        it (``bindings`` is None when the identity may not read that policy: they apply to the project all the
+        same, so the graph is then missing them and the inventory says so)."""
+        got = self._call("crm.projects.getAncestry", {"projectId": self.project}, body={})
+        out = []
+        for a in (got or {}).get("ancestor") or []:
+            rid = a.get("resourceId") or {}
+            kind, ident = str(rid.get("type") or ""), str(rid.get("id") or "")
+            if kind not in ("folder", "organization") or not ident:
+                continue   # the first entry is the project itself
+            method, key = (("crm3.folders.getIamPolicy", "foldersId") if kind == "folder"
+                           else ("crm3.organizations.getIamPolicy", "organizationsId"))
+            policy = self._call(method, {key: ident}, body={"options": {"requestedPolicyVersion": POLICY_VERSION}})
+            out.append({"type": kind, "id": ident,
+                        "bindings": None if policy is None else _bindings(policy, self.now)})
+        return out
+
+    def _deny_policies(self, levels: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
+        """(deny policies attached to the project and its ancestors, the levels whose policies could not be read).
+        Listing gives names only; each policy is then read for its rules."""
+        found, unread = [], []
+        for label, resource in levels:
+            point = ATTACHMENT.format(resource)
+            before = len(self.errors)
+            listed = self._pages("iam2.policies.listPolicies", "policies",
+                                 {"policiesId": point, "policiesId1": DENY_KIND})
+            if len(self.errors) > before:
+                unread.append(label)
+            for meta in listed:
+                policy = self._call("iam2.policies.get", {"policiesId": point, "policiesId1": DENY_KIND,
+                                                          "policiesId2": _last(meta.get("name", ""))})
+                if policy is None:
+                    unread.append(label) if label not in unread else None
+                    continue
+                rules = []
+                for rule in policy.get("rules") or []:
+                    deny = rule.get("denyRule") or {}
+                    rules.append({"denied_principals": list(deny.get("deniedPrincipals") or []),
+                                  "exception_principals": list(deny.get("exceptionPrincipals") or []),
+                                  "denied_permissions": list(deny.get("deniedPermissions") or []),
+                                  "exception_permissions": list(deny.get("exceptionPermissions") or []),
+                                  "condition": str((deny.get("denialCondition") or {}).get("expression") or "")})
+                found.append({"name": _last(policy.get("name", "")), "attached_to": label,
+                              "title": policy.get("displayName", ""), "rules": rules})
+        return found, unread
 
     def collect(self) -> dict:
         project = self._call("crm.projects.get", {"projectId": self.project}) or {}
         policy = self._call("crm.projects.getIamPolicy", {"resource": self.project},
                             body={"options": {"requestedPolicyVersion": POLICY_VERSION}})
+        ancestors = self._ancestors()
+        deny, deny_unread = self._deny_policies(
+            [("project", f"projects/{self.project}")]
+            + [(f"{a['type']} {a['id']}", f"{a['type']}s/{a['id']}") for a in ancestors])
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
-               "bindings": _bindings(policy), "service_accounts": self._service_accounts(),
+               "ancestors": ancestors, "deny_policies": deny,
+               # what applies to the project but could not be read: the graph is an upper or a lower bound there
+               "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
+               + [f"deny policies of {label}" for label in deny_unread],
+               "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
                "firewalls": self._firewalls(), "instances": self._instances(), "gke_clusters": self._clusters(),
                "buckets": self._buckets(), "secrets": self._secrets()}
-        bound = {b["role"] for b in inv["bindings"]}
+        bound = {b["role"] for b in inv["bindings"]} | {b["role"] for a in ancestors for b in a["bindings"] or []}
         for kind in ("service_accounts", "buckets", "secrets"):
             bound |= {b["role"] for item in inv[kind] for b in item["bindings"]}
         roles = {role: self._role(role) for role in sorted(bound) if role}

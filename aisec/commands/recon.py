@@ -41,9 +41,24 @@ def cmd_recon_gcp(args) -> int:
           f"{len(inv['bindings'])} project bindings, {len(inv['firewalls'])} firewall rules, "
           f"{len(inv['gke_clusters'])} GKE clusters, {len(inv['buckets'])} buckets, {len(inv['secrets'])} secrets "
           f"(names only) -> {args.out}")
-    skipped = Project(inv).conditional
-    if skipped:
-        print(f"note: {skipped} binding(s) with an IAM condition are not evaluated (left out of the graph)")
+    above = inv.get("ancestors") or []
+    if above or inv.get("deny_policies"):
+        read = sum(1 for a in above if a["bindings"] is not None)
+        print(f"hierarchy: {', '.join(a['type'] + ' ' + a['id'] for a in above) or 'no folder or organization'}; "
+              f"{read} of {len(above)} inherited allow policies read, {len(inv.get('deny_policies') or [])} deny "
+              "policy(ies)")
+    for level in inv.get("not_read") or []:
+        print(f"note: {level} could not be read: what it grants or denies in this project is not in the graph")
+    p = Project(inv)
+    if p.expired:
+        print(f"note: {p.expired} binding(s) with a time bound that has passed (or not begun) are not moves")
+    if p.conditional:
+        print(f"note: {p.conditional} binding(s) with an IAM condition are not evaluated (left out of the graph): "
+              + "; ".join(sorted({u["title"] or u["expression"][:60] for u in p.unevaluated})[:6]))
+    for node, perm, policy in p.blocked():
+        print(f"deny policy {policy} takes {perm} from {node.partition(':')[2]}: the moves it would allow are not in the graph")
+    for rule in p.deny_unevaluated:
+        print(f"note: deny rule not applied (the paths are shown as if it did not exist): {rule}")
     for e in inv["errors"]:
         print(f"warning: {e['call']} answered {e['status']} {e['reason']}".rstrip() + ": that part is missing",
               file=sys.stderr)

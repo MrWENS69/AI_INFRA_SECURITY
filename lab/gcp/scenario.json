@@ -1,5 +1,5 @@
 {
- "_about": "A deliberately vulnerable GCP project, in the shape of Google's REST APIs (lab/gcp/api_lab.py serves it). Role definitions are trimmed to the permissions aisec reads; the real roles hold many more.",
+ "_about": "A deliberately vulnerable GCP project, in the shape of Google's REST APIs (lab/gcp/api_lab.py serves it). Role definitions are trimmed to the permissions aisec reads; the real roles hold many more. The project sits in a folder and an organization: both grant roles the project inherits, and deny policies are attached to the project and to the organization.",
  "project": {
   "projectId": "example-project",
   "projectNumber": "123456789012",
@@ -57,6 +57,12 @@
     "role": "roles/viewer",
     "members": [
      "group:engineering@example.com"
+    ]
+   },
+   {
+    "role": "roles/iam.serviceAccountKeyAdmin",
+    "members": [
+     "serviceAccount:reports@example-project.iam.gserviceaccount.com"
     ]
    }
   ]
@@ -255,6 +261,34 @@
    "includedPermissions": [
     "compute.instances.create",
     "compute.instances.get"
+   ]
+  },
+  "roles/iam.securityAdmin": {
+   "name": "roles/iam.securityAdmin",
+   "title": "Security Admin",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccounts.setIamPolicy",
+    "resourcemanager.projects.setIamPolicy"
+   ]
+  },
+  "roles/iam.serviceAccountKeyAdmin": {
+   "name": "roles/iam.serviceAccountKeyAdmin",
+   "title": "Service Account Key Admin",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccountKeys.create",
+    "iam.serviceAccountKeys.delete",
+    "iam.serviceAccountKeys.list"
+   ]
+  },
+  "organizations/500000000001/roles/keyRotator": {
+   "name": "organizations/500000000001/roles/keyRotator",
+   "title": "Key rotator",
+   "stage": "GA",
+   "includedPermissions": [
+    "iam.serviceAccountKeys.create",
+    "iam.serviceAccountKeys.delete"
    ]
   }
  },
@@ -654,5 +688,147 @@
     }
    ]
   }
+ },
+ "ancestry": {
+  "ancestor": [
+   {
+    "resourceId": {
+     "type": "project",
+     "id": "example-project"
+    }
+   },
+   {
+    "resourceId": {
+     "type": "folder",
+     "id": "400000000001"
+    }
+   },
+   {
+    "resourceId": {
+     "type": "organization",
+     "id": "500000000001"
+    }
+   }
+  ]
+ },
+ "ancestorPolicies": {
+  "folders/400000000001": {
+   "version": 3,
+   "etag": "BwYlab0010=",
+   "bindings": [
+    {
+     "role": "roles/owner",
+     "members": [
+      "group:platform-admins@example.com"
+     ]
+    },
+    {
+     "role": "roles/owner",
+     "members": [
+      "user:former-contractor@example.com"
+     ],
+     "condition": {
+      "title": "until-mid-2025",
+      "expression": "request.time < timestamp('2025-06-30T00:00:00Z')"
+     }
+    }
+   ]
+  },
+  "organizations/500000000001": {
+   "version": 3,
+   "etag": "BwYlab0011=",
+   "bindings": [
+    {
+     "role": "roles/iam.securityAdmin",
+     "members": [
+      "group:security@example.com"
+     ]
+    },
+    {
+     "role": "roles/editor",
+     "members": [
+      "group:oncall@example.com"
+     ],
+     "condition": {
+      "title": "office-hours",
+      "expression": "request.time.getHours('Europe/Paris') >= 9 && request.time.getHours('Europe/Paris') <= 18"
+     }
+    },
+    {
+     "role": "organizations/500000000001/roles/keyRotator",
+     "members": [
+      "group:security@example.com"
+     ]
+    }
+   ]
+  }
+ },
+ "denyPolicies": {
+  "projects/123456789012": [
+   {
+    "name": "policies/cloudresourcemanager.googleapis.com%2Fprojects%2F123456789012/denypolicies/reports-no-keys",
+    "uid": "lab-reports-no-keys",
+    "kind": "DenyPolicy",
+    "displayName": "The reporting account never creates keys",
+    "etag": "MTc2NTQzMjEwMA==",
+    "createTime": "2026-03-02T09:00:00.000000Z",
+    "updateTime": "2026-03-02T09:00:00.000000Z",
+    "rules": [
+     {
+      "description": "reports holds Service Account Key Admin on the project by mistake",
+      "denyRule": {
+       "deniedPrincipals": [
+        "principal://iam.googleapis.com/projects/-/serviceAccounts/reports@example-project.iam.gserviceaccount.com"
+       ],
+       "deniedPermissions": [
+        "iam.googleapis.com/serviceAccountKeys.create"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "organizations/500000000001": [
+   {
+    "name": "policies/cloudresourcemanager.googleapis.com%2Forganizations%2F500000000001/denypolicies/no-service-account-keys",
+    "uid": "lab-no-service-account-keys",
+    "kind": "DenyPolicy",
+    "displayName": "No service account keys, except for the platform team",
+    "etag": "MTc2NTQzMjEwMA==",
+    "createTime": "2026-03-02T09:00:00.000000Z",
+    "updateTime": "2026-03-02T09:00:00.000000Z",
+    "rules": [
+     {
+      "description": "keys are created by the platform team only",
+      "denyRule": {
+       "deniedPrincipals": [
+        "principalSet://goog/public:all"
+       ],
+       "exceptionPrincipals": [
+        "principalSet://goog/group/platform-admins@example.com"
+       ],
+       "deniedPermissions": [
+        "iam.googleapis.com/serviceAccountKeys.*"
+       ]
+      }
+     },
+     {
+      "description": "production projects are tagged",
+      "denyRule": {
+       "deniedPrincipals": [
+        "principalSet://goog/public:all"
+       ],
+       "deniedPermissions": [
+        "cloudresourcemanager.googleapis.com/projects.setIamPolicy"
+       ],
+       "denialCondition": {
+        "title": "prod only",
+        "expression": "resource.matchTag('500000000001/env', 'prod')"
+       }
+      }
+     }
+    ]
+   }
+  ]
  }
 }

@@ -26,12 +26,16 @@ APIS = {
     "container": "https://container.googleapis.com/$discovery/rest?version=v1",
     "storage": "https://storage.googleapis.com/$discovery/rest?version=v1",
     "secretmanager": "https://secretmanager.googleapis.com/$discovery/rest?version=v1",
+    "crm3": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",   # folders, organizations
+    "iam2": "https://iam.googleapis.com/$discovery/rest?version=v2",                    # deny policies
 }
 # every call the collector makes: list / get, and getIamPolicy (a read, although two of them are POST)
 METHODS = {
     "iam": ["projects.serviceAccounts.list", "projects.serviceAccounts.keys.list",
-            "projects.serviceAccounts.getIamPolicy", "roles.get", "projects.roles.get"],
-    "crm": ["projects.get", "projects.getIamPolicy"],
+            "projects.serviceAccounts.getIamPolicy", "roles.get", "projects.roles.get", "organizations.roles.get"],
+    "crm": ["projects.get", "projects.getIamPolicy", "projects.getAncestry"],
+    "crm3": ["folders.getIamPolicy", "organizations.getIamPolicy"],
+    "iam2": ["policies.listPolicies", "policies.get"],
     "compute": ["firewalls.list", "instances.aggregatedList"],
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
@@ -42,7 +46,10 @@ SCHEMAS = {
     "iam": {"ListServiceAccountsResponse": None, "ServiceAccount": None, "ListServiceAccountKeysResponse": None,
             "ServiceAccountKey": None, "Policy": None, "Binding": None, "Expr": None, "Role": None},
     "crm": {"Project": ["projectId", "projectNumber", "name", "lifecycleState"], "Policy": None, "Binding": None,
-            "Expr": None},
+            "Expr": None, "GetAncestryResponse": None, "Ancestor": None, "ResourceId": None},
+    "crm3": {"Policy": None, "Binding": None, "Expr": None},
+    "iam2": {"GoogleIamV2ListPoliciesResponse": None, "GoogleIamV2Policy": None, "GoogleIamV2PolicyRule": None,
+             "GoogleIamV2DenyRule": None, "GoogleTypeExpr": None},
     "compute": {"FirewallList": ["items", "nextPageToken", "id", "kind"],
                 "Firewall": ["name", "network", "direction", "disabled", "priority", "sourceRanges", "sourceTags",
                              "sourceServiceAccounts", "targetTags", "targetServiceAccounts", "allowed", "denied",
@@ -102,7 +109,8 @@ def _method(doc: dict, dotted: str) -> dict:
 
 
 def extract(docs: dict[str, dict]) -> dict:
-    out: dict = {"source": "Google API Discovery documents, https://<api>.googleapis.com/$discovery/rest?version=v1",
+    out: dict = {"source": "Google API Discovery documents, https://<api>.googleapis.com/$discovery/rest?version=<v> "
+                           "(v1, and v3 of Resource Manager as crm3, v2 of IAM as iam2)",
                  "revisions": {api: doc.get("revision", "") for api, doc in sorted(docs.items())},
                  "methods": {}, "schemas": {}}
     for api, names in METHODS.items():

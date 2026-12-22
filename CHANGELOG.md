@@ -20,6 +20,15 @@ minor version may change Python import paths, never the command line without a n
   KubeHound found too is said so (and tagged `confirmed-by-kubehound` as a finding); a move only KubeHound found
   becomes an edge that says where it comes from. On the kind lab cluster: 12 moves confirmed, 2 added, and the
   path from the storefront Service to the node confirmed end to end. Nothing changes without the option. (#225)
+- `aisec recon gcp` reads what applies to the project from above: the allow policies of its folders and its
+  organization (their bindings count as the project's own, and the move says where the role comes from), custom
+  roles of the organization, and the deny policies attached to the project, a folder or the organization (a
+  permission a rule names is taken from the principals it names, whatever grants it). IAM conditions that only
+  bound the time are decided when the inventory is read, so an expired grant is not a move. What cannot be read
+  or decided is listed instead of guessed: levels the identity may not read (`gcp-policy-not-read`), other
+  conditions (`gcp-condition-not-evaluated`), deny rules with a tag condition or a group exception
+  (`gcp-deny-rule-not-applied`). The six new calls are in the Discovery extract (Resource Manager v3, IAM v2) and
+  in the lab; the semantics follow Google's IAM documentation. (#218)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

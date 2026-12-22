@@ -630,9 +630,9 @@ uv run aisec recon gcp --project <project id> --out out/gcp.json --paths
 uv run aisec run -i out/gcp.json                       # paths and single-step findings in the report
 ```
 
-Read-only: every call is a `list`, a `get` or a `getIamPolicy` (Viewer and Security Reviewer are enough). The
-inventory keeps names, flags and counts: a service-account key is its age, a secret is its name, instance
-metadata is read only to name the kind of credential found in it.
+Read-only: every call is a `list`, a `get`, a `getIamPolicy` or `getAncestry` (Viewer and Security Reviewer are
+enough for the project). The inventory keeps names, flags and counts: a service-account key is its age, a secret
+is its name, instance metadata is read only to name the kind of credential found in it.
 
 | Move | When |
 |---|---|
@@ -647,10 +647,41 @@ Permissions are read from the role definitions (`roles.get`, custom roles of the
 follows what a role really grants. When a definition cannot be read, a short table of what Google's role
 reference states is used instead, and nothing is guessed for a role outside it.
 
+**What applies from above.** A project is not alone: its folders and its organization grant roles it inherits,
+and deny policies can be attached at every level.
+
+```
+hierarchy: folder 400000000001, organization 500000000001; 2 of 2 inherited allow policies read, 2 deny policy(ies)
+note: 1 binding(s) with a time bound that has passed (or not begun) are not moves
+note: 1 binding(s) with an IAM condition are not evaluated (left out of the graph): office-hours
+deny policy reports-no-keys takes iam.serviceAccountKeys.create from reports@example-project.iam.gserviceaccount.com: the moves it would allow are not in the graph
+note: deny rule not applied (the paths are shown as if it did not exist): no-service-account-keys (organization 500000000001): its exceptions name a group or a pool, whose members are not known
+```
+
+- **Inherited roles**: the allow policies of the folders and the organization are read (`getAncestry`, then
+  `getIamPolicy` on each) and their bindings count as the project's own: Owner on the folder is the same path to
+  project owner, and the move says where the role comes from. Custom roles of the organization are read too.
+- **Deny policies** attached to the project, a folder or the organization: a permission a rule names is taken
+  from the principals it names, whatever role grants it, and the move disappears. Service accounts, users, "every
+  service account of this project / folder / organization" and everyone are matched; the three permission groups
+  Google documents (`SERVICE/RESOURCE.*`, `SERVICE/*.VERB`, `SERVICE/*.*`) too.
+- **IAM conditions**: one that only bounds the time (`request.time < timestamp("...")`, alone or joined by `&&`)
+  is decided when the inventory is read, so an expired grant is not a move. Any other condition is left out and
+  listed.
+- **Said, not guessed**: a level the identity may not read is listed (`not_read`, and the finding
+  `gcp-policy-not-read`): the paths are then computed without it. A deny rule with a condition on resource tags,
+  or whose exceptions name a group, is not applied and listed (`gcp-deny-rule-not-applied`): the paths stay an
+  upper bound. A principal denied only as a member of a group is not known to be denied.
+
+Reading above the project needs the permissions `resourcemanager.folders.getIamPolicy` and
+`resourcemanager.organizations.getIamPolicy` on those levels, and `iam.denypolicies.list` / `iam.denypolicies.get`
+(the Deny Reviewer role, `roles/iam.denyReviewer`) where deny policies are attached.
+
 Single-step findings come with the inventory (source `recon-gcp`): firewall rules open to the internet on
-administration or database ports, user-managed keys, service accounts with a basic role, public buckets,
-instances running as the default service account with every API in scope, credentials in instance metadata, a
-GKE control plane open to every address, node pools without the GKE metadata server or on the default account.
+administration or database ports, user-managed keys, service accounts with a basic role (inherited ones
+included), public buckets, instances running as the default service account with every API in scope,
+credentials in instance metadata, a GKE control plane open to every address, node pools without the GKE metadata
+server or on the default account, and what could not be read or evaluated.
 
 **GKE**: pass the cluster inventory too, as for EKS.
 
@@ -666,8 +697,8 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
-What it does not see, so a clean result is not a proof: bindings with an IAM condition (counted, not evaluated),
-deny policies, roles inherited from the folder or the organization, hierarchical and network firewall policies,
+What it does not see, so a clean result is not a proof: IAM conditions other than a time bound (listed, not
+evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
 VPC Service Controls. Overlapping port ranges between an allow and a deny rule are not split.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
