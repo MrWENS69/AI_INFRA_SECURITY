@@ -45,6 +45,8 @@ def test_every_workflow_that_pins_a_tool_is_known_to_the_script():
     moved_by_hand = {"KUBECTL_VERSION", "KUBECTL_SHA256", "CALICO_VERSION", "CALICO_SHA256", "KUBEHOUND_VERSION",
                      "KUBEHOUND_SHA256", "GREMLINPYTHON_VERSION", "SHELLCHECK_VERSION", "SHELLCHECK_SHA256",
                      "KYVERNO_INSTALL_SHA256",     # install.yaml is not in Kyverno's checksums.txt
+                     # the kyverno-legacy job stays on the last Kyverno that runs kyverno.io policies (#321)
+                     "KYVERNO_LEGACY_VERSION", "KYVERNO_LEGACY_SHA256", "KYVERNO_LEGACY_INSTALL_SHA256",
                      "GATEKEEPER_VERSION", "GATEKEEPER_SHA256"}     # a manifest of its repository, no checksum file
     for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         path = f".github/workflows/{workflow.name}"

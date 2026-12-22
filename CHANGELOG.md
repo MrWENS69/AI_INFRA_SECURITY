@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- A kind cluster where Kyverno 1.19.2 runs, in the CI, next to the one on 1.20.0: what aisec says of a cluster
+  that still runs the legacy `ClusterPolicy` had only been written from the CLI and from Kyverno 1.20. On it the
+  policy is accepted, the 28 shapes the API server lets through are refused by their rule (the generated
+  `autogen-` rule for a deployment), `aisec recon k8s` with the CLI of that release counts as protected
+  exactly the namespaces where a dry run of an escape pod is refused, a policy set to fail open is reported
+  (`validate.kyverno.svc-ignore`), and the `ValidatingPolicy` form is enforced by that Kyverno too. Nothing in
+  the collector had to change. (#321)
+
 ### Fixed
 
 - `aisec fuzz k8s` and `aisec recon k8s` with a Kyverno CLI of 1.17 to 1.19, found by running the two policy
