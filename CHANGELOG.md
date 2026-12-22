@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.14 - 2026-12-22 - What was not read is not a clean result, what was not tested is not a pass
+
+Helm chart 0.3.14 (appVersion 0.4.14).
+
+The same rule, applied to the commands that read a file or a folder: an input that is not there, cannot be
+read or is not what the command reads is said and gives exit code 2, where it gave "0 finding(s)", an empty
+report, a passing gate or the best score. It covers the scanners of local files, `aisec run` on an unreadable
+input, the lookups of an inventory, the exports of findings (an empty SARIF closes the open alerts of a code
+scanning tool), the AI-BOM diff gate, `aisec risk accept` on a fingerprint that does not exist and the model
+bench. What a run marks as resolved is now told per input file, not per tool. Each was measured before and
+after. Also: the national clouds of Azure, and the stream of a module advisory read from the build of its fix.
+
 ### Added
 
 - `aisec recon azure --cloud` (and `cloud` on the `recon-azure` collector): a subscription of a national cloud
