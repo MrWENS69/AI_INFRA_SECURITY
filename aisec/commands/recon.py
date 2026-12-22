@@ -15,7 +15,9 @@ def cmd_recon_aws(args) -> int:
     except ImportError:
         print("boto3 is missing: uv sync --extra aws", file=sys.stderr)
         return 2
-    scps = [json.loads(Path(f).read_text()) for f in args.scp or []]
+    from aisec.core.targets import read_json
+
+    scps = [read_json(f) for f in args.scp or []]      # one that is not there: one line, exit 2 (#388)
     inv = AwsRecon(region=args.region, endpoint=args.endpoint, scps=scps).collect()
     write_inventory(args.out, inv)
     print(f"inventory: {len(inv['instances'])} instances, {len(inv['roles'])} roles, {len(inv['users'])} users, "

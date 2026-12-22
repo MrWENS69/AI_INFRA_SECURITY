@@ -7,7 +7,7 @@ when the cycle holds other findings of the same tool."""
 import json
 
 import pytest
-from conftest import closed_port
+from conftest import FIXTURES, closed_port
 
 from aisec import collect
 from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
@@ -216,3 +216,73 @@ def test_bench_report_says_when_a_file_is_not_a_bench_result(tmp_path, capsys):
     assert capsys.readouterr().err.startswith("nothing was looked at: ")
     assert main(["bench", "report", str(other)]) == 2
     assert capsys.readouterr().err.strip() == f"nothing was read: {other}: not an aisec bench result"
+
+
+# ---------------------------------------------------------------- an optional file that is not what its option reads (#388)
+def test_a_baseline_that_cannot_be_compared_with_is_refused(tmp_path, capsys):
+    """Measured: `aisec scan mcp --baseline` with a path that does not exist, or with `{}`, ran the scan and exited
+    0 without a word. The baseline is what reports a tool whose description changed since it was reviewed."""
+    project = str(FIXTURES / "mcp" / "project")
+    for name, text, why in (("missing.json", None, "cannot be read"), ("empty.json", "{}", "is not an MCP inventory"),
+                            ("list.json", "[]", "is not an MCP inventory")):
+        baseline = tmp_path / name
+        if text is not None:
+            baseline.write_text(text)
+        assert main(["scan", "mcp", project, "--baseline", str(baseline), "--out", str(tmp_path / "out.json")]) == 2
+        assert f"nothing was looked at: {baseline} {why}" in capsys.readouterr().err
+        assert not (tmp_path / "out.json").exists()
+    # a first run has no --baseline; the next one compares with what the first wrote, as before
+    first = tmp_path / "first.json"
+    assert main(["scan", "mcp", project, "--out", str(first)]) in (0, 1)
+    assert main(["scan", "mcp", project, "--baseline", str(first), "--out", str(tmp_path / "second.json")]) in (0, 1)
+    assert "changed since" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("command", [["scan", "mcp", "--tools", "FILE", "--out", "OUT"],
+                                     ["mcp-gateway", "pin", "--pins", "OUT", "--name", "files", "--tools", "FILE"]])
+def test_a_saved_tools_list_that_is_not_one_is_refused(tmp_path, capsys, command):
+    """Measured: `aisec scan mcp --tools` on `{}` printed "0 configuration(s), 0 server(s), 0 tool(s): 0
+    finding(s)" with exit code 0, and `aisec mcp-gateway pin --tools` "pinned 0 tool(s)", writing the server to the
+    pin file with no tool. A file that is not there ended in a traceback."""
+    out = tmp_path / "out.json"
+    for name, text, why in (("missing.json", None, "cannot be read"), ("empty.json", "{}", "is not a saved tools/list result"),
+                            ("text.json", '"tools"', "is not a saved tools/list result")):
+        given = tmp_path / name
+        if text is not None:
+            given.write_text(text)
+        assert main([{"FILE": str(given), "OUT": str(out)}.get(arg, arg) for arg in command]) == 2
+        printed = capsys.readouterr()
+        assert f"nothing was looked at: {given} {why}" in printed.err and "Traceback" not in printed.err
+        assert "0 tool(s)" not in printed.out and not out.exists()
+    # a real saved list is read as before, in its three shapes
+    from aisec.ai.mcp_scan import load_tools
+
+    tool = {"name": "read_file", "description": "Read a file"}
+    for shape in ({"tools": [tool]}, {"jsonrpc": "2.0", "id": 1, "result": {"tools": [tool]}}, [tool]):
+        (tmp_path / "tools.json").write_text(json.dumps(shape))
+        assert load_tools(tmp_path / "tools.json") == [tool]
+    (tmp_path / "tools.json").write_text(json.dumps({"tools": []}))
+    assert load_tools(tmp_path / "tools.json") == []        # a server with no tool: a result
+
+
+def test_a_review_queue_given_on_the_command_line_has_to_be_there(tmp_path, capsys, monkeypatch):
+    """Measured: `aisec guard review --queue <a path that does not exist>` printed "0 entries, 0 to label"."""
+    missing = tmp_path / "missing.jsonl"
+    for action in ("review", "eval", "calibrate"):
+        assert main(["guard", action, "--queue", str(missing)]) == 2
+        assert capsys.readouterr().err.strip() == f"nothing was looked at: {missing} does not exist"
+    monkeypatch.chdir(tmp_path)                             # the default queue that does not exist yet: nothing recorded
+    assert main(["guard", "review"]) == 0
+    assert "0 entries, 0 to label (data/guard-review.jsonl)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("command", [["recon", "aws", "--scp", "FILE", "--out", "OUT"],
+                                     ["scan", "network", "127.0.0.1", "--ports", "9", "--cloud-inventory", "FILE", "--out", "OUT"],
+                                     ["intel", "draft", "--cve", "CVE-2024-0001", "--kev-file", "FILE", "--positive",
+                                      "http://127.0.0.1:9/", "--negative", "http://127.0.0.1:9/", "--out", "OUT"]])
+def test_the_last_commands_that_ended_in_a_traceback_on_a_missing_file(tmp_path, capsys, command):
+    missing, out = tmp_path / "missing.json", tmp_path / "out"
+    assert main([{"FILE": str(missing), "OUT": str(out)}.get(arg, arg) for arg in command]) == 2
+    printed = capsys.readouterr()
+    assert f"nothing was looked at: {missing} " in printed.err and "Traceback" not in printed.err
+    assert not out.exists()

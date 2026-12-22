@@ -2382,6 +2382,12 @@ uv run aisec scan mcp --baseline out/mcp-previous.json   # report tool descripti
 uv run aisec run -i out/mcp-inventory.json            # triage, report, proposals
 ```
 
+`--baseline` has to be an inventory written by an earlier `aisec scan mcp`: a file that is not there, or
+that holds no tools list, is refused with exit code 2 (it used to be skipped without a word, and the
+comparison was not made). For a first run, leave the option out. The same goes for a saved `tools/list`
+result given with `--tools` (also to `aisec mcp-gateway pin`): a JSON object with no tools list is not a
+server with no tool.
+
 Configurations read: `.mcp.json` and `.claude/settings.json` (Claude Code), `.vscode/mcp.json` and
 `.vscode/settings.json`, `.cursor/mcp.json`, `.roo/mcp.json`, Cline's `cline_mcp_settings.json`,
 `claude_desktop_config.json`, `~/.claude.json` (per-project servers too), `.codex/config.toml`, `.gemini/settings.json`,

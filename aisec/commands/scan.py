@@ -73,7 +73,16 @@ def cmd_scan_mcp(args) -> int:
     except ScopeError as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
-    baseline = json.loads(Path(args.baseline).read_text()) if args.baseline and Path(args.baseline).is_file() else None
+    baseline = None
+    if args.baseline:
+        # the comparison that reports a tool whose description changed since it was reviewed: a baseline that is
+        # not there was skipped without a word, and one that is not an inventory compared with nothing (#388)
+        from aisec.core.targets import NothingThere, read_json
+
+        baseline = read_json(args.baseline)
+        if not isinstance(baseline, dict) or not isinstance(baseline.get("tools"), list):
+            raise NothingThere(f"{args.baseline} is not an MCP inventory (no tools list in it): the tool descriptions "
+                               "cannot be compared with it. For a first run, leave --baseline out")
     paths = args.paths or ([] if (args.tools or args.url or args.user_configs) else ["."])
     guard = get_guard(args.guard) if args.guard != "heuristic" else HeuristicGuard()
     inv = mcp_scan.build_inventory(paths, args.tools, args.url, headers, args.fetch_remote, tuple(args.scope),
@@ -268,7 +277,9 @@ def cmd_scan_network(args) -> int:
     except (ScopeError, ValueError) as exc:
         print(f"refusing: {exc}", file=sys.stderr)
         return 2
-    cloud = json.loads(Path(args.cloud_inventory).read_text()) if args.cloud_inventory else None
+    from aisec.core.targets import read_json
+
+    cloud = read_json(args.cloud_inventory) if args.cloud_inventory else None
     inv = scanner.scan(cloud)
     out = _write(args.out, inv)
     findings = network.parse(inv)
