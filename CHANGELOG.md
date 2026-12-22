@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec intel update` exited 0 when a source could not be downloaded, and printed "GitHub advisories: 0 read"
+  for advisories it had not read; its summary had no line for them and ended with "no change for open
+  findings". It now names the sources that were not updated (exploit sources, GitHub advisories, CVE records
+  of the NVD, MITRE ATLAS) on its output and in its summary, says that "no change" covers what could be
+  updated, and exits 2 after doing everything else. The `intel` collector fails its run the same way, so the
+  always-on mode reports it. The daily workflow keeps its other steps and fails at the end. Measured with
+  sources that really fail; with every source reachable the output and the exit code are unchanged. (#382)
+
 ## v0.4.14 - 2026-12-22 - What was not read is not a clean result, what was not tested is not a pass
 
 Helm chart 0.3.14 (appVersion 0.4.14).

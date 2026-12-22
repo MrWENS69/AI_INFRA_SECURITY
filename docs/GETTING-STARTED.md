@@ -1803,7 +1803,11 @@ places it lists, not only the first.
 
 Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
 `NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
-A source that fails keeps its previous cache; the others still update.
+A source that fails keeps its previous cache; the others still update. The command then names the sources
+it could not download (exploit sources, GitHub advisories, CVE records of the NVD, MITRE ATLAS), on its
+output and in its `--summary`, and exits 2: "no change for open findings" does not cover what they hold.
+The `intel` collector fails its run the same way, so the always-on mode reports it. CISA KEV or EPSS that
+cannot be downloaded stop the update with an error.
 
 Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
 CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.

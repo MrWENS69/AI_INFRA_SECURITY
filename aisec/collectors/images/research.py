@@ -125,12 +125,15 @@ def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool 
     if exploits:
         extra["exploits"] = feeds.update_exploits(intel_dir)
     if nvd and cves:
-        extra["nvd"] = feeds.update_nvd(intel_dir, cves)
+        missed: list[str] = []
+        extra["nvd"] = feeds.update_nvd(intel_dir, cves, failed=missed)
+        extra["nvd_failed"] = len(missed)
     if ghsa:
         try:
             extra["ghsa"] = feeds.update_ghsa(intel_dir)
         except requests.RequestException as exc:
             log.warning("GitHub advisories not updated: %s", exc)
+            extra["ghsa"] = -1      # as the exploit sources: not "0 read", which is an update that found nothing (#382)
     first_time = not before.kev and not before.epss  # first download: everything would look "new"
     events = [] if first_time else intel_changes(before, ThreatIntel.load(intel_dir), open_findings)
     sent = []
@@ -140,6 +143,19 @@ def update_intel(intel_dir, kb, notifier=None, exploits: bool = True, nvd: bool 
             titles = {f.fingerprint: f.title for f in open_findings}
             sent = notifier.send(notifier.intel_messages(events, titles))
     return {"kev": kev, "epss": epss, **extra, "first_time": first_time, "events": events, "slack": sent}
+
+
+def not_updated(result: dict) -> list[str]:
+    """The sources an intel update could not download: what they hold was not compared with the open findings, so
+    "no change" does not cover them (#382). KEV and EPSS are not here: without them the update stops with an error."""
+    out = [f"public exploits from {source}" for source, n in (result.get("exploits") or {}).items() if n < 0]
+    if result.get("nvd_failed"):
+        out.append(f"NVD ({result['nvd_failed']} CVE record(s) not fetched)")
+    if (result.get("ghsa") or 0) < 0:
+        out.append("GitHub advisories")
+    if ((result.get("atlas") or {}).get("techniques") or 0) < 0:
+        out.append("MITRE ATLAS")
+    return out
 
 
 def intel_summary(result: dict, titles: dict[str, str]) -> str:
@@ -154,11 +170,17 @@ def intel_summary(result: dict, titles: dict[str, str]) -> str:
     if result.get("nvd"):
         lines.append(f"- NVD: {result['nvd']} new CVE record(s)")
     if result.get("ghsa"):
-        lines.append(f"- GitHub advisories: {result['ghsa']} read")
+        lines.append("- GitHub advisories: " + (f"{result['ghsa']} read" if result["ghsa"] > 0 else
+                                                "not updated (previous kept)"))
+    missing = not_updated(result)
+    if missing:
+        lines += ["", f"**Not updated: {', '.join(missing)}.** What they hold was not compared with the open "
+                      "findings."]
     events = result.get("events") or []
     if not events:
         lines += ["", "No change for open findings: no CVE entered KEV, got a weaponized exploit or crossed an EPSS "
-                      "threshold." if not result.get("first_time") else "First download: nothing to compare yet."]
+                      "threshold" + (" in what could be updated." if missing else ".")
+                  if not result.get("first_time") else "First download: nothing to compare yet."]
         return "\n".join(lines) + "\n"
     what = {"kev": "now exploited in the wild (CISA KEV)", "exploit": "weaponized public exploit",
             "epss": "exploitation likely (EPSS)"}
@@ -183,4 +205,7 @@ def scheduled(spec: dict, ctx: Context) -> None:
     result = update_intel(ctx.intel_dir, ctx.kb, ctx.notifier, exploits=spec.get("exploits", True),
                           nvd=bool(spec.get("nvd")), ghsa=bool(spec.get("ghsa")))
     ctx.kb.log(None, "collector", f"{ctx.name}:intel", {"kev": result["kev"], "events": len(result["events"])})
+    missing = not_updated(result)
+    if missing:     # everything else was done; the run is not a clean one, and the always-on mode says so (#382)
+        raise RuntimeError(f"not updated: {', '.join(missing)}")
     return None

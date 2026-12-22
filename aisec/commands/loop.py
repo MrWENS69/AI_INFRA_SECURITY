@@ -277,7 +277,11 @@ def cmd_intel(args) -> int:
                     title, body = coverage.issue(u, cov["version"])
                     (folder / f"{u['id']}.md").write_text(f"{title}\n{body}\n")
         else:
+            result["atlas"] = dict(update)      # not downloaded and no previous cache: named with what was not updated
             print("MITRE ATLAS: not available (download failed and no previous cache)")
+    from aisec.collectors.images.research import not_updated
+
+    missing = not_updated(result)
     if args.summary or args.json_out:
         from aisec.collectors.images.research import intel_summary
 
@@ -296,7 +300,8 @@ def cmd_intel(args) -> int:
     if args.nvd:
         print(f"NVD: {result['nvd']} new CVE record(s)")
     if args.ghsa:
-        print(f"GitHub advisories: {result['ghsa']} read")
+        print("GitHub advisories: " + (f"{result['ghsa']} read" if result["ghsa"] >= 0 else
+                                       "not updated (previous kept)"))
     for e in result["events"]:
         detail = {"kev": "added to CISA KEV", "exploit": f"weaponized exploit: {e['after']}"}.get(
             e["change"], f"EPSS {e['before']} -> {e['after']}")
@@ -306,7 +311,11 @@ def cmd_intel(args) -> int:
     if result["events"]:
         print("re-run `aisec run` (or let `aisec watch` do it) to re-prioritize with the new intel")
     elif not result["first_time"]:
-        print("no change in KEV / EPSS / exploits for open findings")
+        print("no change in KEV / EPSS / exploits for open findings" + (" in what could be updated" if missing else ""))
+    if missing:     # the rest was done; "no change" does not cover what could not be downloaded (#382)
+        print(f"not updated: {', '.join(missing)}: what they hold was not compared with the open findings",
+              file=sys.stderr)
+        return 2
     return 0
 
 

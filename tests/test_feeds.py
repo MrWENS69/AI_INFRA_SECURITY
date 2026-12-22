@@ -8,7 +8,7 @@ from conftest import FIXTURES
 from aisec.collectors.base import check
 from aisec.collectors.images import research
 from aisec.core import feeds
-from aisec.core.intel import ThreatIntel
+from aisec.core.intel import EPSS_URL, KEV_URL, ThreatIntel
 from aisec.core.kb import KnowledgeBase
 from aisec.core.models import Finding, Severity
 from aisec.core.triage import TriageAgent
@@ -177,9 +177,13 @@ def test_intel_summary_and_json(tmp_path, monkeypatch, capsys):
             "first_time": False, "events": [event], "slack": []}
     monkeypatch.setattr(research, "update_intel", lambda *a, **kw: fake)
     summary, out = tmp_path / "intel.md", tmp_path / "intel.json"
+    # Exploit-DB was not updated: everything else is done and written, and the command exits 2 (#382)
     assert main(["intel", "update", "--dir", str(tmp_path / "intel"), "--kb", str(tmp_path / "kb.db"),
-                 "--summary", str(summary), "--json-out", str(out)]) == 0
+                 "--summary", str(summary), "--json-out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert "not updated: public exploits from exploitdb: what they hold was not compared" in printed.err
     text = summary.read_text()
+    assert "**Not updated: public exploits from exploitdb.**" in text
     assert "1 change(s) on open findings" in text and "weaponized public exploit" in text
     assert "exploitdb: not updated" in text and "<b>" not in text        # scanner text is neutralized
     assert json.loads(out.read_text())["events"] == [event] and "slack" not in json.loads(out.read_text())
@@ -198,3 +202,60 @@ def test_a_new_kev_entry_on_a_dependency_is_reported_the_same_day(tmp_path):
     summary = research.intel_summary({"kev": 2, "epss": 0, "events": events}, {dep.fingerprint: dep.title})
     assert "now exploited in the wild" in summary and "CISA KEV" in summary and "example-lib 1.0" in summary
     assert TriageAgent(today).assess(dep).score > TriageAgent(yesterday).assess(dep).score
+
+
+def test_an_update_names_the_sources_it_could_not_download(tmp_path, monkeypatch, capsys):
+    """#382. Measured with the three exploit sources and the GitHub advisories pointed at a closed port: the command
+    exited 0, printed "GitHub advisories: 0 read", and its summary had no line for the advisories."""
+    from aisec.cli import main
+
+    base = {"kev": 1200, "epss": 0, "exploits": {"metasploit": 3, "exploitdb": 2, "nuclei": 2}, "nvd": 0, "ghsa": 40,
+            "first_time": False, "events": [], "slack": []}
+    assert research.not_updated(base) == [] and research.not_updated({"kev": 1, "events": []}) == []
+    failed = {**base, "exploits": {"metasploit": -1, "exploitdb": 2, "nuclei": -1}, "ghsa": -1, "nvd_failed": 3,
+              "atlas": {"techniques": -1}}
+    assert research.not_updated(failed) == ["public exploits from metasploit", "public exploits from nuclei",
+                                            "NVD (3 CVE record(s) not fetched)", "GitHub advisories", "MITRE ATLAS"]
+    text = research.intel_summary(failed, {})
+    assert "- GitHub advisories: not updated (previous kept)" in text and "- GitHub advisories: -1" not in text
+    assert "**Not updated: public exploits from metasploit, public exploits from nuclei, NVD" in text
+    assert "threshold in what could be updated." in text
+    clean = research.intel_summary(base, {})
+    assert "- GitHub advisories: 40 read" in clean and "Not updated" not in clean and "EPSS threshold." in clean
+
+    # the command: every source answered -> 0 and the same lines as before; one that did not -> 2, the rest done
+    args = ["intel", "update", "--dir", str(tmp_path / "intel"), "--kb", str(tmp_path / "kb.db"), "--ghsa",
+            "--summary", str(tmp_path / "intel.md")]
+    monkeypatch.setattr(research, "update_intel", lambda *a, **kw: dict(base))
+    assert main(args) == 0
+    printed = capsys.readouterr()
+    assert "GitHub advisories: 40 read" in printed.out and printed.err == ""
+    assert "no change in KEV / EPSS / exploits for open findings\n" in printed.out
+    monkeypatch.setattr(research, "update_intel", lambda *a, **kw: dict(failed))
+    assert main(args) == 2
+    printed = capsys.readouterr()
+    assert "GitHub advisories: not updated (previous kept)" in printed.out and "0 read" not in printed.out
+    assert "no change in KEV / EPSS / exploits for open findings in what could be updated" in printed.out
+    assert printed.err.startswith("not updated: public exploits from metasploit")
+    assert "**Not updated:" in (tmp_path / "intel.md").read_text()      # the summary was still written
+
+
+def test_update_intel_marks_the_advisories_and_the_cve_records_it_could_not_fetch(tmp_path, monkeypatch):
+    routes = exploit_routes()
+    routes[KEV_URL] = FakeResponse(json.dumps({"vulnerabilities": [{"cveID": "CVE-2021-44228"}]}))
+    routes[EPSS_URL] = lambda params: FakeResponse(json.dumps({"data": []}))
+    routes[feeds.NVD_URL] = lambda params: FakeResponse("", status=503)
+    routes[feeds.GHSA_URL] = FakeResponse("", status=503)
+    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))
+    monkeypatch.setattr("aisec.core.intel.requests.get", fake_get(routes))
+    monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
+    kb = KnowledgeBase(tmp_path / "kb.db")
+    kb.record_findings(kb.start_run(["test"]), [Finding(source="osv", rule_id="CVE-2023-1111", title="x",
+                                                        severity=Severity.HIGH, resource="lib@1.0",
+                                                        cves=["CVE-2023-1111"])])
+    result = research.update_intel(tmp_path / "intel", kb, nvd=True, ghsa=True)
+    assert result["ghsa"] == -1 and result["nvd_failed"] == 1 and result["nvd"] == 0
+    assert research.not_updated(result) == ["NVD (1 CVE record(s) not fetched)", "GitHub advisories"]
+    missed: list = []
+    assert feeds.update_nvd(tmp_path / "intel", ["CVE-2024-9999"], api_key="", sleep=lambda s: None, failed=missed) == 0
+    assert missed == ["CVE-2024-9999"]

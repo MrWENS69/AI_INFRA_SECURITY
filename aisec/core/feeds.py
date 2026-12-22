@@ -144,8 +144,9 @@ def parse_nvd(item: dict) -> dict:
 
 
 def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None = None, timeout: float = 60,
-               max_per_run: int = NVD_MAX_PER_RUN, sleep=time.sleep) -> int:
-    """Fetch the CVE records not cached yet (at most ``max_per_run``), respecting the NVD rate limits."""
+               max_per_run: int = NVD_MAX_PER_RUN, sleep=time.sleep, failed: list | None = None) -> int:
+    """Fetch the CVE records not cached yet (at most ``max_per_run``), respecting the NVD rate limits. The CVEs
+    whose request failed are added to ``failed`` when given: they are not "records the NVD does not have"."""
     path = Path(cache_dir) / "nvd.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     cache: dict[str, dict] = json.loads(path.read_text()) if path.is_file() else {}
@@ -161,6 +162,8 @@ def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None =
             data = _get(NVD_URL, timeout, params={"cveId": cve}, headers=headers).json()
         except (requests.RequestException, ValueError) as exc:
             log.warning("NVD: %s not fetched: %s", cve, exc)
+            if failed is not None:
+                failed.append(cve)
             continue
         for v in data.get("vulnerabilities") or []:
             item = v.get("cve") or {}

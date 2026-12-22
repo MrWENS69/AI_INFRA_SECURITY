@@ -203,3 +203,17 @@ def test_the_report_of_a_cycle_lists_the_collectors_that_did_not_run(tmp_path, f
     (result,) = Orchestrator(fine).watch(interval=0, max_cycles=1, sleep=lambda s: None)
     assert result.summary["collectors_failing"] == []
     assert "Not tested" not in (Path(fine.out_dir) / "latest-report.md").read_text()
+
+
+def test_the_intel_collector_fails_when_a_source_was_not_updated(tmp_path, monkeypatch):
+    """#382. The update is done, and the run is not a clean one: the always-on mode reports the collector."""
+    result = {"kev": 1, "events": [], "exploits": {"metasploit": 3, "exploitdb": -1}, "ghsa": -1}
+    monkeypatch.setattr("aisec.collectors.images.research.update_intel", lambda d, kb, notifier=None, **kw: result)
+    cfg = _cfg(tmp_path, [{"kind": "intel"}])
+    kb = KnowledgeBase(cfg.kb_path)
+    assert collect.run_collectors(cfg, kb) == []
+    (state,) = collect.health(cfg, kb)
+    assert state["failing"] and state["error"] == "not updated: public exploits from exploitdb, GitHub advisories"
+    result.update(exploits={"metasploit": 3, "exploitdb": 2}, ghsa=12)
+    assert collect.run_collectors(cfg, kb, force=True) == []
+    assert not collect.health(cfg, kb)[0]["failing"]
