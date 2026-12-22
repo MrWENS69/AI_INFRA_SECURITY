@@ -30,6 +30,7 @@ from aisec.ai import workloads as ai_workloads
 from aisec.collectors.base import Context, as_list, last_output, register
 from aisec.collectors.intel import cpe
 from aisec.collectors.intel.packages import host_findings
+from aisec.collectors.intel.updateinfo import Repositories
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories
 from aisec.core.intel import ThreatIntel
 from aisec.core.models import Finding, findings_document
@@ -228,10 +229,11 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
 
 
 def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
-              nvd: NvdClient | None = None, stream: str = "") -> dict:
+              nvd: NvdClient | None = None, stream: str = "", repos: Repositories | None = None) -> dict:
     """The findings document: one finding per vulnerable product version, with what was and was not looked up.
     With an NVD client, server software that has no OSV package is looked up by CPE name. ``stream``: the extended
-    support stream the Red Hat hosts are held on, for the inventories that do not say it themselves."""
+    support stream the Red Hat hosts are held on, for the inventories that do not say it themselves. ``repos``:
+    the distributions' own repositories, for the host packages OSV has no advisories for."""
     looked_up, unknown = components(inventories)
     findings: list[Finding] = []
     by_cpe = []
@@ -265,7 +267,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
                 os_ = part.get("os") or {}
                 if stream and str(os_.get("id") or "").lower() == "rhel" and not os_.get("stream"):
                     part = {**part, "os": {**os_, "stream": stream}}
-                found, summary = host_findings(part, osv, kev)
+                found, summary = host_findings(part, osv, kev, repos)
                 findings += found
                 hosts += [summary] if summary else []
     return findings_document(
@@ -288,7 +290,8 @@ def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir:
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     kev = set(ThreatIntel.load(intel_dir).kev) if intel_dir else None
     nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
-    return correlate(inventories, client, kev, nvd_client, stream)
+    repos = Repositories(cache_dir=Path(cache_dir) / "updateinfo" if cache_dir else None)
+    return correlate(inventories, client, kev, nvd_client, stream, repos)
 
 
 @register("version-match", keys={"inventories_from", "inventories", "cache", "nvd"})

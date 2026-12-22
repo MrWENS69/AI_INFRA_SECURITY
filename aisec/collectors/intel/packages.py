@@ -37,6 +37,8 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from aisec.collectors.intel import updateinfo
+from aisec.collectors.intel.updateinfo import Repositories
 from aisec.core import package_versions
 from aisec.core.advisories import component_finding, mark_kev
 from aisec.core.models import Finding, Severity
@@ -109,7 +111,10 @@ def repositories(os_: dict | None) -> list[str]:
 UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
 NOT_COVERED = {
-    **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
+    **dict.fromkeys(("centos", "fedora"), "OSV has no advisories for this distribution"),
+    **dict.fromkeys(("amzn", "ol"), "OSV has no advisories for this distribution; the advisories of its own "
+                                    "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10, "
+                                    "with aisec research versions"),
     "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
             "package set",
     "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
@@ -361,12 +366,62 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
                       **({"extended_support_only": extended} if extended else {})}
 
 
-def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> tuple[list[Finding], dict | None]:
+def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tuple[list[Finding], dict]:
+    """The same, for a distribution whose advisories are read from its own repository: an installed package older
+    than the one an advisory ships has that fix to install. What has no fix yet is not in that source."""
+    os_, host = inv.get("os") or {}, inv.get("host", "host")
+    eco = updateinfo.label(os_) or ""
+    sources = [tuple(p) for p in (inv.get("packages") or {}).get("sources") or [] if len(p) == 2]
+    built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
+    before = len(repos.errors)
+    listed = repos.advisories(os_, {n for n, _ in sources} | {b for made in built.values() for b, _ in made})
+    unread = list(dict.fromkeys(repos.errors[before:]))        # what this lookup could not read
+    if listed is None:
+        return [], {"host": host, "ecosystem": None, "packages": len(sources),
+                    "reason": f"the advisories of {eco} could not be read from its repository"
+                              + (f" ({'; '.join(unread)})" if unread else "")}
+    per_package: dict[tuple[str, str], tuple[list[dict], int]] = {}
+    streams = 0     # installed packages built for a module stream: which stream is enabled is not in a package list
+    for name, version in sources:
+        found: dict[str, dict] = {}
+        if updateinfo.modular(version) or any(updateinfo.modular(v) for _, v in built.get(name, [])):
+            streams += 1
+            continue
+        # the installed binary packages with the binary packages an advisory ships, the source with the sources
+        for key, installed in [((name, True), version), *(((b, False), v) for b, v in built.get(name, []))]:
+            if updateinfo.modular(installed):
+                continue
+            have = package_versions.evr(installed)
+            for entry in listed.get(key, []):
+                if package_versions.rpm_newer(entry["evr"], have) and (
+                        entry["id"] not in found or package_versions.rpm_newer(entry["evr"], found[entry["id"]]["evr"])):
+                    found[entry["id"]] = entry
+        if found:
+            per_package[(name, version)] = ([
+                {"id": e["id"], "severity": e["severity"] or Severity.MEDIUM,
+                 "title": (e["title"] or "no description")[:140] + (
+                     "" if e["severity"] else " (not rated by the distribution: counted as medium)"),
+                 "score": None, "cves": e["cves"], "cwes": [], "kev": False, "epss": None,
+                 "fixed": package_versions.shown(e["evr"]), "unfixed": False, "extended": False, "links": []}
+                for e in sorted(found.values(), key=lambda e: e["id"], reverse=True)], len(found))
+    findings, summary = _report(
+        host, eco, len(sources), per_package, len(per_package), 0, kev, "updateinfo",
+        " Read from the security advisories of the distribution's own repository and compared on this machine; a "
+        "vulnerability that has no fix yet is not in that source.", manager="rpm")
+    return findings, {**summary, **({"module_streams_not_compared": streams} if streams else {}),
+                      **({"repositories_not_read": unread} if unread else {})}
+
+
+def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
+                  repos: Repositories | None = None) -> tuple[list[Finding], dict | None]:
     """(findings, summary) for the packages of a host inventory; (no findings, None) when there is nothing to
-    look up (no package list, or a distribution OSV has no ecosystem for here)."""
+    look up (no package list, or a distribution OSV has no ecosystem for here). ``repos``: where the advisories of
+    the distributions OSV does not have are read from, their own repositories; without it those are not looked up."""
     sources = [tuple(p) for p in (inv.get("packages") or {}).get("sources") or [] if len(p) == 2]
     eco = ecosystem(inv.get("os"))
     host = inv.get("host", "host")
+    if sources and not eco and repos is not None and updateinfo.label(inv.get("os")):
+        return _from_repository(inv, repos, kev)
     if not sources or not eco:
         why = NOT_COVERED.get(str((inv.get("os") or {}).get("id") or "").lower(), "distribution not covered")
         if (inv.get("os") or {}).get("stream") and ecosystem({**inv["os"], "stream": ""}):

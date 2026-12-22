@@ -10,6 +10,12 @@ minor version may change Python import paths, never the command line without a n
 - `aisec recon gcp`: firewall policy rules with **secure tag targets** are decided instead of being left aside.
   The tags of an instance are not read: Google is asked which rules apply to each exposed instance
   (`instances.getEffectiveFirewalls`), and a tagged rule is applied to the instances it came back for. (#268)
+- `aisec research versions`: host packages of **Amazon Linux 2023 and Oracle Linux 8, 9 and 10**, which OSV does
+  not have. Their own security advisories are read from their public repositories (`repodata/updateinfo.xml`,
+  SHA-256 checked against the repository index), kept in the cache and compared with the installed packages on
+  this machine: nothing about the host is sent. Packages of a module stream are not compared (which stream is
+  enabled is not in a package list) and are counted. On real images: Amazon Linux 2023 of October 2024, 30 of 78
+  source packages with a fix, the current image none; Oracle Linux 8.6, 53 of 137, 8.10 none. (#278)
 
 ### Fixed
 

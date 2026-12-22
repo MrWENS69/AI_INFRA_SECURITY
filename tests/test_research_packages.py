@@ -128,8 +128,10 @@ def test_alpine_host_and_distributions_not_covered():
     # a distribution OSV has no ecosystem for here: said, not guessed
     amazon = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "amzn", "version": "2023"},
               "packages": {"manager": "rpm", "sources": [["openssl", "1:3.0.8-1.amzn2023.0.12"]]}}
-    assert packages.host_findings(amazon, OsvClient(session=Recorded())) == (
-        [], {"host": "db-1", "ecosystem": None, "packages": 1, "reason": "OSV has no advisories for this distribution"})
+    # (its own repository is read with aisec research versions: tests/test_research_updateinfo.py)
+    found, summary = packages.host_findings(amazon, OsvClient(session=Recorded()))
+    assert found == [] and summary["ecosystem"] is None and summary["packages"] == 1
+    assert summary["reason"].startswith("OSV has no advisories for this distribution; the advisories of its own repository")
     assert packages.host_findings({"format": "aisec-host-inventory", "host": "x", "os": UBUNTU}, OsvClient(session=Recorded())) == ([], None)
 
 
@@ -197,7 +199,8 @@ def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
-    assert {reasons[i] for i in ("amzn", "ol", "centos", "fedora")} == {"OSV has no advisories for this distribution"}
+    assert {reasons[i] for i in ("centos", "fedora")} == {"OSV has no advisories for this distribution"}
+    assert reasons["amzn"] == reasons["ol"] and reasons["amzn"].startswith("OSV has no advisories for this distribution; the")
     assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up")
     assert reasons["unknown-linux"] == "distribution not covered"
 
