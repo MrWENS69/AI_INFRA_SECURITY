@@ -428,7 +428,8 @@ def cmd_research_versions(args) -> int:
             newest = h.get("newest") or {}
             latest = f"KB{newest.get('kb')}, build {newest.get('build')}" if newest else "none found"
             print(f"host {h['host']} ({h['product']}, build {h['build']}): "
-                  + (f"{h['missing']} vulnerabilit{'y' if h['missing'] == 1 else 'ies'} not fixed" if h["missing"]
+                  + (("at least " if h.get("truncated") else "")
+                     + f"{h['missing']} vulnerabilit{'y' if h['missing'] == 1 else 'ies'} not fixed" if h["missing"]
                      else "no security update missing")
                   + (f", {h['undecided']} not decided (the host may follow the hotpatch updates)" if h["undecided"] else "")
                   + f"; newest update: {latest}; {len(h.get('months') or [])} monthly document(s) of Microsoft read")

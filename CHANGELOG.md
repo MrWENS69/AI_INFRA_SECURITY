@@ -18,6 +18,20 @@ minor version may change Python import paths, never the command line without a n
   over by the lookup without a word. When Microsoft's API cannot be read, the host is reported as not
   looked up with the error, the other inventories are still looked up, and the command exits 2: it is never
   read as a host with nothing missing. (#398, #404)
+- The missing security updates of a client Windows (10 and 11), told like those of a server. Its product
+  in Microsoft's documents comes from what the host says: its name, its version and its architecture
+  ("Windows 11 Version 25H2 for ARM64-based Systems"). Checked on a real Windows 11 machine, whose build
+  is the fixed build of the newest update Microsoft lists for it; the CI now runs the inventory and the
+  lookup on it. That machine also showed that the registry of a Windows 11 names it "Windows 10
+  Enterprise": the inventory takes the name `Get-ComputerInfo` gives. (#401)
+- What an account that is not an administrator reads on a Windows host, measured on real Windows Server
+  2022 and 2025 machines and documented: the same inventory, less the command line and the account of two
+  system services. (#400)
+- A Windows system that Microsoft's documents do not hold (its name, or its build line) is reported as not
+  looked up. Measured on the real documents: it was reported as "no security update missing; 0 monthly
+  document(s) read", after reading 36 documents of 25 MB; it now stops after the three newest. A lookup
+  that reaches its limit of 36 documents says "at least" (a Windows Server 2012 R2 far behind: 2554
+  vulnerabilities over 35 documents, older ones not counted). (#406)
 - A download that is answered with a `Retry-After` waits what the server asks, up to a minute, before its
   other try (it waited three seconds whatever the server said). The client of Microsoft's security updates
   says what it is and asks for a month only when Microsoft has revised it: no terms of use are published

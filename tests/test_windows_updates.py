@@ -49,13 +49,17 @@ def _host(label: str, ubr: int | None = None, name: str = "srv") -> dict:
     return inv
 
 
-def test_a_month_is_reduced_to_the_windows_server_products():
+def test_a_month_is_reduced_to_the_windows_products_the_lookup_matches():
     client = _client()
     assert [e["id"] for e in client.index()] == ["2026-Dec", "Dec-2026", "2026-Nov"]      # newest first
     december = client.month(client.index()[0])
     assert december["title"] == "December 2026 Security Updates"
     assert december["products"] == {"11923": "Windows Server 2022", "11924": "Windows Server 2022 (Server Core installation)",
-                                    "12436": "Windows Server 2025", "12437": "Windows Server 2025 (Server Core installation)"}
+                                    "12436": "Windows Server 2025", "12437": "Windows Server 2025 (Server Core installation)",
+                                    "20437": "Windows 11 Version 25H2 for ARM64-based Systems",
+                                    "20438": "Windows 11 Version 25H2 for x64-based Systems",
+                                    "20853": "Windows 11 version 26H1 for x64-based Systems"}    # written so by Microsoft
+    assert "Windows Admin Center" not in " ".join(december["products"].values())                # not an operating system
     row = next(r for r in december["rows"] if r["kb"] == "5143584")
     assert row["build"] == "10.0.20348.6019" and row["supersedes"] == "5133464" and row["subtype"] == "Security Update"
     assert row["severity"] == {"11923": "Critical", "11924": "Critical"} and row["cve"].startswith("CVE-2026-")
@@ -72,8 +76,8 @@ def test_the_two_real_hosts_have_every_update(label, product, build, kb):
     inv = _host(label)
     assert kb in {u["id"].removeprefix("KB") for u in inv["windows"]["updates"]["installed"]}
     result = wu.missing(inv["os"], _client())
-    assert result == {"looked_up": True, "product": product, "build": build, "months": ["2026-Dec"], "missing": [],
-                      "undecided": [], "newest": {"kb": kb, "build": build}}
+    assert result == {"looked_up": True, "product": product, "build": build, "months": ["2026-Dec"], "truncated": False,
+                      "missing": [], "undecided": [], "newest": {"kb": kb, "build": build}}
     findings, summary = wu.host_findings(inv, _client())
     assert findings == [] and summary["missing"] == 0 and summary["newest"] == {"kb": kb, "build": build}
 
@@ -120,7 +124,12 @@ def test_what_cannot_be_compared_is_not_looked_up():
     assert wu.product_name(os_) == "Windows Server 2022"
     assert wu.product_name({**os_, "installation_type": "Server Core"}) == "Windows Server 2022 (Server Core installation)"
     assert wu.product_name({**os_, "name": "Windows Server 2012 R2 Standard"}) == "Windows Server 2012 R2"
-    for changed, why in (({"name": "Windows 11 Pro", "installation_type": "Client"}, "no product of Microsoft's documents"),
+    for changed, why in (({"name": "Windows 11 Pro", "installation_type": "Client", "version": None},
+                          "no product of Microsoft's documents is matched for 'Windows 11 Pro' (installation_type 'Client', "
+                          "version None, architecture '64-bit')"),
+                         ({"name": "Windows 11 Pro", "installation_type": "Client", "architecture": "IA64"},
+                          "no product of Microsoft's documents"),
+                         ({"name": "Windows 8.1 Pro", "installation_type": "Client"}, "no product of Microsoft's documents"),
                          ({"installation_type": "Nano"}, "no product of Microsoft's documents"),
                          ({"build": None}, "the full build of the host")):
         result = wu.missing({**os_, **changed}, _client())
@@ -168,10 +177,10 @@ def test_research_versions_looks_a_windows_host_up(tmp_path, capsys, monkeypatch
     # a host that is not matched is said, not passed over
     other = tmp_path / "client.json"
     client_host = _host("windows-server-2022", None, "desk")
-    client_host["os"].update(name="Windows 11 Pro", installation_type="Client")
+    client_host["os"].update(name="Windows 8.1 Pro", installation_type="Client")
     other.write_text(json.dumps(client_host))
     assert main(["research", "versions", str(other), "--cache", str(tmp_path / "cache"), "--intel", intel]) == 0
-    assert "host desk (Windows): not looked up (no product of Microsoft's documents is matched for 'Windows 11 Pro'" in capsys.readouterr().out
+    assert "host desk (Windows): not looked up (no product of Microsoft's documents is matched for 'Windows 8.1 Pro'" in capsys.readouterr().out
 
 
 # ------------------------------------------------- Microsoft's API that cannot be read (#404)
@@ -255,3 +264,116 @@ def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
     for name in ("2026-Dec", "2026-Nov", "Dec-2026"):
         (note,) = json.loads((MSRC / f"{name}.json").read_text())["DocumentNotes"]
         assert note["Title"] == "Legal Disclaimer" and 'provided "as is" without warranty of any kind' in note["Value"]
+
+
+# ------------------------------------------------- a system the documents do not hold (#406)
+def test_a_system_the_documents_do_not_hold_is_not_a_host_with_nothing_missing(tmp_path, capsys, monkeypatch):
+    """Measured before on Microsoft's real documents: "no security update missing; newest update: none found;
+    0 monthly document(s) of Microsoft read", exit 0, after reading 36 documents."""
+    os_ = _host("windows-server-2022")["os"]
+    published = Published()
+    other_line = wu.missing({**os_, "build": "19045.5000"}, msrc.MsrcClient(get=published))
+    assert other_line == {"looked_up": False, "reason": (
+        "none of Microsoft's 3 newest documents lists an update for the build line 19045 of Windows Server 2022: "
+        "a system Microsoft no longer publishes updates for, or one this lookup does not match")}
+    gone = wu.missing({**os_, "name": "Windows Server 2003 Standard", "build": "3790.5000"}, _client())
+    assert gone["looked_up"] is False and "lists a product named 'Windows Server 2003'" in gone["reason"]
+
+    # the documents after the newest three are not read to say so
+    class Long(Published):
+        def __call__(self, url):
+            doc = super().__call__(url)
+            if url.endswith("/updates"):
+                doc["value"] += [{**doc["value"][0], "ID": f"2020-{n:02d}", "InitialReleaseDate": f"2020-{n:02d}-10T08:00:00Z"}
+                                 for n in range(1, 10)]
+            return doc
+
+    long_index = Long()
+    assert wu.missing({**os_, "build": "19045.5000"}, msrc.MsrcClient(get=long_index))["looked_up"] is False
+    assert [u.rsplit("/", 1)[-1] for u in long_index.asked] == ["updates", "2026-Dec", "Dec-2026", "2026-Nov"]
+
+    host = tmp_path / "host.json"
+    inv = _host("windows-server-2022", None, "other-line")
+    inv["os"]["build"] = "19045.5000"
+    host.write_text(json.dumps(inv))
+    monkeypatch.setattr(versions, "MsrcClient", lambda cache_dir=None: msrc.MsrcClient(cache_dir=cache_dir, get=Published()))
+    main(["research", "versions", str(host), "--cache", str(tmp_path / "cache"), "--intel", str(tmp_path / "intel")])
+    printed = capsys.readouterr().out
+    assert "host other-line (Windows): not looked up (none of Microsoft's 3 newest documents lists" in printed
+    assert "no security update missing" not in printed
+
+
+def test_a_lookup_that_stops_at_its_limit_of_months_says_at_least():
+    """Measured on the real documents: a Windows Server 2012 R2 far behind reaches the limit of 36 months, and the
+    count was given as if nothing older existed."""
+    behind = _host("windows-server-2022", 5800, "old")
+    full = wu.missing(behind["os"], _client())
+    assert full["truncated"] is False and full["months"] == ["2026-Dec", "2026-Nov"]     # the index ends: all was read
+    cut = wu.missing(behind["os"], _client(), max_months=1)
+    assert cut["truncated"] is True and cut["months"] == ["2026-Dec"] and len(cut["missing"]) < len(full["missing"])
+    assert wu.missing(_host("windows-server-2022")["os"], _client(), max_months=1)["truncated"] is False   # up to date
+
+    import aisec.collectors.intel.windows_updates as module
+
+    original = module.missing
+    module.missing = lambda os_, client: original(os_, client, max_months=1)
+    try:
+        (finding,), summary = wu.host_findings(behind, _client())
+    finally:
+        module.missing = original
+    assert finding.title.startswith("Windows Server 2022 build 20348.5800: at least ") and summary["truncated"] is True
+    assert "The lookup stops at 36 documents and this host is older than all of them" in finding.description
+
+
+# ------------------------------------------------- a client Windows (#401)
+def test_a_real_windows_11_is_named_and_matched_from_what_it_says():
+    """The fixture is what GitHub's Windows 11 runner returned. Its registry says "Windows 10 Enterprise"; the
+    name comes from Get-ComputerInfo, and the product of Microsoft's documents from the name, the version and the
+    architecture. Its build is the fixed build of the newest update of that product, which it lists itself."""
+    inv = _host("windows-11", None, "desk")
+    os_ = inv["os"]
+    assert (os_["name"], os_["product_name"], os_["version"], os_["build"]) == (
+        "Windows 11 Enterprise", "Windows 10 Enterprise", "25H2", "26200.10251")
+    assert (os_["installation_type"], os_["architecture"], os_["product_type"]) == ("Client", "ARM 64-bit Processor", "WorkStation")
+    assert wu.product_name(os_) == "Windows 11 Version 25H2 for ARM64-based Systems"
+    assert "KB5143579" in {u["id"] for u in inv["windows"]["updates"]["installed"]}
+    result = wu.missing(os_, _client())
+    assert result == {"looked_up": True, "product": "Windows 11 Version 25H2 for ARM64-based Systems", "build": "26200.10251",
+                      "months": ["2026-Dec"], "truncated": False, "missing": [], "undecided": [],
+                      "newest": {"kb": "5143579", "build": "26200.10251"}}
+    # one regular update behind, and above the hotpatch update of the same vulnerability: not decided
+    behind = wu.missing({**os_, "build": "26200.10248"}, _client())
+    assert behind["missing"] == [] and [(u["cve"], u["hotpatch_build"]) for u in behind["undecided"]] == [("CVE-2026-105519", "26200.10187")]
+    older = wu.missing({**os_, "build": "26200.10186"}, _client())
+    assert [(m["cve"], m["kb"], m["rating"]) for m in older["missing"]][0] == ("CVE-2026-105519", "5143579", "Critical")
+    findings, _ = wu.host_findings({**inv, "os": {**os_, "build": "26200.9000"}}, _client())
+    assert findings[0].title.startswith("Windows 11 Version 25H2 for ARM64-based Systems build 26200.9000: 24 known vulnerabilities")
+    assert "Install KB5143579 (build 26200.10251)" in findings[0].remediation
+
+
+def test_the_wording_of_the_documents_for_each_architecture_and_case():
+    os_ = _host("windows-11")["os"]
+    assert wu.product_name({**os_, "architecture": "64-bit"}) == "Windows 11 Version 25H2 for x64-based Systems"   # as servers say it
+    assert wu.product_name({**os_, "architecture": "32-bit", "name": "Windows 10 Pro", "version": "22H2"}) == (
+        "Windows 10 Version 22H2 for 32-bit Systems")              # not seen on a real host: the documents' wording
+    # Microsoft wrote "Windows 11 version 26H1 for x64-based Systems": the comparison leaves the case out
+    result = wu.missing({**os_, "version": "26H1", "architecture": "64-bit", "build": "28000.1"}, _client())
+    assert result["looked_up"] is True and result["product"] == "Windows 11 Version 26H1 for x64-based Systems"
+    assert result["missing"] and all(m["build"].startswith("28000.") for m in result["missing"])
+    # a server keeps the name it had: Get-ComputerInfo and the registry agree on it
+    server = _host("windows-server-2022")["os"]
+    assert server["name"] == server["product_name"] == "Windows Server 2022 Datacenter"
+
+
+def test_a_month_cached_by_an_older_reduction_is_read_again(tmp_path):
+    """The reduction of #398 kept the servers only: a month it cached has no client product in it."""
+    client = msrc.MsrcClient(cache_dir=tmp_path, get=Published())
+    entry = client.index()[0]
+    client.month(entry)
+    path = tmp_path / "msrc-2026-Dec.json"
+    kept = json.loads(path.read_text())
+    assert kept["schema"] == msrc.SCHEMA
+    path.write_text(json.dumps({**kept, "schema": 1, "products": {}, "rows": []}))
+    again = Published()
+    month = msrc.MsrcClient(cache_dir=tmp_path, get=again).month(entry)
+    assert [u.rsplit("/", 1)[-1] for u in again.asked] == ["2026-Dec"] and "20437" in month["products"]

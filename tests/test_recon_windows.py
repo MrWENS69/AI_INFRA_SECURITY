@@ -138,3 +138,18 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     assert main(["recon", "host", "--local", "--out", str(tmp_path / "x.json")]) == 2
     assert "nothing was read: the inventory script returned no JSON (exit code 1): boom" in capsys.readouterr().err
     assert not (tmp_path / "x.json").exists()
+
+
+def test_what_a_standard_account_reads_is_the_same_inventory_less_two_command_lines():
+    """#400. The fixture is what an account in the Users group only got on a real Windows Server 2025: every part
+    is read. Windows does not give it the command line and the account of two system services."""
+    raw = json.loads((FIXTURES / "host" / "windows-server-2025-standard-windows-raw.json").read_text())
+    inv = windows.parse(raw, "srv", 1)
+    assert inv["administrator"] is False and inv["not_read"] == []
+    assert inv["os"]["build"] and inv["os"]["name"] == "Windows Server 2025 Datacenter"
+    assert inv["listening"] and inv["windows"]["updates"]["installed"] and inv["windows"]["firewall"]
+    blind = sorted(s["name"] for s in inv["windows"]["services"] if not s["command"])
+    assert blind == ["LSM", "NetSetupSvc"]
+    assert all(s["account"] is None for s in inv["windows"]["services"] if s["name"] in blind)
+    as_admin = windows.parse(json.loads((FIXTURES / "host" / "windows-server-2025-windows-raw.json").read_text()), "srv", 1)
+    assert as_admin["administrator"] is True and all(s["command"] for s in as_admin["windows"]["services"])

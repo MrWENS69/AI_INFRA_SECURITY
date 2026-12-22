@@ -11,8 +11,8 @@ What the build alone does not tell is said, not guessed:
 * **hotpatch**: some products have two lines of updates for the same vulnerability, "Security Update" and
   "Security Hotpatch Update", whose builds interleave. A host below the regular fixed build and at or above the
   hotpatch one may be on the hotpatch line: the vulnerability is reported as not decided;
-* a host whose name matches no product of the documents (a client Windows, an installation type not seen) is
-  reported as not looked up;
+* a host whose name matches no product of the documents (an installation type not seen, a client Windows that
+  does not say its version) is reported as not looked up;
 * the other Microsoft products of the host (.NET, Office...) have their own products and builds: not looked at.
 """
 from __future__ import annotations
@@ -27,22 +27,36 @@ from aisec.core.msrc import MsrcClient
 
 RULE = "windows-missing-security-updates"
 MAX_MONTHS = 36
+PROBE = 3       # a system with no update in the newest documents is not one Microsoft's documents hold (#406)
 # Microsoft's ratings -> the severities of the findings. The mapping is ours: "Important" is read as high.
 RATINGS = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "moderate": Severity.MEDIUM, "low": Severity.LOW}
 
 
+# OsArchitecture as real hosts give it -> the wording of the documents. "ARM 64-bit Processor" was read on a Windows 11
+# machine and "64-bit" on two servers; a 32-bit Windows has not been seen: its line follows the documents' wording.
+ARCHITECTURES = (("arm", "ARM64-based"), ("64-bit", "x64-based"), ("32-bit", "32-bit"))
+
+
 def product_name(os_: dict | None) -> str | None:
     """The name Microsoft's documents give to this host's system, or None when it is not one the lookup matches.
-    Seen on real hosts: the registry says "Windows Server 2022 Datacenter" with the installation type "Server",
-    and the documents say "Windows Server 2022" and "Windows Server 2022 (Server Core installation)"."""
-    found = re.match(r"^(Windows Server \d{4}(?: R2)?)\b", str((os_ or {}).get("name") or ""))
-    kind = str((os_ or {}).get("installation_type") or "")
-    if not found:
+    Seen on real hosts: a server says "Windows Server 2022 Datacenter" with the installation type "Server", and the
+    documents say "Windows Server 2022" and "Windows Server 2022 (Server Core installation)". A client says
+    "Windows 11 Enterprise", version "25H2", "ARM 64-bit Processor", installation type "Client", and the documents
+    say "Windows 11 Version 25H2 for ARM64-based Systems"."""
+    os_ = os_ or {}
+    name, kind = str(os_.get("name") or ""), str(os_.get("installation_type") or "")
+    server = re.match(r"^(Windows Server \d{4}(?: R2)?)\b", name)
+    if server:
+        if kind == "Server":
+            return server.group(1)
+        if "core" in kind.lower():      # not seen on a real host yet: the documents' own wording is followed
+            return f"{server.group(1)} (Server Core installation)"
         return None
-    if kind == "Server":
-        return found.group(1)
-    if "core" in kind.lower():      # not seen on a real host yet: the documents' own wording is followed
-        return f"{found.group(1)} (Server Core installation)"
+    client = re.match(r"^Windows (1[01])\b", name)
+    version, architecture = str(os_.get("version") or ""), str(os_.get("architecture") or "").lower()
+    wording = next((words for mark, words in ARCHITECTURES if mark in architecture), None)
+    if client and kind == "Client" and version and wording:
+        return f"Windows {client.group(1)} Version {version} for {wording} Systems"
     return None
 
 
@@ -59,17 +73,24 @@ def missing(os_: dict | None, client: MsrcClient, max_months: int = MAX_MONTHS) 
     comparison cannot be made at all."""
     name, host = product_name(os_), build((os_ or {}).get("build"))
     if not name:
+        said = {key: (os_ or {}).get(key) for key in ("installation_type", "version", "architecture")}
         return {"looked_up": False, "reason": f"no product of Microsoft's documents is matched for "
-                f"{(os_ or {}).get('name')!r} (installation type {(os_ or {}).get('installation_type')!r})"}
+                f"{(os_ or {}).get('name')!r} ({', '.join(f'{k} {v!r}' for k, v in said.items())})"}
     if not host:
         return {"looked_up": False, "reason": "the full build of the host (CurrentBuild.UBR) is not in its inventory"}
     months, not_fixed, undecided, newest = [], {}, {}, None
-    for entry in client.index()[:max_months]:
+    index = client.index()
+    named = stopped = False
+    for read, entry in enumerate(index[:max_months], 1):
         month = client.month(entry)
-        pids = {pid for pid, product in month["products"].items() if product == name}
+        # the documents do not always write a name the same way ("Windows 11 version 26H1"): the case is left out
+        pids = {pid for pid, product in month["products"].items() if product.lower() == name.lower()}
+        named = named or bool(pids)
         rows = [(r, fixed) for r in month["rows"] if pids & set(r["products"])
                 if (fixed := build(r["build"])) and fixed[0] == host[0]]
         if not rows:
+            if not months and read >= PROBE:
+                break       # nothing for this system in the newest documents: older ones are not read to say so
             continue                    # a month with nothing for this product and this build line
         months.append(entry["id"])
         pid = sorted(pids)[0]
@@ -88,8 +109,16 @@ def missing(os_: dict | None, client: MsrcClient, max_months: int = MAX_MONTHS) 
                 "score": r["score"].get(pid), "cwes": r["cwes"],
                 **({"hotpatch_build": f"{hotpatch[r['cve']][0]}.{hotpatch[r['cve']][1]}"} if on_hotpatch_line else {})})
         if regular and max(fixed for _, fixed in regular)[1] <= host[1]:
-            break       # the host is at or above every fixed build of this month, so of every older month too
+            stopped = True      # the host is at or above every fixed build of this month, so of every older month too
+            break
+    if not months:
+        # nothing was compared: that is not a host with nothing missing (#406)
+        what = (f"an update for the build line {host[0]} of {name}" if named else f"a product named {name!r}")
+        return {"looked_up": False, "reason": f"none of Microsoft's {min(PROBE, len(index))} newest documents lists {what}: "
+                "a system Microsoft no longer publishes updates for, or one this lookup does not match"}
     return {"looked_up": True, "product": name, "build": f"{host[0]}.{host[1]}", "months": months,
+            # the lookup reads max_months documents at most: when it ends there, older vulnerabilities are not counted
+            "truncated": not stopped and len(index) > max_months,
             "missing": list(not_fixed.values()), "undecided": list(undecided.values()),
             "newest": {"kb": newest[0], "build": f"{newest[1][0]}.{newest[1][1]}"} if newest else None}
 
@@ -131,6 +160,10 @@ def host_findings(inv: dict, client: MsrcClient | None, kev: set[str] | None = N
         f.description += (f" Told from the build of the host against the fixed build Microsoft publishes for each "
                           f"vulnerability, over {len(result['months'])} monthly document(s) "
                           f"({', '.join(result['months'][:6])}{', ...' if len(result['months']) > 6 else ''}).")
+        if result["truncated"]:
+            f.title = f.title.replace(": ", ": at least ", 1)
+            f.description += (f" The lookup stops at {MAX_MONTHS} documents and this host is older than all of them: "
+                              "vulnerabilities fixed before are not counted.")
         f.raw = {**f.raw, "product": result["product"], "build": result["build"], "months": result["months"],
                  "updates": sorted({(m["kb"], m["build"]) for m in result["missing"]}, key=lambda kb: build(kb[1]))}
         findings.append(f)

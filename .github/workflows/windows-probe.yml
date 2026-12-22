@@ -2,8 +2,8 @@
 # - probe: scripts/windows_probe.ps1, what a host shows to candidate read-only commands (#395);
 # - inventory: the script aisec ships (aisec/data/windows_inventory.ps1) and `aisec recon host --local` run for real
 #   on the host (#397), then the lookup of its missing security updates against Microsoft's API (#398);
-# - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400);
-# - client: the same script on a Windows 11 machine, to read what a client Windows says of itself (#401).
+#   The inventory job also runs on a Windows 11 machine: what a client Windows says of itself (#401);
+# - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
@@ -60,7 +60,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        # two servers, and a client: GitHub's Windows 11 machine, which is an ARM64 one (#401)
+        os: [windows-2022, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,36 +144,5 @@ jobs:
         if: always()
         with:
           name: windows-standard-account-${{ matrix.os }}
-          path: out/
-          retention-days: 14
-
-  client:
-    name: The inventory script on a client Windows (windows-11-arm)
-    runs-on: windows-11-arm
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run the script and show what this Windows says of itself (#401)
-        shell: powershell
-        run: |
-          New-Item -ItemType Directory -Path out | Out-Null
-          cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-windows-11-arm.json"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $raw = Get-Content out\raw-windows-11-arm.json -Raw -Encoding UTF8 | ConvertFrom-Json
-          Write-Output "version: $($raw.version | ConvertTo-Json -Depth 4 -Compress)"
-          Write-Output "system: $($raw.system | ConvertTo-Json -Depth 4 -Compress)"
-          Write-Output "updates: $($raw.updates | ConvertTo-Json -Depth 4 -Compress)"
-          foreach ($part in $raw.PSObject.Properties) {
-            if ($null -ne $part.Value -and $part.Value.PSObject.Properties.Name -contains "ok") {
-              if ($part.Value.ok) { Write-Output "$($part.Name): read, $(@($part.Value.value).Count) value(s)" }
-              else { Write-Output "$($part.Name): NOT READ: $($part.Value.error)" }
-            }
-          }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: windows-inventory-windows-11-arm
           path: out/
           retention-days: 14

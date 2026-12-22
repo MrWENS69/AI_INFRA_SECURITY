@@ -37,6 +37,9 @@ SEVERITY = 3        # $MaximumSeverityType = 3
 IMPACT = 0          # $ThreatsImpactType = 0
 # the operating systems the lookup knows how to match with a host (the names of the documents themselves)
 SERVER = re.compile(r"^Windows Server \d{4}(?: R2)?(?: \(Server Core installation\))?$")
+# "Windows 11 Version 25H2 for ARM64-based Systems"; one name of December 2026 is written "version"
+CLIENT = re.compile(r"^Windows 1[01] Version \S+ for (?:32-bit|x64-based|ARM64-based) Systems$", re.IGNORECASE)
+SCHEMA = 2      # of a reduced month in the cache: one kept by an older reduction is read again from Microsoft
 
 
 def _value(node) -> str:
@@ -44,10 +47,11 @@ def _value(node) -> str:
 
 
 def reduce(doc: dict) -> dict:
-    """A month -> the Windows Server products and, for each vulnerability, the KB articles that fix it on them."""
+    """A month -> the Windows products the lookup matches (servers, and client Windows 10 and 11) and, for each
+    vulnerability, the KB articles that fix it on them."""
     tracking = doc.get("DocumentTracking") or {}
     products = {str(p.get("ProductID")): str(p.get("Value")) for p in (doc.get("ProductTree") or {}).get("FullProductName") or []
-                if SERVER.match(str(p.get("Value") or ""))}
+                if SERVER.match(str(p.get("Value") or "")) or CLIENT.match(str(p.get("Value") or ""))}
     rows = []
     for v in doc.get("Vulnerability") or []:
         def per_product(entries, kind):
@@ -104,11 +108,11 @@ class MsrcClient:
         if path is not None and path.is_file():
             try:
                 kept = json.loads(path.read_text())
-                if kept.get("fetched_for") == entry["updated"]:
+                if kept.get("fetched_for") == entry["updated"] and kept.get("schema") == SCHEMA:
                     return kept
             except ValueError:
                 pass
-        month = {**reduce(self._get(f"{API}/cvrf/{entry['id']}")), "fetched_for": entry["updated"]}
+        month = {**reduce(self._get(f"{API}/cvrf/{entry['id']}")), "fetched_for": entry["updated"], "schema": SCHEMA}
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(month))
