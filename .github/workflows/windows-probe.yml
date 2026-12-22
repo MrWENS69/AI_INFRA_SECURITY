@@ -1,0 +1,39 @@
+# What a Windows host shows to read-only commands (#395, first step of #393): scripts/windows_probe.ps1 run on real
+# Windows machines, with Windows PowerShell, and its output kept as an artifact. Nothing of it is committed as it is:
+# a runner's names and addresses are cleaned first.
+name: Windows probe
+
+on:
+  pull_request:
+    paths: ["scripts/windows_probe.ps1", ".github/workflows/windows-probe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: What a Windows host shows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the probe with Windows PowerShell (read-only)
+        shell: powershell
+        run: ./scripts/windows_probe.ps1 -Out probe-${{ matrix.os }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-probe-${{ matrix.os }}
+          path: probe-${{ matrix.os }}.json
+          retention-days: 14
