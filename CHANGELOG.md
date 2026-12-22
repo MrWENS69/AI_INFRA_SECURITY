@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
+
+Helm chart 0.3.0 (appVersion 0.4.0).
+
+The universal adaptive scan is complete: discover what answers (`aisec recon net`), look every version up
+(`aisec research versions`, host packages included), and read it all together in the report ("Where the risks
+meet"). The attack graph now covers GCP projects and Azure subscriptions next to AWS and Kubernetes, with GKE and
+AKS bridges, and KubeHound's paths are read next to aisec's own.
+
 ### Added
 
 - `aisec recon net <target>`: adaptive discovery — the scope-gated TCP connect scan, then a web/AI-service/MCP
