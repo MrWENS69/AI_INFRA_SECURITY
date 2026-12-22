@@ -1,5 +1,5 @@
 {
- "_about": "A deliberately vulnerable Azure subscription, in the shape of Azure Resource Manager's list operations (lab/azure/api_lab.py serves it). Built-in roles carry the permissions Microsoft documents; Virtual Machine Contributor is trimmed to the one entry the graph reads. A scale set in Uniform orchestration (vmss-api) is exposed through a rule that names an application security group, and one vault and one storage account are closed to public networks. Microsoft Entra ID is served too (the `graph` part, in the shape of Microsoft Graph v1.0): three applications of the tenant, one with a client secret in use for almost two years.",
+ "_about": "A deliberately vulnerable Azure subscription, in the shape of Azure Resource Manager's list operations (lab/azure/api_lab.py serves it). Built-in roles carry the permissions Microsoft documents; Virtual Machine Contributor is trimmed to the one entry the graph reads. A scale set in Uniform orchestration (vmss-api) is exposed through a rule that names an application security group, and one vault and one storage account are closed to public networks. Microsoft Entra ID is served too (the `graph` part, in the shape of Microsoft Graph v1.0): three applications of the tenant, one with a client secret in use for almost two years. One of the named users has no multifactor method (the authentication methods report).",
  "subscription": "00000000-0000-0000-0000-000000000000",
  "RoleAssignments_ListForSubscription": [
   {
@@ -1492,6 +1492,58 @@
     "roleDefinitionId": "158c047a-c907-4556-b7ef-446551a6b5f7",
     "directoryScopeId": "/abababab-0000-0000-0000-000000000002"
    }
-  ]
+  ],
+  "registrations": {
+   "aaaaaaaa-0000-0000-0000-000000000001": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000001",
+    "userPrincipalName": "wens@example.com",
+    "userDisplayName": "Wens",
+    "userType": "member",
+    "isAdmin": true,
+    "isMfaRegistered": true,
+    "isMfaCapable": true,
+    "isPasswordlessCapable": false,
+    "isSsprRegistered": true,
+    "isSsprEnabled": true,
+    "isSsprCapable": true,
+    "methodsRegistered": [
+     "microsoftAuthenticatorPush",
+     "mobilePhone"
+    ],
+    "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
+   },
+   "aaaaaaaa-0000-0000-0000-000000000004": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000004",
+    "userPrincipalName": "build.operator@example.com",
+    "userDisplayName": "Build operator",
+    "userType": "member",
+    "isAdmin": true,
+    "isMfaRegistered": false,
+    "isMfaCapable": false,
+    "isPasswordlessCapable": false,
+    "isSsprRegistered": false,
+    "isSsprEnabled": true,
+    "isSsprCapable": false,
+    "methodsRegistered": [],
+    "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
+   },
+   "aaaaaaaa-0000-0000-0000-000000000002": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000002",
+    "userPrincipalName": "access.reviewer@example.com",
+    "userDisplayName": "Access reviewer",
+    "userType": "member",
+    "isAdmin": true,
+    "isMfaRegistered": true,
+    "isMfaCapable": true,
+    "isPasswordlessCapable": false,
+    "isSsprRegistered": true,
+    "isSsprEnabled": true,
+    "isSsprCapable": true,
+    "methodsRegistered": [
+     "fido2SecurityKey"
+    ],
+    "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
+   }
+  }
  }
 }

@@ -39,10 +39,18 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
     "user": ("users/{id}", ["id", "displayName", "accountEnabled"], {}),
     "group": ("groups/{id}", ["id", "displayName"], {}),
+    # what a user registered to sign in with, from the authentication methods report: one user at a time
+    "registration": ("reports/authenticationMethods/userRegistrationDetails/{id}",
+                     ["id", "isMfaRegistered", "isMfaCapable"], {}),
     # asked once per directory role the graph reads, with a filter on roleDefinitionId, as Microsoft's examples do
     "role_assignments": ("roleManagement/directory/roleAssignments",
                          ["id", "principalId", "roleDefinitionId", "directoryScopeId"], {}),
 }
+
+
+# requests that take no OData query option (Microsoft's reference says so): the whole object comes back, and the
+# extract then lists every property of its type, to check the lab's answer
+PLAIN = {"registration"}
 
 
 class Metadata:
@@ -114,7 +122,8 @@ def extract(xml: str) -> dict:
         entity, many = meta.walk(path)
         fields = meta.fields(entity, select, name)
         out["requests"][name] = {
-            "path": path, "entity": entity, "list": many, "select": fields,
+            "path": path, "entity": entity, "list": many, "query": name not in PLAIN, "select": fields,
+            **({"properties": dict(sorted(meta.members(entity).items()))} if name in PLAIN else {}),
             "nested": {field: meta.fields(meta._name(fields[field])[0], inner, f"{name}.{field}")
                        for field, inner in sorted(nested.items())}}
     return out

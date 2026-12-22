@@ -20,9 +20,11 @@ Microsoft Entra ID, when the inventory has it (read through Microsoft Graph): an
 older than 90 days is a way in, as an old access key is; the owners of an application, and the Application
 Administrators, can add a secret to it and sign in as it; a Global Administrator can elevate access to assign
 roles on every subscription, and a Privileged Role Administrator can make itself one. Principals are then named.
+A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
+as an AWS console user without MFA is; Conditional Access, which may still ask for one at sign-in, is not read.
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
-users' sign-in protection (a user is a principal without a way in here), group membership, directory roles
+Conditional Access, the users the graph does not name, group membership, directory roles
 scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, load balancers
 and application gateways in front of a scale set, Azure Firewall and other network appliances.
 """
@@ -486,6 +488,16 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                 g.add_edge(src, node, f"owner of application {name}: adds a client secret to it and signs in as it", 1,
                            f"Remove {s.nodes[owner][2]} from the owners of {name}, or keep its roles to what an "
                            "owner may hold")
+    for oid, user in sorted((entra.get("users") or {}).items()):
+        node = s.node(oid)
+        # an enabled account whose registered methods give it no second factor it may use: the password is all
+        if node and user.get("enabled", True) and user.get("mfa_capable") is False:
+            name = user.get("name") or oid
+            g.add_edge(INTERNET, node, f"password only: user {name} has no multifactor method it may use (password "
+                       "spraying / credential stuffing; a Conditional Access policy may still ask for one at "
+                       "sign-in: not read)", 2,
+                       f"Have {name} register a phishing-resistant method and require multifactor authentication "
+                       "with Conditional Access")
     for role in entra.get("directory_roles", []):
         src, scope = s.node(role["principal_id"]), str(role.get("scope") or "/")
         if not src:

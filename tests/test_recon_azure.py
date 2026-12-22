@@ -92,6 +92,10 @@ def _check(value, kind, where):
 def _graph_check(answer: dict, spec: dict, where: str) -> None:
     """A Microsoft Graph answer of the lab only has the fields selected, which are fields of Graph's metadata."""
     kinds = {"Edm.String": str, "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
+    if not spec["query"]:   # no $select on this request: the whole object, whose every field is one of the type
+        assert set(spec["select"]) <= set(answer) <= set(spec["properties"]), f"{where}: {sorted(set(answer) - set(spec['properties']))}"
+        assert all(isinstance(answer[f], kinds[spec["select"][f]]) for f in spec["select"]), where
+        return
     for item in answer["value"] if spec["list"] else [answer]:
         assert set(item) <= set(spec["select"]), f"{where}: not in the metadata extract: {sorted(set(item) - set(spec['select']))}"
         for field, value in item.items():
@@ -306,7 +310,7 @@ def test_single_step_findings(inv):
     assert set(found) == {"azure-nsg-open-to-internet", "azure-public-ip-without-nsg", "azure-identity-can-assign-roles",
                           "azure-storage-public-container", "azure-storage-shared-key", "azure-keyvault-access-policies",
                           "azure-aks-api-open", "azure-aks-local-accounts", "azure-app-client-secret-old",
-                          "azure-directory-role-on-application"}
+                          "azure-directory-role-on-application", "azure-user-no-mfa"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -528,8 +532,12 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
     # a secret's value and its hint are never asked for (Graph does not return the value anyway)
     assert not {"secretText", "hint", "key", "customKeyIdentifier"} & {f for spec in GRAPH.values() for f in
                                                                          [*spec["select"], *(x for n in spec["nested"].values() for x in n)]}
+    report = "/v1.0/reports/authenticationMethods/userRegistrationDetails/"
     assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
-                             for _, query in lab.graph)
+                             for path, query in lab.graph if not path.startswith(report))
+    # the authentication methods report takes no query option: asked plainly, one named user at a time
+    asked = [(path, query) for path, query in lab.graph if path.startswith(report)]
+    assert asked and all(query == {} for _, query in asked) and not any(path == report.rstrip("/") for path, _ in lab.graph)
     roles = [query["$filter"] for path, query in lab.graph if path.endswith("/roleAssignments")]
     wanted = [f"roleDefinitionId eq '{template}'" for template in entra.DIRECTORY_ROLES]
     assert roles[:4] == wanted and set(roles) == set(wanted)                                        # asked per role
@@ -557,7 +565,8 @@ def test_entra_inventory_keeps_dates_and_names_never_values(run):
         ("aaaaaaaa", "Global Administrator", "/"), ("dddddddd", "Global Administrator", "/"),
         ("aaaaaaaa", "Application Administrator", "/"),
         ("aaaaaaaa", "Cloud Application Administrator", "/abababab-0000-0000-0000-000000000002")}
-    assert directory["users"]["aaaaaaaa-0000-0000-0000-000000000001"] == {"name": "Wens", "enabled": True}
+    assert directory["users"]["aaaaaaaa-0000-0000-0000-000000000001"] == {
+        "name": "Wens", "enabled": True, "mfa_capable": True, "mfa_registered": True}
     assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team"}}
     text = json.dumps(inv)
     # the name a secret was given, its identifier and the application's address are not kept
@@ -665,4 +674,76 @@ def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
     assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--no-entra"]) == 0
     assert "Microsoft Entra ID was not read (not asked for)" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- users without a second factor (#231)
+BUILD_OID, WENS_OID = "aaaaaaaa-0000-0000-0000-000000000004", "aaaaaaaa-0000-0000-0000-000000000001"
+
+
+def test_a_user_without_a_second_factor_is_a_way_in(inv):
+    users = inv["entra"]["users"]
+    assert users[BUILD_OID] == {"name": "Build operator", "enabled": True, "mfa_capable": False, "mfa_registered": False}
+    assert users[WENS_OID]["mfa_capable"] is True
+    text = json.dumps(inv["entra"])
+    # two booleans per user: not the address of the account, not the methods it registered
+    assert "example.com" not in text and "mobilePhone" not in text and "fido2SecurityKey" not in text
+    g = build_graph(inv)
+    edges = _edges(g)
+    way_in = edges[(INTERNET, BUILD_USER)]
+    assert way_in.cost == 2 and way_in.technique.startswith("password only: user Build operator has no multifactor method it may use")
+    assert "Conditional Access policy may still ask for one at sign-in: not read" in way_in.technique
+    assert (INTERNET, f"user:{WENS_OID}") not in edges                     # a second factor: no way in
+    # the build operator administers the application that is Global Administrator: a path to the subscription
+    assert [edges[pair].cost for pair in ((INTERNET, BUILD_USER), (BUILD_USER, OPS), (OPS, ADMIN))] == [2, 1, 1]
+    # a Global Administrator without a second factor: two steps from the internet to every subscription
+    other = copy.deepcopy(inv)
+    other["entra"]["users"][WENS_OID]["mfa_capable"] = False
+    owner = build_graph(other).shortest(ADMIN)
+    assert owner.nodes == [INTERNET, f"user:{WENS_OID}", ADMIN] and owner.cost == 2    # it is Owner of the subscription too
+    other["role_assignments"] = [a for a in other["role_assignments"] if a["principal_id"] != WENS_OID]
+    elevated = build_graph(other).shortest(ADMIN)
+    assert elevated.nodes == [INTERNET, f"user:{WENS_OID}", ADMIN] and elevated.cost == 3
+    assert "Global Administrator: elevates access" in elevated.edges[-1].technique
+    # a method that the tenant's policy does not allow is not a second factor; an unknown state is not a way in
+    other["entra"]["users"][WENS_OID].update(mfa_capable=False, mfa_registered=True)
+    finding = next(f for f in azure_findings.parse(other) if f.rule_id == "azure-user-no-mfa" and "Wens" in f.title)
+    assert finding.severity == Severity.HIGH and "one is registered, but the policy does not allow it" in finding.description
+    other["entra"]["users"][WENS_OID]["mfa_capable"] = None
+    assert (INTERNET, f"user:{WENS_OID}") not in _edges(build_graph(other))
+    other["entra"]["users"][WENS_OID].update(mfa_capable=False, enabled=False)
+    assert (INTERNET, f"user:{WENS_OID}") not in _edges(build_graph(other))   # a disabled account signs nobody in
+    found = [f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa"]
+    assert [f.title for f in found] == [
+        "User Build operator holds Cloud Application Administrator and has no multifactor method it may use"]
+    assert found[0].severity == Severity.HIGH and "Conditional Access" in found[0].description
+
+
+def test_the_report_may_not_be_readable(tmp_path, capsys):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["graph"]["registrations"] = None          # no AuditLog.Read.All
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        from aisec.cli import main
+
+        out = tmp_path / "az.json"
+        code = main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{server.server_address[1]}",
+                     "--out", str(out)])
+        asked = [path for path, _ in server.graph if "/reports/" in path]
+        plain = requests.get(f"http://127.0.0.1:{server.server_address[1]}/v1.0/reports/authenticationMethods/"
+                             f"userRegistrationDetails/{BUILD_OID}", params={"$select": "id"}, timeout=5)
+    finally:
+        server.shutdown()
+    got = json.loads(out.read_text())
+    assert code == 0 and len(asked) == 1                     # refused once: not asked again for every user
+    assert plain.status_code == 400                          # the request takes no OData query option
+    reason = "Microsoft Graph refused the authentication methods report (AuditLog.Read.All)"
+    assert got["entra"]["sign_in_not_read"] == reason and reason in capsys.readouterr().out
+    assert all("mfa_capable" not in u for u in got["entra"]["users"].values())
+    assert {"call": "graph.registration", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    g = build_graph(got)
+    assert not any(src == INTERNET and dst.startswith("user:") for src, dst in _edges(g))   # nothing is assumed
+    assert (INTERNET, PIPELINE) in _edges(g)                 # the rest of Microsoft Entra ID is there
+    rules = {f.rule_id for f in azure_findings.parse(got)}
+    assert "azure-sign-in-methods-not-read" in rules and "azure-user-no-mfa" not in rules
 
