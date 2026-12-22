@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research versions`: host packages of **SLES 16** and **SLES 12 SP5**. Release 16 is one name at the
+  host's own minor release; 12 SP5 is filed under the product and its extensions, with the fixes published
+  since the end of its general support counted apart. Checked on four real package sets from SUSE's public
+  images: on the current SLES 12 SP5 image every pending fix needs the long-term support. (#265)
+
 ## v0.4.4 - 2026-12-22 - Graph application permissions, named locations, eligible roles, GCP regional firewall policies, RHEL 10
 
 Helm chart 0.3.4 (appVersion 0.4.4).

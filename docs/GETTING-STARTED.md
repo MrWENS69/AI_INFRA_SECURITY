@@ -1230,8 +1230,8 @@ uv run aisec run -i out/versions.json
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
 ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
-15.6`, and per repository, minor release or module for Red Hat Enterprise Linux 8, 9 and 10 and SLES 15), so a
-backported fix counts as fixed.
+15.6`, and per repository, minor release, product or module for Red Hat Enterprise Linux 8, 9 and 10 and SLES 12
+SP5, 15 and 16), so a backported fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1276,14 +1276,26 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   SP6`... twenty-two names, from OSV's export), by source package, without a severity. Once the general support
   of a service pack has ended, its fixes are filed under `Linux Enterprise Server 15 SPn-LTSS` and `Linux
   Enterprise Server for SAP Applications 15 SPn` only: those are counted apart (`extended_support_only`) and
-  the finding says a host without that subscription gets them by moving to the next service pack. Checked on
-  SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix, 71 of the 78 fixes in the long-term
-  support only.
+  the finding says a host without that subscription gets them by moving to a service pack or a release that is
+  still in general support. Checked on SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix,
+  71 of the 78 fixes in the long-term support only.
+- **SUSE Linux Enterprise Server 16**: one name, the product at its minor release (`SUSE:Linux Enterprise Server
+  16.0`), without modules. A fix of 16.1 carries a release number of its own, so only the host's own minor
+  release is asked. Checked on two of SUSE's public SLE 16.0 base images: the first one (37 of 84 source
+  packages with a fix; for six of eight packages compared, the version proposed is the one the current image
+  has, and for the other two the image has a later build than the last security advisory) and the current one
+  (nothing pending).
+- **SUSE Linux Enterprise Server 12 SP5**: filed under the product and its extensions (six names), and, since
+  its general support has ended, under `Linux Enterprise Server 12 SP5-LTSS`, `Linux Enterprise Server LTSS
+  Extended Security 12 SP5` and `Linux Enterprise Server for SAP Applications 12 SP5`, counted apart like the
+  long-term support of 15. Checked on two of SUSE's public SLES 12 SP5 images: an early one (48 of 86 source
+  packages with a fix) and the current one, where every one of the 98 pending fixes needs the long-term
+  support. The earlier service packs of 12 were not read and are not looked up.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
-  has no advisories for them: its API answers "invalid ecosystem"); SLES 12 and 16, SLED, SLE Micro and
-  Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an extended
-  support stream (its fixes are filed apart, and a package list does not say the host is on one); and anything
-  installed outside the package manager.
+  has no advisories for them: its API answers "invalid ecosystem"); SLES 12 before SP5, SLES for SAP, SLED, SLE
+  Micro and Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an
+  extended support stream (its fixes are filed apart, and a package list does not say the host is on one); and
+  anything installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control

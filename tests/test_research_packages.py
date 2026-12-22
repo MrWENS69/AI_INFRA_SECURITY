@@ -197,7 +197,7 @@ def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
     assert {reasons[i] for i in ("amzn", "ol", "centos", "fedora")} == {"OSV has no advisories for this distribution"}
-    assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 15 with a service pack is looked up")
+    assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up")
     assert reasons["unknown-linux"] == "distribution not covered"
 
 
@@ -318,7 +318,7 @@ def test_red_hat_is_asked_per_repository_by_binary_package():
 
 def test_sles_is_asked_per_module_and_says_when_a_fix_needs_long_term_support():
     assert packages.ecosystem(SLES) == "SUSE:Linux Enterprise 15 SP6"
-    assert packages.ecosystem({"id": "sles", "version": "15"}) is None and packages.ecosystem({"id": "sles", "version": "12.5"}) is None
+    assert packages.ecosystem({"id": "sles", "version": "15"}) is None and packages.ecosystem({"id": "sles", "version": "12.4"}) is None
     asked = packages.repositories(SLES)
     assert "SUSE:Linux Enterprise Module for Basesystem 15 SP6" in asked and "SUSE:Linux Enterprise Server 15 SP6-LTSS" in asked
     assert len(asked) == len(packages.SUSE_PRODUCTS) + len(packages.SUSE_EXTENDED) == 24
@@ -327,7 +327,7 @@ def test_sles_is_asked_per_module_and_says_when_a_fix_needs_long_term_support():
     assert summary == {"host": "web-1", "ecosystem": "SUSE:Linux Enterprise 15 SP6", "packages": 9, "with_advisories": 6,
                        "to_update": 6, "no_fix": 0, "not_examined": 0, "extended_support_only": 30}
     # on this image (frozen when the general support of SP6 ended) every pending fix is in the long-term support
-    answered = {eco for eco, table in RECORDED["ecosystems"].items() if eco.startswith("SUSE:") and table}
+    answered = {eco for eco, table in RECORDED["ecosystems"].items() if eco.startswith("SUSE:") and "15 SP6" in eco and table}
     assert answered == {"SUSE:Linux Enterprise Server 15 SP6-LTSS", "SUSE:Linux Enterprise Server for SAP Applications 15 SP6"}
     assert [f.rule_id for f in findings] == [packages.RULE_UPDATES]         # no severity from SUSE in OSV: one finding
     rollup = findings[0]
@@ -335,7 +335,7 @@ def test_sles_is_asked_per_module_and_says_when_a_fix_needs_long_term_support():
                             "by the distribution in OSV)")
     assert "curl 8.14.1-150600.4.31.1 -> " in rollup.description
     assert "30 of the fixes are published for the long-term support of this service pack only (LTSS, or SLES for SAP)" in rollup.description
-    assert "moving to the next service pack" in rollup.description and "zypper patch" in rollup.remediation
+    assert "a release that is still in general support" in rollup.description and "zypper patch" in rollup.remediation
     # an advisory filed under a module of the service pack is in its general support: not counted as long-term
     detail = {"id": "SUSE-SU-0000:1-1", "affected": [
         {"package": {"ecosystem": "SUSE:Linux Enterprise Server 15 SP6-LTSS", "name": "curl"},
@@ -388,4 +388,71 @@ def test_red_hat_10_is_asked_per_minor_release():
     # releases 8 and 9 are still told that their repositories were read together
     nine, _ = packages.host_findings(_host(RHEL, rpm=RHEL_RPM), OsvClient(session=Recorded()))
     assert all("every repository together" in f.description for f in nine)
+
+
+# ---------------------------------------------------------------- SLES 16 and SLES 12 SP5 (#265)
+# a part of the packages of SUSE's public images, as rpm lists them: the first SLE 16.0 base image and the current
+# one, an early SLES 12 SP5 image and the current one
+SLES16_RPM = (FIX / "host" / "sles-16.0-rpm_packages.txt").read_text()
+SLES16_NOW_RPM = (FIX / "host" / "sles-16.0-current-rpm_packages.txt").read_text()
+SLES12_RPM = (FIX / "host" / "sles-12.5-rpm_packages.txt").read_text()
+SLES12_NOW_RPM = (FIX / "host" / "sles-12.5-current-rpm_packages.txt").read_text()
+SLES16, SLES12 = {"id": "sles", "version": "16.0"}, {"id": "sles", "version": "12.5"}
+
+
+def _versions(rpm):
+    """source package -> version, of an rpm fixture."""
+    return {line.split("\t")[2].rsplit("-", 2)[0]: line.split("\t")[1].removeprefix("0:") for line in rpm.splitlines()}
+
+
+def test_sles_16_is_one_ecosystem_at_the_hosts_own_minor_release():
+    assert packages.ecosystem(SLES16) == "SUSE:Linux Enterprise Server 16.0"
+    assert packages.repositories(SLES16) == ["SUSE:Linux Enterprise Server 16.0"]            # no modules in release 16
+    # a fix of 16.1 has a release number of its own: a 16.0 host is not asked 16.1, nor the other way round
+    assert packages.repositories({"id": "sles", "version": "16.1"}) == ["SUSE:Linux Enterprise Server 16.1"]
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(SLES16, rpm=SLES16_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "SUSE:Linux Enterprise Server 16.0", "packages": 9, "with_advisories": 8,
+                       "to_update": 8, "no_fix": 0, "not_examined": 0}                       # no long-term support here
+    assert {q["package"]["ecosystem"] for q in session.queries} == {"SUSE:Linux Enterprise Server 16.0"}
+    assert [f.rule_id for f in findings] == [packages.RULE_UPDATES]         # no severity from SUSE in OSV: one finding
+    assert findings[0].title == ("Host web-1: 8 more packages with a security fix to install (29 vulnerabilities, not "
+                                 "rated by the distribution in OSV)")
+    # for six of the eight, the version proposed is the one the current image has; for curl and libxml2 the image
+    # has a later build than the last security advisory, and the older one is what is proposed ("or later")
+    old, now = _versions(SLES16_RPM), _versions(SLES16_NOW_RPM)
+    for name in ("acl", "ca-certificates-mozilla", "glibc", "openssl-3", "sqlite3", "zstd"):
+        assert f"{name} {old[name]} -> {now[name]}" in findings[0].description, name
+    assert "libxml2 2.13.8-160000.2.2 -> 2.13.8-160000.5.1" in findings[0].description and now["libxml2"] == "2.13.8-160000.6.1"
+    assert "long-term support" not in findings[0].description
+    # the current image: nothing pending, nothing reported
+    findings, summary = packages.host_findings(_host(SLES16, rpm=SLES16_NOW_RPM), OsvClient(session=Recorded()))
+    assert findings == [] and summary["with_advisories"] == summary["to_update"] == 0 and summary["packages"] == 9
+
+
+def test_sles_12_sp5_is_asked_per_product_and_says_what_needs_long_term_support():
+    assert packages.ecosystem(SLES12) == "SUSE:Linux Enterprise 12 SP5"
+    asked = packages.repositories(SLES12)
+    assert len(asked) == len(packages.SLES12_PRODUCTS) + len(packages.SLES12_EXTENDED) == 9
+    assert {"SUSE:Linux Enterprise Server 12 SP5", "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+            "SUSE:Linux Enterprise Server 12 SP5-LTSS", "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+            "SUSE:Linux Enterprise Server for SAP Applications 12 SP5"} <= set(asked)
+    assert packages.repositories({"id": "sles", "version": "12.4"}) == []                     # only SP5 was read
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(SLES12, rpm=SLES12_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "SUSE:Linux Enterprise 12 SP5", "packages": 5, "with_advisories": 3,
+                       "to_update": 3, "no_fix": 0, "not_examined": 0, "extended_support_only": 29}
+    assert {q["package"]["ecosystem"] for q in session.queries} == set(asked)
+    rollup = findings[0]
+    assert [f.rule_id for f in findings] == [packages.RULE_UPDATES] and rollup.title == (
+        "Host web-1: 3 more packages with a security fix to install (70 vulnerabilities, not rated by the distribution in OSV)")
+    assert "29 of the fixes are published for the long-term support of this service pack only (LTSS, or SLES for SAP)" in rollup.description
+    assert "a release that is still in general support" in rollup.description
+    # the current image is where the general support of SP5 stopped: every fix since then needs the long-term support
+    findings, summary = packages.host_findings(_host(SLES12, rpm=SLES12_NOW_RPM), OsvClient(session=Recorded()))
+    assert summary["with_advisories"] == 3 and summary["extended_support_only"] == 27
+    assert findings[0].title.startswith("Host web-1: 3 more packages with a security fix to install (27 vulnerabilities")
+    # the three names of the long-term support count as such
+    assert all(packages._extended(f"SUSE:{name.format(sp='12 SP5')}") for name in packages.SLES12_EXTENDED)
+    assert not any(packages._extended(f"SUSE:{name.format(sp='12 SP5')}") for name in packages.SLES12_PRODUCTS)
 

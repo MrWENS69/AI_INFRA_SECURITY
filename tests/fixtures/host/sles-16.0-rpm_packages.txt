@@ -1,0 +1,9 @@
+bash	0:5.2.37-160000.2.2	bash-5.2.37-160000.2.2.src.rpm
+ca-certificates-mozilla	0:2.74-160000.2.2	ca-certificates-mozilla-2.74-160000.2.2.src.rpm
+curl	0:8.14.1-160000.2.2	curl-8.14.1-160000.2.2.src.rpm
+glibc	0:2.40-160000.2.2	glibc-2.40-160000.2.2.src.rpm
+libacl1	0:2.3.2-160000.2.2	acl-2.3.2-160000.2.2.src.rpm
+libopenssl3	0:3.5.0-160000.3.2	openssl-3-3.5.0-160000.3.2.src.rpm
+libsqlite3-0	0:3.50.4-160000.1.2	sqlite3-3.50.4-160000.1.2.src.rpm
+libxml2-2	0:2.13.8-160000.2.2	libxml2-2.13.8-160000.2.2.src.rpm
+libzstd1	0:1.5.7-160000.2.2	zstd-1.5.7-160000.2.2.src.rpm
