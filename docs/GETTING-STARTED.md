@@ -2003,8 +2003,11 @@ What the inventory holds, and what it does not:
 - the name of the system is the one `Get-ComputerInfo` gives. On a real Windows 11 the registry's
   `ProductName` says "Windows 10 Enterprise": it is kept as it is in `os.product_name`, and is not the
   name;
-- a part the account could not read is listed under `not_read` with the error the host gave. What an
-  account that is not an administrator can read has not been measured on a real host.
+- a part the account could not read is listed under `not_read` with the error the host gave;
+- **an account that is not an administrator** gets the same inventory. Measured on real Windows Server
+  2022 and 2025 machines with an account in the Users group only: every part is read, with the same
+  values, except the command line and the account of two system services (`LSM`, `NetSetupSvc`), which
+  Windows does not give it. The inventory says which kind of account read the host (`administrator`).
 
 No rule reads a Windows inventory yet: the command reports one finding that says so, where the rules of a
 Linux host would have reported "no host firewall" on a host whose firewall is on. Rules and remote hosts

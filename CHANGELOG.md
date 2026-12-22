@@ -24,6 +24,9 @@ minor version may change Python import paths, never the command line without a n
   is the fixed build of the newest update Microsoft lists for it; the CI now runs the inventory and the
   lookup on it. That machine also showed that the registry of a Windows 11 names it "Windows 10
   Enterprise": the inventory takes the name `Get-ComputerInfo` gives. (#401)
+- What an account that is not an administrator reads on a Windows host, measured on real Windows Server
+  2022 and 2025 machines and documented: the same inventory, less the command line and the account of two
+  system services. (#400)
 - A Windows system that Microsoft's documents do not hold (its name, or its build line) is reported as not
   looked up. Measured on the real documents: it was reported as "no security update missing; 0 monthly
   document(s) read", after reading 36 documents of 25 MB; it now stops after the three newest. A lookup
