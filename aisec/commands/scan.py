@@ -87,7 +87,12 @@ def cmd_scan_mcp(args) -> int:
         print(f"  ! {err['server']}: {sanitize.terminal(err['error'])}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
-    return _status(findings, args.fail_on, 0)
+    status = _status(findings, args.fail_on, 0)
+    if inv["errors"] and not status:
+        # a server whose tools could not be read was not looked at: not the exit code of a clean scan (#367)
+        print(f"{len(inv['errors'])} server(s) could not be read: not everything was looked at", file=sys.stderr)
+        return 2
+    return status
 
 
 def cmd_scan_model(args) -> int:

@@ -8,6 +8,7 @@ import signal
 import sys
 
 from aisec.commands import exports, gateway, loop, recon, redteam, scan
+from aisec.core.targets import NothingThere
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +35,13 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     if getattr(args, "command", None) == "lab" and args.port is None:
         args.port = {"llm-app": 8081, "api": 8082, "llm-agent": 8083}[args.target]
-    return int(args.fn(args) or 0)
+    try:
+        return int(args.fn(args) or 0)
+    except NothingThere as exc:
+        # a path given to a scanner that is not there, or a folder with nothing in it: said in a line, and the exit
+        # code is not the one of a scan with nothing to report (#367)
+        print(f"nothing was looked at: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

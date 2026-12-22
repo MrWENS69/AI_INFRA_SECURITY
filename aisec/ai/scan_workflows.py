@@ -20,6 +20,8 @@ from typing import Any
 
 import yaml
 
+from aisec.core.targets import present
+
 FORMAT = "aisec-workflow-scan/1"
 
 AGENT_ACTIONS = {  # action (owner/repo prefix, lowercase) -> agent
@@ -157,6 +159,7 @@ def scan_file(path: Path) -> dict:
 
 
 def discover(paths: list[str | Path]) -> list[Path]:
+    present(paths)      # a path that is not there is not a project with nothing to report
     out: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():

@@ -29,6 +29,8 @@ from typing import Any
 
 import yaml
 
+from aisec.core.targets import present
+
 FORMAT = "aisec-agent-frameworks/1"
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", "dist", "build"}
 MAX_BYTES = 1024 * 1024
@@ -219,6 +221,7 @@ def _framework(path: Path, text: str) -> str:
 
 def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Path]:
     """Python, YAML and JSON files; ``exclude``: globs on paths relative to the folder given (``tests/fixtures/*``)."""
+    present(paths)      # a path that is not there is not a project with nothing to report
     files = []
     for p in map(Path, paths):
         if p.is_file():

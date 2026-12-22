@@ -21,9 +21,11 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
              exclude: tuple[str, ...] = (), hub: bool = False) -> dict:
     from aisec.ai import hub_models, mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
     from aisec.core.inventory import write_inventory
+    from aisec.core.targets import present
     from aisec.orchestrator import Config, Orchestrator
 
     root, out = Path(path), Path(out_dir)
+    present([root])      # before anything is written: a project that is not there is not audited (#367)
     out.mkdir(parents=True, exist_ok=True)
     areas: dict[str, dict] = {}
     files = []

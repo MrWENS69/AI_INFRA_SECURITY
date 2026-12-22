@@ -30,6 +30,7 @@ import requests
 from aisec.core import multilingual
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
+from aisec.core.targets import present
 
 FORMAT = "aisec-mcp-inventory/1"
 
@@ -413,6 +414,7 @@ def agent_settings(doc: Any, path: Path) -> dict:
 
 def discover(paths: list[str | Path], user_configs: bool = False) -> list[Path]:
     """Configuration files: those given, the known project files under given directories, the user's own."""
+    present(paths)      # a path that is not there is not a project with nothing to report (the user's own files may)
     found: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
