@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.4 - 2026-12-22 - Graph application permissions, named locations, eligible roles, GCP regional firewall policies, RHEL 10
+
+Helm chart 0.3.4 (appVersion 0.4.4).
+
+Five more things the graphs and the package lookup used to leave out. Azure: a workload that can make itself an
+administrator of the directory through a Microsoft Graph permission, a user who activates an eligible role by
+themselves, and Conditional Access policies on named locations, which are now decided. GCP: the regional firewall
+policies, with the order of evaluation Google numbers; the order used in v0.4.3 left the regional system
+policies out. Red Hat Enterprise Linux 10 packages, checked on two real package sets. Each rule was read on the
+vendor's documentation first; where a rule is a reading of it and not the vendor's own sentence, the docs say so.
+
 ### Added
 
 - `aisec recon azure`: **application permissions on Microsoft Graph**. A workload with
