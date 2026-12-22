@@ -1,0 +1,5 @@
+bash	0:4.3-83.23.1	bash-4.3-83.23.1.src.rpm
+krb5	0:1.12.5-40.37.7	krb5-1.12.5-40.37.7.src.rpm
+libcurl4	0:7.60.0-9.8	curl-7.60.0-9.8.src.rpm
+libxml2-2	0:2.9.4-46.23.2	libxml2-2.9.4-46.23.2.src.rpm
+sles-release	0:12.5-1.171	sles-release-12.5-1.171.src.rpm

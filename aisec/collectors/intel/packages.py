@@ -67,6 +67,10 @@ def ecosystem(os_: dict | None) -> str | None:
         return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository or per minor release
     if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
         return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
+    if name == "sles" and major == "12" and minor in SLES12_SERVICE_PACKS:
+        return f"SUSE:Linux Enterprise 12 SP{minor}"          # a label: asked per product and extension
+    if name == "sles" and major in SLES_PER_MINOR and minor.isdigit():
+        return f"SUSE:Linux Enterprise Server {major}.{minor}"   # one ecosystem: the product, at its minor release
     return None
 
 
@@ -81,7 +85,10 @@ def repositories(os_: dict | None) -> list[str]:
         return [f"{label}.{minor}" for minor in RHEL_MINORS]
     if label.startswith("Red Hat:"):
         return [f"{label}::{repo}" for repo in RHEL_REPOSITORIES]
-    if label.startswith("SUSE:"):
+    if label.startswith("SUSE:Linux Enterprise 12 "):
+        sp = label.removeprefix("SUSE:Linux Enterprise ")
+        return [f"SUSE:{product.format(sp=sp)}" for product in SLES12_PRODUCTS + SLES12_EXTENDED]
+    if label.startswith("SUSE:Linux Enterprise 15 "):
         sp = label.removeprefix("SUSE:Linux Enterprise ")
         return [f"SUSE:{product.format(sp=sp)}" for product in SUSE_PRODUCTS + SUSE_EXTENDED]
     return [label]
@@ -95,8 +102,8 @@ NOT_COVERED = {
     **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
     "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
             "package set",
-    "sles": "of SUSE Linux Enterprise Server, 15 with a service pack is looked up: this release was not checked on "
-            "a real package set",
+    "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
+            "was not checked on a real package set",
     **dict.fromkeys(("sled", "sle-micro", "opensuse-tumbleweed"),
                     "SUSE's advisories for this product are filed under other names or for a rolling release: not "
                     "checked on a real package set yet"),
@@ -108,6 +115,19 @@ NOT_COVERED = {
 # standard stream of a host is every minor release, the ones after its own included (it moves forward to get
 # their fixes). The export has 10.0 to 10.3 today; the minor releases asked are 0 to 10, as releases 8 and 9 had,
 # and a name that does not exist yet answers nothing.
+# SUSE Linux Enterprise Server 16: filed under the product at its minor release (SUSE:Linux Enterprise Server
+# 16.0), without modules, by source package and without a severity. A fix of 16.1 carries a release number of its
+# own (160100 against 160000): only the host's own minor release is asked, as for the service packs of 15.
+SLES_PER_MINOR = {"16"}
+# SUSE Linux Enterprise Server 12 SP5: filed under the product and its extensions, not per module (names from
+# OSV's export, read on 2026-12-22, for SP5 only: the earlier service packs were not read). Its general support
+# has ended: the later fixes are filed under the three names of SLES12_EXTENDED.
+SLES12_SERVICE_PACKS = {"5"}
+SLES12_PRODUCTS = ("Linux Enterprise Server {sp}", "Linux Enterprise Software Development Kit {sp}",
+                   "Linux Enterprise Workstation Extension {sp}", "Linux Enterprise High Availability Extension {sp}",
+                   "Linux Enterprise Live Patching {sp}", "Linux Enterprise Real Time {sp}")
+SLES12_EXTENDED = ("Linux Enterprise Server {sp}-LTSS", "Linux Enterprise Server LTSS Extended Security {sp}",
+                   "Linux Enterprise Server for SAP Applications {sp}")
 RHEL_RELEASES = {"8", "9"}
 RHEL_PER_MINOR = {"10"}
 RHEL_MINORS = range(11)
@@ -154,7 +174,8 @@ PRIORITY = {"negligible": Severity.INFO, "unimportant": Severity.INFO, "low": Se
             "high": Severity.HIGH, "critical": Severity.CRITICAL}
 _PER_CVE = re.compile(r"^[A-Z]+-CVE-\d{4}-\d+$")   # UBUNTU-CVE-..., DEBIAN-CVE-..., ALPINE-CVE-...
 _LATE = ("are published for the long-term support of this service pack only (LTSS, or SLES for SAP): its general "
-         "support has ended, and a host without that subscription gets them by moving to the next service pack.")
+         "support has ended, and a host without that subscription gets them by moving to a service pack or a "
+         "release that is still in general support.")
 
 
 def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
@@ -189,7 +210,8 @@ def _recent(advisory_id: str) -> tuple:
 
 def _extended(eco: str) -> bool:
     """A SUSE ecosystem of the long-term support of a service pack (or of SLES for SAP, which keeps it too)."""
-    return eco.startswith("SUSE:") and (eco.endswith("-LTSS") or " for SAP Applications " in eco)
+    return eco.startswith("SUSE:") and (eco.endswith("-LTSS") or " for SAP Applications " in eco
+                                        or " LTSS Extended Security " in eco)
 
 
 def _fixed(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[str] = frozenset()) -> tuple[str, bool]:

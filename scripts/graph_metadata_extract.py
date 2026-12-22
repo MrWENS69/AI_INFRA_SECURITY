@@ -78,6 +78,14 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ["id", "isEnabled"], {}),
     # the named locations, read when a policy names one: what kind each is (see DERIVED)
     "named_locations": ("identity/conditionalAccess/namedLocations", ["id"], {}),
+    # Privileged Identity Management for directory roles: who is eligible for a role without holding it
+    "eligible_roles": ("roleManagement/directory/roleEligibilityScheduleInstances",
+                       ["id", "principalId", "roleDefinitionId", "directoryScopeId", "memberType"], {}),
+    # ... and what activating a role asks for: the policy of each directory role with its rules, asked with the
+    # filter Microsoft's reference requires and the nested expansion of its example. No $select on this one
+    "role_policies": ("policies/roleManagementPolicyAssignments",
+                      ["id", "roleDefinitionId", "scopeId", "scopeType", "policy"],
+                      {"policy": ["id", "rules"], "policy.rules": ["id"]}),
 }
 # the types an item of a list may be (its @odata.type), with the fields read of each: they must derive from the
 # type of the list, or from the abstract type one of those fields holds
@@ -86,6 +94,12 @@ DERIVED = {
         "ipNamedLocation": ["isTrusted", "ipRanges"],
         "countryNamedLocation": ["countryLookupMethod", "countriesAndRegions", "includeUnknownCountriesAndRegions"],
         "iPv4CidrRange": ["cidrAddress"], "iPv6CidrRange": ["cidrAddress"]},
+    # the kinds of rule of a role management policy that say what the end user's activation asks for
+    "role_policies": {
+        "unifiedRoleManagementPolicyEnablementRule": ["enabledRules"],
+        "unifiedRoleManagementPolicyApprovalRule": ["setting"],
+        "unifiedRoleManagementPolicyAuthenticationContextRule": ["isEnabled"],
+        "approvalSettings": ["isApprovalRequired"]},
 }
 
 
@@ -193,10 +207,12 @@ def extract(xml: str) -> dict:
             kind = f"microsoft.graph.{short}"
             got = meta.fields(kind, wanted, f"{name}.{short}")
             derived[f"#{kind}"] = got
-        # each one is a kind of the list's type, or of the abstract type a field of such a kind holds
+        # each one is a kind of the list's type or of the type a nested field holds, or the type a field of such a
+        # kind holds (itself, or a kind of it)
         bases = {entity} | {meta._name(kind)[0] for got in derived.values() for kind in got.values()}
+        bases |= {meta.inside(entity, field, f"{name}.{field}") for field in nested}
         for kind in derived:
-            if not meta.derives(kind[1:], bases):
+            if kind[1:] not in bases and not meta.derives(kind[1:], bases):
                 raise SystemExit(f"{name}: {kind} is not a kind of {', '.join(sorted(bases))}")
         if derived:
             out["requests"][name]["derived"] = derived

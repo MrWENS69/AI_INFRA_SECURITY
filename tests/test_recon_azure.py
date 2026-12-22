@@ -90,6 +90,22 @@ def _check(value, kind, where):
         assert isinstance(value, expected) and not (kind == "integer" and isinstance(value, bool)), f"{where}: {value!r}"
 
 
+def _nested_check(value, dotted: str, spec: dict, kinds: dict, where: str) -> None:
+    """A field that holds objects (one, or a list): the fields read of them, those of the kind each says it is,
+    and the same again for what they hold."""
+    derived = spec.get("derived") or {}
+    for entry in value if isinstance(value, list) else [value]:
+        allowed = {**spec["nested"][dotted], **derived.get(entry.get("@odata.type"), {})}
+        assert set(entry) - {"@odata.type"} <= set(allowed), f"{where}: {sorted(entry)}"
+        for key, inner in entry.items():
+            if f"{dotted}.{key}" in spec["nested"]:
+                _nested_check(inner, f"{dotted}.{key}", spec, kinds, f"{where}.{key}")
+            elif isinstance(inner, dict):       # a complex type one of the kinds holds (the setting of an approval rule)
+                assert set(inner) <= set(derived[f"#{'microsoft.' + allowed[key]}"]), f"{where}.{key}: {sorted(inner)}"
+            elif key != "@odata.type" and allowed[key] in kinds:
+                assert isinstance(inner, kinds[allowed[key]]), f"{where}.{key}: {inner!r}"
+
+
 def _graph_check(answer: dict, spec: dict, where: str) -> None:
     """A Microsoft Graph answer of the lab only has the fields selected, which are fields of Graph's metadata."""
     kinds = {"Edm.String": (str, type(None)), "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
@@ -114,9 +130,7 @@ def _graph_check(answer: dict, spec: dict, where: str) -> None:
         assert set(item) <= set(spec["select"]), f"{where}: not in the metadata extract: {sorted(set(item) - set(spec['select']))}"
         for field, value in item.items():
             if field in spec["nested"]:
-                for entry in value:
-                    assert set(entry) <= set(spec["nested"][field]), f"{where}.{field}: {sorted(entry)}"
-                    assert all(isinstance(v, kinds[spec["nested"][field][k]]) for k, v in entry.items()), f"{where}.{field}"
+                _nested_check(value, field, spec, kinds, f"{where}.{field}")
             else:
                 assert isinstance(value, kinds[spec["select"][field]]), f"{where}.{field}: {value!r}"
 
@@ -560,8 +574,14 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
     # the requests sent without any query option: the report, a group's members, the policies, security defaults
     plain = ("/transitiveMembers", "/identity/conditionalAccess/policies", "/policies/identitySecurityDefaultsEnforcementPolicy",
              "/identity/conditionalAccess/namedLocations")
+    # the policies of the directory roles are asked exactly as Microsoft's reference shows: its required filter and
+    # its nested expansion, without a $select
+    documented = "/policies/roleManagementPolicyAssignments"
     assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
-                             for path, query in lab.graph if not path.startswith(report) and not path.endswith(plain))
+                             for path, query in lab.graph
+                             if not path.startswith(report) and not path.endswith(plain) and not path.endswith(documented))
+    assert {tuple(sorted(query.items())) for path, query in lab.graph if path.endswith(documented)} == {
+        (("$expand", "policy($expand=rules)"), ("$filter", "scopeId eq '/' and scopeType eq 'DirectoryRole'"))}
     asked_plainly = [query for path, query in lab.graph if path.endswith(plain[1:])]
     assert asked_plainly and all(set(query) <= {"$skiptoken"} for query in asked_plainly)     # five policies, three per page
     # what is read inside a policy is what the metadata extract lists for it
@@ -718,6 +738,8 @@ def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
             "  identity-deployer: Application.ReadWrite.All, GroupMember.ReadWrite.All\n"
             "  old-reporting-tool (disabled): RoleManagement.ReadWrite.Directory\n") in printed
     assert "Conditional Access: 5 policies read (4 enforced), for the named users without a second factor" in printed
+    assert ("eligible role assignments: 5 read (2 of directory roles), 2 activated by the user alone (a move), 2 that "
+            "need an approval, 1 left aside") in printed
     assert "internet -> application ci-deployer: long-lived client secret of application ci-deployer" in printed
     assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--no-entra"]) == 0
@@ -1698,10 +1720,12 @@ def test_a_user_who_activates_alone_is_one_step_from_the_role(inv):
         "activates its eligible role assignment: Owner on the subscription (activation asks for a justification)")
     assert move.fix == "Require an approval to activate Owner, or remove the eligibility of user Access reviewer"
     assert edges[(ACTIVATED, ADMIN)].cost == 0                                # Owner, once active
-    # an approval puts another person in the way: no node, no move
-    assert ENGINEER + "+eligible" not in g.nodes and PLATFORM + "+eligible" not in g.nodes
+    # an approval puts another person in the way: the engineer's Contributor is not among what it activates, and the
+    # build operator, whose only eligibility needs one, has no such node
     s = Subscription(inv)
-    assert s.eligible_approval == 1 and s.eligible_aside == [
+    assert [i["role"] for i in s.activations[ENGINEER[5:]]] == ["Global Administrator"]
+    assert BUILD_USER + "+eligible" not in g.nodes and PLATFORM + "+eligible" not in g.nodes
+    assert s.eligible_approval == 2 and s.eligible_aside == [
         "User Access Administrator on the subscription is an eligible assignment of a group: how it is activated is not read"]
     # the account has a password only: the internet is three moves from the subscription
     weak = copy.deepcopy(inv)
@@ -1723,7 +1747,7 @@ def test_eligibilities_that_are_not_moves(inv):
     # an approval is required
     approved = copy.deepcopy(inv)
     _eligibility(approved, "Owner")["activation"]["approval"] = True
-    assert ACTIVATED not in build_graph(approved).nodes and Subscription(approved).eligible_approval == 2
+    assert ACTIVATED not in build_graph(approved).nodes and Subscription(approved).eligible_approval == 3
     # a condition on the eligibility: left aside and listed
     conditional = copy.deepcopy(inv)
     _eligibility(conditional, "Owner")["conditional"] = True
@@ -1741,13 +1765,14 @@ def test_eligibilities_that_are_not_moves(inv):
     assert (REVIEWER, ADMIN) in _edges(g) and ACTIVATED not in g.nodes
     # an inventory written before eligibilities were read
     old = copy.deepcopy(inv)
-    del old["eligible_assignments"]
+    del old["eligible_assignments"], old["entra"]["eligible_directory_roles"]
     assert ACTIVATED not in build_graph(old).nodes and Subscription(old).eligible_aside == []
     assert not [f for f in azure_findings.parse(old) if f.rule_id.startswith("azure-eligible")]
 
 
 def test_findings_on_eligible_roles(inv):
-    found = {f.rule_id: f for f in azure_findings.parse(inv) if f.rule_id.startswith("azure-eligible")}
+    listed = [f for f in azure_findings.parse(inv) if f.rule_id.startswith("azure-eligible")]
+    found = {f.rule_id: f for f in listed if f.resource != "user Platform engineer"}       # that one: directory roles
     assert set(found) == {"azure-eligible-role-self-activated", "azure-eligible-role-not-decided"}
     alone = found["azure-eligible-role-self-activated"]
     assert alone.severity == Severity.MEDIUM and alone.title == "User Access reviewer activates Owner without an approval"
@@ -1758,12 +1783,14 @@ def test_findings_on_eligible_roles(inv):
     # multifactor authentication on activation: still one step away, a lower finding
     mfa = copy.deepcopy(inv)
     _eligibility(mfa, "Owner")["activation"]["asks"] = ["Justification", "MultiFactorAuthentication"]
-    low = next(f for f in azure_findings.parse(mfa) if f.rule_id == "azure-eligible-role-self-activated")
+    low = next(f for f in azure_findings.parse(mfa) if f.rule_id == "azure-eligible-role-self-activated"
+               and f.resource == "user Access reviewer")
     assert low.severity == Severity.LOW and "does not ask for" not in low.description
     # a role that does not assign roles is a move of the graph, not a finding of its own
     other = copy.deepcopy(inv)
     _eligibility(other, "Owner")["role_id"] = _eligibility(inv, "Contributor")["role_id"]
-    assert "azure-eligible-role-self-activated" not in {f.rule_id for f in azure_findings.parse(other)}
+    assert "user Access reviewer" not in {f.resource for f in azure_findings.parse(other)
+                                          if f.rule_id == "azure-eligible-role-self-activated"}
 
 
 def test_eligible_assignments_that_cannot_be_read():
@@ -1791,4 +1818,122 @@ def test_eligible_assignments_that_cannot_be_read():
     assert _edges(g)[(REVIEWER, ACTIVATED)].technique.endswith("Owner on the subscription (what activation asks for was not read)")
     # ... and without the policy, the approval of the other eligibility is not known either: it is a move too
     assert ENGINEER + "+eligible" in g.nodes
+
+
+# ---------------------------------------------------------------- eligible directory roles (#269)
+ENGINEER_ACTIVATED = ENGINEER + "+eligible"
+PRA = "e8611ab8-c189-46e8-94e1-60213ab1f814"            # Privileged Role Administrator
+
+
+def _directory_eligibility(inv, role):
+    return next(e for e in inv["entra"]["eligible_directory_roles"] if e["role"] == role)
+
+
+def test_eligible_directory_roles_and_their_activation_rules_are_read(lab, run):
+    _, inv, _ = run
+    listed = inv["entra"]["eligible_directory_roles"]
+    # the roles the graph reads; the third eligibility of the lab is for another role and is not kept
+    assert listed == [
+        {"principal_id": ENGINEER[5:], "role": "Global Administrator", "template_id": entra.GLOBAL_ADMIN, "scope": "/",
+         "member_type": "Direct",
+         "activation": {"approval": False, "asks": ["Justification", "MultiFactorAuthentication"], "context": False}},
+        {"principal_id": BUILD_OID, "role": "Privileged Role Administrator", "template_id": PRA, "scope": "/",
+         "member_type": "Direct", "activation": {"approval": True, "asks": ["MultiFactorAuthentication"], "context": False}}]
+    assert "0a0a0a0a-0000-0000-0000-0000000000d1" not in json.dumps(inv) and "eligible_directory_roles_not_read" not in inv["entra"]
+    asked = [query for path, query in lab.graph if path.endswith("/roleManagement/directory/roleEligibilityScheduleInstances")]
+    assert asked and all(query == {"$select": "id,principalId,roleDefinitionId,directoryScopeId,memberType"} for query in asked)
+    # the kinds of rule read, and the one field read of each, are in the metadata extract
+    assert set(GRAPH["role_policies"]["derived"]) == {
+        "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule", "#microsoft.graph.unifiedRoleManagementPolicyApprovalRule",
+        "#microsoft.graph.unifiedRoleManagementPolicyAuthenticationContextRule", "#microsoft.graph.approvalSettings"}
+    # the lab refuses the request without the filter Graph requires, and gives the policy with the expansion only
+    base = f"http://127.0.0.1:{lab.server_address[1]}/v1.0/policies/roleManagementPolicyAssignments"
+    assert requests.get(base, timeout=5).status_code == 400
+    bare = requests.get(base, params={"$filter": entra.ROLE_POLICIES["$filter"]}, timeout=5).json()["value"]
+    assert bare and all("policy" not in item for item in bare)
+
+
+def test_a_user_eligible_for_global_administrator_is_one_step_from_it(inv):
+    g = build_graph(inv)
+    edges = _edges(g)
+    assert g.nodes[ENGINEER_ACTIVATED]["label"] == "user Platform engineer with its eligible roles activated"
+    move = edges[(ENGINEER, ENGINEER_ACTIVATED)]
+    assert move.cost == 1 and move.technique == (
+        "activates its eligible role assignment: Global Administrator on the directory (activation asks for a "
+        "justification, multifactor authentication)")
+    # once active, the role gives what it gives anyone who holds it
+    assert "elevates access" in edges[(ENGINEER_ACTIVATED, ADMIN)].technique and edges[(ENGINEER_ACTIVATED, ADMIN)].cost == 1
+    assert edges[(ENGINEER_ACTIVATED, ADMIN)].fix.endswith("remove it from user Platform engineer")
+    assert (ENGINEER, ADMIN) not in edges                                 # not without activating
+    # the build operator's Privileged Role Administrator needs an approval: no move
+    assert BUILD_USER + "+eligible" not in g.nodes
+    # ... without the approval it is one: the build operator has a password only, so the internet is four moves away
+    alone = copy.deepcopy(inv)
+    _directory_eligibility(alone, "Privileged Role Administrator")["activation"]["approval"] = False
+    path = _through(build_graph(alone), BUILD_USER, BUILD_USER + "+eligible")
+    assert path.nodes == [INTERNET, BUILD_USER, BUILD_USER + "+eligible", ADMIN] and path.cost == 5
+    assert "assigns itself Global Administrator" in path.edges[2].technique
+    # an application administrator role, once active, reaches the applications
+    apps = copy.deepcopy(inv)
+    _directory_eligibility(apps, "Global Administrator").update(role="Application Administrator",
+                                                                template_id="9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3")
+    assert (ENGINEER_ACTIVATED, OPS) in _edges(build_graph(apps))
+    # a user who is eligible for an Azure role and a directory role: one node, one move that names both
+    both = copy.deepcopy(inv)
+    _directory_eligibility(both, "Global Administrator")["principal_id"] = REVIEWER[5:]
+    technique = _edges(build_graph(both))[(REVIEWER, ACTIVATED)].technique
+    assert "Global Administrator on the directory" in technique and "Owner on the subscription" in technique
+
+
+def test_eligible_directory_roles_that_are_not_moves(inv):
+    # held by a group, or by something that is not a user: listed, not followed
+    group = copy.deepcopy(inv)
+    _directory_eligibility(group, "Global Administrator")["principal_id"] = PLATFORM[6:]
+    s = Subscription(group)
+    assert "Global Administrator on the directory is an eligible assignment of a group: how it is activated is not read" in s.eligible_aside
+    assert ENGINEER_ACTIVATED not in build_graph(group).nodes
+    workload = copy.deepcopy(inv)
+    _directory_eligibility(workload, "Global Administrator")["principal_id"] = OPS[3:]
+    assert any("a principal that is not a user" in note for note in Subscription(workload).eligible_aside)
+    # at a narrower scope: the policy of the whole directory is not the one read for it, and the move says so
+    scoped = copy.deepcopy(inv)
+    item = _directory_eligibility(scoped, "Global Administrator")
+    item.update(role="Cloud Application Administrator", template_id="158c047a-c907-4556-b7ef-446551a6b5f7",
+                scope="/abababab-0000-0000-0000-000000000002")
+    del item["activation"]
+    move = _edges(build_graph(scoped))[(ENGINEER, ENGINEER_ACTIVATED)]
+    assert move.technique.endswith("directory object abababab-0000-0000-0000-000000000002 (what activation asks for was not read)")
+    # the finding: a role that leads to the whole directory, activated without an approval
+    finding = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-eligible-role-self-activated"
+                   and f.resource == "user Platform engineer")
+    assert finding.title == "User Platform engineer activates Global Administrator without an approval"
+    assert finding.severity == Severity.LOW                          # activation asks for multifactor authentication
+    assert not [f for f in azure_findings.parse(scoped) if f.resource == "user Platform engineer"
+                and f.rule_id == "azure-eligible-role-self-activated"]      # an application administrator role: a move only
+
+
+def test_eligible_directory_roles_that_cannot_be_read():
+    def collect(key):
+        scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+        scenario["graph"][key] = None
+        server = LAB["serve"](0, scenario=scenario)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            return AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect(), list(server.graph)
+        finally:
+            server.shutdown()
+
+    got, asked = collect("eligible_roles")
+    assert got["entra"]["eligible_directory_roles"] == [] and got["entra"]["eligible_directory_roles_not_read"] is True
+    assert {"call": "graph.eligible_roles", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    assert not any(path.endswith("/roleManagementPolicyAssignments") for path, _ in asked)
+    assert ENGINEER_ACTIVATED not in build_graph(got).nodes
+    finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-eligible-directory-roles-not-read")
+    assert finding.severity == Severity.LOW and "RoleEligibilitySchedule.Read.Directory" in finding.remediation
+    # the eligibilities without their policies: both are moves, and each says what was not read
+    got, _ = collect("role_policies")
+    assert all("activation" not in e for e in got["entra"]["eligible_directory_roles"])
+    edges = _edges(build_graph(got))
+    assert edges[(ENGINEER, ENGINEER_ACTIVATED)].technique.endswith("(what activation asks for was not read)")
+    assert (BUILD_USER, BUILD_USER + "+eligible") in edges
 

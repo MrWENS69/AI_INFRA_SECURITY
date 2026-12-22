@@ -2317,6 +2317,106 @@
      }
     ]
    }
+  ],
+  "eligible_roles": [
+   {
+    "id": "elig-0001",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000005",
+    "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10",
+    "directoryScopeId": "/",
+    "memberType": "Direct"
+   },
+   {
+    "id": "elig-0002",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000004",
+    "roleDefinitionId": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+    "directoryScopeId": "/",
+    "memberType": "Direct"
+   },
+   {
+    "id": "elig-0003",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000006",
+    "roleDefinitionId": "0a0a0a0a-0000-0000-0000-0000000000d1",
+    "directoryScopeId": "/",
+    "memberType": "Direct"
+   }
+  ],
+  "role_policies": [
+   {
+    "id": "DirectoryRole_tenant_62e90394-69f5-4237-9190-012177145e10",
+    "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10",
+    "scopeId": "/",
+    "scopeType": "DirectoryRole",
+    "policy": {
+     "id": "policy-1",
+     "rules": [
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule",
+       "id": "Enablement_EndUser_Assignment",
+       "enabledRules": [
+        "MultiFactorAuthentication",
+        "Justification"
+       ]
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyApprovalRule",
+       "id": "Approval_EndUser_Assignment",
+       "setting": {
+        "isApprovalRequired": false
+       }
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyAuthenticationContextRule",
+       "id": "AuthenticationContext_EndUser_Assignment",
+       "isEnabled": false
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule",
+       "id": "Enablement_Admin_Assignment",
+       "enabledRules": [
+        "Justification"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "DirectoryRole_tenant_e8611ab8-c189-46e8-94e1-60213ab1f814",
+    "roleDefinitionId": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+    "scopeId": "/",
+    "scopeType": "DirectoryRole",
+    "policy": {
+     "id": "policy-2",
+     "rules": [
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule",
+       "id": "Enablement_EndUser_Assignment",
+       "enabledRules": [
+        "MultiFactorAuthentication"
+       ]
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyApprovalRule",
+       "id": "Approval_EndUser_Assignment",
+       "setting": {
+        "isApprovalRequired": true
+       }
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyAuthenticationContextRule",
+       "id": "AuthenticationContext_EndUser_Assignment",
+       "isEnabled": false
+      },
+      {
+       "@odata.type": "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule",
+       "id": "Enablement_Admin_Assignment",
+       "enabledRules": [
+        "Justification"
+       ]
+      }
+     ]
+    }
+   }
   ]
  },
  "PrivateEndpoints_ListBySubscription": [

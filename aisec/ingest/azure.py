@@ -13,8 +13,10 @@ from aisec.paths.aws import STALE_KEY_DAYS
 from aisec.paths.azure import (
     ALL_PORTS,
     ASSIGN_ROLES,
+    GLOBAL_ADMIN,
     GRAPH_ESCALATION,
     OWNER,
+    ROLE_ADMIN,
     Subscription,
     _machines,
     _name,
@@ -103,7 +105,8 @@ def parse(inv: dict) -> list[Finding]:
     for oid, items in sorted(s.activations.items()):
         who = s.nodes[oid][2]
         # the roles that assign roles on their scope: the ones an eligibility is usually there to protect
-        wide = [i for i in items if grants(s.roles.get(i["role_id"]) or {}, ASSIGN_ROLES)]
+        wide = [i for i in items if (i["template_id"] in (GLOBAL_ADMIN, ROLE_ADMIN) if i.get("directory")
+                                     else grants(s.roles.get(i["role_id"]) or {}, ASSIGN_ROLES))]
         if not wide:
             continue
         alone = [i for i in wide if "MultiFactorAuthentication" not in ((i.get("activation") or {}).get("asks") or [])]
@@ -127,6 +130,13 @@ def parse(inv: dict) -> list[Finding]:
             "themselves is therefore not in the attack paths.", f"subscription {s.id}",
             "Run the inventory with an account that may read role eligibility schedules (Reader is enough where "
             "Privileged Identity Management is in use).", category="iam")
+
+    if (az.get("entra") or {}).get("eligible_directory_roles_not_read"):
+        add("azure-eligible-directory-roles-not-read", Severity.LOW, "The eligible directory roles were not read",
+            "Microsoft Graph did not give the eligible assignments of directory roles. A user who is eligible for "
+            "Global Administrator and activates it by themselves is therefore not in the attack paths.",
+            f"subscription {s.id}", "Run the inventory with a Microsoft Graph token that has "
+            "RoleEligibilitySchedule.Read.Directory and RoleManagementPolicy.Read.Directory.", category="iam")
 
     entra = az.get("entra")
     if entra is None and "entra_not_read" in az and az["entra_not_read"] != "not asked for":

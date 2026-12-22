@@ -419,6 +419,99 @@
     "RLSA-2026:120656"
    ]
   },
+  "SUSE:Linux Enterprise Server 12 SP5": {
+   "curl\t7.60.0-9.8": [
+    "SUSE-SU-2020:1734-1",
+    "SUSE-SU-2020:2444-1",
+    "SUSE-SU-2020:3739-1",
+    "SUSE-SU-2021:1396-1",
+    "SUSE-SU-2021:1763-1",
+    "SUSE-SU-2021:2462-1",
+    "SUSE-SU-2021:3332-1",
+    "SUSE-SU-2022:1680-1",
+    "SUSE-SU-2022:1805-1",
+    "SUSE-SU-2022:2288-1",
+    "SUSE-SU-2022:3005-1",
+    "SUSE-SU-2022:3769-1",
+    "SUSE-SU-2022:4598-1",
+    "SUSE-SU-2023:0425-1",
+    "SUSE-SU-2023:0865-1",
+    "SUSE-SU-2023:2225-1",
+    "SUSE-SU-2023:2880-1",
+    "SUSE-SU-2023:3692-1",
+    "SUSE-SU-2023:4043-1",
+    "SUSE-SU-2023:4653-1",
+    "SUSE-SU-2024:1150-1",
+    "SUSE-SU-2024:2938-1",
+    "SUSE-SU-2024:3203-1"
+   ],
+   "krb5\t1.12.5-40.37.7": [
+    "SUSE-SU-2020:3379-1",
+    "SUSE-SU-2022:4335-1",
+    "SUSE-SU-2023:3398-1",
+    "SUSE-SU-2024:1148-1",
+    "SUSE-SU-2024:1702-1",
+    "SUSE-SU-2024:2300-1"
+   ],
+   "libxml2\t2.9.4-46.23.2": [
+    "SUSE-SU-2020:2609-1",
+    "SUSE-SU-2021:1524-1",
+    "SUSE-SU-2021:1658-1",
+    "SUSE-SU-2021:2016-1",
+    "SUSE-SU-2022:1308-1",
+    "SUSE-SU-2022:1833-1",
+    "SUSE-SU-2022:3717-1",
+    "SUSE-SU-2023:2054-1",
+    "SUSE-SU-2023:3665-1",
+    "SUSE-SU-2023:4505-1",
+    "SUSE-SU-2024:0556-1",
+    "SUSE-SU-2024:2288-1"
+   ]
+  },
+  "SUSE:Linux Enterprise Server 12 SP5-LTSS": {
+   "curl\t7.60.0-9.8": [
+    "SUSE-SU-2024:3927-1",
+    "SUSE-SU-2024:3927-2",
+    "SUSE-SU-2025:03173-1",
+    "SUSE-SU-2025:0371-1",
+    "SUSE-SU-2026:0494-1",
+    "SUSE-SU-2026:0921-1",
+    "SUSE-SU-2026:3814-1",
+    "SUSE-SU-2026:5071-1"
+   ],
+   "curl\t8.0.1-11.98.1": [
+    "SUSE-SU-2025:03173-1",
+    "SUSE-SU-2025:0371-1",
+    "SUSE-SU-2026:0494-1",
+    "SUSE-SU-2026:0921-1",
+    "SUSE-SU-2026:3814-1",
+    "SUSE-SU-2026:5071-1"
+   ],
+   "krb5\t1.12.5-40.37.7": [
+    "SUSE-SU-2026:2849-1",
+    "SUSE-SU-2026:5802-1"
+   ],
+   "krb5\t1.16.3-46.15.1": [
+    "SUSE-SU-2026:2849-1",
+    "SUSE-SU-2026:5802-1"
+   ],
+   "libxml2\t2.9.4-46.23.2": [
+    "SUSE-SU-2025:02294-1",
+    "SUSE-SU-2025:02547-1",
+    "SUSE-SU-2025:0300-1",
+    "SUSE-SU-2025:0747-1",
+    "SUSE-SU-2026:3111-1",
+    "SUSE-SU-2026:5500-1"
+   ],
+   "libxml2\t2.9.4-46.75.1": [
+    "SUSE-SU-2025:02294-1",
+    "SUSE-SU-2025:02547-1",
+    "SUSE-SU-2025:0300-1",
+    "SUSE-SU-2025:0747-1",
+    "SUSE-SU-2026:3111-1",
+    "SUSE-SU-2026:5500-1"
+   ]
+  },
   "SUSE:Linux Enterprise Server 15 SP6-LTSS": {
    "attr\t2.4.47-2.19": [
     "SUSE-SU-2026:4176-1"
@@ -463,6 +556,172 @@
     "SUSE-SU-2026:4419-1"
    ]
   },
+  "SUSE:Linux Enterprise Server 16.0": {
+   "acl\t2.3.2-160000.2.2": [
+    "SUSE-SU-2026:23705-1",
+    "SUSE-SU-2026:23726-1"
+   ],
+   "ca-certificates-mozilla\t2.74-160000.2.2": [
+    "SUSE-SU-2026:24361-1"
+   ],
+   "curl\t8.14.1-160000.2.2": [
+    "SUSE-SU-2025:21145-1",
+    "SUSE-SU-2026:20082-1",
+    "SUSE-SU-2026:20918-1",
+    "SUSE-SU-2026:22156-1",
+    "SUSE-SU-2026:22582-1",
+    "SUSE-SU-2026:23638-1"
+   ],
+   "glibc\t2.40-160000.2.2": [
+    "SUSE-SU-2026:20198-1",
+    "SUSE-SU-2026:21164-1",
+    "SUSE-SU-2026:21807-1",
+    "SUSE-SU-2026:23934-1"
+   ],
+   "libxml2\t2.13.8-160000.2.2": [
+    "SUSE-SU-2026:20233-1",
+    "SUSE-SU-2026:20631-1",
+    "SUSE-SU-2026:22636-1"
+   ],
+   "openssl-3\t3.5.0-160000.3.2": [
+    "SUSE-SU-2025:21213-1",
+    "SUSE-SU-2026:20223-1",
+    "SUSE-SU-2026:21186-1",
+    "SUSE-SU-2026:22315-1",
+    "SUSE-SU-2026:22947-1",
+    "SUSE-SU-2026:22955-1",
+    "SUSE-SU-2026:23609-1",
+    "SUSE-SU-2026:24245-1",
+    "SUSE-SU-2026:25443-1"
+   ],
+   "sqlite3\t3.50.4-160000.1.2": [
+    "SUSE-SU-2026:21173-1",
+    "SUSE-SU-2026:22166-1",
+    "SUSE-SU-2026:25345-1"
+   ],
+   "zstd\t1.5.7-160000.2.2": [
+    "SUSE-SU-2026:25450-1"
+   ]
+  },
+  "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5": {
+   "curl\t7.60.0-9.8": [
+    "SUSE-SU-2024:3927-1",
+    "SUSE-SU-2024:3927-2",
+    "SUSE-SU-2024:4284-1",
+    "SUSE-SU-2024:4284-2",
+    "SUSE-SU-2025:03173-1",
+    "SUSE-SU-2025:0371-1",
+    "SUSE-SU-2026:0066-1",
+    "SUSE-SU-2026:0119-1",
+    "SUSE-SU-2026:0494-1",
+    "SUSE-SU-2026:0921-1",
+    "SUSE-SU-2026:2703-1",
+    "SUSE-SU-2026:3814-1",
+    "SUSE-SU-2026:4071-1",
+    "SUSE-SU-2026:5071-1"
+   ],
+   "curl\t8.0.1-11.98.1": [
+    "SUSE-SU-2024:4284-1",
+    "SUSE-SU-2024:4284-2",
+    "SUSE-SU-2025:03173-1",
+    "SUSE-SU-2025:0371-1",
+    "SUSE-SU-2026:0066-1",
+    "SUSE-SU-2026:0119-1",
+    "SUSE-SU-2026:0494-1",
+    "SUSE-SU-2026:0921-1",
+    "SUSE-SU-2026:2703-1",
+    "SUSE-SU-2026:3814-1",
+    "SUSE-SU-2026:4071-1",
+    "SUSE-SU-2026:5071-1"
+   ],
+   "krb5\t1.12.5-40.37.7": [
+    "SUSE-SU-2025:0351-1",
+    "SUSE-SU-2025:3698-1",
+    "SUSE-SU-2026:2849-1",
+    "SUSE-SU-2026:5136-1",
+    "SUSE-SU-2026:5802-1"
+   ],
+   "krb5\t1.16.3-46.15.1": [
+    "SUSE-SU-2025:0351-1",
+    "SUSE-SU-2025:3698-1",
+    "SUSE-SU-2026:2849-1",
+    "SUSE-SU-2026:5136-1",
+    "SUSE-SU-2026:5802-1"
+   ],
+   "libxml2\t2.9.4-46.23.2": [
+    "SUSE-SU-2025:02294-1",
+    "SUSE-SU-2025:02547-1",
+    "SUSE-SU-2025:0300-1",
+    "SUSE-SU-2025:0747-1",
+    "SUSE-SU-2025:1440-1",
+    "SUSE-SU-2025:4104-1",
+    "SUSE-SU-2026:0336-1",
+    "SUSE-SU-2026:0782-1",
+    "SUSE-SU-2026:3111-1",
+    "SUSE-SU-2026:5500-1"
+   ],
+   "libxml2\t2.9.4-46.75.1": [
+    "SUSE-SU-2025:02294-1",
+    "SUSE-SU-2025:02547-1",
+    "SUSE-SU-2025:0300-1",
+    "SUSE-SU-2025:0747-1",
+    "SUSE-SU-2025:1440-1",
+    "SUSE-SU-2025:4104-1",
+    "SUSE-SU-2026:0336-1",
+    "SUSE-SU-2026:0782-1",
+    "SUSE-SU-2026:3111-1",
+    "SUSE-SU-2026:5500-1"
+   ]
+  },
+  "SUSE:Linux Enterprise Server for SAP Applications 12 SP5": {
+   "curl\t7.60.0-9.8": [
+    "SUSE-SU-2020:1734-1",
+    "SUSE-SU-2020:2444-1",
+    "SUSE-SU-2020:3739-1",
+    "SUSE-SU-2021:1396-1",
+    "SUSE-SU-2021:1763-1",
+    "SUSE-SU-2021:2462-1",
+    "SUSE-SU-2021:3332-1",
+    "SUSE-SU-2022:1680-1",
+    "SUSE-SU-2022:1805-1",
+    "SUSE-SU-2022:2288-1",
+    "SUSE-SU-2022:3005-1",
+    "SUSE-SU-2022:3769-1",
+    "SUSE-SU-2022:4598-1",
+    "SUSE-SU-2023:0425-1",
+    "SUSE-SU-2023:0865-1",
+    "SUSE-SU-2023:2225-1",
+    "SUSE-SU-2023:2880-1",
+    "SUSE-SU-2023:3692-1",
+    "SUSE-SU-2023:4043-1",
+    "SUSE-SU-2023:4653-1",
+    "SUSE-SU-2024:1150-1",
+    "SUSE-SU-2024:2938-1",
+    "SUSE-SU-2024:3203-1"
+   ],
+   "krb5\t1.12.5-40.37.7": [
+    "SUSE-SU-2020:3379-1",
+    "SUSE-SU-2022:4335-1",
+    "SUSE-SU-2023:3398-1",
+    "SUSE-SU-2024:1148-1",
+    "SUSE-SU-2024:1702-1",
+    "SUSE-SU-2024:2300-1"
+   ],
+   "libxml2\t2.9.4-46.23.2": [
+    "SUSE-SU-2020:2609-1",
+    "SUSE-SU-2021:1524-1",
+    "SUSE-SU-2021:1658-1",
+    "SUSE-SU-2021:2016-1",
+    "SUSE-SU-2022:1308-1",
+    "SUSE-SU-2022:1833-1",
+    "SUSE-SU-2022:3717-1",
+    "SUSE-SU-2023:2054-1",
+    "SUSE-SU-2023:3665-1",
+    "SUSE-SU-2023:4505-1",
+    "SUSE-SU-2024:0556-1",
+    "SUSE-SU-2024:2288-1"
+   ]
+  },
   "SUSE:Linux Enterprise Server for SAP Applications 15 SP6": {
    "attr\t2.4.47-2.19": [
     "SUSE-SU-2026:4176-1"
@@ -505,6 +764,55 @@
     "SUSE-SU-2026:3516-1",
     "SUSE-SU-2026:3866-1",
     "SUSE-SU-2026:4419-1"
+   ]
+  },
+  "SUSE:Linux Enterprise Software Development Kit 12 SP5": {
+   "curl\t7.60.0-9.8": [
+    "SUSE-SU-2020:1734-1",
+    "SUSE-SU-2020:2444-1",
+    "SUSE-SU-2020:3739-1",
+    "SUSE-SU-2021:1396-1",
+    "SUSE-SU-2021:1763-1",
+    "SUSE-SU-2021:2462-1",
+    "SUSE-SU-2021:3332-1",
+    "SUSE-SU-2022:1680-1",
+    "SUSE-SU-2022:1805-1",
+    "SUSE-SU-2022:2288-1",
+    "SUSE-SU-2022:3005-1",
+    "SUSE-SU-2022:3769-1",
+    "SUSE-SU-2022:4598-1",
+    "SUSE-SU-2023:0425-1",
+    "SUSE-SU-2023:0865-1",
+    "SUSE-SU-2023:2225-1",
+    "SUSE-SU-2023:2880-1",
+    "SUSE-SU-2023:3692-1",
+    "SUSE-SU-2023:4043-1",
+    "SUSE-SU-2023:4653-1",
+    "SUSE-SU-2024:1150-1",
+    "SUSE-SU-2024:2938-1",
+    "SUSE-SU-2024:3203-1"
+   ],
+   "krb5\t1.12.5-40.37.7": [
+    "SUSE-SU-2020:3379-1",
+    "SUSE-SU-2022:4335-1",
+    "SUSE-SU-2023:3398-1",
+    "SUSE-SU-2024:1148-1",
+    "SUSE-SU-2024:1702-1",
+    "SUSE-SU-2024:2300-1"
+   ],
+   "libxml2\t2.9.4-46.23.2": [
+    "SUSE-SU-2020:2609-1",
+    "SUSE-SU-2021:1524-1",
+    "SUSE-SU-2021:1658-1",
+    "SUSE-SU-2021:2016-1",
+    "SUSE-SU-2022:1308-1",
+    "SUSE-SU-2022:1833-1",
+    "SUSE-SU-2022:3717-1",
+    "SUSE-SU-2023:2054-1",
+    "SUSE-SU-2023:3665-1",
+    "SUSE-SU-2023:4505-1",
+    "SUSE-SU-2024:0556-1",
+    "SUSE-SU-2024:2288-1"
    ]
   },
   "Ubuntu:24.04:LTS": {
@@ -9399,6 +9707,2595 @@
     "CVE-2026-34182"
    ]
   },
+  "SUSE-SU-2020:1734-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.3.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.3.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.3.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2020:1734-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2020-8177"
+   ]
+  },
+  "SUSE-SU-2020:2444-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2020:2444-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2020-8231"
+   ]
+  },
+  "SUSE-SU-2020:2609-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.34.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.34.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.34.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2020:2609-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2019-19956",
+    "CVE-2019-20388",
+    "CVE-2020-24977",
+    "CVE-2020-7595"
+   ]
+  },
+  "SUSE-SU-2020:3379-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2020:3379-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2020-28196"
+   ]
+  },
+  "SUSE-SU-2020:3739-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2020:3739-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2020-8284",
+    "CVE-2020-8285",
+    "CVE-2020-8286"
+   ]
+  },
+  "SUSE-SU-2021:1396-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:1396-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2021-22876"
+   ]
+  },
+  "SUSE-SU-2021:1524-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.40.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.40.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.40.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:1524-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2021-3516",
+    "CVE-2021-3517",
+    "CVE-2021-3518"
+   ]
+  },
+  "SUSE-SU-2021:1658-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:1658-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2021-3516",
+    "CVE-2021-3517",
+    "CVE-2021-3518",
+    "CVE-2021-3537"
+   ]
+  },
+  "SUSE-SU-2021:1763-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.18.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.18.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.18.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:1763-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2021-22898"
+   ]
+  },
+  "SUSE-SU-2021:2016-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:2016-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2021-3541"
+   ]
+  },
+  "SUSE-SU-2021:2462-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.23.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.23.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.23.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:2462-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2021-22922",
+    "CVE-2021-22923",
+    "CVE-2021-22924",
+    "CVE-2021-22925"
+   ]
+  },
+  "SUSE-SU-2021:3332-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.28.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.28.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.28.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2021:3332-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2021-22946",
+    "CVE-2021-22947"
+   ]
+  },
+  "SUSE-SU-2022:1308-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:1308-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2022-23308"
+   ]
+  },
+  "SUSE-SU-2022:1680-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.37.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.37.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.37.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:1680-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-22576",
+    "CVE-2022-27776"
+   ]
+  },
+  "SUSE-SU-2022:1805-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.40.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:1805-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-27781",
+    "CVE-2022-27782"
+   ]
+  },
+  "SUSE-SU-2022:1833-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.54.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.54.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.54.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:1833-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2017-16932",
+    "CVE-2022-29824"
+   ]
+  },
+  "SUSE-SU-2022:2288-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:2288-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-32206",
+    "CVE-2022-32208"
+   ]
+  },
+  "SUSE-SU-2022:3005-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.46.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:3005-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-35252"
+   ]
+  },
+  "SUSE-SU-2022:3717-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.59.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.59.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.59.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:3717-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2016-3709",
+    "CVE-2022-40303",
+    "CVE-2022-40304"
+   ]
+  },
+  "SUSE-SU-2022:3769-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.49.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:3769-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-32221"
+   ]
+  },
+  "SUSE-SU-2022:4335-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.43.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:4335-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2022-42898"
+   ]
+  },
+  "SUSE-SU-2022:4598-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2022:4598-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-43552"
+   ]
+  },
+  "SUSE-SU-2023:0425-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.55.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.55.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.55.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:0425-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-23916"
+   ]
+  },
+  "SUSE-SU-2023:0865-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.60.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.60.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "7.60.0-11.60.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:0865-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-27533",
+    "CVE-2023-27534",
+    "CVE-2023-27535",
+    "CVE-2023-27536",
+    "CVE-2023-27538"
+   ]
+  },
+  "SUSE-SU-2023:2054-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.62.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.62.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.62.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:2054-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2023-28484",
+    "CVE-2023-29469"
+   ]
+  },
+  "SUSE-SU-2023:2225-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.65.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.65.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.65.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:2225-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2022-27774",
+    "CVE-2023-28319",
+    "CVE-2023-28320",
+    "CVE-2023-28321",
+    "CVE-2023-28322"
+   ]
+  },
+  "SUSE-SU-2023:2880-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.68.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.68.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.68.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:2880-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-32001"
+   ]
+  },
+  "SUSE-SU-2023:3398-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.12.5-40.52.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:3398-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2023-36054"
+   ]
+  },
+  "SUSE-SU-2023:3665-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.65.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.65.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.65.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:3665-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2016-3709",
+    "CVE-2023-28484",
+    "CVE-2023-29469",
+    "CVE-2023-39615"
+   ]
+  },
+  "SUSE-SU-2023:3692-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:3692-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-38039"
+   ]
+  },
+  "SUSE-SU-2023:4043-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.74.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.74.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.74.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:4043-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-38545",
+    "CVE-2023-38546"
+   ]
+  },
+  "SUSE-SU-2023:4505-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.68.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.68.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.68.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:4505-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2023-45322"
+   ]
+  },
+  "SUSE-SU-2023:4653-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.80.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.80.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.80.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2023:4653-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-46218",
+    "CVE-2023-46219"
+   ]
+  },
+  "SUSE-SU-2024:0556-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.71.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:0556-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2024-25062"
+   ]
+  },
+  "SUSE-SU-2024:1148-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1148-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2024-26458",
+    "CVE-2024-26461"
+   ]
+  },
+  "SUSE-SU-2024:1150-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.86.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.86.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.86.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1150-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-2004",
+    "CVE-2024-2398"
+   ]
+  },
+  "SUSE-SU-2024:1702-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1702-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2021-37750"
+   ]
+  },
   "SUSE-SU-2024:2066-1": {
    "affected": [
     {
@@ -9429,6 +12326,75 @@
     "CVE-2024-4741"
    ]
   },
+  "SUSE-SU-2024:2288-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.75.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.75.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.75.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:2288-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2024-34459"
+   ]
+  },
   "SUSE-SU-2024:2290-1": {
    "affected": [
     {
@@ -9456,6 +12422,76 @@
    "summary": "Security update for libxml2",
    "upstream": [
     "CVE-2024-34459"
+   ]
+  },
+  "SUSE-SU-2024:2300-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:2300-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2024-37370",
+    "CVE-2024-37371"
    ]
   },
   "SUSE-SU-2024:2307-1": {
@@ -9547,6 +12583,75 @@
     "CVE-2024-7264"
    ]
   },
+  "SUSE-SU-2024:2938-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.89.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.89.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.89.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:2938-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-7264"
+   ]
+  },
   "SUSE-SU-2024:3106-1": {
    "affected": [
     {
@@ -9574,6 +12679,75 @@
    "summary": "Security update for openssl-3",
    "upstream": [
     "CVE-2024-6119"
+   ]
+  },
+  "SUSE-SU-2024:3203-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Software Development Kit 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Software%20Development%20Kit%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.92.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.92.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server for SAP Applications 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20for%20SAP%20Applications%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.92.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3203-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-8096"
    ]
   },
   "SUSE-SU-2024:3204-1": {
@@ -9663,6 +12837,104 @@
     "CVE-2024-9681"
    ]
   },
+  "SUSE-SU-2024:3927-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3927-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-9681"
+   ]
+  },
+  "SUSE-SU-2024:3927-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3927-2",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-9681"
+   ]
+  },
   "SUSE-SU-2024:3943-1": {
    "affected": [
     {
@@ -9690,6 +12962,64 @@
    "summary": "Security update for openssl-3",
    "upstream": [
     "CVE-2023-50782"
+   ]
+  },
+  "SUSE-SU-2024:4284-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.101.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:4284-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-11053"
+   ]
+  },
+  "SUSE-SU-2024:4284-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.101.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:4284-2",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-11053"
    ]
   },
   "SUSE-SU-2024:4288-1": {
@@ -9750,6 +13080,58 @@
     "CVE-2025-4802"
    ]
   },
+  "SUSE-SU-2025:02294-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.87.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.87.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:02294-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2025-49794",
+    "CVE-2025-49796",
+    "CVE-2025-6021",
+    "CVE-2025-6170"
+   ]
+  },
   "SUSE-SU-2025:02314-1": {
    "affected": [
     {
@@ -9781,6 +13163,55 @@
     "CVE-2025-49796",
     "CVE-2025-6021",
     "CVE-2025-6170"
+   ]
+  },
+  "SUSE-SU-2025:02547-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.90.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.90.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:02547-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2025-7425"
    ]
   },
   "SUSE-SU-2025:02758-1": {
@@ -9839,6 +13270,105 @@
    "summary": "Security update for glibc",
    "upstream": [
     "CVE-2025-8058"
+   ]
+  },
+  "SUSE-SU-2025:0300-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.78.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.78.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0300-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2022-49043"
+   ]
+  },
+  "SUSE-SU-2025:03173-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.108.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.108.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:03173-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-10148",
+    "CVE-2025-9086"
    ]
   },
   "SUSE-SU-2025:03198-1": {
@@ -9934,6 +13464,35 @@
     "CVE-2022-49043"
    ]
   },
+  "SUSE-SU-2025:0351-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.18.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0351-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-24528"
+   ]
+  },
   "SUSE-SU-2025:0369-1": {
    "affected": [
     {
@@ -9958,6 +13517,56 @@
     }
    ],
    "id": "SUSE-SU-2025:0369-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-0167",
+    "CVE-2025-0725"
+   ]
+  },
+  "SUSE-SU-2025:0371-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.105.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.105.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0371-1",
    "summary": "Security update for curl",
    "upstream": [
     "CVE-2025-0167",
@@ -10082,6 +13691,57 @@
     "CVE-2025-27113"
    ]
   },
+  "SUSE-SU-2025:0747-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.81.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.81.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0747-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2024-56171",
+    "CVE-2025-24928",
+    "CVE-2025-27113"
+   ]
+  },
   "SUSE-SU-2025:1438-1": {
    "affected": [
     {
@@ -10106,6 +13766,36 @@
     }
    ],
    "id": "SUSE-SU-2025:1438-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2025-32414",
+    "CVE-2025-32415"
+   ]
+  },
+  "SUSE-SU-2025:1440-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.84.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:1440-1",
    "summary": "Security update for libxml2",
    "upstream": [
     "CVE-2025-32414",
@@ -10141,6 +13831,97 @@
     "CVE-2025-27587"
    ]
   },
+  "SUSE-SU-2025:21145-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:21145-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-10148",
+    "CVE-2025-11563",
+    "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:21213-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:21213-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2025-9230",
+    "CVE-2025-9231",
+    "CVE-2025-9232"
+   ]
+  },
+  "SUSE-SU-2025:3698-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.21.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:3698-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-3576"
+   ]
+  },
   "SUSE-SU-2025:3699-1": {
    "affected": [
     {
@@ -10168,6 +13949,36 @@
    "summary": "Security update for krb5",
    "upstream": [
     "CVE-2025-3576"
+   ]
+  },
+  "SUSE-SU-2025:4104-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.93.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:4104-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2025-8732",
+    "CVE-2025-9714"
    ]
   },
   "SUSE-SU-2025:4236-1": {
@@ -10231,6 +14042,37 @@
     "CVE-2025-15224"
    ]
   },
+  "SUSE-SU-2026:0066-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.111.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0066-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14524",
+    "CVE-2025-14819",
+    "CVE-2025-15079"
+   ]
+  },
   "SUSE-SU-2026:0077-1": {
    "affected": [
     {
@@ -10255,6 +14097,35 @@
     }
    ],
    "id": "SUSE-SU-2026:0077-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14017"
+   ]
+  },
+  "SUSE-SU-2026:0119-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.114.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0119-1",
    "summary": "Security update for curl",
    "upstream": [
     "CVE-2025-14017"
@@ -10382,6 +14253,35 @@
    "id": "SUSE-SU-2026:0319-1",
    "summary": "Security update for container-suseconnect"
   },
+  "SUSE-SU-2026:0336-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.96.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0336-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2026-0989"
+   ]
+  },
   "SUSE-SU-2026:0371-1": {
    "affected": [
     {
@@ -10442,6 +14342,55 @@
     "CVE-2026-0989"
    ]
   },
+  "SUSE-SU-2026:0494-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.117.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.117.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0494-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2023-27534"
+   ]
+  },
   "SUSE-SU-2026:0570-1": {
    "affected": [
     {
@@ -10470,6 +14419,38 @@
    "upstream": [
     "CVE-2025-10911",
     "CVE-2025-8732",
+    "CVE-2026-0990",
+    "CVE-2026-0992",
+    "CVE-2026-1757"
+   ]
+  },
+  "SUSE-SU-2026:0782-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.99.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0782-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2025-10911",
     "CVE-2026-0990",
     "CVE-2026-0992",
     "CVE-2026-1757"
@@ -10621,6 +14602,57 @@
    ],
    "id": "SUSE-SU-2026:0909-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:0921-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.120.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.120.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0921-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784"
+   ]
   },
   "SUSE-SU-2026:1215-1": {
    "affected": [
@@ -10874,6 +14906,140 @@
     "CVE-2026-6429"
    ]
   },
+  "SUSE-SU-2026:20082-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20082-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14017",
+    "CVE-2025-14524",
+    "CVE-2025-14819",
+    "CVE-2025-15079",
+    "CVE-2025-15224"
+   ]
+  },
+  "SUSE-SU-2026:20198-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.40-160000.3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20198-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-0395",
+    "CVE-2025-15281",
+    "CVE-2026-0861",
+    "CVE-2026-0915"
+   ]
+  },
+  "SUSE-SU-2026:20223-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20223-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2025-11187",
+    "CVE-2025-15467",
+    "CVE-2025-15468",
+    "CVE-2025-15469",
+    "CVE-2025-66199",
+    "CVE-2025-68160",
+    "CVE-2025-69418",
+    "CVE-2025-69419",
+    "CVE-2025-69420",
+    "CVE-2025-69421",
+    "CVE-2026-22795",
+    "CVE-2026-22796"
+   ]
+  },
+  "SUSE-SU-2026:20233-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.13.8-160000.3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20233-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2026-0989"
+   ]
+  },
   "SUSE-SU-2026:2042-1": {
    "affected": [
     {
@@ -10919,6 +15085,558 @@
    ],
    "id": "SUSE-SU-2026:2042-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:20631-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.13.8-160000.4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20631-1",
+   "summary": "Security update for libxml2, libxslt",
+   "upstream": [
+    "CVE-2025-10911",
+    "CVE-2025-8732",
+    "CVE-2026-0990",
+    "CVE-2026-0992",
+    "CVE-2026-1757"
+   ]
+  },
+  "SUSE-SU-2026:20918-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20918-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-3805"
+   ]
+  },
+  "SUSE-SU-2026:21164-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.40-160000.4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21164-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-4437",
+    "CVE-2026-4438"
+   ]
+  },
+  "SUSE-SU-2026:21173-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "sqlite3",
+      "purl": "pkg:rpm/suse/sqlite3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.51.3-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21173-1",
+   "summary": "Security update for sqlite3",
+   "upstream": [
+    "CVE-2025-70873",
+    "CVE-2025-7709"
+   ]
+  },
+  "SUSE-SU-2026:21186-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21186-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2026-2673",
+    "CVE-2026-28387",
+    "CVE-2026-28388",
+    "CVE-2026-28389",
+    "CVE-2026-28390",
+    "CVE-2026-31789",
+    "CVE-2026-31790"
+   ]
+  },
+  "SUSE-SU-2026:21807-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.40-160000.5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21807-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-4046",
+    "CVE-2026-5450",
+    "CVE-2026-5928"
+   ]
+  },
+  "SUSE-SU-2026:22156-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22156-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-4873",
+    "CVE-2026-5545",
+    "CVE-2026-6253",
+    "CVE-2026-6276",
+    "CVE-2026-6429"
+   ]
+  },
+  "SUSE-SU-2026:22166-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "sqlite3",
+      "purl": "pkg:rpm/suse/sqlite3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.53.2-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22166-1",
+   "summary": "Security update for sqlite3",
+   "upstream": [
+    "CVE-2026-11822",
+    "CVE-2026-11824"
+   ]
+  },
+  "SUSE-SU-2026:22315-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22315-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2026-2673",
+    "CVE-2026-34180",
+    "CVE-2026-34182",
+    "CVE-2026-34183",
+    "CVE-2026-42764",
+    "CVE-2026-42766",
+    "CVE-2026-42767",
+    "CVE-2026-42768",
+    "CVE-2026-42769",
+    "CVE-2026-42770",
+    "CVE-2026-45445",
+    "CVE-2026-45446",
+    "CVE-2026-45447",
+    "CVE-2026-7383",
+    "CVE-2026-9076"
+   ]
+  },
+  "SUSE-SU-2026:22582-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22582-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-12064",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8927",
+    "CVE-2026-9079",
+    "CVE-2026-9080",
+    "CVE-2026-9545",
+    "CVE-2026-9547"
+   ]
+  },
+  "SUSE-SU-2026:22636-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.13.8-160000.5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22636-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2026-11979",
+    "CVE-2026-6732"
+   ]
+  },
+  "SUSE-SU-2026:22947-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22947-1",
+   "summary": "Security update for openssl-3"
+  },
+  "SUSE-SU-2026:22955-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22955-1",
+   "summary": "Security update for openssl-3"
+  },
+  "SUSE-SU-2026:23609-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.10.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23609-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2026-14456",
+    "CVE-2026-14457",
+    "CVE-2026-18798",
+    "CVE-2026-34181",
+    "CVE-2026-54874",
+    "CVE-2026-63072",
+    "CVE-2026-63073",
+    "CVE-2026-63074",
+    "CVE-2026-63075",
+    "CVE-2026-63076",
+    "CVE-2026-75803"
+   ]
+  },
+  "SUSE-SU-2026:23638-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-160000.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23638-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-13608",
+    "CVE-2026-5773",
+    "CVE-2026-7168",
+    "CVE-2026-80229",
+    "CVE-2026-80230",
+    "CVE-2026-8926"
+   ]
+  },
+  "SUSE-SU-2026:23705-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "acl",
+      "purl": "pkg:rpm/suse/acl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.0-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23705-1",
+   "summary": "Security update for acl, attr",
+   "upstream": [
+    "CVE-2026-54369",
+    "CVE-2026-54370",
+    "CVE-2026-54371"
+   ]
+  },
+  "SUSE-SU-2026:23726-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "acl",
+      "purl": "pkg:rpm/suse/acl?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.0-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23726-1",
+   "summary": "Security update for acl, attr",
+   "upstream": [
+    "CVE-2026-54369",
+    "CVE-2026-54370",
+    "CVE-2026-54371"
+   ]
   },
   "SUSE-SU-2026:2393-1": {
    "affected": [
@@ -10977,6 +15695,43 @@
     "CVE-2026-9076"
    ]
   },
+  "SUSE-SU-2026:23934-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.40-160000.7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23934-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-18374",
+    "CVE-2026-19499",
+    "CVE-2026-19542",
+    "CVE-2026-6368",
+    "CVE-2026-6791",
+    "CVE-2026-77117",
+    "CVE-2026-80489",
+    "CVE-2026-8674",
+    "CVE-2026-86805"
+   ]
+  },
   "SUSE-SU-2026:2420-1": {
    "affected": [
     {
@@ -11022,6 +15777,208 @@
    ],
    "id": "SUSE-SU-2026:2420-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:24245-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.11.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:24245-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2026-35189",
+    "CVE-2026-35191",
+    "CVE-2026-54872",
+    "CVE-2026-54875",
+    "CVE-2026-72897",
+    "CVE-2026-75804",
+    "CVE-2026-75805",
+    "CVE-2026-75806",
+    "CVE-2026-77696",
+    "CVE-2026-84782",
+    "CVE-2026-84784"
+   ]
+  },
+  "SUSE-SU-2026:24361-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "ca-certificates-mozilla",
+      "purl": "pkg:rpm/suse/ca-certificates-mozilla?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.92-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:24361-1",
+   "summary": "Security update for ca-certificates-mozilla",
+   "upstream": [
+    "CVE-2026-114406"
+   ]
+  },
+  "SUSE-SU-2026:25345-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "sqlite3",
+      "purl": "pkg:rpm/suse/sqlite3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.54.1-160000.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25345-1",
+   "summary": "Security update for sqlite3",
+   "upstream": [
+    "CVE-2026-119371",
+    "CVE-2026-119372",
+    "CVE-2026-119373",
+    "CVE-2026-119374",
+    "CVE-2026-119375",
+    "CVE-2026-119376",
+    "CVE-2026-119377",
+    "CVE-2026-119378",
+    "CVE-2026-119379",
+    "CVE-2026-119586",
+    "CVE-2026-119591"
+   ]
+  },
+  "SUSE-SU-2026:25443-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "openssl-3",
+      "purl": "pkg:rpm/suse/openssl-3?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.5.0-160000.12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25443-1",
+   "summary": "Security update for openssl-3",
+   "upstream": [
+    "CVE-2026-124709",
+    "CVE-2026-35190",
+    "CVE-2026-88822",
+    "CVE-2026-88823"
+   ]
+  },
+  "SUSE-SU-2026:25450-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 16.0",
+      "name": "zstd",
+      "purl": "pkg:rpm/suse/zstd?distro=SUSE%20Linux%20Enterprise%20Server%2016.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.5.7-160000.3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25450-1",
+   "summary": "Security update for zstd",
+   "upstream": [
+    "CVE-2026-124851"
+   ]
+  },
+  "SUSE-SU-2026:2703-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.123.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:2703-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-4873",
+    "CVE-2026-5545",
+    "CVE-2026-5773",
+    "CVE-2026-6253",
+    "CVE-2026-6276",
+    "CVE-2026-6429"
+   ]
   },
   "SUSE-SU-2026:2848-1": {
    "affected": [
@@ -11072,6 +16029,55 @@
     "CVE-2026-11850",
     "CVE-2026-40355",
     "CVE-2026-40356"
+   ]
+  },
+  "SUSE-SU-2026:2849-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.24.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.24.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:2849-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-11850"
    ]
   },
   "SUSE-SU-2026:2926-1": {
@@ -11276,6 +16282,55 @@
     "CVE-2026-11979"
    ]
   },
+  "SUSE-SU-2026:3111-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.102.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.102.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:3111-1",
+   "summary": "Security update for libxml2",
+   "upstream": [
+    "CVE-2026-11979"
+   ]
+  },
   "SUSE-SU-2026:3516-1": {
    "affected": [
     {
@@ -11367,6 +16422,60 @@
    ],
    "id": "SUSE-SU-2026:3654-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:3814-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.126.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.126.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:3814-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-7168",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-9547"
+   ]
   },
   "SUSE-SU-2026:3866-1": {
    "affected": [
@@ -11473,6 +16582,37 @@
     "CVE-2026-80229",
     "CVE-2026-80230",
     "CVE-2026-8926"
+   ]
+  },
+  "SUSE-SU-2026:4071-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.129.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:4071-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-13608",
+    "CVE-2026-80229",
+    "CVE-2026-80230"
    ]
   },
   "SUSE-SU-2026:4176-1": {
@@ -11751,6 +16891,96 @@
     "CVE-2026-9546"
    ]
   },
+  "SUSE-SU-2026:5071-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.134.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-11.134.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5071-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-11856",
+    "CVE-2026-12064",
+    "CVE-2026-19931",
+    "CVE-2026-8458",
+    "CVE-2026-86409",
+    "CVE-2026-86410",
+    "CVE-2026-86414",
+    "CVE-2026-87864",
+    "CVE-2026-8932",
+    "CVE-2026-92388",
+    "CVE-2026-92389",
+    "CVE-2026-92391",
+    "CVE-2026-94266"
+   ]
+  },
+  "SUSE-SU-2026:5136-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.27.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5136-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-107778"
+   ]
+  },
   "SUSE-SU-2026:5270-1": {
    "affected": [
     {
@@ -11796,6 +17026,64 @@
    ],
    "id": "SUSE-SU-2026:5270-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:5500-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.107.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "libxml2",
+      "purl": "pkg:rpm/suse/libxml2?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.9.4-46.107.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5500-1",
+   "summary": "Security update for libxml2, python-libxml2",
+   "upstream": [
+    "CVE-2026-11979",
+    "CVE-2026-6653",
+    "CVE-2026-76781",
+    "CVE-2026-86137",
+    "CVE-2026-86138",
+    "CVE-2026-86140",
+    "CVE-2026-86141",
+    "CVE-2026-86142",
+    "CVE-2026-86143",
+    "CVE-2026-86144"
+   ]
   },
   "SUSE-SU-2026:5570-1": {
    "affected": [
@@ -11919,6 +17207,70 @@
     "CVE-2026-86142",
     "CVE-2026-86143",
     "CVE-2026-86144"
+   ]
+  },
+  "SUSE-SU-2026:5802-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server 12 SP5-LTSS",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%2012%20SP5-LTSS"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.32.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Server LTSS Extended Security 12 SP5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Server%20LTSS%20Extended%20Security%2012%20SP5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.16.3-46.32.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5802-1",
+   "summary": "Security update for krb5, krb5-mini",
+   "upstream": [
+    "CVE-2026-107364",
+    "CVE-2026-107884",
+    "CVE-2026-112314",
+    "CVE-2026-112315",
+    "CVE-2026-112316",
+    "CVE-2026-112317",
+    "CVE-2026-112318",
+    "CVE-2026-112319",
+    "CVE-2026-112320",
+    "CVE-2026-112321",
+    "CVE-2026-112322",
+    "CVE-2026-112323",
+    "CVE-2026-118380",
+    "CVE-2026-119079",
+    "CVE-2026-71199",
+    "CVE-2026-71200"
    ]
   },
   "SUSE-SU-2026:6064-1": {
