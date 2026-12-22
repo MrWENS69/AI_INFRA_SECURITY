@@ -35,7 +35,7 @@ import re
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
-from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph
+from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph, subtract
 
 ASSIGN_ROLES = "Microsoft.Authorization/roleAssignments/write"
 # Run Command: the action form and the managed form ("requires the ... runCommands/write permission")
@@ -228,14 +228,6 @@ def _applies(rule: dict, address: str, asgs: frozenset[str]) -> bool:
     return not address or _to(rule, address)
 
 
-def _minus(span: tuple[int, int], holes: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """What is left of a port range once the ranges of ``holes`` are taken out."""
-    left = [span]
-    for hlo, hhi in holes:
-        left = [piece for lo, hi in left for piece in ((lo, min(hi, hlo - 1)), (max(lo, hhi + 1), hi)) if piece[0] <= piece[1]]
-    return left
-
-
 def allowed_from_internet(nsg: dict, address: str = "", asgs: frozenset[str] = frozenset()) -> list[tuple[tuple[int, int], str]]:
     """(port range, rule) a network security group lets in from the internet: inbound rules in priority order, the
     first match decides, so a deny rule with a lower priority number takes its ports out of the allow rules after
@@ -252,7 +244,7 @@ def allowed_from_internet(nsg: dict, address: str = "", asgs: frozenset[str] = f
                   and str(d.get("protocol", "*")).lower() in ("*", str(rule.get("protocol", "*")).lower())
                   for span in _ranges(d.get("ports", []))]
         for span in _ranges(rule.get("ports", [])):
-            out += [(piece, rule.get("name", "")) for piece in _minus(span, denied)]
+            out += [(piece, rule.get("name", "")) for piece in subtract(span, denied)]
     return out
 
 

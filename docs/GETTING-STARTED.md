@@ -636,7 +636,7 @@ is its name, instance metadata is read only to name the kind of credential found
 
 | Move | When |
 |---|---|
-| internet -> instance | an external address and an enabled ingress rule from `0.0.0.0/0` that applies to it (network, target tags or target service accounts); a deny rule with a higher or equal priority removes the ports it names |
+| internet -> instance | an external address and an enabled ingress rule from `0.0.0.0/0` that applies to it (network, target tags or target service accounts); a deny rule with a higher or equal priority takes its ports out of what the rule allows, splitting a range it covers in part |
 | instance -> service account | the token from the metadata server (it needs the `Metadata-Flavor` header: code execution, or an SSRF that sets headers). With an access scope narrower than `cloud-platform`, only the Cloud Storage reads are kept |
 | internet -> service account | a user-managed key older than 90 days (cost 3), or a binding to `allUsers` / `allAuthenticatedUsers` |
 | principal -> service account | `iam.serviceAccounts.getAccessToken` (Token Creator, Workload Identity User), `iam.serviceAccountKeys.create` (Editor, Key Admin), `iam.serviceAccounts.setIamPolicy`, or `iam.serviceAccounts.actAs` with a permission to create a VM, a function or a job; on the service account or on the whole project |
@@ -699,7 +699,7 @@ uv run aisec paths out/gcp.json out/k8s.json
 
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound (listed, not
 evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
-VPC Service Controls. Overlapping port ranges between an allow and a deny rule are not split.
+VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that

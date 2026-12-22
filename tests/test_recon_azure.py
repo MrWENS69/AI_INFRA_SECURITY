@@ -15,7 +15,8 @@ from aisec.collectors.cloud.azure import CALLS, AzureRecon
 from aisec.core.models import Severity
 from aisec.ingest import azure as azure_findings
 from aisec.paths import ADMIN, INTERNET, K8S_ADMIN, build_graph, combine, inventory_findings
-from aisec.paths.azure import Subscription, _minus, allowed_from_internet, closed, grants, in_scope, open_ports
+from aisec.paths.azure import Subscription, allowed_from_internet, closed, grants, in_scope, open_ports
+from aisec.paths.graph import subtract as _minus
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"

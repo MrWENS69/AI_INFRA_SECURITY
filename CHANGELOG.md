@@ -71,6 +71,9 @@ minor version may change Python import paths, never the command line without a n
   covers a range in part (`8000-8100` with `8090` denied is `8000-8089, 8091-8100`); before, a range was only
   removed when a deny rule covered all of it. One finding per machine for a public address without a security
   group, instead of one per network interface. (#220)
+- `aisec recon gcp`: a deny firewall rule with a higher or equal priority now takes its ports out of the ranges
+  an allow rule opens, splitting a range it covers in part (`8000-8100` with `8090` denied is `8000-8089,
+  8091-8100`), as the Azure security groups do. (#233)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 
