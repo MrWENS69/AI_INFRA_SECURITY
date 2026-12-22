@@ -24,6 +24,10 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
                                    as_list(spec.get("urls") or spec.get("url")), None,
                                    bool(spec.get("fetch_remote")), allowed, authorized,
                                    bool(spec.get("user_configs")), baseline)
+    if inv["errors"]:
+        # a server whose tools could not be read: writing what was read of the others would let the findings of
+        # that server, from an earlier run, be marked as resolved (#367)
+        raise RuntimeError("; ".join(f"{e['server']}: {e['error']}" for e in inv["errors"])[:600])
     write_inventory(ctx.out, inv)
     return ctx.out
 

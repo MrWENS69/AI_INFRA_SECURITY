@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from aisec import cli
+from aisec.core.targets import NothingThere
 from aisec.exports import aibom
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -201,8 +202,14 @@ def test_diff_new_and_changed_components(tmp_path):
     assert all(f.rule_id != "aibom-new-ai-library" or f.resource != "anthropic" for f in aibom.diff_findings(changes))
 
     third = aibom.build(_project(tmp_path / "pr2", mcp=False, model=pickle.dumps(_Payload())))
-    new_model = next(f for f in aibom.diff_findings(aibom.diff(aibom.build(tmp_path / "empty"), third))
+    # a project with no AI component at all, as the state to compare with
+    (tmp_path / "plain").mkdir()
+    (tmp_path / "plain" / "README.md").write_text("a project with nothing of an AI system in it\n")
+    new_model = next(f for f in aibom.diff_findings(aibom.diff(aibom.build(tmp_path / "plain"), third))
                      if f.rule_id == "aibom-new-model")
+    # a folder that is not there is not such a project: it is refused (#367)
+    with pytest.raises(NothingThere, match="does not exist"):
+        aibom.build(tmp_path / "missing")
     assert new_model.severity.label == "high" and "system" in new_model.description  # os.system / posix.system
     assert aibom.diff(after, after) == {"added": [], "removed": [], "changed": []}
 

@@ -1,0 +1,93 @@
+"""A path given to a scanner has to be there, with something in it (#367).
+
+Measured before: ``aisec scan workflows|agents|docs|model|mcp`` on a path that does not exist printed "0 ...: 0
+finding(s)" and exited 0, and the four scheduled collectors (scan-mcp, scan-docs, scan-workflows, scan-model) were a
+clean run with an empty result, after which the findings of an earlier run are marked as resolved."""
+import json
+import socket
+
+import pytest
+
+from aisec import collect
+from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
+from aisec.cli import main
+from aisec.core.kb import KnowledgeBase
+from aisec.core.targets import NothingThere, present
+from aisec.orchestrator import Config
+
+
+def test_a_path_has_to_be_there_with_something_in_it(tmp_path):
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "project").mkdir()
+    (tmp_path / "project" / "notes.txt").write_text("hello\n")
+    with pytest.raises(NothingThere, match="missing does not exist"):
+        present([tmp_path / "project", tmp_path / "missing"])
+    with pytest.raises(NothingThere, match="empty is an empty folder"):
+        present([str(tmp_path / "empty")])
+    assert isinstance(NothingThere("x"), FileNotFoundError)
+    # a folder with files, a file, and references that are not local paths
+    present([tmp_path / "project", tmp_path / "project" / "notes.txt", "hf:org/name", "https://example.com/mcp"])
+    present([])
+
+
+@pytest.mark.parametrize("scan", [scan_docs.scan, scan_workflows.scan, scan_model.scan, scan_agents.scan,
+                                  lambda paths: mcp_scan.build_inventory(paths)])
+def test_every_scanner_of_local_files_refuses_a_path_that_is_not_there(tmp_path, scan):
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(NothingThere, match="does not exist"):
+        scan([tmp_path / "missing"])
+    with pytest.raises(NothingThere, match="is an empty folder"):
+        scan([tmp_path / "empty"])
+    # a folder that has files and none of the kind looked for is a result
+    (tmp_path / "project").mkdir()
+    (tmp_path / "project" / "notes.bin").write_bytes(b"\x00\x01")
+    assert isinstance(scan([tmp_path / "project"]), dict)
+
+
+@pytest.mark.parametrize("command", [["scan", "workflows"], ["scan", "agents"], ["scan", "docs"], ["scan", "model"],
+                                     ["scan", "mcp"], ["audit", "ai"]])
+def test_the_commands_say_it_and_do_not_exit_as_a_clean_scan(tmp_path, capsys, command):
+    (tmp_path / "empty").mkdir()
+    out = tmp_path / "out.json"
+    assert main([*command, str(tmp_path / "missing"), "--out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert printed.err.strip() == f"nothing was looked at: {tmp_path / 'missing'} does not exist"
+    assert "finding(s)" not in printed.out and not out.exists()
+    assert main([*command, str(tmp_path / "empty"), "--out", str(out)]) == 2
+    assert "is an empty folder" in capsys.readouterr().err and not out.exists()
+
+
+def test_the_scheduled_scanners_fail_on_a_path_that_is_not_there(tmp_path):
+    kinds = ("scan-mcp", "scan-docs", "scan-workflows", "scan-model")
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"),
+                 collect=[{"kind": kind, "name": kind, "path": str(tmp_path / "missing")} for kind in kinds])
+    kb = KnowledgeBase(cfg.kb_path)
+    assert collect.run_collectors(cfg, kb) == []          # nothing is written, so nothing is marked as resolved
+    states = collect.health(cfg, kb)
+    assert [s["name"] for s in states if s["failing"]] == list(kinds)
+    assert all("does not exist" in s["error"] for s in states)
+    # with the project there, the same collectors run
+    (tmp_path / "missing").mkdir()
+    (tmp_path / "missing" / "README.md").write_text("# a project\n")
+    assert len(collect.run_collectors(cfg, kb, force=True)) == 4
+    assert not any(s["failing"] for s in collect.health(cfg, kb))
+
+
+def test_a_remote_mcp_server_that_does_not_answer_is_not_a_clean_scan(tmp_path, capsys):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{s.getsockname()[1]}/mcp"
+    out = tmp_path / "mcp.json"
+    assert main(["scan", "mcp", "--url", url, "--out", str(out)]) == 2      # was 0
+    printed = capsys.readouterr()
+    assert "  ! 127.0.0.1: ConnectionError" in printed.out
+    assert printed.err.strip() == "1 server(s) could not be read: not everything was looked at"
+    assert json.loads(out.read_text())["errors"]                           # what was read is written all the same
+    # as a scheduled collector: a failed run, which names the server
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"), collect=[{"kind": "scan-mcp", "name": "tools", "urls": [url]}])
+    kb = KnowledgeBase(cfg.kb_path)
+    assert collect.run_collectors(cfg, kb) == []
+    (state,) = collect.health(cfg, kb)
+    assert state["failing"] and state["error"].startswith("127.0.0.1: ConnectionError")

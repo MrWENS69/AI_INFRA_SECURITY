@@ -27,6 +27,8 @@ import time
 import zipfile
 from pathlib import Path
 
+from aisec.core.targets import present
+
 FORMAT = "aisec-model-scan/1"
 EXTENSIONS = {".pkl", ".pickle", ".joblib", ".pt", ".pth", ".bin", ".ckpt", ".npy", ".npz", ".safetensors", ".gguf",
               ".dat", ".model", ".sav", ".keras", ".h5", ".hdf5"}
@@ -367,6 +369,7 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "site-packages", "__pycach
 
 def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Path]:
     """Model files; ``exclude``: globs on paths relative to the folder given (``tests/fixtures/*``)."""
+    present(paths)      # a path that is not there is not a project with nothing to report
     out: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():

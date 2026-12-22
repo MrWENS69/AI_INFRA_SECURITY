@@ -20,6 +20,16 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- A path that does not exist was reported as a project with nothing to report by the scanners that read local
+  files: `aisec scan workflows`, `aisec scan agents`, `aisec scan docs`, `aisec scan model` and
+  `aisec scan mcp` printed "0 ...: 0 finding(s)" and exited 0, and the `scan-mcp`, `scan-docs`,
+  `scan-workflows` and `scan-model` collectors were a clean run with an empty result, after which the findings
+  of an earlier run are marked as resolved. A path with a typo, or a volume that is not mounted, looks like
+  this. Such a path, and a folder with nothing in it at all, now make the command say "nothing was looked at"
+  and exit 2 (`aisec audit ai` and `aisec export aibom` too), and the collector run fail. A folder that has
+  files and none of the kind looked for stays a result. A remote MCP server whose tools cannot be read is the
+  same case: `aisec scan mcp --url` exited 0 with the error on one line; it exits 2, and the `scan-mcp`
+  collector fails. Each command measured before and after. (#367)
 - `aisec sast` (and the `sast` collector) reported a Semgrep scan of no file as a clean one: "0 finding(s)",
   exit 0, on an empty folder (what a volume that is not mounted looks like) and on a folder with no file of
   the profile's languages. Semgrep's own report lists the files it scanned; when that list is empty the scan

@@ -18,6 +18,7 @@ from pathlib import Path
 from aisec.ai.guard import HeuristicGuard
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
+from aisec.core.targets import present
 
 FORMAT = "aisec-docs-scan/1"
 EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml"}
@@ -183,6 +184,7 @@ def scan_file(path: Path, guard=None) -> dict:
 
 
 def discover(paths: list[str | Path]) -> list[Path]:
+    present(paths)      # a path that is not there is not a project with nothing to report
     out: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():

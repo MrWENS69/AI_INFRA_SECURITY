@@ -172,6 +172,15 @@ mounted looks like, or no file of the profile's languages), the run fails and no
 gave "0 finding(s)". `recon-host` fails when the host does not answer over ssh. On the command line,
 `aisec scan zap`, `aisec sast` and `aisec recon host` say it in one line and exit 2.
 
+And for the scanners that read local files (`scan-mcp`, `scan-docs`, `scan-workflows`, `scan-model`, and the
+commands `aisec scan mcp|docs|workflows|model|agents`, `aisec audit ai`, `aisec export aibom`): a path that
+does not exist, or a folder with nothing in it at all, which is what a mount point without its volume looks
+like, is not a project with nothing to report. They gave "0 file(s): 0 finding(s)" for it; now the command
+says "nothing was looked at" and exits 2, and the collector run fails. A folder that has files and none of
+the kind looked for stays a result: the output says how many were read. A remote MCP server whose tools
+cannot be read (`--url`, `urls`, `fetch_remote`) is the same case: exit 2 for the command, which still writes
+what it read of the others, and a failed run for the `scan-mcp` collector.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)
