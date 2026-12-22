@@ -1366,7 +1366,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   in its standard security maintenance. Canonical: an LTS gets "5 years of standard security maintenance", and
   "If you continue to run Ubuntu 18.04 LTS without ESM, you will not receive any security updates after 31 May
   2023"; the `esm-apps` stream also covers the packages of universe on a release that is still supported.
-  Whether the host has Ubuntu Pro attached is not read. Checked on the current public images, read with dpkg
+  Whether the host has Ubuntu Pro attached is read by `aisec recon host` from Canonical's own client, with two
+  calls that need neither root nor the network (`pro api u.pro.status.is_attached.v1` and
+  `pro api u.pro.status.enabled_services.v1`), and kept as `os.ubuntu_pro`: attached or not, the contract still
+  valid or not, and which of `esm-infra` / `esm-apps` are enabled. Nothing else of the subscription is kept. With
+  a valid subscription and both services, these fixes are ordinary fixes to install and nothing is counted
+  apart; otherwise the finding says what is missing (no subscription, a contract that is no longer valid, a
+  service that is not enabled). Where the client is not installed or does not answer, it stays "not read". Checked on the current public images, read with dpkg
   itself: Ubuntu 18.04, 21 of 60 source packages with a fix to install, 94 fixes all published for Ubuntu Pro
   (under the release name alone: none, and "no fix yet" for vulnerabilities that have one); Ubuntu 16.04, 30
   of 62; Ubuntu 22.04, as before (3, none of them for Ubuntu Pro).

@@ -388,6 +388,12 @@ def cmd_research_versions(args) -> int:
                  + ("published for Ubuntu Pro only" if str(h["ecosystem"]).startswith("Ubuntu:")
                     else "in the long-term support of the service pack only")
                  if h.get("extended_support_only") else "")
+              + ({"delivered": "; Ubuntu Pro is attached with both of its security services: the fixes published "
+                               "for it are counted as fixes to install",
+                  "not attached": "; no Ubuntu Pro subscription is attached on this host",
+                  "contract not valid": "; Ubuntu Pro is attached and its contract is no longer valid"}.get(
+                      h.get("ubuntu_pro", ""), f"; Ubuntu Pro is attached {h['ubuntu_pro']} enabled"
+                      if str(h.get("ubuntu_pro", "")).startswith("without ") else ""))
               + (f"; the latest security advisory of its repository is dated {h['advisories_until']}"
                  if h.get("advisories_until") else "")
               + ("; its repository index only gives a SHA-1 for the advisories, which is what was checked"

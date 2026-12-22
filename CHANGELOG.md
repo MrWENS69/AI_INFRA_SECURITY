@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon host` reads whether an Ubuntu host has **Ubuntu Pro** attached, from Canonical's own client (two
+  local calls, no root, no network), and `aisec research versions` follows it: with a valid subscription and
+  both Expanded Security Maintenance services enabled, the fixes published for Ubuntu Pro are ordinary fixes to
+  install; otherwise the finding says what is missing (no subscription, a contract that is no longer valid,
+  `esm-apps` or `esm-infra` not enabled). Before, each finding ended with "Whether this host has Ubuntu Pro is
+  not read". Only attached or not, valid or not, and the two services are kept. (#297)
+
 ### Fixed
 
 - `aisec paths --validate` (labs only): the server-side dry run of an escape pod, made as a service account, did
