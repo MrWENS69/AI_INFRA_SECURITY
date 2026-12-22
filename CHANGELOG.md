@@ -36,6 +36,11 @@ minor version may change Python import paths, never the command line without a n
   JSON gets one line and exit 2 instead of a traceback. A findings file with no finding is still exported.
   The OCSF export keeps reading a list of findings, except an empty one. `aisec bench report` on a file that
   is not there or is not a bench result: one line and exit 2 instead of a traceback. (#377)
+- `aisec aibom diff --fail-on` passed when the new file was not an AI-BOM (the wrong file, the output of a
+  step that wrote nothing): every component read as removed, which is not something to review ("0 added, 0
+  changed, 15 removed; 0 to review", exit 0). Both files must now be CycloneDX documents, or the command
+  exits 2 and compares nothing. A real AI-BOM that holds no component while the old one did is a result,
+  now said in a line. (#378)
 - `aisec risk accept` and `aisec risk reopen` said it was done for a fingerprint that is not in the knowledge
   base ("deadbeef -> accepted-risk", exit 0) and wrote an event in the audit trail for a finding that does
   not exist: with a typo, the risk was believed to be set aside and the alerts went on. They now say that no

@@ -238,6 +238,39 @@ def test_diff_cli_fail_on_and_accepted(tmp_path, capsys):
     assert cli.main(["aibom", "diff", str(old), str(tmp_path / "missing.json")]) == 2
 
 
+def test_diff_refuses_a_file_that_is_not_an_ai_bom(tmp_path, capsys):
+    """#378. Measured: with `{}` or a findings document as the new file, `aisec aibom diff --fail-on low` printed
+    "0 added, 0 changed, 15 removed; 0 to review" and exited 0: every component read as removed, a removal is not
+    something to review, and the gate of the pull request passed."""
+    root = _project(tmp_path / "a", lock="anthropic==0.42.0\n")
+    real = tmp_path / "real.json"
+    real.write_text(json.dumps(aibom.build(root)))
+    held = len(json.loads(real.read_text())["components"]) + len(json.loads(real.read_text()).get("services", []))
+    assert held > 0
+    for name, text in (("empty.json", "{}"), ("findings.json", '{"format": "aisec-findings", "findings": []}'),
+                       ("list.json", "[]")):
+        other = tmp_path / name
+        other.write_text(text)
+        for old, new in ((real, other), (other, real), (other, other)):
+            assert cli.main(["aibom", "diff", str(old), str(new), "--fail-on", "low"]) == 2
+            printed = capsys.readouterr()
+            assert printed.err.strip().startswith(f"{other} is not an AI-BOM") and "nothing was compared" in printed.err
+            assert "to review" not in printed.out
+    # a real AI-BOM that holds nothing: a result (the AI components were removed), said in a line
+    emptied = json.loads(real.read_text())
+    emptied["components"], emptied["services"] = [], []
+    nothing = tmp_path / "nothing.json"
+    nothing.write_text(json.dumps(emptied))
+    assert cli.main(["aibom", "diff", str(real), str(nothing), "--fail-on", "low"]) == 0
+    printed = capsys.readouterr().out
+    assert f"holds no component and no service: all {held} of the old one read as removed" in printed
+    assert f"0 added, 0 changed, {held} removed; 0 to review" in printed
+    # two real AI-BOMs: as before, and no such line when nothing was removed
+    assert cli.main(["aibom", "diff", str(real), str(real), "--fail-on", "low"]) == 0
+    assert capsys.readouterr().out.strip() == "0 added, 0 changed, 0 removed; 0 to review"
+    assert aibom.is_bom(json.loads(real.read_text())) and not aibom.is_bom({}) and not aibom.is_bom([])
+
+
 def test_exclude(tmp_path):
     (tmp_path / "tests" / "fixtures").mkdir(parents=True)
     shutil.copy(FIX / "aibom" / "package-lock.json", tmp_path / "tests" / "fixtures" / "package-lock.json")

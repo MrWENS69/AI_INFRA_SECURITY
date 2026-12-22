@@ -2922,6 +2922,11 @@ uv run aisec aibom diff base.cdx.json pr.cdx.json --accepted .aisec/accepted.yam
 uv run aisec run -i out/aibom-diff.json          # the changes to review go through the loop like any finding
 ```
 
+Both files must be AI-BOMs (CycloneDX documents, what `aisec export aibom` writes). Another file, or the
+output of a step that wrote nothing, is refused with exit code 2: as the new file it used to read as "every
+component removed, 0 to review", and the gate passed. A real AI-BOM that holds no component while the old
+one did is a result: the command says so in a line, and its exit code is unchanged.
+
 Components are matched by identity (package without version, MCP server and its configuration file, model path,
 image and where it runs, service), so an update is a change, not a removal plus an addition.
 
