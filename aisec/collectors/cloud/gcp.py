@@ -1,0 +1,286 @@
+"""Read-only inventory of a GCP project for the attack graph (``aisec recon gcp``).
+
+Plain REST calls on the contract Google publishes in its API Discovery documents: ``CALLS`` is the list of methods,
+and tests/fixtures/gcp/discovery-extract.json (scripts/gcp_discovery_extract.py) holds their paths and response
+schemas. Every call is a ``list``, a ``get`` or a ``getIamPolicy`` (a read, although two of them are POST): the
+identity needs Viewer and Security Reviewer, nothing that writes.
+
+The inventory keeps names, flags and counts. A service-account key is its age, never its data; instance metadata
+(startup scripts) is read only to name the kind of credential found in it.
+
+The access token comes from ``AISEC_GCP_TOKEN`` or from ``gcloud auth print-access-token``.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+
+import requests
+
+from aisec.collectors.base import Context, register
+from aisec.collectors.cloud.aws import USER_DATA_SECRETS
+from aisec.core.inventory import write_inventory
+from aisec.paths import FORMAT
+from aisec.paths.gcp import DEFAULT_COMPUTE_SA, WATCHED
+
+log = logging.getLogger(__name__)
+
+HOSTS = {
+    "iam": "https://iam.googleapis.com/",
+    "crm": "https://cloudresourcemanager.googleapis.com/",
+    "compute": "https://compute.googleapis.com/",
+    "container": "https://container.googleapis.com/",
+    "storage": "https://storage.googleapis.com/",
+    "secretmanager": "https://secretmanager.googleapis.com/",
+}
+# method id -> (HTTP verb, path): the same as the Discovery documents (a test compares them)
+CALLS = {
+    "crm.projects.get": ("GET", "v1/projects/{projectId}"),
+    "crm.projects.getIamPolicy": ("POST", "v1/projects/{resource}:getIamPolicy"),
+    "iam.projects.serviceAccounts.list": ("GET", "v1/projects/{projectsId}/serviceAccounts"),
+    "iam.projects.serviceAccounts.keys.list": ("GET", "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}/keys"),
+    "iam.projects.serviceAccounts.getIamPolicy":
+        ("POST", "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}:getIamPolicy"),
+    "iam.roles.get": ("GET", "v1/roles/{rolesId}"),
+    "iam.projects.roles.get": ("GET", "v1/projects/{projectsId}/roles/{rolesId}"),
+    "compute.firewalls.list": ("GET", "compute/v1/projects/{project}/global/firewalls"),
+    "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
+    "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
+    "storage.buckets.list": ("GET", "storage/v1/b"),
+    "storage.buckets.getIamPolicy": ("GET", "storage/v1/b/{bucket}/iam"),
+    "secretmanager.projects.secrets.list": ("GET", "v1/projects/{projectsId}/secrets"),
+    "secretmanager.projects.secrets.getIamPolicy": ("GET", "v1/projects/{projectsId}/secrets/{secretsId}:getIamPolicy"),
+}
+POLICY_VERSION = 3   # the version that shows conditional role bindings
+
+
+def access_token() -> str:
+    """AISEC_GCP_TOKEN, else the gcloud CLI's token. Empty when neither is there."""
+    token = os.getenv("AISEC_GCP_TOKEN", "").strip()
+    if token or not shutil.which("gcloud"):
+        return token
+    try:
+        done = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, timeout=30,
+                              check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _bindings(policy: dict | None) -> list[dict]:
+    return [{"role": b.get("role", ""), "members": sorted(b.get("members") or []),
+             "conditional": bool(b.get("condition"))} for b in (policy or {}).get("bindings") or []]
+
+
+def _last(url: str) -> str:
+    return url.rstrip("/").rsplit("/", 1)[-1]
+
+
+class GcpRecon:
+    """``endpoint`` sends every API to one base URL (the lab server, an emulator); no token is sent then unless
+    one is given."""
+
+    def __init__(self, project: str, endpoint: str | None = None, token: str | None = None,
+                 session: requests.Session | None = None, timeout: int = 30, now: datetime | None = None):
+        self.project = project
+        self.endpoint = endpoint.rstrip("/") + "/" if endpoint else None
+        self.token = token if token is not None else ("" if endpoint else access_token())
+        self.session = session or requests.Session()
+        self.timeout = timeout
+        self.now = now or datetime.now(timezone.utc)
+        self.errors: list[dict] = []
+        self.requests: list[tuple[str, str]] = []   # (method id, URL path) of every call made
+
+    def _call(self, method: str, params: dict | None = None, query: dict | None = None,
+              body: dict | None = None) -> dict | None:
+        verb, template = CALLS[method]
+        path = template.format(**{k: quote(str(v), safe="") for k, v in (params or {}).items()})
+        url = (self.endpoint or HOSTS[method.split(".", 1)[0]]) + path
+        self.requests.append((method, path))
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        try:
+            r = self.session.request(verb, url, params=query, json=body if verb == "POST" else None, headers=headers,
+                                     timeout=self.timeout)
+        except requests.RequestException as e:
+            self.errors.append({"call": method, "status": 0, "reason": type(e).__name__})
+            return None
+        if r.status_code != 200:
+            reason = ""
+            try:
+                reason = str(((r.json() or {}).get("error") or {}).get("status") or "")
+            except ValueError:
+                pass
+            self.errors.append({"call": method, "status": r.status_code, "reason": reason})
+            return None
+        try:
+            return r.json()
+        except ValueError:
+            self.errors.append({"call": method, "status": 200, "reason": "not JSON"})
+            return None
+
+    def _pages(self, method: str, key: str, params: dict | None = None, query: dict | None = None) -> list:
+        items: list = []
+        query = dict(query or {})
+        while True:
+            page = self._call(method, params, query)
+            if page is None:
+                return items
+            got = page.get(key) or []
+            items.extend(got.items() if isinstance(got, dict) else got)   # aggregated lists are maps by scope
+            if not page.get("nextPageToken"):
+                return items
+            query["pageToken"] = page["nextPageToken"]
+
+    def _age_days(self, stamp: str) -> int:
+        try:
+            return max((self.now - datetime.fromisoformat(stamp.replace("Z", "+00:00"))).days, 0)
+        except (ValueError, TypeError):
+            return 0
+
+    def _expired(self, stamp: str) -> bool:
+        try:
+            return datetime.fromisoformat(stamp.replace("Z", "+00:00")) < self.now
+        except (ValueError, TypeError, AttributeError):
+            return False
+
+    def _service_accounts(self) -> list[dict]:
+        out = []
+        for sa in self._pages("iam.projects.serviceAccounts.list", "accounts", {"projectsId": self.project}):
+            email = sa.get("email", "")
+            ids = {"projectsId": self.project, "serviceAccountsId": email}
+            keys = (self._call("iam.projects.serviceAccounts.keys.list", ids, {"keyTypes": "USER_MANAGED"}) or {})
+            policy = self._call("iam.projects.serviceAccounts.getIamPolicy", ids,
+                                {"options.requestedPolicyVersion": POLICY_VERSION})
+            out.append({"email": email, "name": sa.get("displayName", ""), "disabled": bool(sa.get("disabled")),
+                        "default": email.endswith(DEFAULT_COMPUTE_SA),
+                        "keys": [{"age_days": self._age_days(k.get("validAfterTime", "")),
+                                  "expired": self._expired(k.get("validBeforeTime", "")),
+                                  "disabled": bool(k.get("disabled"))} for k in keys.get("keys") or []],
+                        "bindings": _bindings(policy)})
+        return out
+
+    def _role(self, role: str) -> list[str] | None:
+        """The watched permissions of a role (predefined or custom of this project); None when it cannot be read."""
+        if role.startswith("roles/"):
+            got = self._call("iam.roles.get", {"rolesId": role.split("/", 1)[1]})
+        elif role.startswith(f"projects/{self.project}/roles/"):
+            got = self._call("iam.projects.roles.get", {"projectsId": self.project, "rolesId": _last(role)})
+        else:  # a custom role of the organization: not readable with project access
+            return None
+        return None if got is None else sorted(WATCHED & set(got.get("includedPermissions") or []))
+
+    def _firewalls(self) -> list[dict]:
+        def ports(entries):
+            return [{"protocol": str(e.get("IPProtocol", "")).lower(), "ports": list(e.get("ports") or [])}
+                    for e in entries or []]
+
+        return [{"name": f.get("name", ""), "network": _last(f.get("network", "")),
+                 "direction": f.get("direction") or "INGRESS", "disabled": bool(f.get("disabled")),
+                 "priority": f.get("priority", 1000), "source_ranges": list(f.get("sourceRanges") or []),
+                 "target_tags": list(f.get("targetTags") or []),
+                 "target_service_accounts": list(f.get("targetServiceAccounts") or []),
+                 "allowed": ports(f.get("allowed")), "denied": ports(f.get("denied"))}
+                for f in self._pages("compute.firewalls.list", "items", {"project": self.project})]
+
+    def _instances(self) -> list[dict]:
+        out = []
+        for _scope, scoped in self._pages("compute.instances.aggregatedList", "items", {"project": self.project}):
+            for i in (scoped or {}).get("instances") or []:
+                nics = i.get("networkInterfaces") or []
+                sa = (i.get("serviceAccounts") or [{}])[0]
+                text = "\n".join(str(item.get("value", "")) for item in (i.get("metadata") or {}).get("items") or [])
+                out.append({"name": i.get("name", ""), "zone": _last(i.get("zone", "")), "status": i.get("status", ""),
+                            "tags": list((i.get("tags") or {}).get("items") or []),
+                            "networks": sorted({_last(n.get("network", "")) for n in nics if n.get("network")}),
+                            "private_ip": next((n["networkIP"] for n in nics if n.get("networkIP")), ""),
+                            "public_ips": sorted({c["natIP"] for n in nics for c in n.get("accessConfigs") or []
+                                                  if c.get("natIP")}),
+                            "service_account": sa.get("email", ""), "scopes": list(sa.get("scopes") or []),
+                            # kinds only, never the values
+                            "metadata_secrets": sorted(k for k, rx in USER_DATA_SECRETS.items() if rx.search(text))})
+        return out
+
+    def _clusters(self) -> list[dict]:
+        got = self._call("container.projects.locations.clusters.list",
+                         {"projectsId": self.project, "locationsId": "-"}) or {}
+        out = []
+        for c in got.get("clusters") or []:
+            ip = (c.get("controlPlaneEndpointsConfig") or {}).get("ipEndpointsConfig")
+            private = c.get("privateClusterConfig") or {}
+            if ip is not None:   # the current field; privateClusterConfig.enablePrivateEndpoint is its deprecated mirror
+                public = bool(ip.get("enabled", True)) and bool(ip.get("enablePublicEndpoint", True))
+                networks = ip.get("authorizedNetworksConfig") or c.get("masterAuthorizedNetworksConfig") or {}
+            else:
+                public = not private.get("enablePrivateEndpoint")
+                networks = c.get("masterAuthorizedNetworksConfig") or {}
+            out.append({
+                "name": c.get("name", ""), "location": c.get("location", ""), "endpoint": c.get("endpoint", ""),
+                "private_endpoint": private.get("privateEndpoint") or (ip or {}).get("privateEndpoint") or "",
+                "version": c.get("currentMasterVersion", ""), "public": public,
+                "authorized_networks": {"enabled": bool(networks.get("enabled")),
+                                        "cidrs": [b.get("cidrBlock", "") for b in networks.get("cidrBlocks") or []]},
+                "workload_pool": (c.get("workloadIdentityConfig") or {}).get("workloadPool", ""),
+                "legacy_abac": bool((c.get("legacyAbac") or {}).get("enabled")),
+                "autopilot": bool((c.get("autopilot") or {}).get("enabled")),
+                "node_pools": [{"name": p.get("name", ""),
+                                "service_account": (p.get("config") or {}).get("serviceAccount") or "default",
+                                "scopes": list((p.get("config") or {}).get("oauthScopes") or []),
+                                "metadata_mode": ((p.get("config") or {}).get("workloadMetadataConfig") or {})
+                                .get("mode") or "MODE_UNSPECIFIED"} for p in c.get("nodePools") or []]})
+        return out
+
+    def _buckets(self) -> list[dict]:
+        out = []
+        for b in self._pages("storage.buckets.list", "items", query={"project": self.project}):
+            iam = b.get("iamConfiguration") or {}
+            policy = self._call("storage.buckets.getIamPolicy", {"bucket": b.get("name", "")},
+                                {"optionsRequestedPolicyVersion": POLICY_VERSION})
+            out.append({"name": b.get("name", ""), "location": b.get("location", ""),
+                        "public_access_prevention": iam.get("publicAccessPrevention", ""),
+                        "uniform": bool((iam.get("uniformBucketLevelAccess") or {}).get("enabled")),
+                        "bindings": _bindings(policy)})
+        return out
+
+    def _secrets(self) -> list[dict]:
+        out = []
+        for s in self._pages("secretmanager.projects.secrets.list", "secrets", {"projectsId": self.project}):
+            name = _last(s.get("name", ""))
+            policy = self._call("secretmanager.projects.secrets.getIamPolicy",
+                                {"projectsId": self.project, "secretsId": name},
+                                {"options.requestedPolicyVersion": POLICY_VERSION})
+            out.append({"name": name, "bindings": _bindings(policy)})   # the name and who reads it, never a version
+        return out
+
+    def collect(self) -> dict:
+        project = self._call("crm.projects.get", {"projectId": self.project}) or {}
+        policy = self._call("crm.projects.getIamPolicy", {"resource": self.project},
+                            body={"options": {"requestedPolicyVersion": POLICY_VERSION}})
+        inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
+               "project_number": str(project.get("projectNumber") or ""),
+               "bindings": _bindings(policy), "service_accounts": self._service_accounts(),
+               "firewalls": self._firewalls(), "instances": self._instances(), "gke_clusters": self._clusters(),
+               "buckets": self._buckets(), "secrets": self._secrets()}
+        bound = {b["role"] for b in inv["bindings"]}
+        for kind in ("service_accounts", "buckets", "secrets"):
+            bound |= {b["role"] for item in inv[kind] for b in item["bindings"]}
+        roles = {role: self._role(role) for role in sorted(bound) if role}
+        inv["roles"] = {role: perms for role, perms in roles.items() if perms is not None}
+        inv["errors"] = self.errors
+        for e in self.errors:
+            log.warning("recon gcp: %s answered %s %s", e["call"], e["status"], e["reason"])
+        return inv
+
+
+@register("recon-gcp", keys={"project", "endpoint"})
+def scheduled(spec: dict, ctx: Context) -> Path:
+    """``recon-gcp``: read-only GCP project inventory -> attack paths (``project``; ``endpoint`` for the lab)."""
+    recon = GcpRecon(project=spec["project"], endpoint=spec.get("endpoint"))
+    if not recon.endpoint and not recon.token:
+        raise RuntimeError("no GCP access token: set AISEC_GCP_TOKEN or log in with gcloud")
+    write_inventory(ctx.out, recon.collect())
+    return ctx.out

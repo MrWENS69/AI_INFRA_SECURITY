@@ -66,9 +66,14 @@ collect:
   #   region: eu-west-1
   #   every_hours: 24
   #   # endpoint: http://127.0.0.1:15000   # the moto lab
+  # - kind: recon-gcp           # read-only project inventory -> attack paths (AISEC_GCP_TOKEN or gcloud; Viewer +
+  #   project: <project id>     # Security Reviewer)
+  #   every_hours: 24
+  #   # endpoint: http://127.0.0.1:18470   # the lab (lab/gcp/api_lab.py)
   # - kind: recon-k8s           # read-only cluster inventory -> attack paths (get/list, secrets as names only)
   #   kubeconfig: ~/.kube/config  # or api: http://127.0.0.1:8001 behind `kubectl proxy` (EKS / GKE / AKS auth plugins)
   #   combine_with: recon-aws   # EKS: one graph with the AWS account (IRSA, Pod Identity, node role via IMDS)
+  #                             # (or a recon-gcp collector for GKE: Workload Identity, node service account)
   #   every_hours: 24
   # - kind: recon-web           # what the internet sees: TLS, redirect, headers, cookies, exposed files (GET only)
   #   urls: [https://<site>/]

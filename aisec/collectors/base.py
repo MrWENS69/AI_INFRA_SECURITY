@@ -27,6 +27,7 @@ SCOPE_KEYS = frozenset({"urls", "url", "scope", "authorized"})   # active checks
 
 BUILTIN = {
     "recon-aws": "aisec.collectors.cloud.aws",
+    "recon-gcp": "aisec.collectors.cloud.gcp",
     "recon-k8s": "aisec.collectors.kubernetes.recon",
     "recon-host": "aisec.collectors.host.linux",
     "recon-web": "aisec.collectors.web.recon",

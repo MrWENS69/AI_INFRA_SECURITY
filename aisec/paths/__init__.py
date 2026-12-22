@@ -49,7 +49,8 @@ Any other conditional Deny is ignored and conditional Allow counts, so a path st
 not a proof. Bucket policies are read for same-account access (grants and explicit Denies).
 
 Modules: ``graph`` (nodes, edges, paths, choke points, findings on a path, Mermaid), ``aws`` (IAM evaluation and
-AWS moves), ``kubernetes`` (Kubernetes moves), ``eks`` (one graph for a cluster and its AWS account), ``netpol``
+AWS moves), ``gcp`` (GCP IAM bindings, firewall rules and the GKE moves), ``kubernetes`` (Kubernetes moves), ``eks``
+(one graph for a cluster and its cloud account), ``netpol``
 (NetworkPolicies), ``remedies`` (fixes for a step: Custodian policies, Kubernetes plans, quarantine), ``build``
 (inventory -> graph -> findings). Callers import from ``aisec.paths``. Imports ``aisec.core`` and ``aisec.ai``.
 """

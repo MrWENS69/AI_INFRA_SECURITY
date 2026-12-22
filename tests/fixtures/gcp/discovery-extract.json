@@ -1,0 +1,593 @@
+{
+ "methods": {
+  "compute.firewalls.list": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/global/firewalls",
+   "query": [
+    "filter",
+    "maxResults",
+    "orderBy",
+    "pageToken",
+    "returnPartialSuccess"
+   ],
+   "response": "compute.FirewallList"
+  },
+  "compute.instances.aggregatedList": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/aggregated/instances",
+   "query": [
+    "filter",
+    "includeAllScopes",
+    "maxResults",
+    "orderBy",
+    "pageToken",
+    "returnPartialSuccess",
+    "serviceProjectNumber"
+   ],
+   "response": "compute.InstanceAggregatedList"
+  },
+  "container.projects.locations.clusters.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/locations/{locationsId}/clusters",
+   "query": [
+    "projectId",
+    "zone"
+   ],
+   "response": "container.ListClustersResponse"
+  },
+  "crm.projects.get": {
+   "http": "GET",
+   "path": "v1/projects/{projectId}",
+   "query": [],
+   "response": "crm.Project"
+  },
+  "crm.projects.getIamPolicy": {
+   "http": "POST",
+   "path": "v1/projects/{resource}:getIamPolicy",
+   "query": [],
+   "response": "crm.Policy"
+  },
+  "iam.projects.roles.get": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/roles/{rolesId}",
+   "query": [],
+   "response": "iam.Role"
+  },
+  "iam.projects.serviceAccounts.getIamPolicy": {
+   "http": "POST",
+   "path": "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}:getIamPolicy",
+   "query": [
+    "options.requestedPolicyVersion"
+   ],
+   "response": "iam.Policy"
+  },
+  "iam.projects.serviceAccounts.keys.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/serviceAccounts/{serviceAccountsId}/keys",
+   "query": [
+    "keyTypes"
+   ],
+   "response": "iam.ListServiceAccountKeysResponse"
+  },
+  "iam.projects.serviceAccounts.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/serviceAccounts",
+   "query": [
+    "pageSize",
+    "pageToken"
+   ],
+   "response": "iam.ListServiceAccountsResponse"
+  },
+  "iam.roles.get": {
+   "http": "GET",
+   "path": "v1/roles/{rolesId}",
+   "query": [],
+   "response": "iam.Role"
+  },
+  "secretmanager.projects.secrets.getIamPolicy": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/secrets/{secretsId}:getIamPolicy",
+   "query": [
+    "options.requestedPolicyVersion"
+   ],
+   "response": "secretmanager.Policy"
+  },
+  "secretmanager.projects.secrets.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/secrets",
+   "query": [
+    "filter",
+    "pageSize",
+    "pageToken"
+   ],
+   "response": "secretmanager.ListSecretsResponse"
+  },
+  "storage.buckets.getIamPolicy": {
+   "http": "GET",
+   "path": "storage/v1/b/{bucket}/iam",
+   "query": [
+    "optionsRequestedPolicyVersion",
+    "userProject"
+   ],
+   "response": "storage.Policy"
+  },
+  "storage.buckets.list": {
+   "http": "GET",
+   "path": "storage/v1/b",
+   "query": [
+    "maxResults",
+    "pageToken",
+    "prefix",
+    "project",
+    "projection",
+    "returnPartialSuccess",
+    "softDeleted",
+    "userProject"
+   ],
+   "response": "storage.Buckets"
+  }
+ },
+ "revisions": {
+  "compute": "20261210",
+  "container": "20261210",
+  "crm": "20261210",
+  "iam": "20261214",
+  "secretmanager": "20261211",
+  "storage": "20261215"
+ },
+ "schemas": {
+  "compute.AccessConfig": {
+   "kind": "string",
+   "name": "string",
+   "natIP": "string",
+   "type": "string"
+  },
+  "compute.Firewall": {
+   "allowed": [
+    {
+     "IPProtocol": "string",
+     "ports": [
+      "string"
+     ]
+    }
+   ],
+   "denied": [
+    {
+     "IPProtocol": "string",
+     "ports": [
+      "string"
+     ]
+    }
+   ],
+   "description": "string",
+   "direction": "string",
+   "disabled": "boolean",
+   "id": "string",
+   "kind": "string",
+   "name": "string",
+   "network": "string",
+   "priority": "integer",
+   "selfLink": "string",
+   "sourceRanges": [
+    "string"
+   ],
+   "sourceServiceAccounts": [
+    "string"
+   ],
+   "sourceTags": [
+    "string"
+   ],
+   "targetServiceAccounts": [
+    "string"
+   ],
+   "targetTags": [
+    "string"
+   ]
+  },
+  "compute.FirewallList": {
+   "id": "string",
+   "items": [
+    {
+     "$ref": "compute.Firewall"
+    }
+   ],
+   "kind": "string",
+   "nextPageToken": "string"
+  },
+  "compute.Instance": {
+   "id": "string",
+   "kind": "string",
+   "labels": {
+    "*": "string"
+   },
+   "metadata": {
+    "$ref": "compute.Metadata"
+   },
+   "name": "string",
+   "networkInterfaces": [
+    {
+     "$ref": "compute.NetworkInterface"
+    }
+   ],
+   "selfLink": "string",
+   "serviceAccounts": [
+    {
+     "$ref": "compute.ServiceAccount"
+    }
+   ],
+   "status": "string",
+   "tags": {
+    "$ref": "compute.Tags"
+   },
+   "zone": "string"
+  },
+  "compute.InstanceAggregatedList": {
+   "id": "string",
+   "items": {
+    "*": {
+     "$ref": "compute.InstancesScopedList"
+    }
+   },
+   "kind": "string",
+   "nextPageToken": "string"
+  },
+  "compute.InstancesScopedList": {
+   "instances": [
+    {
+     "$ref": "compute.Instance"
+    }
+   ]
+  },
+  "compute.Metadata": {
+   "fingerprint": "string",
+   "items": [
+    {
+     "key": "string",
+     "value": "string"
+    }
+   ],
+   "kind": "string"
+  },
+  "compute.NetworkInterface": {
+   "accessConfigs": [
+    {
+     "$ref": "compute.AccessConfig"
+    }
+   ],
+   "ipv6AccessConfigs": [
+    {
+     "$ref": "compute.AccessConfig"
+    }
+   ],
+   "name": "string",
+   "network": "string",
+   "networkIP": "string",
+   "subnetwork": "string"
+  },
+  "compute.ServiceAccount": {
+   "email": "string",
+   "scopes": [
+    "string"
+   ]
+  },
+  "compute.Tags": {
+   "fingerprint": "string",
+   "items": [
+    "string"
+   ]
+  },
+  "container.Autopilot": {
+   "enabled": "boolean"
+  },
+  "container.CidrBlock": {
+   "cidrBlock": "string",
+   "displayName": "string"
+  },
+  "container.Cluster": {
+   "autopilot": {
+    "$ref": "container.Autopilot"
+   },
+   "controlPlaneEndpointsConfig": {
+    "$ref": "container.ControlPlaneEndpointsConfig"
+   },
+   "currentMasterVersion": "string",
+   "endpoint": "string",
+   "legacyAbac": {
+    "$ref": "container.LegacyAbac"
+   },
+   "location": "string",
+   "masterAuthorizedNetworksConfig": {
+    "$ref": "container.MasterAuthorizedNetworksConfig"
+   },
+   "name": "string",
+   "nodePools": [
+    {
+     "$ref": "container.NodePool"
+    }
+   ],
+   "privateClusterConfig": {
+    "$ref": "container.PrivateClusterConfig"
+   },
+   "status": "string",
+   "workloadIdentityConfig": {
+    "$ref": "container.WorkloadIdentityConfig"
+   }
+  },
+  "container.ControlPlaneEndpointsConfig": {
+   "dnsEndpointConfig": {
+    "$ref": "container.DNSEndpointConfig"
+   },
+   "ipEndpointsConfig": {
+    "$ref": "container.IPEndpointsConfig"
+   }
+  },
+  "container.DNSEndpointConfig": {
+   "allowExternalTraffic": "boolean",
+   "enableK8sCertsViaDns": "boolean",
+   "enableK8sTokensViaDns": "boolean",
+   "endpoint": "string"
+  },
+  "container.IPEndpointsConfig": {
+   "authorizedNetworksConfig": {
+    "$ref": "container.MasterAuthorizedNetworksConfig"
+   },
+   "enablePublicEndpoint": "boolean",
+   "enabled": "boolean",
+   "privateEndpoint": "string",
+   "publicEndpoint": "string"
+  },
+  "container.LegacyAbac": {
+   "enabled": "boolean"
+  },
+  "container.ListClustersResponse": {
+   "clusters": [
+    {
+     "$ref": "container.Cluster"
+    }
+   ],
+   "missingZones": [
+    "string"
+   ]
+  },
+  "container.MasterAuthorizedNetworksConfig": {
+   "cidrBlocks": [
+    {
+     "$ref": "container.CidrBlock"
+    }
+   ],
+   "enabled": "boolean",
+   "gcpPublicCidrsAccessEnabled": "boolean",
+   "privateEndpointEnforcementEnabled": "boolean"
+  },
+  "container.NodeConfig": {
+   "machineType": "string",
+   "oauthScopes": [
+    "string"
+   ],
+   "serviceAccount": "string",
+   "workloadMetadataConfig": {
+    "$ref": "container.WorkloadMetadataConfig"
+   }
+  },
+  "container.NodePool": {
+   "config": {
+    "$ref": "container.NodeConfig"
+   },
+   "name": "string",
+   "status": "string"
+  },
+  "container.PrivateClusterConfig": {
+   "enablePrivateEndpoint": "boolean",
+   "enablePrivateNodes": "boolean",
+   "privateEndpoint": "string",
+   "publicEndpoint": "string"
+  },
+  "container.WorkloadIdentityConfig": {
+   "workloadPool": "string"
+  },
+  "container.WorkloadMetadataConfig": {
+   "mode": "string"
+  },
+  "crm.Binding": {
+   "condition": {
+    "$ref": "crm.Expr"
+   },
+   "members": [
+    "string"
+   ],
+   "role": "string"
+  },
+  "crm.Expr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
+  },
+  "crm.Policy": {
+   "auditConfigs": [
+    "object"
+   ],
+   "bindings": [
+    {
+     "$ref": "crm.Binding"
+    }
+   ],
+   "etag": "string",
+   "version": "integer"
+  },
+  "crm.Project": {
+   "lifecycleState": "string",
+   "name": "string",
+   "projectId": "string",
+   "projectNumber": "string"
+  },
+  "iam.Binding": {
+   "condition": {
+    "$ref": "iam.Expr"
+   },
+   "members": [
+    "string"
+   ],
+   "role": "string"
+  },
+  "iam.Expr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
+  },
+  "iam.ListServiceAccountKeysResponse": {
+   "keys": [
+    {
+     "$ref": "iam.ServiceAccountKey"
+    }
+   ]
+  },
+  "iam.ListServiceAccountsResponse": {
+   "accounts": [
+    {
+     "$ref": "iam.ServiceAccount"
+    }
+   ],
+   "nextPageToken": "string"
+  },
+  "iam.Policy": {
+   "auditConfigs": [
+    "object"
+   ],
+   "bindings": [
+    {
+     "$ref": "iam.Binding"
+    }
+   ],
+   "etag": "string",
+   "version": "integer"
+  },
+  "iam.Role": {
+   "deleted": "boolean",
+   "description": "string",
+   "etag": "string",
+   "includedPermissions": [
+    "string"
+   ],
+   "name": "string",
+   "stage": "string",
+   "title": "string"
+  },
+  "iam.ServiceAccount": {
+   "description": "string",
+   "disabled": "boolean",
+   "displayName": "string",
+   "email": "string",
+   "etag": "string",
+   "name": "string",
+   "oauth2ClientId": "string",
+   "projectId": "string",
+   "uniqueId": "string"
+  },
+  "iam.ServiceAccountKey": {
+   "disableReason": "string",
+   "disabled": "boolean",
+   "extendedStatus": [
+    "object"
+   ],
+   "keyAlgorithm": "string",
+   "keyOrigin": "string",
+   "keyType": "string",
+   "name": "string",
+   "privateKeyData": "string",
+   "privateKeyType": "string",
+   "publicKeyData": "string",
+   "validAfterTime": "string",
+   "validBeforeTime": "string"
+  },
+  "secretmanager.Binding": {
+   "condition": {
+    "$ref": "secretmanager.Expr"
+   },
+   "members": [
+    "string"
+   ],
+   "role": "string"
+  },
+  "secretmanager.Expr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
+  },
+  "secretmanager.ListSecretsResponse": {
+   "nextPageToken": "string",
+   "secrets": [
+    {
+     "$ref": "secretmanager.Secret"
+    }
+   ],
+   "totalSize": "integer"
+  },
+  "secretmanager.Policy": {
+   "auditConfigs": [
+    "object"
+   ],
+   "bindings": [
+    {
+     "$ref": "secretmanager.Binding"
+    }
+   ],
+   "etag": "string",
+   "version": "integer"
+  },
+  "secretmanager.Secret": {
+   "createTime": "string",
+   "labels": {
+    "*": "string"
+   },
+   "name": "string"
+  },
+  "storage.Bucket": {
+   "iamConfiguration": {
+    "bucketPolicyOnly": {
+     "enabled": "boolean",
+     "lockedTime": "string"
+    },
+    "publicAccessPrevention": "string",
+    "uniformBucketLevelAccess": {
+     "enabled": "boolean",
+     "lockedTime": "string"
+    }
+   },
+   "id": "string",
+   "kind": "string",
+   "location": "string",
+   "name": "string"
+  },
+  "storage.Buckets": {
+   "items": [
+    {
+     "$ref": "storage.Bucket"
+    }
+   ],
+   "kind": "string",
+   "nextPageToken": "string",
+   "unreachable": [
+    "string"
+   ]
+  },
+  "storage.Policy": {
+   "bindings": [
+    {
+     "condition": "object",
+     "members": [
+      "string"
+     ],
+     "role": "string"
+    }
+   ],
+   "etag": "string",
+   "kind": "string",
+   "resourceId": "string",
+   "version": "integer"
+  }
+ },
+ "source": "Google API Discovery documents, https://<api>.googleapis.com/$discovery/rest?version=v1"
+}

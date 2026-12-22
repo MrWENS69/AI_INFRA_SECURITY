@@ -28,6 +28,8 @@ from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
 from aisec.paths import FORMAT, IRSA_ANNOTATION, combine, netpol
 
+GKE_NODE_POOL_LABEL = "cloud.google.com/gke-nodepool"   # the node pool's name, on every GKE node
+
 LISTS = {
     "pods": "/api/v1/pods",
     "services": "/api/v1/services",
@@ -274,7 +276,8 @@ class K8sRecon:
                                   "role_arn": (meta(a).get("annotations") or {}).get(IRSA_ANNOTATION, "")}
                                  for a in raw["service_accounts"]],
             "nodes": [{"name": meta(n).get("name", ""), "provider_id": (n.get("spec") or {}).get("providerID", ""),
-                       "addresses": [a.get("address", "") for a in (n.get("status") or {}).get("addresses", []) or []]}
+                       "addresses": [a.get("address", "") for a in (n.get("status") or {}).get("addresses", []) or []],
+                       "pool": (meta(n).get("labels") or {}).get(GKE_NODE_POOL_LABEL, "")}
                       for n in raw["nodes"]],
             "oidc_issuer": self._issuer(),
             "roles": [rbac(r) for r in raw["roles"]], "cluster_roles": [rbac(r) for r in raw["cluster_roles"]],
@@ -292,13 +295,14 @@ class K8sRecon:
 
 @register("recon-k8s", keys={"kubeconfig", "api", "context", "combine_with", "in_cluster"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws collector>`` adds the
-    pod -> IAM role moves of EKS (IRSA, Pod Identity, node role)."""
+    """``recon-k8s``: read-only cluster inventory -> attack paths; ``combine_with: <recon-aws or recon-gcp
+    collector>`` adds the pod -> cloud identity moves (EKS: IRSA, Pod Identity, node role; GKE: Workload Identity,
+    node service account)."""
     inv = K8sRecon(kubeconfig=spec.get("kubeconfig"), api=spec.get("api"), context=spec.get("context"),
                    in_cluster=bool(spec.get("in_cluster"))).collect()
-    aws = last_output(ctx.kb, spec["combine_with"]) if spec.get("combine_with") else None
-    if spec.get("combine_with") and aws is None:
+    cloud = last_output(ctx.kb, spec["combine_with"]) if spec.get("combine_with") else None
+    if spec.get("combine_with") and cloud is None:
         logging.getLogger(__name__).warning("collector %s: no output of %s yet, Kubernetes graph only", ctx.name,
                                             spec["combine_with"])
-    ctx.out.write_text(json.dumps(combine([json.loads(aws.read_text()), inv]) if aws else inv, indent=1))
+    ctx.out.write_text(json.dumps(combine([json.loads(cloud.read_text()), inv]) if cloud else inv, indent=1))
     return ctx.out
