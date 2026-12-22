@@ -240,9 +240,19 @@ class AzureRecon:
             rule(r) for r in [*((n.get("properties") or {}).get("securityRules") or []),
                               *((n.get("properties") or {}).get("defaultSecurityRules") or [])]]}
                 for n in self._list("NetworkSecurityGroups_ListAll")}
+        networks = self._list("VirtualNetworks_ListAll")
+        self.prefixes = {_key(sn.get("id", "")): (sn.get("properties") or {}).get("addressPrefix") or ""
+                         for vnet in networks for sn in (vnet.get("properties") or {}).get("subnets") or []}
         subnets = {_key(sn.get("id", "")): _key(((sn.get("properties") or {}).get("networkSecurityGroup") or {}).get("id", ""))
-                   for vnet in self._list("VirtualNetworks_ListAll")
+                   for vnet in networks
                    for sn in (vnet.get("properties") or {}).get("subnets") or []}
+        # the peerings of each virtual network, as that network sees them: a private endpoint is reached from a
+        # peered network too
+        self.peerings = [{"network": _key(vnet.get("id", "")), "name": peering.get("name", ""),
+                          "remote": _key(((peering.get("properties") or {}).get("remoteVirtualNetwork") or {}).get("id", "")),
+                          "state": (peering.get("properties") or {}).get("peeringState", ""),
+                          "access": (peering.get("properties") or {}).get("allowVirtualNetworkAccess") is not False}
+                         for vnet in networks for peering in (vnet.get("properties") or {}).get("virtualNetworkPeerings") or []]
         public = {_key(p.get("id", "")): {"ip": (p.get("properties") or {}).get("ipAddress", ""),
                                           "sku": (p.get("sku") or {}).get("name", "")}
                   for p in self._list("PublicIPAddresses_ListAll")}
@@ -316,6 +326,8 @@ class AzureRecon:
                            for c in p.get("gatewayIPConfigurations") or []), "")
             if routes:
                 out.append({"id": _key(gw.get("id", "")), "name": gw.get("name", ""), "subnet": subnet,
+                            # where the gateway's own connections to the backends come from
+                            "subnet_prefix": self.prefixes.get(subnet, ""),
                             "subnet_nsg": subnets.get(subnet, ""),
                             "waf": bool((p.get("webApplicationFirewallConfiguration") or {}).get("enabled")
                                         or (p.get("firewallPolicy") or {}).get("id")),
@@ -501,7 +513,7 @@ class AzureRecon:
                "role_assignments": assignments, **eligible, "role_definitions": self._roles(held),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
-               "application_gateways": gateways,
+               "application_gateways": gateways, "peerings": self.peerings,
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
                "key_vaults": self._vaults(endpoints),
                **self._directory(held), "errors": self.errors}

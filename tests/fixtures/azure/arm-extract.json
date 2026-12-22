@@ -1002,6 +1002,18 @@
           }
          }
         }
+       ],
+       "virtualNetworkPeerings": [
+        {
+         "name": "string",
+         "properties": {
+          "allowVirtualNetworkAccess": "boolean",
+          "peeringState": "string",
+          "remoteVirtualNetwork": {
+           "id": "string"
+          }
+         }
+        }
        ]
       }
      }

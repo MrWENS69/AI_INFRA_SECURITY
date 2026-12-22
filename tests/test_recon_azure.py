@@ -15,7 +15,7 @@ from aisec.collectors.cloud.azure import CALLS, AzureRecon
 from aisec.core.models import Severity
 from aisec.ingest import azure as azure_findings
 from aisec.paths import ADMIN, INTERNET, K8S_ADMIN, build_graph, combine, inventory_findings
-from aisec.paths.azure import Subscription, allowed_from_internet, closed, grants, in_scope, open_ports
+from aisec.paths.azure import Subscription, allowed_from_internet, closed, grants, in_scope, lets_gateway_in, open_ports
 from aisec.paths.graph import subtract as _minus
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1323,7 +1323,7 @@ def test_application_gateways_are_read_with_what_their_public_listeners_publish(
     # only the routes of a listener on a public frontend are kept: the private listener leads nowhere from outside
     assert inv["application_gateways"] == [{
         "id": AGW, "name": "agw-shop", "subnet": f"{NET}/virtualnetworks/vnet-prod/subnets/snet-agw",
-        "subnet_nsg": f"{NET}/networksecuritygroups/nsg-snet-agw", "waf": False,
+        "subnet_prefix": "10.10.9.0/24", "subnet_nsg": f"{NET}/networksecuritygroups/nsg-snet-agw", "waf": False,
         "routes": [{"listener": "shop-https", "frontend": "203.0.113.80", "port": 443, "protocol": "Https",
                     "pool": f"{AGW}/backendaddresspools/pool-shop", "addresses": ["10.10.2.12"], "backend_port": 8080}]}]
     assert "shop.example.com" not in json.dumps(inv)                       # the host name of a listener is not kept
@@ -1335,12 +1335,13 @@ def test_a_machine_behind_a_public_listener_is_a_way_in_to_its_web_application(i
     shop = _vm(inv, "vm-shop")
     assert open_ports(inv, shop) == []                                      # no public address, no load balancer
     assert published(inv, shop) == [{"gateway": "agw-shop", "frontend": "203.0.113.80", "port": 443,
-                                     "rule": "allow-clients-https", "backend_port": 8080, "waf": False}]
+                                     "rule": "allow-clients-https", "backend_port": 8080, "waf": False,
+                                     "backend_checked": True}]
     way_in = _edges(build_graph(inv))[(INTERNET, SHOP)]
     assert way_in.cost == 1 and way_in.technique == (
         "web application published by application gateway agw-shop (203.0.113.80:443 to port 8080 "
         "(allow-clients-https)): the gateway opens its own connection to the machine, so this application is what is "
-        "reached, not its other ports; whether the machine's security groups let the gateway's subnet in is not checked")
+        "reached, not its other ports; the machine's security groups let the gateway's subnet in")
     assert way_in.fix == ("Restrict the clients of agw-shop with the security group of its subnet, and put a web "
                           "application firewall policy on it")
     # the batch machine is in the pool of the private listener only: nothing from the internet
@@ -1936,4 +1937,93 @@ def test_eligible_directory_roles_that_cannot_be_read():
     edges = _edges(build_graph(got))
     assert edges[(ENGINEER, ENGINEER_ACTIVATED)].technique.endswith("(what activation asks for was not read)")
     assert (BUILD_USER, BUILD_USER + "+eligible") in edges
+
+
+# ---------------------------------------------------------------- peered networks, and a gateway's backend (#263)
+VNETS = f"{NET}/virtualnetworks"
+
+
+def test_peerings_are_read_as_each_network_sees_them(run):
+    _, inv, _ = run
+    assert inv["peerings"] == [
+        {"network": f"{VNETS}/vnet-prod", "name": "prod-to-tools", "remote": f"{VNETS}/vnet-tools", "state": "Connected", "access": True},
+        {"network": f"{VNETS}/vnet-tools", "name": "tools-to-prod", "remote": f"{VNETS}/vnet-prod", "state": "Connected", "access": True},
+        {"network": f"{VNETS}/vnet-tools", "name": "tools-to-lab", "remote": f"{VNETS}/vnet-lab", "state": "Initiated", "access": True}]
+    assert CONTRACT["VirtualNetworks_ListAll"]["response"]["value"][0]["properties"]["virtualNetworkPeerings"] == [
+        {"name": "string", "properties": {"allowVirtualNetworkAccess": "boolean", "peeringState": "string",
+                                          "remoteVirtualNetwork": {"id": "string"}}}]
+
+
+def test_a_private_endpoint_is_reached_from_a_peered_network_one_hop_only(inv):
+    vault = _resource(inv, "kv-prod-internal")               # closed to public networks, one private endpoint in vnet-prod
+    def machine(network, subnet):
+        return {"name": "vm-x", "nics": [{"subnet": f"{VNETS}/{network}/subnets/{subnet}"}]}
+    peerings = inv["peerings"]
+    # the tools network is peered with the production one, connected on both sides
+    assert inside(vault, machine("vnet-tools", "snet-tools"), peerings) == (
+        "private endpoint pe-kv-internal is in virtual network vnet-prod, peered with its own (vnet-tools, peering tools-to-prod)")
+    assert inside(vault, machine("vnet-tools", "snet-tools")) == ""             # an inventory without the peerings
+    # the lab network is peered with the tools network only: a peering is not transitive
+    assert inside(vault, machine("vnet-lab", "snet-lab"), peerings) == ""
+    # a peering that is not connected, or that does not allow access to the peered network, is not a way
+    for change in ({"state": "Initiated"}, {"state": "Disconnected"}, {"access": False}):
+        other = [{**p, **change} if p["name"] == "tools-to-prod" else p for p in peerings]
+        assert inside(vault, machine("vnet-tools", "snet-tools"), other) == "", change
+    # the same network still comes first, and says so
+    assert inside(vault, machine("vnet-prod", "snet-web"), peerings) == "private endpoint pe-kv-internal is in its virtual network vnet-prod"
+    # in the graph: a machine of the peered network with an identity that reads the vault uses the token where it is
+    moved = copy.deepcopy(inv)
+    batch = _vm(moved, "vm-batch")
+    held = _edges(build_graph(moved))
+    for nic in batch["nics"]:
+        nic["subnet"] = f"{VNETS}/vnet-tools/subnets/snet-tools"
+    after = _edges(build_graph(moved))
+    reached = {dst for (src, dst) in after if src == "vm:vm-batch" and "peered with its own" in after[(src, dst)].technique}
+    assert reached == {dst for (src, dst) in held if src == "vm:vm-batch" and "private endpoint" in held[(src, dst)].technique}
+    cut = copy.deepcopy(moved)
+    cut["peerings"] = []
+    assert not any(src == "vm:vm-batch" and "private endpoint" in e.technique for (src, _), e in _edges(build_graph(cut)).items())
+
+
+def _rule(name, priority, access, sources, ports=("8080",), **more):
+    return {"name": name, "priority": priority, "direction": "Inbound", "access": access, "protocol": "Tcp",
+            "sources": list(sources), "destinations": ["*"], "ports": list(ports), **more}
+
+
+def test_the_security_groups_of_a_backend_are_read_for_the_gateways_subnet(inv):
+    shop = _vm(inv, "vm-shop")
+    # the lab's machine has no security group of its own: nothing stands between the gateway and it
+    assert not shop["nics"][0]["nsg"] and lets_gateway_in(inv, shop, "10.10.9.0/24", 8080) == ""
+    group = inv["nsgs"]["nsg-shop"] = {"name": "nsg-shop", "rules": []}
+    shop["nics"][0]["nsg"] = "nsg-shop"
+    def verdict(*rules, prefix="10.10.9.0/24", port=8080):
+        group["rules"] = list(rules)
+        return lets_gateway_in(inv, shop, prefix, port)
+
+    # no rule about it: the default rule lets the virtual network in
+    assert verdict() == ""
+    # the first rule that matches the gateway's subnet decides
+    assert verdict(_rule("deny-agw", 100, "Deny", ["10.10.9.0/24"])) == "deny-agw"
+    assert verdict(_rule("deny-all-vnet", 200, "Deny", ["VirtualNetwork"]), _rule("allow-agw", 100, "Allow", ["10.10.0.0/16"])) == ""
+    assert verdict(_rule("deny-all-vnet", 100, "Deny", ["VirtualNetwork"]), _rule("allow-agw", 200, "Allow", ["10.10.9.0/24"])) == "deny-all-vnet"
+    # a rule about something else is passed over: another port, the internet, another range, another protocol
+    assert verdict(_rule("deny-ssh", 100, "Deny", ["*"], ports=["22"])) == ""
+    assert verdict(_rule("deny-internet", 100, "Deny", ["Internet"])) == ""
+    assert verdict(_rule("deny-elsewhere", 100, "Deny", ["192.0.2.0/24"])) == ""
+    assert verdict({**_rule("deny-udp", 100, "Deny", ["*"]), "protocol": "Udp"}) == ""
+    # a rule about a part of the subnet only: the gateway's own addresses are not known, so it is not decided
+    assert verdict(_rule("deny-one", 100, "Deny", ["10.10.9.4/32"])) is None
+    # without the subnet's address prefix or a backend port: not decided
+    assert verdict(prefix="") is None and verdict(port=None) is None
+    # published or not, and said in the move
+    group["rules"] = [_rule("deny-agw", 100, "Deny", ["10.10.9.0/24"])]
+    assert published(inv, shop) == [] and (INTERNET, SHOP) not in _edges(build_graph(inv))
+    group["rules"] = [_rule("deny-one", 100, "Deny", ["10.10.9.4/32"])]
+    assert [a["backend_checked"] for a in published(inv, shop)] == [False]
+    assert _edges(build_graph(inv))[(INTERNET, SHOP)].technique.endswith(
+        "whether the machine's security groups let the gateway's subnet in is not checked")
+    # an inventory written before the prefix was kept: published as before, and not said to be checked
+    old = copy.deepcopy(inv)
+    del old["application_gateways"][0]["subnet_prefix"]
+    assert [a["backend_checked"] for a in published(old, _vm(old, "vm-shop"))] == [False]
 

@@ -20,6 +20,10 @@ minor version may change Python import paths, never the command line without a n
   release instead of the standard one. On the packages of Red Hat's UBI 9.4 image, the extended stream has a fix
   for 24 source packages at `el9_4` builds; the standard stream proposes 48, at builds such a host does not
   get. (#266)
+- `aisec recon azure`: a private endpoint is reached from a **peered virtual network** too. The peerings are read
+  with the networks: a machine whose network has a connected peering with the endpoint's network counts as
+  inside, one hop only. And behind an **application gateway**, the machine's own security groups are now read
+  for the gateway's subnet: a deny rule that matches it first means the application is not published. (#263)
 
 ## v0.4.4 - 2026-12-22 - Graph application permissions, named locations, eligible roles, GCP regional firewall policies, RHEL 10
 

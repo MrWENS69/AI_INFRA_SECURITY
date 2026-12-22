@@ -998,8 +998,8 @@ activation only.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
 evaluated), deny assignments, eligible membership of a group, the Conditional Access policies that are not decided
-(named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
-on-premises links.
+(named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a
+private endpoint, on-premises links and networks peered through a third one.
 
 **Public load balancers.** A machine or a scale set without a public address of its own is reached through the
 rules of a public load balancer (`LoadBalancers_ListAll`; a load balancer with private frontends only is
@@ -1034,8 +1034,14 @@ machine's own security groups never see the internet, and only one application i
 - The move: "web application published by application gateway agw-shop (203.0.113.80:443 to port 8080 ...)",
   with "behind its web application firewall" when the gateway has one. It is added for a machine that is not
   already exposed by itself.
-- Not checked, and said in the move: whether the machine's security groups let the gateway's subnet in
-  (Microsoft's pages say nothing of the backend's security groups).
+- **The machine's own security groups** are read for the gateway, not for the internet: the gateway's
+  connections come from its subnet ("the application gateway routes the request to the backend server by using
+  its instance private IP addresses"). Microsoft's order applies, the group of the subnet then the one of the
+  interface, the first rule that matches deciding; without one, the default rule lets the virtual network in.
+  A deny rule that matches the whole subnet of the gateway first means the application is not published. That
+  last step is aisec's reading of the order: Microsoft's pages do not say the backend must let the gateway in.
+  A rule about a part of that subnet only is not decided (the gateway's own addresses are not read), and the
+  move then says the backend's groups are not checked.
 
 **Resource firewalls.** A storage account or a key vault closed to public networks (public network access
 disabled, or a firewall that denies by default) is read with what it lets in: the subnets of its virtual
@@ -1059,8 +1065,14 @@ endpoints with the subnet each one sits in (`PrivateEndpoints_ListBySubscription
   the keys are obtained from anywhere, and used from inside.
 - When the private endpoints cannot be listed, the resource still says it has approved endpoints but not where:
   nobody is put inside by guesswork.
-- Not followed: peered virtual networks and on-premises links (Microsoft lists both as able to reach a private
-  endpoint), the trusted services exception, resource instance rules. That a private endpoint is reached
+- **Peered virtual networks.** Microsoft lists "Regionally peered virtual networks" and "Globally peered virtual
+  networks" among the places a private endpoint is reached from. The peerings of each virtual network are read
+  with the networks themselves: a machine counts as inside when its network has a peering with the endpoint's
+  network that is `Connected` ("The peering isn't successfully established until the peering status for both
+  virtual network peerings is Connected", which each side then shows) and allows access to it. One hop only:
+  "Peerings by themselves aren't transitive". The move names the peering.
+- Not followed: on-premises links (Microsoft lists them as able to reach a private endpoint), the trusted
+  services exception, resource instance rules. That a private endpoint is reached
   whatever the firewall rules say is stated by Microsoft for key vaults ("allows only connections through
   private endpoints"); the storage pages do not say it in so many words.
 

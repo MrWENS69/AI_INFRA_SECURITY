@@ -42,6 +42,7 @@ followed: open_ports, published).
 from __future__ import annotations
 
 import functools
+import ipaddress
 import re
 
 from aisec.paths import netpol
@@ -392,6 +393,73 @@ def open_ports(inv: dict, vm: dict) -> list[tuple[str, str]]:
     return sorted({(_port(lo, hi), rule) for (lo, hi), rule in found})
 
 
+def _source_match(rule: dict, prefix: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool | None:
+    """Is a rule about traffic that comes from this subnet of the virtual network? True for any source, the
+    VirtualNetwork tag or a range that holds the whole subnet; None when a range holds a part of it only (some
+    of its addresses, not all); False otherwise (the internet, another tag, another range, a group of interfaces)."""
+    if rule.get("source_asgs"):
+        return False
+    part = False
+    for source in rule.get("sources", []):
+        low = str(source).lower()
+        if low in ("*", "any", "virtualnetwork"):
+            return True
+        try:
+            net = ipaddress.ip_network(low, strict=False)
+        except ValueError:
+            continue                                # another service tag
+        if net.version == prefix.version and prefix.subnet_of(net):
+            return True
+        part = part or (net.version == prefix.version and net.overlaps(prefix))
+    return None if part else False
+
+
+def lets_gateway_in(inv: dict, vm: dict, prefix: str, port: int | None) -> str | None:
+    """What the machine's security groups do with a connection of an application gateway, which comes from the
+    gateway's subnet ("The backend server sees the IP address of the application gateway"): "" when they let it
+    in, the name of the rule that denies it, None when that is not decided (no address prefix for the subnet, no
+    backend port, a rule about a part of the subnet only).
+
+    Microsoft's order: the group of the subnet, then the one of the interface; in a group the first rule that
+    matches decides; without one, the default rule AllowVNetInBound lets the virtual network in. Read from that
+    order, not a sentence of Microsoft's: a deny rule that matches the gateway's subnet first stops the gateway."""
+    if not prefix or port is None:
+        return None
+    try:
+        subnet = ipaddress.ip_network(prefix, strict=False)
+    except ValueError:
+        return None
+    nsgs = inv.get("nsgs") or {}
+    verdicts = []
+    for nic in vm.get("nics", []) or [{}]:
+        verdict: str | None = ""
+        for group in (nsgs.get(nic.get("subnet_nsg") or ""), nsgs.get(nic.get("nsg") or "")):
+            for rule in sorted((r for r in (group or {}).get("rules", []) if r.get("direction") == "Inbound"
+                                and str(r.get("protocol", "*")).lower() in ("*", "tcp")),
+                               key=lambda r: r.get("priority", 65500)):
+                if not any(lo <= port <= hi for lo, hi in _ranges(rule.get("ports", []))):
+                    continue
+                if rule.get("destination_asgs"):
+                    if not set(rule["destination_asgs"]) & frozenset(nic.get("asgs") or []):
+                        continue
+                elif rule.get("asg") or not _to(rule, nic.get("private_ip", "")):
+                    continue
+                match = _source_match(rule, subnet)
+                if match is False:
+                    continue
+                if match is None:
+                    verdict = None                  # about some addresses of the subnet: the gateway's are not known
+                elif rule.get("access") == "Deny":
+                    verdict = rule.get("name", "") or "a deny rule"
+                break
+            if verdict != "":
+                break
+        verdicts.append(verdict)
+    if "" in verdicts:                              # one interface lets it in: that is enough
+        return ""
+    return None if None in verdicts else verdicts[0]
+
+
 def published(inv: dict, vm: dict) -> list[dict]:
     """The web applications of the machine that an application gateway publishes to the internet: a listener on a
     public frontend, a rule towards a backend pool the machine is in (by its interface, by its address, or by the
@@ -399,7 +467,8 @@ def published(inv: dict, vm: dict) -> list[dict]:
     listener port (Microsoft presents that group as optional: without one, an internet-facing gateway routes
     client requests from the internet). The gateway opens its own connection to the backend, which "sees the IP
     address of the application gateway": the machine's own security groups are not what filters the clients, and
-    only the application on the backend port is reached."""
+    only the application on the backend port is reached. Those groups are read for the gateway itself
+    (``lets_gateway_in``): a route they deny is not published; ``backend_checked`` says whether they decided."""
     nsgs = inv.get("nsgs") or {}
     pools = set(vm.get("agw_pools") or []) | {pool for nic in vm.get("nics", []) for pool in nic.get("agw_pools") or []}
     addresses = {nic.get("private_ip") for nic in vm.get("nics", []) if nic.get("private_ip")}
@@ -415,8 +484,13 @@ def published(inv: dict, vm: dict) -> list[dict]:
                 continue
             rule = "no security group on the gateway's subnet" if let_in is None else next(
                 name for (lo, hi), name in let_in if lo <= port <= hi)
+            # the gateway's own connection to the machine: stopped by a deny rule for its subnet, when one decides
+            backend = lets_gateway_in(inv, vm, gw.get("subnet_prefix") or "", route.get("backend_port"))
+            if backend:
+                continue
             out.append({"gateway": gw["name"], "frontend": route["frontend"], "port": port, "rule": rule,
-                        "backend_port": route.get("backend_port"), "waf": bool(gw.get("waf"))})
+                        "backend_port": route.get("backend_port"), "waf": bool(gw.get("waf")),
+                        "backend_checked": backend == ""})
     return out
 
 
@@ -447,9 +521,13 @@ def lets_in(resource: dict) -> str | None:
     return ", ".join(f"{n} {what}{'s' if n > 1 else ''}" for n, what in counts if n)
 
 
-def inside(resource: dict, machine: dict) -> str:
+def inside(resource: dict, machine: dict, peerings: list[dict] | None = None) -> str:
     """How a machine is in a network a closed resource lets in, or '': one of its subnets is named by a virtual
-    network rule, or an approved private endpoint of the resource is in its virtual network."""
+    network rule, or an approved private endpoint of the resource is in its virtual network, or in a virtual
+    network peered with its own. Microsoft: a private endpoint is reached from the "Virtual network", "Regionally
+    peered virtual networks" and "Globally peered virtual networks"; a peering "isn't successfully established
+    until the peering status for both virtual network peerings is Connected", which each side then shows; and
+    "Peerings by themselves aren't transitive", so one hop only. ``peerings``: the ones of the inventory."""
     subnets = {n.get("subnet") for n in machine.get("nics", []) if n.get("subnet")}
     if not subnets or "allowed_subnets" not in resource:
         return ""
@@ -457,10 +535,19 @@ def inside(resource: dict, machine: dict) -> str:
     if named and not _disabled(resource):
         return f"its subnet {_name(named[0])} is let in by a virtual network rule"
     networks = {subnet.rsplit("/subnets/", 1)[0] for subnet in subnets}
-    for endpoint in resource.get("private_endpoints") or []:
-        network = (endpoint.get("subnet") or "").rsplit("/subnets/", 1)[0]
+    endpoints = [(endpoint, (endpoint.get("subnet") or "").rsplit("/subnets/", 1)[0])
+                 for endpoint in resource.get("private_endpoints") or []]
+    for endpoint, network in endpoints:
         if network and network in networks:
             return f"private endpoint {_name(endpoint['id'])} is in its virtual network {_name(network)}"
+    # as the machine's network sees the peering: connected, and access to the peered network allowed
+    peered = {(p.get("network"), p.get("remote")): p for p in peerings or []
+              if p.get("state") == "Connected" and p.get("access", True)}
+    for endpoint, network in endpoints:
+        mine = next((own for own in sorted(networks) if (own, network) in peered), None)
+        if network and mine:
+            return (f"private endpoint {_name(endpoint['id'])} is in virtual network {_name(network)}, peered with "
+                    f"its own ({_name(mine)}, peering {peered[(mine, network)].get('name') or 'unnamed'})")
     return ""
 
 
@@ -555,8 +642,10 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
             g.add_edge(INTERNET, nid, f"web application published by application gateway {names} ({shown})"
                        + (", behind its web application firewall" if all(a["waf"] for a in apps) else "")
                        + ": the gateway opens its own connection to the machine, so this application is what is "
-                       "reached, not its other ports; whether the machine's security groups let the gateway's subnet "
-                       "in is not checked", 1,
+                       "reached, not its other ports; "
+                       + ("the machine's security groups let the gateway's subnet in"
+                          if all(a.get("backend_checked") for a in apps) else
+                          "whether the machine's security groups let the gateway's subnet in is not checked"), 1,
                        f"Restrict the clients of {names} with the security group of its subnet"
                        + ("" if all(a["waf"] for a in apps) else ", and put a web application firewall policy on it"))
         held = ([f"mi:{'vmss' if scale_set else 'vm'}/{vm['name']}".lower()] if vm.get("system_identity") else []) + \
@@ -644,7 +733,7 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
         for resource, target, access_of in (
                 [(a, f"bucket:{a['name']}", _account_access) for a in inv.get("storage_accounts", [])]
                 + [(kv, f"secret:kv/{kv['name']}", _vault_access) for kv in inv.get("key_vaults", [])]):
-            how = inside(resource, vm) if closed(resource) else ""
+            how = inside(resource, vm, inv.get("peerings")) if closed(resource) else ""
             for mi in held if how else []:
                 access = access_of(s, principal[mi], g.nodes[mi]["label"], resource) if mi in principal and mi in g.nodes else None
                 if access:
