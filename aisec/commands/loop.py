@@ -118,10 +118,17 @@ def cmd_collect(args) -> int:
 
 def cmd_ingest(args) -> int:
     from aisec import ingest
+    from aisec.core.targets import present
 
+    present(args.files)      # a file that is not there: said in a line, exit 2 (#374)
     rows = []
     for path in args.files:
-        for f in ingest.load_file(path):
+        try:
+            batch = ingest.load_file(path)
+        except ingest.UnknownFormatError as exc:
+            print(f"nothing was read: {path}: {exc}", file=sys.stderr)
+            return 2
+        for f in batch:
             rows.append(f.to_dict())
     if args.json:
         _print_json({"format": "aisec-findings", "findings": rows})
@@ -171,7 +178,12 @@ def cmd_approvals(args) -> int:
         else:
             print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
         return 0 if not result["executed"] or result["status"] == "applied-verified" else 1
-    kb.decide(args.id, approve=args.action == "approve", who=args.by)
+    try:
+        kb.decide(args.id, approve=args.action == "approve", who=args.by)
+    except KeyError:
+        print(f"no proposal {args.id} in the knowledge base {args.kb}: nothing was changed (`aisec approvals list`)",
+              file=sys.stderr)
+        return 2
     print(f"proposal {args.id} {args.action}d by {args.by}")
     return 0
 
@@ -221,7 +233,12 @@ def cmd_risk(args) -> int:
 
     kb = KnowledgeBase(args.kb)
     status = {"accept": "accepted-risk", "reopen": "open"}[args.action]
-    kb.set_status(args.fingerprint, status)
+    if not kb.set_status(args.fingerprint, status):
+        # no finding has that fingerprint (a typo, another knowledge base): saying "accepted" would leave the alerts
+        # going on for a risk the person believes is set aside, and write an event for a finding that is not there
+        print(f"no finding {args.fingerprint} in the knowledge base {args.kb}: nothing was changed (the fingerprints "
+              "of a run are in its findings-run<N>.json file)", file=sys.stderr)
+        return 2
     kb.log(None, "human", f"risk-{args.action}", {"fingerprint": args.fingerprint, "by": args.by, "reason": args.reason})
     print(f"{args.fingerprint} -> {status}")
     return 0

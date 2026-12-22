@@ -317,13 +317,14 @@ def cmd_recon_github(args) -> int:
 
 
 def cmd_paths(args) -> int:
+    from aisec.core.targets import read_json
     from aisec.paths import build_graph, combine
 
     files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
-    invs = [json.loads(Path(f).read_text()) for f in files]
+    invs = [read_json(f) for f in files]      # a file that is not there: said in a line, exit 2 (#374)
     inv = combine(invs) if len(invs) > 1 else invs[0]
     jewels = getattr(args, "crown_jewel", None) or ()
-    kubehound = json.loads(Path(args.kubehound).read_text()) if getattr(args, "kubehound", None) else None
+    kubehound = read_json(args.kubehound) if getattr(args, "kubehound", None) else None
     if args.mermaid:
         from aisec.paths import inventory_findings, mermaid
 

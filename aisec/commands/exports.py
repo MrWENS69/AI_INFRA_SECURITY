@@ -58,10 +58,11 @@ def cmd_export_ocsf(args) -> int:
 
 
 def cmd_export_bloodhound(args) -> int:
+    from aisec.core.targets import read_json
     from aisec.exports import bloodhound
 
-    inventories = [json.loads(Path(f).read_text()) for f in args.inventories]
-    kubehound = json.loads(Path(args.kubehound).read_text()) if args.kubehound else None
+    inventories = [read_json(f) for f in args.inventories]
+    kubehound = read_json(args.kubehound) if args.kubehound else None
     payload = bloodhound.export(inventories, args.crown_jewel or (), kubehound)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(payload, indent=1))

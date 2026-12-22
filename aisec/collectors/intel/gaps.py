@@ -19,8 +19,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
-from aisec.collectors.base import Context, as_list, last_output, register
+from aisec.collectors.base import Context, inventories_of, register
 from aisec.core.models import Finding, Severity, findings_document
+from aisec.core.targets import read_inventories
 
 FORMAT = "aisec-detection-gaps"
 GENERIC = {"server", "client", "windows", "linux", "web", "cloud", "platform", "enterprise", "community", "edition",
@@ -228,24 +229,15 @@ def gap_issue(entry: dict) -> tuple[str, str]:
 
 
 def load_inventories(paths: list[str | Path]) -> list[dict]:
-    out = []
-    for p in paths:
-        try:
-            data = json.loads(Path(p).read_text())
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict):
-            out.append(data)
-    return out
+    """The inventories given. One that cannot be read is an error, not something to skip (#374)."""
+    return read_inventories(paths)
 
 
 @register("kev-match", keys={"inventories_from", "inventories", "days"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``kev-match``: CVEs added to KEV in the last ``days`` (default 30) against the products in the last output of
     the collectors named in ``inventories_from`` (recon-k8s, recon-host...) and in ``inventories`` files."""
-    files = [last_output(ctx.kb, name) for name in as_list(spec.get("inventories_from"))]
-    files = [f for f in files if f] + [Path(p) for p in as_list(spec.get("inventories"))]
-    result = analyze(ctx.intel_dir, load_inventories(files), days=int(spec.get("days", 30)))
+    result = analyze(ctx.intel_dir, load_inventories(inventories_of(spec, ctx)), days=int(spec.get("days", 30)))
     ctx.out.write_text(json.dumps(findings_document([Finding.from_dict(f) for f in result["findings"]],
                                                     gaps=len(result["gaps"]), kev_recent=result["kev_recent"]),
                                   default=str))

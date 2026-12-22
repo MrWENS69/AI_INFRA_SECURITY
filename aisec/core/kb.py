@@ -187,9 +187,10 @@ class KnowledgeBase:
                                "ORDER BY severity DESC", (*statuses, int(min_severity))).fetchall()
         return [Finding.from_dict(json.loads(r["data"])) for r in rows]
 
-    def set_status(self, fingerprint: str, status: str) -> None:
+    def set_status(self, fingerprint: str, status: str) -> int:
+        """Returns the number of findings changed: 0 when no finding has that fingerprint."""
         with self.tx() as db:
-            db.execute("UPDATE findings SET status = ? WHERE fingerprint = ?", (status, fingerprint))
+            return db.execute("UPDATE findings SET status = ? WHERE fingerprint = ?", (status, fingerprint)).rowcount
 
     def accepted_risks(self) -> set[str]:
         return {r[0] for r in self.db.execute("SELECT fingerprint FROM findings WHERE status = 'accepted-risk'")}

@@ -205,3 +205,29 @@ def test_notify_dry_run_without_webhooks(fixtures):
     results = NotifyAgent(env={}).run(TriageAgent().run(findings), DriftReport(None), {
         "total": 3, "by_priority": {"P0": 0, "P1": 0, "P2": 0, "P3": 0}, "proposals": {"pending_approval": 0}})
     assert results and not any(r["sent"] for r in results)
+
+
+def test_accepting_a_finding_that_is_not_in_the_knowledge_base_is_not_done(tmp_path, all_inputs, capsys):
+    """#375. Measured: `aisec risk accept deadbeef` on an empty knowledge base printed "deadbeef -> accepted-risk",
+    exited 0 and wrote a "risk-accept" event. With a typo in a fingerprint, the risk was believed to be set aside."""
+    from aisec.cli import main
+
+    result, kb = run_cycle(tmp_path, all_inputs)
+    db = str(tmp_path / "kb.db")
+    known = kb.db.execute("SELECT fingerprint FROM findings WHERE status = 'open' LIMIT 1").fetchone()[0]
+    events = lambda: kb.db.execute("SELECT COUNT(*) FROM events WHERE action LIKE 'risk-%'").fetchone()[0]  # noqa: E731
+    for action in ("accept", "reopen"):
+        assert main(["risk", action, "deadbeef", "--kb", db, "--reason", "a typo"]) == 2
+        printed = capsys.readouterr()
+        assert printed.out == "" and "no finding deadbeef in the knowledge base" in printed.err
+        assert "nothing was changed" in printed.err
+    assert events() == 0                                   # no event for a finding that does not exist
+    # a finding that exists: as before, with its event
+    assert main(["risk", "accept", known, "--kb", db, "--reason", "logging bucket"]) == 0
+    assert capsys.readouterr().out.strip() == f"{known} -> accepted-risk" and events() == 1
+    assert kb.db.execute("SELECT status FROM findings WHERE fingerprint = ?", (known,)).fetchone()[0] == "accepted-risk"
+    assert main(["risk", "reopen", known, "--kb", db]) == 0 and events() == 2
+    # a proposal that does not exist: one line, not a traceback
+    for action in ("approve", "reject"):
+        assert main(["approvals", action, "99999", "--kb", db, "--by", "wens"]) == 2
+        assert "no proposal 99999 in the knowledge base" in capsys.readouterr().err

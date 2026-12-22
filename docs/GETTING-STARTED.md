@@ -202,6 +202,15 @@ the kind looked for stays a result: the output says how many were read. A remote
 cannot be read (`--url`, `urls`, `fetch_remote`) is the same case: exit 2 for the command, which still writes
 what it read of the others, and a failed run for the `scan-mcp` collector.
 
+The commands and collectors that look up what an inventory shows follow the same rule. An inventory that
+cannot be read (not there, not JSON) was skipped in silence: `aisec research versions` said "0 product
+version(s) looked up" and `aisec research gaps` "0 match(es) with the inventories", both with exit code 0.
+They now say "nothing was looked at" and exit 2, as `aisec paths`, `aisec research sbom`, `aisec export
+bloodhound` and `aisec ingest` do instead of a traceback. The `version-match` and `kev-match` collectors
+fail when they have nothing to look up: no output yet of any collector named in `inventories_from`, or an
+`inventories` file that cannot be read. A collector named there that has no output yet is left out when
+another has one: it is reported as failing by itself.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)
@@ -1858,6 +1867,10 @@ uv run aisec learn                                     # rules with a learned ad
 uv run aisec run -i scans/                             # e.g. "team history on prowler:s3_bucket_versioning:
                                                        #       4 accepted as risk (4 decisions) (-6)"
 ```
+
+The fingerprint of a finding is in the `findings-run<N>.json` file of its run. `aisec risk accept` and
+`aisec risk reopen` on a fingerprint that is not in the knowledge base say so, change nothing, write no
+event in the audit trail and exit 2: with a typo, they used to answer "accepted-risk" all the same.
 
 Accepted risks can also live in the repository, reviewed like any other change, instead of a status set by hand
 in the knowledge base:

@@ -129,6 +129,20 @@ def last_run(kb, name: str) -> float | None:
     return row[0] if row and row[0] else None
 
 
+def inventories_of(spec: dict, ctx: Context) -> list[Path]:
+    """What a collector that looks inventories up works from: the last output of the collectors named in
+    ``inventories_from``, and the ``inventories`` files. A collector named there that has no output yet is left out
+    (it is reported as failing by itself); with nothing at all to look up the run fails, where it was a clean one
+    that had looked nothing up (#374)."""
+    names = as_list(spec.get("inventories_from"))
+    files = [out for out in (last_output(ctx.kb, name) for name in names) if out]
+    files += [Path(p) for p in as_list(spec.get("inventories"))]
+    if not files:
+        raise RuntimeError("nothing to look up: " + (f"no output yet of {', '.join(names)}" if names else
+                                                     "no inventories_from and no inventories in its configuration"))
+    return files
+
+
 def last_output(kb, name: str) -> Path | None:
     """File written by the last successful run of a collector, if it still exists."""
     row = kb.db.execute("SELECT detail FROM events WHERE agent = 'collector' AND action = ? ORDER BY ts DESC LIMIT 1",

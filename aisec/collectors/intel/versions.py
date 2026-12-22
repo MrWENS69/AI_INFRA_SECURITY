@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
-from aisec.collectors.base import Context, as_list, last_output, register
+from aisec.collectors.base import Context, inventories_of, register
 from aisec.collectors.intel import cpe
 from aisec.collectors.intel.packages import host_findings
 from aisec.collectors.intel.updateinfo import Repositories
@@ -36,6 +36,7 @@ from aisec.core.intel import ThreatIntel
 from aisec.core.models import Finding, findings_document
 from aisec.core.nvd import NvdClient
 from aisec.core.osv import OsvClient
+from aisec.core.targets import read_inventories
 
 RULE = "component-vulnerable-version"
 # product -> (label, package in OSV, image repositories without the registry host).
@@ -279,14 +280,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,
         osv: OsvClient | None = None, nvd: bool = False, stream: str = "") -> dict:
-    inventories = []
-    for p in paths:
-        try:
-            data = json.loads(Path(p).read_text())
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict):
-            inventories.append(data)
+    inventories = read_inventories(paths)      # one that cannot be read is an error, not something to skip (#374)
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     kev = set(ThreatIntel.load(intel_dir).kev) if intel_dir else None
     nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
@@ -299,8 +293,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     """``version-match``: known vulnerabilities of every product version in the last output of the collectors named in
     ``inventories_from`` (recon-k8s, recon-host...) and in the ``inventories`` files; ``nvd: true`` adds the server
     software the NVD knows by CPE name (slower: the NVD limits requests)."""
-    files = [last_output(ctx.kb, name) for name in as_list(spec.get("inventories_from"))]
-    files = [f for f in files if f] + [Path(p) for p in as_list(spec.get("inventories"))]
+    files = inventories_of(spec, ctx)
     doc = run(files, intel_dir=ctx.intel_dir, cache_dir=spec.get("cache") or Path(ctx.out).parent / "cache",
               nvd=bool(spec.get("nvd")))
     ctx.out.write_text(json.dumps(doc, default=str))
