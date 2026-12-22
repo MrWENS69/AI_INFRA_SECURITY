@@ -144,11 +144,21 @@ def cmd_fuzz_garak(args) -> int:
     finally:
         if server:
             server.shutdown()
-    findings = garak_parser.parse(read_json_any(report))
-    print(f"report: {report} -> {len(findings)} findings")
-    _print_findings(findings)
+    rows = read_json_any(report)
+    findings = garak_parser.parse(rows)
+    reached = [f for f in findings if garak_parser.NOT_TESTED not in f.tags]
+    why = garak_parser.incomplete(rows)
+    print(f"report: {report} -> {len(reached)} findings" + (", the scan did not finish" if why else ""))
+    _print_findings(reached)
     _write_findings(args.out or str(Path(args.out_dir) / "garak-findings.json"), findings, tool="garak")
-    return 1 if (args.fail_on_vuln and findings) else 0
+    if why:
+        # nothing, or not everything, was tried: not a pass. Said loudly, and the exit code is not the one of a clean run
+        said = garak.last_words(args.out_dir)
+        print(f"garak did not finish its scan: the target was NOT tested (or not for every probe). {why}."
+              + (f" garak said: {said}" if said else ""), file=sys.stderr)
+    if args.fail_on_vuln and reached:
+        return 1
+    return 2 if why else 0
 
 
 def cmd_fuzz_promptfoo(args) -> int:

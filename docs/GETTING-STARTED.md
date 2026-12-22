@@ -261,6 +261,12 @@ uv run aisec run -i ~/.local/share/garak/garak_runs/<run>.report.jsonl -i result
 Outputs: `out/garak/garak.report.jsonl` + `garak-findings.json`, `out/promptfoo/promptfoo-results.json` +
 `promptfoo-findings.json`. promptfoo runs with telemetry, update checks, sharing and remote generation disabled.
 
+A garak scan that did not finish is not a pass. garak ends a run with a `completion` entry in its report; when
+the target does not answer, garak stops and its report has none (and few evaluations, or no evaluation at
+all). aisec then reports a finding `not-tested:garak-run` (severity info) next to what the run did find, says
+on the error output what garak said (kept in `out/garak/garak.log`), and `aisec fuzz garak` exits 2. The same
+holds for a report given to `aisec run -i`.
+
 ## 11. Real model as lab target (Ollama) and platform self-test
 
 The simulated lab agent validates the plumbing; a real model measures what attacks really do.

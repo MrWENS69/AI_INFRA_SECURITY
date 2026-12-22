@@ -56,7 +56,10 @@ def run_garak_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Pat
     report = garak.run_scan(c["url"], out_dir / f"garak-{c.get('name', 'scan')}", probes=c.get("probes"),
                             body_template=c.get("body_template"), reply_field=c.get("reply_field", "reply"),
                             generations=int(c.get("generations", 1)), scope=scope, authorized=authorized)
-    return parser.parse(read_json_any(report))
+    rows = read_json_any(report)
+    if parser.incomplete(rows):       # it comes back as a "not tested" finding: the report must not read as a pass
+        log.warning("garak campaign %s did not finish: %s", c.get("name"), parser.incomplete(rows))
+    return parser.parse(rows)
 
 
 def run_promptfoo_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path) -> list[Finding]:

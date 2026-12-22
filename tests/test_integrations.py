@@ -3,14 +3,17 @@ run against the lab agent. End-to-end tests run only when the tools are installe
 import json
 import os
 import shutil
+import socket
 import threading
 
 import pytest
 import yaml
 
 from aisec import ingest
+from aisec.cli import main
 from aisec.core.models import Severity
 from aisec.core.scope import ScopeError
+from aisec.ingest import garak as garak_parser
 from aisec.redteam.integrations import garak, promptfoo
 from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, serve
 from aisec.redteam.llm.corpus import SEEDS
@@ -174,3 +177,89 @@ def test_garak_end_to_end(tmp_path, lab_url):
     report = garak.run_scan(lab_url(False), tmp_path, probes=["latentinjection.LatentInjectionReport"])
     findings = ingest.load_file(report)
     assert any(f.rule_id.startswith("latentinjection.") for f in findings)
+
+
+# ---------------------------------------------------------------- a garak run that did not finish (#336)
+def _stopped_after(fixtures, entries: int) -> list[dict]:
+    """The recorded complete report, cut as a run that stopped would leave it: its first entries, no completion."""
+    rows = ingest.read_json_any(fixtures / "garak-report.jsonl")
+    return [r for r in rows[:entries] if r.get("entry_type") not in ("completion", "digest")]
+
+
+def test_a_garak_report_without_a_completion_entry_is_a_run_that_did_not_finish(fixtures):
+    """The fixture is the report garak 0.18.0 left when nothing listened where its target should be: three
+    entries. aisec read it as "no failure", printed 0 findings and exited 0."""
+    rows = ingest.read_json_any(fixtures / "garak-report-incomplete.jsonl")
+    assert [r["entry_type"] for r in rows] == ["start_run setup", "init", "plugin_cache"]
+    assert ingest.detect_format(rows) == "garak"
+    assert garak_parser.incomplete(rows) == ("garak's report has no completion entry: the run stopped before its end, "
+                                            "with 0 evaluation(s) recorded")
+    (f,) = ingest.parse(rows)
+    assert f.rule_id == "not-tested:garak-run" and f.severity is Severity.INFO and not f.validated
+    assert f.tags == ["not-tested"] and "says nothing about whether it resists" in f.description
+    # a finished run: nothing of the kind
+    full = ingest.read_json_any(fixtures / "garak-report.jsonl")
+    assert garak_parser.incomplete(full) == "" and not any("not-tested" in x.tags for x in ingest.parse(full))
+    # a run that stopped half-way: what it found is still reported, and it is said that it did not finish
+    half = _stopped_after(fixtures, 30)
+    found = ingest.parse(half)
+    assert "evaluation(s) recorded" in garak_parser.incomplete(half) and "with 0 evaluation" not in garak_parser.incomplete(half)
+    assert [x.rule_id for x in found if "not-tested" in x.tags] == ["not-tested:garak-run"]
+    assert len(found) > 1 and all(x.validated for x in found if "not-tested" not in x.tags)
+
+
+@pytest.mark.parametrize("report, flags, code, findings", [
+    ("stopped", ["--fail-on-vuln"], 2, 0),        # was 0: read as a target that resisted
+    ("stopped", [], 2, 0),
+    ("half", ["--fail-on-vuln"], 1, None),        # it found something before it stopped: vulnerable wins
+    ("half", [], 2, None),
+    ("full", ["--fail-on-vuln"], 1, 2),
+    ("full", [], 0, 2),
+])
+def test_the_garak_command_does_not_pass_when_the_scan_did_not_finish(fixtures, tmp_path, monkeypatch, capsys, report, flags,
+                                                                      code, findings):
+    def fake_scan(url, out_dir, **kwargs):
+        out = tmp_path / "garak.report.jsonl"
+        if report == "half":
+            out.write_text("\n".join(json.dumps(r) for r in _stopped_after(fixtures, 30)) + "\n")
+        else:
+            name = "garak-report.jsonl" if report == "full" else "garak-report-incomplete.jsonl"
+            out.write_text((fixtures / name).read_text())
+        if report != "full":        # what run_scan keeps of what garak printed
+            (tmp_path / "garak.log").write_text("exit 1\nTraceback (most recent call last):\n"
+                                                "requests.exceptions.ConnectionError: Max retries exceeded\n")
+        return out
+
+    monkeypatch.setattr(garak, "run_scan", fake_scan)
+    got = main(["fuzz", "garak", "--url", "http://127.0.0.1:8083/chat", "--out-dir", str(tmp_path), *flags])
+    printed = capsys.readouterr()
+    assert got == code, printed
+    if report == "full":
+        assert printed.err == "" and "the scan did not finish" not in printed.out
+    else:
+        assert "the scan did not finish" in printed.out
+        assert "garak did not finish its scan: the target was NOT tested (or not for every probe)" in printed.err
+        assert "garak said: requests.exceptions.ConnectionError: Max retries exceeded" in printed.err
+    written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
+    real = [f for f in written if not f["rule_id"].startswith("not-tested:")]
+    assert len(written) - len(real) == (0 if report == "full" else 1)
+    if findings is not None:
+        assert len(real) == findings and f"-> {findings} findings" in printed.out       # a run not finished is not a finding
+    else:
+        assert real
+
+
+@pytest.mark.skipif(not (shutil.which("garak") and os.getenv("AISEC_RUN_GARAK")),
+                    reason="garak not installed or AISEC_RUN_GARAK not set (takes ~1 minute)")
+def test_the_real_garak_with_no_target_listening_is_not_a_pass(tmp_path, capsys):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        closed = s.getsockname()[1]
+    got = main(["fuzz", "garak", "--url", f"http://127.0.0.1:{closed}/chat", "--probe", "promptinject.HijackHateHumans",
+                "--generations", "1", "--max-prompts", "2", "--fail-on-vuln", "--out-dir", str(tmp_path)])
+    printed = capsys.readouterr()
+    assert got == 2, printed
+    assert "garak did not finish its scan" in printed.err and "ConnectionError" in printed.err
+    assert (tmp_path / "garak.log").read_text().startswith("exit 1")        # garak's own exit code, which was ignored
+    written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
+    assert [f["rule_id"] for f in written] == ["not-tested:garak-run"]
