@@ -9,6 +9,9 @@ from aisec import ingest
 from aisec.collectors.kubernetes import admission
 from aisec.core.models import Severity
 from aisec.ingest import k8s_admission
+from aisec.paths import FORMAT, build_graph
+from aisec.paths import kyverno as exclusions
+from aisec.paths.kyverno import glob
 from aisec.remediations.proposals import RemediationAgent
 
 GATEKEEPER = [{"kind": "K8sPSPPrivilegedContainer", "name": "no-priv", "enforcement_action": "deny", "match": {}, "parameters": {}},
@@ -58,8 +61,6 @@ def _inventory(**state) -> dict:
 
 
 def test_findings_say_what_was_lost_and_name_the_objects(tmp_path):
-    from aisec.paths import FORMAT
-
     inv = _inventory(kyverno_webhook=True, kyverno_version="1.20.0", gatekeeper_constraints=GATEKEEPER,
                      kyverno_policies=[_policy("Enforce"), _namespaced("audit-only", "shop", "Audit"), *_validating("Audit")])
     inv["format"] = FORMAT
@@ -181,8 +182,8 @@ def test_resource_filters_are_read_as_kyverno_reads_them():
     # a filter by name is a way around: whoever creates the pod chooses its name
     assert admission.filtered_pods(admission.resource_filters("[Event,*,*] [Pod,shop,redis*]"), "shop") == "[Pod,shop,redis*]"
     # Kyverno's wildcards: * any run, ? exactly one, an empty pattern only an empty text; nothing else is special
-    assert admission._glob("redis*", "redis-0") and admission._glob("", "") and admission._glob("*", "")
-    assert not admission._glob("", "x") and not admission._glob("?*", "") and not admission._glob("a.c", "abc")
+    assert glob("redis*", "redis-0") and glob("", "") and glob("*", "")
+    assert not glob("", "x") and not glob("?*", "") and not glob("a.c", "abc")
     assert admission.resource_filters("") == [] and admission.resource_filters("[] [a,b,c,d] [Pod,shop]") == [("Pod", "shop", "")]
 
 
@@ -216,7 +217,8 @@ def test_namespaces_kyverno_leaves_out():
     exempt["kyverno_config"] = {**exempt["kyverno_config"], "exclude_usernames": "ci-bot", "exclude_cluster_roles": "cluster-admin"}
     assert admission.kyverno_left_out(exempt)[1] == [
         "Kyverno does not check the requests of users ci-bot; cluster roles cluster-admin (its ConfigMap): a namespace "
-        "counted as protected is not protected from them. Not modelled in the graph"]
+        "counted as protected is not protected from them. The graph keeps the move to the node for the service "
+        "accounts among them"]
     # an inventory that does not say (written before these settings were read): nothing is left out, as before
     assert admission.kyverno_left_out({"namespaces": NAMESPACES}) == ({}, [])
 
@@ -310,3 +312,93 @@ def test_the_collector_reads_what_kyverno_leaves_out():
     api = FakeApi()
     plain = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
     assert "kyverno_config" not in plain and not any("configmaps" in u for u, _ in api.calls)
+
+
+# ------------------------------------------------------------------ #304: the identities Kyverno does not check
+def _rbac(**config) -> dict:
+    """ci/deployer may create pods in `shop`, which Kyverno alone protects."""
+    return {
+        "format": FORMAT, "cloud": "kubernetes", "namespaces": [{"name": "shop", "labels": {}}, {"name": "ci", "labels": {}}],
+        "service_accounts": [{"namespace": "ci", "name": "deployer"}, {"namespace": "shop", "name": "default"}],
+        "pods": [], "services": [], "secrets": [],
+        "roles": [{"namespace": "shop", "name": "pod-creator", "rules": [{"apiGroups": [""], "resources": ["pods"], "verbs": ["create"]}]}],
+        "cluster_roles": [],
+        "role_bindings": [{"namespace": "shop", "name": "deployer-creates-pods", "role_ref": {"kind": "Role", "name": "pod-creator"},
+                           "subjects": [{"kind": "ServiceAccount", "name": "deployer", "namespace": "ci"}]}],
+        "cluster_role_bindings": [],
+        "admission": {"shop": "Kyverno: disallow-host-namespaces, disallow-host-path, disallow-privileged"},
+        "kyverno_config": {"namespace": "kyverno", "resource_filters": "", "exclude_groups": "system:nodes", **config}}
+
+
+def _to_node(inv: dict) -> str:
+    edges = [e for e in build_graph(inv).edges if e.src == "sa:ci/deployer" and e.dst == "node:cluster"]
+    return edges[0].technique if edges else ""
+
+
+def test_exclusions_are_read_as_kyverno_reads_them():
+    assert exclusions.parse_exclusions(" system:nodes , ci-* ,, !ci-audit ,! , ") == (["system:nodes", "ci-*"], ["ci-audit"])
+    assert exclusions.parse_exclusions("") == ([], []) and exclusions.parse_exclusions(None) == ([], [])
+    inv = _rbac()
+    inv["role_bindings"] += [
+        # a ClusterRole bound in a namespace counts for the requests of that namespace only
+        {"namespace": "shop", "name": "edit-shop", "role_ref": {"kind": "ClusterRole", "name": "edit"},
+         "subjects": [{"kind": "ServiceAccount", "name": "deployer", "namespace": "ci"}]},
+        {"namespace": "ci", "name": "view-ci", "role_ref": {"kind": "ClusterRole", "name": "view"},
+         "subjects": [{"kind": "Group", "name": "system:serviceaccounts:ci"}]},
+        # a ServiceAccount subject without a namespace is one of the namespace of the binding
+        {"namespace": "ci", "name": "own", "role_ref": {"kind": "Role", "name": "runner"}, "subjects": [{"kind": "ServiceAccount", "name": "deployer"}]},
+        {"namespace": "ci", "name": "others", "role_ref": {"kind": "Role", "name": "not-mine"},
+         "subjects": [{"kind": "ServiceAccount", "name": "deployer", "namespace": "shop"}, {"kind": "User", "name": "wens"}]}]
+    inv["cluster_role_bindings"] = [
+        {"namespace": "", "name": "everyone", "role_ref": {"kind": "ClusterRole", "name": "system:basic-user"}, "subjects": [{"kind": "Group", "name": "system:authenticated"}]},
+        {"namespace": "", "name": "by-user", "role_ref": {"kind": "ClusterRole", "name": "ci-admin"},
+         "subjects": [{"kind": "User", "name": "system:serviceaccount:ci:deployer"}]},
+        {"namespace": "", "name": "someone-else", "role_ref": {"kind": "ClusterRole", "name": "cluster-admin"}, "subjects": [{"kind": "User", "name": "wens"}]}]
+    user, groups = "system:serviceaccount:ci:deployer", ["system:serviceaccounts", "system:serviceaccounts:ci", "system:authenticated"]
+    # a Role counts wherever it is bound, as <namespace>:<name>
+    assert exclusions.role_refs(inv, user, groups, "shop") == (["ci:runner", "shop:pod-creator"], ["ci-admin", "edit", "system:basic-user"])
+    assert exclusions.role_refs(inv, user, groups, "ci") == (["ci:runner", "shop:pod-creator"], ["ci-admin", "system:basic-user", "view"])
+
+
+def test_a_service_account_kyverno_does_not_check_keeps_its_way_to_the_node():
+    # Kyverno checks it: the namespace is protected, the move is gone
+    assert _to_node(_rbac()) == ""
+    # each of the four keys, with what matched named on the edge
+    for config, why in (({"exclude_usernames": "system:serviceaccount:ci:*"}, "excludeUsernames: system:serviceaccount:ci:*"),
+                        ({"exclude_groups": "system:nodes,system:serviceaccounts:ci"}, "excludeGroups: system:serviceaccounts:ci"),
+                        ({"exclude_roles": "shop:pod-creator"}, "excludeRoles: shop:pod-creator"),
+                        ({"exclude_groups": "system:serviceaccounts"}, "excludeGroups: system:serviceaccounts")):
+        assert _to_node(_rbac(**config)) == (
+            f"create a privileged / hostPath pod in shop (admission evaluated; Kyverno does not check this identity: {why})"), config
+    # a cluster role bound cluster-wide
+    bound = _rbac(exclude_cluster_roles="deploy*")
+    bound["cluster_role_bindings"] = [{"namespace": "", "name": "b", "role_ref": {"kind": "ClusterRole", "name": "deployers"},
+                                       "subjects": [{"kind": "Group", "name": "system:serviceaccounts:ci"}]}]
+    assert "excludeClusterRoles: deploy*" in _to_node(bound)
+    # an inclusion wins over the exclusions; another identity's exclusion changes nothing; a role of another name neither
+    assert _to_node(_rbac(exclude_groups="system:serviceaccounts:ci", exclude_usernames="!system:serviceaccount:ci:deployer")) == ""
+    assert _to_node(_rbac(exclude_usernames="system:serviceaccount:shop:*", exclude_roles="pod-creator, ci:pod-creator")) == ""
+    # the fix says where the exemption is
+    edge = next(e for e in build_graph(_rbac(exclude_groups="system:serviceaccounts:ci")).edges if e.dst == "node:cluster")
+    assert "remove it from Kyverno's exclusions" in edge.fix
+    # Pod Security Admission protects the namespace: Kyverno's exclusions do not open it
+    psa = _rbac(exclude_groups="system:serviceaccounts:ci")
+    psa["admission"] = {"shop": "Pod Security 'restricted' enforced"}
+    assert _to_node(psa) == ""
+    # Kyverno's configuration was not read: nothing is assumed about identities
+    unread = _rbac()
+    unread["kyverno_config"] = None
+    assert _to_node(unread) == ""
+
+
+def test_create_pods_everywhere_and_one_namespace_where_the_identity_is_not_checked():
+    inv = _rbac(exclude_roles="ci:runner")
+    inv["cluster_roles"] = [{"name": "pods-everywhere", "rules": [{"apiGroups": [""], "resources": ["pods"], "verbs": ["create"]}]}]
+    inv["cluster_role_bindings"] = [{"namespace": "", "name": "b", "role_ref": {"kind": "ClusterRole", "name": "pods-everywhere"},
+                                     "subjects": [{"kind": "ServiceAccount", "name": "deployer", "namespace": "ci"}]}]
+    inv["admission"] = {"shop": "Kyverno: disallow-privileged", "ci": "Kyverno: disallow-privileged"}
+    assert _to_node(inv) == ""                                 # every namespace protected, the identity checked
+    inv["role_bindings"].append({"namespace": "ci", "name": "own", "role_ref": {"kind": "Role", "name": "runner"},
+                                 "subjects": [{"kind": "ServiceAccount", "name": "deployer"}]})
+    assert _to_node(inv) == ("create a privileged / hostPath pod in any namespace (admission evaluated; Kyverno does not "
+                             "check this identity: excludeRoles: ci:runner)")

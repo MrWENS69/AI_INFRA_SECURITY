@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from aisec.ai import workloads as ai_workloads
-from aisec.paths import netpol
+from aisec.paths import kyverno, netpol
 from aisec.paths.graph import ADMIN, INTERNET, AttackGraph
 
 _RBAC = "rbac.authorization.k8s.io"
@@ -49,10 +49,17 @@ def _build_k8s(inv: dict, g: AttackGraph, admin: str = ADMIN) -> AttackGraph:
     admission_state = ("admission evaluated" if "admission" in inv
                        else "admission not evaluated: an admission policy may block it")
 
-    def blocked(target_ns: str) -> bool:
+    def unchecked(sa: tuple[str, str], target_ns: str) -> str:
+        """Why the protection of the namespace does not hold for this service account: Kyverno alone protects it,
+        and its configuration excludes the identity (aisec.paths.kyverno). "" when it holds."""
+        if not protected.get(target_ns, "").startswith("Kyverno:"):
+            return ""
+        return kyverno.exempt(inv, sa[0], sa[1], target_ns)
+
+    def blocked(target_ns: str, sa: tuple[str, str]) -> bool:
         if target_ns == "*":
-            return bool(namespaces) and namespaces <= protected.keys()
-        return target_ns in protected
+            return bool(namespaces) and all(n in protected and not unchecked(sa, n) for n in namespaces)
+        return target_ns in protected and not unchecked(sa, target_ns)
 
     for sec in inv.get("secrets", []):
         g.add_node(f"secret:k8s/{sec['namespace']}/{sec['name']}", "secret", f"secret {sec['namespace']}/{sec['name']}",
@@ -128,11 +135,17 @@ def _build_k8s(inv: dict, g: AttackGraph, admin: str = ADMIN) -> AttackGraph:
                 g.add_edge(said, f"pod:{p['namespace']}/{p['name']}", "kubectl exec into the pod", 1,
                            f"Remove create on pods/exec from {who}")
         creatable = [t for t in sorted({n for n, _ in sas} | {"*"}) if can("create", "pods", where=t)]
-        open_ns = [t for t in creatable if not blocked(t)]
+        open_ns = [t for t in creatable if not blocked(t, (ns, name))]
         if open_ns:
             where = "any namespace" if "*" in open_ns else ", ".join(open_ns)
-            g.add_edge(said, node, f"create a privileged / hostPath pod in {where} ({admission_state})", 2,
-                       f"Remove create on pods from {who}, or enforce Pod Security baseline on {where}")
+            # protected namespaces that stay open to this service account, with the reason
+            targets = sorted(namespaces) if "*" in open_ns else open_ns
+            exempt = sorted({why for t in targets if (why := unchecked((ns, name), t))})
+            state = admission_state + (f"; Kyverno does not check this identity: {', '.join(exempt)}" if exempt else "")
+            fix = f"Remove create on pods from {who}, or enforce Pod Security baseline on {where}"
+            if exempt:
+                fix += f" (Kyverno's policies do not apply to {who}: remove it from Kyverno's exclusions)"
+            g.add_edge(said, node, f"create a privileged / hostPath pod in {where} ({state})", 2, fix)
         hijacked = {(o_ns, o_name) for (o_ns, o_name) in sas for t in creatable
                     if (o_ns, o_name) != (ns, name) and (t == "*" or o_ns == t)}
         for (o_ns, o_name) in sorted(hijacked):  # admission does not restrict serviceAccountName

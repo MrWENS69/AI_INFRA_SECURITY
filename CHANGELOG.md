@@ -32,6 +32,12 @@ minor version may change Python import paths, never the command line without a n
   (`kube-system`, `kube-public`, `kube-node-lease`), and `aisec recon k8s` must count as protected what the
   cluster protects. (#302)
 
+- Attack graph: a service account **Kyverno does not check** keeps its move to the node in a namespace that
+  Kyverno alone protects. Before any policy, Kyverno lets through the requests of the identities its
+  configuration excludes (`excludeGroups`, `excludeUsernames`, `excludeRoles`, `excludeClusterRoles`); the
+  namespace read as protected from everyone. The edge names the key and the pattern, and the matching follows
+  Kyverno's source (wildcards, `!` inclusions, which bindings give a request its roles). (#304)
+
 ### Changed
 
 - **The Kyverno policies are `ValidatingPolicy` objects** (`policies.kyverno.io/v1`), one per control, with the

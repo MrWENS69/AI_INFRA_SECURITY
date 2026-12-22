@@ -557,9 +557,17 @@ Kyverno decide that, and the offline CLI knows neither, so the collector reads t
 Such a namespace is not counted as protected and the output names it with the reason (`Kyverno does not check the
 pods of kube-system, kyverno (...)`). Of the ConfigMap, only the filters and the identities Kyverno does not check
 are kept (`kyverno_config`). When it cannot be read (no right to get it, or a name other than `kyverno`), the
-default filters are assumed and the output says so. Identities Kyverno is told not to check (`excludeGroups`,
-`excludeUsernames`, `excludeRoles`, `excludeClusterRoles`) are named in a note when there are others than the
-default `system:nodes`; the graph does not model them yet.
+default filters are assumed and the output says so.
+
+Kyverno also lets through, before any policy, the requests of the identities its ConfigMap excludes
+(`excludeGroups`, `excludeUsernames`, `excludeRoles`, `excludeClusterRoles`; by default the group `system:nodes`).
+A namespace that Kyverno alone protects is not protected from them: a service account among them that may create
+pods there keeps its move to the node, and the edge says which key and pattern (`Kyverno does not check this
+identity: excludeGroups: system:serviceaccounts:ci`). The matching is Kyverno's own: comma-separated patterns with
+`*` and `?`; `!pattern` is an inclusion and wins; a Role counts as `<namespace>:<name>` wherever it is bound; a
+ClusterRole counts when bound cluster-wide or by a RoleBinding of the namespace the pod is created in. Pod
+Security Admission and Gatekeeper are not concerned by these exclusions. When Kyverno's ConfigMap was not read,
+nothing is assumed about identities.
 
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
