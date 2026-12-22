@@ -1,5 +1,5 @@
 {
- "_about": "A deliberately vulnerable Azure subscription, in the shape of Azure Resource Manager's list operations (lab/azure/api_lab.py serves it). Built-in roles carry the permissions Microsoft documents; Virtual Machine Contributor is trimmed to the one entry the graph reads. A scale set in Uniform orchestration (vmss-api) is exposed through a rule that names an application security group, and one vault and one storage account are closed to public networks. Microsoft Entra ID is served too (the `graph` part, in the shape of Microsoft Graph v1.0): three applications of the tenant, one with a client secret in use for almost two years. One of the named users has no multifactor method (the authentication methods report).",
+ "_about": "A deliberately vulnerable Azure subscription, in the shape of Azure Resource Manager's list operations (lab/azure/api_lab.py serves it). Built-in roles carry the permissions Microsoft documents; Virtual Machine Contributor is trimmed to the one entry the graph reads. A scale set in Uniform orchestration (vmss-api) is exposed through a rule that names an application security group, and one vault and one storage account are closed to public networks. Microsoft Entra ID is served too (the `graph` part, in the shape of Microsoft Graph v1.0): three applications of the tenant, one with a client secret in use for almost two years. One of the named users has no multifactor method (the authentication methods report). The Platform team group has members, one of them without a second factor.",
  "subscription": "00000000-0000-0000-0000-000000000000",
  "RoleAssignments_ListForSubscription": [
   {
@@ -1459,6 +1459,16 @@
     "id": "aaaaaaaa-0000-0000-0000-000000000002",
     "displayName": "Access reviewer",
     "accountEnabled": true
+   },
+   "aaaaaaaa-0000-0000-0000-000000000005": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000005",
+    "displayName": "Platform engineer",
+    "accountEnabled": true
+   },
+   "aaaaaaaa-0000-0000-0000-000000000006": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000006",
+    "displayName": "Night operator",
+    "accountEnabled": true
    }
   },
   "groups": {
@@ -1543,7 +1553,59 @@
      "fido2SecurityKey"
     ],
     "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
+   },
+   "aaaaaaaa-0000-0000-0000-000000000005": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000005",
+    "userPrincipalName": "platform.engineer@example.com",
+    "userDisplayName": "Platform engineer",
+    "userType": "member",
+    "isAdmin": true,
+    "isMfaRegistered": true,
+    "isMfaCapable": true,
+    "isPasswordlessCapable": true,
+    "isSsprRegistered": true,
+    "isSsprEnabled": true,
+    "isSsprCapable": true,
+    "methodsRegistered": [
+     "fido2SecurityKey"
+    ],
+    "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
+   },
+   "aaaaaaaa-0000-0000-0000-000000000006": {
+    "id": "aaaaaaaa-0000-0000-0000-000000000006",
+    "userPrincipalName": "night.operator@example.com",
+    "userDisplayName": "Night operator",
+    "userType": "member",
+    "isAdmin": true,
+    "isMfaRegistered": false,
+    "isMfaCapable": false,
+    "isPasswordlessCapable": false,
+    "isSsprRegistered": false,
+    "isSsprEnabled": true,
+    "isSsprCapable": false,
+    "methodsRegistered": [],
+    "lastUpdatedDateTime": "2026-11-30T03:10:00Z"
    }
+  },
+  "group_members": {
+   "aaaaaaaa-0000-0000-0000-000000000003": [
+    {
+     "@odata.type": "#microsoft.graph.user",
+     "id": "aaaaaaaa-0000-0000-0000-000000000005"
+    },
+    {
+     "@odata.type": "#microsoft.graph.group",
+     "id": "aaaaaaaa-0000-0000-0000-000000000007"
+    },
+    {
+     "@odata.type": "#microsoft.graph.user",
+     "id": "aaaaaaaa-0000-0000-0000-000000000006"
+    },
+    {
+     "@odata.type": "#microsoft.graph.device",
+     "id": "aaaaaaaa-0000-0000-0000-000000000008"
+    }
+   ]
   }
  }
 }

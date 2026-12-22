@@ -763,6 +763,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
 | Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
 | internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access, which may still ask for a second factor at sign-in, is not read, and the move says so |
+| member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
 
@@ -777,13 +778,20 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   inventory says so (`azure-sign-in-methods-not-read`) and no user is a way in: nothing is assumed.
 - Of a client secret or a certificate only its dates are kept. Its value cannot be read back from Graph, and
   neither its three-character hint nor the name it was given is asked for.
+- The members of each group the graph names (`groups/{id}/transitiveMembers`, permission
+  `GroupMember.ReadBasic.All`; `Member.Read.Hidden` for a group with hidden membership): their id and whether
+  they are a user, a group or a service principal, up to 500 per group. Member users are then named and looked
+  up in the authentication methods report like the others. A group that cannot be read, or only in part, is
+  listed (`azure-group-members-not-read`) and nobody is put in it by guesswork. Microsoft documents that the
+  members list of Graph v1.0 can leave service principals out: a service principal that holds its roles through
+  a group may be missing.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use), and `azure-entra-not-read` when Graph could not be read:
   the graph is then built as before, with principals shown by object id.
-- Not read: Conditional Access, the users the graph does not name, group membership, roles scoped to an
-  administrative unit, eligible (PIM) assignments, and the permissions an application holds on Microsoft Graph
-  itself.
+- Not read: Conditional Access, the users the graph does not name, the groups a principal is in when no role
+  names them, roles scoped to an administrative unit, eligible (PIM) assignments, and the permissions an
+  application holds on Microsoft Graph itself.
 
 **Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
 one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
@@ -822,8 +830,8 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Conditional Access and group membership in Microsoft
-Entra ID, load balancers and
+evaluated), deny assignments, eligible (PIM) assignments, Conditional Access in Microsoft Entra ID, load
+balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
 here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
 it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.

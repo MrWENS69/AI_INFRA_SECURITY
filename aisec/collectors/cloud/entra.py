@@ -9,7 +9,8 @@ directory itself (every user, every group, memberships) is not listed.
 
 Permissions: Application.Read.All and RoleManagement.Read.Directory; User.Read.All and Group.Read.All for the
 display names; AuditLog.Read.All for the authentication methods report (whether a named user has a second factor
-it may use: two booleans, nothing about the methods themselves). The token comes from ``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource
+it may use: two booleans, nothing about the methods themselves); GroupMember.ReadBasic.All for the members of the
+groups the graph names (their id and what they are; Member.Read.Hidden for a group with hidden membership). The token comes from ``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource
 https://graph.microsoft.com/``. Without one, or when Graph refuses, the Azure graph is built without it.
 """
 from __future__ import annotations
@@ -38,8 +39,14 @@ REQUESTS = {
     # the authentication methods report, one user at a time: has this account a second factor it may use?
     "registration": ("reports/authenticationMethods/userRegistrationDetails/{id}", ("id", "isMfaRegistered",
                                                                                     "isMfaCapable")),
+    # the members of a group the graph names, nested groups flattened: their id and what they are
+    "group_members": ("groups/{id}/transitiveMembers", ("id",)),
 }
-PLAIN = {"registration"}   # requests that take no OData query option: the fields are read from the whole object
+# requests sent without any OData query option: the fields are read from the whole answer
+PLAIN = {"registration", "group_members"}
+MEMBER_KINDS = {"#microsoft.graph.user": "user", "#microsoft.graph.group": "group",
+                "#microsoft.graph.servicePrincipal": "service-principal"}
+MAX_MEMBERS = 500   # members read per group; a larger group is said to be read in part
 # directory roles the graph reads, by the template id Microsoft's role reference gives (a built-in role's
 # definition id is its template id)
 GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
@@ -80,9 +87,10 @@ class EntraRecon:
         self.errors: list[dict] = []
         self.requests: list[tuple[str, str]] = []   # (request name, URL) of every call made
 
-    def _get(self, request: str, query: dict | None = None, **params: str) -> list[dict] | None:
-        """The items of a list request (following ``@odata.nextLink`` on the same host only), or the one object of
-        a get in a list. None when Graph refuses or cannot be reached: the caller goes on without that part."""
+    def _get(self, request: str, query: dict | None = None, limit: int | None = None, **params: str) -> list[dict] | None:
+        """The items of a list request (following ``@odata.nextLink`` on the same host only, until ``limit`` items
+        when one is given), or the one object of a get in a list. None when Graph refuses or cannot be reached:
+        the caller goes on without that part."""
         path, select = REQUESTS[request]
         url = f"{self.base}/{VERSION}/{path.format(**params)}"
         query = None if request in PLAIN else {"$select": ",".join(select), **(query or {})}
@@ -112,7 +120,7 @@ class EntraRecon:
                 return [page]
             items.extend(page.get("value") or [])
             url, query = page.get("@odata.nextLink") or "", None
-            if not url:
+            if not url or (limit is not None and len(items) > limit):
                 break
             if not url.startswith(self.base + "/"):
                 self.errors.append({"call": f"graph.{request}", "status": 200,
@@ -177,10 +185,12 @@ class EntraRecon:
         known = {sp["id"] for sp in service_principals}
         wanted |= {o for sp in service_principals for o in sp["owners"]}
         users, groups = {}, {}
-        report = ""   # why the authentication methods report was not read, once Graph has refused it
-        for oid in sorted(wanted - known)[:MAX_NAMES]:
-            # a role assignment says what its principal is; an owner or a directory role holder does not
-            kinds = {"Group": ["group"], "User": ["user"], None: ["user", "group"]}.get(named.get(oid), [])
+        state = {"report": ""}   # why the authentication methods report was not read, once Graph has refused it
+
+        def resolve(oid: str, kinds: list[str]) -> None:
+            """The display name of a user or a group and, for an enabled user, its line of the report."""
+            if len(users) + len(groups) >= MAX_NAMES:
+                return
             for kind in kinds:
                 before = len(self.errors)
                 got = self._get(kind, id=oid)
@@ -191,7 +201,7 @@ class EntraRecon:
                     break
                 # an id that is not a user is not an error worth a warning: it is then asked as a group, or left
                 del self.errors[before:]
-            if oid in users and users[oid]["enabled"] and not report:   # the report has no line for a disabled user
+            if oid in users and users[oid]["enabled"] and not state["report"]:   # no line for a disabled user
                 before = len(self.errors)
                 got = self._get("registration", id=oid)
                 if got:
@@ -199,9 +209,28 @@ class EntraRecon:
                     users[oid]["mfa_capable"] = got[0].get("isMfaCapable")
                     users[oid]["mfa_registered"] = got[0].get("isMfaRegistered")
                 elif self.errors[before:] and self.errors[-1]["status"] in (401, 403):
-                    report = "Microsoft Graph refused the authentication methods report (AuditLog.Read.All)"
+                    state["report"] = "Microsoft Graph refused the authentication methods report (AuditLog.Read.All)"
                 else:   # no line for this user: nothing is known, and nothing is assumed
                     del self.errors[before:]
+
+        for oid in sorted(wanted - known):
+            # a role assignment says what its principal is; an owner or a directory role holder does not
+            resolve(oid, {"Group": ["group"], "User": ["user"], None: ["user", "group"]}.get(named.get(oid), []))
+        # the members of the groups the graph names: a role given to a group is held by each of them
+        for oid, group in sorted(groups.items()):
+            members = self._get("group_members", limit=MAX_MEMBERS, id=oid)
+            if members is None:
+                group["members_not_read"] = True
+                continue
+            kept = [{"id": m.get("id", ""), "kind": MEMBER_KINDS[m.get("@odata.type", "")]}
+                    for m in members[:MAX_MEMBERS] if m.get("id") and m.get("@odata.type") in MEMBER_KINDS]
+            group["members"] = sorted(kept, key=lambda m: m["id"])
+            if len(members) > MAX_MEMBERS:
+                group["members_truncated"] = True
+        for group in list(groups.values()):
+            for member in group.get("members", []):
+                if member["kind"] == "user" and member["id"] not in users:
+                    resolve(member["id"], ["user"])
         return {"applications": applications, "service_principals": service_principals,
                 "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
-                **({"sign_in_not_read": report} if report else {})}
+                **({"sign_in_not_read": state["report"]} if state["report"] else {})}

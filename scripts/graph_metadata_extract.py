@@ -39,6 +39,9 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
     "user": ("users/{id}", ["id", "displayName", "accountEnabled"], {}),
     "group": ("groups/{id}", ["id", "displayName"], {}),
+    # who is in a group the graph names, nested groups included. Asked without any query option (on this request
+    # they need Graph's advanced query mode); only the id is read, and what each member is (its @odata.type)
+    "group_members": ("groups/{id}/transitiveMembers", ["id"], {}),
     # what a user registered to sign in with, from the authentication methods report: one user at a time
     "registration": ("reports/authenticationMethods/userRegistrationDetails/{id}",
                      ["id", "isMfaRegistered", "isMfaCapable"], {}),
@@ -50,7 +53,7 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
 
 # requests that take no OData query option (Microsoft's reference says so): the whole object comes back, and the
 # extract then lists every property of its type, to check the lab's answer
-PLAIN = {"registration"}
+PLAIN = {"registration", "group_members"}
 
 
 class Metadata:

@@ -93,9 +93,11 @@ def _check(value, kind, where):
 def _graph_check(answer: dict, spec: dict, where: str) -> None:
     """A Microsoft Graph answer of the lab only has the fields selected, which are fields of Graph's metadata."""
     kinds = {"Edm.String": str, "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
-    if not spec["query"]:   # no $select on this request: the whole object, whose every field is one of the type
-        assert set(spec["select"]) <= set(answer) <= set(spec["properties"]), f"{where}: {sorted(set(answer) - set(spec['properties']))}"
-        assert all(isinstance(answer[f], kinds[spec["select"][f]]) for f in spec["select"]), where
+    if not spec["query"]:   # no $select on this request: whole objects, whose every field is one of the type
+        for item in answer["value"] if spec["list"] else [answer]:
+            fields = set(item) - {"@odata.type"}      # the annotation that says what a directory object is
+            assert set(spec["select"]) <= fields <= set(spec["properties"]), f"{where}: {sorted(fields - set(spec['properties']))}"
+            assert all(isinstance(item[f], kinds[spec["select"][f]]) for f in spec["select"]), where
         return
     for item in answer["value"] if spec["list"] else [answer]:
         assert set(item) <= set(spec["select"]), f"{where}: not in the metadata extract: {sorted(set(item) - set(spec['select']))}"
@@ -534,8 +536,12 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
     assert not {"secretText", "hint", "key", "customKeyIdentifier"} & {f for spec in GRAPH.values() for f in
                                                                          [*spec["select"], *(x for n in spec["nested"].values() for x in n)]}
     report = "/v1.0/reports/authenticationMethods/userRegistrationDetails/"
+    plain = (report, "/transitiveMembers")   # the two requests sent without any query option
     assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
-                             for path, query in lab.graph if not path.startswith(report))
+                             for path, query in lab.graph if not path.startswith(report) and not path.endswith(plain[1]))
+    members = [(path, query) for path, query in lab.graph if path.endswith("/transitiveMembers")]
+    assert members and all(set(query) <= {"$skiptoken"} for _, query in members)
+    assert any(query.get("$skiptoken") for _, query in members)        # four members, three per page: the next link
     # the authentication methods report takes no query option: asked plainly, one named user at a time
     asked = [(path, query) for path, query in lab.graph if path.startswith(report)]
     assert asked and all(query == {} for _, query in asked) and not any(path == report.rstrip("/") for path, _ in lab.graph)
@@ -568,7 +574,10 @@ def test_entra_inventory_keeps_dates_and_names_never_values(run):
         ("aaaaaaaa", "Cloud Application Administrator", "/abababab-0000-0000-0000-000000000002")}
     assert directory["users"]["aaaaaaaa-0000-0000-0000-000000000001"] == {
         "name": "Wens", "enabled": True, "mfa_capable": True, "mfa_registered": True}
-    assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team"}}
+    assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team", "members": [
+        {"id": "aaaaaaaa-0000-0000-0000-000000000005", "kind": "user"},
+        {"id": "aaaaaaaa-0000-0000-0000-000000000006", "kind": "user"},
+        {"id": "aaaaaaaa-0000-0000-0000-000000000007", "kind": "group"}]}}       # the device is not a principal
     text = json.dumps(inv)
     # the name a secret was given, its identifier and the application's address are not kept
     assert "rotated in November" not in text and "first secret" not in text and "12340000-" not in text
@@ -713,10 +722,10 @@ def test_a_user_without_a_second_factor_is_a_way_in(inv):
     assert (INTERNET, f"user:{WENS_OID}") not in _edges(build_graph(other))
     other["entra"]["users"][WENS_OID].update(mfa_capable=False, enabled=False)
     assert (INTERNET, f"user:{WENS_OID}") not in _edges(build_graph(other))   # a disabled account signs nobody in
-    found = [f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa"]
-    assert [f.title for f in found] == [
-        "User Build operator holds Cloud Application Administrator and has no multifactor method it may use"]
-    assert found[0].severity == Severity.HIGH and "Conditional Access" in found[0].description
+    found = {f.resource: f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa"}
+    assert found["user Build operator"].title == \
+        "User Build operator holds Cloud Application Administrator and has no multifactor method it may use"
+    assert found["user Build operator"].severity == Severity.HIGH and "Conditional Access" in found["user Build operator"].description
 
 
 def test_the_report_may_not_be_readable(tmp_path, capsys):
@@ -747,4 +756,70 @@ def test_the_report_may_not_be_readable(tmp_path, capsys):
     assert (INTERNET, PIPELINE) in _edges(g)                 # the rest of Microsoft Entra ID is there
     rules = {f.rule_id for f in azure_findings.parse(got)}
     assert "azure-sign-in-methods-not-read" in rules and "azure-user-no-mfa" not in rules
+
+
+# ---------------------------------------------------------------- what a group holds, its members hold (#237)
+NIGHT, ENGINEER = "user:aaaaaaaa-0000-0000-0000-000000000006", "user:aaaaaaaa-0000-0000-0000-000000000005"
+
+
+def test_a_role_given_to_a_group_reaches_its_members(inv):
+    g = build_graph(inv)
+    edges = _edges(g)
+    assert g.nodes[NIGHT]["label"] == "user Night operator"
+    joins = edges[(NIGHT, PLATFORM)]
+    assert joins.cost == 0 and joins.technique == "member of group Platform team: what the group holds, each member holds"
+    assert (ENGINEER, PLATFORM) in edges
+    # a nested group is flattened by Microsoft Graph: its members are listed themselves, it is not a member node
+    assert not any(src == "group:aaaaaaaa-0000-0000-0000-000000000007" for src, _ in edges)
+    # the night operator has no second factor and is in the team that administers every application
+    assert edges[(INTERNET, NIGHT)].cost == 2 and (INTERNET, ENGINEER) not in edges
+    assert [edges[pair].cost for pair in ((INTERNET, NIGHT), (NIGHT, PLATFORM), (PLATFORM, OPS), (OPS, ADMIN))] == [2, 0, 1, 1]
+    found = {f.resource: f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa"}
+    night = found["user Night operator"]
+    assert night.title == ("User Night operator holds Application Administrator, Reader (through group Platform team) "
+                           "and has no multifactor method it may use")
+    assert night.severity == Severity.HIGH and "user Platform engineer" not in found
+    # Owner through a group: the member without a second factor is two steps from the subscription
+    other = copy.deepcopy(inv)
+    other["role_assignments"].append({"principal_id": PLATFORM[6:], "principal_type": "Group", "conditional": False,
+                                      "role_id": next(k for k, r in inv["role_definitions"].items() if r["name"] == "Owner"),
+                                      "scope": f"/subscriptions/{SUB}"})
+    owner = build_graph(other).shortest(ADMIN)
+    assert owner.nodes == [INTERNET, NIGHT, PLATFORM, ADMIN] and owner.cost == 2
+    # an inventory written before members were read: the group is where the role stops, as before
+    old = copy.deepcopy(inv)
+    del old["entra"]["groups"][PLATFORM[6:]]["members"]
+    assert (NIGHT, PLATFORM) not in _edges(build_graph(old))
+
+
+def test_members_that_cannot_be_read_or_only_in_part(tmp_path):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["graph"]["group_members"] = None            # no GroupMember.ReadBasic.All
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+        refused = requests.get(f"http://127.0.0.1:{server.server_address[1]}/v1.0/groups/{PLATFORM[6:]}/transitiveMembers",
+                               params={"$select": "id"}, timeout=5)
+    finally:
+        server.shutdown()
+    assert refused.status_code == 400                    # the lab answers this request without query options only
+    group = got["entra"]["groups"][PLATFORM[6:]]
+    assert group == {"name": "Platform team", "members_not_read": True}
+    assert {"call": "graph.group_members", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    assert NIGHT not in build_graph(got).nodes           # nobody is put in the group by guesswork
+    finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-group-members-not-read")
+    assert "Platform team" in finding.description and "GroupMember.ReadBasic.All" in finding.remediation
+    # a group larger than what is read: its first members, and the inventory says it is partial
+    big = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    big["graph"]["group_members"][PLATFORM[6:]] = [
+        {"@odata.type": "#microsoft.graph.servicePrincipal", "id": f"abcd0000-0000-0000-0000-{n:012d}"} for n in range(7)]
+    server = LAB["serve"](0, scenario=big)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        recon = entra.EntraRecon(endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW)
+        members = recon._get("group_members", limit=4, id=PLATFORM[6:])
+    finally:
+        server.shutdown()
+    assert 4 < len(members) <= 6 and len(recon.requests) == 2      # stopped after the page that passed the limit
 

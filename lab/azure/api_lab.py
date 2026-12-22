@@ -59,14 +59,22 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
 
     if data is None:   # "graph": null in a scenario = the caller has no permission on Microsoft Graph
         return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
-    if not spec.get("query", True):   # a request that takes no OData query option: the whole object, or nothing
-        if query:
-            return error(400, "BadRequest", "This method does not support OData query parameters.")
-        table = data.get(name + "s")
-        if table is None:   # "registrations": null = no permission on the report (AuditLog.Read.All)
+    if not spec.get("query", True):   # asked without any OData query option: the whole answer, or nothing
+        if [q for q in query if q != "$skiptoken"]:
+            return error(400, "BadRequest", "This request is answered without OData query parameters by the lab.")
+        table = data.get(name if spec["list"] else name + "s")
+        if table is None:   # null in a scenario = no permission (AuditLog.Read.All, GroupMember.ReadBasic.All)
             return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
         found = table.get(key or "")
-        return (200, found) if found else error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
+        if found is None:
+            return error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
+        if not spec["list"]:
+            return 200, found
+        start = int((query.get("$skiptoken") or ["0"])[0])
+        page = {"value": found[start:start + GRAPH_PAGE]}
+        if start + GRAPH_PAGE < len(found):
+            page["@odata.nextLink"] = f"{link.split('?')[0]}?$skiptoken={start + GRAPH_PAGE}"
+        return 200, page
     select = [f for f in (query.get("$select") or [""])[0].split(",") if f]
     unknown = [f for f in select if f not in spec["select"]]
     if unknown:

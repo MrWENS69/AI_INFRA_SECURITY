@@ -50,6 +50,20 @@
     "id": "Edm.String"
    }
   },
+  "group_members": {
+   "entity": "microsoft.graph.directoryObject",
+   "list": true,
+   "nested": {},
+   "path": "groups/{id}/transitiveMembers",
+   "properties": {
+    "deletedDateTime": "Edm.DateTimeOffset",
+    "id": "Edm.String"
+   },
+   "query": false,
+   "select": {
+    "id": "Edm.String"
+   }
+  },
   "registration": {
    "entity": "microsoft.graph.userRegistrationDetails",
    "list": false,
