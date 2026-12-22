@@ -9,16 +9,18 @@ only answers with them.
 
     uv run python scripts/graph_metadata_extract.py            # rewrite the fixture
     uv run python scripts/graph_metadata_extract.py --check    # exit 1 when Microsoft changed a path or a field
+
+The document is parsed with defusedxml (a development dependency).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-import xml.etree.ElementTree as ET  # noqa: S405 - Microsoft's own document, fetched over TLS
 from pathlib import Path
 
 import requests
+from defusedxml import ElementTree
 
 OUT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "azure" / "graph-extract.json"
 URL = "https://graph.microsoft.com/v1.0/$metadata"
@@ -45,9 +47,10 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
 
 class Metadata:
     def __init__(self, xml: str):
-        self.types: dict[str, ET.Element] = {}
+        self.types: dict = {}             # qualified type name -> its element
         self.roots: dict[str, str] = {}   # entity set or singleton -> its type
-        for schema in ET.fromstring(xml).iter(EDM + "Schema"):  # noqa: S314
+        # defusedxml: no entity expansion, no external entity, whatever the document says
+        for schema in ElementTree.fromstring(xml).iter(EDM + "Schema"):
             ns = schema.get("Namespace", "")
             for el in schema:
                 if el.tag in (EDM + "EntityType", EDM + "ComplexType"):

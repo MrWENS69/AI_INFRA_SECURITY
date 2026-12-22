@@ -81,4 +81,4 @@ jobs:
         run: uv run --no-project --with requests python scripts/gcp_discovery_extract.py --check
       # the Microsoft Entra ID part of `aisec recon azure` is written against tests/fixtures/azure/graph-extract.json
       - name: Microsoft Graph paths and fields
-        run: uv run --no-project --with requests python scripts/graph_metadata_extract.py --check
+        run: uv run --no-project --with requests --with defusedxml==0.7.1 python scripts/graph_metadata_extract.py --check
