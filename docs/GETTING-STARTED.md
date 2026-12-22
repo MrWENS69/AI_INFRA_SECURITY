@@ -1976,6 +1976,36 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
+### Windows hosts: the inventory
+
+On a Windows host, run aisec on the host itself:
+
+```bash
+uv run aisec recon host --local --name srv-01 --out out/host.json
+```
+
+One read-only script (`aisec/data/windows_inventory.ps1`) is run with Windows PowerShell 5.1, which a
+Windows host has without installing anything. It reads the system and its full build, the installed
+software, the services with their account and command line, the local administrators and users, the
+firewall profiles, the shares, the listening ports, remote desktop and WinRM. It was written from what a
+probe returned on real Windows Server 2022 and 2025 machines, and it runs for real on both in the CI.
+
+What the inventory holds, and what it does not:
+
+- the full build is two values of the registry, `CurrentBuild` and `UBR` (`os.build`, for example
+  20348.6019);
+- an enumeration is kept as the text the host gives for it (`enabled: "True"`, `status: "Running"`), and a
+  registry value as the number read (`fDenyTSConnections`): no number is given a meaning;
+- the updates listed are the ones `Get-HotFix` returns, marked `complete: false`. Microsoft documents that
+  the class it reads "returns only the updates supplied by Component Based Servicing": a machine that is
+  up to date lists a handful. It is not the list a missing update is told from;
+- a part the account could not read is listed under `not_read` with the error the host gave. What an
+  account that is not an administrator can read has not been measured on a real host.
+
+No rule reads a Windows inventory yet: the command reports one finding that says so, where the rules of a
+Linux host would have reported "no host firewall" on a host whose firewall is on. Rules, the missing
+security updates and remote hosts are the next steps.
+
 ## 20. Source code: Semgrep profiles (PHP, JavaScript / TypeScript, Go, Java, LLM, MCP) and scanning another project
 
 `.semgrep/php-rules.yml` targets PHP web apps (Apache + PHP, MySQL / PostgreSQL):

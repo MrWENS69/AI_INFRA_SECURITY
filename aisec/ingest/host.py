@@ -63,6 +63,22 @@ def parse(inv: dict) -> list[Finding]:
                            location=location, category=category, description=description, cloud="",
                            public=public, evidence=evidence, tags=["host"]))
 
+    if (inv.get("os") or {}).get("id") == "windows":
+        # The rules below read what a Linux host shows (its firewall services, sshd, apt, timers...): on a Windows
+        # inventory they find "no host firewall" on a host whose firewall is on. No rule reads a Windows inventory
+        # yet (#393), and an inventory with no finding would read as a host with nothing to report.
+        out.append(Finding(
+            source="recon-host", rule_id="not-tested:windows-host",
+            title="Windows host: the inventory was read, no rule looks at it yet",
+            severity=Severity.INFO,       # not a vulnerability: checks that do not exist yet
+            resource=res, location="", category="host",
+            description=("The inventory of this Windows host was written (system and build, software, services, "
+                         "administrators, firewall profiles, shares, listening ports, remote access). No rule of "
+                         "aisec reads a Windows inventory yet, so the absence of other findings says nothing about "
+                         "the host."),
+            cloud="", tags=["host", "not-tested"]))
+        return out
+
     # network exposure
     listening = inv.get("listening") or []
     public_ports = sorted({s["port"] for s in listening if _public(s["address"])})

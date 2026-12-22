@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon host --local` on a Windows host writes its inventory: the system and its full build
+  (`CurrentBuild.UBR`), the installed software, the services with their account and command line, the local
+  administrators and users, the firewall profiles, the shares, the listening ports, remote desktop and WinRM.
+  One read-only script, run with Windows PowerShell 5.1, written from what a probe returned on real Windows
+  Server 2022 and 2025 machines, and run for real on both in the CI. The updates `Get-HotFix` lists are kept
+  and marked as not complete, as Microsoft documents; what the account could not read is listed. No rule
+  reads a Windows inventory yet: the command says so in one finding, and the rules of a Linux host, which
+  reported "no host firewall" on it, are not applied. First part of the Windows hosts. (#397)
+
 ## v0.4.15 - 2026-12-22 - What a run did not read again is still in its report and its exports
 
 Helm chart 0.3.15 (appVersion 0.4.15).

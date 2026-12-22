@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import sys
 from pathlib import Path
 
@@ -202,10 +203,17 @@ def cmd_recon_host(args) -> int:
     if not args.target and not args.local:
         print("give --target ssh://user@host or --local", file=sys.stderr)
         return 2
-    runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
-                                                        known_hosts=args.known_hosts, authorized=args.authorized)
+    if args.local and platform.system() == "Windows":      # this machine is a Windows host (#397)
+        from aisec.collectors.host.windows import PowerShellRunner, WindowsRecon
+
+        runner = PowerShellRunner()
+        recon = WindowsRecon(runner, args.name or runner.host)
+    else:
+        runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
+                                                            known_hosts=args.known_hosts, authorized=args.authorized)
+        recon = HostRecon(runner, args.name or runner.host)
     try:
-        inv = HostRecon(runner, args.name or runner.host).collect()
+        inv = recon.collect()
     except ConnectionError as exc:      # the host does not answer over ssh: said in a line, not a traceback
         print(f"nothing was read: {exc}", file=sys.stderr)
         return 2
