@@ -46,9 +46,9 @@ class Recorded:
         return _Resp(RECORDED["vulns"][url.rsplit("/", 1)[-1]])
 
 
-def _host(os_, dpkg="", apk="", rpm=""):
+def _host(os_, dpkg="", apk="", rpm="", rpm_modules=""):
     return {"format": "aisec-host-inventory", "host": "web-1", "os": os_,
-            "packages": linux.parse_packages(dpkg, apk, rpm)}
+            "packages": linux.parse_packages(dpkg, apk, rpm, rpm_modules)}
 
 
 UBUNTU = {"id": "ubuntu", "version": "24.04", "name": "Ubuntu 24.04.5 LTS"}
@@ -755,3 +755,72 @@ def test_ubuntu_pro_fixes_follow_what_the_host_says_of_ubuntu_pro():
     for pro in ({"attached": False}, {"attached": True, "contract_valid": False}, {"attached": True, "contract_valid": True, "services": None},
                 {"attached": True, "contract_valid": True, "services": []}, {"attached": True, "contract_valid": True, "services": ["esm-infra", "esm-apps"]}):
         assert ubuntu_pro_line(packages.pro_state(pro)).startswith("; "), pro
+
+
+# ---------------------------------------------------------------- packages of a module stream, asked to OSV (#284)
+# the nodejs:20 module build AlmaLinux 8.9 shipped, from its own repository metadata (modules.yaml of the 8.9 vault:
+# module nodejs:20:8090020240409064740:9edba152 and the packages it lists), written in the shape rpm gives them
+NODE20_RPM = (FIX / "host" / "almalinux-8.9-nodejs20-rpm_packages.txt").read_text()
+NODE20_MODULES = (FIX / "host" / "almalinux-8.9-nodejs20-rpm_modules.txt").read_text()
+NODE20 = "1:20.11.1-1.module_el8.9.0+3775+d8460d35"
+STREAM_20 = ["ALSA-2024:2778", "ALSA-2024:5814", "ALSA-2025:1351", "ALSA-2025:4461", "ALSA-2025:8514", "ALSA-2026:8339"]
+
+
+def _told(found):
+    (finding,) = [f for f in found if f.rule_id == "host-package-vulnerable"]
+    return finding.title, finding.remediation.split(" to ")[1].split(" or later")[0], sorted(a["id"] for a in finding.raw["advisories"])
+
+
+def test_a_package_of_a_module_stream_is_told_the_advisories_of_its_stream_only(monkeypatch):
+    alma = {"id": "almalinux", "version": "8.9"}
+    # OSV answers for a nodejs of the stream 20 with the advisories of five streams: only their title says which
+    answered = {i for asked, ids in RECORDED["ecosystems"]["AlmaLinux:8"].items() if asked.split("\t")[1].endswith("d8460d35") for i in ids}
+    by_stream: dict[str, list[str]] = {}
+    for i in answered:
+        by_stream.setdefault(RECORDED["vulns"][i]["summary"].split(": ", 1)[1].split(" ")[0], []).append(i)
+    assert {stream: len(ids) for stream, ids in by_stream.items()} == {
+        "nodejs:18": 3, "nodejs:20": 6, "nodejs:22": 14, "nodejs:24": 11, "nodejs:26": 1}
+    assert sorted(by_stream["nodejs:20"]) == STREAM_20
+
+    inv = _host(alma, rpm=NODE20_RPM, rpm_modules=NODE20_MODULES)
+    assert inv["packages"]["modules"]["npm"] == "nodejs:20"
+    found, summary = packages.host_findings(inv, OsvClient(session=Recorded()))
+    title, fix, ids = _told(found)
+    assert title == f"nodejs {NODE20}: 6 known vulnerabilities (4 high, 2 medium)"
+    assert ids == STREAM_20 and fix == "1:20.20.2-1.module_el8.10.0+4165+3f200bda"       # a build of its own stream
+    assert summary["module_streams_compared"] == 1 and summary["to_update"] == 1
+    assert "module_streams_not_compared" not in summary and "module_advisories_without_stream" not in summary
+
+    # what the same host was told before: every stream's advisories, and a build of the stream 26 to install
+    monkeypatch.setattr(packages, "_module_streams", lambda *a: None)
+    title, fix, ids = _told(packages.host_findings(inv, OsvClient(session=Recorded()))[0])
+    assert title == f"nodejs {NODE20}: 35 known vulnerabilities (31 high, 4 medium)"
+    assert fix == "1:26.13.1-1.module_el8.10.0+4401+d0946b35" and len(ids) <= 35 and set(STREAM_20) < answered
+    monkeypatch.undo()
+
+    # a host that does not say the stream of its packages: they are not asked at all, and counted
+    session = Recorded()
+    found, summary = packages.host_findings(_host(alma, rpm=NODE20_RPM), OsvClient(session=session))
+    assert found == [] and session.queries == [] and summary["module_streams_not_compared"] == 1
+    assert "module_streams_compared" not in summary
+
+    # an advisory whose title names no stream cannot be given to one (6 of 490 on AlmaLinux 8 when this was
+    # written, none of them for nodejs): here one of the six has its title rewritten that way. It is left out,
+    # and counted
+    class Untitled(Recorded):
+        def get(self, url, timeout=None):
+            answer = super().get(url, timeout)
+            if url.endswith("/ALSA-2026:8339"):
+                answer.data = {**answer.data, "summary": "Important: nodejs security update"}
+            return answer
+
+    found, summary = packages.host_findings(inv, OsvClient(session=Untitled()))
+    title, fix, ids = _told(found)
+    assert ids == STREAM_20[:-1] and summary["module_advisories_without_stream"] == 1
+    assert title.startswith(f"nodejs {NODE20}: 5 known vulnerabilities")
+
+    # the title is read as a whole word: "nodejs:20" is not in "nodejs:200" nor in "xnodejs:20"
+    assert packages._STREAM_NAMED.findall("Important: nodejs:20 security update") == ["nodejs:20"]
+    assert packages._STREAM_NAMED.findall("Moderate: virt:rhel and virt-devel:rhel security update") == ["virt:rhel", "virt-devel:rhel"]
+    assert packages._STREAM_NAMED.findall("Important: nodejs security update") == []
+    assert "nodejs:20" not in packages._STREAM_NAMED.findall("Important: nodejs:200 security update")

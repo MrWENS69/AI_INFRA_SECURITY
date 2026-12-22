@@ -51,9 +51,12 @@ class Published:
         return _Resp(self.files.get(url))
 
 
-def _host(os_, name, extra=""):
+def _host(os_, name, extra="", labels=True):
+    """``labels``: with the module stream of each package, where the fixture has rpm's answer for it."""
+    modules = FIX / "host" / f"{name}-rpm_modules.txt"
     return {"format": "aisec-host-inventory", "host": "web-1", "os": os_, "collected_at": READ_ON,
-            "packages": linux.parse_packages("", "", (FIX / "host" / f"{name}-rpm_packages.txt").read_text() + extra)}
+            "packages": linux.parse_packages("", "", (FIX / "host" / f"{name}-rpm_packages.txt").read_text() + extra,
+                                             modules.read_text() if labels and modules.exists() else "")}
 
 
 def _look(os_, name, session=None, extra="", **kw):
@@ -146,7 +149,7 @@ def test_oracle_linux_packages_are_compared_with_the_advisories_of_its_two_repos
     assert summary["ecosystem"] == "Oracle Linux 10" and _proposed(found) == {"sqlite": "3.46.1-8.el10_3"}
 
 
-def test_packages_of_a_module_stream_are_never_compared(monkeypatch):
+def test_packages_of_a_module_stream_are_not_compared_when_the_host_does_not_say_its_stream(monkeypatch):
     # Oracle's appstream advisories ship python-six 1.12.0-9.module+el8.3.0+... for a module stream. The host has the
     # package of the distribution itself (1.11.0-8.el8), which no advisory replaces: DNF, "Packages from inactive
     # streams are filtered out."
@@ -162,13 +165,14 @@ def test_packages_of_a_module_stream_are_never_compared(monkeypatch):
     assert _proposed(wrong) == {"python-six": "1.12.0-9.module+el8.3.0+7824+e0098946"}
     monkeypatch.undo()
 
-    # an installed package that was built for a module stream (a line written for this test, in the shape rpm gives):
-    # which stream is enabled is not in a package list, so it is counted and not compared
+    # an installed package that was built for a module stream (a line written for this test, in the shape rpm gives),
+    # on a host that does not say for which stream: it is counted and not compared
     line = "nodejs\t1:10.24.0-1.module+el8.3.0+9671+154373c8\tnodejs-10.24.0-1.module+el8.3.0+9671+154373c8.src.rpm\n"
     found, summary, _, _ = _look({"id": "ol", "version": "8.10"}, "ol-8.10", extra=line)
     assert found == [] and summary["packages"] == 14 and summary["module_streams_not_compared"] == 1
 
-    # a collection that names its module is left out as a whole, whatever the release of its packages says
+    # a collection that names its module is left out as a whole when its stream was not asked for, whatever the
+    # release of its packages says
     advisories = b"""<updates><update type="security"><id>ELSA-0000-0001</id><title>nodejs:20 security update</title>
 <severity>Important</severity><references><reference id="CVE-2099-0001" type="cve"/></references><pkglist>
 <collection short="a"><module name="nodejs" stream="20" version="1" context="x" arch="x86_64"/>
@@ -188,6 +192,53 @@ def test_packages_of_a_module_stream_are_never_compared(monkeypatch):
     # the module's 9.9 and the bug fix update are not there: the security update of the plain collection is
     assert [(e["id"], e["evr"], e["severity"], e["cves"]) for e in listed[("zlib", False)]] == [
         ("ELSA-0000-0001", (0, "1.2.11", "26.el8"), Severity.HIGH, ["CVE-2099-0001"])]
+    # asked for that stream, the collection is read, and what it ships is marked with the stream
+    asked = Repositories(session=session).advisories({"id": "ol", "version": "8.10"}, {"zlib"}, streams=frozenset({"nodejs:20"}))
+    assert sorted((e["evr"], e["module"]) for e in asked[("zlib", False)]) == [
+        ((0, "1.2.11", "26.el8"), None), ((0, "9.9", "1.el8"), "nodejs:20")]
+
+
+NODE_OLD = "1:20.16.0-1.module+el8.10.0+90391+162fb07b"          # Oracle's Node.js 20 image of 2024-09-26
+NODE_NOW = "1:20.20.2-1.module+el8.10.0+90878+0d41f8c0"          # the same image, read on 2026-12-22
+
+
+def test_a_package_of_a_module_stream_gets_the_fixes_of_its_stream_and_of_no_other():
+    """Two builds of Oracle's own Node.js 20 image for Oracle Linux 8 (ghcr.io/oracle/oraclelinux8-nodejs), their
+    package database read with rpm itself: the packages, and the module stream rpm records for each."""
+    ol8 = {"id": "ol", "version": "8.10"}
+    old = _host(ol8, "ol-8.10-nodejs20")
+    assert ["nodejs", NODE_OLD] in old["packages"]["sources"]
+    assert old["packages"]["modules"] == {"nodejs": "nodejs:20", "nodejs-docs": "nodejs:20",
+                                          "nodejs-full-i18n": "nodejs:20", "npm": "nodejs:20"}
+    found, summary = packages.host_findings(old, None, repos=Repositories(session=Published()))
+    (finding,) = found
+    assert finding.rule_id == "host-package-vulnerable" and finding.severity == Severity.HIGH
+    assert finding.title == f"nodejs {NODE_OLD}: 5 known vulnerabilities (4 high, 1 medium)"
+    # the fix proposed is the build the image has today, and every advisory is one of the stream 20
+    assert finding.remediation.startswith(f"Update nodejs to {NODE_NOW} or later.")
+    assert sorted(a["id"] for a in finding.raw["advisories"]) == [
+        "ELSA-2025-1351", "ELSA-2025-4461", "ELSA-2025-8514", "ELSA-2026-2422", "ELSA-2026-8339"]
+    assert summary["packages"] == 3 and summary["to_update"] == 1 and summary["module_streams_compared"] == 1
+    assert "module_streams_not_compared" not in summary
+
+    # the same repository ships newer builds of nodejs for other streams: none of them is proposed
+    every = frozenset(f"nodejs:{stream}" for stream in (10, 12, 14, 16, 18, 20, 22, 24, 26))
+    listed = Repositories(session=Published()).advisories(ol8, {"nodejs"}, streams=every)[("nodejs", False)]
+    newer = {e["module"] for e in listed if package_versions.rpm_newer(e["evr"], package_versions.evr(NODE_OLD))}
+    assert newer == {"nodejs:20", "nodejs:22", "nodejs:24", "nodejs:26"}
+    assert max((e["evr"] for e in listed if e["module"] == "nodejs:26"), key=lambda evr: evr[1].split(".")[0])[1].startswith("26.")
+
+    # today's image has that build: nothing to install, and its packages were compared
+    now = _host(ol8, "ol-8.10-nodejs20-current")
+    assert ["nodejs", NODE_NOW] in now["packages"]["sources"] and now["packages"]["modules"]["npm"] == "nodejs:20"
+    found, summary = packages.host_findings(now, None, repos=Repositories(session=Published()))
+    assert found == [] and summary["module_streams_compared"] == 1 and summary["to_update"] == 0
+
+    # a host that does not say the stream of its packages (an rpm that does not know the tag): counted, not compared
+    silent = _host(ol8, "ol-8.10-nodejs20", labels=False)
+    assert "modules" not in silent["packages"]
+    found, summary = packages.host_findings(silent, None, repos=Repositories(session=Published()))
+    assert found == [] and summary["module_streams_not_compared"] == 1 and "module_streams_compared" not in summary
 
 
 def test_advisories_that_do_not_have_their_checksum_are_refused():

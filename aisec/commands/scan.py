@@ -406,6 +406,10 @@ def cmd_research_versions(args) -> int:
                  if h.get("checksum") == "sha1" else "")
               + (f"; {h['module_streams_not_compared']} packages built for a module stream not compared"
                  if h.get("module_streams_not_compared") else "")
+              + (f"; {h['module_streams_compared']} package(s) built for a module stream compared with the "
+                 "advisories of that stream" if h.get("module_streams_compared") else "")
+              + (f"; {h['module_advisories_without_stream']} advisory(ies) of a module do not name their stream "
+                 "and were left out" if h.get("module_advisories_without_stream") else "")
               + (f"; a repository could not be read, so fixes may be missing ({'; '.join(h['repositories_not_read'])})"
                  if h.get("repositories_not_read") else "")
               + (f"; {h['sources_epoch_unknown']} source package(s) whose epoch is not known were looked up by their "

@@ -103,6 +103,10 @@ COMMANDS = {
     "dpkg_packages": "dpkg-query -W -f='${db:Status-Abbrev}\\t${source:Package}\\t${source:Version}\\n' 2>/dev/null",
     "apk_packages": "grep -E '^(P|V|o):|^$' /lib/apk/db/installed 2>/dev/null",
     "rpm_packages": "rpm -qa --qf '%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\n' 2>/dev/null",
+    # the module stream a package was built for (AppStream modules of release 8 and 9), as rpm records it for each
+    # package: ``nodejs:20:8100020240826075257:e155f54d``. A query of its own: an rpm that does not know the tag
+    # (release 7) then gives nothing here and still gives its package list above.
+    "rpm_modules": "rpm -qa --qf '%{NAME}\\t%{MODULARITYLABEL}\\n' 2>/dev/null | grep -v '(none)$'",
     # the repositories dnf reads (DNF: "all *.repo files found under /etc/yum.repos.d"): the section names and
     # whether each is enabled, and no other line. A .repo file also holds URLs and the paths of the client
     # certificates of a subscription, which are not read.
@@ -293,13 +297,28 @@ def parse_rpm(text: str) -> tuple[list[list[str]], dict[str, list[list[str]]]]:
     return sources, binaries
 
 
-def parse_packages(dpkg: str, apk: str, rpm: str = "") -> dict | None:
+def parse_rpm_modules(text: str) -> dict[str, str]:
+    """{package: "module:stream"} from rpm's modularity label of each package (``name:stream:version:context``).
+    A package that has none was not built for a module."""
+    out = {}
+    for line in text.splitlines():
+        name, _, label = line.partition("\t")
+        parts = label.strip().split(":")
+        if name.strip() and len(parts) >= 2 and parts[0] and parts[1] and label.strip() != "(none)":
+            out[name.strip()] = f"{parts[0]}:{parts[1]}"
+    return out
+
+
+def parse_packages(dpkg: str, apk: str, rpm: str = "", rpm_modules: str = "") -> dict | None:
     for manager, sources in (("dpkg", parse_dpkg(dpkg)), ("apk", parse_apk(apk))):
         if sources:
             return {"manager": manager, "sources": sources}
     sources, binaries = parse_rpm(rpm)
+    installed = {name for made in binaries.values() for name, _ in made}
+    modules = {name: stream for name, stream in parse_rpm_modules(rpm_modules).items() if name in installed}
     # advisories of rpm distributions name the source package or the binary ones, depending on the distribution
-    return {"manager": "rpm", "sources": sources, "binaries": binaries} if sources else None
+    return {"manager": "rpm", "sources": sources, "binaries": binaries,
+            **({"modules": modules} if modules else {})} if sources else None
 
 
 def _version_key(v: str) -> tuple:
@@ -659,7 +678,8 @@ class HostRecon:
                         "cron": sorted({t.strip() for t in raw["backup_cron"].splitlines() if t.strip()})},
             "podman": parse_podman(raw["podman_containers"], raw["podman_images"], raw["podman_rootless"]),
             "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
-            "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"], raw.get("rpm_packages", "")),
+            "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"], raw.get("rpm_packages", ""),
+                                       raw.get("rpm_modules", "")),
         }
 
 

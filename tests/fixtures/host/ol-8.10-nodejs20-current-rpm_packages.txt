@@ -1,0 +1,6 @@
+nodejs	1:20.20.2-1.module+el8.10.0+90878+0d41f8c0	nodejs-20.20.2-1.module+el8.10.0+90878+0d41f8c0.src.rpm
+nodejs-docs	1:20.20.2-1.module+el8.10.0+90878+0d41f8c0	nodejs-20.20.2-1.module+el8.10.0+90878+0d41f8c0.src.rpm
+nodejs-full-i18n	1:20.20.2-1.module+el8.10.0+90878+0d41f8c0	nodejs-20.20.2-1.module+el8.10.0+90878+0d41f8c0.src.rpm
+npm	1:10.8.2-1.20.20.2.1.module+el8.10.0+90878+0d41f8c0	nodejs-20.20.2-1.module+el8.10.0+90878+0d41f8c0.src.rpm
+oraclelinux-release	8:8.10-1.0.7.el8	oraclelinux-release-8.10-1.0.7.el8.src.rpm
+oraclelinux-release-el8	0:1.0-38.el8	oraclelinux-release-el8-1.0-38.el8.src.rpm
