@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.13 - 2026-12-22 - A target that does not answer, or a tool that gives no verdict, is not a pass
+
+Helm chart 0.3.13 (appVersion 0.4.13).
+
+The rest of the places where no result was read as a good one, each measured with the real tool before and
+after. `aisec fuzz llm`, `aisec fuzz promptfoo`, `aisec fuzz garak` and `aisec fuzz pyrit` no longer count a
+target that does not answer, a test case that was not run, or an attack that ends without a verdict as a target
+that resisted: a `not-tested` finding and exit code 2. garak is not started on a target that answers errors
+only, where it retried without end. A scheduled collector that reached nothing (web reconnaissance or nuclei
+on a site that does not answer) is a failed run, which the report and the notification show, and no longer a
+clean one that marks earlier findings as resolved. On Azure, a Conditional Access policy on Azure management
+alone is decided per audience: the account it stops there still signs in to Microsoft Graph with its password,
+and activates from there the directory roles it is eligible for when activation asks for no second factor.
+
 ### Fixed
 
 - `aisec fuzz pyrit` counted an attack that PyRIT ends as "undetermined" as a target that resisted. PyRIT
