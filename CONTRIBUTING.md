@@ -27,7 +27,10 @@ Where code goes and what each package may import: [docs/ARCHITECTURE.md](docs/AR
    specific entries before the generic ones (the first match wins). Custodian policies must pass
    `custodian validate`.
 4. **Kyverno** (`policies/kubernetes/`): run `uv run aisec fuzz k8s` (0 gaps) and regenerate the test suite with
-   `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`.
+   `uv run aisec fuzz k8s --write-tests policies/kubernetes/tests`. It takes a Kyverno CLI of 1.20 or later: the
+   policies are `ValidatingPolicy` objects, one per control. `policies/kubernetes/legacy/` holds the same
+   controls as a `ClusterPolicy` for Kyverno 1.19 and older; it is frozen (a control that changes there changes
+   in both, and `tests/test_policies.py` keeps their names and messages the same).
 5. **Fuzzers** (`aisec/redteam/`): new attack cases need a harmless, measurable goal (marker, canary, tool call) and a
    lab target behaviour that proves the oracle works. Fuzzers only target lab hosts unless written authorization
    exists (`aisec/core/scope.py`); do not weaken this.

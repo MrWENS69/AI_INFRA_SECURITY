@@ -42,6 +42,9 @@ LISTS = {
     "namespaces": "/api/v1/namespaces",
     "cluster_policies": "/apis/kyverno.io/v1/clusterpolicies",  # 404 without Kyverno: empty list
     "policies": "/apis/kyverno.io/v1/policies",
+    # the policy types Kyverno 1.20 and later run (it no longer runs the two above); 404 on an older Kyverno
+    "validating_policies": "/apis/policies.kyverno.io/v1/validatingpolicies",
+    "namespaced_validating_policies": "/apis/policies.kyverno.io/v1/namespacedvalidatingpolicies",
     "webhooks": "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations",
     "nodes": "/api/v1/nodes",
     "network_policies": "/apis/networking.k8s.io/v1/networkpolicies",
@@ -110,6 +113,18 @@ SERVICE_ACCOUNT_DIR = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 
 def in_cluster_available(sa_dir: Path = SERVICE_ACCOUNT_DIR) -> bool:
     return bool(os.getenv("KUBERNETES_SERVICE_HOST")) and (sa_dir / "token").is_file()
+
+
+# the image of Kyverno's admission controller (the others have their own: background-controller, reports-controller,
+# cleanup-controller, kyvernopre), as its Helm chart names it, behind whatever registry
+_KYVERNO_IMAGE = re.compile(r"(?:^|/)kyverno/kyverno:v?(\d+\.\d+\.\d+)")
+
+
+def kyverno_version(pods: list[dict]) -> str:
+    """The version of the Kyverno admission controller that runs in the cluster, from the tag of its image. ""
+    when no such image is among the pods, when it is pinned by digest alone, or when two versions run at once."""
+    found = {m.group(1) for p in pods for image in p.get("images") or [] for m in [_KYVERNO_IMAGE.search(image)] if m}
+    return found.pop() if len(found) == 1 else ""
 
 
 class K8sRecon:
@@ -264,7 +279,14 @@ class K8sRecon:
                                                               .get("spec") or {}).get("containers") or [])]}
                  for d in raw["system_daemonsets"]]),
             "kyverno_policies": [policy({"kind": "ClusterPolicy", **o}) for o in raw["cluster_policies"]]
-                                + [policy({"kind": "Policy", **o}) for o in raw["policies"]],
+                                + [policy({"kind": "Policy", **o}) for o in raw["policies"]]
+                                + [policy({**o, "apiVersion": "policies.kyverno.io/v1", "kind": kind})
+                                   for kind, key in (("ValidatingPolicy", "validating_policies"),
+                                                     ("NamespacedValidatingPolicy", "namespaced_validating_policies"))
+                                   for o in raw[key]],
+            # the Kyverno that runs in the cluster, from the image of its admission controller: 1.20 and later no
+            # longer run kyverno.io policies
+            "kyverno_version": kyverno_version(pods),
             "kyverno_webhook": any(meta(w).get("name", "").startswith("kyverno-resource-validating")
                                    for w in raw["webhooks"]),
             "gatekeeper_webhook": any(meta(w).get("name", "").startswith("gatekeeper-validating")

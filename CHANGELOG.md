@@ -13,8 +13,24 @@ minor version may change Python import paths, never the command line without a n
   standard support. Before, a release past its standard support read as up to date: on the current Ubuntu
   18.04 image, 0 packages with a fix to install, now 21 (94 fixes); on 16.04, 0, now 30. (#296)
 
+- `aisec recon k8s`: the policy types of Kyverno 1.20 and later (`ValidatingPolicy`,
+  `NamespacedValidatingPolicy`) are read and evaluated; before, a cluster protected by them read as having no
+  Kyverno policy. The version of the Kyverno that runs in the cluster is read too (`kyverno_version`), and
+  `kyverno.io` policies found on a cluster that runs Kyverno 1.20 or later are said to stop nothing instead
+  of being counted as protection, whatever their mode. When the version cannot be read, or when the installed
+  CLI does not run one of the two policy types, the output says so. The Helm chart's read-only role covers
+  the new API group. (#299)
+
 ### Changed
 
+- **The Kyverno policies are `ValidatingPolicy` objects** (`policies.kyverno.io/v1`), one per control, with the
+  names and messages of the ten rules they replace. Kyverno deprecated `kyverno.io` `ClusterPolicy` in 1.19 and
+  no longer runs it from 1.20, so the previous file stopped nothing on a current Kyverno. The two forms were
+  compared before the switch, each with a CLI that runs it (1.15.2 and 1.20.0): on 173 generated pods and 41
+  deployments, no resource is decided differently, control by control. The previous form stays, frozen, in
+  `policies/kubernetes/legacy/` for clusters on Kyverno 1.19 and older. The CI moves to the Kyverno CLI 1.20.0
+  and the hold on that update is lifted. `aisec fuzz k8s` needs a CLI of 1.20 or later and refuses to answer
+  with one that does not run the policy type of the file (its answer would read as 31 gaps). (#299)
 - uv 0.14.0 (from 0.11.32) in the workflows, the action and the two images: the first update delivered by the
   pinned tools job. The uv of the pinned tools workflow itself was not in the script's table and now moves with
   the others. The same delivery proposed Kyverno 1.20.0, which is **not** taken: it no longer runs

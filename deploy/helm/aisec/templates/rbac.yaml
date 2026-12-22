@@ -30,6 +30,10 @@ rules:
   - apiGroups: [kyverno.io]
     resources: [clusterpolicies, policies]
     verbs: [get, list]
+  # the policy types Kyverno 1.20 and later run instead of the two above
+  - apiGroups: [policies.kyverno.io]
+    resources: [validatingpolicies, namespacedvalidatingpolicies]
+    verbs: [get, list]
   # Gatekeeper library constraints that stop pod escapes (what the admission check reads); no wildcard
   - apiGroups: [constraints.gatekeeper.sh]
     resources: [k8spspprivilegedcontainer, k8spsphostfilesystem, k8spsphostnamespace]

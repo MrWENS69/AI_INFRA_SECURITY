@@ -81,18 +81,24 @@ def test_too_recent_and_denied_releases_are_held(repo):
         del pins.DENY["semgrep"]
 
 
-def test_a_tool_held_below_a_release_is_not_moved_and_says_why(repo):
-    # Kyverno 1.20 refuses the policies of this repository (kyverno.io ClusterPolicy): the pin stays below it
-    assert pins.HOLD["kyverno"][0] == "1.20.0" and "ClusterPolicy" in pins.HOLD["kyverno"][1]
-    old = NOW - timedelta(days=40)
-    for release in ("1.20.0", "1.21.3"):
+def test_a_tool_held_below_a_release_is_not_moved_and_says_why(repo, monkeypatch):
+    # nothing is held as shipped: the Kyverno hold went away with the migration of the policies to ValidatingPolicy
+    assert pins.HOLD == {}
+    have, old = pins.current(tool("kyverno"), repo), NOW - timedelta(days=40)
+    monkeypatch.setattr(pins, "HOLD", {"kyverno": ("9.0.0", "the policies are to be migrated first")})
+    for release in ("9.0.0", "9.1.3"):
         got = pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t, r=release: (r, old),
                         checksum_fn=lambda t, v: "", digest_fn=lambda image, v: "")
-        assert len(got) == 1 and got[0]["to"] == release and got[0]["skipped"].startswith("held below 1.20.0: Kyverno 1.20 no longer runs")
-    assert pins.current(tool("kyverno"), repo) == "1.15.2"            # nothing was written
-    report = pins.markdown(pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t: ("1.20.0", old),
+        assert len(got) == 1 and got[0]["to"] == release
+        assert got[0]["skipped"] == "held below 9.0.0: the policies are to be migrated first"
+    assert pins.current(tool("kyverno"), repo) == have                # nothing was written
+    report = pins.markdown(pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t: ("9.0.0", old),
                                      checksum_fn=lambda t, v: "", digest_fn=lambda image, v: ""))
-    assert "Held back:" in report and "kyverno 1.20.0: held below 1.20.0" in report
+    assert "Held back:" in report and "kyverno 9.0.0: held below 9.0.0" in report
+    # a release below the hold is proposed as any other
+    got = pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t: ("8.9.9", old),
+                    checksum_fn=lambda t, v: "0" * 64, digest_fn=lambda image, v: "")
+    assert len(got) == 1 and got[0]["to"] == "8.9.9" and not got[0].get("skipped")
 
 
 def test_no_update_when_current_and_source_errors_are_reported(repo):

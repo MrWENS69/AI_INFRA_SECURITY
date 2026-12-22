@@ -610,17 +610,18 @@ entries:
     summary: The workload can escape to the node (privileged, host namespaces, hostPath) or runs as root. Kyverno blocks these at admission.
     steps:
       - Fix the manifest (${location}) - see the policy rule matching the issue.
-      - Deploy policies/kubernetes/high-priority-kyverno.yml (rules in Audit), review PolicyReports, then switch rules to Enforce.
+      - Deploy policies/kubernetes/high-priority-kyverno.yml (ValidatingPolicy objects in Audit, for Kyverno 1.20 and later), review the policy reports, then set validationActions to [Deny] on each policy.
+      - On Kyverno 1.19 or older, deploy policies/kubernetes/legacy/high-priority-kyverno-clusterpolicy.yml instead (the same controls as one ClusterPolicy; Kyverno 1.20 no longer runs that type).
       - Run `kyverno test policies/kubernetes/tests` in CI to keep the policies correct.
     policy_kind: kyverno
     destructive: true
     verify: "`kyverno apply policies/kubernetes/high-priority-kyverno.yml --resource <manifest>` reports no failures."
     policy: |
-      # Rules already maintained in policies/kubernetes/high-priority-kyverno.yml:
+      # Controls already maintained in policies/kubernetes/high-priority-kyverno.yml, one ValidatingPolicy each:
       #   disallow-privileged, disallow-privilege-escalation, disallow-host-namespaces, disallow-host-path,
       #   disallow-host-ports, require-run-as-non-root, disallow-run-as-uid-0, restrict-capabilities,
       #   restrict-seccomp, disallow-latest-tag
-      # Each rule starts with validate.failureAction: Audit; switch it to Enforce once PolicyReports are clean.
+      # Each policy starts with validationActions: [Audit]; set it to [Deny] once the policy reports are clean.
 
   # ------------------------------------------------------------------ secrets
   - id: secrets

@@ -5,7 +5,10 @@
 - Kyverno: the cluster's policies are evaluated offline with ``kyverno apply`` against the three escape shapes
   (privileged, hostPath, hostPID), namespace labels passed so ``namespaceSelector`` rules apply. A namespace counts
   as protected only if every shape is rejected by a rule in Enforce mode and Kyverno's resource validating webhook
-  is installed (without it, policies are never called).
+  is installed (without it, policies are never called). Both policy types are read: ``kyverno.io`` ClusterPolicy
+  and Policy, and the ``policies.kyverno.io`` ValidatingPolicy that Kyverno 1.20 and later run instead (its
+  ``validationActions`` has ``Deny`` when it rejects). A Kyverno CLI evaluates one of the two types: what the
+  installed one cannot run is said, not counted as protection.
 - Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer, K8sPSPHostFilesystem,
   K8sPSPHostNamespace) matching the namespace (namespaces, excludedNamespaces, namespaceSelector), with the
   Gatekeeper webhook installed. Custom constraint templates are not interpreted.
@@ -20,9 +23,14 @@ from pathlib import Path
 
 import yaml
 
-from aisec.collectors.kubernetes.policies import MUTATIONS, SAFE_POD, find_kyverno, run_kyverno
+from aisec.collectors.kubernetes.policies import MUTATIONS, SAFE_POD, VALIDATING_KINDS, find_kyverno, run_kyverno
 
 ESCAPES = ("privileged", "host-path", "host-pid")
+LEGACY_REMOVED = (1, 20)     # the Kyverno release that no longer runs kyverno.io ClusterPolicy and Policy
+
+
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in text.split(".")[:2] if x.isdigit())
 PSA_LABEL = "pod-security.kubernetes.io/enforce"
 PSA_BLOCKING = ("baseline", "restricted")
 
@@ -39,10 +47,16 @@ def escape_pods(namespace: str) -> list[dict]:
 
 
 def enforced_rules(policies: list[dict]) -> set[str]:
-    """Names of validate rules in Enforce mode (rule-level failureAction overrides the policy default)."""
+    """Names of the controls that reject: the validate rules of a ClusterPolicy or Policy in Enforce mode (a
+    rule-level failureAction overrides the policy default), and the ValidatingPolicy objects whose
+    validationActions has Deny (the policy is the control)."""
     out = set()
     for pol in policies:
         spec = pol.get("spec") or {}
+        if pol.get("kind") in VALIDATING_KINDS:
+            if "Deny" in (spec.get("validationActions") or []):
+                out.add((pol.get("metadata") or {}).get("name", ""))
+            continue
         default = str(spec.get("validationFailureAction") or "Audit").lower()
         for rule in spec.get("rules") or []:
             if "validate" not in rule:
@@ -123,6 +137,21 @@ def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], lis
     if not inv.get("kyverno_webhook"):
         notes.append("Kyverno policies found but no Kyverno resource webhook: they are not called at admission")
         return blocked, notes
+    # Kyverno 1.20 removed the execution of kyverno.io policies: on such a cluster they stop nothing, whatever
+    # their mode, and whatever an older CLI says of them
+    legacy = [p for p in policies if p.get("kind") not in VALIDATING_KINDS]
+    version = str(inv.get("kyverno_version") or "")
+    if legacy and version and _version(version) >= LEGACY_REMOVED:
+        notes.append(f"{len(legacy)} kyverno.io polic{'y is' if len(legacy) == 1 else 'ies are'} installed "
+                     f"(ClusterPolicy, Policy), and Kyverno {version} runs in the cluster: from 1.20 Kyverno no "
+                     "longer runs that policy type. They stop nothing: migrate them to ValidatingPolicy")
+        policies = [p for p in policies if p.get("kind") in VALIDATING_KINDS]
+        if not policies:
+            return blocked, notes
+    elif enforced_rules(legacy) and not version:
+        notes.append("kyverno.io policies in Enforce mode are counted as enforced, and the version of the Kyverno "
+                     "that runs in the cluster was not read (no kyverno image with a version among the pods): from "
+                     "1.20 Kyverno no longer runs that policy type")
     rules = enforced_rules(policies)
     if not rules:
         notes.append("Kyverno policies are in Audit mode: they report escape pods but do not block them")
@@ -135,12 +164,31 @@ def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], lis
     todo = [ns for ns in namespaces if ns not in blocked]
     if not todo:
         return blocked, notes
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "policies.yaml"
-        path.write_text(yaml.safe_dump_all(policies, sort_keys=False))
-        labels = {n["name"]: {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
-                  for n in inv.get("namespaces", [])}
-        failed = run_kyverno(path, [p for ns in todo for p in escape_pods(ns)], kyverno, namespace_labels=labels)
+    labels = {n["name"]: {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
+              for n in inv.get("namespaces", [])}
+    pods = [p for ns in todo for p in escape_pods(ns)]
+    failed: dict[str, set[str]] = {}
+    # the two policy types are evaluated apart: a Kyverno CLI runs one of them (1.20 and later no longer load
+    # kyverno.io policies, earlier ones do not know policies.kyverno.io). What the installed CLI cannot evaluate
+    # is said, and the edge to the node stays for what those policies would have stopped
+    for name, group in (("ValidatingPolicy", [p for p in policies if p.get("kind") in VALIDATING_KINDS]),
+                        ("ClusterPolicy and Policy", [p for p in policies if p.get("kind") not in VALIDATING_KINDS])):
+        if not enforced_rules(group):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "policies.yaml"
+            path.write_text(yaml.safe_dump_all(group, sort_keys=False))
+            try:
+                got = run_kyverno(path, pods, kyverno, namespace_labels=labels)
+            except RuntimeError:
+                got = {}
+        if not got:
+            notes.append(f"Kyverno {name} objects in Enforce mode not evaluated: the installed kyverno CLI does not "
+                         "run that policy type (Kyverno 1.20 and later no longer run kyverno.io policies, earlier "
+                         "ones do not know policies.kyverno.io). create pods -> node kept as an upper bound")
+            continue
+        for resource, controls in got.items():
+            failed.setdefault(resource, set()).update(controls)
     for ns in todo:
         stopped = [failed.get(f"aisec-escape-{shape}-{ns}", set()) & rules for shape in ESCAPES]
         if all(stopped):
