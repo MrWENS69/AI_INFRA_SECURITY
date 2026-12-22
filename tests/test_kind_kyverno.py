@@ -232,3 +232,43 @@ def test_an_identity_kyverno_is_told_not_to_check_creates_what_the_policies_reje
                              "this identity: excludeRoles: default:pod-creator)")
     finally:
         kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p", json.dumps({"data": {"excludeRoles": ""}}))
+
+
+def test_what_recon_says_of_each_namespace_is_what_a_dry_run_answers(deny):
+    """#312: the inference (the cluster's objects, read by the collector) against the observation (an escape pod in
+    a server-side dry run, made as a service account that may create pods everywhere). Then a case that only the
+    group of the service account's namespace explains."""
+    from aisec.paths import build_graph
+    from aisec.redteam.validate import K8sLab
+
+    for args in (("create", "serviceaccount", "aisec-prober", "-n", "default"),
+                 ("create", "clusterrole", "aisec-pod-creator", "--verb=create", "--resource=pods"),
+                 ("create", "clusterrolebinding", "aisec-prober-creates-pods", "--clusterrole=aisec-pod-creator",
+                  "--serviceaccount=default:aisec-prober")):
+        made = kubectl(*args)
+        assert made.returncode == 0, made.stderr
+    lab = K8sLab(kubeconfig=KUBECONFIG)
+    inv = lab.inventory()
+    answers = {n["name"]: lab.dry_run_escape_pod("default/aisec-prober", n["name"]) for n in inv["namespaces"]}
+    print("\ndry run of an escape pod, namespace by namespace:")
+    for ns, (admitted, why) in sorted(answers.items()):
+        print(f"  {ns}: {'admitted' if admitted else 'refused'} | recon: {inv['admission'].get(ns, 'not protected')} | {why[:110]}")
+    assert {ns for ns, (admitted, _) in answers.items() if not admitted} == set(inv["admission"])
+    assert not answers["default"][0] and answers["kube-system"][0] and answers["kyverno"][0]
+
+    def to_node() -> str:
+        graph = build_graph(K8sRecon(kubeconfig=KUBECONFIG).collect())
+        return next((e.technique for e in graph.edges if (e.src, e.dst) == ("sa:default/aisec-prober", "node:cluster")), "")
+
+    # the prober reaches the node through the namespaces Kyverno leaves out, not through `default`
+    assert "any namespace" in to_node() and "does not check this identity" not in to_node()
+    try:
+        patched = kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p",
+                          json.dumps({"data": {"excludeGroups": "system:nodes,system:serviceaccounts:default"}}))
+        assert patched.returncode == 0, patched.stderr
+        # only a request that carries the group of the service account's namespace is let through
+        wait("Kyverno to stop checking the service accounts of `default`",
+             lambda: lab.dry_run_escape_pod("default/aisec-prober", "default")[0], seconds=180)
+        assert "Kyverno does not check this identity: excludeGroups: system:serviceaccounts:default" in to_node()
+    finally:
+        kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p", json.dumps({"data": {"excludeGroups": "system:nodes"}}))

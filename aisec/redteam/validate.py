@@ -178,9 +178,12 @@ class K8sLab:
                                         "securityContext": {"privileged": True},
                                         "volumeMounts": [{"name": "host", "mountPath": "/host"}]}],
                         "volumes": [{"name": "host", "hostPath": {"path": "/"}}]}}
+        # No group header: the API server then gives the impersonated service account the groups its token has
+        # (system:serviceaccounts, system:serviceaccounts:<namespace>, system:authenticated). A group header
+        # replaces them: with system:serviceaccounts alone, a right or an exemption that comes through the group
+        # of the namespace was not seen
         resp = self._post(f"/api/v1/namespaces/{namespace}/pods?dryRun=All", pod, headers={
-            "Impersonate-User": f"system:serviceaccount:{ns}:{sa_name}",
-            "Impersonate-Group": "system:serviceaccounts"})
+            "Impersonate-User": f"system:serviceaccount:{ns}:{sa_name}"})
         if resp.status_code in (200, 201):
             return True, "admitted in a server-side dry run (nothing created)"
         reason = (resp.json().get("message") if resp.headers.get("content-type", "").startswith("application/json")
