@@ -9,7 +9,18 @@ that leave the API server or the cluster-admin credentials open.
 from __future__ import annotations
 
 from aisec.core.models import Finding, Severity
-from aisec.paths.azure import ALL_PORTS, ASSIGN_ROLES, OWNER, Subscription, _public_containers, allowed_from_internet
+from aisec.paths.aws import STALE_KEY_DAYS
+from aisec.paths.azure import (
+    ALL_PORTS,
+    ASSIGN_ROLES,
+    OWNER,
+    Subscription,
+    _machines,
+    _name,
+    _public_containers,
+    allowed_from_internet,
+    closed,
+)
 
 # ports that should not answer the whole internet: remote administration, databases, cluster and model APIs
 ADMIN_PORTS = {22: "SSH", 3389: "RDP", 23: "telnet", 5900: "VNC", 3306: "MySQL", 5432: "PostgreSQL", 1433: "SQL Server",
@@ -35,10 +46,13 @@ def parse(inv: dict) -> list[Finding]:
                            category=category, description=text, remediation=fix, cloud="azure", public=public,
                            tags=["azure"]))
 
+    machines = [m for _, _, m in _machines(az)]
+    # application security groups that have a member: a rule to an empty group opens nothing
+    members = frozenset(g for m in machines for nic in m.get("nics", []) for g in nic.get("asgs") or [])
     for nsg in (az.get("nsgs") or {}).values():
         rules = {r.get("name", ""): r for r in nsg.get("rules", [])}
         effective: dict[str, list[tuple[int, int]]] = {}   # what each rule really lets in, deny rules applied
-        for ports, name in allowed_from_internet(nsg):
+        for ports, name in allowed_from_internet(nsg, asgs=members):
             effective.setdefault(name, []).append(ports)
         for name, ranges in effective.items():
             rule = rules[name]
@@ -51,24 +65,26 @@ def parse(inv: dict) -> list[Finding]:
                 add("azure-nsg-open-to-internet", Severity.HIGH,
                     f"Security rule {nsg['name']}/{name} opens {'every port' if everything else ', '.join(named)} "
                     "to the internet",
-                    f"Inbound allow from {', '.join(rule.get('sources', []))} at priority {rule.get('priority')}. Whether "
-                    "a machine is reached also depends on its public address and on the other security group "
-                    "(subnet or network interface).",
+                    f"Inbound allow from {', '.join(rule.get('sources', []))} at priority {rule.get('priority')}"
+                    + (f", to the members of application security group {', '.join(_name(g) for g in rule['destination_asgs'])}"
+                       if rule.get("destination_asgs") else "")
+                    + ". Whether a machine is reached also depends on its public address and on the other security "
+                    "group (subnet or network interface).",
                     f"network security group {nsg['name']}", "Restrict the source to known addresses, or use Azure "
                     "Bastion / just-in-time access for administration.", category="network", public=True)
 
-    for vm in az.get("vms", []):
-        for nic in vm.get("nics", []):
-            if nic.get("public_ip") and not nic.get("nsg") and not nic.get("subnet_nsg"):
-                basic = nic.get("public_ip_sku") == "Basic"
-                add("azure-public-ip-without-nsg", Severity.HIGH if basic else Severity.LOW,
-                    f"Virtual machine {vm['name']} has a public address and no network security group",
-                    "A Basic public address is open by default: every port of the machine answers the internet."
-                    if basic else "A Standard public address lets nothing in without a security group, so the address "
-                    "is unused or the filtering is done elsewhere: check which.", f"virtual machine {vm['name']}",
-                    "Associate a network security group with the subnet or the network interface"
-                    + (" and replace the Basic address (retired) with a Standard one." if basic else "."),
-                    category="network", public=basic)
+    for _node, label, vm in _machines(az):   # once per machine, or per scale set whatever its number of instances
+        bare = [n for n in vm.get("nics", []) if n.get("public_ip") and not n.get("nsg") and not n.get("subnet_nsg")]
+        if bare:
+            basic = any(n.get("public_ip_sku") == "Basic" for n in bare)
+            add("azure-public-ip-without-nsg", Severity.HIGH if basic else Severity.LOW,
+                f"{label[:1].upper() + label[1:]} has a public address and no network security group",
+                "A Basic public address is open by default: every port of the machine answers the internet."
+                if basic else "A Standard public address lets nothing in without a security group, so the address "
+                "is unused or the filtering is done elsewhere: check which.", label,
+                "Associate a network security group with the subnet or the network interface"
+                + (" and replace the Basic address (retired) with a Standard one." if basic else "."),
+                category="network", public=basic)
 
     for oid, (_node, kind, who) in s.nodes.items():
         role = s.can(oid, ASSIGN_ROLES, s.scope) if kind in ("managed-identity", "service-principal") else None
@@ -80,9 +96,55 @@ def parse(inv: dict) -> list[Finding]:
                 who, "Give the identity the roles its workload needs, at the narrowest scope; for a pipeline that "
                 "must assign roles, add a condition that limits which roles and to whom.")
 
+    entra = az.get("entra")
+    if entra is None and "entra_not_read" in az and az["entra_not_read"] != "not asked for":
+        add("azure-entra-not-read", Severity.LOW, "Microsoft Entra ID was not read",
+            f"{az['entra_not_read']}. Applications' client secrets, their owners and the directory roles (Global "
+            "Administrator reaches every subscription) are therefore not in the attack paths, and principals are "
+            "shown by object id.", f"subscription {s.id}",
+            "Run the inventory with a Microsoft Graph token that has Application.Read.All and "
+            "RoleManagement.Read.Directory (az login is enough for an account that may read the directory).")
+    for sp in (entra or {}).get("service_principals", []):
+        if sp.get("type") == "ManagedIdentity" or not sp.get("enabled", True):
+            continue
+        name, oid = sp.get("name") or sp["id"], sp["id"]
+        registered = [a for a in entra.get("applications", []) if a.get("app_id") and a.get("app_id") == sp.get("app_id")]
+        ages = [k.get("age_days", 0) for holder in [sp, *registered] for k in holder.get("client_keys", [])
+                if not k.get("expired")]
+        old = [a for a in ages if a >= STALE_KEY_DAYS]
+        held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"] for a in s.assignments.get(oid, [])})
+        directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] == oid})
+        if old:
+            add("azure-app-client-secret-old", Severity.HIGH if held or directory else Severity.MEDIUM,
+                f"Application {name} signs in with a client secret {max(old)} days old",
+                "A client secret is a password for the application: it does not expire by itself before its end "
+                "date, lives outside Azure (a pipeline variable, a configuration file, a laptop) and a leak is "
+                "enough to sign in as the application"
+                + (f", which holds {', '.join(held + directory)}." if held or directory else "."),
+                f"application {name}", "Replace the secret with a federated credential (workload identity "
+                "federation), a managed identity or a certificate, then remove it.")
+        if directory:
+            add("azure-directory-role-on-application", Severity.HIGH,
+                f"Application {name} holds the directory role {', '.join(directory)}",
+                "A workload with a directory-wide role controls the tenant: whoever signs in as it, owns it or can "
+                "add a credential to it gets that role. " + ("Global Administrator can also elevate its access to "
+                                                           "every Azure subscription. " if "Global Administrator" in directory else "")
+                + "Only the role names and who holds them are read.", f"application {name}",
+                "Give the application the Microsoft Graph permissions it needs instead of a directory role.")
+
     for account in az.get("storage_accounts", []):
         public = _public_containers(account)
-        if public:
+        wall = closed(account)
+        if public and wall:   # anonymous, but only for the networks the account lets in
+            add("azure-storage-public-container", Severity.MEDIUM,
+                f"Storage account {account['name']} serves container(s) {', '.join(public)} without credentials, "
+                "behind its firewall",
+                "The account allows anonymous access (allowBlobPublicAccess) and these containers are set to Blob or "
+                f"Container level. The account is closed to public networks ({wall}), so only the networks it allows "
+                "read them, but they do so without any credential.", f"storage account {account['name']}",
+                "Set allowBlobPublicAccess to false on the account, or the containers' access level to private.",
+                category="data")
+        elif public:
             add("azure-storage-public-container", Severity.HIGH,
                 f"Storage account {account['name']} serves container(s) {', '.join(public)} to anyone",
                 "The account allows anonymous access (allowBlobPublicAccess) and these containers are set to Blob or "

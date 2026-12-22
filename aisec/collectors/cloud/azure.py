@@ -9,6 +9,9 @@ The inventory keeps identifiers, names and flags: no storage key, no secret, no 
 for (a key vault is its name, its permission model and who its access policies name).
 
 The access token comes from ``AISEC_AZURE_TOKEN`` or from ``az account get-access-token``.
+
+Microsoft Entra ID (applications and their credentials as dates, owners, a few directory roles, display names) is
+read through Microsoft Graph when a token for it is there (``entra.py``); the inventory says so when it is not.
 """
 from __future__ import annotations
 
@@ -17,11 +20,13 @@ import os
 import re
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import requests
 
 from aisec.collectors.base import Context, register
+from aisec.collectors.cloud.entra import EntraRecon
 from aisec.core.inventory import write_inventory
 from aisec.paths import FORMAT
 
@@ -38,6 +43,14 @@ CALLS = {
     "FederatedIdentityCredentials_List": (
         GROUP + "Microsoft.ManagedIdentity/userAssignedIdentities/{resourceName}/federatedIdentityCredentials", "2024-11-30"),
     "VirtualMachines_ListAll": (SUB + "Microsoft.Compute/virtualMachines", "2026-04-01"),
+    "VirtualMachineScaleSets_ListAll": (SUB + "Microsoft.Compute/virtualMachineScaleSets", "2026-04-01"),
+    # the interfaces and public addresses of scale set instances are not in the subscription-wide lists: these two
+    # operations give them, on their own API version (and, for the first, with the provider written in lower case)
+    "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": (
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/microsoft.Compute/"
+        "virtualMachineScaleSets/{virtualMachineScaleSetName}/networkInterfaces", "2018-10-01"),
+    "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": (
+        GROUP + "Microsoft.Compute/virtualMachineScaleSets/{virtualMachineScaleSetName}/publicipaddresses", "2018-10-01"),
     "NetworkInterfaces_ListAll": (SUB + "Microsoft.Network/networkInterfaces", "2025-03-01"),
     "PublicIPAddresses_ListAll": (SUB + "Microsoft.Network/publicIPAddresses", "2025-03-01"),
     "NetworkSecurityGroups_ListAll": (SUB + "Microsoft.Network/networkSecurityGroups", "2025-03-01"),
@@ -82,13 +95,17 @@ class AzureRecon:
     """``endpoint`` replaces https://management.azure.com (the lab server); no token is sent then unless given."""
 
     def __init__(self, subscription: str, endpoint: str | None = None, token: str | None = None,
-                 session: requests.Session | None = None, timeout: int = 30):
+                 session: requests.Session | None = None, timeout: int = 30, entra: bool = True,
+                 graph_token: str | None = None, now: datetime | None = None):
         self.subscription = subscription
         self.base = (endpoint or ARM).rstrip("/")
         self.endpoint = endpoint
         self.token = token if token is not None else ("" if endpoint else access_token())
         self.session = session or requests.Session()
         self.timeout = timeout
+        # Microsoft Entra ID through Microsoft Graph: its own token (another audience); the lab serves both APIs
+        self.entra = EntraRecon(endpoint=endpoint, token=graph_token, session=self.session, timeout=timeout,
+                                now=now) if entra else None
         self.errors: list[dict] = []
         self.requests: list[tuple[str, str]] = []   # (operation id, URL) of every call made
 
@@ -168,7 +185,11 @@ class AzureRecon:
                     "destinations": [x for x in [p.get("destinationAddressPrefix"),
                                                  *(p.get("destinationAddressPrefixes") or [])] if x],
                     "ports": [x for x in [p.get("destinationPortRange"), *(p.get("destinationPortRanges") or [])] if x],
-                    "asg": bool(p.get("sourceApplicationSecurityGroups") or p.get("destinationApplicationSecurityGroups"))}
+                    "asg": bool(p.get("sourceApplicationSecurityGroups") or p.get("destinationApplicationSecurityGroups")),
+                    # application security groups named as source / destination, instead of address prefixes
+                    "source_asgs": sorted(_key(g.get("id", "")) for g in p.get("sourceApplicationSecurityGroups") or []),
+                    "destination_asgs": sorted(_key(g.get("id", ""))
+                                               for g in p.get("destinationApplicationSecurityGroups") or [])}
 
         nsgs = {_key(n.get("id", "")): {"name": n.get("name", ""), "rules": [
             rule(r) for r in [*((n.get("properties") or {}).get("securityRules") or []),
@@ -180,20 +201,50 @@ class AzureRecon:
         public = {_key(p.get("id", "")): {"ip": (p.get("properties") or {}).get("ipAddress", ""),
                                           "sku": (p.get("sku") or {}).get("name", "")}
                   for p in self._list("PublicIPAddresses_ListAll")}
-        nics = {}
-        for n in self._list("NetworkInterfaces_ListAll"):
-            p = n.get("properties") or {}
-            configs = [c.get("properties") or {} for c in p.get("ipConfigurations") or []]
-            address = next((public[_key((c.get("publicIPAddress") or {}).get("id", ""))] for c in configs
-                            if _key((c.get("publicIPAddress") or {}).get("id", "")) in public), {})
-            subnet = next((_key((c.get("subnet") or {}).get("id", "")) for c in configs if c.get("subnet")), "")
-            nics[_key(n.get("id", ""))] = {
-                "name": n.get("name", ""), "nsg": _key((p.get("networkSecurityGroup") or {}).get("id", "")),
-                "subnet_nsg": subnets.get(subnet, ""),
-                "private_ip": next((c["privateIPAddress"] for c in configs if c.get("privateIPAddress")), ""),
-                # an address that is attached but not allocated yet still counts: it will answer once it is
-                "public_ip": address.get("ip") or ("unallocated" if address else ""), "public_ip_sku": address.get("sku", "")}
+        nics = {_key(n.get("id", "")): self._nic(n, public, subnets) for n in self._list("NetworkInterfaces_ListAll")}
         return nsgs, subnets, nics
+
+    @staticmethod
+    def _nic(n: dict, public: dict, subnets: dict) -> dict:
+        """A network interface as the graph reads it; ``public``: public addresses by id."""
+        p = n.get("properties") or {}
+        configs = [c.get("properties") or {} for c in p.get("ipConfigurations") or []]
+        address = next((public[_key((c.get("publicIPAddress") or {}).get("id", ""))] for c in configs
+                        if _key((c.get("publicIPAddress") or {}).get("id", "")) in public), {})
+        subnet = next((_key((c.get("subnet") or {}).get("id", "")) for c in configs if c.get("subnet")), "")
+        return {
+            "name": n.get("name", ""), "nsg": _key((p.get("networkSecurityGroup") or {}).get("id", "")),
+            "subnet_nsg": subnets.get(subnet, ""),
+            "private_ip": next((c["privateIPAddress"] for c in configs if c.get("privateIPAddress")), ""),
+            # an address that is attached but not allocated yet still counts: it will answer once it is
+            "public_ip": address.get("ip") or ("unallocated" if address else ""), "public_ip_sku": address.get("sku", ""),
+            # the application security groups its IP configurations are members of
+            "asgs": sorted({_key(g.get("id", "")) for c in configs for g in c.get("applicationSecurityGroups") or []})}
+
+    def _scale_sets(self, subnets: dict) -> list[dict]:
+        """Virtual machine scale sets. In Uniform orchestration the instances are not virtual machines of their
+        own: their interfaces and public addresses are read per scale set. In Flexible orchestration they are
+        ordinary virtual machines, already in ``vms``."""
+        out = []
+        for ss in self._list("VirtualMachineScaleSets_ListAll"):
+            identity = ss.get("identity") or {}
+            kinds = str(identity.get("type") or "")
+            uniform = (ss.get("properties") or {}).get("orchestrationMode") != "Flexible"
+            nics: list[dict] = []
+            if uniform:
+                where = {"resourceGroupName": _group(ss.get("id", "")), "virtualMachineScaleSetName": ss.get("name", "")}
+                public = {_key(a.get("id", "")): {"ip": (a.get("properties") or {}).get("ipAddress", ""),
+                                                  "sku": (a.get("sku") or {}).get("name", "")}
+                          for a in self._list("PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses", **where)}
+                nics = [self._nic(n, public, subnets)
+                        for n in self._list("NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces", **where)]
+            out.append({"id": _key(ss.get("id", "")), "name": ss.get("name", ""),
+                        "orchestration": "Uniform" if uniform else "Flexible",
+                        "capacity": (ss.get("sku") or {}).get("capacity", 0),
+                        "system_identity": identity.get("principalId", "") if "SystemAssigned" in kinds else "",
+                        "user_identities": sorted(_key(i) for i in identity.get("userAssignedIdentities") or {}),
+                        "nics": nics})
+        return out
 
     def _vms(self, nics: dict) -> list[dict]:
         out = []
@@ -257,6 +308,18 @@ class AzureRecon:
                                      for p in (v.get("properties") or {}).get("accessPolicies") or []]}
                 for v in self._list("Vaults_ListBySubscription")]
 
+    def _directory(self, assignments: list[dict]) -> dict:
+        """``entra``: applications, service principals, directory roles and names read from Microsoft Graph, or
+        None with ``entra_not_read`` saying why. The rest of the inventory does not depend on it."""
+        if self.entra is None:
+            return {"entra": None, "entra_not_read": "not asked for"}
+        if not self.entra.token and not self.endpoint:
+            return {"entra": None, "entra_not_read": "no Microsoft Graph token (AISEC_GRAPH_TOKEN, or the Azure CLI)"}
+        got = self.entra.collect({a["principal_id"]: a["principal_type"] for a in assignments if a["principal_id"]})
+        self.errors.extend(self.entra.errors)
+        self.requests.extend(self.entra.requests)
+        return {"entra": got} if got is not None else {"entra": None, "entra_not_read": "Microsoft Graph refused the request"}
+
     def collect(self) -> dict:
         assignments = [{"principal_id": (a.get("properties") or {}).get("principalId", ""),
                         "principal_type": (a.get("properties") or {}).get("principalType", ""),
@@ -264,22 +327,24 @@ class AzureRecon:
                         "scope": (a.get("properties") or {}).get("scope", ""),
                         "conditional": bool((a.get("properties") or {}).get("condition"))}
                        for a in self._list("RoleAssignments_ListForSubscription")]
-        nsgs, _subnets, nics = self._network()
+        nsgs, subnets, nics = self._network()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
                "role_assignments": assignments, "role_definitions": self._roles(assignments),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
+               "scale_sets": self._scale_sets(subnets),
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(), "key_vaults": self._vaults(),
-               "errors": self.errors}
+               **self._directory(assignments), "errors": self.errors}
         for e in self.errors:
             log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])
         return inv
 
 
-@register("recon-azure", keys={"subscription", "endpoint"})
+@register("recon-azure", keys={"subscription", "endpoint", "entra"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-azure``: read-only Azure subscription inventory -> attack paths (``subscription``; ``endpoint`` for
-    the lab)."""
-    recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"))
+    the lab; ``entra: false`` to leave Microsoft Entra ID unread)."""
+    recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"),
+                       entra=spec.get("entra", True) is not False)
     if not recon.endpoint and not recon.token:
         raise RuntimeError("no Azure access token: set AISEC_AZURE_TOKEN or log in with the Azure CLI")
     write_inventory(ctx.out, recon.collect())

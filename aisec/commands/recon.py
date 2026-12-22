@@ -74,17 +74,26 @@ def cmd_recon_azure(args) -> int:
     from aisec.collectors.cloud.azure import AzureRecon
     from aisec.paths.azure import Subscription
 
-    recon = AzureRecon(subscription=args.subscription, endpoint=args.endpoint)
+    recon = AzureRecon(subscription=args.subscription, endpoint=args.endpoint, entra=not args.no_entra)
     if not recon.endpoint and not recon.token:
         print("no access token: set AISEC_AZURE_TOKEN (e.g. from `az account get-access-token --query accessToken "
               "-o tsv`) or log in with the Azure CLI", file=sys.stderr)
         return 2
     inv = recon.collect()
     write_inventory(args.out, inv)
-    print(f"inventory: {len(inv['vms'])} virtual machines, {len(inv['identities'])} managed identities, "
+    print(f"inventory: {len(inv['vms'])} virtual machines, {len(inv.get('scale_sets') or [])} scale sets, "
+          f"{len(inv['identities'])} managed identities, "
           f"{len(inv['role_assignments'])} role assignments, {len(inv['nsgs'])} network security groups, "
           f"{len(inv['aks_clusters'])} AKS clusters, {len(inv['storage_accounts'])} storage accounts, "
           f"{len(inv['key_vaults'])} key vaults (names only) -> {args.out}")
+    directory = inv.get("entra")
+    if directory:
+        print(f"Microsoft Entra ID: {len(directory['applications'])} applications of the tenant, "
+              f"{len(directory['service_principals'])} service principals kept of {directory['service_principals_seen']}, "
+              f"{len(directory['directory_roles'])} directory role assignments read")
+    elif inv.get("entra_not_read"):
+        print(f"note: Microsoft Entra ID was not read ({inv['entra_not_read']}): applications, their owners and "
+              "directory roles are not in the graph")
     skipped = Subscription(inv).conditional
     if skipped:
         print(f"note: {skipped} role assignment(s) with a condition are not evaluated (left out of the graph)")
@@ -340,6 +349,9 @@ def register(sub) -> None:
     rz.add_argument("--endpoint", help="in place of https://management.azure.com, e.g. the lab http://127.0.0.1:18471")
     rz.add_argument("--out", default="out/azure-inventory.json")
     rz.add_argument("--paths", action="store_true", help="print the attack paths right away")
+    rz.add_argument("--no-entra", action="store_true",
+                    help="do not read Microsoft Entra ID through Microsoft Graph (applications, owners, directory "
+                         "roles, names); by default it is read when a Graph token is there (AISEC_GRAPH_TOKEN, or az)")
     rz.set_defaults(fn=cmd_recon_azure)
 
     rk = rcs.add_parser("k8s", help="Kubernetes (GET only; secrets listed as metadata, never their data)")

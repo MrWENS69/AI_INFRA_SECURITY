@@ -115,6 +115,53 @@
         {
          "name": "string",
          "properties": {
+          "applicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ],
+          "privateIPAddress": "string",
+          "publicIPAddress": {
+           "id": "string"
+          },
+          "subnet": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "networkSecurityGroup": {
+        "id": "string"
+       },
+       "virtualMachine": {
+        "id": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": {
+   "api_version": "2018-10-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/microsoft.Compute/virtualMachineScaleSets/{virtualMachineScaleSetName}/networkInterfaces",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "ipConfigurations": [
+        {
+         "name": "string",
+         "properties": {
+          "applicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ],
           "privateIPAddress": "string",
           "publicIPAddress": {
            "id": "string"
@@ -224,6 +271,28 @@
    "http": "GET",
    "next_link": "nextLink",
    "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/publicIPAddresses",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "ipAddress": "string",
+       "publicIPAllocationMethod": "string"
+      },
+      "sku": {
+       "name": "string"
+      }
+     }
+    ]
+   }
+  },
+  "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": {
+   "api_version": "2018-10-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Compute/virtualMachineScaleSets/{virtualMachineScaleSetName}/publicipaddresses",
    "response": {
     "nextLink": "string",
     "value": [
@@ -386,6 +455,41 @@
        "publicNetworkAccess": "string",
        "tenantId": "string",
        "vaultUri": "string"
+      }
+     }
+    ]
+   }
+  },
+  "VirtualMachineScaleSets_ListAll": {
+   "api_version": "2026-04-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Compute/virtualMachineScaleSets",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "identity": {
+       "principalId": "string",
+       "tenantId": "string",
+       "type": "string",
+       "userAssignedIdentities": {
+        "*": {
+         "clientId": "string",
+         "principalId": "string"
+        }
+       }
+      },
+      "location": "string",
+      "name": "string",
+      "properties": {
+       "orchestrationMode": "string",
+       "provisioningState": "string"
+      },
+      "sku": {
+       "capacity": "integer",
+       "name": "string"
       }
      }
     ]

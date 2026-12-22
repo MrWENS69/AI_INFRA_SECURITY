@@ -718,34 +718,88 @@ uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 \
 
 export AISEC_AZURE_TOKEN=$(az account get-access-token --resource https://management.azure.com/ \
     --query accessToken --output tsv)                    # a real subscription (or just be logged in with az)
+export AISEC_GRAPH_TOKEN=$(az account get-access-token --resource https://graph.microsoft.com/ \
+    --query accessToken --output tsv)                    # optional: Microsoft Entra ID (applications, directory roles)
 uv run aisec recon azure --subscription <subscription id> --out out/azure.json --paths
 uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
 ```
 
-Read-only: thirteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
+Read-only: sixteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
 secret and no key vault content is asked for: a vault is its name, its permission model and who its access
 policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).
 
 | Move | When |
 |---|---|
-| internet -> virtual machine | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides. Without any security group a Standard address lets nothing in, a Basic one everything |
-| virtual machine -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
+| internet -> virtual machine or scale set | a public address, and a port that the subnet's security group and the network interface's both let in from the internet (`*`, `0.0.0.0/0` or the `Internet` tag); rules in priority order, the first match decides, and a deny rule takes its ports out of the ranges allowed after it. Without any security group a Standard address lets nothing in, a Basic one everything |
+| virtual machine or scale set -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
 | internet -> external workload -> managed identity | a federated credential that trusts another issuer (a CI pipeline, another cluster): cost 3 |
 | principal -> subscription owner | `Owner`, or any role with `Microsoft.Authorization/roleAssignments/write` on the subscription |
-| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine it can change (`assign/action` with `virtualMachines/write`) |
-| principal -> virtual machine | Run Command (`runCommand/action` or `runCommands/write`): a script as root / System |
-| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet |
+| principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine or a scale set it can change (`assign/action` with `virtualMachines/write` or `virtualMachineScaleSets/write`) |
+| principal -> virtual machine or scale set | Run Command (`runCommand/action` or `runCommands/write`, on the machine or on the instances of the scale set): a script as root / System |
+| principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet, unless the account is closed to public networks |
 | principal -> key vault secrets | the `getSecret` data action on an RBAC vault; on a vault with access policies, a policy that names it, or `Microsoft.KeyVault/vaults/write` (it gives itself a policy) |
+| ... to a storage account or a vault closed to public networks | the same move at a higher cost (3 instead of 1), and the move says why: public network access disabled, or a firewall that denies by default. The credential has to be used from a network the resource allows |
 | principal -> cluster admin | `listClusterAdminCredential` on an AKS cluster that still has its local accounts |
 
 Roles are evaluated as Azure does: for each assignment at or above the resource, the role definition's actions
 minus its notActions (data actions and notDataActions for the data plane), with wildcards. `Contributor` is
 therefore everything but role assignment, and `Owner` does not read a secret of an RBAC vault by itself.
 
+**Microsoft Entra ID.** With a token for Microsoft Graph (`AISEC_GRAPH_TOKEN`, or the Azure CLI's; skip with
+`--no-entra`), the applications of the tenant are read too, and what was a bare object id gets a way in and a
+name.
+
+```
+Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 10, 4 directory role assignments read
+
+[HIGH] internet -> secrets of key vault kv-pipeline (2 steps, cost 4)
+  internet -> application ci-deployer: long-lived client secret of application ci-deployer (705 days old): one leak from a repository, a pipeline variable or a laptop is enough to sign in as it
+  application ci-deployer -> secrets of key vault kv-pipeline: reads the secrets (Key Vault Secrets User)
+```
+
+| Move | When |
+|---|---|
+| internet -> application | a client secret that is not expired and older than 90 days, on the application or its service principal (cost 3, as an old AWS access key or GCP service-account key) |
+| owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
+| Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
+| Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
+| Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
+
+- Read-only, GET only: `applications`, `servicePrincipals`, their `owners`, the assignments of those four
+  directory roles, and the display name of the users and groups the graph names (looked up one by one: the
+  directory is never listed). Permissions: `Application.Read.All`, `RoleManagement.Read.Directory`;
+  `User.Read.All` and `Group.Read.All` for the names.
+- Of a client secret or a certificate only its dates are kept. Its value cannot be read back from Graph, and
+  neither its three-character hint nor the name it was given is asked for.
+- Findings: `azure-app-client-secret-old` (high when the application holds a role),
+  `azure-directory-role-on-application` (a workload with a directory-wide role), and `azure-entra-not-read`
+  when Graph could not be read: the graph is then built as before, with principals shown by object id.
+- Not read: users' sign-in protection (a user still has no way in here), group membership, roles scoped to an
+  administrative unit, eligible (PIM) assignments, and the permissions an application holds on Microsoft Graph
+  itself.
+
+**Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
+one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
+(read through the two operations Azure has for them) and the identities of the set, which its instances can
+use. In Flexible orchestration the instances are ordinary virtual machines and are read as such.
+
+```
+[HIGH] internet -> secrets of key vault kv-prod-internal (3 steps, cost 6)
+  internet -> scale set vmss-api (2 instances): exposed service (port 8000-8089, 8091-8100 open to the internet: allow-api) on at least one instance
+  scale set vmss-api (2 instances) -> system-assigned identity of scale set vmss-api: token ... from the instance metadata service
+  system-assigned identity of scale set vmss-api -> secrets of key vault kv-prod-internal: reads the secrets (Key Vault Secrets User); public network access is disabled: private endpoints only, so the token has to be used from an allowed network
+```
+
+**Application security groups.** A rule whose destination is an application security group applies to the
+network interfaces that are members of it, and to no other; a rule whose source is one is about its members,
+not the internet. In the lab `allow-api` opens 8000-8100 to the members of `asg-api`, and `deny-metrics`, with a
+lower priority number, takes 8090 out of it.
+
 Single-step findings come with the inventory (source `recon-azure`): security rules that really open an
-administration or database port to the internet, a public address with no security group, workload identities
-that can assign roles on the subscription, public containers, Shared Key, key vaults on access policies, an AKS
-API server open to every address, AKS local accounts.
+administration or database port to the internet (a rule to an application security group counts when the group
+has a member), a public address with no security group, workload identities that can assign roles on the
+subscription, public containers (medium instead of high behind the account's firewall), Shared Key, key vaults
+on access policies, an AKS API server open to every address, AKS local accounts.
 
 **AKS**: pass the cluster inventory too.
 
@@ -761,16 +815,19 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Microsoft Entra ID itself (a user or an application is
-a principal with no way in: sign-in protection and application credentials are not read), virtual machine scale
-sets, rules that use application security groups, Azure Firewall, private endpoints and the resource firewalls
-of storage accounts and key vaults, AKS IMDS restriction. Overlapping port ranges between an allow and a deny
-rule are not split.
+evaluated), deny assignments, eligible (PIM) assignments, users' sign-in protection and group membership in
+Microsoft Entra ID (a user is a principal with no way in), load balancers and
+application gateways in front of a scale set (an instance without a public address of its own has no way in
+here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
+it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
 
 How it is tested: the collector is written against Microsoft's published specifications
 (github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by
 `scripts/azure_spec_extract.py`, holds the operations, their API versions and the fields read; the tests check
-that the collector calls exactly those and that the lab answers only with those fields. Role contents in the lab
+that the collector calls exactly those and that the lab answers only with those fields. The Microsoft Graph part
+follows Graph's public metadata document the same way (`tests/fixtures/azure/graph-extract.json`,
+`scripts/graph_metadata_extract.py`, rechecked every week), and what a role or an owner can do follows
+Microsoft's documentation. Role contents in the lab
 are the ones Microsoft documents for the built-in roles. It has not been validated on a live subscription yet:
 say so in a report that relies on it.
 
@@ -922,9 +979,15 @@ uv run aisec run -i out/versions.json
   day; the NVD allows 5 requests per 30 seconds without a key, so calls are spaced (set `NVD_API_KEY` to go
   faster). Scores are the NVD's CVSS base scores: the worst case for the software in general, not for your
   configuration. A CVE filed against every version of a product without a bound is left out and counted in the
-  finding. A version that comes from a distribution package (an nginx installed with apt) is not looked up this
-  way, because distributions backport fixes: the host package lookup above is the source for those. Without
-  `--nvd` these products are listed as "known to the NVD only".
+  finding. Without `--nvd` these products are listed as "known to the NVD only".
+- With `--nvd`, the versions a service states itself are read too: the banner of an SSH server kept by `aisec
+  recon net` (`SSH-2.0-OpenSSH_9.6p1`), and the `Server` and `X-Powered-By` headers kept by `aisec recon web`
+  (`nginx/1.18.0`, `Apache/2.4.49 (Unix)`, `PHP/8.0.1`). A distribution backports fixes without changing that
+  version, so a banner that names one (`OpenSSH_9.6p1 Ubuntu-3ubuntu13.5`, `nginx/1.18.0 (Ubuntu)`) is not
+  looked up: it is listed as a distribution build, and `aisec recon host` followed by `aisec research versions`
+  is the source for that host. A banner that names no distribution is looked up, and the finding (tag `banner`)
+  says the version comes from a banner: the Red Hat family and Alpine do not mark their builds, so confirm on
+  the host before acting.
 - An image tag is a version only when it is exact: `traefik:v2.10` follows the latest 2.10.x, so it is listed as
   a floating tag and not looked up (looking it up as 2.10.0 would report what later patch releases fixed). Pin
   images to a full version, or scan them (`aisec scan image`).

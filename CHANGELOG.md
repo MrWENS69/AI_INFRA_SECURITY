@@ -36,6 +36,36 @@ minor version may change Python import paths, never the command line without a n
   version to install. Verified live on the package set of the Rocky Linux 9.3 minimal container image (read with
   rpm itself; 38 of 97 source packages with a fix to install); tests replay the recorded answers. Red Hat
   Enterprise Linux, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE are reported as not covered. (#223)
+- `aisec recon azure`: **virtual machine scale sets** (in Uniform orchestration a scale set is one node with the
+  interfaces and public addresses of its instances and the identities of the set; Run Command on its instances
+  and attaching an identity to it are moves), **application security groups** (a rule to a group applies to the
+  interfaces that are members of it; a rule from a group is not about the internet), and **resource firewalls**
+  (a storage account or a key vault closed to public networks stays a target at a higher cost, the move says
+  why, and its public containers are no longer one step from the internet). Three operations added to the
+  specification extract (16), read from Microsoft's documents; the lab has an exposed scale set and a closed
+  vault and account. (#220)
+- `aisec recon azure` reads **Microsoft Entra ID** through Microsoft Graph when a token for it is there
+  (`AISEC_GRAPH_TOKEN`, or the Azure CLI's; `--no-entra` to skip): the tenant's applications and service
+  principals with their client secrets and certificates as dates only, their owners, who holds Global
+  Administrator, Privileged Role Administrator, Application Administrator and Cloud Application Administrator,
+  and the display names of the principals the graph names. An application's client secret older than 90 days is
+  a way in; owners and application administrators reach the application; Global Administrator reaches every
+  subscription (elevate access). Findings `azure-app-client-secret-old`, `azure-directory-role-on-application`
+  and `azure-entra-not-read`. Paths and fields come from Graph's public metadata
+  (`tests/fixtures/azure/graph-extract.json`, rechecked weekly); the lab serves Graph too. Without Graph the
+  graph is what it was. (#219)
+- `aisec research versions --nvd` reads the versions a service states itself: the SSH banner kept by `aisec recon
+  net` (OpenSSH, looked up with the CPE form of the NVD's dictionary: version 9.6, update p1) and the `Server` /
+  `X-Powered-By` headers kept by `aisec recon web` (nginx, Apache httpd, PHP). A banner that names a
+  distribution is not looked up (its fixes are backported) and the output says to look the host's packages up
+  instead; a finding that comes from a banner says so and is tagged `banner`. (#230)
+
+### Changed
+
+- `aisec recon azure`: a deny rule now takes its ports out of the allow rules that come after it even when it
+  covers a range in part (`8000-8100` with `8090` denied is `8000-8089, 8091-8100`); before, a range was only
+  removed when a deny rule covered all of it. One finding per machine for a public address without a security
+  group, instead of one per network interface. (#220)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

@@ -100,6 +100,7 @@ def test_exact_versions_only():
     assert not cpe.exact("some-app", "1.2.3")
     assert all(len(spec) == 4 and spec[3] in (2, 3) for spec in cpe.PRODUCTS.values())
     assert not set(cpe.PRODUCTS) & set(versions.IMAGES)   # a product is looked up in one place, not two
+    assert cpe.exact("openssh", "9.6p1") and cpe.exact("openssh", "8.7") and not cpe.exact("openssh", "9")
 
 
 def test_research_versions_with_the_nvd(tmp_path):
@@ -145,3 +146,81 @@ def test_without_the_flag_the_nvd_is_not_asked(tmp_path, capsys, monkeypatch):
     printed = capsys.readouterr().out
     assert "[CRITICAL] Apache HTTP Server 2.4.49: 2 known vulnerabilities (2 critical)" in printed and len(session.requests) == 4
     assert "4 product version(s) looked up in OSV (0) and the NVD (4): 3 with known vulnerabilities" in printed
+
+
+# ---------------------------------------------------------------- versions a service states itself (#230)
+def test_what_a_banner_says_and_who_built_it():
+    assert cpe.from_banner("SSH-2.0-OpenSSH_9.6p1") == ("openssh", "9.6p1", "")
+    assert cpe.from_banner("SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5") == ("openssh", "9.6p1", "Ubuntu-3ubuntu13.5")
+    assert cpe.from_banner("SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3") == ("openssh", "9.2p1", "Debian-2+deb12u3")
+    assert cpe.from_banner("SSH-2.0-OpenSSH_8.7") == ("openssh", "8.7", "")           # what a Red Hat family host shows too
+    assert cpe.from_banner("nginx/1.18.0") == ("nginx", "1.18.0", "") and cpe.from_banner("nginx/1.18.0 (Ubuntu)")[2] == "Ubuntu"
+    assert cpe.from_banner("Apache/2.4.49 (Unix)") == ("httpd", "2.4.49", "")         # built from the sources
+    assert cpe.from_banner("Apache/2.4.62 (Rocky Linux)") == ("httpd", "2.4.62", "Rocky Linux")
+    assert cpe.from_banner("Apache/2.4.58 (Win64) OpenSSL/3.1.3 PHP/8.2.12") == ("httpd", "2.4.58", "")
+    assert cpe.from_banner("PHP/8.0.1") == ("php", "8.0.1", "") and cpe.from_banner("PHP/8.1.2-1ubuntu2.14") == ("php", "8.1.2", "1ubuntu2.14")
+    for other in ("SSH-2.0-dropbear_2022.83", "SSH-2.0-OpenSSH_for_Windows_9.5", "nginx", "Apache", "cloudflare",
+                  "220 mail.example.com ESMTP Postfix", "", None):
+        assert cpe.from_banner(other) is None, other
+
+
+def _banners():
+    network = {"format": "aisec-network-inventory", "hosts": [
+        {"ip": "192.0.2.10", "public": True, "ports": [{"port": 22, "service": "ssh", "banner": "SSH-2.0-OpenSSH_9.6p1"}]},
+        {"ip": "192.0.2.11", "public": False, "ports": [
+            {"port": 22, "service": "ssh", "banner": "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"},
+            {"port": 2222, "service": "unknown", "banner": "SSH-2.0-OpenSSH_9.6p1"},
+            {"port": 25, "service": "smtp", "banner": "220 mail.example.com ESMTP Postfix"}]}]}
+    upstream = {"format": "aisec-web-inventory", "url": "https://shop.example.com/",
+                "home": {"status": 200, "headers": {"server": "nginx/1.18.0", "x-powered-by": "PHP/8"}}}
+    packaged = {"format": "aisec-web-inventory", "url": "https://blog.example.com/",
+                "home": {"status": 200, "headers": {"server": "Apache/2.4.52 (Ubuntu)"}}}
+    return [network, upstream, packaged]
+
+
+def test_an_upstream_banner_is_looked_up_and_a_distribution_build_is_not(tmp_path):
+    session = RecordedNvd()
+    client, _, _ = _client(session, tmp_path)
+    doc = versions.correlate(_banners(), OsvClient(session=RecordedOsv()), nvd=client)
+    found = {f["resource"]: f for f in doc["findings"]}
+    assert set(found) == {"openssh@9.6p1", "nginx@1.18.0"}
+    ssh = found["openssh@9.6p1"]
+    assert ssh["title"].startswith("OpenSSH 9.6p1: 4 known vulnerabilities (1 critical, 2 high, 1 medium)")
+    assert ssh["raw"]["where"] == ["192.0.2.10:22", "192.0.2.11:2222"] and "banner" in ssh["tags"]   # both, one finding
+    assert "states in its banner" in ssh["description"] and "aisec recon host" in ssh["description"]
+    assert "2 more CVEs are filed against every version" in ssh["description"] and "CVE-2024-6387" in ssh["cves"]
+    assert ssh["remediation"].startswith("Update OpenSSH to 10.4 or later")
+    assert "banner" in found["nginx@1.18.0"]["tags"] and found["nginx@1.18.0"]["raw"]["where"] == ["https://shop.example.com/"]
+    # the NVD's dictionary form: version 9.6, update p1
+    assert [r["params"]["cpeName"] for r in session.requests] == [
+        "cpe:2.3:a:f5:nginx:1.18.0:*:*:*:*:*:*:*", "cpe:2.3:a:openbsd:openssh:9.6:p1:*:*:*:*:*:*"]
+    # what a distribution built is not asked, and the reason says where to look
+    left = {(u["name"], u["version"]): u["reason"] for u in doc["not_looked_up"]}
+    assert left == {
+        ("openssh", "9.6p1"): "distribution build (Ubuntu-3ubuntu13.5): its fixes are backported, use the host package lookup",
+        ("httpd", "2.4.52"): "distribution build (Ubuntu): its fixes are backported, use the host package lookup"}
+    # "PHP/8" and the mail server's greeting state no version that can be looked up: they are not read
+    sent = json.dumps(session.requests)
+    assert "192.0.2" not in sent and "example.com" not in sent
+    # without --nvd nothing is asked and the banners are listed as known to the NVD only
+    quiet = versions.correlate(_banners(), OsvClient(session=RecordedOsv()))
+    assert quiet["findings"] == [] and {u["reason"] for u in quiet["not_looked_up"] if u["name"] in ("nginx",)} == {
+        "in the NVD only: run with --nvd"}
+
+
+def test_cli_says_where_to_look_for_a_distribution_build(tmp_path, capsys, monkeypatch):
+    from aisec.cli import main
+
+    files = []
+    for n, inv in enumerate(_banners()):
+        files.append(tmp_path / f"inv{n}.json")
+        files[-1].write_text(json.dumps(inv))
+    session = RecordedNvd()
+    monkeypatch.setattr(versions, "OsvClient", lambda cache_dir=None: OsvClient(session=RecordedOsv()))
+    monkeypatch.setattr(versions, "NvdClient", lambda cache_dir=None: _client(session, tmp_path)[0])
+    assert main(["research", "versions", *map(str, files), "--intel", str(tmp_path / "none"), "--cache", str(tmp_path), "--nvd"]) == 0
+    printed = capsys.readouterr().out
+    assert "[CRITICAL] OpenSSH 9.6p1: 4 known vulnerabilities" in printed
+    assert "2 built by a distribution, which backports fixes (look the host's packages up instead: aisec recon host), " \
+           "not looked up: httpd 2.4.52, openssh 9.6p1" in printed
+

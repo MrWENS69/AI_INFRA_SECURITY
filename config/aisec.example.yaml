@@ -73,6 +73,7 @@ collect:
   # - kind: recon-azure         # read-only subscription inventory -> attack paths (AISEC_AZURE_TOKEN or az; Reader)
   #   subscription: <subscription id>
   #   every_hours: 24
+  #   # entra: false                       # do not read Microsoft Entra ID (applications, owners, directory roles)
   #   # endpoint: http://127.0.0.1:18471   # the lab (lab/azure/api_lab.py)
   # - kind: recon-k8s           # read-only cluster inventory -> attack paths (get/list, secrets as names only)
   #   kubeconfig: ~/.kube/config  # or api: http://127.0.0.1:8001 behind `kubectl proxy` (EKS / GKE / AKS auth plugins)

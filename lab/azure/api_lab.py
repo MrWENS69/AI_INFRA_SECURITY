@@ -5,6 +5,10 @@ subscription (lab/azure/scenario.json), on the same paths, API versions and resp
     uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 \
         --endpoint http://127.0.0.1:18471 --paths
 
+It also answers the Microsoft Graph v1.0 requests of the same command under /v1.0 (applications, service
+principals, owners, directory role assignments), from the `graph` part of the scenario and in the shapes of
+Graph's metadata (tests/fixtures/azure/graph-extract.json).
+
 It is not an emulator: nothing can be created or changed, and only the operations the collector calls exist. A
 request without the published `api-version` is refused, as Resource Manager does. The paths, versions and field
 names are checked against Microsoft's specifications by the tests (tests/fixtures/azure/arm-extract.json). Role
@@ -22,8 +26,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 HERE = Path(__file__).resolve().parent
 SCENARIO = HERE / "scenario.json"
 CONTRACT = HERE.parents[1] / "tests" / "fixtures" / "azure" / "arm-extract.json"
+GRAPH_CONTRACT = HERE.parents[1] / "tests" / "fixtures" / "azure" / "graph-extract.json"
 PAGE = 5
-PARENT = {"FederatedIdentityCredentials_List": "resourceName", "BlobContainers_List": "accountName"}   # lists per parent
+GRAPH_PAGE = 3   # service principals per page, so @odata.nextLink is exercised
+# lists per parent resource: operation -> the path parameter that names the parent
+PARENT = {"FederatedIdentityCredentials_List": "resourceName", "BlobContainers_List": "accountName",
+          "NetworkInterfaces_ListVirtualMachineScaleSetNetworkInterfaces": "virtualMachineScaleSetName",
+          "PublicIPAddresses_ListVirtualMachineScaleSetPublicIPAddresses": "virtualMachineScaleSetName"}
 
 
 def _routes(operations: dict) -> list[tuple[str, re.Pattern, str]]:
@@ -36,10 +45,56 @@ def _routes(operations: dict) -> list[tuple[str, re.Pattern, str]]:
     return out
 
 
+def _graph_routes(requests_: dict) -> list[tuple[str, re.Pattern, dict]]:
+    """(request, path pattern, its entry of the metadata extract) for Microsoft Graph v1.0."""
+    return [(name, re.compile("/v1\\.0/" + re.escape(spec["path"]).replace(r"\{id\}", "(?P<id>[^/]+)")), spec)
+            for name, spec in requests_.items()]
+
+
+def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dict, link: str) -> tuple[int, dict]:
+    """One Microsoft Graph answer: only the fields asked with ``$select``, which must be fields of the metadata
+    extract (Graph refuses a property it does not know); roleAssignments filtered by roleDefinitionId."""
+    def error(code: int, name_: str, message: str) -> tuple[int, dict]:
+        return code, {"error": {"code": name_, "message": message}}
+
+    if data is None:   # "graph": null in a scenario = the caller has no permission on Microsoft Graph
+        return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
+    select = [f for f in (query.get("$select") or [""])[0].split(",") if f]
+    unknown = [f for f in select if f not in spec["select"]]
+    if unknown:
+        return error(400, "BadRequest", f"Could not find a property named '{unknown[0]}'.")
+
+    def shaped(item: dict) -> dict:
+        return {k: v for k, v in item.items() if not select or k in select}
+
+    if not spec["list"]:
+        found = (data.get(name + "s") or {}).get(key or "")
+        return (200, shaped(found)) if found else error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
+    items = data.get(name) or []
+    if key is not None:   # the owners of one application or service principal: none is an empty list
+        parents = data.get(name.replace("_owners", "s")) or []
+        if not any(parent.get("id") == key for parent in parents):
+            return error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
+        items = (data.get(name) or {}).get(key) or []
+    wanted = re.fullmatch(r"roleDefinitionId eq '([^']+)'", (query.get("$filter") or [""])[0])
+    if name == "role_assignments":
+        if not wanted:   # as in Microsoft's examples: asked per role
+            return error(400, "BadRequest", "The lab answers roleAssignments with a filter on roleDefinitionId.")
+        items = [i for i in items if i["roleDefinitionId"] == wanted.group(1)]
+    start = int((query.get("$skiptoken") or ["0"])[0])
+    size = GRAPH_PAGE if name == "service_principals" else len(items) or 1
+    page = {"value": [shaped(i) for i in items[start:start + size]]}
+    if start + size < len(items):
+        page["@odata.nextLink"] = f"{link}&$skiptoken={start + size}"
+    return 200, page
+
+
 def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) -> ThreadingHTTPServer:
-    """The server; ``server.seen`` lists every (verb, path, api-version) it was asked."""
+    """The server; ``server.seen`` lists every (verb, path, api-version) it was asked, ``server.graph`` every
+    Microsoft Graph request as (path, query)."""
     data = scenario or json.loads(SCENARIO.read_text())
     routes = _routes(json.loads(CONTRACT.read_text())["operations"])
+    graph_routes = _graph_routes(json.loads(GRAPH_CONTRACT.read_text())["requests"])
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code: int, body: dict) -> None:
@@ -56,6 +111,15 @@ def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) 
         def do_GET(self):  # noqa: N802
             url = urlparse(self.path)
             path, query = unquote(url.path), parse_qs(url.query)
+            if path.startswith("/v1.0/"):   # Microsoft Graph
+                self.server.graph.append((path, {k: v[0] for k, v in query.items()}))
+                for name, pattern, spec in graph_routes:
+                    m = pattern.fullmatch(path)
+                    if m:
+                        select = (query.get("$select") or [""])[0]
+                        link = f"http://{self.headers.get('Host')}{path}?$select={select}"
+                        return self._send(*_graph(data.get("graph"), name, spec, m.groupdict().get("id"), query, link))
+                return self._error(400, "BadRequest", f"Resource not found for the segment in {path}.")
             version = (query.get("api-version") or [""])[0]
             self.server.seen.append(("GET", path, version))
             for name, pattern, published in routes:
@@ -94,7 +158,7 @@ def serve(port: int = 0, host: str = "127.0.0.1", scenario: dict | None = None) 
             pass
 
     server = ThreadingHTTPServer((host, port), Handler)
-    server.seen = []
+    server.seen, server.graph = [], []
     return server
 
 

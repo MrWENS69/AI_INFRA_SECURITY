@@ -45,10 +45,12 @@ class NvdClient:
         resp.raise_for_status()
         return resp.json()
 
-    def cves(self, vendor: str, product: str, version: str) -> list[dict]:
-        """The ``cve`` objects of every CVE the NVD matches with ``cpe:2.3:a:<vendor>:<product>:<version>``."""
-        name = f"cpe:2.3:a:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
-        path = self.cache / (re.sub(r"[^A-Za-z0-9._-]", "_", f"{vendor}_{product}_{version}") + ".json") if self.cache else None
+    def cves(self, vendor: str, product: str, version: str, update: str = "*") -> list[dict]:
+        """The ``cve`` objects of every CVE the NVD matches with ``cpe:2.3:a:<vendor>:<product>:<version>``;
+        ``update`` is the CPE's update field, for the products that have one (OpenSSH 9.6 ``p1``)."""
+        name = f"cpe:2.3:a:{vendor}:{product}:{version}:{update}:*:*:*:*:*:*"
+        key = f"{vendor}_{product}_{version}" + ("" if update == "*" else f"_{update}")
+        path = self.cache / (re.sub(r"[^A-Za-z0-9._-]", "_", key) + ".json") if self.cache else None
         if path and path.exists():
             cached = json.loads(path.read_text())
             if self.now() - cached.get("fetched", 0) < CACHE_SECONDS:

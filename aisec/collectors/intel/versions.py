@@ -128,6 +128,7 @@ VERSION = re.compile(r"^v?(\d+(?:\.\d+){1,3})(?![\d.])")   # 1.2, v1.2.3, 2.9.0-
 # and looking it up as x.y.0 would report what later patch releases fixed. Except where releases really have two.
 TWO_PART_RELEASES = {"jenkins"}   # weekly releases: 2.479
 NO_PACKAGE, FLOATING = "no known package", "floating tag: not an exact version"
+DISTRIBUTION = "distribution build ({}): its fixes are backported, use the host package lookup"
 
 
 @dataclass
@@ -180,7 +181,20 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
         exact = version.count(".") >= 2 or product in TWO_PART_RELEASES
         add(product, version, where, name=ai_workloads.repository(ref), exact=exact)
 
+    def stated(text: str, where: str) -> None:
+        """A version a service states itself (SSH banner, Server header): for the NVD lookup."""
+        read = cpe.from_banner(text)
+        if read:
+            name, version, build = read
+            entry = unknown.setdefault((name, version, build), {
+                "name": name, "version": version, "where": where, "places": [], "banner": True,
+                "reason": DISTRIBUTION.format(build) if build else NO_PACKAGE})
+            entry["places"].append(where) if where not in entry["places"] else None
+
     def site(web: dict, where: str, exposed: bool) -> None:
+        headers = (web.get("home") or {}).get("headers") or {}
+        for header in ("server", "x-powered-by"):
+            stated(headers.get(header, ""), where)
         for e in web.get("ai_endpoints") or []:
             service = e.get("service") or (e.get("kind") if e.get("kind") == "ollama" else "")
             add(SERVICES.get(service), str(e.get("version") or ""), where, exposed, name=service)
@@ -206,9 +220,11 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
             if fmt == "aisec-network-inventory":
                 for h in part.get("hosts") or []:
                     for port in h.get("ports") or []:
+                        stated(port.get("banner", ""), f"{h.get('ip')}:{port.get('port')}")
                         if port.get("web"):
                             site(port["web"], f"{h.get('ip')}:{port.get('port')}", bool(h.get("public")))
-    return sorted(found.values(), key=lambda c: c.purl), sorted(unknown.values(), key=lambda u: (u["name"], u["version"]))
+    return sorted(found.values(), key=lambda c: c.purl), sorted(unknown.values(), key=lambda u: (u["name"], u["version"],
+                                                                                                    u.get("reason", "")))
 
 
 def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
@@ -219,14 +235,14 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
     findings: list[Finding] = []
     by_cpe = []
     for u in unknown:
-        if u["name"] not in cpe.PRODUCTS:
+        if u["name"] not in cpe.PRODUCTS or u["reason"].startswith("distribution build"):
             continue
         if not cpe.exact(u["name"], u["version"]):
-            u["reason"] = FLOATING
+            u["reason"] = FLOATING if not u.get("banner") else "the banner does not give the whole version"
         elif nvd is None:
             u["reason"] = "in the NVD only: run with --nvd"
         else:
-            found = cpe.lookup(u["name"], u["version"], u["places"], nvd, kev)
+            found = cpe.lookup(u["name"], u["version"], u["places"], nvd, kev, banner=bool(u.get("banner")))
             findings += [found] if found else []
             by_cpe.append(u)
     unknown = [u for u in unknown if u not in by_cpe]
