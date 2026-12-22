@@ -3,7 +3,7 @@ scope-guarded zap-baseline collector."""
 import json
 
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, closed_port
 
 from aisec import ingest
 from aisec.cli import main
@@ -74,7 +74,6 @@ def test_no_report_is_an_error(tmp_path, monkeypatch):
 def test_zap_is_not_started_on_a_site_that_does_not_answer(tmp_path, monkeypatch, capsys):
     """#359: as for the web reconnaissance and nuclei (#356). What ZAP itself reports for such a site was not
     measured (no container engine where this was written): it is no longer started there."""
-    import socket
 
     from aisec import collect
     from aisec.collectors.web.recon import NotReached
@@ -83,18 +82,17 @@ def test_zap_is_not_started_on_a_site_that_does_not_answer(tmp_path, monkeypatch
 
     monkeypatch.setattr(zap, "engine", lambda: (_ for _ in ()).throw(AssertionError("an engine was looked for")))
     monkeypatch.setattr(zap.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        dead = f"http://127.0.0.1:{s.getsockname()[1]}/"
-    with pytest.raises(NotReached, match="did not answer: ConnectionError.*ZAP was not started"):
-        zap.scan(dead, tmp_path)
-    out = tmp_path / "f.json"
-    assert main(["scan", "zap", dead, "--work-dir", str(tmp_path / "w"), "--out", str(out)]) == 2
-    assert f"{dead} did not answer" in capsys.readouterr().err and not out.exists()
-    # as a scheduled collector: a failed run, not a clean one
-    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
-                 intel_dir=str(tmp_path / "intel"), collect=[{"kind": "zap-baseline", "name": "site", "urls": [dead]}])
-    kb = KnowledgeBase(cfg.kb_path)
-    assert collect.run_collectors(cfg, kb) == []
-    (state,) = collect.health(cfg, kb)
-    assert state["failing"] and "ZAP was not started" in state["error"]
+    with closed_port() as port:
+        dead = f"http://127.0.0.1:{port}/"
+        with pytest.raises(NotReached, match="did not answer: ConnectionError.*ZAP was not started"):
+            zap.scan(dead, tmp_path)
+        out = tmp_path / "f.json"
+        assert main(["scan", "zap", dead, "--work-dir", str(tmp_path / "w"), "--out", str(out)]) == 2
+        assert f"{dead} did not answer" in capsys.readouterr().err and not out.exists()
+        # as a scheduled collector: a failed run, not a clean one
+        cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                     intel_dir=str(tmp_path / "intel"), collect=[{"kind": "zap-baseline", "name": "site", "urls": [dead]}])
+        kb = KnowledgeBase(cfg.kb_path)
+        assert collect.run_collectors(cfg, kb) == []
+        (state,) = collect.health(cfg, kb)
+        assert state["failing"] and "ZAP was not started" in state["error"]

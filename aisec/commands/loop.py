@@ -29,6 +29,9 @@ def cmd_run(args) -> int:
     print(f"run {result.run_id}: {s['total']} findings | P0 {s['by_priority']['P0']} P1 {s['by_priority']['P1']} | "
           f"new {s['drift']['new']} resolved {s['drift']['resolved']} | "
           f"{s['proposals']['pending_approval']} fix(es) waiting for approval")
+    if s.get("still_open_not_read"):     # open in the knowledge base, and not among the findings of this run (#386)
+        print(f"{s['still_open_not_read']} finding(s) still open were not read again in this run: they are listed "
+              'apart in the report ("Still open") and kept in the exports')
     print(f"report: {result.report_path}")
     if s.get("accepted_as_code"):
         print(f"accepted as code: {s['accepted_as_code']} finding(s) set aside (reasons in the knowledge base)")
@@ -277,7 +280,11 @@ def cmd_intel(args) -> int:
                     title, body = coverage.issue(u, cov["version"])
                     (folder / f"{u['id']}.md").write_text(f"{title}\n{body}\n")
         else:
+            result["atlas"] = dict(update)      # not downloaded and no previous cache: named with what was not updated
             print("MITRE ATLAS: not available (download failed and no previous cache)")
+    from aisec.collectors.images.research import not_updated
+
+    missing = not_updated(result)
     if args.summary or args.json_out:
         from aisec.collectors.images.research import intel_summary
 
@@ -296,7 +303,8 @@ def cmd_intel(args) -> int:
     if args.nvd:
         print(f"NVD: {result['nvd']} new CVE record(s)")
     if args.ghsa:
-        print(f"GitHub advisories: {result['ghsa']} read")
+        print("GitHub advisories: " + (f"{result['ghsa']} read" if result["ghsa"] >= 0 else
+                                       "not updated (previous kept)"))
     for e in result["events"]:
         detail = {"kev": "added to CISA KEV", "exploit": f"weaponized exploit: {e['after']}"}.get(
             e["change"], f"EPSS {e['before']} -> {e['after']}")
@@ -306,7 +314,11 @@ def cmd_intel(args) -> int:
     if result["events"]:
         print("re-run `aisec run` (or let `aisec watch` do it) to re-prioritize with the new intel")
     elif not result["first_time"]:
-        print("no change in KEV / EPSS / exploits for open findings")
+        print("no change in KEV / EPSS / exploits for open findings" + (" in what could be updated" if missing else ""))
+    if missing:     # the rest was done; "no change" does not cover what could not be downloaded (#382)
+        print(f"not updated: {', '.join(missing)}: what they hold was not compared with the open findings",
+              file=sys.stderr)
+        return 2
     return 0
 
 

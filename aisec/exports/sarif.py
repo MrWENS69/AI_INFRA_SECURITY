@@ -63,6 +63,8 @@ def to_sarif(findings: list[dict], root: str | Path = ".", include_all: bool = F
             "partialFingerprints": {"aisecFingerprint/v1": str(f.get("fingerprint", ""))},
             "properties": {"source": f.get("source"), "priority": f.get("priority"), "score": f.get("score")},
         }
+        if f.get("not_read_again"):     # still open, and not read by the run of this file (#386)
+            result["properties"]["notReadAgain"] = {"lastRun": f.get("last_run"), "input": f.get("origin")}
         if where:
             result["locations"] = [{"physicalLocation": {
                 "artifactLocation": {"uri": where[0], "uriBaseId": "%SRCROOT%"},
@@ -83,9 +85,12 @@ def latest_findings(out_dir: str | Path) -> Path | None:
 
 
 def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", include_all: bool = False,
-           min_severity: str = "low") -> dict:
+           min_severity: str = "low", this_run_only: bool = False) -> dict:
+    """The findings of the run, and the ones still open that it did not read again (``this_run_only`` leaves
+    those out): in code scanning, an alert that an upload does not report is closed (#386)."""
     floor = Severity.parse(min_severity)
-    findings = [f for f in read_findings(findings_file) if Severity.parse(f.get("severity")) >= floor]
+    findings = [f for f in read_findings(findings_file, still_open=not this_run_only)
+                if Severity.parse(f.get("severity")) >= floor]
     sarif = to_sarif(findings, root, include_all)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(sarif, indent=1))

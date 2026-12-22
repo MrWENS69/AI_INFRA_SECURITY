@@ -122,6 +122,14 @@ fails on, is told per tool against the previous run of that tool, and a scan tha
 counts as such a run. One exception, per input again: what an input reports again since the last time it was
 read is not new, even when the run in between did not read it (its collector had failed): it never went away.
 
+A finding that is still open and that a run did not read again is not one of its findings, and it is not
+gone either. The run says how many there are, its report lists them apart ("Still open: findings this run
+did not read again", by input, with the run that last read each), and its findings file keeps them under
+`not_read_again`. The exports of findings include them, marked: an upload that left them out would close,
+in GitHub code scanning, alerts that aisec still holds open. `--this-run-only` leaves them out. The gate
+(`--fail-on`) is about what the run read. The HTML report carries the same sections as the Markdown one for
+what a report does not cover: collectors that failed, inputs that could not be read, findings not read again.
+
 Before applying a proposed Custodian policy:
 
 ```bash
@@ -1803,7 +1811,13 @@ places it lists, not only the first.
 
 Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
 `NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
-A source that fails keeps its previous cache; the others still update.
+A download that fails with a connection error, a timeout or a status 429, 500, 502, 503 or 504 is tried
+once more after three seconds; any other status is an answer and is not retried.
+A source that fails keeps its previous cache; the others still update. The command then names the sources
+it could not download (exploit sources, GitHub advisories, CVE records of the NVD, MITRE ATLAS), on its
+output and in its `--summary`, and exits 2: "no change for open findings" does not cover what they hold.
+The `intel` collector fails its run the same way, so the always-on mode reports it. CISA KEV or EPSS that
+cannot be downloaded stop the update with an error.
 
 Aliases are merged (GHSA / PYSEC / CVE = one finding). Severity: the reviewed GitHub advisory rating, else the
 CVSS v3 base score computed from the vector, else medium. CI runs check 1 on this repository's own `uv.lock`.

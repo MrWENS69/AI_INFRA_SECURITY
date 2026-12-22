@@ -52,14 +52,20 @@ jobs:
           key: aisec-intel-${{ github.run_id }}
           restore-keys: aisec-intel-
       - name: Update every feed and compare with the open findings
+        id: intel
         env:
           GITHUB_TOKEN: ${{ github.token }}          # GitHub advisories: 5,000 requests per hour instead of 60
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}    # optional: faster NVD
         run: |
           mkdir -p out
+          status=0
           uv run aisec intel update --dir data/intel --kb data/aisec.db --nvd --ghsa \
-            --atlas --atlas-issues out/atlas-issues --summary out/intel.md --json-out out/intel.json
+            --atlas --atlas-issues out/atlas-issues --summary out/intel.md --json-out out/intel.json || status=$?
           cat out/intel.md >> "$GITHUB_STEP_SUMMARY"
+          # 2 = a source could not be downloaded: the rest was done, so the next steps still run with what was
+          # updated, and the last step of the job fails so that the run does not read as a complete one
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: One issue for the changes (created once, then commented)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,3 +144,8 @@ jobs:
           name: daily-intel
           path: out/
           retention-days: 30
+      - name: Fail when a source could not be downloaded
+        if: steps.intel.outputs.status == '2'
+        run: |
+          echo "::error::a source of the intel update could not be downloaded: see the job summary"
+          exit 2

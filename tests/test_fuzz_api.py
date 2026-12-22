@@ -2,7 +2,7 @@ import json
 import time
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, closed_port
 
 from aisec.redteam.api import ApiFuzzer, load_spec
 from aisec.redteam.api.fuzzer import Response
@@ -67,14 +67,6 @@ def test_out_of_scope_base_url_refused():
 
 
 # ---------------------------------------------------------------- requests that got no answer (#340)
-def _closed_port() -> int:
-    import socket
-
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def test_a_run_in_which_no_request_got_an_answer_tested_nothing():
     """Measured before the fix against a port where nothing listens: "269 requests, 0 findings", exit 0."""
     base, ops = load_spec(SPEC)
@@ -112,8 +104,9 @@ def test_the_command_does_not_pass_when_nothing_answers(tmp_path, capsys):
     from aisec.cli import main
 
     out = tmp_path / "f.json"
-    got = main(["fuzz", "api", "--spec", str(SPEC), "--base-url", f"http://127.0.0.1:{_closed_port()}", "--fail-on-vuln",
-                "--out", str(out)])
+    with closed_port() as port:
+        got = main(["fuzz", "api", "--spec", str(SPEC), "--base-url", f"http://127.0.0.1:{port}", "--fail-on-vuln",
+                    "--out", str(out)])
     printed = capsys.readouterr()
     assert got == 2, printed          # was 0
     assert ", 0 findings, " in printed.out and "request(s) got no answer" in printed.out
@@ -124,8 +117,8 @@ def test_the_command_does_not_pass_when_nothing_answers(tmp_path, capsys):
 def test_a_configured_api_campaign_that_reaches_nothing_says_so(caplog):
     from aisec.redteam import runner
 
-    config = {"kind": "api", "name": "down", "spec": str(SPEC), "base_url": f"http://127.0.0.1:{_closed_port()}"}
-    with caplog.at_level("WARNING"):
+    with closed_port() as port, caplog.at_level("WARNING"):
+        config = {"kind": "api", "name": "down", "spec": str(SPEC), "base_url": f"http://127.0.0.1:{port}"}
         findings = runner.run_api_campaign(config, [], False)
     assert [f.rule_id for f in findings] == ["not-tested:api-fuzz"]
     assert "api campaign down tested nothing: none of the " in caplog.text

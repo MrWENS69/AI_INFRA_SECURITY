@@ -95,10 +95,30 @@ def merge_exploits(metasploit: dict, exploitdb: dict, nuclei: dict) -> dict[str,
     return dict(sorted(merged.items()))
 
 
-def _get(url: str, timeout: float, **kw) -> requests.Response:
-    resp = requests.get(url, timeout=timeout, **kw)
-    resp.raise_for_status()
-    return resp
+RETRIES = 1                                 # one more try before a source is reported as not updated (#384)
+RETRY_PAUSE = 3.0                           # seconds between the two
+TRANSIENT = {429, 500, 502, 503, 504}       # statuses worth another try; any other (404, 403...) is an answer
+
+
+def fetch(url: str, timeout: float, **kw) -> requests.Response:
+    """GET with one more try after a connection error, a timeout or a transient status. Since #382 a source that
+    could not be downloaded fails the update: a passing network error must not be enough for that."""
+    for attempt in range(RETRIES + 1):
+        last = attempt == RETRIES
+        try:
+            resp = requests.get(url, timeout=timeout, **kw)
+        except (requests.ConnectionError, requests.Timeout):
+            if last:
+                raise
+        else:
+            if last or resp.status_code not in TRANSIENT:
+                resp.raise_for_status()
+                return resp
+        time.sleep(RETRY_PAUSE)
+    raise AssertionError("unreachable")     # the last attempt returns or raises
+
+
+_get = fetch
 
 
 def update_exploits(cache_dir: str | Path, timeout: float = 120) -> dict[str, int]:
@@ -144,8 +164,9 @@ def parse_nvd(item: dict) -> dict:
 
 
 def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None = None, timeout: float = 60,
-               max_per_run: int = NVD_MAX_PER_RUN, sleep=time.sleep) -> int:
-    """Fetch the CVE records not cached yet (at most ``max_per_run``), respecting the NVD rate limits."""
+               max_per_run: int = NVD_MAX_PER_RUN, sleep=time.sleep, failed: list | None = None) -> int:
+    """Fetch the CVE records not cached yet (at most ``max_per_run``), respecting the NVD rate limits. The CVEs
+    whose request failed are added to ``failed`` when given: they are not "records the NVD does not have"."""
     path = Path(cache_dir) / "nvd.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     cache: dict[str, dict] = json.loads(path.read_text()) if path.is_file() else {}
@@ -161,6 +182,8 @@ def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None =
             data = _get(NVD_URL, timeout, params={"cveId": cve}, headers=headers).json()
         except (requests.RequestException, ValueError) as exc:
             log.warning("NVD: %s not fetched: %s", cve, exc)
+            if failed is not None:
+                failed.append(cve)
             continue
         for v in data.get("vulnerabilities") or []:
             item = v.get("cve") or {}

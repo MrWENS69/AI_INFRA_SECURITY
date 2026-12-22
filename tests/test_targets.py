@@ -5,9 +5,9 @@ finding(s)" and exited 0, and the four scheduled collectors (scan-mcp, scan-docs
 clean run with an empty result: nothing in the report for that project, and its earlier findings marked as resolved
 when the cycle holds other findings of the same tool."""
 import json
-import socket
 
 import pytest
+from conftest import closed_port
 
 from aisec import collect
 from aisec.ai import mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
@@ -76,22 +76,21 @@ def test_the_scheduled_scanners_fail_on_a_path_that_is_not_there(tmp_path):
 
 
 def test_a_remote_mcp_server_that_does_not_answer_is_not_a_clean_scan(tmp_path, capsys):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        url = f"http://127.0.0.1:{s.getsockname()[1]}/mcp"
-    out = tmp_path / "mcp.json"
-    assert main(["scan", "mcp", "--url", url, "--out", str(out)]) == 2      # was 0
-    printed = capsys.readouterr()
-    assert "  ! 127.0.0.1: ConnectionError" in printed.out
-    assert printed.err.strip() == "1 server(s) could not be read: not everything was looked at"
-    assert json.loads(out.read_text())["errors"]                           # what was read is written all the same
-    # as a scheduled collector: a failed run, which names the server
-    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
-                 intel_dir=str(tmp_path / "intel"), collect=[{"kind": "scan-mcp", "name": "tools", "urls": [url]}])
-    kb = KnowledgeBase(cfg.kb_path)
-    assert collect.run_collectors(cfg, kb) == []
-    (state,) = collect.health(cfg, kb)
-    assert state["failing"] and state["error"].startswith("127.0.0.1: ConnectionError")
+    with closed_port() as port:
+        url = f"http://127.0.0.1:{port}/mcp"
+        out = tmp_path / "mcp.json"
+        assert main(["scan", "mcp", "--url", url, "--out", str(out)]) == 2      # was 0
+        printed = capsys.readouterr()
+        assert "  ! 127.0.0.1: ConnectionError" in printed.out
+        assert printed.err.strip() == "1 server(s) could not be read: not everything was looked at"
+        assert json.loads(out.read_text())["errors"]                           # what was read is written all the same
+        # as a scheduled collector: a failed run, which names the server
+        cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                     intel_dir=str(tmp_path / "intel"), collect=[{"kind": "scan-mcp", "name": "tools", "urls": [url]}])
+        kb = KnowledgeBase(cfg.kb_path)
+        assert collect.run_collectors(cfg, kb) == []
+        (state,) = collect.health(cfg, kb)
+        assert state["failing"] and state["error"].startswith("127.0.0.1: ConnectionError")
 
 
 # ---------------------------------------------------------------- an inventory that cannot be read (#374)

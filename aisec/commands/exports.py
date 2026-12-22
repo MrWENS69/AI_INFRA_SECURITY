@@ -8,6 +8,19 @@ from pathlib import Path
 from aisec.core.models import Severity
 
 
+def _kept(source, args) -> str:
+    """What an export says about the findings still open that the run did not read again (#386)."""
+    from aisec.core.targets import read_json
+
+    data = read_json(source)
+    kept = data.get("not_read_again") if isinstance(data, dict) else None
+    if not kept:
+        return ""
+    return (f"; the {len(kept)} finding(s) still open that the run did not read again are left out "
+            "(--this-run-only)" if args.this_run_only else
+            f"; with the finding(s) still open that the run did not read again ({len(kept)} in the file)")
+
+
 def cmd_export_sarif(args) -> int:
     from aisec.exports import sarif as export_sarif
 
@@ -15,9 +28,9 @@ def cmd_export_sarif(args) -> int:
     if not source:
         print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
         return 2
-    sarif = export_sarif.export(source, args.out, args.root, args.all, args.min_severity)
+    sarif = export_sarif.export(source, args.out, args.root, args.all, args.min_severity, args.this_run_only)
     print(f"{len(sarif['runs'][0]['results'])} result(s), {len(sarif['runs'][0]['tool']['driver']['rules'])} rule(s) "
-          f"-> {args.out} (from {source})")
+          f"-> {args.out} (from {source}{_kept(source, args)})")
     return 0
 
 
@@ -29,9 +42,9 @@ def cmd_export_gitlab(args) -> int:
     if not source:
         print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
         return 2
-    report = gitlab.export(source, args.out, args.root, args.min_severity)
+    report = gitlab.export(source, args.out, args.root, args.min_severity, args.this_run_only)
     print(f"{len(report['vulnerabilities'])} vulnerabilit{'y' if len(report['vulnerabilities']) == 1 else 'ies'} "
-          f"-> {args.out} (GitLab SAST report {gitlab.SCHEMA_VERSION}, from {source})")
+          f"-> {args.out} (GitLab SAST report {gitlab.SCHEMA_VERSION}, from {source}{_kept(source, args)})")
     return 0
 
 
@@ -52,8 +65,9 @@ def cmd_export_ocsf(args) -> int:
     if not source:
         print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
         return 2
-    events = export_ocsf.export(source, args.out, args.min_severity, args.ndjson)
-    print(f"{len(events)} OCSF {export_ocsf.OCSF_VERSION} Detection Finding(s) -> {args.out} (from {source})")
+    events = export_ocsf.export(source, args.out, args.min_severity, args.ndjson, args.this_run_only)
+    print(f"{len(events)} OCSF {export_ocsf.OCSF_VERSION} Detection Finding(s) -> {args.out} "
+          f"(from {source}{_kept(source, args)})")
     return 0
 
 
@@ -149,6 +163,9 @@ def register(sub) -> None:
     exs = ex.add_subparsers(dest="format", required=True)
     exf = exs.add_parser("sarif", help="SARIF 2.1.0 for GitHub code scanning (findings that point at repository files)")
     exf.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exf.add_argument("--this-run-only", action="store_true",
+                     help="leave out the findings still open that the run did not read again (they are "
+                          "exported by default: an upload without them closes what is held open)")
     exf.add_argument("--out-dir", default="out")
     exf.add_argument("--out", default="out/aisec.sarif")
     exf.add_argument("--root", default=".", help="repository root (paths are made relative to it)")
@@ -157,6 +174,9 @@ def register(sub) -> None:
     exf.set_defaults(fn=cmd_export_sarif)
     exg = exs.add_parser("gitlab-sast", help="GitLab SAST report (gl-sast-report.json) for GitLab's security dashboards")
     exg.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exg.add_argument("--this-run-only", action="store_true",
+                     help="leave out the findings still open that the run did not read again (they are "
+                          "exported by default: an upload without them closes what is held open)")
     exg.add_argument("--out-dir", default="out")
     exg.add_argument("--out", default="gl-sast-report.json")
     exg.add_argument("--root", default=".", help="repository root (paths are made relative to it)")
@@ -165,6 +185,9 @@ def register(sub) -> None:
     exo = exs.add_parser("ocsf", help="OCSF 1.10.0 Detection Findings for a SIEM or security data lake (AWS Security "
                                       "Lake, Splunk, Sentinel...)")
     exo.add_argument("--findings", help="aisec findings file (default: the last findings-run*.json in --out-dir)")
+    exo.add_argument("--this-run-only", action="store_true",
+                     help="leave out the findings still open that the run did not read again (they are "
+                          "exported by default: an upload without them closes what is held open)")
     exo.add_argument("--out-dir", default="out")
     exo.add_argument("--out", default="out/aisec.ocsf.json")
     exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])

@@ -39,9 +39,9 @@ def listeners():
         threading.Thread(target=serve, args=(s, banner), daemon=True).start()
     closed = socket.socket()
     closed.bind(("127.0.0.1", 0))
-    ports.append(closed.getsockname()[1])  # bound, never listening: refused
-    closed.close()
+    ports.append(closed.getsockname()[1])  # bound, never listening: refused. Held until the tests are done (#385)
     yield ports
+    closed.close()
     stop.set()
     for s in socks:
         s.close()

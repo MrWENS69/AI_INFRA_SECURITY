@@ -47,7 +47,7 @@ class ReportingAgent:
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
                  proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None,
-                 unread: list[str] | None = None) -> str:
+                 unread: list[str] | None = None, still_open: list[dict] | None = None) -> str:
         s = self.summary(ranked, drift, proposals)
         by_fp = {p.fingerprint: p for p in proposals}
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -74,6 +74,7 @@ class ReportingAgent:
                      f"**{s['proposals']['pending_approval']} waiting for human approval**.")
         lines += not_tested_section(collectors)
         lines += not_read_section(unread)
+        lines += still_open_section(still_open)
 
         chart = mermaid([f for f, _ in ranked])
         if chart:
@@ -210,6 +211,45 @@ def not_read_section(unread: list[str] | None) -> list[str]:
     return lines + [f"- {md_inline(entry, 400)}" for entry in unread]
 
 
+STILL_OPEN_LISTED = 25      # the most severe are listed; the findings file of the run holds them all
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+def _still_open_by_input(still_open: list[dict]) -> list[tuple[str, int, dict[str, int]]]:
+    """(input, the run that last read it, findings per severity), the input with the most severe findings first."""
+    groups: dict[tuple[str, int], dict[str, int]] = {}
+    for f in still_open:
+        name = f.get("origin") or f"{str(f.get('source', '')).split(':')[0]} (no input file)"
+        counts = groups.setdefault((name, int(f.get("last_run") or 0)), dict.fromkeys(SEVERITIES, 0))
+        counts[Severity.parse(f.get("severity")).label] += 1
+    return sorted(((name, run, counts) for (name, run), counts in groups.items()),
+                  key=lambda g: ([-g[2][s] for s in SEVERITIES], g[0]))
+
+
+def still_open_section(still_open: list[dict] | None) -> list[str]:
+    """The findings that are still open and that this run did not read again (``KnowledgeBase.open_not_read``).
+    Nothing says they are fixed, and they are not in the tables of this report, which list what the run read: a
+    reader would take them for gone (#386)."""
+    if not still_open:
+        return []
+    groups = _still_open_by_input(still_open)
+    lines = ["", "## Still open: findings this run did not read again", "",
+             f"{len(still_open)} finding(s) are still open and come from {len(groups)} input(s) that this run did not "
+             "read. They are not counted above. Nothing says they are fixed: give the input again to know.", "",
+             "| Input | Last read in | " + " | ".join(s.title() for s in SEVERITIES) + " |",
+             "|---|---|" + "---:|" * len(SEVERITIES)]
+    lines += [f"| {md_inline(name, 120)} | run {run} | " + " | ".join(str(counts[s]) for s in SEVERITIES) + " |"
+              for name, run, counts in groups]
+    lines += ["", "| Severity | Finding | Resource | Last read in |", "|---|---|---|---|"]
+    lines += [f"| {Severity.parse(f.get('severity')).label} | {md_inline(f.get('title', ''), 160)} | "
+              f"{md_inline(f.get('resource', ''), 120)} | run {f.get('last_run')} |"
+              for f in still_open[:STILL_OPEN_LISTED]]
+    if len(still_open) > STILL_OPEN_LISTED:
+        lines += ["", f"The {STILL_OPEN_LISTED} most severe are listed; the findings file of the run holds all "
+                      f"{len(still_open)} (`not_read_again`)."]
+    return lines
+
+
 def _h(text) -> str:
     """Every value from scanners, catalogs or LLMs is escaped: no markup, no script, no attribute break-out."""
     import html
@@ -219,8 +259,50 @@ def _h(text) -> str:
     return html.escape(terminal(str(text if text is not None else "")), quote=True)
 
 
+def _html_not_covered(collectors: list[dict] | None, unread: list[str] | None,
+                      still_open: list[dict] | None) -> list[str]:
+    """What the report does not cover, as the Markdown report says it: collectors that failed (#343), inputs that
+    could not be read (#369), findings still open that the run did not read again (#386). The HTML report, the one
+    that is sent, had none of the three."""
+    out: list[str] = []
+    failing = [c for c in collectors or [] if c.get("failing")]
+    if failing:
+        out.append("<h2>Not tested: collectors that did not run</h2>"
+                   f"<p>{len(failing)} scheduled collector(s) failed at their last run. What they cover is missing "
+                   "from this report: no finding from them does not mean there is none.</p><ul>")
+        out += [f"<li><b>{_h(c.get('name'))}</b> ({_h(c.get('kind'))}): {_h(c.get('error'))}</li>" for c in failing]
+        out.append("</ul>")
+    if unread:
+        out.append("<h2>Not read: inputs that could not be read</h2>"
+                   f"<p>{len(unread)} input(s) of this run could not be read. What they hold is missing from this "
+                   "report: no finding from them does not mean there is none.</p><ul>")
+        out += [f"<li>{_h(entry)}</li>" for entry in unread]
+        out.append("</ul>")
+    if still_open:
+        groups = _still_open_by_input(still_open)
+        out.append("<h2>Still open: findings this run did not read again</h2>"
+                   f"<p>{len(still_open)} finding(s) are still open and come from {len(groups)} input(s) that this "
+                   "run did not read. They are not counted above. Nothing says they are fixed: give the input again "
+                   "to know.</p><table><tr><th>Input</th><th>Last read in</th>"
+                   + "".join(f"<th>{s.title()}</th>" for s in SEVERITIES) + "</tr>")
+        out += [f"<tr><td>{_h(name)}</td><td>run {run}</td>"
+                + "".join(f'<td class="n">{counts[s]}</td>' for s in SEVERITIES) + "</tr>"
+                for name, run, counts in groups]
+        out.append("</table><table><tr><th>Severity</th><th>Finding</th><th>Resource</th><th>Last read in</th></tr>")
+        for f in still_open[:STILL_OPEN_LISTED]:
+            label = Severity.parse(f.get("severity")).label
+            out.append(f'<tr><td><span class="sev {label}">{label}</span></td><td>{_h(f.get("title"))}</td>'
+                       f"<td>{_h(f.get('resource'))}</td><td>run {_h(f.get('last_run'))}</td></tr>")
+        out.append("</table>")
+        if len(still_open) > STILL_OPEN_LISTED:
+            out.append(f'<p class="muted">The {STILL_OPEN_LISTED} most severe are listed; the findings file of the '
+                       f"run holds all {len(still_open)}.</p>")
+    return out
+
+
 def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: list[Proposal],
-                run_id: int | None = None, trends: dict | None = None) -> str:
+                run_id: int | None = None, trends: dict | None = None, collectors: list[dict] | None = None,
+                unread: list[str] | None = None, still_open: list[dict] | None = None) -> str:
     from aisec.exports.trends import TREND_CSS, html_section
 
     s = agent.summary(ranked, drift, proposals)
@@ -245,6 +327,8 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
                f"resolved, {len(drift.persisting)} persisting.</li>")
     out.append(f"<li>Remediations: {s['proposals']['auto_approved']} auto-approved, "
                f"<b>{s['proposals']['pending_approval']} waiting for human approval</b>.</li></ul>")
+
+    out += _html_not_covered(collectors, unread, still_open)
 
     if trends:
         out.append(html_section(trends))
@@ -348,5 +432,5 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
     return "\n".join(out)
 
 
-ReportingAgent.html = lambda self, ranked, drift, proposals, run_id=None, trends=None: html_report(  # noqa: E731
-    self, ranked, drift, proposals, run_id, trends)
+ReportingAgent.html = lambda self, ranked, drift, proposals, run_id=None, trends=None, **not_covered: html_report(  # noqa: E731
+    self, ranked, drift, proposals, run_id, trends, **not_covered)
