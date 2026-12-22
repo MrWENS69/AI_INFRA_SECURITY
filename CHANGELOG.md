@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.12 - 2026-12-22 - What was not tested is said, and module packages get the advisories of their own stream
+
+Helm chart 0.3.12 (appVersion 0.4.12).
+
+Three more places where "nothing found" could mean "nothing looked at", and two old tickets about host packages
+closed with real data. A fuzzing run of an API in which no request got an answer no longer passes. A scheduled
+collector that fails is no longer only a line in the log: `aisec collect` and `aisec doctor` fail, the report of
+the cycle lists it, and one notification is sent. A host package built for a module stream (`nodejs`,
+`postgresql`, `php`... on release 8 and 9) is compared with the advisories of its own stream only: on Oracle
+Linux such packages were left out, and on AlmaLinux, Rocky Linux and Red Hat they were told the advisories of
+every stream of their module (35 vulnerabilities and a build of another stream for one real nodejs:20 build,
+6 and the right build now). The comparison of Alpine versions is checked against apk itself in the CI, and the
+container image can carry TruffleHog and Kubescape behind build arguments that are off by default.
+
 ### Added
 
 - The container image can carry TruffleHog and Kubescape: `--build-arg WITH_TRUFFLEHOG=1` and
