@@ -176,6 +176,7 @@ class K8sRecon:
         self.session = session or requests.Session()
         self.netpol_enforced = netpol_enforced  # the CNI enforces NetworkPolicies (when it is not detected)
         self.verify: bool | str = True  # passed on every request: REQUESTS_CA_BUNDLE would override a session setting
+        self.not_verified: dict = {}    # why the API server's identity is not checked, and what is sent to it
         if api:
             self.server = api.rstrip("/")
             return
@@ -190,7 +191,12 @@ class K8sRecon:
         user = next((u["user"] for u in cfg.get("users", []) if u["name"] == ctx.get("user")), {})
         self.server = cluster["server"].rstrip("/")
         if cluster.get("insecure-skip-tls-verify"):
+            # the kubeconfig is the user's, and this is what kubectl does with it. It is said, not hidden: the
+            # inventory records it and it is a finding (aisec.ingest.k8s_access)
             self.verify = False
+            self.not_verified = {"why": f"insecure-skip-tls-verify: true for the cluster {ctx['cluster']} in the kubeconfig"}
+        elif self.server.startswith("http://"):
+            self.not_verified = {"why": f"the server of the cluster {ctx['cluster']} in the kubeconfig is reached over http"}
         elif cluster.get("certificate-authority-data"):
             self.verify = self._tmp(cluster["certificate-authority-data"])
         elif cluster.get("certificate-authority"):
@@ -201,6 +207,11 @@ class K8sRecon:
             self.session.cert = (self._tmp(user["client-certificate-data"]), self._tmp(user["client-key-data"]))
         elif user.get("exec") or user.get("auth-provider"):
             raise ValueError("this kubeconfig uses an auth plugin: run `kubectl proxy` and pass --api http://127.0.0.1:8001")
+        if self.not_verified:
+            # a bearer token is given to whoever answers; a client certificate is not (its key never leaves)
+            self.not_verified["token"] = bool(user.get("token"))
+            if self.server.startswith("http://") and not user.get("token"):
+                self.not_verified = {}      # nothing is sent in clear
 
     def _in_cluster(self, sa_dir: Path) -> None:
         """The pod's service account: API server from the environment Kubernetes injects, its CA and token."""
@@ -369,6 +380,8 @@ class K8sRecon:
                          or {p["namespace"] for p in pods if kyverno_version([p])})
             inv["kyverno_namespace"] = own[0] if len(own) == 1 else ""
             inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])
+        if self.not_verified:
+            inv["api_not_verified"] = dict(self.not_verified)
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
         inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:

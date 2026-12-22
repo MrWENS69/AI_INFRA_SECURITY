@@ -582,6 +582,13 @@ Admission objects that are not applied are findings too (`admission_issues` in t
 The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
 version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
 
+How the cluster was reached can be a finding too. With a kubeconfig that sets `insecure-skip-tls-verify: true`
+for the cluster (or an `http://` server), `aisec recon k8s` does what kubectl does: it does not check who answers.
+It no longer does so silently: the inventory records it (`api_not_verified`), the command prints it, and it is
+`k8s-api-certificate-not-verified`: HIGH when the kubeconfig authenticates with a bearer token (it goes to whoever
+answers at that address), MEDIUM with a client certificate (its key is not disclosed, but what is read can be
+forged). The token itself is never written anywhere.
+
 Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
 K8sPSPHostFilesystem without a writable allowed path, K8sPSPHostNamespace) that match the namespace, with the
 Gatekeeper webhook installed (`dryrun` / `warn` do not count; custom constraint templates are not interpreted).
