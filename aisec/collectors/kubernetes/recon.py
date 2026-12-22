@@ -308,6 +308,7 @@ class K8sRecon:
             "secrets": [{"namespace": meta(x).get("namespace", ""), "name": meta(x).get("name", "")} for x in secrets],
         }
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
+        inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:
             inv["admission_notes"].append(
                 "NetworkPolicies found but no enforcing CNI detected (Calico, Cilium, Antrea, AWS network policy "

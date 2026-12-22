@@ -542,6 +542,19 @@ said in the output rather than guessed:
 - the installed `kyverno` CLI does not run one of the two types (a CLI runs one or the other): those policies
   are not evaluated and the edge to the node is kept as an upper bound.
 
+Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
+`aisec run -i`), each one a statement about objects that were read:
+
+| What the cluster has | Rule | Severity |
+|---|---|---|
+| `kyverno.io` policies, and Kyverno 1.20 or later running: they are no longer run | `k8s-kyverno-policies-not-run` | HIGH when some were in Enforce mode (what they rejected is admitted now), MEDIUM when only reports were lost |
+| Kyverno policies and no `kyverno-resource-validating-webhook-cfg` (both policy types are called through it) | `k8s-kyverno-webhook-missing` | HIGH when some are written to reject, else MEDIUM |
+| Gatekeeper constraints and no Gatekeeper validating webhook | `k8s-gatekeeper-webhook-missing` | HIGH when some have the `deny` action, else MEDIUM |
+| Kyverno policies that are called and all in Audit | `k8s-kyverno-audit-only` | LOW |
+
+The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
+version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
+
 Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
 K8sPSPHostFilesystem without a writable allowed path, K8sPSPHostNamespace) that match the namespace, with the
 Gatekeeper webhook installed (`dryrun` / `warn` do not count; custom constraint templates are not interpreted).

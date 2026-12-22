@@ -118,6 +118,43 @@ def gatekeeper_protected(inv: dict) -> dict[str, str]:
     return out
 
 
+def _name(policy: dict) -> str:
+    meta = policy.get("metadata") or {}
+    return f"{meta['namespace']}/{meta.get('name', '')}" if meta.get("namespace") else meta.get("name", "")
+
+
+def issues(inv: dict) -> list[dict]:
+    """What the admission objects of the cluster do not do, from the inventory alone (no CLI): each entry is a
+    statement about objects that were read. ``aisec.ingest.k8s_admission`` turns them into findings.
+
+    - ``kyverno-legacy-not-run``: kyverno.io policies on a cluster that runs Kyverno 1.20 or later. Its webhook is
+      no longer built from them (it rejects their creation and update), so the ones left by an upgrade run nowhere;
+    - ``kyverno-webhook-missing`` / ``gatekeeper-webhook-missing``: policies or constraints, and no validating
+      webhook of that engine: nothing calls them. Kyverno serves both policy types from the same configuration
+      object (``kyverno-resource-validating-webhook-cfg``);
+    - ``kyverno-audit-only``: Kyverno policies that are called and none of which rejects."""
+    out: list[dict] = []
+    policies = inv.get("kyverno_policies") or []
+    legacy = [p for p in policies if p.get("kind") not in VALIDATING_KINDS]
+    version = str(inv.get("kyverno_version") or "")
+    if legacy and version and _version(version) >= LEGACY_REMOVED:
+        out.append({"code": "kyverno-legacy-not-run", "version": version, "policies": sorted(_name(p) for p in legacy),
+                    "enforced": sorted(_name(p) for p in legacy if enforced_rules([p]))})
+        policies = [p for p in policies if p.get("kind") in VALIDATING_KINDS]
+    if policies and not inv.get("kyverno_webhook"):
+        out.append({"code": "kyverno-webhook-missing", "policies": sorted(_name(p) for p in policies),
+                    "enforced": sorted(_name(p) for p in policies if enforced_rules([p]))})
+    elif policies and not enforced_rules(policies):
+        out.append({"code": "kyverno-audit-only", "policies": sorted(_name(p) for p in policies)})
+    constraints = inv.get("gatekeeper_constraints") or []
+    if constraints and not inv.get("gatekeeper_webhook"):
+        out.append({"code": "gatekeeper-webhook-missing",
+                    "constraints": sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints),
+                    "enforced": sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints
+                                       if c.get("enforcement_action") == "deny")})
+    return out
+
+
 def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], list[str]]:
     """Return ({namespace: why new escape pods are rejected}, notes). Namespaces not listed are not protected."""
     blocked: dict[str, str] = {}

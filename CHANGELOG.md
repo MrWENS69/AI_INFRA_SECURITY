@@ -20,6 +20,11 @@ minor version may change Python import paths, never the command line without a n
   of being counted as protection, whatever their mode. When the version cannot be read, or when the installed
   CLI does not run one of the two policy types, the output says so. The Helm chart's read-only role covers
   the new API group. (#299)
+- `aisec recon k8s`: admission control that is not applied becomes **findings**, where it was a line printed
+  by the command: `k8s-kyverno-policies-not-run` (`kyverno.io` policies on Kyverno 1.20 or later; HIGH when some
+  were in Enforce mode), `k8s-kyverno-webhook-missing` and `k8s-gatekeeper-webhook-missing` (policies or
+  constraints that no webhook calls), `k8s-kyverno-audit-only` (LOW). The objects are named, the catalog has
+  the fix, and an inventory written by an earlier version gives none of them. (#301)
 
 ### Changed
 
