@@ -23,6 +23,7 @@ minor version may change Python import paths, never the command line without a n
 
 - The SageMaker and Bedrock findings of an AWS inventory were lost when it was combined with a cluster inventory
   (`aisec paths aws.json k8s.json`, `combine_with`): the parser now reads the AWS part of a combined inventory. (#215)
+- Removed `HTTP_PORTS`, a constant `aisec recon net` never read (it fingerprints every open port). (#216)
 
 ## v0.3.8 - 2026-12-21 - model supply-chain hardening (Keras, zip-slip, GGUF) and MLflow registry detections
 
