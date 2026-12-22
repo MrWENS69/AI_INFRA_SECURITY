@@ -28,6 +28,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec export sarif`, `aisec export gitlab-sast` and `aisec export ocsf` wrote a report with nothing in it
+  ("0 result(s), 0 rule(s)", exit 0) when the file given to `--findings` was not a findings file: `{}`, an
+  AI-BOM, any JSON object without a `findings` list. Uploaded to GitHub code scanning, an empty SARIF closes
+  the open alerts of the tool; in GitLab, a report with no vulnerability reads as a clean merge request. They
+  now say that the file is not a findings file, write nothing and exit 2; a file that is not there or is not
+  JSON gets one line and exit 2 instead of a traceback. A findings file with no finding is still exported.
+  The OCSF export keeps reading a list of findings, except an empty one. `aisec bench report` on a file that
+  is not there or is not a bench result: one line and exit 2 instead of a traceback. (#377)
 - `aisec risk accept` and `aisec risk reopen` said it was done for a fingerprint that is not in the knowledge
   base ("deadbeef -> accepted-risk", exit 0) and wrote an event in the audit trail for a finding that does
   not exist: with a typo, the risk was believed to be set aside and the alerts went on. They now say that no

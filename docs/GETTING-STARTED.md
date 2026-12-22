@@ -2960,6 +2960,12 @@ uv run aisec export ocsf --out out/aisec.ocsf.json                  # JSON array
 uv run aisec export ocsf --ndjson --min-severity medium --out out/aisec.ocsf.ndjson   # one event per line
 ```
 
+`--findings` takes a findings file: a JSON object with a `findings` list, what `aisec run` writes as
+`findings-run<N>.json`. The three exports of findings (`sarif`, `gitlab-sast`, `ocsf`) refuse any other
+file with exit code 2 and write nothing. They used to write a report with nothing in it, and an empty
+SARIF uploaded to GitHub code scanning closes the open alerts of the tool. A findings file with no finding
+is still exported: the empty report is then a result.
+
 Each finding becomes an OCSF 1.10.0 Detection Finding (class 2004), the format AWS Security Lake, Splunk, Microsoft
 Sentinel and Google SecOps ingest:
 

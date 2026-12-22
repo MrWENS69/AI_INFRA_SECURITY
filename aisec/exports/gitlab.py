@@ -18,6 +18,7 @@ from pathlib import Path
 
 from aisec import __version__
 from aisec.core.models import Severity
+from aisec.core.targets import read_findings
 from aisec.exports.sarif import _file_location
 
 SCHEMA_VERSION = "15.2.5"
@@ -81,9 +82,9 @@ def to_gitlab_sast(findings: list[dict], root: str | Path = ".", started: dateti
 
 
 def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", min_severity: str = "low") -> dict:
-    data = json.loads(Path(findings_file).read_text())
+    found = read_findings(findings_file)
     floor = Severity.parse(min_severity)
-    report = to_gitlab_sast([f for f in data.get("findings", []) if Severity.parse(f.get("severity")) >= floor], root)
+    report = to_gitlab_sast([f for f in found if Severity.parse(f.get("severity")) >= floor], root)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(report, indent=1))
     return report

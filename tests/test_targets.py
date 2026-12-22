@@ -160,3 +160,60 @@ def test_a_collector_with_nothing_to_look_up_fails(tmp_path, kind):
     cfg = config({})
     assert collect.run_collectors(cfg, kb, force=True) == []
     assert "no inventories_from and no inventories" in collect.health(cfg, kb)[0]["error"]
+
+
+# ---------------------------------------------------------------- a file that is not a findings file (#377)
+_NOT_FINDINGS = {"an empty object": "{}", "an AI-BOM": '{"bomFormat": "CycloneDX", "specVersion": "1.6", "components": []}',
+                 "a list": "[]", "findings that are not a list": '{"findings": {"a": 1}}',
+                 "findings that are not objects": '{"findings": ["x"]}', "not JSON": "not json", "missing": None}
+
+
+@pytest.mark.parametrize("fmt", ["sarif", "gitlab-sast", "ocsf"])
+@pytest.mark.parametrize("case", sorted(_NOT_FINDINGS))
+def test_a_file_that_is_not_a_findings_file_is_not_exported_as_an_empty_report(tmp_path, capsys, fmt, case):
+    """Measured before: `aisec export sarif --findings` on `{}` or on an AI-BOM printed "0 result(s), 0 rule(s)",
+    exited 0 and wrote a SARIF run of the tool with no result (GitLab: "0 vulnerabilities"; OCSF: an empty array).
+    Uploaded, such a report closes the open alerts of the tool. A missing file or a list ended in a traceback."""
+    source, out = tmp_path / "given.json", tmp_path / "report.json"
+    if _NOT_FINDINGS[case] is not None:
+        source.write_text(_NOT_FINDINGS[case])
+    assert main(["export", fmt, "--findings", str(source), "--out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert printed.err.startswith(f"nothing was looked at: {source} ") and "Traceback" not in printed.err
+    assert printed.out == "" and not out.exists()          # no report with nothing in it
+
+
+@pytest.mark.parametrize("fmt", ["sarif", "gitlab-sast", "ocsf"])
+def test_a_findings_file_with_no_finding_is_still_exported(tmp_path, capsys, fmt):
+    """It was read and holds nothing: the empty report is then a result."""
+    from aisec.core.models import findings_document
+
+    source, out = tmp_path / "findings-run1.json", tmp_path / "report.json"
+    source.write_text(json.dumps(findings_document([])))
+    assert main(["export", fmt, "--findings", str(source), "--out", str(out)]) == 0
+    assert capsys.readouterr().out.startswith("0 ") and out.is_file()
+
+
+def test_ocsf_still_reads_a_list_of_findings_that_is_not_empty(tmp_path):
+    from aisec.core.models import Finding, Severity
+    from aisec.core.targets import read_findings
+    from aisec.exports import ocsf
+
+    finding = Finding(source="prowler", rule_id="s3_bucket_public", title="Public bucket", severity=Severity.HIGH,
+                      resource="arn:aws:s3:::logs").to_dict()
+    source = tmp_path / "list.json"
+    source.write_text(json.dumps([finding]))
+    assert len(ocsf.export(source, tmp_path / "out.json")) == 1
+    with pytest.raises(NothingThere, match="is not a findings file"):
+        read_findings(source)                              # the other exports read the document only
+    assert read_findings(source, bare_list=True) == [finding]
+
+
+def test_bench_report_says_when_a_file_is_not_a_bench_result(tmp_path, capsys):
+    """Both ended in a traceback with exit code 1."""
+    other = tmp_path / "other.json"
+    other.write_text("{}")
+    assert main(["bench", "report", str(tmp_path / "missing.json")]) == 2
+    assert capsys.readouterr().err.startswith("nothing was looked at: ")
+    assert main(["bench", "report", str(other)]) == 2
+    assert capsys.readouterr().err.strip() == f"nothing was read: {other}: not an aisec bench result"
