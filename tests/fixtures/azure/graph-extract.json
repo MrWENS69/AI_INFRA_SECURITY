@@ -118,6 +118,20 @@
     "state": "graph.conditionalAccessPolicyState"
    }
   },
+  "eligible_roles": {
+   "entity": "microsoft.graph.unifiedRoleEligibilityScheduleInstance",
+   "list": true,
+   "nested": {},
+   "path": "roleManagement/directory/roleEligibilityScheduleInstances",
+   "query": true,
+   "select": {
+    "directoryScopeId": "Edm.String",
+    "id": "Edm.String",
+    "memberType": "Edm.String",
+    "principalId": "Edm.String",
+    "roleDefinitionId": "Edm.String"
+   }
+  },
   "graph_app_roles_granted": {
    "entity": "microsoft.graph.appRoleAssignment",
    "list": true,
@@ -233,6 +247,42 @@
     "id": "Edm.String",
     "principalId": "Edm.String",
     "roleDefinitionId": "Edm.String"
+   }
+  },
+  "role_policies": {
+   "derived": {
+    "#microsoft.graph.approvalSettings": {
+     "isApprovalRequired": "Edm.Boolean"
+    },
+    "#microsoft.graph.unifiedRoleManagementPolicyApprovalRule": {
+     "setting": "graph.approvalSettings"
+    },
+    "#microsoft.graph.unifiedRoleManagementPolicyAuthenticationContextRule": {
+     "isEnabled": "Edm.Boolean"
+    },
+    "#microsoft.graph.unifiedRoleManagementPolicyEnablementRule": {
+     "enabledRules": "Collection(Edm.String)"
+    }
+   },
+   "entity": "microsoft.graph.unifiedRoleManagementPolicyAssignment",
+   "list": true,
+   "nested": {
+    "policy": {
+     "id": "Edm.String",
+     "rules": "Collection(graph.unifiedRoleManagementPolicyRule)"
+    },
+    "policy.rules": {
+     "id": "Edm.String"
+    }
+   },
+   "path": "policies/roleManagementPolicyAssignments",
+   "query": true,
+   "select": {
+    "id": "Edm.String",
+    "policy": "graph.unifiedRoleManagementPolicy",
+    "roleDefinitionId": "Edm.String",
+    "scopeId": "Edm.String",
+    "scopeType": "Edm.String"
    }
   },
   "security_defaults": {

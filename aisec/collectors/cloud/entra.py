@@ -53,9 +53,15 @@ REQUESTS = {
                                                                    "grantControls")),
     "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ("id", "isEnabled")),
     "named_locations": ("identity/conditionalAccess/namedLocations", ("id",)),
+    "eligible_roles": ("roleManagement/directory/roleEligibilityScheduleInstances",
+                       ("id", "principalId", "roleDefinitionId", "directoryScopeId", "memberType")),
+    "role_policies": ("policies/roleManagementPolicyAssignments", ("id", "roleDefinitionId", "scopeId", "scopeType", "policy")),
 }
 # requests sent without any OData query option: the fields are read from the whole answer
 PLAIN = {"registration", "group_members", "conditional_access", "security_defaults", "named_locations"}
+# asked exactly as Microsoft's reference shows it: the filter it requires and the nested expansion of its example
+AS_DOCUMENTED = {"role_policies"}
+ROLE_POLICIES = {"$filter": "scopeId eq '/' and scopeType eq 'DirectoryRole'", "$expand": "policy($expand=rules)"}
 # what is read inside a policy (the nested fields of the metadata extract; a test compares them)
 POLICY_FIELDS = {
     "conditions": ("applications", "authenticationFlows", "clientAppTypes", "clientApplications", "devices",
@@ -142,7 +148,9 @@ class EntraRecon:
         the caller goes on without that part."""
         path, select = REQUESTS[request]
         url = f"{self.base}/{VERSION}/{path.format(**params)}"
-        query = None if request in PLAIN else {"$select": ",".join(select), **(query or {})}
+        # no $select where Microsoft's own example has none (the expansion would not come back with it for sure)
+        query = None if request in PLAIN else dict(query or {}) if request in AS_DOCUMENTED else {
+            "$select": ",".join(select), **(query or {})}
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         items: list[dict] = []
         for _ in range(MAX_PAGES):
@@ -215,9 +223,11 @@ class EntraRecon:
             for a in self._get("role_assignments", {"$filter": f"roleDefinitionId eq '{template}'"}) or []:
                 roles.append({"principal_id": a.get("principalId", ""), "role": name, "template_id": template,
                               "scope": a.get("directoryScopeId") or "/"})
+        eligible, eligible_not_read = self._eligible_roles()
         named = dict(principals or {})
         ours = {a["app_id"] for a in applications}
         wanted = set(named) | {r["principal_id"] for r in roles} | {o for a in applications for o in a["owners"]}
+        wanted |= {e["principal_id"] for e in eligible}
         listed = self._get("service_principals", {"$top": str(PAGE)}) or []
         # who holds a high-impact application permission on Microsoft Graph: asked once, on the Graph service
         # principal of the tenant (the one of the list with Microsoft Graph's appId), which "returns all service
@@ -296,6 +306,8 @@ class EntraRecon:
         out = {"applications": applications, "service_principals": service_principals,
                "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
                **({"sign_in_not_read": state["report"]} if state["report"] else {}),
+               "eligible_directory_roles": eligible,
+               **({"eligible_directory_roles_not_read": True} if eligible_not_read else {}),
                # the application permissions on Microsoft Graph: not read (no Graph service principal in the list,
                # or the request refused), or read in part
                **({"graph_permissions_not_read": True} if granted is None else {}),
@@ -358,6 +370,31 @@ class EntraRecon:
                                    "satisfies": strength.get("requirementsSatisfied")} if strength else None,
                       "terms_of_use": bool(grant.get("termsOfUse")),
                       "custom": bool(grant.get("customAuthenticationFactors"))} if grant else None}
+
+    def _eligible_roles(self) -> tuple[list[dict], bool]:
+        """(who is eligible for one of the directory roles the graph reads without holding it, was the list
+        refused?), with what activating the role asks for, from the rules of its role management policy: an
+        approval, multifactor authentication, a justification, a ticket, an authentication context. The policy is
+        the one of the role on the whole directory: an eligibility at a narrower scope is left without it."""
+        listed = self._get("eligible_roles")
+        if listed is None:
+            return [], True
+        out = [{"principal_id": e.get("principalId", ""), "role": DIRECTORY_ROLES[e["roleDefinitionId"]],
+                "template_id": e["roleDefinitionId"], "scope": e.get("directoryScopeId") or "/",
+                "member_type": e.get("memberType") or ""}
+               for e in listed if e.get("roleDefinitionId") in DIRECTORY_ROLES]
+        asked = {}
+        for a in (self._get("role_policies", ROLE_POLICIES) or []) if out else []:
+            rules = {r.get("id"): r for r in (a.get("policy") or {}).get("rules") or []}
+            asked[a.get("roleDefinitionId")] = {
+                "approval": bool(((rules.get("Approval_EndUser_Assignment") or {}).get("setting") or {})
+                                 .get("isApprovalRequired")),
+                "asks": sorted(str(x) for x in (rules.get("Enablement_EndUser_Assignment") or {}).get("enabledRules") or []),
+                "context": bool((rules.get("AuthenticationContext_EndUser_Assignment") or {}).get("isEnabled"))}
+        for e in out:
+            if e["scope"] == "/" and e["template_id"] in asked:
+                e["activation"] = asked[e["template_id"]]
+        return out, False
 
     def _locations(self, live: list[dict]) -> dict:
         """The named locations the enforced or report-only policies name, as what each is: address ranges (how

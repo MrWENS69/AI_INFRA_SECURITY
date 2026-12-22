@@ -881,7 +881,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible assignments of directory roles, the delegated permissions of an application, and its
+  eligible membership of a group, the delegated permissions of an application, and its
   application permissions on other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
@@ -983,12 +983,21 @@ activation only.
 - Findings: `azure-eligible-role-self-activated` for a role that assigns roles and is activated without an
   approval (medium when activation does not ask for multifactor authentication either, low otherwise), and
   `azure-eligible-roles-not-read` when the list is refused: nothing is assumed then.
-- Not read: the eligible assignments of directory roles (Global Administrator through Privileged Identity
-  Management), eligible membership of a group, and what the list returns for scopes below the subscription,
-  which Microsoft's reference does not state. The status of an eligibility is kept as given, not interpreted.
+- **Directory roles** follow the same rule. Who is eligible for one of the four directory roles the graph reads
+  comes from Microsoft Graph (`roleManagement/directory/roleEligibilityScheduleInstances`, permission
+  `RoleEligibilitySchedule.Read.Directory`), and what activating it asks for from the policy of each role
+  (`policies/roleManagementPolicyAssignments`, permission `RoleManagementPolicy.Read.Directory`), asked as
+  Microsoft's reference shows it: the filter it requires and the nested expansion of its example. A user
+  eligible for Global Administrator without an approval is one step from the role, then from every
+  subscription. The policy read is the one of the role on the whole directory: an eligibility at a narrower
+  scope says "what activation asks for was not read". When the list is refused, the inventory says so
+  (`azure-eligible-directory-roles-not-read`).
+- Not read: eligible membership of a group, and what the list of Azure eligibilities returns for scopes below
+  the subscription, which Microsoft's reference does not state. The status of an eligibility is kept as given,
+  not interpreted.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible directory roles, the Conditional Access policies that are not decided
+evaluated), deny assignments, eligible membership of a group, the Conditional Access policies that are not decided
 (named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
 on-premises links.
 

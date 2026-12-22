@@ -98,6 +98,15 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
         if granted and data.get(name) is None:   # null in a scenario = no permission (Application.Read.All)
             return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
         items = (data.get(name) or {}).get(key) or []
+    if name == "role_policies":    # Graph requires this filter; the policy comes with the nested expansion only
+        if (query.get("$filter") or [""])[0] != "scopeId eq '/' and scopeType eq 'DirectoryRole'":
+            return error(400, "BadRequest", "This request requires a filter on scopeId and scopeType.")
+        if data.get(name) is None:
+            return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
+        expanded = (query.get("$expand") or [""])[0] == "policy($expand=rules)"
+        return 200, {"value": [{k: v for k, v in item.items() if expanded or k != "policy"} for item in data[name]]}
+    if name == "eligible_roles" and data.get(name) is None:      # null in a scenario = no permission
+        return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
     wanted = re.fullmatch(r"roleDefinitionId eq '([^']+)'", (query.get("$filter") or [""])[0])
     if name == "role_assignments":
         if not wanted:   # as in Microsoft's examples: asked per role

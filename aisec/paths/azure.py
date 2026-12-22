@@ -33,7 +33,7 @@ reaches the directory, the other applications or a group without any role (_grap
 
 An eligible role assignment the user activates without an approval is one more step (Subscription._eligible).
 
-Left out rather than guessed: role assignments with a condition, deny assignments, eligible directory roles,
+Left out rather than guessed: role assignments with a condition, deny assignments, eligible group membership,
 the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
 scoped to an administrative unit, the delegated permissions of an application, Front Door, Azure
 Firewall and other network appliances in front of a machine (public load balancers and application gateways are
@@ -202,11 +202,24 @@ class Subscription:
                 self.eligible_approval += 1
             else:
                 self.activations.setdefault(e["principal_id"], []).append({**e, "role": role, "where": where})
+        # directory roles (Microsoft Entra ID): the same rule. What a principal is comes from the users and groups
+        # Microsoft Graph named
+        users, groups = self.entra.get("users") or {}, self.entra.get("groups") or {}
+        for e in self.entra.get("eligible_directory_roles") or []:
+            where = "the directory" if e.get("scope", "/") == "/" else f"directory object {str(e['scope']).strip('/')}"
+            if e["principal_id"] not in users:
+                kind = "group" if e["principal_id"] in groups else "principal that is not a user"
+                self.eligible_aside.append(f"{e['role']} on {where} is an eligible assignment of a {kind}: how it "
+                                           "is activated is not read")
+            elif (e.get("activation") or {}).get("approval"):
+                self.eligible_approval += 1
+            else:
+                self.activations.setdefault(e["principal_id"], []).append({**e, "where": where, "directory": True})
         for oid, items in self.activations.items():
             self._directory_principal(oid, "User")
             node, kind, label = self.nodes[oid]
             self._principal(oid + ELIGIBLE, node + ELIGIBLE, kind, f"{label} with its eligible roles activated")
-            self.assignments[oid + ELIGIBLE] = [*self.assignments.get(oid, []), *items]
+            self.assignments[oid + ELIGIBLE] = [*self.assignments.get(oid, []), *(i for i in items if not i.get("directory"))]
 
     def _principal(self, object_id: str, node: str, kind: str, label: str) -> None:
         if object_id:
@@ -695,8 +708,12 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                        "Conditional Access and protect the user action Register security information with an "
                        "enforced policy")
     _graph_permission_moves(s, g, targets)
-    for role in entra.get("directory_roles", []):
-        src, scope = s.node(role["principal_id"]), str(role.get("scope") or "/")
+    # the directory roles a principal holds, and the ones a user holds once it has activated what it is eligible for
+    held = [(s.node(role["principal_id"]), role) for role in entra.get("directory_roles", [])]
+    held += [(s.node(oid + ELIGIBLE), item) for oid, items in sorted(s.activations.items())
+             for item in items if item.get("directory")]
+    for src, role in held:
+        scope = str(role.get("scope") or "/")
         if not src:
             continue
         who = s.nodes[role["principal_id"]][2]
