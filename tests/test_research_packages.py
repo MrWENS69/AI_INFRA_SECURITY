@@ -52,6 +52,10 @@ def _host(os_, dpkg="", apk="", rpm=""):
 
 UBUNTU = {"id": "ubuntu", "version": "24.04", "name": "Ubuntu 24.04.5 LTS"}
 ALPINE = {"id": "alpine", "version": "3.19.1", "name": "Alpine Linux v3.19"}
+# nine packages of the openSUSE Leap 15.6 release repository, as rpm describes them (what a host installed from the
+# release media and never updated lists)
+LEAP_RPM = (FIX / "host" / "opensuse-leap-15.6-rpm_packages.txt").read_text()
+LEAP = {"id": "opensuse-leap", "version": "15.6", "name": "openSUSE Leap 15.6"}
 ROCKY = {"id": "rocky", "version": "9.3", "name": "Rocky Linux 9.3 (Blue Onyx)"}
 ALMA = {"id": "almalinux", "version": "9.3", "name": "AlmaLinux 9.3 (Shamrock Pampas Cat)"}
 
@@ -124,7 +128,8 @@ def test_alpine_host_and_distributions_not_covered():
     rhel = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "rhel", "version": "9.3"},
             "packages": {"manager": "rpm", "sources": [["openssl", "1:3.0.7-16.el9_2"]]}}
     assert packages.host_findings(rhel, OsvClient(session=Recorded())) == (
-        [], {"host": "db-1", "ecosystem": None, "packages": 1, "reason": "distribution not covered"})
+        [], {"host": "db-1", "ecosystem": None, "packages": 1,
+             "reason": "Red Hat's advisories in OSV are split by product and repository, which the package list does not give"})
     assert packages.host_findings({"format": "aisec-host-inventory", "host": "x", "os": UBUNTU}, OsvClient(session=Recorded())) == ([], None)
 
 
@@ -182,12 +187,19 @@ def test_rpm_packages_by_source_with_the_epoch_and_the_binaries_built_from_it():
 def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     assert packages.ecosystem(ROCKY) == "Rocky Linux:9" and packages.ecosystem(ALMA) == "AlmaLinux:9"
     assert packages.ecosystem({"id": "rocky", "version": "8.10"}) == "Rocky Linux:8"
-    for other in ("rhel", "centos", "fedora", "amzn", "ol", "sles", "opensuse-leap"):
+    for other in ("rhel", "centos", "fedora", "amzn", "ol", "sles", "opensuse-tumbleweed"):
         assert packages.ecosystem({"id": other, "version": "9.3"}) is None, other
     session = Recorded()
     findings, summary = packages.host_findings(_host({"id": "rhel", "version": "9.3"}, rpm=RPM), OsvClient(session=session))
     assert findings == [] and session.queries == []        # nothing is asked for a distribution that is not covered
-    assert summary == {"host": "web-1", "ecosystem": None, "packages": 11, "reason": "distribution not covered"}
+    assert summary["ecosystem"] is None and summary["packages"] == 11
+    assert summary["reason"].startswith("Red Hat's advisories in OSV are split by product and repository")
+    # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
+    reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
+               for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
+    assert {reasons[i] for i in ("amzn", "ol", "centos", "fedora")} == {"OSV has no advisories for this distribution"}
+    assert reasons["sles"].startswith("SUSE's advisories in OSV are filed per module")
+    assert reasons["unknown-linux"] == "distribution not covered"
 
 
 def test_rocky_linux_packages_under_their_source_and_binary_names():
@@ -240,4 +252,30 @@ def test_a_rocky_host_in_research_versions(tmp_path, monkeypatch):
     assert doc["hosts"] == [{"host": "web-1", "ecosystem": "Rocky Linux:9", "packages": 11, "with_advisories": 7,
                              "to_update": 7, "no_fix": 0, "not_examined": 0}]
     assert sum(1 for f in doc["findings"] if f["rule_id"] == packages.RULE) == 6
+
+
+def test_opensuse_leap_by_source_package_without_a_severity(tmp_path):
+    assert packages.ecosystem(LEAP) == "openSUSE:Leap 15.6" and packages.ecosystem({"id": "opensuse-leap", "version": "15"}) is None
+    sources, binaries = linux.parse_rpm(LEAP_RPM)
+    assert ["openssl-3", "3.1.4-150600.3.6"] in sources and binaries["openssl-3"] == [
+        ["libopenssl3", "3.1.4-150600.3.6"], ["openssl-3", "3.1.4-150600.3.6"]]
+    assert binaries["zlib"] == [["libz1", "1.2.13-150500.4.3.1"]] and len(sources) == 7
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(LEAP, rpm=LEAP_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "openSUSE:Leap 15.6", "packages": 7, "with_advisories": 6,
+                       "to_update": 6, "no_fix": 0, "not_examined": 0}
+    # openSUSE files its advisories under the source package: nothing answers for libcurl4 or libopenssl3
+    recorded = RECORDED["ecosystems"]["openSUSE:Leap 15.6"]
+    assert "curl\t8.6.0-150600.2.2" in recorded and not any(key.startswith(("libcurl4", "libopenssl3")) for key in recorded)
+    # no rating and no score in OSV for this distribution: one finding, which says so instead of "none above medium"
+    assert [f.rule_id for f in findings] == [packages.RULE_UPDATES]
+    rollup = findings[0]
+    assert rollup.title == ("Host web-1: 6 more packages with a security fix to install (37 vulnerabilities, not rated "
+                            "by the distribution in OSV)")
+    assert "curl 8.6.0-150600.2.2 -> 8.14.1-150600.4.40.1" in rollup.description     # the version an updated system has
+    assert "CVE-2024-6197" in rollup.cves and "openSUSE:Leap 15.6" in rollup.tags
+    # a vulnerability exploited in the wild still gets its own finding, whatever the rating
+    exploited, _ = packages.host_findings(_host(LEAP, rpm=LEAP_RPM), OsvClient(session=Recorded()), kev={"CVE-2024-6197"})
+    curl = next(f for f in exploited if f.rule_id == packages.RULE)
+    assert curl.raw["package"] == "curl" and "kev" in curl.tags and curl.severity == Severity.CRITICAL
 

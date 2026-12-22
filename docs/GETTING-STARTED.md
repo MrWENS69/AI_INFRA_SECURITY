@@ -1010,8 +1010,8 @@ uv run aisec run -i out/versions.json
 
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
-ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`), so a backported
-fix counts as fixed.
+ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
+15.6`), so a backported fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1032,8 +1032,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   binaries' names, and the answers are counted once per source. The epoch is part of the version
   (`1:3.0.7-24.el9`); without it every older advisory would match. On the Rocky Linux 9.3 minimal container
   image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
-- Not covered, and said so in the output instead of guessed: Red Hat Enterprise Linux itself (its advisories are
-  split by product and repository), CentOS Stream, Fedora, Amazon Linux, Oracle Linux, SUSE; and anything
+- **openSUSE Leap**: advisories are filed under the source package, and OSV has no severity for them: the
+  packages with a fix to install come as one finding that says "not rated by the distribution in OSV" (a
+  vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119
+  source packages, nothing pending) and packages of the 15.6 release repository, for which the fixed versions
+  proposed are the ones the current image has.
+- Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
+  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux (its advisories
+  are split by product and repository, which the package list does not give); SUSE Linux Enterprise and
+  Tumbleweed (filed per module or for a rolling release: not checked on a real package set yet); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
