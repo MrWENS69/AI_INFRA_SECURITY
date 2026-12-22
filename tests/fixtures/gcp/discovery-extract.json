@@ -19,6 +19,15 @@
    ],
    "response": "cloudidentity.ListMembershipsResponse"
   },
+  "compute.firewallPolicies.listAssociations": {
+   "http": "GET",
+   "path": "compute/v1/locations/global/firewallPolicies/listAssociations",
+   "query": [
+    "includeInheritedPolicies",
+    "targetResource"
+   ],
+   "response": "compute.FirewallPoliciesListAssociationsResponse"
+  },
   "compute.firewalls.list": {
    "http": "GET",
    "path": "compute/v1/projects/{project}/global/firewalls",
@@ -318,6 +327,21 @@
    ],
    "kind": "string",
    "nextPageToken": "string"
+  },
+  "compute.FirewallPoliciesListAssociationsResponse": {
+   "associations": [
+    {
+     "$ref": "compute.FirewallPolicyAssociation"
+    }
+   ],
+   "kind": "string"
+  },
+  "compute.FirewallPolicyAssociation": {
+   "attachmentTarget": "string",
+   "displayName": "string",
+   "firewallPolicyId": "string",
+   "name": "string",
+   "shortName": "string"
   },
   "compute.FirewallPolicyRule": {
    "action": "string",

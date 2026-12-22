@@ -74,6 +74,9 @@ CALLS = {
         "GET", "compute/v1/projects/{project}/regions/{region}/firewallPolicies/getEffectiveFirewalls"),
     "compute.instances.getEffectiveFirewalls": (
         "GET", "compute/v1/projects/{project}/zones/{zone}/instances/{instance}/getEffectiveFirewalls"),
+    # the firewall policy associated to a folder or the organization (asked only when several hierarchical
+    # policies apply to a network: their order is the order of their nodes)
+    "compute.firewallPolicies.listAssociations": ("GET", "compute/v1/locations/global/firewallPolicies/listAssociations"),
     "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
     "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
     "storage.buckets.list": ("GET", "storage/v1/b"),
@@ -456,6 +459,23 @@ class GcpRecon:
                               "title": policy.get("displayName", ""), "rules": rules})
         return found, unread
 
+    def _associations(self, ancestors: list[dict], settings: list[dict]) -> None:
+        """When several hierarchical firewall policies apply to a network, add to each folder and to the
+        organization above the project the short names of the firewall policy associated to it
+        (``firewall_policies``; None when the identity may not list them): Google evaluates those policies in the
+        order of their nodes, and an effective policy and an association both carry "the short name of the firewall
+        policy". ``targetResource`` is written as gcloud writes it (``organizations/<id>``, ``folders/<id>``)."""
+        def several(policies: list[dict] | None) -> bool:
+            return sum(1 for p in policies or [] if p.get("type") == "HIERARCHY") > 1
+
+        if not any(several(s.get("policies")) or any(several((r or {}).get("policies")) for r in (s.get("regional") or {}).values())
+                   for s in settings):
+            return
+        for a in ancestors:
+            got = self._call("compute.firewallPolicies.listAssociations", query={"targetResource": f"{a['type']}s/{a['id']}"})
+            a["firewall_policies"] = None if got is None else sorted(
+                {str(x.get("shortName")) for x in got.get("associations") or [] if x.get("shortName")})
+
     def collect(self) -> dict:
         project = self._call("crm.projects.get", {"projectId": self.project}) or {}
         policy = self._call("crm.projects.getIamPolicy", {"resource": self.project},
@@ -467,6 +487,7 @@ class GcpRecon:
         instances = self._instances()
         settings = self._firewall_policies(instances)
         self._tag_rules(instances, settings)
+        self._associations(ancestors, settings)
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
                "ancestors": ancestors, "deny_policies": deny,

@@ -39,7 +39,9 @@ METHODS = {
     "iam2": ["policies.listPolicies", "policies.get"],
     # networks.getEffectiveFirewalls: the hierarchical and the global network firewall policies of a network
     "compute": ["firewalls.list", "instances.aggregatedList", "networks.list", "networks.getEffectiveFirewalls",
-                "regionNetworkFirewallPolicies.getEffectiveFirewalls", "instances.getEffectiveFirewalls"],
+                "regionNetworkFirewallPolicies.getEffectiveFirewalls", "instances.getEffectiveFirewalls",
+                # the firewall policy associated to an organization or a folder: where a hierarchical policy sits
+                "firewallPolicies.listAssociations"],
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
@@ -76,6 +78,8 @@ SCHEMAS = {
                                               "srcFqdns", "srcRegionCodes", "srcThreatIntelligences",
                                               "srcSecureTags", "srcNetworks", "destIpRanges", "layer4Configs"],
                 "FirewallPolicyRuleMatcherLayer4Config": None, "FirewallPolicyRuleSecureTag": None,
+                "FirewallPoliciesListAssociationsResponse": ["associations", "kind"],
+                "FirewallPolicyAssociation": ["name", "shortName", "displayName", "attachmentTarget", "firewallPolicyId"],
                 "InstanceAggregatedList": ["items", "nextPageToken", "id", "kind"],
                 "InstancesScopedList": ["instances"],
                 "Instance": ["name", "id", "zone", "status", "tags", "networkInterfaces", "serviceAccounts",

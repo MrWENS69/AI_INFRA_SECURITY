@@ -114,6 +114,12 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         ("GET", re.compile(rf"/compute/v1/projects/{p}/global/networks"),
          lambda m, q: DENIED if s.get("networks") is None else {
              "kind": "compute#networkList", "id": f"projects/{project}/global/networks", "items": s["networks"]}),
+        # the firewall policy associated to a folder or the organization: "firewallPolicyAssociations" by target
+        # (organizations/<id>, folders/<id>); a target without an entry = the caller may not list them
+        ("GET", re.compile(r"/compute/v1/locations/global/firewallPolicies/listAssociations"),
+         lambda m, q: (lambda got: DENIED if got is None else {
+             "kind": "compute#firewallPoliciesListAssociationsResponse", "associations": got})(
+                 (s.get("firewallPolicyAssociations") or {}).get((q.get("targetResource") or [""])[0])),),
         ("GET", re.compile(rf"/compute/v1/projects/{p}/global/networks/([^/]+)/getEffectiveFirewalls"),
          lambda m, q: (s.get("effectiveFirewalls") or {}).get(m.group(1), DENIED)),
         # per region: what "regionalEffectiveFirewalls" has for the region and the network asked (its URL, or its

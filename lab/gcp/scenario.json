@@ -869,6 +869,52 @@
   "default": {
    "firewallPolicys": [
     {
+     "name": "600000000001",
+     "shortName": "folder-shop",
+     "type": "HIERARCHY",
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "no-alt-telnet",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "2323"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 2147483647,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
      "name": "500000000001",
      "shortName": "org-baseline",
      "type": "HIERARCHY",
@@ -1040,6 +1086,52 @@
    "default": {
     "firewallPolicys": [
      {
+      "name": "600000000001",
+      "type": "HIERARCHY",
+      "rules": [
+       {
+        "kind": "compute#firewallPolicyRule",
+        "ruleName": "no-alt-telnet",
+        "priority": 100,
+        "action": "deny",
+        "direction": "INGRESS",
+        "disabled": false,
+        "match": {
+         "srcIpRanges": [
+          "0.0.0.0/0"
+         ],
+         "layer4Configs": [
+          {
+           "ipProtocol": "tcp",
+           "ports": [
+            "2323"
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "kind": "compute#firewallPolicyRule",
+        "ruleName": "",
+        "priority": 2147483647,
+        "action": "goto_next",
+        "direction": "INGRESS",
+        "disabled": false,
+        "match": {
+         "srcIpRanges": [
+          "0.0.0.0/0"
+         ],
+         "layer4Configs": [
+          {
+           "ipProtocol": "all"
+          }
+         ]
+        }
+       }
+      ],
+      "displayName": "folder-shop"
+     },
+     {
       "name": "500000000001",
       "type": "HIERARCHY",
       "rules": [
@@ -1210,6 +1302,52 @@
   "web-1": {
    "firewallPolicys": [
     {
+     "name": "600000000001",
+     "shortName": "folder-shop",
+     "type": "HIERARCHY",
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "no-alt-telnet",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "2323"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 2147483647,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
      "name": "500000000001",
      "type": "HIERARCHY",
      "rules": [
@@ -1350,6 +1488,52 @@
   },
   "batch-1": {
    "firewallPolicys": [
+    {
+     "name": "600000000001",
+     "shortName": "folder-shop",
+     "type": "HIERARCHY",
+     "rules": [
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "no-alt-telnet",
+       "priority": 100,
+       "action": "deny",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "tcp",
+          "ports": [
+           "2323"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#firewallPolicyRule",
+       "ruleName": "",
+       "priority": 2147483647,
+       "action": "goto_next",
+       "direction": "INGRESS",
+       "disabled": false,
+       "match": {
+        "srcIpRanges": [
+         "0.0.0.0/0"
+        ],
+        "layer4Configs": [
+         {
+          "ipProtocol": "all"
+         }
+        ]
+       }
+      }
+     ]
+    },
     {
      "name": "500000000001",
      "type": "HIERARCHY",
@@ -1515,5 +1699,19 @@
     }
    ]
   }
+ },
+ "firewallPolicyAssociations": {
+  "organizations/500000000001": [
+   {
+    "name": "organization-baseline",
+    "shortName": "org-baseline"
+   }
+  ],
+  "folders/400000000001": [
+   {
+    "name": "folder-shop-association",
+    "shortName": "folder-shop"
+   }
+  ]
  }
 }
