@@ -63,6 +63,16 @@ TOOLS = [
         "deploy/Containerfile": [Pin("NUCLEI_VERSION"), Pin("NUCLEI_SHA256_AMD64", "sha:nuclei_{v}_linux_amd64.zip"),
                                  Pin("NUCLEI_SHA256_ARM64", "sha:nuclei_{v}_linux_arm64.zip")]},
         checksums="nuclei_{v}_checksums.txt"),
+    Tool("trufflehog", ("github", "trufflesecurity/trufflehog"), {
+        ".github/workflows/security-pipeline.yml": [Pin("TRUFFLEHOG_VERSION"),
+                                                    Pin("TRUFFLEHOG_SHA256", "sha:trufflehog_{v}_linux_amd64.tar.gz")]},
+        checksums="trufflehog_{v}_checksums.txt",
+        extra=[("docs/GETTING-STARTED.md", r'(?m)^(V=)([\d.]+)(   # the release you install$)')]),
+    Tool("kubescape", ("github", "kubescape/kubescape"), {
+        ".github/workflows/security-pipeline.yml": [Pin("KUBESCAPE_VERSION"),
+                                                    Pin("KUBESCAPE_SHA256", "sha:kubescape_{v}_linux_amd64")]},
+        checksums="checksums.sha256",
+        extra=[("docs/GETTING-STARTED.md", r'(?m)^(V=)([\d.]+)(   # the release you install; checked against)')]),
     Tool("kyverno", ("github", "kyverno/kyverno"), {
         f: [Pin("KYVERNO_VERSION"), Pin("KYVERNO_SHA256", "sha:kyverno-cli_v{v}_linux_x86_64.tar.gz")]
         for f in (".github/workflows/security-pipeline.yml", ".github/workflows/kubernetes-deploy.yml")},

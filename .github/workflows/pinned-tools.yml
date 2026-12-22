@@ -1,7 +1,7 @@
 name: Pinned tools
 
-# Weekly: newer releases of the scanners pinned in workflows and deploy/Containerfile (Trivy, nuclei, Kyverno, helm,
-# kind, uv, Semgrep, zizmor, ruff, garak, moto, Cloud Custodian, promptfoo, Snyk). A release is only taken once it is
+# Weekly: newer releases of the scanners pinned in workflows and deploy/Containerfile (Trivy, nuclei, TruffleHog, Kubescape,
+# Kyverno, helm, kind, uv, Semgrep, zizmor, ruff, garak, moto, Cloud Custodian, promptfoo, Snyk). A release is only taken once it is
 # 3 days old, checksums come from the projects' published checksum files, known-bad releases are denied
 # (scripts/update_pins.py). The update is delivered as a patch: an artifact of the run, shown in one issue labelled
 # `dependencies` with the commands that apply it. The token of a job may not create or update a workflow file, and

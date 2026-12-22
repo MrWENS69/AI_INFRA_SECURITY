@@ -39,6 +39,12 @@ env:
   NUCLEI_SHA256: "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6"
   NUCLEI_TEMPLATES_COMMIT: "e7a2f7f0267cc447568b0463bf398a85685e6793"
   NUCLEI_TEMPLATE_SHA256: "37566f5fb1764be65072836390d4ff3f40af4917ecf00bdb08dbfcf862bb09c7"
+  # TruffleHog and Kubescape for the tests of `aisec scan secrets` and `aisec scan kubescape` with the real tools
+  # (#328): release binaries, SHA-256 from each release's own checksum file
+  TRUFFLEHOG_VERSION: "3.100.2"
+  TRUFFLEHOG_SHA256: "95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6"
+  KUBESCAPE_VERSION: "4.0.23"
+  KUBESCAPE_SHA256: "f45a23693afc143b0930bc8980c392f575fb9f833e17322ea8ba6e90aa4083b2"
   KYVERNO_VERSION: "1.20.0"
   KYVERNO_SHA256: "06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
   C7N_VERSION: "0.9.53"
@@ -122,6 +128,15 @@ jobs:
           curl -sSfLo "$RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" \
             "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/${NUCLEI_TEMPLATES_COMMIT}/http/exposures/configs/laravel-env.yaml"
           echo "${NUCLEI_TEMPLATE_SHA256}  $RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" | sha256sum -c -
+      - name: Install TruffleHog and Kubescape (pinned, checksum verified)
+        if: steps.scope.outputs.labs == 'true'
+        run: |
+          curl -sSfLo trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+          echo "${TRUFFLEHOG_SHA256}  trufflehog.tgz" | sha256sum -c -
+          tar -xzf trufflehog.tgz trufflehog && sudo mv trufflehog /usr/local/bin/ && rm trufflehog.tgz
+          curl -sSfLo kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_linux_amd64"
+          echo "${KUBESCAPE_SHA256}  kubescape" | sha256sum -c -
+          chmod +x kubescape && sudo mv kubescape /usr/local/bin/
       - name: Unit, fuzzing, integration, policy and live lab tests
         if: steps.scope.outputs.full == 'true'
         env:
@@ -133,6 +148,8 @@ jobs:
             export AISEC_RUN_SEMGREP=1      # `aisec scan sast` with the real Semgrep (through uvx)
             export AISEC_RUN_NUCLEI=1       # `aisec scan nuclei` with the real nuclei, on the web lab
             export AISEC_NUCLEI_TEMPLATES="$RUNNER_TEMP/nuclei-templates"
+            export AISEC_RUN_TRUFFLEHOG=1   # `aisec scan secrets` with the real TruffleHog, on a repository the test builds
+            export AISEC_RUN_KUBESCAPE=1    # `aisec scan kubescape` with the real Kubescape, on the lab API server
             export AISEC_MOTO_ENDPOINT=http://127.0.0.1:15000
             export AISEC_K8S_KUBECONFIG="$RUNNER_TEMP/lab-k8s/kubeconfig"
             export AISEC_HOST_TARGET=ssh://lab@127.0.0.1:12222
