@@ -2029,6 +2029,10 @@ What the build alone does not tell is said, not guessed:
 - **hotpatch**: for some products Microsoft publishes two updates for the same vulnerability, a "Security
   Update" and a "Security Hotpatch Update", whose builds interleave. A host below the first and at or above
   the second is reported in a separate finding as not decided;
+- a system for which Microsoft's three newest documents hold no update (its name, or its build line) is
+  reported as not looked up, never as a host with nothing missing;
+- the lookup reads 36 documents at most: for a host older than all of them the count is given as "at
+  least";
 - a host that matches no product of the documents is reported as not looked up. Windows Server is matched
   ("Windows Server 2022", and its Server Core installation); a client Windows is not yet;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;

@@ -27,6 +27,7 @@ from aisec.core.msrc import MsrcClient
 
 RULE = "windows-missing-security-updates"
 MAX_MONTHS = 36
+PROBE = 3       # a system with no update in the newest documents is not one Microsoft's documents hold (#406)
 # Microsoft's ratings -> the severities of the findings. The mapping is ours: "Important" is read as high.
 RATINGS = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "moderate": Severity.MEDIUM, "low": Severity.LOW}
 
@@ -64,12 +65,18 @@ def missing(os_: dict | None, client: MsrcClient, max_months: int = MAX_MONTHS) 
     if not host:
         return {"looked_up": False, "reason": "the full build of the host (CurrentBuild.UBR) is not in its inventory"}
     months, not_fixed, undecided, newest = [], {}, {}, None
-    for entry in client.index()[:max_months]:
+    index = client.index()
+    named = stopped = False
+    for read, entry in enumerate(index[:max_months], 1):
         month = client.month(entry)
-        pids = {pid for pid, product in month["products"].items() if product == name}
+        # the documents do not always write a name the same way ("Windows 11 version 26H1"): the case is left out
+        pids = {pid for pid, product in month["products"].items() if product.lower() == name.lower()}
+        named = named or bool(pids)
         rows = [(r, fixed) for r in month["rows"] if pids & set(r["products"])
                 if (fixed := build(r["build"])) and fixed[0] == host[0]]
         if not rows:
+            if not months and read >= PROBE:
+                break       # nothing for this system in the newest documents: older ones are not read to say so
             continue                    # a month with nothing for this product and this build line
         months.append(entry["id"])
         pid = sorted(pids)[0]
@@ -88,8 +95,16 @@ def missing(os_: dict | None, client: MsrcClient, max_months: int = MAX_MONTHS) 
                 "score": r["score"].get(pid), "cwes": r["cwes"],
                 **({"hotpatch_build": f"{hotpatch[r['cve']][0]}.{hotpatch[r['cve']][1]}"} if on_hotpatch_line else {})})
         if regular and max(fixed for _, fixed in regular)[1] <= host[1]:
-            break       # the host is at or above every fixed build of this month, so of every older month too
+            stopped = True      # the host is at or above every fixed build of this month, so of every older month too
+            break
+    if not months:
+        # nothing was compared: that is not a host with nothing missing (#406)
+        what = (f"an update for the build line {host[0]} of {name}" if named else f"a product named {name!r}")
+        return {"looked_up": False, "reason": f"none of Microsoft's {min(PROBE, len(index))} newest documents lists {what}: "
+                "a system Microsoft no longer publishes updates for, or one this lookup does not match"}
     return {"looked_up": True, "product": name, "build": f"{host[0]}.{host[1]}", "months": months,
+            # the lookup reads max_months documents at most: when it ends there, older vulnerabilities are not counted
+            "truncated": not stopped and len(index) > max_months,
             "missing": list(not_fixed.values()), "undecided": list(undecided.values()),
             "newest": {"kb": newest[0], "build": f"{newest[1][0]}.{newest[1][1]}"} if newest else None}
 
@@ -131,6 +146,10 @@ def host_findings(inv: dict, client: MsrcClient | None, kev: set[str] | None = N
         f.description += (f" Told from the build of the host against the fixed build Microsoft publishes for each "
                           f"vulnerability, over {len(result['months'])} monthly document(s) "
                           f"({', '.join(result['months'][:6])}{', ...' if len(result['months']) > 6 else ''}).")
+        if result["truncated"]:
+            f.title = f.title.replace(": ", ": at least ", 1)
+            f.description += (f" The lookup stops at {MAX_MONTHS} documents and this host is older than all of them: "
+                              "vulnerabilities fixed before are not counted.")
         f.raw = {**f.raw, "product": result["product"], "build": result["build"], "months": result["months"],
                  "updates": sorted({(m["kb"], m["build"]) for m in result["missing"]}, key=lambda kb: build(kb[1]))}
         findings.append(f)

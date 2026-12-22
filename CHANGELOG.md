@@ -18,6 +18,11 @@ minor version may change Python import paths, never the command line without a n
   over by the lookup without a word. When Microsoft's API cannot be read, the host is reported as not
   looked up with the error, the other inventories are still looked up, and the command exits 2: it is never
   read as a host with nothing missing. (#398, #404)
+- A Windows system that Microsoft's documents do not hold (its name, or its build line) is reported as not
+  looked up. Measured on the real documents: it was reported as "no security update missing; 0 monthly
+  document(s) read", after reading 36 documents of 25 MB; it now stops after the three newest. A lookup
+  that reaches its limit of 36 documents says "at least" (a Windows Server 2012 R2 far behind: 2554
+  vulnerabilities over 35 documents, older ones not counted). (#406)
 - A download that is answered with a `Retry-After` waits what the server asks, up to a minute, before its
   other try (it waited three seconds whatever the server said). The client of Microsoft's security updates
   says what it is and asks for a month only when Microsoft has revised it: no terms of use are published

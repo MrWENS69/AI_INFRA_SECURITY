@@ -72,8 +72,8 @@ def test_the_two_real_hosts_have_every_update(label, product, build, kb):
     inv = _host(label)
     assert kb in {u["id"].removeprefix("KB") for u in inv["windows"]["updates"]["installed"]}
     result = wu.missing(inv["os"], _client())
-    assert result == {"looked_up": True, "product": product, "build": build, "months": ["2026-Dec"], "missing": [],
-                      "undecided": [], "newest": {"kb": kb, "build": build}}
+    assert result == {"looked_up": True, "product": product, "build": build, "months": ["2026-Dec"], "truncated": False,
+                      "missing": [], "undecided": [], "newest": {"kb": kb, "build": build}}
     findings, summary = wu.host_findings(inv, _client())
     assert findings == [] and summary["missing"] == 0 and summary["newest"] == {"kb": kb, "build": build}
 
@@ -255,3 +255,62 @@ def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
     for name in ("2026-Dec", "2026-Nov", "Dec-2026"):
         (note,) = json.loads((MSRC / f"{name}.json").read_text())["DocumentNotes"]
         assert note["Title"] == "Legal Disclaimer" and 'provided "as is" without warranty of any kind' in note["Value"]
+
+
+# ------------------------------------------------- a system the documents do not hold (#406)
+def test_a_system_the_documents_do_not_hold_is_not_a_host_with_nothing_missing(tmp_path, capsys, monkeypatch):
+    """Measured before on Microsoft's real documents: "no security update missing; newest update: none found;
+    0 monthly document(s) of Microsoft read", exit 0, after reading 36 documents."""
+    os_ = _host("windows-server-2022")["os"]
+    published = Published()
+    other_line = wu.missing({**os_, "build": "19045.5000"}, msrc.MsrcClient(get=published))
+    assert other_line == {"looked_up": False, "reason": (
+        "none of Microsoft's 3 newest documents lists an update for the build line 19045 of Windows Server 2022: "
+        "a system Microsoft no longer publishes updates for, or one this lookup does not match")}
+    gone = wu.missing({**os_, "name": "Windows Server 2003 Standard", "build": "3790.5000"}, _client())
+    assert gone["looked_up"] is False and "lists a product named 'Windows Server 2003'" in gone["reason"]
+
+    # the documents after the newest three are not read to say so
+    class Long(Published):
+        def __call__(self, url):
+            doc = super().__call__(url)
+            if url.endswith("/updates"):
+                doc["value"] += [{**doc["value"][0], "ID": f"2020-{n:02d}", "InitialReleaseDate": f"2020-{n:02d}-10T08:00:00Z"}
+                                 for n in range(1, 10)]
+            return doc
+
+    long_index = Long()
+    assert wu.missing({**os_, "build": "19045.5000"}, msrc.MsrcClient(get=long_index))["looked_up"] is False
+    assert [u.rsplit("/", 1)[-1] for u in long_index.asked] == ["updates", "2026-Dec", "Dec-2026", "2026-Nov"]
+
+    host = tmp_path / "host.json"
+    inv = _host("windows-server-2022", None, "other-line")
+    inv["os"]["build"] = "19045.5000"
+    host.write_text(json.dumps(inv))
+    monkeypatch.setattr(versions, "MsrcClient", lambda cache_dir=None: msrc.MsrcClient(cache_dir=cache_dir, get=Published()))
+    main(["research", "versions", str(host), "--cache", str(tmp_path / "cache"), "--intel", str(tmp_path / "intel")])
+    printed = capsys.readouterr().out
+    assert "host other-line (Windows): not looked up (none of Microsoft's 3 newest documents lists" in printed
+    assert "no security update missing" not in printed
+
+
+def test_a_lookup_that_stops_at_its_limit_of_months_says_at_least():
+    """Measured on the real documents: a Windows Server 2012 R2 far behind reaches the limit of 36 months, and the
+    count was given as if nothing older existed."""
+    behind = _host("windows-server-2022", 5800, "old")
+    full = wu.missing(behind["os"], _client())
+    assert full["truncated"] is False and full["months"] == ["2026-Dec", "2026-Nov"]     # the index ends: all was read
+    cut = wu.missing(behind["os"], _client(), max_months=1)
+    assert cut["truncated"] is True and cut["months"] == ["2026-Dec"] and len(cut["missing"]) < len(full["missing"])
+    assert wu.missing(_host("windows-server-2022")["os"], _client(), max_months=1)["truncated"] is False   # up to date
+
+    import aisec.collectors.intel.windows_updates as module
+
+    original = module.missing
+    module.missing = lambda os_, client: original(os_, client, max_months=1)
+    try:
+        (finding,), summary = wu.host_findings(behind, _client())
+    finally:
+        module.missing = original
+    assert finding.title.startswith("Windows Server 2022 build 20348.5800: at least ") and summary["truncated"] is True
+    assert "The lookup stops at 36 documents and this host is older than all of them" in finding.description
