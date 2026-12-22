@@ -98,6 +98,16 @@ def merge_exploits(metasploit: dict, exploitdb: dict, nuclei: dict) -> dict[str,
 RETRIES = 1                                 # one more try before a source is reported as not updated (#384)
 RETRY_PAUSE = 3.0                           # seconds between the two
 TRANSIENT = {429, 500, 502, 503, 504}       # statuses worth another try; any other (404, 403...) is an answer
+RETRY_AFTER_MAX = 60.0                      # the longest pause a server may ask for with Retry-After (our choice)
+
+
+def pause_before_retry(resp: requests.Response | None) -> float:
+    """How long to wait before the other try: what the server asks with ``Retry-After`` when it gives a number of
+    seconds (RFC 9110, section 10.2.3), no longer than ``RETRY_AFTER_MAX``; the usual pause otherwise."""
+    asked = str(resp.headers.get("Retry-After") or "").strip() if resp is not None else ""
+    if asked.isdigit():
+        return min(float(asked), RETRY_AFTER_MAX)
+    return RETRY_PAUSE
 
 
 def fetch(url: str, timeout: float, **kw) -> requests.Response:
@@ -105,6 +115,7 @@ def fetch(url: str, timeout: float, **kw) -> requests.Response:
     could not be downloaded fails the update: a passing network error must not be enough for that."""
     for attempt in range(RETRIES + 1):
         last = attempt == RETRIES
+        resp = None
         try:
             resp = requests.get(url, timeout=timeout, **kw)
         except (requests.ConnectionError, requests.Timeout):
@@ -114,7 +125,7 @@ def fetch(url: str, timeout: float, **kw) -> requests.Response:
             if last or resp.status_code not in TRANSIENT:
                 resp.raise_for_status()
                 return resp
-        time.sleep(RETRY_PAUSE)
+        time.sleep(pause_before_retry(resp))        # a server that says when to come back is listened to (#402)
     raise AssertionError("unreachable")     # the last attempt returns or raises
 
 

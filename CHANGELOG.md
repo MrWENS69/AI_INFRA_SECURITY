@@ -15,7 +15,13 @@ minor version may change Python import paths, never the command line without a n
   newest update Microsoft lists, and run against the real API: one update behind gives the one
   vulnerability of that update. A host that may follow the hotpatch updates is reported as not decided, and
   one that matches no product (a client Windows) as not looked up. Before, a Windows inventory was passed
-  over by the lookup without a word. (#398)
+  over by the lookup without a word. When Microsoft's API cannot be read, the host is reported as not
+  looked up with the error, the other inventories are still looked up, and the command exits 2: it is never
+  read as a host with nothing missing. (#398, #404)
+- A download that is answered with a `Retry-After` waits what the server asks, up to a minute, before its
+  other try (it waited three seconds whatever the server said). The client of Microsoft's security updates
+  says what it is and asks for a month only when Microsoft has revised it: no terms of use are published
+  for that API, what was read is on the ticket. (#402)
 
 - `aisec recon host --local` on a Windows host writes its inventory: the system and its full build
   (`CurrentBuild.UBR`), the installed software, the services with their account and command line, the local

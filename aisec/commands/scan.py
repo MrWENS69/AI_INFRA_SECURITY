@@ -468,7 +468,14 @@ def cmd_research_versions(args) -> int:
         Path(args.out).write_text(json.dumps(doc, indent=1, default=str))
         print(f"-> {args.out} (feed it to `aisec run -i`)")
     worst = max((Severity.parse(f["severity"]) for f in found), default=Severity.INFO)
-    return 1 if args.fail_on and found and worst >= Severity.parse(args.fail_on) else 0
+    if args.fail_on and found and worst >= Severity.parse(args.fail_on):
+        return 1
+    failed = [h["host"] for h in doc.get("hosts", []) if h.get("failed")]
+    if failed:      # a lookup that failed is not a host with nothing to report (#404)
+        print(f"{len(failed)} host(s) could not be looked up ({', '.join(failed[:5])}): not everything was looked at",
+              file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_research_sbom(args) -> int:

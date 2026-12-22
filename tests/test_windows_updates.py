@@ -172,3 +172,86 @@ def test_research_versions_looks_a_windows_host_up(tmp_path, capsys, monkeypatch
     other.write_text(json.dumps(client_host))
     assert main(["research", "versions", str(other), "--cache", str(tmp_path / "cache"), "--intel", intel]) == 0
     assert "host desk (Windows): not looked up (no product of Microsoft's documents is matched for 'Windows 11 Pro'" in capsys.readouterr().out
+
+
+# ------------------------------------------------- Microsoft's API that cannot be read (#404)
+class Unreachable:
+    """Microsoft's API on a port nothing listens on: every request really fails."""
+
+    def __init__(self, port: int):
+        self.port = port
+
+    def __call__(self, cache_dir=None):
+        def get(url: str) -> dict:
+            import requests
+
+            return requests.get(url.replace("https://api.msrc.microsoft.com", f"http://127.0.0.1:{self.port}"),
+                                timeout=5).json()
+
+        return msrc.MsrcClient(cache_dir=cache_dir, get=get)
+
+
+def test_an_api_that_cannot_be_read_is_a_host_not_looked_up_not_a_traceback(tmp_path, capsys, monkeypatch):
+    """Measured before: a traceback, exit code 1, and nothing written, the other inventories lost with it."""
+    from conftest import closed_port
+
+    windows_host, linux_host = tmp_path / "win.json", tmp_path / "linux.json"
+    windows_host.write_text(json.dumps(_host("windows-server-2022", None, "win")))
+    linux_host.write_text(json.dumps({"format": "aisec-host-inventory", "host": "nothing-listed", "os": {"id": "ubuntu"}}))
+    out, intel = tmp_path / "versions.json", str(tmp_path / "intel")
+    with closed_port() as port:
+        monkeypatch.setattr(versions, "MsrcClient", Unreachable(port))
+        code = main(["research", "versions", str(windows_host), str(linux_host), "--cache", str(tmp_path / "cache"),
+                     "--intel", intel, "--out", str(out)])
+        captured = capsys.readouterr()
+        assert code == 2
+        assert "host win (Windows): not looked up (Microsoft's security updates could not be read: ConnectionError" in captured.out
+        assert "no security update missing" not in captured.out
+        assert "1 host(s) could not be looked up (win): not everything was looked at" in captured.err
+        doc = json.loads(out.read_text())                  # what was looked up is written all the same
+        assert [(h["host"], h["looked_up"], h.get("failed")) for h in doc["hosts"]] == [("win", False, True)]
+        assert doc["findings"] == []
+        # the collector fails its run, so that the always-on mode reports it and no empty result is recorded
+        from aisec.collectors.base import Context
+
+        ctx = Context(out=tmp_path / "collected.json", name="version-match", kb=None, intel_dir=intel)
+        with pytest.raises(RuntimeError, match="not looked up: win: Microsoft's security updates could not be read"):
+            versions.scheduled({"inventories": [str(windows_host)], "cache": str(tmp_path / "cache")}, ctx)
+        assert not ctx.out.exists()
+
+
+def test_an_answer_that_is_not_a_document_is_not_a_host_up_to_date():
+    def html(url: str) -> dict:
+        return json.loads("<html>maintenance</html>")
+
+    findings, summary = wu.host_findings(_host("windows-server-2022"), msrc.MsrcClient(get=html))
+    assert findings == [] and summary["looked_up"] is False and summary["failed"] is True
+    assert "could not be read: JSONDecodeError" in summary["reason"]
+
+
+def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
+    """#402. Microsoft publishes no terms for this API: the client keeps to little and says what it is."""
+    from aisec.core import feeds
+
+    asked = []
+
+    class Answer:
+        status_code, headers = 200, {}
+        content = (MSRC / "updates.json").read_bytes()
+
+        def raise_for_status(self):
+            return None
+
+    def get(url, timeout=None, headers=None):
+        asked.append((url, headers))
+        return Answer()
+
+    monkeypatch.setattr(feeds.requests, "get", get)
+    index = msrc.MsrcClient().index()
+    assert [e["id"] for e in index] == ["2026-Dec", "Dec-2026", "2026-Nov"]
+    assert asked == [("https://api.msrc.microsoft.com/cvrf/v3.0/updates",
+                      {"Accept": "application/json", "User-Agent": "aisec-msrc"})]
+    # Microsoft's own notice is kept with what the fixtures hold of its documents
+    for name in ("2026-Dec", "2026-Nov", "Dec-2026"):
+        (note,) = json.loads((MSRC / f"{name}.json").read_text())["DocumentNotes"]
+        assert note["Title"] == "Legal Disclaimer" and 'provided "as is" without warranty of any kind' in note["Value"]

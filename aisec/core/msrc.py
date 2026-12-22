@@ -16,6 +16,12 @@ the maximum severity and a threat of type 0 the impact. No other number is used 
 Checked on two real hosts (#397): the build a host shows in its registry (``CurrentBuild.UBR``) is the
 ``FixedBuild`` of the newest update it has installed. A month is about 25 MB: ``reduce`` keeps what the lookup of
 a Windows Server host uses, and that is what is cached.
+
+What is asked of Microsoft (#402). No terms of use of this API are published where its repository points: the
+address it gives now answers with the API's own definition, which has no terms field and no key. The API sends no
+request limit in its headers. So the client keeps to little: the index once per lookup, and a month only the first
+time or when Microsoft has revised it; it says what it is (``User-Agent``); a ``Retry-After`` is listened to
+(``aisec.core.feeds``). Each document carries Microsoft's notice that its information is provided "as is".
 """
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ from pathlib import Path
 from typing import Callable
 
 API = "https://api.msrc.microsoft.com/cvrf/v3.0"
+USER_AGENT = "aisec-msrc"       # the client says what it is, as the other collectors do
 KB_ARTICLE = 2      # $RemediationsKBType = 2
 SEVERITY = 3        # $MaximumSeverityType = 3
 IMPACT = 0          # $ThreatsImpactType = 0
@@ -69,7 +76,7 @@ def reduce(doc: dict) -> dict:
 def _fetch(url: str, timeout: float) -> dict:
     from aisec.core.feeds import fetch
 
-    resp = fetch(url, timeout, headers={"Accept": "application/json"})
+    resp = fetch(url, timeout, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
     return json.loads(resp.content.decode("utf-8-sig"))
 
 
