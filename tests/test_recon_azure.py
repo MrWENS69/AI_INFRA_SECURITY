@@ -389,7 +389,7 @@ def test_a_refused_operation_is_reported_not_fatal(tmp_path, capsys):
     assert inv["errors"] == [{"call": "Vaults_ListBySubscription", "status": 403, "reason": "AuthorizationFailed"}]
     assert inv["key_vaults"] == [] and len(inv["vms"]) == 5
     import aisec.collectors.cloud.azure as module
-    old, module.access_token = module.access_token, lambda: ""
+    old, module.access_token = module.access_token, lambda resource="": ""
     try:
         assert main(["recon", "azure", "--subscription", SUB, "--out", str(tmp_path / "x.json")]) == 2
     finally:
@@ -2354,3 +2354,90 @@ def test_a_role_that_manages_conditional_access_activated_from_a_password_only_s
     quiet = _eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN)
     quiet["entra"]["service_principals"] = []
     assert ALONE in build_graph(quiet).nodes and ALONE_ACTIVATED not in build_graph(quiet).nodes
+
+
+# ---------------------------------------------------------------- the Azure clouds (#361)
+def test_the_addresses_of_each_azure_cloud_are_the_ones_microsoft_publishes():
+    """Read in the cloud definitions of Microsoft's own command line (Azure/azure-cli, cloud.py: resource_manager
+    and microsoft_graph_resource_id) and in Microsoft Graph's page on national cloud deployments."""
+    from aisec.collectors.cloud import azure_clouds
+
+    assert azure_clouds.CLOUDS == {
+        "public": {"name": "Azure", "arm": "https://management.azure.com", "graph": "https://graph.microsoft.com"},
+        "usgov": {"name": "Azure Government", "arm": "https://management.usgovcloudapi.net",
+                  "graph": "https://graph.microsoft.us"},
+        "usgov-dod": {"name": "Azure Government (DoD)", "arm": "https://management.usgovcloudapi.net",
+                      "graph": "https://dod-graph.microsoft.us"},
+        "china": {"name": "Azure operated by 21Vianet", "arm": "https://management.chinacloudapi.cn",
+                  "graph": "https://microsoftgraph.chinacloudapi.cn"}}
+    assert azure_clouds.cloud(None) is azure_clouds.cloud("Public") is azure_clouds.CLOUDS["public"]
+    with pytest.raises(ValueError, match="unknown Azure cloud 'germany' .known: public, usgov, usgov-dod, china."):
+        azure_clouds.cloud("germany")
+
+
+class _Recorded:
+    """A session that answers every request with an empty list and keeps the URL and the token sent."""
+
+    def __init__(self):
+        self.asked = []
+
+    def get(self, url, **kw):
+        self.asked.append((url, (kw.get("headers") or {}).get("Authorization", "")))
+        return type("Answer", (), {"status_code": 200, "json": lambda self: {"value": []}, "text": "{}",
+                                   "headers": {}})()
+
+    post = get
+
+
+@pytest.mark.parametrize("cloud, arm, graph", [
+    ("usgov", "https://management.usgovcloudapi.net/", "https://graph.microsoft.us/"),
+    ("usgov-dod", "https://management.usgovcloudapi.net/", "https://dod-graph.microsoft.us/"),
+    ("china", "https://management.chinacloudapi.cn/", "https://microsoftgraph.chinacloudapi.cn/"),
+    (None, "https://management.azure.com/", "https://graph.microsoft.com/")])
+def test_a_subscription_of_a_national_cloud_is_asked_where_that_cloud_is_served(cloud, arm, graph):
+    from aisec.collectors.cloud.azure import AzureRecon
+
+    session = _Recorded()
+    recon = AzureRecon(SUB, token="arm-token", graph_token="graph-token", session=session, cloud=cloud)
+    inv = recon.collect()
+    hosts = {url.split("/", 3)[2] for url, _ in session.asked}
+    assert hosts == {arm.split("/")[2], graph.split("/")[2]}                # nothing is asked anywhere else
+    assert all(token == ("Bearer arm-token" if url.startswith(arm) else "Bearer graph-token") for url, token in session.asked)
+    assert inv.get("azure_cloud") == cloud                                    # the public cloud is not named
+    assert inv["subscription"] == SUB and inv["cloud"] == "azure"
+
+
+def test_the_token_is_asked_for_the_address_of_the_cloud(monkeypatch):
+    from aisec.collectors.cloud import azure as module
+    from aisec.collectors.cloud import entra as graph_module
+
+    asked = []
+
+    def fake_run(cmd, **kw):
+        asked.append(cmd[cmd.index("--resource") + 1])
+        return type("Done", (), {"returncode": 0, "stdout": "a-token\n"})()
+
+    for name in ("AISEC_AZURE_TOKEN", "AISEC_GRAPH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/az")
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+    monkeypatch.setattr(graph_module.subprocess, "run", fake_run)
+    recon = module.AzureRecon(SUB, cloud="usgov", session=_Recorded())
+    assert recon.token == "a-token" and recon.entra.token == "a-token"
+    assert asked == ["https://management.usgovcloudapi.net/", "https://graph.microsoft.us/"]
+    asked.clear()
+    module.AzureRecon(SUB, session=_Recorded())
+    assert asked == ["https://management.azure.com/", "https://graph.microsoft.com/"]
+    # the lab server stands for both, whatever the cloud, and no token is asked for it
+    asked.clear()
+    lab = module.AzureRecon(SUB, endpoint="http://127.0.0.1:18471", cloud="china", session=_Recorded())
+    assert asked == [] and lab.base == "http://127.0.0.1:18471" and lab.entra.base == "http://127.0.0.1:18471"
+
+
+def test_the_command_and_the_collector_take_the_cloud(tmp_path, capsys, monkeypatch):
+    from aisec.cli import main
+    from aisec.collectors.base import REGISTRY
+
+    assert main(["recon", "azure", "--subscription", SUB, "--cloud", "germany", "--out", str(tmp_path / "x.json")]) == 2
+    assert "unknown Azure cloud 'germany'" in capsys.readouterr().err
+    assert "cloud" in REGISTRY["recon-azure"].keys

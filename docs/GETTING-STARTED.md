@@ -992,6 +992,28 @@ uv run aisec recon azure --subscription <subscription id> --out out/azure.json -
 uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
 ```
 
+A subscription of a national cloud is asked where that cloud is served: `--cloud usgov` (Azure Government),
+`--cloud usgov-dod` (its DoD level: the same Azure Resource Manager, another Microsoft Graph) or `--cloud
+china` (Azure operated by 21Vianet); the `recon-azure` collector takes the same `cloud`. The addresses are
+read in Microsoft's own sources, the cloud definitions of the Azure CLI and Microsoft Graph's page on
+national cloud deployments:
+
+| `--cloud` | Azure Resource Manager | Microsoft Graph |
+|---|---|---|
+| `public` (default) | `management.azure.com` | `graph.microsoft.com` |
+| `usgov` | `management.usgovcloudapi.net` | `graph.microsoft.us` |
+| `usgov-dod` | `management.usgovcloudapi.net` | `dod-graph.microsoft.us` |
+| `china` | `management.chinacloudapi.cn` | `microsoftgraph.chinacloudapi.cn` |
+
+The tokens are asked for those addresses (`az account get-access-token --resource
+https://management.usgovcloudapi.net/` once the Azure CLI is logged in to that cloud), and nothing is asked
+anywhere else. Not verified: on a real tenant of a national cloud, and whether each read operation is offered
+there (an operation that is refused is reported, not fatal, as everywhere). The application that stands for
+Azure management in Conditional Access is recognized by the id Microsoft documents for the public cloud; its
+page says to target the "Azure Government Cloud Management API" application in Azure Government and gives no
+id for it, so a policy on that application alone is decided there only when it carries the same id, and
+stays "not decided" otherwise.
+
 Read-only: sixteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
 secret and no key vault content is asked for: a vault is its name, its permission model and who its access
 policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).

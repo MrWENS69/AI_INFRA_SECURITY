@@ -88,7 +88,12 @@ def cmd_recon_azure(args) -> int:
     from aisec.collectors.cloud.azure import AzureRecon
     from aisec.paths.azure import Subscription
 
-    recon = AzureRecon(subscription=args.subscription, endpoint=args.endpoint, entra=not args.no_entra)
+    try:
+        recon = AzureRecon(subscription=args.subscription, endpoint=args.endpoint, entra=not args.no_entra,
+                           cloud=args.cloud)
+    except ValueError as exc:      # a cloud aisec does not know
+        print(str(exc), file=sys.stderr)
+        return 2
     if not recon.endpoint and not recon.token:
         print("no access token: set AISEC_AZURE_TOKEN (e.g. from `az account get-access-token --query accessToken "
               "-o tsv`) or log in with the Azure CLI", file=sys.stderr)
@@ -426,6 +431,9 @@ def register(sub) -> None:
     rz = rcs.add_parser("azure", help="Azure subscription (list operations only; the Reader role is enough)")
     rz.add_argument("--subscription", required=True, help="subscription id")
     rz.add_argument("--endpoint", help="in place of https://management.azure.com, e.g. the lab http://127.0.0.1:18471")
+    rz.add_argument("--cloud", default="public",
+                    help="the Azure cloud of the subscription: public (default), usgov, usgov-dod or china; it says "
+                         "where Azure Resource Manager and Microsoft Graph are asked")
     rz.add_argument("--out", default="out/azure-inventory.json")
     rz.add_argument("--paths", action="store_true", help="print the attack paths right away")
     rz.add_argument("--no-entra", action="store_true",

@@ -26,6 +26,7 @@ from pathlib import Path
 import requests
 
 from aisec.collectors.base import Context, register
+from aisec.collectors.cloud import azure_clouds
 from aisec.collectors.cloud.entra import EntraRecon
 from aisec.core.inventory import write_inventory
 from aisec.paths import FORMAT
@@ -77,13 +78,14 @@ MAX_PAGES = 200
 MAX_ELIGIBLE_SCOPES = 20   # scopes whose role management policies are read: the ones an eligibility names
 
 
-def access_token() -> str:
-    """AISEC_AZURE_TOKEN, else the Azure CLI's token for Resource Manager. Empty when neither is there."""
+def access_token(resource: str = ARM) -> str:
+    """AISEC_AZURE_TOKEN, else the Azure CLI's token for Resource Manager (``resource``: its address in the cloud
+    that is read). Empty when neither is there."""
     token = os.getenv("AISEC_AZURE_TOKEN", "").strip()
     if token or not shutil.which("az"):
         return token
     try:
-        done = subprocess.run(["az", "account", "get-access-token", "--resource", ARM + "/", "--query", "accessToken",
+        done = subprocess.run(["az", "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
                                "--output", "tsv"], capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -105,20 +107,24 @@ def _role_id(definition_id: str) -> str:
 
 
 class AzureRecon:
-    """``endpoint`` replaces https://management.azure.com (the lab server); no token is sent then unless given."""
+    """``endpoint`` replaces https://management.azure.com (the lab server); no token is sent then unless given.
+    ``cloud``: the Azure cloud the subscription is in (``azure_clouds.CLOUDS``: public, usgov, usgov-dod, china),
+    which says where Azure Resource Manager and Microsoft Graph are served."""
 
     def __init__(self, subscription: str, endpoint: str | None = None, token: str | None = None,
                  session: requests.Session | None = None, timeout: int = 30, entra: bool = True,
-                 graph_token: str | None = None, now: datetime | None = None):
+                 graph_token: str | None = None, now: datetime | None = None, cloud: str | None = None):
         self.subscription = subscription
-        self.base = (endpoint or ARM).rstrip("/")
+        self.cloud = (cloud or azure_clouds.PUBLIC).strip().lower()
+        arm = azure_clouds.cloud(self.cloud)["arm"]
+        self.base = (endpoint or arm).rstrip("/")
         self.endpoint = endpoint
-        self.token = token if token is not None else ("" if endpoint else access_token())
+        self.token = token if token is not None else ("" if endpoint else access_token(arm))
         self.session = session or requests.Session()
         self.timeout = timeout
         # Microsoft Entra ID through Microsoft Graph: its own token (another audience); the lab serves both APIs
         self.entra = EntraRecon(endpoint=endpoint, token=graph_token, session=self.session, timeout=timeout,
-                                now=now) if entra else None
+                                now=now, cloud=self.cloud) if entra else None
         self.errors: list[dict] = []
         self.requests: list[tuple[str, str]] = []   # (operation id, URL) of every call made
 
@@ -510,6 +516,8 @@ class AzureRecon:
         nsgs, subnets, nics, balancers, gateways = self._network()
         endpoints = self._private_endpoints()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
+               # which Azure cloud was read, when it is not the public one
+               **({"azure_cloud": self.cloud} if self.cloud != azure_clouds.PUBLIC else {}),
                "role_assignments": assignments, **eligible, "role_definitions": self._roles(held),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
@@ -522,12 +530,13 @@ class AzureRecon:
         return inv
 
 
-@register("recon-azure", keys={"subscription", "endpoint", "entra"})
+@register("recon-azure", keys={"subscription", "endpoint", "entra", "cloud"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-azure``: read-only Azure subscription inventory -> attack paths (``subscription``; ``endpoint`` for
-    the lab; ``entra: false`` to leave Microsoft Entra ID unread)."""
+    the lab; ``entra: false`` to leave Microsoft Entra ID unread; ``cloud``: usgov, usgov-dod or china for a
+    subscription of a national cloud)."""
     recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"),
-                       entra=spec.get("entra", True) is not False)
+                       entra=spec.get("entra", True) is not False, cloud=spec.get("cloud"))
     if not recon.endpoint and not recon.token:
         raise RuntimeError("no Azure access token: set AISEC_AZURE_TOKEN or log in with the Azure CLI")
     write_inventory(ctx.out, recon.collect())

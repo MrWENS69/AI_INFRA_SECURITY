@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon azure --cloud` (and `cloud` on the `recon-azure` collector): a subscription of a national cloud
+  is asked where that cloud is served. `usgov` (Azure Government), `usgov-dod` (the same Azure Resource
+  Manager, another Microsoft Graph) and `china` (Azure operated by 21Vianet); the tokens are asked for those
+  addresses, and nothing is asked anywhere else. The collector read the public cloud only, so such a tenant
+  was not read at all. The addresses come from Microsoft's own sources: the cloud definitions of the Azure
+  CLI and Microsoft Graph's page on national cloud deployments. Not verified on a real tenant of a national
+  cloud. The management application of Azure Government in Conditional Access has no documented id: a policy
+  on it stays "not decided" unless it carries the id of the public cloud. (#361)
 - `aisec research packages`: an advisory of a module whose title names no stream ("ruby security update") is
   given the stream its fix was built for, on AlmaLinux and Rocky Linux. Such advisories were left out, so a
   real fix could be missing for a host: 6 of 484 module advisories on AlmaLinux 8 and 7 of 423 on Rocky Linux
