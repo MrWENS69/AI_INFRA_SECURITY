@@ -1,0 +1,124 @@
+{
+ "_source": "ValidatingWebhookConfiguration of Gatekeeper's install manifest, release v3.24.0 (deploy/gatekeeper.yaml, SHA-256 1ac4138e0a115f0b72685dd0cc7ff9eed2612bb0880fb5e435a3b73019c1de8b), unchanged but for the labels",
+ "apiVersion": "admissionregistration.k8s.io/v1",
+ "kind": "ValidatingWebhookConfiguration",
+ "metadata": {
+  "name": "gatekeeper-validating-webhook-configuration"
+ },
+ "webhooks": [
+  {
+   "admissionReviewVersions": [
+    "v1",
+    "v1beta1"
+   ],
+   "clientConfig": {
+    "service": {
+     "name": "gatekeeper-webhook-service",
+     "namespace": "gatekeeper-system",
+     "path": "/v1/admit"
+    }
+   },
+   "failurePolicy": "Ignore",
+   "matchPolicy": "Exact",
+   "name": "validation.gatekeeper.sh",
+   "namespaceSelector": {
+    "matchExpressions": [
+     {
+      "key": "admission.gatekeeper.sh/ignore",
+      "operator": "DoesNotExist"
+     },
+     {
+      "key": "kubernetes.io/metadata.name",
+      "operator": "NotIn",
+      "values": [
+       "gatekeeper-system"
+      ]
+     }
+    ]
+   },
+   "rules": [
+    {
+     "apiGroups": [
+      "*"
+     ],
+     "apiVersions": [
+      "*"
+     ],
+     "operations": [
+      "CREATE",
+      "UPDATE"
+     ],
+     "resources": [
+      "*",
+      "pods/ephemeralcontainers",
+      "pods/exec",
+      "pods/log",
+      "pods/eviction",
+      "pods/portforward",
+      "pods/proxy",
+      "pods/attach",
+      "pods/binding",
+      "pods/resize",
+      "deployments/scale",
+      "replicasets/scale",
+      "statefulsets/scale",
+      "replicationcontrollers/scale",
+      "serviceaccounts/token",
+      "services/proxy",
+      "nodes/proxy",
+      "certificatesigningrequests/approval",
+      "services/status"
+     ]
+    }
+   ],
+   "sideEffects": "None",
+   "timeoutSeconds": 3
+  },
+  {
+   "admissionReviewVersions": [
+    "v1",
+    "v1beta1"
+   ],
+   "clientConfig": {
+    "service": {
+     "name": "gatekeeper-webhook-service",
+     "namespace": "gatekeeper-system",
+     "path": "/v1/admitlabel"
+    }
+   },
+   "failurePolicy": "Fail",
+   "matchPolicy": "Exact",
+   "name": "check-ignore-label.gatekeeper.sh",
+   "namespaceSelector": {
+    "matchExpressions": [
+     {
+      "key": "kubernetes.io/metadata.name",
+      "operator": "NotIn",
+      "values": [
+       "gatekeeper-system"
+      ]
+     }
+    ]
+   },
+   "rules": [
+    {
+     "apiGroups": [
+      ""
+     ],
+     "apiVersions": [
+      "*"
+     ],
+     "operations": [
+      "CREATE",
+      "UPDATE"
+     ],
+     "resources": [
+      "namespaces"
+     ]
+    }
+   ],
+   "sideEffects": "None",
+   "timeoutSeconds": 3
+  }
+ ]
+}

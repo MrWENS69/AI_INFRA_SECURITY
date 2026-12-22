@@ -402,3 +402,133 @@ def test_create_pods_everywhere_and_one_namespace_where_the_identity_is_not_chec
                                  "subjects": [{"kind": "ServiceAccount", "name": "deployer"}]})
     assert _to_node(inv) == ("create a privileged / hostPath pod in any namespace (admission evaluated; Kyverno does not "
                              "check this identity: excludeRoles: ci:runner)")
+
+
+# ------------------------------------------------------------------ #308: what Gatekeeper leaves out, and its failure policy
+GK_WEBHOOKS = json.loads((FIXTURES / "gatekeeper" / "validating-webhook.json").read_text())     # from its install manifest
+GK_DENY = [{"kind": kind, "name": kind.lower(), "enforcement_action": "deny", "match": {"kinds": [{"apiGroups": [""], "kinds": ["Pod"]}]},
+            "parameters": {}} for kind in ("K8sPSPPrivilegedContainer", "K8sPSPHostFilesystem", "K8sPSPHostNamespace")]
+
+
+def _gatekeeper(namespaces: list[dict], match: list[dict] | None = None, **state) -> dict:
+    from aisec.collectors.kubernetes.recon import gatekeeper_webhooks
+
+    return {"namespaces": namespaces, "gatekeeper_webhook": True, "gatekeeper_constraints": GK_DENY,
+            "gatekeeper_webhooks": gatekeeper_webhooks([GK_WEBHOOKS]), "gatekeeper_namespace": "gatekeeper-system",
+            "gatekeeper_config": {"namespace": "gatekeeper-system", "match": match or []}, **state}
+
+
+def test_gatekeeper_webhook_as_its_install_manifest_writes_it():
+    from aisec.collectors.kubernetes.recon import gatekeeper_service_namespaces, gatekeeper_webhooks
+
+    # only the webhook that evaluates constraints (the other one guards the ignore label on namespaces)
+    (webhook,) = gatekeeper_webhooks([GK_WEBHOOKS])
+    assert webhook["name"] == "validation.gatekeeper.sh" and webhook["pods"] and webhook["failure_policy"] == "Ignore"
+    assert webhook["object_selector"] == {} and webhook["namespace_selector"] == {"matchExpressions": [
+        {"key": "admission.gatekeeper.sh/ignore", "operator": "DoesNotExist"},
+        {"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["gatekeeper-system"]}]}
+    assert gatekeeper_service_namespaces([GK_WEBHOOKS]) == {"gatekeeper-system"}
+    assert gatekeeper_webhooks([{"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": GK_WEBHOOKS["webhooks"]}]) == []
+    # Gatekeeper's wildcards: a glob at the front, at the end, or both; nothing else
+    for pattern, name, hit in (("kube-*", "kube-system", True), ("*-system", "kube-system", True), ("*system*", "system-kube", True),
+                               ("kube-system", "kube-system", True), ("*", "anything", True), ("kube-*", "my-kube-ns", False),
+                               ("*-system", "system-x", False), ("kube", "kube-system", False), ("k*e", "kube", False)):
+        assert admission.gatekeeper_wildcard(pattern, name) is hit, (pattern, name)
+
+
+def test_namespaces_gatekeeper_leaves_out_are_not_counted_as_protected():
+    namespaces = [{"name": "shop", "labels": {}}, {"name": "kube-system", "labels": {}},
+                  {"name": "legacy", "labels": {"admission.gatekeeper.sh/ignore": "migration in progress"}},
+                  {"name": "gatekeeper-system", "labels": {"admission.gatekeeper.sh/ignore": "no-self-managing"}}]
+    # as installed: the constraints apply everywhere, and Gatekeeper is not asked for its own namespace nor for one
+    # that carries the ignore label. kube-system is checked (unlike Kyverno's default)
+    blocked, notes = admission.evaluate(_gatekeeper(namespaces))
+    assert set(blocked) == {"shop", "kube-system"} and blocked["shop"].startswith("Gatekeeper: ")
+    assert notes == ["Gatekeeper does not check the pods of gatekeeper-system, legacy (its webhook is not called for the pods "
+                     "of that namespace): not counted as protected, whatever its constraints say"]
+    # its Config resource: only the entries of the webhook process (or every process) count
+    match = [{"excluded_namespaces": ["kube-*", "payments"], "processes": ["*"]},
+             {"excluded_namespaces": ["shop"], "processes": ["audit", "sync"]},
+             {"excluded_namespaces": ["*-old"], "processes": ["audit", "webhook"]}]
+    more = [*namespaces, {"name": "payments", "labels": {}}, {"name": "shop-old", "labels": {}}]
+    blocked, notes = admission.evaluate(_gatekeeper(more, match))
+    assert set(blocked) == {"shop"}
+    assert notes == [          # one line per reason, in the order of the reasons
+        "Gatekeeper does not check the pods of shop-old (its Config resource excludes *-old from the webhook): not "
+        "counted as protected, whatever its constraints say",
+        "Gatekeeper does not check the pods of kube-system (its Config resource excludes kube-* from the webhook): not "
+        "counted as protected, whatever its constraints say",
+        "Gatekeeper does not check the pods of payments (its Config resource excludes payments from the webhook): not "
+        "counted as protected, whatever its constraints say",
+        "Gatekeeper does not check the pods of gatekeeper-system, legacy (its webhook is not called for the pods of that "
+        "namespace): not counted as protected, whatever its constraints say"]
+    # Pod Security Admission still protects a namespace Gatekeeper leaves out
+    psa = [{"name": "legacy", "labels": {"admission.gatekeeper.sh/ignore": "x", admission.PSA_LABEL: "baseline"}}]
+    assert admission.evaluate(_gatekeeper(psa)) == ({"legacy": "Pod Security 'baseline' enforced"}, [])
+    # the Config resource was not read: said, nothing assumed (Gatekeeper excludes nothing by default)
+    blocked, notes = admission.evaluate(_gatekeeper(namespaces[:2], gatekeeper_config=None))
+    assert set(blocked) == {"shop", "kube-system"} and notes == [
+        "Gatekeeper's Config resource was not read (no right to get it): the namespaces it excludes from the webhook, "
+        "if any, are not known"]
+    # an inventory that does not say (written before): as before
+    old = {"namespaces": namespaces, "gatekeeper_webhook": True, "gatekeeper_constraints": GK_DENY}
+    assert set(admission.evaluate(old)[0]) == {"shop", "kube-system", "legacy", "gatekeeper-system"} and admission.evaluate(old)[1] == []
+
+
+def test_a_gatekeeper_webhook_that_fails_open_is_a_finding():
+    inv = _gatekeeper([{"name": "shop", "labels": {}}])
+    assert admission.issues(inv) == [{"code": "gatekeeper-fails-open", "webhooks": ["validation.gatekeeper.sh"],
+                                      "enforced": sorted(f"{c['kind']}/{c['name']}" for c in GK_DENY)}]
+    (finding,) = k8s_admission.parse({"cloud": "kubernetes", "cluster": "lab.example.com:6443", "admission_issues": admission.issues(inv)})
+    assert (finding.rule_id, finding.severity) == ("k8s-gatekeeper-fails-open", Severity.MEDIUM)
+    assert finding.title == "Gatekeeper's webhook fails open: when it does not answer, what its 3 deny constraints reject is admitted"
+    assert "failurePolicy: Ignore, the default of Gatekeeper's install" in finding.description and "failurePolicy: Fail" in finding.remediation
+    assert RemediationAgent().propose(finding).policy_kind == "process"
+    # the namespace stays counted as protected: the control is active
+    assert "shop" in admission.evaluate(inv)[0]
+    # failing closed, or nothing that rejects: no finding
+    closed = _gatekeeper([{"name": "shop", "labels": {}}])
+    closed["gatekeeper_webhooks"] = [{**closed["gatekeeper_webhooks"][0], "failure_policy": "Fail"}]
+    assert admission.issues(closed) == []
+    dry = _gatekeeper([{"name": "shop", "labels": {}}], gatekeeper_constraints=[{**GK_DENY[0], "enforcement_action": "dryrun"}])
+    assert admission.issues(dry) == []
+
+
+def test_the_collector_reads_gatekeepers_webhook_and_config():
+    from aisec.collectors.kubernetes.recon import K8sRecon
+
+    class Api(FakeApi):
+        config = 200
+
+        def get(self, url, params=None, timeout=None, verify=None, headers=None):
+            if url.endswith("/apis/constraints.gatekeeper.sh/v1beta1"):
+                return _Resp({"resources": [{"name": "k8spspprivilegedcontainer", "kind": "K8sPSPPrivilegedContainer"}]})
+            if url.endswith("/k8spspprivilegedcontainer"):
+                return _Resp({"items": [{"kind": "K8sPSPPrivilegedContainer", "metadata": {"name": "no-priv"}, "spec": {}}]})
+            if url.endswith("validatingwebhookconfigurations"):
+                return _Resp({"items": [GK_WEBHOOKS]})
+            if "/configs/" in url:
+                self.calls.append((url, headers))
+                body = {"kind": "Config", "metadata": {"name": "config"}, "spec": {
+                    "sync": {"syncOnly": [{"group": "", "version": "v1", "kind": "Namespace"}]},
+                    "match": [{"excludedNamespaces": ["kube-*"], "processes": ["*"]}]}}
+                return _Resp(body if self.config == 200 else {}, self.config)
+            return super().get(url, params, timeout, verify, headers)
+
+    api = Api()
+    inv = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
+    assert [u for u, _ in api.calls if "/configs/" in u] == [
+        "http://127.0.0.1:8001/apis/config.gatekeeper.sh/v1alpha1/namespaces/gatekeeper-system/configs/config"]
+    assert inv["gatekeeper_namespace"] == "gatekeeper-system" and [w["failure_policy"] for w in inv["gatekeeper_webhooks"]] == ["Ignore"]
+    # of the Config resource, only what it excludes is kept
+    assert inv["gatekeeper_config"] == {"namespace": "gatekeeper-system", "match": [{"excluded_namespaces": ["kube-*"], "processes": ["*"]}]}
+    assert [i["code"] for i in inv["admission_issues"]] == ["gatekeeper-fails-open"]
+    # the resource is optional: none means nothing is excluded. Not allowed to read it: not read
+    for status, expected in ((404, {"namespace": "gatekeeper-system", "match": []}), (403, None)):
+        api = Api()
+        api.config = status
+        assert K8sRecon(api="http://127.0.0.1:8001", session=api).collect()["gatekeeper_config"] == expected, status
+    # a cluster without Gatekeeper: its Config is not asked for
+    api = FakeApi()
+    plain = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
+    assert "gatekeeper_config" not in plain and not any("/configs/" in u for u, _ in api.calls)
