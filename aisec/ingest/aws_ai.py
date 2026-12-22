@@ -13,8 +13,18 @@ def _bedrock_in_use(inv: dict) -> bool:
                for st in r.get("trust") or [])
 
 
+def _aws(inv: dict) -> dict | None:
+    """The AWS inventory: the inventory itself, or the AWS part of a combined one (EKS)."""
+    if inv.get("cloud", "aws") == "aws":
+        return inv
+    return next((i for i in inv.get("parts", []) if i.get("cloud", "aws") == "aws"), None)
+
+
 def parse(inv: dict) -> list[Finding]:
     out: list[Finding] = []
+    inv = _aws(inv)
+    if inv is None:
+        return out
     account, region = inv.get("account", ""), inv.get("region", "")
 
     def add(rule, sev, title, text, res, category="data"):

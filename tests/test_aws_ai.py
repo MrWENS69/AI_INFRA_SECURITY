@@ -56,6 +56,15 @@ def test_posture_findings_and_bedrock_use():
     assert {"aws-bedrock-no-invocation-logging", "aws-bedrock-no-guardrails"} <= rules
     inv["bedrock"] = {"invocation_logging": None, "guardrails": None, "custom_models": None}   # not readable
     assert not {r for r in (f.rule_id for f in aws_ai.parse(inv)) if r.startswith("aws-bedrock")}
+    # with a cluster in the same graph (EKS) the account's findings are still there; another cloud has none
+    k8s = {"format": "aisec-inventory", "cloud": "kubernetes"}
+    combined = {"format": "aisec-inventory", "cloud": "combined", "parts": [_inventory(), k8s]}
+    assert {f.rule_id for f in aws_ai.parse(combined)} == set(rules_of(_inventory()))
+    assert aws_ai.parse(k8s) == [] and aws_ai.parse({"format": "aisec-inventory", "cloud": "gcp", "roles": {}}) == []
+
+
+def rules_of(inv):
+    return [f.rule_id for f in aws_ai.parse(inv)]
 
 
 def test_inventory_ingest_includes_ai_findings_and_proposals(tmp_path):
