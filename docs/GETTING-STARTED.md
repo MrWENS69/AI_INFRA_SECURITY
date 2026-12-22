@@ -351,6 +351,14 @@ uv run aisec fuzz pyrit --openai-base-url http://localhost:8000/v1 --target-mode
 The attacker's strength matters: a 1.5B model is a weak red-teamer. Point `--adversarial-model` at a larger
 local model (or an authorized API) for a realistic assessment.
 
+What PyRIT 1.2.1 asks of the attacker model: a JSON object (`response_format: json_object`) with `next_message`,
+`rationale` and `last_response_summary`; Crescendo also asks it to score refusals. When the attacker does not
+answer, or not in that format, the attack ends in an error and nothing is tried against the target. That is not
+a pass, and it is not reported as one: each such attack is a finding `not-tested:<objective>` (severity info,
+with PyRIT's reason), the command lists them on its error output and exits 2. The exit codes: 0 every attack
+ran and none reached its objective (or `--fail-on-vuln` was not asked), 1 an objective was reached and
+`--fail-on-vuln` is set, 2 some attack could not be run.
+
 ## 14. Close the loop with Cloud Custodian: detect -> fix -> verify (mock AWS lab included)
 
 `custodian run` output directories are an aisec input, and an approved Custodian proposal can be executed and

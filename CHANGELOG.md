@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec fuzz pyrit`: an attack that could not be run was counted as resisted. With no attacker model listening,
+  or one that does not answer in the format PyRIT expects, every attack ended in an error, and the command
+  printed "0 findings" and exited 0, `--fail-on-vuln` included: a campaign in which nothing was tried read as a
+  target that resisted everything. Each such attack is now a finding `not-tested:<objective>` (severity info,
+  with PyRIT's reason), listed on the error output, and the command exits 2. Scheduled campaigns return the same
+  findings. Seen by running the real PyRIT 1.2.1 against the lab. (#332)
+
 ### Changed
 
 - `aisec scan secrets` and `aisec scan kubescape` are run with the real TruffleHog (3.100.2) and Kubescape

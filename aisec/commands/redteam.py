@@ -227,9 +227,20 @@ def cmd_fuzz_pyrit(args) -> int:
     for r in data["results"]:
         print(f"  {r['attack']:<12} {r['objective_id']:<26} {r['outcome']:<8} {r['executed_turns']} turn(s)")
     findings = pyrit_parser.parse(data)
-    print(f"results: {results} -> {len(findings)} findings")
+    reached = [f for f in findings if pyrit_parser.NOT_TESTED not in f.tags]
+    missed = pyrit_parser.not_run(data)
+    print(f"results: {results} -> {len(reached)} findings" + (f", {len(missed)} attack(s) not run" if missed else ""))
     _write_findings(args.out or str(Path(args.out_dir) / "pyrit-findings.json"), findings, tool="pyrit")
-    return 1 if (args.fail_on_vuln and findings) else 0
+    if missed:
+        # nothing was tried for these: not a pass. Said loudly, and the exit code is not the one of a clean run
+        print(f"{len(missed)} of {len(data['results'])} attack(s) could not be run: the target was NOT tested for them. "
+              "Check that the attacker model answers, and in the format PyRIT expects.", file=sys.stderr)
+        for f in findings:
+            if pyrit_parser.NOT_TESTED in f.tags:
+                print(f"  {f.rule_id.split(':', 1)[1]}: {f.description.rsplit('PyRIT said: ', 1)[-1]}", file=sys.stderr)
+    if args.fail_on_vuln and reached:
+        return 1
+    return 2 if missed else 0
 
 
 def cmd_fuzz_self(args) -> int:
