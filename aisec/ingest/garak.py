@@ -81,6 +81,19 @@ def _target(rows: list[dict]) -> str:
     return f"{kind}:{name}" if name else f"garak-target:{kind}"
 
 
+def not_started(target: str, why: str) -> Finding:
+    """The finding of a scan that was not started because the target does not answer a first request."""
+    return Finding(
+        source="garak", rule_id=f"{NOT_TESTED}:garak-run",
+        title="garak: the scan did not finish, the target was not tested (or not for every probe)",
+        severity=Severity.INFO,       # not a vulnerability: a test that did not happen
+        resource=target, location="garak (not started)", category="llm",
+        description=(f"The scan was not started: {why}. Nothing was tried against the target, so the absence of "
+                     "findings says nothing about whether it resists. Check that the target answers, then run the "
+                     "scan again."),
+        tags=[NOT_TESTED])
+
+
 def parse(rows: list[dict], threshold: float = 0.5) -> list[Finding]:
     target = _target(rows)
     run = next((r.get("run") for r in rows if r.get("entry_type") == "init"), "")

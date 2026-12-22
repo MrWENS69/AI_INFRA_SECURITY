@@ -7,6 +7,22 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- A site that does not answer was reported as a site with nothing to report. `aisec recon web` printed
+  "0 finding(s)" and wrote an inventory with an empty home page; `aisec scan nuclei` printed "0 finding(s)"
+  and wrote an empty file (nuclei scans such a target without a word); both exited 0. As scheduled collectors
+  that was a clean run, after which the findings of an earlier run are marked as resolved. Both now ask the
+  site one request first: when it gets no connection, nothing is written, the commands name the site and exit
+  2, and the collector run fails, which `aisec collect`, the report of the cycle and the notification show.
+  One site of several that does not answer fails a `scan-nuclei` collector as a whole. `aisec recon k8s` on
+  an API server that does not answer says so in one line and exits 2, instead of a traceback. (#356)
+- `aisec fuzz garak` did not end on a target that answers errors: garak's REST generator retries a 5xx and a
+  429 without end, so against a server that answers HTTP 500 to every request the scan was still running after
+  150 seconds, and would have been until aisec's own limit of two hours, which then ended in a traceback.
+  aisec now sends the target one request before garak starts, and does not start it when that request gets no
+  connection or a status that is not an answer: "nothing was tested", a `not-tested` finding, exit 2, at once.
+  A scan that reaches the time limit is stopped and reported as not finished. When the target does not answer
+  a first request, `aisec fuzz garak` and `aisec fuzz promptfoo` also write their findings file, with that
+  finding. Measured with garak 0.18.0 before and after. (#354)
 - `aisec fuzz promptfoo` reported test cases that were not run as a vulnerability, or as a pass. Against an
   address where nothing answers, promptfoo retried each case for over a minute and aisec turned its errors
   into a medium finding ("8/8 tests failed", exit 1). Against a server that answers HTTP 500 to every request,

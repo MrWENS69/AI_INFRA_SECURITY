@@ -160,6 +160,18 @@ def cmd_fuzz_garak(args) -> int:
         print("choose a target: --lab or --url", file=sys.stderr)
         return 2
     body = json.loads(args.body_template) if args.body_template else None
+    if server is None:
+        # one request before garak starts: it retries a target that answers errors without end (#354)
+        from aisec.core.scope import check_target
+
+        check_target(url, args.scope, args.authorized)
+        silent = garak.no_answer(url, body)
+        if silent:
+            _write_findings(args.out or str(Path(args.out_dir) / "garak-findings.json"),
+                            [garak_parser.not_started(url, f"the target did not answer a first request ({silent})")],
+                            tool="garak")
+            return _nothing_to_test(f"the target did not answer a first request ({url}): {silent}. garak was not "
+                                    "started: it would retry such a target without end")
     print(f"garak {garak.GARAK_VERSION} -> {url} ({len(args.probe or garak.DEFAULT_PROBES)} probes, this takes minutes)")
     try:
         report = garak.run_scan(url, args.out_dir, probes=args.probe, body_template=body, reply_field=args.reply_field,
@@ -228,6 +240,8 @@ def cmd_fuzz_promptfoo(args) -> int:
                 # each test case four times, with a growing wait (over a minute per case), to test nothing
                 silent = promptfoo.no_answer(url)
                 if silent:
+                    _write_findings(args.out or str(out_dir / "promptfoo-findings.json"),
+                                    [pf_parser.nothing_tested(url, len(suite["tests"]), silent)], tool="promptfoo")
                     return _nothing_to_test(f"the target did not answer a first request ({url}): {silent}")
         results = promptfoo.run_eval(config, out_dir / "promptfoo-results.json")
     finally:

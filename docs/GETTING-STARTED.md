@@ -154,6 +154,17 @@ One limit: a report is written when a cycle has something to process. If every c
 comes into the inbox, there is no cycle and no report; the notification, the log and the two commands above are
 then what says it.
 
+A collector that reached nothing is a failed run too, not a clean one. A site that does not answer gave an
+empty result with `recon-web` and with `scan-nuclei` (nuclei scans such a target without a word), and an
+empty result reads as "nothing to report": the findings of an earlier run would then be marked as resolved.
+Both now ask the site one request first. When it gets no connection (an HTTP error page is an answer of the
+server), nothing is written and the run fails, with the site named: `aisec collect`, the report and the
+notification above show it. With several sites in one `scan-nuclei` collector, one that does not answer
+fails the whole run, for the same reason. On the command line, `aisec recon web` and `aisec scan nuclei` name
+the sites that did not answer, look at the others, and exit 2 when one was left out. Kubescape on a cluster
+that does not answer, TruffleHog on a folder that is not there and the cloud inventories on an endpoint that
+does not answer already failed.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)
@@ -280,6 +291,14 @@ the target does not answer, garak stops and its report has none (and few evaluat
 all). aisec then reports a finding `not-tested:garak-run` (severity info) next to what the run did find, says
 on the error output what garak said (kept in `out/garak/garak.log`), and `aisec fuzz garak` exits 2. The same
 holds for a report given to `aisec run -i`.
+
+Before garak starts, aisec sends the target one request of the scan's shape. garak's REST generator retries a
+5xx and a 429 without end, waiting up to 70 seconds between attempts (its source: no limit on the number of
+tries), so a scan of a target that answers errors only stopped at aisec's own time limit, two hours later.
+When that first request gets no connection, or a status that is not an answer (the list is below, for
+`aisec fuzz llm`), garak is not started: the command says so, writes the `not-tested:garak-run` finding and
+exits 2. A target that starts failing in the middle of a scan is still retried by garak; when the time limit
+is reached, aisec stops it and reports the scan as not finished (it used to end in a traceback).
 
 A promptfoo test case that was not run is neither a vulnerability nor a pass. Two cases, both seen with
 promptfoo 0.128.0. When the request fails (no connection), promptfoo retries it four times with a growing wait,

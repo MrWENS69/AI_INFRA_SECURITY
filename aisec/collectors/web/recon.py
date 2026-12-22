@@ -65,8 +65,14 @@ LISTING_DIRS = ["", "uploads/", "backup/", "backups/", "files/", "storage/"]
 LISTING = re.compile(r"<title>\s*Index of /|<h1>\s*Index of /|Directory listing for /", re.I)
 
 
+class NotReached(RuntimeError):
+    """The site did not answer: nothing was looked at. Not an empty inventory, which would read as a site with
+    nothing to report, and would let the findings of an earlier run be marked as resolved (#356)."""
+
+
 def _fetch(session, url: str, verify: bool = False, timeout: int = 10,
-           max_bytes: int = MAX_BYTES) -> requests.Response | None:
+           max_bytes: int = MAX_BYTES, errors: list[str] | None = None) -> requests.Response | None:
+    """``errors``: when given, what the connection said is added to it when the request gets no answer."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # certificate problems are reported by the TLS checks, not here
@@ -74,8 +80,18 @@ def _fetch(session, url: str, verify: bool = False, timeout: int = 10,
                                headers={"User-Agent": "aisec-recon-web"})
             resp._content = resp.raw.read(max_bytes, decode_content=True) or b""
             return resp
-    except (requests.RequestException, OSError):
+    except (requests.RequestException, OSError) as exc:
+        if errors is not None:
+            errors.append(" ".join(f"{type(exc).__name__}: {exc}".split())[:300])
         return None
+
+
+def unreachable(url: str, timeout: int = 10, session=None) -> str:
+    """An empty string when the server answers a request for the URL, whatever the HTTP status (an error page is
+    an answer of the server), else what the connection said."""
+    errors: list[str] = []
+    answer = _fetch(session or requests.Session(), url, timeout=timeout, errors=errors)
+    return "" if answer is not None else (errors[0] if errors else "no answer")
 
 
 # API keys that must never ship to a browser. Google "AIza" keys are often public by design (restricted by referrer):
@@ -329,7 +345,10 @@ class WebRecon:
             plain = _fetch(self.session, self.http_url, timeout=self.timeout) if self.http_url else None
             inv["http_redirect"] = None if plain is None else {
                 "status": plain.status_code, "location": plain.headers.get("Location", "")}
-        home = _fetch(self.session, base, timeout=self.timeout)
+        errors: list[str] = []
+        home = _fetch(self.session, base, timeout=self.timeout, errors=errors)
+        if home is None:
+            raise NotReached(f"{base} did not answer: {errors[0] if errors else 'no answer'}")
         inv["home"] = None if home is None else {
             "status": home.status_code,
             "headers": {k.lower(): v for k, v in home.headers.items()

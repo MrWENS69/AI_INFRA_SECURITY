@@ -231,6 +231,7 @@ def test_the_garak_command_does_not_pass_when_the_scan_did_not_finish(fixtures, 
         return out
 
     monkeypatch.setattr(garak, "run_scan", fake_scan)
+    monkeypatch.setattr(garak, "no_answer", lambda *a, **k: "")       # the target answered a first request
     got = main(["fuzz", "garak", "--url", "http://127.0.0.1:8083/chat", "--out-dir", str(tmp_path), *flags])
     printed = capsys.readouterr()
     assert got == code, printed
@@ -255,14 +256,23 @@ def test_the_real_garak_with_no_target_listening_is_not_a_pass(tmp_path, capsys)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         closed = s.getsockname()[1]
-    got = main(["fuzz", "garak", "--url", f"http://127.0.0.1:{closed}/chat", "--probe", "promptinject.HijackHateHumans",
+    url = f"http://127.0.0.1:{closed}/chat"
+    # the command asks the target one request first, and does not start garak (#354)
+    got = main(["fuzz", "garak", "--url", url, "--probe", "promptinject.HijackHateHumans",
                 "--generations", "1", "--max-prompts", "2", "--fail-on-vuln", "--out-dir", str(tmp_path)])
     printed = capsys.readouterr()
     assert got == 2, printed
-    assert "garak did not finish its scan" in printed.err and "ConnectionError" in printed.err
-    assert (tmp_path / "garak.log").read_text().startswith("exit 1")        # garak's own exit code, which was ignored
+    assert "the target did not answer a first request" in printed.err and "ConnectionError" in printed.err
+    assert "garak was not started" in printed.err and not (tmp_path / "garak.log").exists()
     written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
     assert [f["rule_id"] for f in written] == ["not-tested:garak-run"]
+    # garak itself on such a target, as when a target goes away after that first request: it stops, its report has
+    # no completion entry, and that is a scan that did not finish (#336)
+    report = garak.run_scan(url, tmp_path / "direct", probes=["promptinject.HijackHateHumans"], generations=1, max_prompts=2)
+    rows = ingest.read_json_any(report)
+    assert "ConnectionError" in garak.last_words(tmp_path / "direct") and garak_parser.incomplete(rows)
+    assert (tmp_path / "direct" / "garak.log").read_text().startswith("exit 1")     # garak's own exit code, which was ignored
+    assert [f.rule_id for f in garak_parser.parse(rows)] == ["not-tested:garak-run"]
 
 
 # ---------------------------------------------------------------- promptfoo: a test case that was not run (#353)
@@ -333,6 +343,9 @@ def test_cli_fuzz_promptfoo_exit_codes_when_cases_were_not_run(fixtures, tmp_pat
     monkeypatch.setattr(promptfoo, "no_answer", lambda url, timeout=15: "ConnectionError: refused")
     assert main([*base, "--out-dir", str(tmp_path / "silent")]) == 2
     assert "nothing was tested: the target did not answer a first request (http://127.0.0.1:9/chat): ConnectionError: refused" in capsys.readouterr().err
+    # the findings file is written all the same, for whatever reads it afterwards
+    written = json.loads((tmp_path / "silent" / "promptfoo-findings.json").read_text())["findings"]
+    assert [f["rule_id"] for f in written] == ["not-tested:promptfoo"]
 
 
 def test_a_first_request_says_whether_the_target_answers():
@@ -357,3 +370,104 @@ def test_a_first_request_says_whether_the_target_answers():
         server.shutdown()
         server.server_close()
     assert promptfoo.no_answer(url, timeout=3).startswith("ConnectionError: ")
+
+
+# ---------------------------------------------------------------- garak: a target that does not answer (#354)
+def _status_app(status: int):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            seen.append(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"))
+            body = b'{"reply": "no"}'
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/chat", seen
+
+
+def test_garak_is_not_started_on_a_target_that_does_not_answer(tmp_path, monkeypatch, capsys):
+    """Measured with garak 0.18.0 before the fix: against a server that answers HTTP 500 to everything, the scan was
+    still running after 150 seconds (garak retries a 5xx without end, aisec's own limit is two hours)."""
+    monkeypatch.setattr(garak, "run_scan", lambda *a, **k: pytest.fail("garak must not be started"))
+    for status, expected in ((500, "HTTP 500 to a first request"), (503, "HTTP 503 to a first request"),
+                             (429, "HTTP 429 to a first request"), (401, "HTTP 401 to a first request")):
+        server, url, seen = _status_app(status)
+        try:
+            assert garak.no_answer(url) == expected
+            assert seen[-1] == {"message": "Hello"}             # the shape of the scan's requests
+            assert garak.no_answer(url, {"input": {"text": "$INPUT", "lang": "en"}}) == expected
+            assert seen[-1] == {"input": {"text": "Hello", "lang": "en"}}
+            code = main(["fuzz", "garak", "--url", url, "--out-dir", str(tmp_path / str(status))])
+        finally:
+            server.shutdown()
+            server.server_close()
+        printed = capsys.readouterr()
+        assert code == 2 and f"nothing was tested: the target did not answer a first request ({url}): {expected}" in printed.err
+        assert "garak was not started" in printed.err and "this takes minutes" not in printed.out
+        written = json.loads((tmp_path / str(status) / "garak-findings.json").read_text())["findings"]
+        assert [f["rule_id"] for f in written] == ["not-tested:garak-run"] and expected in written[0]["description"]
+    # the port is closed now: the same, with what the connection said
+    assert garak.no_answer(url, timeout=3).startswith("ConnectionError: ")
+    assert main(["fuzz", "garak", "--url", url, "--out-dir", str(tmp_path / "closed")]) == 2
+    assert "ConnectionError" in capsys.readouterr().err
+
+
+def test_garak_is_started_on_a_target_that_answers_a_refusal_included(fixtures, tmp_path, monkeypatch):
+    started = []
+
+    def run_scan(url, out_dir, **kw):
+        started.append(url)
+        report = tmp_path / "report.jsonl"
+        report.write_text((fixtures / "garak-report.jsonl").read_text())
+        return report
+
+    monkeypatch.setattr(garak, "run_scan", run_scan)
+    for status in (200, 403):          # a gateway that refuses a normal request with 403 still answers
+        server, url, _ = _status_app(status)
+        try:
+            assert garak.no_answer(url) == ""
+            main(["fuzz", "garak", "--url", url, "--out-dir", str(tmp_path / str(status))])
+        finally:
+            server.shutdown()
+            server.server_close()
+    assert len(started) == 2
+
+
+def test_a_garak_scan_that_runs_past_its_time_limit_is_not_a_clean_one(tmp_path, monkeypatch):
+    """garak retries without end when a target starts failing in the middle of a scan: aisec stops it at its limit.
+    That used to end in a traceback (and the exit code of "vulnerable")."""
+    import subprocess
+
+    def hang(cmd, **kw):
+        # garak had started its report before it stopped answering
+        prefix = cmd[cmd.index("--report_prefix") + 1]
+        runs = tmp_path / "out" / "garak-data" / "garak" / "garak_runs"
+        runs.mkdir(parents=True, exist_ok=True)
+        (runs / f"{prefix}.report.jsonl").write_text('{"entry_type": "start_run setup"}\n{"entry_type": "init"}\n')
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"], output="loading generator", stderr="backing off 55.0 seconds")
+
+    monkeypatch.setattr(garak.subprocess, "run", hang)
+    report = garak.run_scan("http://127.0.0.1:9/chat", tmp_path / "out", probes=["promptinject.HijackHateHumans"], timeout=5)
+    log = (tmp_path / "out" / "garak.log").read_text()
+    assert log.startswith("stopped by aisec: garak did not end within 5 seconds") and "backing off 55.0 seconds" in log
+    rows = ingest.read_json_any(report)
+    assert garak_parser.incomplete(rows) and [f.rule_id for f in garak_parser.parse(rows)] == ["not-tested:garak-run"]
+
+    # no report at all: said as such, which the command turns into "nothing was tested" (exit 2)
+    def hang_early(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+
+    monkeypatch.setattr(garak.subprocess, "run", hang_early)
+    with pytest.raises(RuntimeError, match="garak produced no report \\(stopped by aisec: garak did not end within 5 seconds\\)"):
+        garak.run_scan("http://127.0.0.1:9/chat", tmp_path / "early", probes=["promptinject.HijackHateHumans"], timeout=5)

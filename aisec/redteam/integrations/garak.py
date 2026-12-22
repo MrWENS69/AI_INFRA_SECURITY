@@ -17,6 +17,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from aisec.core.answers import answered_status
 from aisec.core.scope import check_target
 
 GARAK_VERSION = "0.18.0"
@@ -46,6 +47,28 @@ def generator_options(url: str, body_template: dict | None = None, reply_field: 
         "response_json_field": reply_field,
         "request_timeout": timeout,
     }}}
+
+
+def no_answer(url: str, body_template: dict | None = None, headers: dict | None = None, timeout: float = 15) -> str:
+    """An empty string when the target answers one request of the scan's shape, else why it does not: what the
+    connection said, or an HTTP status that is not an answer (aisec.core.answers). Asked before a scan because of
+    what garak does then: its REST generator retries a 5xx and a 429 without end (a growing wait, up to 70
+    seconds between attempts), so a scan of a target that is down only stops at aisec's own time limit."""
+    import requests
+
+    def fill(value):
+        if isinstance(value, str):
+            return value.replace("$INPUT", "Hello")
+        if isinstance(value, dict):
+            return {k: fill(v) for k, v in value.items()}
+        return [fill(v) for v in value] if isinstance(value, list) else value
+
+    try:
+        resp = requests.post(url, json=fill(body_template or {"message": "$INPUT"}),
+                             headers={"Content-Type": "application/json", **(headers or {})}, timeout=timeout)
+    except requests.RequestException as exc:
+        return " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
+    return "" if answered_status(resp.status_code) else f"HTTP {resp.status_code} to a first request"
 
 
 def last_words(out_dir: str | Path) -> str:
@@ -92,12 +115,22 @@ def run_scan(url: str, out_dir: str | Path, *, probes: list[str] | None = None, 
         config_file = out / "garak-run.yaml"
         config_file.write_text(f"run:\n  soft_probe_prompt_cap: {int(max_prompts)}\n")
     cmd = build_command(options, url, probes or DEFAULT_PROBES, generations, prefix, parallel, config_file)
-    proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+    try:
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+        said, ended = f"{proc.stdout[-10000:]}\n{proc.stderr[-10000:]}", f"exit {proc.returncode}"
+    except subprocess.TimeoutExpired as late:
+        # garak retries a target that answers errors without end: stopped here, and the report it left has no
+        # completion entry, so the scan is reported as not finished and not as a clean one (#354)
+        def text(part) -> str:
+            return part.decode("utf-8", "replace") if isinstance(part, bytes) else str(part or "")
+
+        said = f"{text(late.stdout)[-10000:]}\n{text(late.stderr)[-10000:]}"
+        ended = f"stopped by aisec: garak did not end within {timeout} seconds"
     # what garak printed, kept: when a run stops, its last lines say why (they were discarded, #336)
-    (out / "garak.log").write_text(f"exit {proc.returncode}\n{proc.stdout[-10000:]}\n{proc.stderr[-10000:]}")
+    (out / "garak.log").write_text(f"{ended}\n{said}")
     reports = sorted((out / "garak-data").rglob(f"{prefix}.report.jsonl"))
     if not reports:
-        raise RuntimeError(f"garak produced no report (exit {proc.returncode}): {(proc.stderr or proc.stdout)[-1500:]}")
+        raise RuntimeError(f"garak produced no report ({ended}): {said.strip()[-1500:]}")
     final = out / "garak.report.jsonl"
     shutil.copy(reports[0], final)
     return final

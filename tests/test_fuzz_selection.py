@@ -92,6 +92,7 @@ def test_fuzz_garak_without_any_report_exits_2_with_what_garak_said(tmp_path, mo
         raise RuntimeError("garak produced no report (exit 1): Unknown run.spec: probes.nosuch.Probe")
 
     monkeypatch.setattr(garak, "run_scan", no_report)
+    monkeypatch.setattr(garak, "no_answer", lambda *a, **k: "")       # the target answered a first request
     assert main(["fuzz", "garak", "--url", "http://127.0.0.1:8083/chat", "--probe", "nosuch.Probe", "--fail-on-vuln",
                  "--out-dir", str(tmp_path)]) == 2          # was a traceback and exit 1, the code of "vulnerable"
     assert "nothing was tested: garak produced no report (exit 1): Unknown run.spec" in capsys.readouterr().err
