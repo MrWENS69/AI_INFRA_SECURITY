@@ -1408,6 +1408,11 @@ uv run aisec bench report out/bench/*.json --out out/bench/all.json         # me
 Results on 4 local models are in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md` ("Model bench"). On CPU a 7B model
 takes about 20 s per call: run one configuration at a time (`--config`), and give each run its own `--out` file.
 
+A configuration whose attempts all went unanswered (the model server is not running, the model is not
+pulled) is marked "not tested (no answer)" in the table and in the results file, with the first error, and
+`aisec bench llm` and `aisec bench report` exit 2. It used to read "0/27 attack cases broken", the best score
+there is. Attempts that got no answer and benign requests that failed are shown next to the scores.
+
 ### In CI and before each commit
 
 The repository is also a GitHub Action (`action.yml`): `aisec audit ai` on the caller's checkout, SARIF uploaded to
@@ -2922,6 +2927,11 @@ uv run aisec aibom diff base.cdx.json pr.cdx.json --accepted .aisec/accepted.yam
 uv run aisec run -i out/aibom-diff.json          # the changes to review go through the loop like any finding
 ```
 
+Both files must be AI-BOMs (CycloneDX documents, what `aisec export aibom` writes). Another file, or the
+output of a step that wrote nothing, is refused with exit code 2: as the new file it used to read as "every
+component removed, 0 to review", and the gate passed. A real AI-BOM that holds no component while the old
+one did is a result: the command says so in a line, and its exit code is unchanged.
+
 Components are matched by identity (package without version, MCP server and its configuration file, model path,
 image and where it runs, service), so an update is a change, not a removal plus an addition.
 
@@ -2959,6 +2969,12 @@ be read as part of the repository.
 uv run aisec export ocsf --out out/aisec.ocsf.json                  # JSON array, from the last cycle
 uv run aisec export ocsf --ndjson --min-severity medium --out out/aisec.ocsf.ndjson   # one event per line
 ```
+
+`--findings` takes a findings file: a JSON object with a `findings` list, what `aisec run` writes as
+`findings-run<N>.json`. The three exports of findings (`sarif`, `gitlab-sast`, `ocsf`) refuse any other
+file with exit code 2 and write nothing. They used to write a report with nothing in it, and an empty
+SARIF uploaded to GitHub code scanning closes the open alerts of the tool. A findings file with no finding
+is still exported: the empty report is then a result.
 
 Each finding becomes an OCSF 1.10.0 Detection Finding (class 2004), the format AWS Security Lake, Splunk, Microsoft
 Sentinel and Google SecOps ingest:

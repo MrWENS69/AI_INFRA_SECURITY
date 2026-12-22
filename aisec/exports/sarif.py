@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from aisec.core.models import Severity
+from aisec.core.targets import read_findings
 
 SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
@@ -83,9 +84,8 @@ def latest_findings(out_dir: str | Path) -> Path | None:
 
 def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", include_all: bool = False,
            min_severity: str = "low") -> dict:
-    data = json.loads(Path(findings_file).read_text())
     floor = Severity.parse(min_severity)
-    findings = [f for f in data.get("findings", []) if Severity.parse(f.get("severity")) >= floor]
+    findings = [f for f in read_findings(findings_file) if Severity.parse(f.get("severity")) >= floor]
     sarif = to_sarif(findings, root, include_all)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(sarif, indent=1))

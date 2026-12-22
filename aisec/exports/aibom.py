@@ -454,6 +454,11 @@ def _what(item: dict, service: bool = False) -> str:
             "platform": "AI platform", "application": "application"}.get(item.get("type", ""), "service" if service else "component")
 
 
+def is_bom(doc) -> bool:
+    """A CycloneDX document: ``bomFormat`` is required by the CycloneDX JSON schema, and ``build`` writes it."""
+    return isinstance(doc, dict) and doc.get("bomFormat") == "CycloneDX"
+
+
 def diff(old: dict, new: dict) -> dict:
     """{added, removed, changed}: lists of {kind, identity, what, old, new}."""
     out: dict[str, list] = {"added": [], "removed": [], "changed": []}

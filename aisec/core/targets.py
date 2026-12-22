@@ -54,3 +54,22 @@ def read_inventories(paths) -> list[dict]:
             raise NothingThere(f"{path} is not an inventory (a JSON object is expected)")
         inventories.append(data)
     return inventories
+
+
+def read_findings(path, bare_list: bool = False) -> list[dict]:
+    """The findings of a findings file: a JSON object with a ``findings`` list, what ``aisec run`` writes as
+    ``findings-run<N>.json`` and what ``aisec ingest --json`` and the collectors write. NothingThere for anything
+    else: such a file used to be exported as a report with nothing in it, which reads as a clean result, and closes
+    the alerts of a code scanning tool when it is uploaded (#377). ``bare_list`` also reads a list of findings that
+    is not empty, which the OCSF export has always accepted; an empty list says nothing about what it is."""
+    data = read_json(path)
+    if isinstance(data, dict) and isinstance(data.get("findings"), list):
+        found = data["findings"]
+    elif bare_list and isinstance(data, list) and data:
+        found = data
+    else:
+        raise NothingThere(f'{path} is not a findings file (a JSON object with a "findings" list is expected: what '
+                           "`aisec run` writes as findings-run<N>.json)")
+    if not all(isinstance(f, dict) for f in found):
+        raise NothingThere(f"{path} is not a findings file (each finding is a JSON object)")
+    return found

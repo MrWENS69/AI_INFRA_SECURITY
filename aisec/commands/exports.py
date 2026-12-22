@@ -101,6 +101,13 @@ def cmd_aibom_diff(args) -> int:
     except (OSError, ValueError) as e:
         print(f"cannot read the AI-BOMs: {e}", file=sys.stderr)
         return 2
+    for path, doc in ((args.old, old), (args.new, new)):
+        # a file that is not an AI-BOM (the wrong file, the output of a step that wrote nothing) holds no component:
+        # as the new one, everything read as removed, which is not something to review, and the gate passed (#378)
+        if not aibom.is_bom(doc):
+            print(f"{path} is not an AI-BOM (a CycloneDX document is expected: `aisec export aibom`): nothing was "
+                  "compared", file=sys.stderr)
+            return 2
     changes = aibom.diff(old, new)
     for label, key in (("added", "added"), ("changed", "changed"), ("removed", "removed")):
         for entry in changes[key]:
@@ -126,6 +133,10 @@ def cmd_aibom_diff(args) -> int:
         Path(args.out).write_text(json.dumps({"format": "aisec-findings",
                                               "findings": [f.to_dict(include_raw=True) for f in findings]}, indent=1))
     review = [f for f in findings if f.fingerprint not in accepted_ids]
+    if changes["removed"] and not (new.get("components") or new.get("services")):
+        # a result, and one worth a look: every AI component is gone, or the new AI-BOM was made from the wrong place
+        print(f"the new AI-BOM ({args.new}) holds no component and no service: all {len(changes['removed'])} of the "
+              "old one read as removed")
     print(f"{len(changes['added'])} added, {len(changes['changed'])} changed, {len(changes['removed'])} removed; "
           f"{len(review)} to review" + (f" -> {args.out}" if args.out else ""))
     if args.fail_on and any(f.severity >= Severity.parse(args.fail_on) for f in review):

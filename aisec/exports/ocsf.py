@@ -12,6 +12,7 @@ from pathlib import Path
 
 from aisec import __version__
 from aisec.core.models import Severity
+from aisec.core.targets import read_findings
 
 OCSF_VERSION = "1.10.0"
 CLASS_UID, CATEGORY_UID, ACTIVITY_CREATE = 2004, 2, 1
@@ -122,8 +123,7 @@ def to_event(f: dict, time_ms: int) -> dict:
 
 def export(findings_file: str | Path, out: str | Path, min_severity: str = "info", ndjson: bool = False) -> list[dict]:
     path = Path(findings_file)
-    data = json.loads(path.read_text())
-    findings = data.get("findings", []) if isinstance(data, dict) else data
+    findings = read_findings(path, bare_list=True)
     floor = Severity.parse(min_severity)
     time_ms = int(path.stat().st_mtime * 1000)   # when the cycle wrote its findings
     events = [to_event(f, time_ms) for f in findings if Severity.parse(f.get("severity")) >= floor]
