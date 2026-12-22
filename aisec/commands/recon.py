@@ -93,6 +93,14 @@ def cmd_recon_azure(args) -> int:
               f"{len(directory['directory_roles'])} directory role assignments read")
         if directory.get("sign_in_not_read"):
             print(f"note: {directory['sign_in_not_read']}: no user is a way in on the paths")
+        access = directory.get("conditional_access")
+        if access:
+            enforced = sum(1 for policy in access["policies"] if policy["state"] == "enabled")
+            print(f"Conditional Access: {len(access['policies'])} policies read ({enforced} enforced), for the named "
+                  "users without a second factor" + ("; security defaults are on" if access.get("security_defaults") else ""))
+        elif directory.get("conditional_access_not_read"):
+            print(f"note: {directory['conditional_access_not_read']}: a user without a second factor is shown as a "
+                  "way in, whatever the policies say")
     elif inv.get("entra_not_read"):
         print(f"note: Microsoft Entra ID was not read ({inv['entra_not_read']}): applications, their owners and "
               "directory roles are not in the graph")

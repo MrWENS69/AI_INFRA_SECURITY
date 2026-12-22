@@ -762,7 +762,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | internet -> application | a client secret that is not expired and older than 90 days, on the application or its service principal (cost 3, as an old AWS access key or GCP service-account key) |
 | owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
 | Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
-| internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access, which may still ask for a second factor at sign-in, is not read, and the move says so |
+| internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access is then read: the move is dropped when the policies close the sign-in, and says why they do not otherwise (see below) |
 | member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
@@ -787,11 +787,43 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   a group may be missing.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
-  holds a role and has no second factor it may use), and `azure-entra-not-read` when Graph could not be read:
-  the graph is then built as before, with principals shown by object id.
-- Not read: Conditional Access, the users the graph does not name, the groups a principal is in when no role
-  names them, roles scoped to an administrative unit, eligible (PIM) assignments, and the permissions an
-  application holds on Microsoft Graph itself.
+  holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
+  `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
+  by object id.
+- Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
+  eligible (PIM) assignments, named locations, and the permissions an application holds on Microsoft Graph
+  itself.
+
+**Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
+account asked for more than its password? (`identity/conditionalAccess/policies` and
+`policies/identitySecurityDefaultsEnforcementPolicy`, permission `Policy.Read.All`, both asked without query
+option.) The rule, and what it rests on in Microsoft's documentation:
+
+- Every enabled policy that applies must be satisfied; a policy in report-only mode is not enforced; an
+  exclusion wins over an inclusion; a group covers its nested groups; a directory role scoped to an
+  administrative unit or to one object is not counted.
+- A user who must do multifactor authentication and has no method is asked to register one. So "require
+  multifactor authentication for all users" does not stop whoever knows the password of such an account: the
+  way in stays, and the move says so. It is closed when an enforced policy also protects the user action
+  **Register security information** for that account (Microsoft's template for it is created in report-only
+  mode: a tenant that never switched it on is not protected). This step is our reading of Microsoft's
+  statements, not a sentence of theirs.
+- A policy that blocks, or that asks for a compliant or hybrid-joined device, closes the sign-in by itself.
+- A policy only counts when its conditions cannot be stepped around: every client app, every device platform
+  (Microsoft: the platform comes from the user agent and "isn't verified"), every location or every location but
+  the trusted ones (the finding then says "from outside the trusted locations"), no risk level.
+- **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
+  applications or with applications left out, on named locations, with a device filter, whose grant is an
+  approved application, a custom control or a strength that gives no multifactor claim, that names guests while
+  the account is one, or that names a directory role the account holds through a group. A policy that is not
+  decided closes nothing: the account stays a way in.
+- To decide "is this account in the group / does it hold the role a policy names", the members of those groups
+  and the holders of those roles are read (up to 40 of each); only the users the graph already names are kept.
+  Of the accounts a policy lists, likewise: an emergency account that the graph does not name is not copied.
+- When Graph refuses the policies (`azure-conditional-access-not-read`), the accounts without a second factor
+  are shown as a way in, and the move says the policies were not read.
+- Checked against Microsoft's published contract (the Graph metadata) and documentation, and on the lab server.
+  Not checked on a live tenant.
 
 **Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
 one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
@@ -830,8 +862,8 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Conditional Access in Microsoft Entra ID, load
-balancers and
+evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
+(named in the output), load balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
 here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
 it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.

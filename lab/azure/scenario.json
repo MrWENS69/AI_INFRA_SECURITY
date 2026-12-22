@@ -1448,27 +1448,37 @@
    "aaaaaaaa-0000-0000-0000-000000000001": {
     "id": "aaaaaaaa-0000-0000-0000-000000000001",
     "displayName": "Wens",
-    "accountEnabled": true
+    "accountEnabled": true,
+    "userType": "Member",
+    "creationType": null
    },
    "aaaaaaaa-0000-0000-0000-000000000004": {
     "id": "aaaaaaaa-0000-0000-0000-000000000004",
     "displayName": "Build operator",
-    "accountEnabled": true
+    "accountEnabled": true,
+    "userType": "Member",
+    "creationType": null
    },
    "aaaaaaaa-0000-0000-0000-000000000002": {
     "id": "aaaaaaaa-0000-0000-0000-000000000002",
     "displayName": "Access reviewer",
-    "accountEnabled": true
+    "accountEnabled": true,
+    "userType": "Member",
+    "creationType": null
    },
    "aaaaaaaa-0000-0000-0000-000000000005": {
     "id": "aaaaaaaa-0000-0000-0000-000000000005",
     "displayName": "Platform engineer",
-    "accountEnabled": true
+    "accountEnabled": true,
+    "userType": "Member",
+    "creationType": null
    },
    "aaaaaaaa-0000-0000-0000-000000000006": {
     "id": "aaaaaaaa-0000-0000-0000-000000000006",
     "displayName": "Night operator",
-    "accountEnabled": true
+    "accountEnabled": true,
+    "userType": "Member",
+    "creationType": null
    }
   },
   "groups": {
@@ -1606,6 +1616,301 @@
      "id": "aaaaaaaa-0000-0000-0000-000000000008"
     }
    ]
+  },
+  "conditional_access": [
+   {
+    "id": "ca000000-0000-0000-0000-000000000001",
+    "templateId": null,
+    "displayName": "CA001: Require multifactor authentication for all users",
+    "createdDateTime": "2026-03-02T09:00:00Z",
+    "modifiedDateTime": null,
+    "state": "enabled",
+    "sessionControls": null,
+    "conditions": {
+     "userRiskLevels": [],
+     "signInRiskLevels": [],
+     "clientAppTypes": [
+      "all"
+     ],
+     "servicePrincipalRiskLevels": [],
+     "insiderRiskLevels": null,
+     "platforms": null,
+     "locations": null,
+     "devices": null,
+     "clientApplications": null,
+     "authenticationFlows": null,
+     "applications": {
+      "includeApplications": [
+       "All"
+      ],
+      "excludeApplications": [],
+      "includeUserActions": [],
+      "includeAuthenticationContextClassReferences": [],
+      "applicationFilter": null
+     },
+     "users": {
+      "includeUsers": [
+       "All"
+      ],
+      "excludeUsers": [
+       "aaaaaaaa-0000-0000-0000-0000000000b9"
+      ],
+      "includeGroups": [],
+      "excludeGroups": [],
+      "includeRoles": [],
+      "excludeRoles": [],
+      "includeGuestsOrExternalUsers": null,
+      "excludeGuestsOrExternalUsers": null
+     }
+    },
+    "grantControls": {
+     "operator": "OR",
+     "builtInControls": [
+      "mfa"
+     ],
+     "customAuthenticationFactors": [],
+     "termsOfUse": [],
+     "authenticationStrength": null
+    }
+   },
+   {
+    "id": "ca000000-0000-0000-0000-000000000002",
+    "templateId": null,
+    "displayName": "CA002: Securing security info registration",
+    "createdDateTime": "2026-03-02T09:00:00Z",
+    "modifiedDateTime": null,
+    "state": "enabledForReportingButNotEnforced",
+    "sessionControls": null,
+    "conditions": {
+     "userRiskLevels": [],
+     "signInRiskLevels": [],
+     "clientAppTypes": [
+      "all"
+     ],
+     "servicePrincipalRiskLevels": [],
+     "insiderRiskLevels": null,
+     "platforms": null,
+     "locations": {
+      "includeLocations": [
+       "All"
+      ],
+      "excludeLocations": [
+       "AllTrusted"
+      ]
+     },
+     "devices": null,
+     "clientApplications": null,
+     "authenticationFlows": null,
+     "applications": {
+      "includeApplications": [],
+      "excludeApplications": [],
+      "includeUserActions": [
+       "urn:user:registersecurityinfo"
+      ],
+      "includeAuthenticationContextClassReferences": [],
+      "applicationFilter": null
+     },
+     "users": {
+      "includeUsers": [
+       "All"
+      ],
+      "excludeUsers": [
+       "aaaaaaaa-0000-0000-0000-0000000000b9"
+      ],
+      "includeGroups": [],
+      "excludeGroups": [],
+      "includeRoles": [],
+      "excludeRoles": [],
+      "includeGuestsOrExternalUsers": null,
+      "excludeGuestsOrExternalUsers": {
+       "guestOrExternalUserTypes": "internalGuest,b2bCollaborationGuest,b2bCollaborationMember,b2bDirectConnectUser,otherExternalUser,serviceProvider",
+       "externalTenants": null
+      }
+     }
+    },
+    "grantControls": {
+     "operator": "OR",
+     "builtInControls": [],
+     "customAuthenticationFactors": [],
+     "termsOfUse": [],
+     "authenticationStrength": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "displayName": "Multifactor authentication",
+      "requirementsSatisfied": "mfa"
+     }
+    }
+   },
+   {
+    "id": "ca000000-0000-0000-0000-000000000003",
+    "templateId": null,
+    "displayName": "CA003: Block legacy authentication",
+    "createdDateTime": "2026-03-02T09:00:00Z",
+    "modifiedDateTime": null,
+    "state": "enabled",
+    "sessionControls": null,
+    "conditions": {
+     "userRiskLevels": [],
+     "signInRiskLevels": [],
+     "clientAppTypes": [
+      "exchangeActiveSync",
+      "other"
+     ],
+     "servicePrincipalRiskLevels": [],
+     "insiderRiskLevels": null,
+     "platforms": null,
+     "locations": null,
+     "devices": null,
+     "clientApplications": null,
+     "authenticationFlows": null,
+     "applications": {
+      "includeApplications": [
+       "All"
+      ],
+      "excludeApplications": [],
+      "includeUserActions": [],
+      "includeAuthenticationContextClassReferences": [],
+      "applicationFilter": null
+     },
+     "users": {
+      "includeUsers": [
+       "All"
+      ],
+      "excludeUsers": [],
+      "includeGroups": [],
+      "excludeGroups": [],
+      "includeRoles": [],
+      "excludeRoles": [],
+      "includeGuestsOrExternalUsers": null,
+      "excludeGuestsOrExternalUsers": null
+     }
+    },
+    "grantControls": {
+     "operator": "OR",
+     "builtInControls": [
+      "block"
+     ],
+     "customAuthenticationFactors": [],
+     "termsOfUse": [],
+     "authenticationStrength": null
+    }
+   },
+   {
+    "id": "ca000000-0000-0000-0000-000000000004",
+    "templateId": null,
+    "displayName": "CA004: Require a compliant device for administrators",
+    "createdDateTime": "2026-03-02T09:00:00Z",
+    "modifiedDateTime": null,
+    "state": "enabled",
+    "sessionControls": null,
+    "conditions": {
+     "userRiskLevels": [],
+     "signInRiskLevels": [],
+     "clientAppTypes": [
+      "all"
+     ],
+     "servicePrincipalRiskLevels": [],
+     "insiderRiskLevels": null,
+     "platforms": null,
+     "locations": null,
+     "devices": null,
+     "clientApplications": null,
+     "authenticationFlows": null,
+     "applications": {
+      "includeApplications": [
+       "All"
+      ],
+      "excludeApplications": [],
+      "includeUserActions": [],
+      "includeAuthenticationContextClassReferences": [],
+      "applicationFilter": null
+     },
+     "users": {
+      "includeUsers": [],
+      "excludeUsers": [],
+      "includeGroups": [],
+      "excludeGroups": [],
+      "includeRoles": [
+       "62e90394-69f5-4237-9190-012177145e10",
+       "194ae4cb-b126-40b2-bd5b-6091b380977d",
+       "158c047a-c907-4556-b7ef-446551a6b5f7",
+       "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"
+      ],
+      "excludeRoles": [],
+      "includeGuestsOrExternalUsers": null,
+      "excludeGuestsOrExternalUsers": null
+     }
+    },
+    "grantControls": {
+     "operator": "OR",
+     "builtInControls": [
+      "compliantDevice"
+     ],
+     "customAuthenticationFactors": [],
+     "termsOfUse": [],
+     "authenticationStrength": null
+    }
+   },
+   {
+    "id": "ca000000-0000-0000-0000-000000000005",
+    "templateId": null,
+    "displayName": "CA005: Block risky sign-ins",
+    "createdDateTime": "2026-03-02T09:00:00Z",
+    "modifiedDateTime": null,
+    "state": "enabled",
+    "sessionControls": null,
+    "conditions": {
+     "userRiskLevels": [],
+     "signInRiskLevels": [
+      "high"
+     ],
+     "clientAppTypes": [
+      "all"
+     ],
+     "servicePrincipalRiskLevels": [],
+     "insiderRiskLevels": null,
+     "platforms": null,
+     "locations": null,
+     "devices": null,
+     "clientApplications": null,
+     "authenticationFlows": null,
+     "applications": {
+      "includeApplications": [
+       "All"
+      ],
+      "excludeApplications": [],
+      "includeUserActions": [],
+      "includeAuthenticationContextClassReferences": [],
+      "applicationFilter": null
+     },
+     "users": {
+      "includeUsers": [
+       "All"
+      ],
+      "excludeUsers": [],
+      "includeGroups": [],
+      "excludeGroups": [],
+      "includeRoles": [],
+      "excludeRoles": [],
+      "includeGuestsOrExternalUsers": null,
+      "excludeGuestsOrExternalUsers": null
+     }
+    },
+    "grantControls": {
+     "operator": "OR",
+     "builtInControls": [
+      "block"
+     ],
+     "customAuthenticationFactors": [],
+     "termsOfUse": [],
+     "authenticationStrength": null
+    }
+   }
+  ],
+  "security_defaults": {
+   "id": "00000000-0000-0000-0000-000000000005",
+   "displayName": "Security Defaults",
+   "description": "Security defaults is a set of basic identity security mechanisms recommended by Microsoft.",
+   "isEnabled": false
   }
  }
 }

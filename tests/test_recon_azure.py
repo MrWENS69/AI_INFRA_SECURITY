@@ -92,12 +92,18 @@ def _check(value, kind, where):
 
 def _graph_check(answer: dict, spec: dict, where: str) -> None:
     """A Microsoft Graph answer of the lab only has the fields selected, which are fields of Graph's metadata."""
-    kinds = {"Edm.String": str, "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
+    kinds = {"Edm.String": (str, type(None)), "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
     if not spec["query"]:   # no $select on this request: whole objects, whose every field is one of the type
         for item in answer["value"] if spec["list"] else [answer]:
             fields = set(item) - {"@odata.type"}      # the annotation that says what a directory object is
             assert set(spec["select"]) <= fields <= set(spec["properties"]), f"{where}: {sorted(fields - set(spec['properties']))}"
-            assert all(isinstance(item[f], kinds[spec["select"][f]]) for f in spec["select"]), where
+            # a complex type is an object, an enumeration a string
+            assert all(isinstance(item[f], kinds.get(spec["select"][f], (dict, str))) for f in spec["select"]), where
+            for dotted, allowed in spec["nested"].items():      # conditions.users of a policy, and so on
+                inner = item
+                for part in dotted.split("."):
+                    inner = (inner or {}).get(part)
+                assert inner is None or set(inner) <= set(allowed), f"{where}.{dotted}: {sorted(set(inner) - set(allowed))}"
         return
     for item in answer["value"] if spec["list"] else [answer]:
         assert set(item) <= set(spec["select"]), f"{where}: not in the metadata extract: {sorted(set(item) - set(spec['select']))}"
@@ -313,7 +319,8 @@ def test_single_step_findings(inv):
     assert set(found) == {"azure-nsg-open-to-internet", "azure-public-ip-without-nsg", "azure-identity-can-assign-roles",
                           "azure-storage-public-container", "azure-storage-shared-key", "azure-keyvault-access-policies",
                           "azure-aks-api-open", "azure-aks-local-accounts", "azure-app-client-secret-old",
-                          "azure-directory-role-on-application", "azure-user-no-mfa"}
+                          "azure-directory-role-on-application", "azure-user-no-mfa",
+                          "azure-conditional-access-not-decided"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -536,9 +543,15 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
     assert not {"secretText", "hint", "key", "customKeyIdentifier"} & {f for spec in GRAPH.values() for f in
                                                                          [*spec["select"], *(x for n in spec["nested"].values() for x in n)]}
     report = "/v1.0/reports/authenticationMethods/userRegistrationDetails/"
-    plain = (report, "/transitiveMembers")   # the two requests sent without any query option
+    # the requests sent without any query option: the report, a group's members, the policies, security defaults
+    plain = ("/transitiveMembers", "/identity/conditionalAccess/policies", "/policies/identitySecurityDefaultsEnforcementPolicy")
     assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
-                             for path, query in lab.graph if not path.startswith(report) and not path.endswith(plain[1]))
+                             for path, query in lab.graph if not path.startswith(report) and not path.endswith(plain))
+    asked_plainly = [query for path, query in lab.graph if path.endswith(plain[1:])]
+    assert asked_plainly and all(set(query) <= {"$skiptoken"} for query in asked_plainly)     # five policies, three per page
+    # what is read inside a policy is what the metadata extract lists for it
+    assert {k: tuple(sorted(v)) for k, v in GRAPH["conditional_access"]["nested"].items()} == \
+        {k: tuple(sorted(v)) for k, v in entra.POLICY_FIELDS.items()}
     members = [(path, query) for path, query in lab.graph if path.endswith("/transitiveMembers")]
     assert members and all(set(query) <= {"$skiptoken"} for _, query in members)
     assert any(query.get("$skiptoken") for _, query in members)        # four members, three per page: the next link
@@ -547,7 +560,12 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
     assert asked and all(query == {} for _, query in asked) and not any(path == report.rstrip("/") for path, _ in lab.graph)
     roles = [query["$filter"] for path, query in lab.graph if path.endswith("/roleAssignments")]
     wanted = [f"roleDefinitionId eq '{template}'" for template in entra.DIRECTORY_ROLES]
-    assert roles[:4] == wanted and set(roles) == set(wanted)                                        # asked per role
+    # asked per role; then the one role a policy names that the graph had not read (Security Administrator)
+    # (the lab server is shared by the tests of this file: the same five requests, once per inventory)
+    extra = "roleDefinitionId eq '194ae4cb-b126-40b2-bd5b-6091b380977d'"
+    assert roles[:5] == [*wanted, extra] and set(roles) == {*wanted, extra} and len(roles) % 5 == 0
+    # a service principal that holds a role is not asked for as a group
+    assert not any(path.startswith("/v1.0/groups/dddddddd") for path, _ in lab.graph)
     pages = sum(1 for path, _ in lab.graph if path == "/v1.0/servicePrincipals")
     assert pages >= 4 and pages % 4 == 0                                                           # ten of them, three per page
     assert not any(path in ("/v1.0/users", "/v1.0/groups") for path, _ in lab.graph)                # the directory is not listed
@@ -680,6 +698,7 @@ def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
                  "--out", str(out), "--paths"]) == 0
     printed = capsys.readouterr().out
     assert "Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 10, 4 directory role assignments read" in printed
+    assert "Conditional Access: 5 policies read (4 enforced), for the named users without a second factor" in printed
     assert "internet -> application ci-deployer: long-lived client secret of application ci-deployer" in printed
     assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--no-entra"]) == 0
@@ -701,12 +720,17 @@ def test_a_user_without_a_second_factor_is_a_way_in(inv):
     edges = _edges(g)
     way_in = edges[(INTERNET, BUILD_USER)]
     assert way_in.cost == 2 and way_in.technique.startswith("password only: user Build operator has no multifactor method it may use")
-    assert "Conditional Access policy may still ask for one at sign-in: not read" in way_in.technique
+    # without Conditional Access in the inventory (not read), the move says so
+    unread = copy.deepcopy(inv)
+    del unread["entra"]["conditional_access"]
+    assert "Conditional Access policy may still ask for one at sign-in: not read" in \
+        _edges(build_graph(unread))[(INTERNET, BUILD_USER)].technique
     assert (INTERNET, f"user:{WENS_OID}") not in edges                     # a second factor: no way in
     # the build operator administers the application that is Global Administrator: a path to the subscription
     assert [edges[pair].cost for pair in ((INTERNET, BUILD_USER), (BUILD_USER, OPS), (OPS, ADMIN))] == [2, 1, 1]
-    # a Global Administrator without a second factor: two steps from the internet to every subscription
-    other = copy.deepcopy(inv)
+    # a Global Administrator without a second factor: two steps from the internet to every subscription (here
+    # without Conditional Access: with the lab's policies, the next tests)
+    other = copy.deepcopy(unread)
     other["entra"]["users"][WENS_OID]["mfa_capable"] = False
     owner = build_graph(other).shortest(ADMIN)
     assert owner.nodes == [INTERNET, f"user:{WENS_OID}", ADMIN] and owner.cost == 2    # it is Owner of the subscription too
@@ -750,6 +774,8 @@ def test_the_report_may_not_be_readable(tmp_path, capsys):
     reason = "Microsoft Graph refused the authentication methods report (AuditLog.Read.All)"
     assert got["entra"]["sign_in_not_read"] == reason and reason in capsys.readouterr().out
     assert all("mfa_capable" not in u for u in got["entra"]["users"].values())
+    # no account is known to lack a second factor: Conditional Access is not read at all
+    assert "conditional_access" not in got["entra"] and not any("conditionalAccess" in path for path, _ in server.graph)
     assert {"call": "graph.registration", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
     g = build_graph(got)
     assert not any(src == INTERNET and dst.startswith("user:") for src, dst in _edges(g))   # nothing is assumed
@@ -822,4 +848,222 @@ def test_members_that_cannot_be_read_or_only_in_part(tmp_path):
     finally:
         server.shutdown()
     assert 4 < len(members) <= 6 and len(recon.requests) == 2      # stopped after the page that passed the limit
+
+
+# ---------------------------------------------------------------- Conditional Access (#238)
+from aisec.paths import conditional_access as ca  # noqa: E402
+
+NIGHT_OID, BREAK_GLASS = NIGHT[5:], "aaaaaaaa-0000-0000-0000-0000000000b9"
+MFA_ALL, REGISTRATION, LEGACY, DEVICE_ADMINS, RISKY = range(5)       # the lab's five policies, in order
+
+
+def _policy(inv, index, **changes):
+    policy = inv["entra"]["conditional_access"]["policies"][index]
+    for key, value in changes.items():
+        if isinstance(value, dict) and isinstance(policy.get(key), dict):
+            policy[key].update(value)
+        else:
+            policy[key] = value
+    return policy
+
+
+def test_policies_are_kept_as_what_they_ask_of_whom(inv):
+    access = inv["entra"]["conditional_access"]
+    assert [p["name"][:5] for p in access["policies"]] == ["CA001", "CA002", "CA003", "CA004", "CA005"]
+    assert access["security_defaults"] is False and access["groups"] == {}
+    registration = access["policies"][REGISTRATION]
+    assert registration == {
+        "id": "ca000000-0000-0000-0000-000000000002", "name": "CA002: Securing security info registration",
+        "state": "enabledForReportingButNotEnforced",
+        # the emergency account the policy leaves out is not one the graph names: its id is not kept
+        "users": {"include": ["All"], "exclude": [], "include_groups": [], "exclude_groups": [], "include_roles": [],
+                  "exclude_roles": [], "include_guests": False, "exclude_guests": True},
+        "applications": {"all": False, "selected": 0, "excluded": 0, "filtered": False,
+                         "user_actions": ["urn:user:registersecurityinfo"]},
+        "client_apps": ["all"], "locations": {"include": ["All"], "exclude": ["AllTrusted"]}, "platforms": None,
+        "other_conditions": [],
+        "grant": {"operator": "OR", "controls": [], "strength": {"name": "Multifactor authentication", "satisfies": "mfa"},
+                  "terms_of_use": False, "custom": False}}
+    assert BREAK_GLASS not in json.dumps(inv["entra"])
+    assert access["policies"][RISKY]["other_conditions"] == ["signInRiskLevels"]
+    # who holds the roles a policy names: themselves on the whole directory, on one object only, or through a group
+    assert access["roles"] == {
+        "62e90394-69f5-4237-9190-012177145e10": {"direct": [WENS_OID], "scoped": [], "through_groups": []},
+        "158c047a-c907-4556-b7ef-446551a6b5f7": {"direct": [], "scoped": [BUILD_OID], "through_groups": []},
+        "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3": {"direct": [], "scoped": [], "through_groups": [ENGINEER[5:], NIGHT_OID]},
+        "194ae4cb-b126-40b2-bd5b-6091b380977d": {"direct": [], "scoped": [], "through_groups": []}}
+
+
+def test_multifactor_for_everyone_does_not_stop_an_account_without_a_method(inv):
+    """Microsoft: a user who must do multifactor authentication and has none is asked to register one. The lab's
+    tenant requires it of everyone, and left the policy that protects the registration in report-only mode."""
+    verdict = ca.sign_in(inv["entra"], BUILD_OID)
+    assert not verdict.closed and verdict.undecided == []
+    assert verdict.why == (
+        "Conditional Access asks for multifactor authentication (CA001: Require multifactor authentication for all "
+        "users), but the account has no method: whoever signs in with the password is asked to register one, and no "
+        "enforced policy protects that registration; in report-only mode, so not enforced: CA002: Securing security "
+        "info registration")
+    edges = _edges(build_graph(inv))
+    assert verdict.why in edges[(INTERNET, BUILD_USER)].technique and edges[(INTERNET, BUILD_USER)].cost == 2
+    finding = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa" and "Build operator" in f.title)
+    assert finding.severity == Severity.HIGH and "is asked to register one" in finding.description
+    assert "Register security information" in finding.remediation
+    # the policies that do not count here, and why: legacy clients only, a role held on one application only
+    # (Conditional Access does not count a role scoped to an object), only when the sign-in is rated risky
+    policies = inv["entra"]["conditional_access"]["policies"]
+    assert ca.reaches(policies[LEGACY]) == (False, "", False) and ca.reaches(policies[RISKY]) == (False, "", False)
+    assert ca.covers(policies[DEVICE_ADMINS], BUILD_OID, inv["entra"]["users"][BUILD_OID],
+                     inv["entra"]["conditional_access"]) == (False, "")
+    # no policy at all, then security defaults
+    bare = copy.deepcopy(inv)
+    bare["entra"]["conditional_access"]["policies"] = []
+    assert ca.sign_in(bare["entra"], BUILD_OID).why == \
+        "no enforced Conditional Access policy asks this account for more than its password"
+    bare["entra"]["conditional_access"]["security_defaults"] = True
+    assert ca.sign_in(bare["entra"], BUILD_OID).why.startswith("security defaults are on: every user is asked to register")
+    assert (INTERNET, BUILD_USER) in _edges(build_graph(bare))
+
+
+def test_the_registration_policy_enforced_closes_the_way_in(inv):
+    _policy(inv, REGISTRATION, state="enabled")
+    verdict = ca.sign_in(inv["entra"], BUILD_OID)
+    assert verdict.closed and verdict.outside_trusted_only            # the template leaves the trusted locations out
+    assert verdict.by == ["CA001: Require multifactor authentication for all users",
+                          "CA002: Securing security info registration"]
+    g = build_graph(inv)
+    assert (INTERNET, BUILD_USER) not in _edges(g) and (BUILD_USER, OPS) in _edges(g)      # what it holds is still there
+    finding = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa" and "Build operator" in f.title)
+    assert finding.severity == Severity.LOW
+    assert finding.title.endswith("Conditional Access closes its sign-in from outside the trusted locations")
+    assert "From a trusted location, the password is still enough." in finding.description
+    # the registration protected, but nothing asks for a second factor at sign-in: the password signs in
+    alone = copy.deepcopy(inv)
+    _policy(alone, MFA_ALL, state="disabled")
+    opened = ca.sign_in(alone["entra"], BUILD_OID)
+    assert not opened.closed and opened.why.startswith("registering a method is protected (CA002")
+    # an exclusion wins over an inclusion: the account left out of the registration policy is a way in again
+    out = copy.deepcopy(inv)
+    _policy(out, REGISTRATION, users={"exclude": [BUILD_OID]})
+    assert not ca.sign_in(out["entra"], BUILD_OID).closed and ca.sign_in(out["entra"], NIGHT_OID).closed
+    # the template leaves guests and external users out: for a guest, it is not known whether that names it
+    guest = copy.deepcopy(inv)
+    guest["entra"]["users"][BUILD_OID]["guest_or_external"] = True
+    undecided = ca.sign_in(guest["entra"], BUILD_OID)
+    assert not undecided.closed and undecided.undecided == [(
+        "CA002: Securing security info registration",
+        "whether the account is one of the guests or external users it names is not known")]
+    assert "not decided: CA002" in _edges(build_graph(guest))[(INTERNET, BUILD_USER)].technique
+
+
+def test_a_policy_that_blocks_or_wants_a_managed_device_closes_by_itself(inv):
+    access = inv["entra"]["conditional_access"]
+    # the night operator is an Application Administrator through a group: whether a role policy counts that is
+    # not said by Microsoft, so the policy is named and closes nothing
+    verdict = ca.sign_in(inv["entra"], NIGHT_OID)
+    assert not verdict.closed and verdict.undecided == [(
+        "CA004: Require a compliant device for administrators",
+        "the account holds a directory role it names through a group, and Microsoft does not say whether that counts")]
+    listed = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-conditional-access-not-decided")
+    assert listed.severity == Severity.LOW and "CA004" in listed.description and "closes nothing" in listed.description
+    # the same role held by the account itself, on the whole directory: a password has no compliant device
+    access["roles"]["9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"] = {"direct": [NIGHT_OID], "scoped": [], "through_groups": []}
+    closed = ca.sign_in(inv["entra"], NIGHT_OID)
+    assert closed.closed and closed.by == ["CA004: Require a compliant device for administrators"]
+    assert not closed.outside_trusted_only and (INTERNET, NIGHT) not in _edges(build_graph(inv))
+    assert "azure-conditional-access-not-decided" not in {f.rule_id for f in azure_findings.parse(inv)}
+    # a Global Administrator without a second factor: it holds the role itself, the same policy closes its sign-in
+    inv["entra"]["users"][WENS_OID]["mfa_capable"] = False
+    assert ca.sign_in(inv["entra"], WENS_OID).by == ["CA004: Require a compliant device for administrators"]
+    assert (INTERNET, f"user:{WENS_OID}") not in _edges(build_graph(inv))
+
+    # what a grant asks of whoever has only the password
+    def asks(*controls, operator="OR", **more):
+        return ca.asks({"grant": {"operator": operator, "controls": list(controls), "strength": None,
+                                  "terms_of_use": False, "custom": False, **more}})
+    assert asks("block") == ca.BLOCK and asks("mfa") == ca.FACTOR and asks("compliantDevice") == ca.DEVICE
+    assert asks("mfa", "compliantDevice") == ca.FACTOR                    # one of them: the factor is the easier one
+    assert asks("mfa", "compliantDevice", operator="AND") == ca.DEVICE     # both
+    assert asks("mfa", terms_of_use=True) == "" and asks("mfa", terms_of_use=True, operator="AND") == ca.FACTOR
+    assert asks("approvedApplication") is None and asks("mfa", custom=True) is None
+    assert asks(strength={"name": "Custom", "satisfies": "none"}) is None and ca.asks({"grant": None}) == ""
+
+
+def test_conditions_the_attacker_chooses_and_conditions_that_are_not_read(inv):
+    def reach(**conditions):
+        return ca.reaches({"client_apps": ["all"], "platforms": None, "locations": None, "other_conditions": [], **conditions})
+    assert reach() == (True, "", False)
+    assert reach(client_apps=["browser"]) == (False, "", False)                       # a desktop client is not covered
+    assert reach(client_apps=["browser", "mobileAppsAndDesktopClients"]) == (None, "it leaves legacy authentication clients out", False)
+    # the platform is what the client says it is (Microsoft: "this information isn't verified")
+    assert reach(platforms={"include": ["android", "iOS"], "exclude": []}) == (False, "", False)
+    assert reach(platforms={"include": ["all"], "exclude": []}) == (True, "", False)
+    assert reach(locations={"include": ["All"], "exclude": ["AllTrusted"]}) == (True, "", True)
+    assert reach(locations={"include": ["AllTrusted"], "exclude": []}) == (False, "", False)
+    assert reach(locations={"include": ["All"], "exclude": ["11111111-0000-0000-0000-000000000001"]})[:2] == \
+        (None, "it leaves named locations out, which are not read")
+    assert reach(locations={"include": ["11111111-0000-0000-0000-000000000001"], "exclude": []})[0] is None
+    assert reach(other_conditions=["devices"])[:2] == (None, "it sets a condition that is not evaluated (devices)")
+    assert reach(other_conditions=["userRiskLevels", "devices"]) == (False, "", False)
+    # a policy on selected applications is named, not decided
+    _policy(inv, MFA_ALL, applications={"all": False, "selected": 1})
+    verdict = ca.sign_in(inv["entra"], BUILD_OID)
+    assert not verdict.closed and verdict.undecided == [("CA001: Require multifactor authentication for all users",
+                                                         "it targets selected applications")]
+    assert verdict.why.startswith("no enforced Conditional Access policy asks this account for more than its password")
+
+
+def test_groups_and_roles_a_policy_names_are_read_for_the_named_users_only(tmp_path):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    graph = scenario["graph"]
+    staff, vendors = "aaaaaaaa-0000-0000-0000-0000000000a1", "aaaaaaaa-0000-0000-0000-0000000000a2"
+    graph["group_members"][staff] = [{"@odata.type": "#microsoft.graph.user", "id": BUILD_OID},
+                                     {"@odata.type": "#microsoft.graph.user", "id": "aaaaaaaa-0000-0000-0000-0000000000c1"}]
+    registration = graph["conditional_access"][REGISTRATION]
+    registration["state"] = "enabled"
+    registration["conditions"]["users"].update(includeUsers=[], includeGroups=[staff], excludeGroups=[vendors])
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    access = got["entra"]["conditional_access"]
+    # of the members, only the users the graph names; a group that does not exist has nobody in it
+    assert access["groups"] == {staff: {"members": [BUILD_OID]}, vendors: {"members": []}}
+    assert got["errors"] == [] and "aaaaaaaa-0000-0000-0000-0000000000c1" not in json.dumps(got["entra"])
+    assert ca.sign_in(got["entra"], BUILD_OID).closed                 # in the group the policy names
+    assert not ca.sign_in(got["entra"], NIGHT_OID).closed             # not in it: the registration is not protected
+    assert (INTERNET, BUILD_USER) not in _edges(build_graph(got)) and (INTERNET, NIGHT) in _edges(build_graph(got))
+    # members that cannot be read: nobody is put in or out of the policy by guesswork
+    access["groups"][staff] = {"not_read": True}
+    verdict = ca.sign_in(got["entra"], BUILD_OID)
+    assert not verdict.closed and verdict.undecided[0][1] == "the members of a group it names were not read"
+
+
+def test_conditional_access_may_not_be_readable(tmp_path, capsys):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["graph"]["conditional_access"] = None            # no Policy.Read.All
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        from aisec.cli import main
+
+        out = tmp_path / "az.json"
+        code = main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{server.server_address[1]}",
+                     "--out", str(out)])
+        refused = requests.get(f"http://127.0.0.1:{server.server_address[1]}/v1.0/identity/conditionalAccess/policies",
+                               params={"$select": "id"}, timeout=5)
+    finally:
+        server.shutdown()
+    got = json.loads(out.read_text())
+    reason = "Microsoft Graph did not give the Conditional Access policies (Policy.Read.All)"
+    assert code == 0 and refused.status_code == 400           # the lab answers this request without query options only
+    assert got["entra"]["conditional_access_not_read"] == reason and "conditional_access" not in got["entra"]
+    assert f"note: {reason}: a user without a second factor is shown as a way in" in capsys.readouterr().out
+    assert {"call": "graph.conditional_access", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    assert "not read" in _edges(build_graph(got))[(INTERNET, BUILD_USER)].technique      # still a way in, and it says so
+    rules = {f.rule_id: f for f in azure_findings.parse(got)}
+    assert rules["azure-conditional-access-not-read"].severity == Severity.LOW and "azure-user-no-mfa" in rules
+    assert "Policy.Read.All" in rules["azure-conditional-access-not-read"].remediation
 
