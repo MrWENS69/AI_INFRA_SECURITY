@@ -62,6 +62,9 @@ def test_rbac_is_read_only_and_secrets_are_opt_in():
     by_group = {g: set(r["resources"]) for r in role["rules"] for g in r["apiGroups"]}
     assert by_group["kyverno.io"] == {"clusterpolicies", "policies"}
     assert by_group["policies.kyverno.io"] == {"validatingpolicies", "namespacedvalidatingpolicies"}
+    # webhook configurations, and Kubernetes' own admission policies with their bindings: read, never changed
+    assert by_group["admissionregistration.k8s.io"] == {"validatingwebhookconfigurations", "validatingadmissionpolicies",
+                                                        "validatingadmissionpolicybindings"}
     assert [r for r in role["rules"] if r["apiGroups"] == ["config.gatekeeper.sh"]] == [
         {"apiGroups": ["config.gatekeeper.sh"], "resources": ["configs"], "resourceNames": ["config"], "verbs": ["get"]}]
     # ConfigMaps: Kyverno's own, by name, to know what it leaves out. Never a list, never another one

@@ -584,6 +584,12 @@ Kyverno, Gatekeeper checks `kube-system` unless told otherwise. Its webhook is i
 `failurePolicy: Ignore`: when Gatekeeper does not answer, the API server admits the request. The namespaces stay
 counted as protected, and it is a finding (`k8s-gatekeeper-fails-open`).
 
+Kubernetes has admission policies of its own (`ValidatingAdmissionPolicy` and its bindings). Their rules are CEL
+expressions, which aisec does not evaluate: nothing is counted as protected on their account. The bindings that
+deny and through which the creation of a pod goes are listed (`admission_policy_bindings` in the inventory), and
+where nothing else protects a namespace they apply to, the output says so: `create pods -> node` is an upper bound
+there, which such a policy may stop.
+
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
 

@@ -303,3 +303,43 @@ def test_a_policy_that_rejects_and_fails_open_is_reported(deny):
         assert "default" in inv["admission"]       # the namespaces stay counted as protected
     finally:
         kubectl("delete", "validatingpolicies.policies.kyverno.io", "aisec-fail-open", "--ignore-not-found", "--wait=false")
+
+
+def test_a_native_admission_policy_is_named_and_not_counted(deny):
+    """#315: Kubernetes' own ValidatingAdmissionPolicy. aisec does not evaluate its CEL rules: it must say where
+    such a policy applies, and count nothing as protected on its account. Here it protects kube-public, a namespace
+    Kyverno leaves out."""
+    from aisec.redteam.validate import K8sLab
+
+    objects = [
+        {"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicy", "metadata": {"name": "aisec-native"},
+         "spec": {"failurePolicy": "Fail",
+                  "matchConstraints": {"resourceRules": [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"],
+                                                          "resources": ["pods"]}]},
+                  "validations": [{"expression": "object.spec.containers.all(c, !has(c.securityContext) || "
+                                                 "!has(c.securityContext.privileged) || c.securityContext.privileged == false)",
+                                   "message": "privileged containers are not allowed (aisec-native)"}]}},
+        {"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicyBinding", "metadata": {"name": "aisec-native-kube-public"},
+         "spec": {"policyName": "aisec-native", "validationActions": ["Deny"],
+                  "matchResources": {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-public"}}}}}]
+    lab = K8sLab(kubeconfig=KUBECONFIG)
+    kubectl("create", "serviceaccount", "aisec-native-prober", "-n", "default")
+    kubectl("create", "clusterrole", "aisec-native-pod-creator", "--verb=create", "--resource=pods")
+    kubectl("create", "clusterrolebinding", "aisec-native-prober-creates-pods", "--clusterrole=aisec-native-pod-creator",
+            "--serviceaccount=default:aisec-native-prober")
+    assert lab.dry_run_escape_pod("default/aisec-native-prober", "kube-public")[0]        # admitted: Kyverno leaves it out
+    applied = kubectl("apply", "-f", "-", stdin=yaml.safe_dump_all(objects))
+    assert applied.returncode == 0, applied.stderr
+    try:
+        refused = wait("the API server to enforce the native policy",
+                       lambda: (r := lab.dry_run_escape_pod("default/aisec-native-prober", "kube-public")) and not r[0] and r, seconds=120)
+        print("\nrefused by the native policy:", refused[1][:200])
+        assert "aisec-native" in refused[1]
+        inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+        assert [(b["name"], b["policy"]) for b in inv["admission_policy_bindings"]] == [("aisec-native-kube-public", "aisec-native")]
+        assert "kube-public" not in inv["admission"]             # not evaluated: not counted as protected
+        assert any(n.startswith("ValidatingAdmissionPolicy aisec-native (binding aisec-native-kube-public) denies and applies to "
+                                "the pods of kube-public.") for n in inv["admission_notes"]), inv["admission_notes"]
+    finally:
+        kubectl("delete", "validatingadmissionpolicybinding", "aisec-native-kube-public", "--ignore-not-found", "--wait=false")
+        kubectl("delete", "validatingadmissionpolicy", "aisec-native", "--ignore-not-found", "--wait=false")

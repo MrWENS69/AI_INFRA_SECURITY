@@ -17,6 +17,10 @@ minor version may change Python import paths, never the command line without a n
   `k8s-kyverno-fails-open` (MEDIUM), as Gatekeeper's webhook is since v0.4.7: when Kyverno does not answer, the
   API server admits what they reject. Which policies are concerned is read on each policy, and confirmed by a
   webhook of Kyverno with `failurePolicy: Ignore` in the cluster. The namespaces stay counted as protected. (#314)
+- `aisec recon k8s` lists the admission policies of Kubernetes itself (`ValidatingAdmissionPolicy` bindings that
+  deny and apply to pods) and says where they apply. Their CEL rules are not evaluated, so nothing is counted as
+  protected on their account: the output tells that `create pods -> node` is an upper bound in those
+  namespaces. Before, nothing mentioned them. The Helm chart's role reads them. (#315)
 
 ### Fixed
 

@@ -338,8 +338,30 @@ def issues(inv: dict) -> list[dict]:
     return out
 
 
+def native_not_evaluated(inv: dict, protected: dict[str, str]) -> list[str]:
+    """Notes on the admission policies of Kubernetes itself (ValidatingAdmissionPolicy) that deny and apply to
+    pods. Their rules are CEL expressions, not evaluated here: nothing is counted as protected on their account,
+    and where nothing else protects a namespace, the move to the node is an upper bound."""
+    notes = []
+    for b in inv.get("admission_policy_bindings") or []:
+        where = sorted(n["name"] for n in inv.get("namespaces", [])
+                       if n["name"] not in protected and all(netpol.selector_matches(
+                           s, {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})})
+                           for s in b.get("namespace_selectors") or []))
+        if where:
+            notes.append(f"ValidatingAdmissionPolicy {b.get('policy', '')} (binding {b.get('name', '')}) denies and applies to "
+                         f"the pods of {', '.join(where)}. Its rules are CEL expressions, not evaluated here: "
+                         "create pods -> node is kept there as an upper bound")
+    return notes
+
+
 def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], list[str]]:
     """Return ({namespace: why new escape pods are rejected}, notes). Namespaces not listed are not protected."""
+    blocked, notes = _evaluate(inv, kyverno)
+    return blocked, notes + native_not_evaluated(inv, blocked)
+
+
+def _evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], list[str]]:
     blocked: dict[str, str] = {}
     notes: list[str] = []
     namespaces = [n["name"] for n in inv.get("namespaces", [])]

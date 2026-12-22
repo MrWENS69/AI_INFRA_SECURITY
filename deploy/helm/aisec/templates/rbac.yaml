@@ -22,7 +22,7 @@ rules:
     resources: [roles, clusterroles, rolebindings, clusterrolebindings]
     verbs: [get, list, watch]
   - apiGroups: [admissionregistration.k8s.io]
-    resources: [validatingwebhookconfigurations]
+    resources: [validatingwebhookconfigurations, validatingadmissionpolicies, validatingadmissionpolicybindings]
     verbs: [get, list]
   - apiGroups: [apps]
     resources: [daemonsets]

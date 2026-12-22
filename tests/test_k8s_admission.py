@@ -573,3 +573,69 @@ def test_kyverno_policies_that_reject_and_fail_open_are_a_finding():
                                 "kyverno_webhooks": [{**ignore, "name": "validate.kyverno.svc-ignore"}]})
         assert got == [{"code": "kyverno-fails-open", "webhooks": ["validate.kyverno.svc-ignore"], "enforced": ["high-priority-security"]}]
     assert not admission.fails_open(_policy("Enforce")) and not admission.fails_open(deny[0])
+
+
+# ------------------------------------------------------------------ #315: Kubernetes' own admission policies, listed and not evaluated
+PODS = [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["pods"]}]
+
+
+def _vap(name: str, rules=None, **spec) -> dict:
+    return {"metadata": {"name": name}, "spec": {"matchConstraints": {"resourceRules": PODS if rules is None else rules},
+                                                 "validations": [{"expression": "object.spec.hostNetwork != true"}], **spec}}
+
+
+def _binding(name: str, policy: str, actions=("Deny",), **spec) -> dict:
+    return {"metadata": {"name": name}, "spec": {"policyName": policy, "validationActions": list(actions), **spec}}
+
+
+def test_native_admission_policies_that_deny_pods_are_listed_and_not_counted():
+    from aisec.collectors.kubernetes.recon import native_bindings
+
+    prod = {"matchLabels": {"env": "prod"}}
+    policies = [_vap("no-host-network"), _vap("only-deployments", rules=[{**PODS[0], "apiGroups": ["apps"], "resources": ["deployments"]}]),
+                _vap("skippable", failurePolicy="Ignore", matchConstraints={"resourceRules": PODS, "namespaceSelector": prod})]
+    bindings = [_binding("everywhere", "no-host-network"),
+                _binding("prod-only", "skippable", matchResources={"namespaceSelector": {"matchLabels": {"team": "shop"}}}),
+                _binding("warns", "no-host-network", actions=("Warn", "Audit")),          # does not deny
+                _binding("orphan", "deleted-policy"),                                    # "invalid and will be ignored"
+                _binding("deployments", "only-deployments"),                             # pods are not sent to it
+                _binding("narrowed", "no-host-network", matchResources={"resourceRules": [{**PODS[0], "resources": ["services"]}]})]
+    kept = native_bindings(policies, bindings)
+    assert kept == [
+        {"name": "everywhere", "policy": "no-host-network", "namespace_selectors": [], "object_selectors": False, "failure_policy": "Fail"},
+        {"name": "prod-only", "policy": "skippable", "namespace_selectors": [prod, {"matchLabels": {"team": "shop"}}],
+         "object_selectors": False, "failure_policy": "Ignore"}]
+    namespaces = [{"name": "shop", "labels": {"env": "prod", "team": "shop"}}, {"name": "ci", "labels": {"env": "prod"}},
+                  {"name": "jobs", "labels": {admission.PSA_LABEL: "baseline"}}]
+    blocked, notes = admission.evaluate({"namespaces": namespaces, "admission_policy_bindings": kept})
+    # nothing is counted as protected on their account; where nothing else protects, the move is an upper bound
+    assert blocked == {"jobs": "Pod Security 'baseline' enforced"}
+    assert notes == [
+        "ValidatingAdmissionPolicy no-host-network (binding everywhere) denies and applies to the pods of ci, shop. Its "
+        "rules are CEL expressions, not evaluated here: create pods -> node is kept there as an upper bound",
+        "ValidatingAdmissionPolicy skippable (binding prod-only) denies and applies to the pods of shop. Its rules are CEL "
+        "expressions, not evaluated here: create pods -> node is kept there as an upper bound"]
+    # every namespace it applies to is already protected: nothing to say
+    assert admission.evaluate({"namespaces": namespaces[2:], "admission_policy_bindings": kept}) == ({"jobs": "Pod Security 'baseline' enforced"}, [])
+    assert native_bindings([], bindings) == [] and native_bindings(policies, []) == []
+
+
+def test_the_collector_lists_native_admission_policies():
+    from aisec.collectors.kubernetes.recon import K8sRecon
+
+    class Api(FakeApi):
+        def get(self, url, params=None, timeout=None, verify=None, headers=None):
+            if url.endswith("/validatingadmissionpolicies"):
+                return _Resp({"items": [_vap("no-host-network")]})
+            if url.endswith("/validatingadmissionpolicybindings"):
+                return _Resp({"items": [_binding("everywhere", "no-host-network")]})
+            if url.endswith("/api/v1/namespaces"):
+                return _Resp({"items": [{"metadata": {"name": "shop", "labels": {}}}]})
+            return super().get(url, params, timeout, verify, headers)
+
+    inv = K8sRecon(api="http://127.0.0.1:8001", session=Api()).collect()
+    assert [(b["name"], b["policy"]) for b in inv["admission_policy_bindings"]] == [("everywhere", "no-host-network")]
+    assert inv["admission"] == {} and any("ValidatingAdmissionPolicy no-host-network (binding everywhere)" in n for n in inv["admission_notes"])
+    # an API server without them, or with none that denies pods: no key, no note
+    plain = K8sRecon(api="http://127.0.0.1:8001", session=FakeApi()).collect()
+    assert "admission_policy_bindings" not in plain and plain["admission_notes"] == []
