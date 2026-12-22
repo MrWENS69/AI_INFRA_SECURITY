@@ -126,7 +126,9 @@ def test_in_audit_recon_reads_the_policies_and_says_they_only_report(audit):
     # the webhooks that evaluate policies: sent the pods, not called for kube-system nor for Kyverno's namespace
     assert inv["kyverno_webhooks"] and all(w["name"].startswith("vpol.validate.kyverno.svc") and w["pods"] and not w["object_selector"]
                                            for w in inv["kyverno_webhooks"])
-    assert all(w["namespace_selector"] == json.loads(default["webhooks"])["namespaceSelector"] for w in inv["kyverno_webhooks"])
+    excluded = json.loads(default["webhooks"])["namespaceSelector"]["matchExpressions"]      # NotIn kube-system, NotIn kyverno
+    assert all(w["namespace_selector"].get("matchExpressions") == excluded and not w["namespace_selector"].get("matchLabels")
+               for w in inv["kyverno_webhooks"]), inv["kyverno_webhooks"]
 
 
 def test_every_risky_shape_is_refused_and_kyverno_names_the_control(deny):
