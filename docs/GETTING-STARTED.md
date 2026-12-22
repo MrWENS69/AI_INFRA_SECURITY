@@ -165,6 +165,13 @@ the sites that did not answer, look at the others, and exit 2 when one was left 
 that does not answer, TruffleHog on a folder that is not there and the cloud inventories on an endpoint that
 does not answer already failed.
 
+The same holds for the three other collectors that go to a target. `zap-baseline` asks the site that first
+request too, and ZAP is not started on a site that does not answer. `sast` reads, in Semgrep's own report,
+the list of the files it scanned: when it is empty (an empty folder, which is what a volume that is not
+mounted looks like, or no file of the profile's languages), the run fails and nothing is written, where it
+gave "0 finding(s)". `recon-host` fails when the host does not answer over ssh. On the command line,
+`aisec scan zap`, `aisec sast` and `aisec recon host` say it in one line and exit 2.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)
@@ -1539,9 +1546,19 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   given the advisories whose title names its own stream, which `aisec recon host` reads from rpm (the
   `Modularitylabel` tag of each package). For the nodejs:20 build AlmaLinux 8.9 shipped, that is 6 advisories
   and a build of the stream 20 to install, where 35 were reported before, with a build of the stream 26 as the
-  fix. An advisory of a module whose title names no stream (6 of 490 on AlmaLinux 8 when this was written)
-  cannot be given to a stream: it is left out, and counted in the output. On a host that does not say the
-  stream of its packages, they are not asked at all, and counted.
+  fix. On a host that does not say the stream of its packages, they are not asked at all, and counted.
+
+  A few advisories of a module name no stream in their title ("Moderate: ruby security update": 6 of 484 on
+  AlmaLinux 8 and 7 of 423 on Rocky Linux 8 when this was measured), and nothing else in the OSV record does.
+  What does is the build of the fix: every package of one module build carries the same tag in its release
+  (`.module_el8.10.0+3871+342e2c2f`), and the distribution's AppStream repository lists each module build
+  with its stream and its packages (`modules.yaml`). So, for such an advisory only, aisec reads that file
+  (`repo.almalinux.org`, `dl.rockylinux.org`; checked against the checksum the repository gives for it, kept
+  in the cache; nothing about the host is sent) and gives the advisory the stream its fix was built for: it is
+  kept for a package of that stream, and not for one of another stream. Nothing is read from the version
+  number. It stays not decided, left out and counted in the output, when the build is no longer in the
+  repository's metadata (an older build), when one package is shipped by the builds of two modules, when the
+  repository cannot be read, and on Red Hat, whose repositories need an entitlement.
 - **openSUSE Leap**: advisories are filed under the source package, and OSV has no severity for them: the
   packages with a fix to install come as one finding that says "not rated by the distribution in OSV" (a
   vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119

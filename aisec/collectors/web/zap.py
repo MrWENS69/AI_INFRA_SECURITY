@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.collectors.web.recon import NotReached, unreachable
 from aisec.core.models import findings_document
 from aisec.core.scope import check_target
 from aisec.ingest import zap as zap_parser
@@ -45,6 +46,11 @@ def command(url: str, runtime: str = "docker", minutes: int = 1) -> list[str]:
 def scan(url: str, out_dir: str | Path, scope: tuple[str, ...] = (), authorized: bool = False, minutes: int = 1,
          timeout: int = 900) -> dict:
     check_target(url, scope, authorized)  # before anything starts
+    # a site that does not answer is not scanned, as for the web reconnaissance and nuclei (#356): what ZAP reports
+    # for such a site is then never read as a result
+    silent = unreachable(url)
+    if silent:
+        raise NotReached(f"{url} did not answer: {silent}. ZAP was not started")
     work = Path(out_dir)
     work.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(command(url, engine(), minutes), capture_output=True, text=True, timeout=timeout)

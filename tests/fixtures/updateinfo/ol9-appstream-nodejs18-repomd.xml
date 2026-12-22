@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">515ba881cae50f6ebf9710d07800b541be5f022d9d32c85e7b5ea731b9977307</checksum>
+  <location href="repodata/ol9-appstream-nodejs18-updateinfo.xml.gz" />
+  <size>8700</size>
+ </data>
+</repomd>

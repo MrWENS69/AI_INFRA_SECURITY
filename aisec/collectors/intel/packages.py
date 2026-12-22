@@ -458,6 +458,25 @@ def _module_streams(name: str, version: str, built: dict[str, list[tuple]], modu
     return {modules[b] for b, v in made if updateinfo.modular(v) and b in modules}
 
 
+def _fix_streams(detail: dict, names: set[str], builds: dict[str, set[str]] | None) -> set[str] | None:
+    """The module stream the fixes of an advisory were built for, for these package names: the build tag of each
+    fixed version (".module_el8.10.0+3871+342e2c2f") is looked up in the module builds of the distribution's
+    repository, which list each build with its stream. Nothing is read from the version number.
+
+    None, which is "not decided", when the module builds were not read, when the advisory fixes none of these names
+    with a module build, when one of its builds is not in the repository's metadata (an older build), or when the
+    builds are of more than one stream (the same package shipped by two modules)."""
+    if not builds:
+        return None
+    tags = {tag.group(0) for a in detail.get("affected") or [] if (a.get("package") or {}).get("name") in names
+            for r in a.get("ranges") or [] for e in r.get("events") or []
+            if (tag := updateinfo.BUILD_TAG.search(str(e.get("fixed") or "")))}
+    if not tags or any(tag not in builds for tag in tags):
+        return None
+    found = set().union(*(builds[tag] for tag in tags))
+    return found if len(found) == 1 else None
+
+
 def _epoch_unknown(sources: list[tuple], built: dict[str, list[tuple]]) -> set[str]:
     """The source packages whose epoch a package list does not give. rpm records, for each installed binary, its
     own epoch and the source rpm it was built from (``lvm2-2.03.14-15.el8_10.3.src.rpm``): the version and release
@@ -593,16 +612,33 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
             hits[src] = list(dict.fromkeys(ids))
     # the only place an advisory of these distributions says its stream is its title ("nodejs:22 security
     # update"): an advisory is kept for a package of a module when its title names the stream of that package.
-    # One whose title names no stream cannot be given to a stream: it is counted, and not reported.
+    # One whose title names no stream ("ruby security update") is given the stream its fix was built for, read in
+    # the module builds of the distribution's repository; when that does not decide, it is counted, not reported.
     unnamed: set[str] = set()
+    from_build: set[str] = set()
     labelled = {src: found for src, found in streams.items() if found and src in hits}
     if labelled:
         every_id = sorted({i for src in labelled for i in hits[src]})
         with ThreadPoolExecutor(max_workers=8) as pool:
-            titles = {i: _STREAM_NAMED.findall(str(d.get("summary") or "")) for i, d in zip(every_id, pool.map(client.vuln, every_id))}
+            records = dict(zip(every_id, pool.map(client.vuln, every_id)))
+        titles = {i: _STREAM_NAMED.findall(str(d.get("summary") or "")) for i, d in records.items()}
+        builds = repos.module_builds(inv.get("os")) if repos is not None and not all(titles.values()) else None
         for src, found in labelled.items():
-            unnamed |= {i for i in hits[src] if not titles[i]}
-            hits[src] = [i for i in hits[src] if found & set(titles[i])]
+            names = {src[0], *(b for b, _ in built.get(src[0], []))}
+            kept = []
+            for i in hits[src]:
+                if titles[i]:
+                    if found & set(titles[i]):
+                        kept.append(i)
+                    continue
+                built_for = _fix_streams(records[i], names, builds)
+                if built_for is None:
+                    unnamed.add(i)
+                    continue
+                from_build.add(i)
+                if found & built_for:
+                    kept.append(i)
+            hits[src] = kept
             if not hits[src]:
                 del hits[src]
     wanted: dict[tuple[str, str], list[str]] = {}
@@ -635,4 +671,6 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
         summary["module_streams_compared"] = len(streams) - len(silent)
     if unnamed:
         summary["module_advisories_without_stream"] = len(unnamed)
+    if from_build:
+        summary["module_advisories_stream_from_build"] = len(from_build)
     return findings, summary

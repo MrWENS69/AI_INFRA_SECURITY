@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -474,3 +475,37 @@ def test_the_module_stream_of_each_package_is_read_from_rpm():
     quiet = HostRecon(Answers("hardened", os=oracle, rpm_packages=packages_, rpm_modules="", dpkg_packages="",
                               apk_packages=""), "web-1").collect()
     assert "modules" not in quiet["packages"] and quiet["packages"]["sources"] == inv["packages"]["sources"]
+
+
+# ---------------------------------------------------------------- a host that does not answer over ssh (#359)
+def test_a_host_that_does_not_answer_is_said_in_a_line(tmp_path, monkeypatch, capsys):
+    from aisec.cli import main
+
+    def refused(self, command):
+        raise ConnectionError(f"ssh to {self.host}:{self.port} failed: ssh: connect to host {self.host} port {self.port}: "
+                              "Connection refused")
+
+    monkeypatch.setattr(SshRunner, "run", refused)
+    out = tmp_path / "host.json"
+    assert main(["recon", "host", "--target", "ssh://lab@127.0.0.1:2222", "--name", "gone", "--out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert printed.err.strip() == ("nothing was read: ssh to 127.0.0.1:2222 failed: ssh: connect to host 127.0.0.1 port "
+                                   "2222: Connection refused")
+    assert not out.exists() and "finding(s)" not in printed.out
+
+
+@pytest.mark.skipif(not shutil.which("ssh"), reason="needs an ssh client")
+def test_the_real_ssh_client_on_a_port_where_nothing_listens(tmp_path, capsys):
+    """Measured with OpenSSH 9.6: ssh exits 255, which the runner turns into an error. As a scheduled collector
+    that is a failed run; the command said it with a traceback and exit code 1."""
+    import socket
+
+    from aisec.cli import main
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with pytest.raises(ConnectionError, match=f"ssh to 127.0.0.1:{port} failed"):
+        SshRunner(f"ssh://lab@127.0.0.1:{port}").run("uname -r")
+    assert main(["recon", "host", "--target", f"ssh://lab@127.0.0.1:{port}", "--out", str(tmp_path / "h.json")]) == 2
+    assert f"nothing was read: ssh to 127.0.0.1:{port} failed" in capsys.readouterr().err

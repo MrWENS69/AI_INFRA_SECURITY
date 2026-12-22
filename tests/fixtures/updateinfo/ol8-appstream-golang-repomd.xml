@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">3d17a6fa60e3faada13ab7f88dc282bdd58f858fb7dca03529dcfd29bca3e4a2</checksum>
+  <location href="repodata/ol8-appstream-golang-updateinfo.xml.gz" />
+  <size>6633</size>
+ </data>
+</repomd>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+  <data type="modules">
+    <checksum type="sha256">81d3ff5e9c2150ff0003bd380e9d8279a42b22f523fefb2c239969f6d55a671d</checksum>
+    <location href="repodata/rocky8-appstream-modules.yaml.gz" />
+  </data>
+</repomd>

@@ -119,3 +119,56 @@ def test_nuclei_is_not_run_on_a_target_that_does_not_answer(tmp_path, monkeypatc
     assert collect.run_collectors(cfg, kb) == []
     (state,) = collect.health(cfg, kb)
     assert state["failing"] and f"{dead} did not answer" in state["error"]
+
+
+# ---------------------------------------------------------------- a Semgrep scan of no file (#359)
+def _semgrep_writes(monkeypatch, report):
+    """Semgrep itself replaced by its report: what it writes for the scan it was asked."""
+    from aisec.collectors.sast import semgrep as sast
+
+    def fake_run(cmd, **kw):
+        Path(cmd[cmd.index("--output") + 1] if "--output" in cmd else cmd[cmd.index("-o") + 1]).write_text(json.dumps(report))
+        return type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+    monkeypatch.setattr(sast.subprocess, "run", fake_run)
+    return sast
+
+
+def test_a_semgrep_scan_of_no_file_is_not_a_clean_one(tmp_path, monkeypatch, capsys):
+    """Measured with Semgrep 1.190.0 on an empty folder, and on a folder with no file of the profile: its report
+    says ``"paths": {"scanned": []}``, and aisec printed "0 finding(s)" with exit code 0. An empty folder is what
+    a volume that is not mounted looks like."""
+    from aisec.cli import main
+
+    project = tmp_path / "project"
+    project.mkdir()
+    sast = _semgrep_writes(monkeypatch, {"results": [], "errors": [], "paths": {"scanned": []}, "version": "1.190.0"})
+    out = tmp_path / "sast.json"
+    with pytest.raises(sast.NothingScanned, match="scanned no file in .* with the php profile"):
+        sast.scan(project, out)
+    assert not out.exists()                    # nothing to ingest
+    assert main(["sast", str(project), "--profile", "php", "--out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert "nothing was scanned: semgrep scanned no file" in printed.err and "0 finding(s)" not in printed.out
+    # the scheduled collector fails, which `aisec collect` and the report show (#343)
+    cfg = _cfg(tmp_path, [{"kind": "sast", "name": "shop", "path": str(project)}])
+    kb = KnowledgeBase(cfg.kb_path)
+    assert collect.run_collectors(cfg, kb) == []
+    (state,) = collect.health(cfg, kb)
+    assert state["failing"] and "scanned no file" in state["error"]
+
+    # a file was scanned and nothing was found: a clean scan, as before
+    _semgrep_writes(monkeypatch, {"results": [], "errors": [], "paths": {"scanned": ["index.php"]}})
+    assert sast.scan(project, out)["results"] == [] and out.exists()
+    assert main(["sast", str(project), "--profile", "php", "--out", str(out)]) == 0
+    assert "0 finding(s)" in capsys.readouterr().out
+    # a report that does not list the files scanned (another version of Semgrep) is not judged
+    _semgrep_writes(monkeypatch, {"results": [], "errors": []})
+    assert sast.scan(project, out) == {"results": [], "errors": []}
+
+    # a folder that is not there, or no profile for its files: one line and exit 2, not a traceback
+    assert main(["sast", str(tmp_path / "missing"), "--profile", "php", "--out", str(out)]) == 2
+    assert "nothing was scanned:" in capsys.readouterr().err
+    (project / "notes.txt").write_text("hello\n")
+    assert main(["sast", str(project), "--profile", "auto", "--out", str(out)]) == 2
+    assert "nothing was scanned: no profile matches the files" in capsys.readouterr().err

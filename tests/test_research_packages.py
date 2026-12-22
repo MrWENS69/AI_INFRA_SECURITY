@@ -824,3 +824,117 @@ def test_a_package_of_a_module_stream_is_told_the_advisories_of_its_stream_only(
     assert packages._STREAM_NAMED.findall("Moderate: virt:rhel and virt-devel:rhel security update") == ["virt:rhel", "virt-devel:rhel"]
     assert packages._STREAM_NAMED.findall("Important: nodejs security update") == []
     assert "nodejs:20" not in packages._STREAM_NAMED.findall("Important: nodejs:200 security update")
+
+
+# ---------------------------------------------------------------- advisories of a module whose title names no stream (#352)
+MODULEMD = FIX / "modulemd"
+UNNAMED = json.loads((MODULEMD / "osv-unnamed.json").read_text())
+
+
+class ModuleRepositories:
+    """The AppStream repositories of AlmaLinux 8 and Rocky Linux 8, as files: their real module metadata of
+    2026-12-22, cut down by scripts/modules_fixture.py. Keeps every URL asked."""
+
+    def __init__(self):
+        from aisec.collectors.intel.updateinfo import MODULE_REPOS
+
+        self.asked, self.files = [], {}
+        for distribution, name in (("almalinux", "almalinux8-appstream"), ("rocky", "rocky8-appstream")):
+            base = MODULE_REPOS[distribution].format(major="8")
+            self.files[base + "repodata/repomd.xml"] = (MODULEMD / f"{name}-repomd.xml").read_bytes()
+            self.files[base + f"repodata/{name}-modules.yaml.gz"] = (MODULEMD / f"{name}-modules.yaml.gz").read_bytes()
+
+    def get(self, url, timeout=None):
+        self.asked.append(url)
+        body = self.files.get(url)
+        return type("Answer", (), {"status_code": 200 if body is not None else 404, "content": body or b""})()
+
+
+def test_the_stream_of_an_advisory_that_names_none_is_read_from_the_build_of_its_fix():
+    """Measured on OSV on 2026-12-22, over 32 module package names: 6 of 484 module advisories of AlmaLinux 8 and 7
+    of 423 of Rocky Linux 8 name no stream in their title, and nothing else in the record names it. The build tag of
+    a fixed package does, through the module builds the distribution's repository lists."""
+    from aisec.collectors.intel.updateinfo import Repositories
+
+    session = ModuleRepositories()
+    repos = Repositories(session=session)
+    alma = repos.module_builds({"id": "almalinux", "version": "8.10"})
+    rocky = repos.module_builds({"id": "rocky", "version": "8.9"})
+    a, r = UNNAMED["AlmaLinux:8"], UNNAMED["Rocky Linux:8"]
+    assert all(not packages._STREAM_NAMED.findall(v["summary"]) for v in [*a.values(), *r.values()])
+    assert a["ALSA-2024:4499"]["summary"] == "Moderate: ruby security update"
+    stream = packages._fix_streams
+    assert stream(a["ALSA-2024:4237"], {"delve", "go-toolset"}, alma) == {"go-toolset:rhel8"}
+    assert stream(a["ALSA-2024:4499"], {"ruby", "ruby-devel"}, alma) == {"ruby:2.5"}
+    # a package whose fix is an older build, which the repository's metadata no longer lists: not decided
+    assert stream(a["ALSA-2024:4499"], {"rubygem-bson"}, alma) is None
+    assert stream(a["ALSA-2024:1690"], {"varnish"}, alma) is None          # none of its builds is listed
+    # the same advisory on Rocky Linux covers two streams: each package has the build of its own
+    assert stream(r["RLSA-2024:4499"], {"ruby"}, rocky) == {"ruby:2.5"}
+    assert stream(r["RLSA-2024:4499"], {"rubygem-abrt"}, rocky) == {"ruby:2.6"}
+    assert stream(r["RLSA-2024:1690"], {"varnish"}, rocky) == {"varnish:6"}
+    # one package shipped by the builds of two modules: not decided
+    assert stream(r["RLSA-2024:4367"], {"jss"}, rocky) == {"pki-core:10.6"}
+    assert stream(r["RLSA-2024:4367"], {"resteasy"}, rocky) is None
+    # not decided without the metadata, nor for a name the advisory does not fix
+    assert stream(a["ALSA-2024:4237"], {"delve"}, None) is None
+    assert stream(a["ALSA-2024:4237"], {"nodejs"}, alma) is None
+    # each repository is read once, and what is asked says nothing of the host
+    assert repos.module_builds({"id": "almalinux", "version": "8.9"}) is alma and len(session.asked) == 4
+    assert all(url.startswith(("https://repo.almalinux.org/almalinux/8/AppStream/", "https://dl.rockylinux.org/pub/rocky/8/AppStream/"))
+               for url in session.asked)
+    # Red Hat's repositories need an entitlement, and a release without a number has no repository: not read
+    assert repos.module_builds({"id": "rhel", "version": "8.10"}) is None
+    assert repos.module_builds({"id": "almalinux", "version": ""}) is None and len(session.asked) == 4
+    # a file that is not the one the repository's index names is not read, and it is said
+    broken = ModuleRepositories()
+    name = next(url for url in broken.files if url.endswith("almalinux8-appstream-modules.yaml.gz"))
+    broken.files[name] = broken.files[name][:-10] + b"0123456789"
+    bad = Repositories(session=broken)
+    assert bad.module_builds({"id": "almalinux", "version": "8.10"}) is None
+    assert bad.errors == ["repo.almalinux.org: the module metadata does not have the checksum its repository gives for it: not read"]
+
+
+def test_a_host_package_gets_the_advisory_that_names_no_stream_when_its_fix_is_a_build_of_its_stream():
+    from aisec.collectors.intel.updateinfo import Repositories
+
+    alma = {"id": "almalinux", "version": "8.9"}
+    inv = _host(alma, rpm=NODE20_RPM, rpm_modules=NODE20_MODULES)
+
+    def retitled(advisory, title):
+        class Untitled(Recorded):
+            def get(self, url, timeout=None):
+                answer = super().get(url, timeout)
+                if url.endswith("/" + advisory):
+                    answer.data = {**answer.data, "summary": title}
+                return answer
+        return Untitled()
+
+    # an advisory of the host's own stream whose title is rewritten without the stream: its fix is a build of
+    # nodejs:20 in the repository's metadata, so it is kept (it was left out, and counted)
+    repos = Repositories(session=ModuleRepositories())
+    found, summary = packages.host_findings(inv, OsvClient(session=retitled("ALSA-2026:8339", "Important: nodejs security update")),
+                                            repos=repos)
+    title, fix, ids = _told(found)
+    assert ids == STREAM_20 and title.startswith(f"nodejs {NODE20}: 6 known vulnerabilities")
+    assert fix == "1:20.20.2-1.module_el8.10.0+4165+3f200bda"
+    assert summary["module_advisories_stream_from_build"] == 1 and "module_advisories_without_stream" not in summary
+    # an advisory of another stream, rewritten the same way: its fix is a build of nodejs:22, so it is not this
+    # package's, and that is a decision, not something left out
+    found, summary = packages.host_findings(inv, OsvClient(session=retitled("ALSA-2025:11803", "Important: nodejs security update")),
+                                            repos=Repositories(session=ModuleRepositories()))
+    assert _told(found)[2] == STREAM_20 and summary["module_advisories_stream_from_build"] == 1
+    assert "module_advisories_without_stream" not in summary
+    # a build the repository's metadata does not list: not decided, counted as before
+    found, summary = packages.host_findings(inv, OsvClient(session=retitled("ALSA-2025:1611", "Important: nodejs security update")),
+                                            repos=Repositories(session=ModuleRepositories()))
+    assert _told(found)[2] == STREAM_20 and summary["module_advisories_without_stream"] == 1
+    assert "module_advisories_stream_from_build" not in summary
+    # the repository cannot be read: as before too, and the titles that name a stream need no metadata at all
+    nothing = type("Offline", (), {"asked": [], "get": lambda self, url, timeout=None: type("A", (), {"status_code": 404, "content": b""})()})()
+    found, summary = packages.host_findings(inv, OsvClient(session=retitled("ALSA-2026:8339", "Important: nodejs security update")),
+                                            repos=Repositories(session=nothing))
+    assert _told(found)[2] == STREAM_20[:-1] and summary["module_advisories_without_stream"] == 1
+    quiet = ModuleRepositories()
+    packages.host_findings(inv, OsvClient(session=Recorded()), repos=Repositories(session=quiet))
+    assert quiet.asked == []

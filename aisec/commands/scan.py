@@ -312,7 +312,13 @@ def cmd_sast(args) -> int:
     from aisec.collectors.sast import semgrep as sast
     from aisec.ingest import semgrep
 
-    report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
+    try:
+        report = sast.scan(args.path, args.out, profile=args.profile, registry=args.registry)
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        # a folder that is not there, no profile for its files, Semgrep that failed or scanned no file: said in a
+        # line, and the exit code is not the one of a scan with nothing to report
+        print(f"nothing was scanned: {exc}", file=sys.stderr)
+        return 2
     findings = semgrep.parse(report)
     print(f"{len(findings)} finding(s) in {args.path} ({args.profile} profile) -> {args.out} "
           "(feed it to `aisec run -i`)")
@@ -418,6 +424,8 @@ def cmd_research_versions(args) -> int:
                  if h.get("module_streams_not_compared") else "")
               + (f"; {h['module_streams_compared']} package(s) built for a module stream compared with the "
                  "advisories of that stream" if h.get("module_streams_compared") else "")
+              + (f"; {h['module_advisories_stream_from_build']} advisory(ies) of a module that do not name their "
+                 "stream were given the one their fix was built for" if h.get("module_advisories_stream_from_build") else "")
               + (f"; {h['module_advisories_without_stream']} advisory(ies) of a module do not name their stream "
                  "and were left out" if h.get("module_advisories_without_stream") else "")
               + (f"; a repository could not be read, so fixes may be missing ({'; '.join(h['repositories_not_read'])})"

@@ -424,3 +424,55 @@ def test_fedora_metadata_compressed_with_zstd_is_read():
     assert _look({"id": "fedora", "version": "43"}, "fedora-43", session=session)[1]["reason"].endswith(
         "(dl.fedoraproject.org: the updateinfo could not be decompressed)")
 
+
+
+def test_module_streams_on_two_more_real_images_a_stream_that_is_not_a_number_and_release_9():
+    """#351. Two more of Oracle's own images, read as for #284 (their package database, with rpm itself, no
+    container run): ghcr.io/oracle/oraclelinux8-golang ``ol8-20240118`` (Oracle Linux 8.9, the go-toolset module,
+    whose stream is "ol8") and ghcr.io/oracle/oraclelinux9-nodejs ``18-20240125`` (Oracle Linux 9.3, nodejs:18).
+    With Oracle's advisories of 2026-12-22 for those packages."""
+    def look(os_, name, appstream):
+        session = Published()
+        session.add(OL.format(os_["version"].split(".")[0], "appstream"), appstream)
+        host = _host(os_, name)
+        found, summary = packages.host_findings(host, None, repos=Repositories(session=session))
+        return host, {f.raw["package"]: f for f in found}, summary, session
+
+    def newest(entries):
+        """module stream -> the highest version of the package an advisory ships for it."""
+        top: dict = {}
+        for e in entries:
+            if e["module"] not in top or package_versions.rpm_newer(e["evr"], top[e["module"]]):
+                top[e["module"]] = e["evr"]
+        return {module: evr[1] for module, evr in top.items()}
+
+    # a stream that is not a number: go-toolset:ol8
+    ol8 = {"id": "ol", "version": "8.9"}
+    host, found, summary, session = look(ol8, "ol-8.9-golang", "ol8-appstream-golang")
+    assert host["packages"]["modules"] == {name: "go-toolset:ol8" for name in ("delve", "go-toolset", "golang", "golang-bin", "golang-src")}
+    assert summary["module_streams_compared"] == 3 and "module_streams_not_compared" not in summary
+    assert found["golang"].title == "golang 1.20.10-1.module+el8.9.0+90068+08775a1f: 24 known vulnerabilities (15 high, 9 medium)"
+    assert found["golang"].remediation.startswith("Update golang to 1.27.5-1.0.1.module+el8.10.0+91188+523a51ad or later.")
+    assert found["delve"].remediation.startswith("Update delve to 1.27.2-1.0.1.module+el8.10.0+91188+523a51ad or later.")
+    # every advisory that ships golang names that stream: the module has no other, and the fix is its newest build
+    listed = Repositories(session=session).advisories(ol8, {"golang"}, streams=frozenset({"go-toolset:ol8"}))[("golang", False)]
+    assert len(listed) == 42 and newest(listed) == {"go-toolset:ol8": "1.27.5"}
+    # a host that does not say the stream: counted, not compared
+    quiet = _host(ol8, "ol-8.9-golang", labels=False)
+    found, summary = packages.host_findings(quiet, None, repos=Repositories(session=session))
+    assert found == [] and summary["module_streams_not_compared"] == 3
+
+    # release 9: nodejs:18
+    ol9 = {"id": "ol", "version": "9.3"}
+    host, found, summary, session = look(ol9, "ol-9.3-nodejs18", "ol9-appstream-nodejs18")
+    assert set(host["packages"]["modules"].values()) == {"nodejs:18"} and summary["module_streams_compared"] == 2
+    assert found["nodejs"].title == "nodejs 1:18.18.2-2.module+el9.2.0+21194+c0bbf6cf: 4 known vulnerabilities (2 high, 2 medium)"
+    assert found["nodejs"].remediation.startswith("Update nodejs to 1:18.20.6-1.module+el9.5.0+90514+74072e0a or later.")
+    assert sorted(a["id"] for a in found["nodejs"].raw["advisories"]) == [
+        "ELSA-2024-1503", "ELSA-2024-2779", "ELSA-2024-6147", "ELSA-2025-1446"]
+    # the same repository ships nodejs for four newer streams and, outside any module, the nodejs of the release:
+    # the fix proposed is the newest build of the stream 18, and none of the others
+    every = frozenset(f"nodejs:{stream}" for stream in (18, 20, 22, 24, 26))
+    listed = Repositories(session=session).advisories(ol9, {"nodejs"}, streams=every)[("nodejs", False)]
+    assert newest(listed) == {None: "16.20.2", "nodejs:18": "18.20.6", "nodejs:20": "20.20.2", "nodejs:22": "22.23.5",
+                              "nodejs:24": "24.22.3", "nodejs:26": "26.15.0"}

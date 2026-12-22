@@ -40,6 +40,14 @@ ORACLE_RELEASES = {"7", "8", "9", "10"}
 # Fedora: the updates repository of a release, while the release is on the download server (an archived release
 # answers 404 there, and that is what the output says)
 FEDORA = "https://dl.fedoraproject.org/pub/fedora/linux/updates/{major}/Everything/x86_64/"
+# Where the module builds of a release are listed (its AppStream repository's modules.yaml): each build with its
+# stream and the packages it is made of. Read to give a stream to an advisory whose title names none. Red Hat's
+# own repositories need an entitlement: not read.
+MODULE_REPOS = {"almalinux": "https://repo.almalinux.org/almalinux/{major}/AppStream/x86_64/os/",
+                "rocky": "https://dl.rockylinux.org/pub/rocky/{major}/AppStream/x86_64/os/"}
+# ".module_el8.10.0+3871+342e2c2f" (AlmaLinux), ".module+el8.10.0+1839+f1f156ae" (Rocky Linux, Red Hat): the tag
+# every package of one module build carries in its release
+BUILD_TAG = re.compile(r"\.module[_+][\w.]+\+\d+\+\w+")
 # the distribution's own rating of an advisory
 RATING = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "medium": Severity.MEDIUM,
           "moderate": Severity.MEDIUM, "low": Severity.LOW}
@@ -98,6 +106,7 @@ class Repositories:
         self._bases: dict[str, list[str]] = {}      # release -> its repositories, looked for once
         self._until: dict[str, str] = {}            # repository -> the date of its latest security advisory
         self._sha1: set[str] = set()                # repositories whose index only gives a SHA-1 for the file
+        self._builds: dict[str, dict[str, set[str]] | None] = {}    # repository -> its module builds, read once
 
     def _get(self, url: str) -> bytes | None:
         self.requests.append(url)
@@ -136,6 +145,48 @@ class Repositories:
 
     def _updateinfo(self, base: str) -> bytes | None:
         """The updateinfo of a repository, decompressed, once its SHA-256 is the one repomd.xml gives."""
+        return self._metadata(base, "updateinfo", "updateinfo")
+
+    def module_builds(self, os_: dict | None) -> dict[str, set[str]] | None:
+        """Build tag -> the module streams ("ruby:2.5") whose builds, in the release's repository, hold a package
+        with that tag. None when the distribution has no module metadata aisec reads, or it could not be read
+        (``errors`` says why). The metadata lists the builds the repository holds now: an older build is not in
+        it."""
+        name = str((os_ or {}).get("id") or "").lower()
+        major = str((os_ or {}).get("version") or "").partition(".")[0]
+        if name not in MODULE_REPOS or not major.isdigit():
+            return None
+        base = MODULE_REPOS[name].format(major=major)
+        if base not in self._builds:
+            self._builds[base] = self._module_builds(base)
+        return self._builds[base]
+
+    def _module_builds(self, base: str) -> dict[str, set[str]] | None:
+        data = self._metadata(base, "modules", "module metadata")
+        if data is None:
+            return None
+        import yaml
+
+        builds: dict[str, set[str]] = {}
+        try:
+            for doc in yaml.load_all(data, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+                if not isinstance(doc, dict) or doc.get("document") != "modulemd":
+                    continue
+                module = doc.get("data") or {}
+                if not module.get("name") or module.get("stream") is None:
+                    continue
+                for rpm in (module.get("artifacts") or {}).get("rpms") or []:
+                    tag = BUILD_TAG.search(str(rpm))
+                    if tag:
+                        builds.setdefault(tag.group(0), set()).add(f"{module['name']}:{module['stream']}")
+        except yaml.YAMLError:
+            self.errors.append(f"{urlparse(base).hostname}: the module metadata is not YAML")
+            return None
+        return builds
+
+    def _metadata(self, base: str, kind: str, what: str) -> bytes | None:
+        """One file of a repository's metadata (``kind``: its type in repomd.xml), decompressed, once its checksum
+        is the one repomd.xml gives. ``what``: how it is named in ``errors``."""
         index = self._get(urljoin(base, "repodata/repomd.xml"))
         if index is None:
             return None
@@ -144,12 +195,12 @@ class Repositories:
         except ElementTree.ParseError:
             self.errors.append(f"{urlparse(base).hostname}: repomd.xml is not XML")
             return None
-        entry = next((d for d in root.iter(_REPO + "data") if d.get("type") == "updateinfo"), None)
+        entry = next((d for d in root.iter(_REPO + "data") if d.get("type") == kind), None)
         location = entry.find(_REPO + "location") if entry is not None else None
         checksum = entry.find(_REPO + "checksum") if entry is not None else None
         kind = CHECKSUMS.get(checksum.get("type") or "") if checksum is not None else None
         if location is None or kind is None or not (checksum.text or "").strip():
-            self.errors.append(f"{urlparse(base).hostname}: the repository names no updateinfo with a checksum "
+            self.errors.append(f"{urlparse(base).hostname}: the repository names no {what} with a checksum "
                                "that can be checked")
             return None
         if kind == "sha1":      # the index of an old release gives nothing stronger: checked, and said
@@ -162,7 +213,7 @@ class Repositories:
         if packed is None:
             return None
         if hashlib.new(kind, packed).hexdigest() != want:
-            self.errors.append(f"{urlparse(base).hostname}: the updateinfo does not have the checksum its "
+            self.errors.append(f"{urlparse(base).hostname}: the {what} does not have the checksum its "
                                "repository gives for it: not read")
             return None
         if kept is not None and (not kept.exists() or kept.read_bytes() != packed):
@@ -171,16 +222,16 @@ class Repositories:
         try:
             unpack = {".gz": gzip.decompress, ".xz": lzma.decompress, ".bz2": bz2.decompress,
                       ".zst": _zstd}.get(Path(href).suffix)
-            if unpack is None and Path(href).suffix != ".xml":
-                self.errors.append(f"{urlparse(base).hostname}: updateinfo compressed as {Path(href).suffix}: not read")
+            if unpack is None and Path(href).suffix not in (".xml", ".yaml"):
+                self.errors.append(f"{urlparse(base).hostname}: {what} compressed as {Path(href).suffix}: not read")
                 return None
             return unpack(packed) if unpack else packed
         except ImportError:
-            self.errors.append(f"{urlparse(base).hostname}: the updateinfo is compressed with zstd, which needs "
+            self.errors.append(f"{urlparse(base).hostname}: the {what} is compressed with zstd, which needs "
                                "Python 3.14 or the zstandard package")
             return None
         except Exception:      # noqa: BLE001 - a codec's own error type: a file that does not decompress is not read
-            self.errors.append(f"{urlparse(base).hostname}: the updateinfo could not be decompressed")
+            self.errors.append(f"{urlparse(base).hostname}: the {what} could not be decompressed")
             return None
 
     def advisories(self, os_: dict, names: set[str], streams: frozenset[str] = frozenset()

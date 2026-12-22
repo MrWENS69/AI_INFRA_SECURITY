@@ -5,6 +5,38 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research packages`: an advisory of a module whose title names no stream ("ruby security update") is
+  given the stream its fix was built for, on AlmaLinux and Rocky Linux. Such advisories were left out, so a
+  real fix could be missing for a host: 6 of 484 module advisories on AlmaLinux 8 and 7 of 423 on Rocky Linux
+  8, measured on OSV. Nothing in the OSV record names the stream; the build tag of the fixed package does,
+  through the module builds the distribution's AppStream repository lists (`modules.yaml`), which is read for
+  such an advisory only and checked against the repository's checksum. With the real metadata, 78 of the 88
+  package names of those advisories are decided on AlmaLinux and 39 of 40 on Rocky Linux. Not decided, and
+  still counted in the output: a build the metadata no longer lists, a package shipped by the builds of two
+  modules, and Red Hat, whose repositories need an entitlement. Nothing is read from the version number.
+  (#352)
+
+### Fixed
+
+- `aisec sast` (and the `sast` collector) reported a Semgrep scan of no file as a clean one: "0 finding(s)",
+  exit 0, on an empty folder (what a volume that is not mounted looks like) and on a folder with no file of
+  the profile's languages. Semgrep's own report lists the files it scanned; when that list is empty the scan
+  now fails ("nothing was scanned", exit 2, nothing written), and the collector run with it. Measured with
+  Semgrep 1.190.0 before and after. In the same family: ZAP is no longer started on a site that does not
+  answer (`aisec scan zap`, the `zap-baseline` collector), as the web reconnaissance and nuclei since #356,
+  and `aisec recon host` on a host that does not answer over ssh, `aisec sast` on a folder that is not there
+  or with no profile for its files, say it in one line and exit 2 instead of a traceback. (#359)
+
+### Changed
+
+- The comparison of a module package with the advisories of its own stream is checked on two more real images,
+  read as the first one was (the package database of Oracle's own images, with rpm, no container run): a module
+  whose stream is not a number (go-toolset:ol8, Oracle Linux 8.9) and release 9 (nodejs:18, Oracle Linux 9.3,
+  where the same repository ships four newer streams and the release's own nodejs outside any module). The
+  fix proposed is a build of the package's own stream in both; nothing had to be changed. (#351)
+
 ## v0.4.13 - 2026-12-22 - A target that does not answer, or a tool that gives no verdict, is not a pass
 
 Helm chart 0.3.13 (appVersion 0.4.13).
