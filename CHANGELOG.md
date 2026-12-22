@@ -5,6 +5,22 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.7 - 2026-12-22 - Kyverno 1.20 and Gatekeeper: what admission control really protects, checked on live clusters
+
+Helm chart 0.3.7 (appVersion 0.4.7).
+
+This release is about what admission control really protects on a cluster. Kyverno 1.20 no longer runs the
+policy type this repository shipped: the policies are now `ValidatingPolicy` objects, proven equivalent to the
+previous form, and `aisec recon k8s` reads both types. Two defects that made the tool hide a path are fixed:
+once Kyverno's policies or Gatekeeper's constraints rejected escape pods, every namespace read as protected,
+including those the engine is never asked about (`kube-system` with Kyverno's default configuration, a
+namespace Gatekeeper is told to ignore). The namespaces, the identities and the settings each engine leaves out
+are now read from the cluster, with the engine's own matching rules, and what is not applied is reported as
+findings. All of it is checked in CI on kind clusters where Kyverno 1.20.0 and Gatekeeper 3.24.0 run: pods are
+created for real, and what the tool says is compared with what the cluster does. Also: Ubuntu fixes published
+for Ubuntu Pro only, a kubeconfig that does not check who the API server is, and the weekly update of the
+pinned tools, which now delivers.
+
 ### Added
 
 - `aisec research versions`: Ubuntu fixes that are **published for Ubuntu Pro (ESM) only**. An Ubuntu LTS host
