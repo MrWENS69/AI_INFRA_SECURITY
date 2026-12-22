@@ -2263,3 +2263,94 @@ def test_the_groups_of_such_an_account_give_it_what_does_not_go_through_azure_re
     # engineer of the same group has a second factor)
     assert {node for node in g.nodes if node.endswith("+password")} == {ALONE, night, both}
     assert (ENGINEER, PLATFORM) in edges and ENGINEER + "+password" not in g.nodes
+
+
+# ---------------------------------------------------------------- eligible directory roles from a password-only session (#349)
+ALONE_ACTIVATED = BUILD_USER + "+eligible+password"
+APP_ADMIN = "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"          # Application Administrator
+
+
+def _eligible_for(inv, role, template, asks=(), **activation):
+    """The lab's Build operator, eligible for a directory role whose activation asks for what is given."""
+    item = next(e for e in inv["entra"]["eligible_directory_roles"] if e["principal_id"] == BUILD_OID)
+    item.update(role=role, template_id=template,
+                activation={"approval": False, "asks": list(asks), "context": False, **activation})
+    return inv
+
+
+def test_a_password_only_session_activates_an_eligible_directory_role_that_asks_for_no_second_factor(inv):
+    """Activating a directory role is a request to Microsoft Graph, which a policy on Azure management alone does not
+    close (#264 left it out)."""
+    g = build_graph(_eligible_for(_management_only(inv), "Application Administrator", APP_ADMIN))
+    edges = _edges(g)
+    assert g.nodes[ALONE_ACTIVATED]["label"] == (
+        "user Build operator, signed in with its password alone, with its eligible directory roles activated")
+    move = edges[(ALONE, ALONE_ACTIVATED)]
+    assert move.cost == 1 and move.technique == (
+        "activates its eligible directory role with a request to Microsoft Graph, which its password signs in to: "
+        "Application Administrator on the directory (activation asks for nothing)")
+    assert move.fix.startswith("Require multifactor authentication or an approval to activate Application Administrator")
+    reached = edges[(ALONE_ACTIVATED, OPS)]
+    assert reached.technique.startswith("Application Administrator: adds a credential to application ")
+    assert (INTERNET, ALONE) in edges                                    # the way in is the guessed password
+    s = Subscription(inv)
+    assert s.real(BUILD_OID + "+eligible+password") == BUILD_OID and BUILD_OID + "+eligible+password" in s.no_arm
+    # a justification is typed by whoever holds the password: still a move, and the move says what was asked
+    typed = build_graph(_eligible_for(inv, "Application Administrator", APP_ADMIN, asks=["Justification"]))
+    assert _edges(typed)[(ALONE, ALONE_ACTIVATED)].technique.endswith("(activation asks for a justification)")
+    # the finding of the account says it, and is high like the one of an account that holds a directory role
+    finding = next(f for f in azure_findings.parse(inv) if f.rule_id == "azure-user-no-mfa" and f.resource == "user Build operator")
+    assert "is eligible for Application Administrator" in finding.title and finding.severity == Severity.HIGH
+    assert "Activating Application Administrator, which the account is eligible for, is a request to Microsoft Graph too" in finding.description
+
+
+def test_what_a_password_only_session_does_not_activate(inv):
+    plain = copy.deepcopy(inv)
+    base = _management_only(inv)
+    # multifactor authentication asked at activation: the account has no second factor
+    asked = build_graph(_eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN,
+                                      asks=["Justification", "MultiFactorAuthentication"]))
+    assert ALONE in asked.nodes and ALONE_ACTIVATED not in asked.nodes
+    # an authentication context, or rules that were not read: not followed, and listed
+    context = _eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN, context=True)
+    assert ALONE_ACTIVATED not in build_graph(context).nodes
+    assert any("activation asks for an authentication context, which is not evaluated" in note and "password-only session of user Build operator" in note
+               for note in Subscription(context).eligible_aside)
+    unread = _eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN)
+    del _directory_eligibility(unread, "Application Administrator")["activation"]
+    assert ALONE_ACTIVATED not in build_graph(unread).nodes
+    assert any("what activation asks for was not read" in note and "password-only session" in note
+               for note in Subscription(unread).eligible_aside)
+    # an approval: another person is in the way, as for any session (the lab's own eligibility)
+    assert ALONE_ACTIVATED not in build_graph(copy.deepcopy(base)).nodes
+    # an eligible Azure role is activated through Azure Resource Manager, which that session does not reach
+    azure_role = _eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN,
+                               asks=["MultiFactorAuthentication"])
+    azure_role["eligible_assignments"].append({
+        "principal_id": BUILD_OID, "principal_type": "User", "conditional": False, "role_id": _role(azure_role, "Owner"),
+        "scope": f"/subscriptions/{SUB}", "activation": {"approval": False, "asks": [], "context": False}})
+    g = build_graph(azure_role)
+    assert (BUILD_USER, BUILD_USER + "+eligible") in _edges(g)            # the account itself activates it
+    assert ALONE_ACTIVATED not in g.nodes
+    assert not any(e.src == ALONE and "eligible" in e.technique for e in g.edges)
+    # without the policy on Azure management alone there is no password-only session, so no such node
+    assert not any(node.endswith("+password") for node in build_graph(_eligible_for(plain, "Application Administrator", APP_ADMIN)).nodes)
+
+
+def test_a_role_that_manages_conditional_access_activated_from_a_password_only_session(inv):
+    """A Global Administrator elevates access with a request to Azure Resource Manager, which that session does not
+    reach: activated from it, the role first changes the policy that stops the password there."""
+    base = _management_only(inv)
+    g = build_graph(_eligible_for(copy.deepcopy(base), "Global Administrator", entra.GLOBAL_ADMIN))
+    edges = _edges(g)
+    assert (ALONE, ALONE_ACTIVATED) in edges and (ALONE_ACTIVATED, ADMIN) not in edges
+    back = edges[(ALONE_ACTIVATED, BUILD_USER)]
+    assert back.cost == 1 and back.technique.startswith("Global Administrator: changes, through Microsoft Graph, the Conditional Access policy")
+    # Privileged Role Administrator: one more step, as for an account that holds it
+    pra = build_graph(_eligible_for(copy.deepcopy(base), "Privileged Role Administrator", PRA))
+    assert _edges(pra)[(ALONE_ACTIVATED, BUILD_USER)].cost == 2
+    # a role that gives that session no move of the graph is not a node: an application administrator in a tenant
+    # with no application
+    quiet = _eligible_for(copy.deepcopy(base), "Application Administrator", APP_ADMIN)
+    quiet["entra"]["service_principals"] = []
+    assert ALONE in build_graph(quiet).nodes and ALONE_ACTIVATED not in build_graph(quiet).nodes
