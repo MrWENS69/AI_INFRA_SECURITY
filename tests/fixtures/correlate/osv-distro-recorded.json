@@ -1,6 +1,23 @@
 {
  "_about": "Answers of api.osv.dev recorded on 2026-12-22 for real package sets: five source packages of an Ubuntu 24.04 system, the packages of the Alpine 3.19.1 mini root filesystem, a part of the packages of the Rocky Linux 9.3 minimal container image (asked as Rocky Linux 9 and as AlmaLinux 9), nine packages of the openSUSE Leap 15.6 release repository, a part of the packages of Red Hat's UBI 9.3 minimal image and of SUSE's SLE BCI 15 SP6 base image. Advisories are trimmed to the fields aisec reads and to the ecosystems and the packages asked.",
  "ecosystems": {
+  "AlmaLinux:8": {
+   "expat\t2.5.0-6.el8_10": [
+    "ALSA-2026:100671",
+    "ALSA-2026:114262"
+   ],
+   "lvm2\t2.03.14-15.el8_10.3": [
+    "ALBA-2022:2038"
+   ],
+   "sqlite\t3.26.0-21.el8_10": [
+    "ALSA-2026:102648",
+    "ALSA-2026:120404"
+   ],
+   "sqlite-libs\t3.26.0-21.el8_10": [
+    "ALSA-2026:102648",
+    "ALSA-2026:120404"
+   ]
+  },
   "AlmaLinux:9": {
    "acl\t2.3.1-3.el9": [
     "ALSA-2026:42736"
@@ -1164,6 +1181,72 @@
   }
  },
  "vulns": {
+  "ALBA-2022:2038": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "device-mapper",
+      "purl": "pkg:rpm/almalinux/device-mapper"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8:1.02.181-3.el8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "device-mapper-libs",
+      "purl": "pkg:rpm/almalinux/device-mapper-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8:1.02.181-3.el8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "lvm2",
+      "purl": "pkg:rpm/almalinux/lvm2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8:2.03.14-3.el8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "ALBA-2022:2038",
+   "summary": "lvm2 bug fix and enhancement update"
+  },
   "ALPINE-CVE-2023-42363": {
    "affected": [
     {
@@ -2555,6 +2638,38 @@
     "CVE-2025-3576"
    ]
   },
+  "ALSA-2026:100671": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "expat",
+      "purl": "pkg:rpm/almalinux/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.5.0-10.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "ALSA-2026:100671",
+   "summary": "Important: expat security update",
+   "upstream": [
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370"
+   ]
+  },
   "ALSA-2026:100686": {
    "affected": [
     {
@@ -2615,6 +2730,61 @@
     "CVE-2026-8927",
     "CVE-2026-8932",
     "CVE-2026-9547"
+   ]
+  },
+  "ALSA-2026:102648": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "sqlite",
+      "purl": "pkg:rpm/almalinux/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.26.0-28.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/almalinux/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.26.0-28.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "ALSA-2026:102648",
+   "summary": "Important: sqlite security update",
+   "upstream": [
+    "CVE-2026-119371",
+    "CVE-2026-119372",
+    "CVE-2026-119373",
+    "CVE-2026-119375",
+    "CVE-2026-119376",
+    "CVE-2026-119378",
+    "CVE-2026-119586"
    ]
   },
   "ALSA-2026:104830": {
@@ -2733,6 +2903,88 @@
     "CVE-2026-95690",
     "CVE-2026-95691",
     "CVE-2026-95692"
+   ]
+  },
+  "ALSA-2026:114262": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "expat",
+      "purl": "pkg:rpm/almalinux/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.5.0-12.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "ALSA-2026:114262",
+   "summary": "Important: expat security update",
+   "upstream": [
+    "CVE-2026-128241",
+    "CVE-2026-137992"
+   ]
+  },
+  "ALSA-2026:120404": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "sqlite",
+      "purl": "pkg:rpm/almalinux/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.26.0-29.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "AlmaLinux:8",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/almalinux/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.26.0-29.el8_10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "ALSA-2026:120404",
+   "summary": "Important: sqlite security update",
+   "upstream": [
+    "CVE-2026-154739",
+    "CVE-2026-154740",
+    "CVE-2026-154741",
+    "CVE-2026-154742"
    ]
   },
   "ALSA-2026:1350": {

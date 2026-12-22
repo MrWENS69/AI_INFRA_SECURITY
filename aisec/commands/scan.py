@@ -394,6 +394,8 @@ def cmd_research_versions(args) -> int:
                  if h.get("module_streams_not_compared") else "")
               + (f"; a repository could not be read, so fixes may be missing ({'; '.join(h['repositories_not_read'])})"
                  if h.get("repositories_not_read") else "")
+              + (f"; {h['sources_epoch_unknown']} source package(s) whose epoch is not known were looked up by their "
+                 "installed packages only" if h.get("sources_epoch_unknown") else "")
               + (f"; the host has the repositories of several streams enabled ({', '.join(h['streams_enabled'])}): "
                  "which one it is held on is not decided, the standard stream was read"
                  if h.get("streams_enabled") else ""))

@@ -612,3 +612,51 @@ def test_suse_micro_releases_whose_identity_was_not_seen_say_so():
     assert session.queries == []             # nothing is asked under a name that was not checked
     assert packages.ecosystem({"id": "sles", "version": "16.0"}) == "SUSE:Linux Enterprise Server 16.0"
 
+
+# ---------------------------------------------------------------- a source whose epoch is not known (#289)
+# four lines of the AlmaLinux 8 image: device-mapper and device-mapper-libs are built from lvm2, which is not installed
+ALMA8_RPM = (FIX / "host" / "almalinux-8.10-rpm_packages.txt").read_text()
+ALMA8 = {"id": "almalinux", "version": "8.10"}
+
+
+def test_a_source_package_whose_epoch_is_not_known_is_not_compared_as_epoch_0(monkeypatch):
+    inv = _host(ALMA8, rpm=ALMA8_RPM)
+    # rpm gives the source rpm of a binary, lvm2-2.03.14-15.el8_10.3.src.rpm: no epoch. The installed binaries have
+    # another version (1.02.181) and epoch 8, so the source is written without one
+    assert ["lvm2", "2.03.14-15.el8_10.3"] in inv["packages"]["sources"]
+    assert inv["packages"]["binaries"]["lvm2"] == [["device-mapper", "8:1.02.181-15.el8_10.3"],
+                                                   ["device-mapper-libs", "8:1.02.181-15.el8_10.3"]]
+    built = {src: [tuple(b) for b in made] for src, made in inv["packages"]["binaries"].items()}
+    sources = [tuple(p) for p in inv["packages"]["sources"]]
+    assert packages._epoch_unknown(sources, built) == {"lvm2"}
+
+    session = Recorded()
+    found, summary = packages.host_findings(inv, OsvClient(session=session))
+    asked = {(q["package"]["name"], q["version"]) for q in session.queries}
+    # lvm2 is not asked by its own name; its installed binaries are, with their exact version
+    assert ("lvm2", "2.03.14-15.el8_10.3") not in asked
+    assert {("device-mapper", "8:1.02.181-15.el8_10.3"), ("device-mapper-libs", "8:1.02.181-15.el8_10.3")} <= asked
+    proposed = {p["name"]: p["fixed"] for f in found if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
+    proposed |= {f.raw["package"]: f.remediation for f in found if f.rule_id == "host-package-vulnerable"}
+    assert "lvm2" not in proposed and summary["sources_epoch_unknown"] == 1 and summary["packages"] == 3
+    # the packages whose epoch is known are looked up as before
+    assert {"expat", "sqlite"} <= set(proposed) and {("expat", "2.5.0-6.el8_10"), ("sqlite", "3.26.0-21.el8_10")} <= asked
+
+    # what was reported before: the source asked as 0:2.03.14-15, and a fix of epoch 8 that is older than what the host
+    # has (8:2.03.14-3 is below 8:2.03.14-15) put above it
+    monkeypatch.setattr(packages, "_epoch_unknown", lambda sources, built: set())
+    before, _ = packages.host_findings(inv, OsvClient(session=Recorded()))
+    wrong = {p["name"]: p["fixed"] for f in before if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
+    wrong |= {f.raw["package"]: f.remediation.split(" to ")[1].split(" or later")[0] for f in before if f.rule_id == "host-package-vulnerable"}
+    assert wrong["lvm2"] == "8:2.03.14-3.el8"
+    assert package_versions.rpm_compare("8:2.03.14-15.el8_10.3", wrong["lvm2"]) == 1     # the host is already above it
+    monkeypatch.undo()
+
+    # a source that has a binary at its own version keeps the epoch of that binary, and is asked by name
+    known = _host(ROCKY, rpm=RPM)
+    built = {src: [tuple(b) for b in made] for src, made in known["packages"]["binaries"].items()}
+    assert packages._epoch_unknown([tuple(p) for p in known["packages"]["sources"]], built) == set()
+    assert "sources_epoch_unknown" not in packages.host_findings(known, OsvClient(session=Recorded()))[1]
+    # a package list without binaries (dpkg, apk): nothing to say
+    assert packages._epoch_unknown([("glibc", "2.39-0ubuntu8")], {}) == set()
+

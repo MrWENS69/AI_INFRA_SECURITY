@@ -53,6 +53,13 @@ minor version may change Python import paths, never the command line without a n
   exists). Versions are now compared the way the package manager compares them: rpm and dpkg (checked against the tools themselves) and apk (from Alpine's
   specification, in agreement with the comparisons of apk-tools' own test data). The findings themselves were
   not affected. (#283)
+- A host was told to update a package it already has when the epoch of its source package was not known.
+  rpm records the source rpm of an installed binary without an epoch; it was taken from a binary of the same
+  version, and counted as 0 when there was none (`lvm2`, of which a minimal system only has `device-mapper`,
+  version 1.02, epoch 8). Such a source is no longer asked by its own name: its installed binaries are, with
+  their exact version, and the output counts them. Found on the current AlmaLinux 8 image, which was proposed
+  `lvm2 8:2.03.14-3.el8` while it has `2.03.14-15.el8_10.3`; six of the forty real package lists read so far
+  had such a source. (#289)
 
 ## v0.4.5 - 2026-12-22 - SLES 12 and 16, extended support streams, eligible directory roles, peered networks
 
