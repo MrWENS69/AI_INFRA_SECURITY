@@ -910,6 +910,40 @@ image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --
 planes (a GKE, AKS or EKS version carries the provider's own patches). A `latest` tag has no version to look up.
 In `aisec watch`, the `version-match` collector does the same on the last inventories of other collectors.
 
+### Where the risks meet (the universal scan, end to end)
+
+Discover, fingerprint, look every version up, then let the report cross it all:
+
+```bash
+uv run aisec recon net 192.0.2.0/28 --scope 192.0.2.0/28 --authorized --out out/net.json   # what answers, and what it is
+uv run aisec recon k8s --out out/k8s.json                                                # the cluster and its paths
+uv run aisec recon host --target ssh://ops@<host> --out out/host.json                    # a host and its packages
+uv run aisec intel update                                                                # CISA KEV, EPSS
+uv run aisec research versions out/net.json out/k8s.json out/host.json --out out/versions.json
+uv run aisec run -i out/net.json -i out/k8s.json -i out/host.json -i out/versions.json
+```
+
+The report then has a section **Where the risks meet**: one row per place that runs a version with known
+vulnerabilities, with what the rest of the run says about that same place.
+
+| Where | Runs | Known vulnerabilities | Exploited in the wild | Exposed | On an attack path to |
+|---|---|---|---|---|---|
+| prod: pod shop/storefront | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | first workload behind an internet-facing endpoint | cluster node (container escape); secret shop/payment-api-key |
+| https://rag.example.com/ | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | seen from outside | - |
+| host gpu-1: docker vectors | weaviate@1.24.0 | 2 (critical) | GHSA-7v39-2hx7-7c43 | - | - |
+
+- **Exploited in the wild**: an advisory of that version is in CISA KEV.
+- **Exposed**: the place was seen from outside (a site, a public address), another finding of the run marks it
+  public, or it is the first workload behind an internet-facing endpoint on an attack path.
+- **On an attack path**: the place is a step of a path from the internet, and to what.
+- Rows where at least two of these meet are listed, the most first; the line under the table says where to
+  start. The same rows are in the run's summary (`convergence` in `latest-summary.json`).
+- A column left empty means this run could not tell, not that the answer is no: a host that no attack graph
+  covers has no path column to fill. Nothing here is collected or guessed: it is a reading of the findings.
+
+A product version seen in several pods is one finding; it is now tied to an attack path through any of the
+places it lists, not only the first.
+
 ### Public exploits and CVE records
 
 `aisec intel update` keeps, in `data/intel/`:

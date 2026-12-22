@@ -59,6 +59,13 @@ minor version may change Python import paths, never the command line without a n
   to reach, one count of what the distribution has not fixed yet. Severity is the distribution's own priority
   rather than the CVSS base score. Tested on OSV answers recorded for real package sets (an Ubuntu 24.04 system,
   the Alpine 3.19.1 mini root filesystem). rpm-based distributions are not covered yet. (#210)
+- "Where the risks meet" in the report (Markdown, HTML and the run summary): one row per place that runs a
+  version with known vulnerabilities, with what the rest of the run says about the same place: exploited in the
+  wild (CISA KEV), exposed (seen from outside, marked public by another finding, or the first workload behind an
+  internet-facing endpoint on an attack path) and the attack paths it is a step of. Rows where at least two
+  signals meet are listed, the most first. It reads the findings of the run and collects nothing. A product
+  version seen in several places is now tied to an attack path through any of them, and the findings written by
+  `aisec research versions` keep those places when read back. (#211)
 
 ### Changed
 

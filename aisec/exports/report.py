@@ -8,6 +8,7 @@ from aisec.core import taxonomy
 from aisec.core.drift import DriftReport
 from aisec.core.models import Assessment, Finding, Proposal, Severity
 from aisec.core.sanitize import md_block_quote, md_code, md_fence, md_inline
+from aisec.exports import convergence
 from aisec.paths import mermaid
 
 # Finding fields come from scanners and may be attacker-controlled: always rendered through
@@ -40,6 +41,8 @@ class ReportingAgent:
             "sources": sorted({f.source for f, _ in ranked}),
             # findings per OWASP LLM / OWASP agentic / MITRE ATLAS entry (AI findings only)
             "ai_taxonomy": taxonomy.coverage([f for f, _ in ranked]),
+            # vulnerable versions with what else the run says of the same place (exposed, exploited, on a path)
+            "convergence": [row for row in convergence.converge([f for f, _ in ranked]) if len(row["signals"]) >= 2][:20],
         }
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
@@ -91,6 +94,8 @@ class ReportingAgent:
                     effect = f"cuts {', '.join(c['cut'])}" if c["cut"] else f"costlier: {', '.join(c['costlier'])}"
                     lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
                                  f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
+
+        lines += convergence.markdown(s["convergence"])
 
         if s["ai_taxonomy"]:
             lines += ["", "## AI risks", "",
@@ -234,6 +239,21 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
                 out.append(f"<tr><td>{_h(c['fix'])}</td><td>{_h(effect)}</td>"
                            f"<td>{'yes (aisec approvals)' if c['automatable'] else 'no'}</td></tr>")
             out.append("</table>")
+
+    meet = s["convergence"][:15]
+    if meet:
+        out.append("<h2>Where the risks meet</h2><p class=\"muted\">What runs a version with known vulnerabilities, "
+                   "with what the rest of this run says about the same place.</p><table><tr><th>Where</th><th>Runs</th>"
+                   "<th>Known vulnerabilities</th><th>Exploited in the wild</th><th>Exposed</th>"
+                   "<th>On an attack path to</th></tr>")
+        for row in meet:
+            out.append(f"<tr><td>{_h(row['place'])}</td><td>{_h(row['component'])}</td>"
+                       f"<td>{_h(row['advisories'] or 'yes')} <span class=\"sev {_h(row['severity'])}\">"
+                       f"{_h(row['severity'])}</span></td><td>{_h(', '.join(row['exploited'][:3])) or '-'}</td>"
+                       f"<td>{_h(row['exposed_why']) if row['exposed'] else '-'}</td>"
+                       f"<td>{_h('; '.join(row['paths'][:3])) or '-'}</td></tr>")
+        out.append(f"</table><p>Start with <b>{_h(meet[0]['component'])}</b> at {_h(meet[0]['place'])}: "
+                   f"{_h(meet[0]['fix'])}</p>")
 
     if s["ai_taxonomy"]:
         out.append("<h2>AI risks</h2><p class=\"muted\">AI findings by OWASP Top 10 for LLM Applications (2025), "

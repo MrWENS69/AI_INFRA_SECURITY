@@ -222,7 +222,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
                 findings += found
                 hosts += [summary] if summary else []
     return findings_document(
-        findings, looked_up=[{"product": c.product, "version": c.version, "purl": c.purl, "where": c.where,
+        findings, include_raw=True, looked_up=[{"product": c.product, "version": c.version, "purl": c.purl, "where": c.where,
                               "exposed": c.exposed} for c in looked_up], not_looked_up=unknown, hosts=hosts)
 
 

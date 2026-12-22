@@ -70,10 +70,11 @@ from aisec.paths.graph import (
                                annotate,
                                choke_points,
                                mermaid,
+                               names,
 )
 from aisec.paths.remedies import K8S_OPERATIONS, custodian_policy, kubernetes_plan, quarantine_plan, remediation_plan
 
 __all__ = ["ADMIN", "FORMAT", "INTERNET", "IRSA_ANNOTATION", "K8S_ADMIN", "K8S_OPERATIONS", "OPEN_CIDRS",
            "PRIVESC_ACTIONS", "STALE_KEY_DAYS", "AttackGraph", "AttackPath", "Edge", "annotate", "build_graph",
            "choke_points", "combine", "custodian_policy", "inventory_findings", "irsa_trust", "kubernetes_plan",
-           "mermaid", "quarantine_plan", "remediation_plan", "trust_entry_points"]
+           "mermaid", "names", "quarantine_plan", "remediation_plan", "trust_entry_points"]
