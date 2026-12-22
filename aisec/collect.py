@@ -23,16 +23,20 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
 
 Each kind is a collector registered in ``aisec.collectors.base`` (built-in, or another package's through the
 ``aisec.collectors`` entry points): this module only schedules them. The time of each collector's last successful
-run is kept in the knowledge base (events table), so a restart does not re-run everything. A failing collector is
-logged and skipped; it never stops the loop.
+run is kept in the knowledge base (events table), so a restart does not re-run everything. A failing collector
+never stops the loop, and it is not only logged: what it covers is not tested, so ``health`` says which collectors
+are failing, since when and why, for ``aisec collect`` (which then exits 2), for the report of each cycle, and for
+one notification when the failures start (#343).
 """
 from __future__ import annotations
 
+import json
 import logging
 import time
 from pathlib import Path
 
 from aisec.collectors.base import Context, get, last_run
+from aisec.core.sanitize import slack
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +48,28 @@ def _name(spec: dict) -> str:
 def due(kb, spec: dict, now: float) -> bool:
     last = last_run(kb, _name(spec))
     return last is None or now - last >= float(spec.get("every_hours", 24)) * 3600
+
+
+def health(config, kb) -> list[dict]:
+    """Each configured collector from the events its runs left: the time of its last successful run and, when its
+    last run failed, the error, since when it has been failing and how many times in a row. A collector that has
+    not run yet has neither."""
+    rows = kb.db.execute("SELECT ts, action, detail FROM events WHERE agent = 'collector' ORDER BY id").fetchall()
+    out = []
+    for spec in config.collect:
+        name = _name(spec)
+        mine = [r for r in rows if r["action"] in (f"{name}:done", f"{name}:error")]
+        streak = []
+        for r in reversed(mine):
+            if r["action"].endswith(":done"):
+                break
+            streak.append(r)
+        out.append({
+            "name": name, "kind": spec.get("kind", ""), "last_ok": last_run(kb, name),
+            "failing": bool(streak), "failures": len(streak),
+            "failing_since": streak[-1]["ts"] if streak else None, "last_failure": streak[0]["ts"] if streak else None,
+            "error": json.loads(streak[0]["detail"] or "{}").get("error", "") if streak else ""})
+    return out
 
 
 def run_collectors(config, kb, now: float | None = None, notifier=None, force: bool = False) -> list[Path]:
@@ -73,4 +99,13 @@ def run_collectors(config, kb, now: float | None = None, notifier=None, force: b
         except Exception as exc:  # noqa: BLE001 - one broken collector must not stop the loop
             kb.log(None, "collector", f"{name}:error", {"error": str(exc)[:500]})
             log.warning("collector %s failed: %s", name, exc)
+            state = next((h for h in health(config, kb) if h["name"] == name), None)
+            if notifier is not None and state and state["failures"] == 1:
+                # once when the failures start, not at every cycle: what this collector covers is no longer tested
+                try:
+                    notifier.send([("high", f"*Collector {slack(name, 80)} ({slack(spec.get('kind', ''), 40)}) failed*: "
+                                            "what it covers is not tested until it runs again. "
+                                            f"{slack(str(exc), 300)}")])
+                except Exception as sent:  # noqa: BLE001 - a notification that fails must not stop the loop either
+                    log.warning("collector %s: the failure could not be notified: %s", name, sent)
     return produced

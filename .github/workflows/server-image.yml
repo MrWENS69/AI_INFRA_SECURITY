@@ -44,3 +44,20 @@ jobs:
             -v "$PWD/tests/fixtures:/fixtures:ro" aisec:ci \
             run -i /fixtures/trivy.json -i /fixtures/semgrep-php.json --kb /tmp/kb.db --out /tmp/out
           docker run --rm aisec:ci recon web --url https://203.0.113.10/ && exit 1 || echo "scope guard refused, as expected"
+      # the optional scanners (#330): off in the image built above, in the one built with the two arguments.
+      # The layers above them are shared with the first build, so this only adds the two downloads
+      - name: The image with the optional scanners (WITH_TRUFFLEHOG=1, WITH_KUBESCAPE=1) builds, and they run in it
+        run: |
+          if docker run --rm --entrypoint sh aisec:ci -c 'command -v trufflehog || command -v kubescape'; then
+            echo "::error::the default image carries a scanner that is meant to be optional"; exit 1
+          fi
+          docker build -f deploy/Containerfile --build-arg WITH_TRUFFLEHOG=1 --build-arg WITH_KUBESCAPE=1 -t aisec:ci-scanners .
+          docker run --rm --entrypoint trufflehog aisec:ci-scanners --version
+          docker run --rm --entrypoint kubescape aisec:ci-scanners version
+          docker run --rm aisec:ci-scanners doctor | tee doctor.txt
+          grep -E '^ +ok +scanners +trufflehog' doctor.txt
+          grep -E '^ +ok +kubernetes +kubescape' doctor.txt
+          # aisec scan secrets as the hardened deployment runs it: read-only root filesystem, no capability
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/fixtures/host:/scan:ro" aisec:ci-scanners \
+            scan secrets --no-verification /scan --out /tmp/secrets.json

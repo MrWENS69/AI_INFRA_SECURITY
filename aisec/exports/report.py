@@ -46,7 +46,7 @@ class ReportingAgent:
         }
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
-                 proposals: list[Proposal], run_id: int | None = None) -> str:
+                 proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None) -> str:
         s = self.summary(ranked, drift, proposals)
         by_fp = {p.fingerprint: p for p in proposals}
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -71,6 +71,7 @@ class ReportingAgent:
                          f"{len(drift.resolved)} resolved, {len(drift.persisting)} persisting.")
         lines.append(f"- Remediations: {s['proposals']['auto_approved']} auto-approved (non-destructive), "
                      f"**{s['proposals']['pending_approval']} waiting for human approval**.")
+        lines += not_tested_section(collectors)
 
         chart = mermaid([f for f, _ in ranked])
         if chart:
@@ -173,6 +174,27 @@ pre{background:#f6f8fa;padding:.8em;overflow:auto;white-space:pre-wrap}li{margin
 th,code,pre{background:#242424}.muted{color:#9c9c9c}.critical{background:#5c1a1b;color:#ffd7d5}
 .high{background:#5a2e10;color:#ffe2cc}.medium{background:#4d3b00;color:#fff1b8}.low{background:#123d1d;
 color:#dafbe1}.info{background:#0d2f4d;color:#ddf4ff}a{color:#6aabf1}}"""
+
+
+def not_tested_section(collectors: list[dict] | None) -> list[str]:
+    """The scheduled collectors whose last run failed (entries of ``aisec.collect.health``): what they cover is
+    missing from the report, and a report that only lists what was found would hide it (#343)."""
+    failing = [c for c in collectors or [] if c.get("failing")]
+    if not failing:
+        return []
+
+    def when(ts) -> str:
+        return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else "never"
+
+    lines = ["", "## Not tested: collectors that did not run", "",
+             f"{len(failing)} scheduled collector(s) failed at their last run. What they cover is missing from this "
+             "report: no finding from them does not mean there is none.", "",
+             "| Collector | Kind | Failing since | Failures in a row | Last successful run | Error |",
+             "|---|---|---|---:|---|---|"]
+    for c in failing:
+        lines.append(f"| {md_inline(c.get('name'), 80)} | {md_inline(c.get('kind'), 40)} | {when(c.get('failing_since'))} | "
+                     f"{c.get('failures', 0)} | {when(c.get('last_ok'))} | {md_inline(c.get('error'), 240)} |")
+    return lines
 
 
 def _h(text) -> str:

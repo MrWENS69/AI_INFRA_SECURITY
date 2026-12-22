@@ -74,15 +74,16 @@ def cmd_demo(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from aisec.doctor import render, run_checks
+    from aisec.doctor import missing_required, render, run_checks
 
     print("aisec doctor - what works here, and how to enable the rest")
-    print(render(run_checks(args.config)))
-    return 0
+    checks = run_checks(args.config)
+    print(render(checks))
+    return 1 if missing_required(checks) else 0      # a collector of this configuration cannot run (#343)
 
 
 def cmd_collect(args) -> int:
-    from aisec.collect import last_run, run_collectors
+    from aisec.collect import health, run_collectors
     from aisec.core.kb import KnowledgeBase
     from aisec.core.notify import NotifyAgent
     from aisec.orchestrator import Config
@@ -92,16 +93,20 @@ def cmd_collect(args) -> int:
         print("no collectors configured (see `collect:` in config/aisec.example.yaml)", file=sys.stderr)
         return 2
     kb = KnowledgeBase(cfg.kb_path)
+    started = time.time()
     produced = run_collectors(cfg, kb, notifier=NotifyAgent() if cfg.notify else None, force=args.force)
-    for spec in cfg.collect:
-        name = spec.get("name") or spec["kind"]
-        errors = [e for e in kb.events() if e["agent"] == "collector" and e["action"] == f"{name}:error"]
-        last = last_run(kb, name)
+    states = health(cfg, kb)
+    for h in states:
+        last = h["last_ok"]
         state = f"last ok {time.strftime('%Y-%m-%d %H:%M', time.localtime(last))}" if last else "never ran ok"
-        print(f"  {name} ({spec['kind']}): {state}" + (f", last error: {json.loads(errors[-1]['detail'])['error'][:120]}"
-                                                       if errors else ""))
+        failing = f", FAILING ({h['failures']} time(s) in a row): {h['error'][:160]}" if h["failing"] else ""
+        print(f"  {h['name']} ({h['kind']}): {state}{failing}")
     for path in produced:
         print(f"  -> {path} (feed it to `aisec run -i`, or let `aisec watch` do it)")
+    failed = [h["name"] for h in states if h["failing"] and h["last_failure"] >= started]
+    if failed:      # what these cover was not collected: not the exit code of a run that collected everything (#343)
+        print(f"{len(failed)} collector(s) failed: {', '.join(failed)}. What they cover is not tested.", file=sys.stderr)
+        return 2
     return 0
 
 

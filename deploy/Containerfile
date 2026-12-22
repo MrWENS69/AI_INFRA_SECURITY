@@ -50,6 +50,38 @@ COPY config ./config
 RUN uv sync --locked --no-dev --extra aws --extra anthropic \
  && useradd --uid 10001 --create-home --shell /usr/sbin/nologin aisec \
  && mkdir -p /data /config /ssh && chown aisec:aisec /data
+# Optional scanners, off by default: TruffleHog (aisec scan secrets, the scan-secrets collector; AGPL-3.0, run as a
+# separate program) and Kubescape (aisec scan kubescape, the scan-kubescape collector; a binary of about 300 MB).
+# --build-arg WITH_TRUFFLEHOG=1 and / or WITH_KUBESCAPE=1 puts them in the image you build; pinned and checked
+# against the SHA-256 of their release, as the tools above. They come last so that the layers above are shared.
+ARG WITH_TRUFFLEHOG=0
+ARG TRUFFLEHOG_VERSION=3.100.2
+ARG TRUFFLEHOG_SHA256_AMD64=95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6
+ARG TRUFFLEHOG_SHA256_ARM64=50c31206b9a4e8db118b673af3085d5b4d326d73e472219232724bf0a2685a63
+ARG WITH_KUBESCAPE=0
+ARG KUBESCAPE_VERSION=4.0.23
+ARG KUBESCAPE_SHA256_AMD64=f45a23693afc143b0930bc8980c392f575fb9f833e17322ea8ba6e90aa4083b2
+ARG KUBESCAPE_SHA256_ARM64=566daed2ffb4526d3f871432f0782be2e4a2a63aad051169daca7a6276aeffaf
+RUN if [ "$WITH_TRUFFLEHOG" = "1" ]; then \
+      case "$(dpkg --print-architecture)" in \
+        amd64) f=linux_amd64; sum="$TRUFFLEHOG_SHA256_AMD64" ;; \
+        arm64) f=linux_arm64; sum="$TRUFFLEHOG_SHA256_ARM64" ;; \
+        *) echo "no pinned TruffleHog for this architecture" >&2; exit 1 ;; \
+      esac; \
+      curl -sSfLo /tmp/trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_${f}.tar.gz" \
+      && echo "${sum}  /tmp/trufflehog.tgz" | sha256sum -c - \
+      && tar -xzf /tmp/trufflehog.tgz -C /usr/local/bin trufflehog && rm /tmp/trufflehog.tgz; \
+    fi
+RUN if [ "$WITH_KUBESCAPE" = "1" ]; then \
+      case "$(dpkg --print-architecture)" in \
+        amd64) f=linux_amd64; sum="$KUBESCAPE_SHA256_AMD64" ;; \
+        arm64) f=linux_arm64; sum="$KUBESCAPE_SHA256_ARM64" ;; \
+        *) echo "no pinned Kubescape for this architecture" >&2; exit 1 ;; \
+      esac; \
+      curl -sSfLo /usr/local/bin/kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_${f}" \
+      && echo "${sum}  /usr/local/bin/kubescape" | sha256sum -c - \
+      && chmod 755 /usr/local/bin/kubescape; \
+    fi
 USER 10001
 WORKDIR /data
 ENTRYPOINT ["aisec"]

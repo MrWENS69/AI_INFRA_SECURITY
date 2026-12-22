@@ -65,12 +65,17 @@ TOOLS = [
         checksums="nuclei_{v}_checksums.txt"),
     Tool("trufflehog", ("github", "trufflesecurity/trufflehog"), {
         ".github/workflows/security-pipeline.yml": [Pin("TRUFFLEHOG_VERSION"),
-                                                    Pin("TRUFFLEHOG_SHA256", "sha:trufflehog_{v}_linux_amd64.tar.gz")]},
+                                                    Pin("TRUFFLEHOG_SHA256", "sha:trufflehog_{v}_linux_amd64.tar.gz")],
+        "deploy/Containerfile": [Pin("TRUFFLEHOG_VERSION"),
+                                 Pin("TRUFFLEHOG_SHA256_AMD64", "sha:trufflehog_{v}_linux_amd64.tar.gz"),
+                                 Pin("TRUFFLEHOG_SHA256_ARM64", "sha:trufflehog_{v}_linux_arm64.tar.gz")]},
         checksums="trufflehog_{v}_checksums.txt",
         extra=[("docs/GETTING-STARTED.md", r'(?m)^(V=)([\d.]+)(   # the release you install$)')]),
     Tool("kubescape", ("github", "kubescape/kubescape"), {
         ".github/workflows/security-pipeline.yml": [Pin("KUBESCAPE_VERSION"),
-                                                    Pin("KUBESCAPE_SHA256", "sha:kubescape_{v}_linux_amd64")]},
+                                                    Pin("KUBESCAPE_SHA256", "sha:kubescape_{v}_linux_amd64")],
+        "deploy/Containerfile": [Pin("KUBESCAPE_VERSION"), Pin("KUBESCAPE_SHA256_AMD64", "sha:kubescape_{v}_linux_amd64"),
+                                 Pin("KUBESCAPE_SHA256_ARM64", "sha:kubescape_{v}_linux_arm64")]},
         checksums="checksums.sha256",
         extra=[("docs/GETTING-STARTED.md", r'(?m)^(V=)([\d.]+)(   # the release you install; checked against)')]),
     Tool("kyverno", ("github", "kyverno/kyverno"), {

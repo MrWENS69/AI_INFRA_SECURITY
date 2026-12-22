@@ -33,6 +33,21 @@ pinned the same way (`WITH_NUCLEI=0`; its templates live in the data volume, `/d
 client and OpenSSL for `recon-host` / `recon-web`, a non-root user (uid 10001). Semgrep runs through `uvx` when
 `aisec sast` needs it.
 
+Two scanners are optional and off by default, so the published image does not carry them:
+
+```bash
+podman build -f deploy/Containerfile --build-arg WITH_TRUFFLEHOG=1 --build-arg WITH_KUBESCAPE=1 -t localhost/aisec:scanners .
+```
+
+- `WITH_TRUFFLEHOG=1`: TruffleHog, for `aisec scan secrets` and the `scan-secrets` collector. It is AGPL-3.0;
+  aisec runs it as a separate program. The image you build then contains it.
+- `WITH_KUBESCAPE=1`: Kubescape, for `aisec scan kubescape` and the `scan-kubescape` collector. Its binary is
+  about 300 MB.
+
+Both are pinned and checked against the SHA-256 of their release, for amd64 and arm64, and follow the weekly
+check of pinned tools. Without them, a configuration that schedules one of these two collectors fails at each
+cycle with "is not on the PATH".
+
 ## 2. Configure
 
 ```bash
