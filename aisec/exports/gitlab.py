@@ -81,8 +81,9 @@ def to_gitlab_sast(findings: list[dict], root: str | Path = ".", started: dateti
             "vulnerabilities": vulns}
 
 
-def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", min_severity: str = "low") -> dict:
-    found = read_findings(findings_file)
+def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", min_severity: str = "low",
+           this_run_only: bool = False) -> dict:
+    found = read_findings(findings_file, still_open=not this_run_only)     # with the ones still open (#386)
     floor = Severity.parse(min_severity)
     report = to_gitlab_sast([f for f in found if Severity.parse(f.get("severity")) >= floor], root)
     Path(out).parent.mkdir(parents=True, exist_ok=True)

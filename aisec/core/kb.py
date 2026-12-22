@@ -187,6 +187,20 @@ class KnowledgeBase:
                                "ORDER BY severity DESC", (*statuses, int(min_severity))).fetchall()
         return [Finding.from_dict(json.loads(r["data"])) for r in rows]
 
+    def open_not_read(self, run_id: int) -> list[dict]:
+        """The findings that are still open and that run ``run_id`` did not read, most severe first: each as its
+        dict, with the priority it was last given, ``last_run`` (the run that last read it) and ``origin`` (its
+        input in that run, "" when it had none). Since #370 a finding of an input that is not read again stays
+        open; a report or an export that lists only what the run read leaves it out (#386)."""
+        rows = self.db.execute(
+            "SELECT f.data, f.score, f.priority, f.last_seen_run, "
+            "(SELECT origin FROM run_findings WHERE fingerprint = f.fingerprint AND run_id = f.last_seen_run) AS origin "
+            "FROM findings f WHERE f.status = 'open' "
+            "AND f.fingerprint NOT IN (SELECT fingerprint FROM run_findings WHERE run_id = ?) "
+            "ORDER BY f.severity DESC, f.fingerprint", (run_id,)).fetchall()
+        return [dict(Finding.from_dict(json.loads(r["data"])).to_dict(), score=r["score"], priority=r["priority"],
+                     last_run=r["last_seen_run"], origin=r["origin"] or "") for r in rows]
+
     def set_status(self, fingerprint: str, status: str) -> int:
         """Returns the number of findings changed: 0 when no finding has that fingerprint."""
         with self.tx() as db:

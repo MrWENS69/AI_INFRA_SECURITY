@@ -29,6 +29,9 @@ def cmd_run(args) -> int:
     print(f"run {result.run_id}: {s['total']} findings | P0 {s['by_priority']['P0']} P1 {s['by_priority']['P1']} | "
           f"new {s['drift']['new']} resolved {s['drift']['resolved']} | "
           f"{s['proposals']['pending_approval']} fix(es) waiting for approval")
+    if s.get("still_open_not_read"):     # open in the knowledge base, and not among the findings of this run (#386)
+        print(f"{s['still_open_not_read']} finding(s) still open were not read again in this run: they are listed "
+              'apart in the report ("Still open") and kept in the exports')
     print(f"report: {result.report_path}")
     if s.get("accepted_as_code"):
         print(f"accepted as code: {s['accepted_as_code']} finding(s) set aside (reasons in the knowledge base)")

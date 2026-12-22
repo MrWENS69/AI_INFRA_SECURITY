@@ -15,6 +15,15 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- The findings still open from an input that a run did not read again were missing from its report, its
+  findings file and its exports. With the Semgrep output not given at a second run, the 3 Semgrep findings
+  stayed open in the knowledge base (#370), and the run printed "4 findings", wrote a report of 4 and a SARIF
+  of 4 results where the one before had 7: uploaded to GitHub code scanning, it closes 3 alerts that aisec
+  holds open. A run now says how many open findings it did not read again, lists them apart in its report
+  (by input, with the run that last read each), keeps them in its findings file (`not_read_again`), and
+  `aisec export sarif`, `gitlab-sast` and `ocsf` include them, marked; `--this-run-only` leaves them out.
+  The gate is unchanged. The HTML report, the one that is sent, had none of the sections on what a report
+  does not cover (collectors that failed, inputs that could not be read): it has the three now. (#386)
 - `aisec intel update` exited 0 when a source could not be downloaded, and printed "GitHub advisories: 0 read"
   for advisories it had not read; its summary had no line for them and ended with "no change for open
   findings". It now names the sources that were not updated (exploit sources, GitHub advisories, CVE records

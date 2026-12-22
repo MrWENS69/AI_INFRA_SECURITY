@@ -122,6 +122,14 @@ fails on, is told per tool against the previous run of that tool, and a scan tha
 counts as such a run. One exception, per input again: what an input reports again since the last time it was
 read is not new, even when the run in between did not read it (its collector had failed): it never went away.
 
+A finding that is still open and that a run did not read again is not one of its findings, and it is not
+gone either. The run says how many there are, its report lists them apart ("Still open: findings this run
+did not read again", by input, with the run that last read each), and its findings file keeps them under
+`not_read_again`. The exports of findings include them, marked: an upload that left them out would close,
+in GitHub code scanning, alerts that aisec still holds open. `--this-run-only` leaves them out. The gate
+(`--fail-on`) is about what the run read. The HTML report carries the same sections as the Markdown one for
+what a report does not cover: collectors that failed, inputs that could not be read, findings not read again.
+
 Before applying a proposed Custodian policy:
 
 ```bash

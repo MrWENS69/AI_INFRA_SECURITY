@@ -209,20 +209,28 @@ class Orchestrator:
             summary["accepted_as_code"] = len(accepted_as_code)
         failing = [c for c in collector_health(self.config, self.kb) if c["failing"]] if self.config.collect else []
         summary["collectors_failing"] = [c["name"] for c in failing]      # what they cover is not in this report
-        report = self.reporting.markdown(ranked, drift, proposals, run_id, collectors=failing, unread=errors)
+        # still open, and not read in this run: they are not in `ranked`, and a report or an export that left them
+        # out would read as if they were gone (uploaded as SARIF, it closes their alerts) (#386)
+        still_open = self.kb.open_not_read(run_id)
+        summary["still_open_not_read"] = len(still_open)
+        report = self.reporting.markdown(ranked, drift, proposals, run_id, collectors=failing, unread=errors,
+                                         still_open=still_open)
         self.out.mkdir(parents=True, exist_ok=True)
         report_path = self.out / f"report-run{run_id}.md"
         report_path.write_text(report)
         (self.out / "latest-report.md").write_text(report)
         from aisec.exports.trends import compute as trends  # findings per run, new / resolved, time to resolve
 
-        html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb))  # self-contained, offline
+        html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb),  # self-contained, offline
+                                   collectors=failing, unread=errors, still_open=still_open)
         (self.out / f"report-run{run_id}.html").write_text(html)
         (self.out / "latest-report.html").write_text(html)
         (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
         (self.out / f"findings-run{run_id}.json").write_text(json.dumps(
             {"format": "aisec-findings", "run_id": run_id,
-             "findings": [dict(f.to_dict(), score=a.score, priority=a.priority, reasons=a.reasons) for f, a in ranked]},
+             "findings": [dict(f.to_dict(), score=a.score, priority=a.priority, reasons=a.reasons) for f, a in ranked],
+             # not findings of this run: open findings it did not read again, for the exports
+             "not_read_again": still_open},
             indent=1))
         self.kb.log(run_id, "reporting", "report-written", {"path": str(report_path)})
 

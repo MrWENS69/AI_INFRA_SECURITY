@@ -116,14 +116,16 @@ def to_event(f: dict, time_ms: int) -> dict:
     if cloud:
         event["cloud"] = cloud
         event["metadata"]["profiles"] = ["cloud"]
-    event["unmapped"] = {k: f[k] for k in ("location", "priority", "reasons", "tags", "public", "exploit_maturity")
+    event["unmapped"] = {k: f[k] for k in ("location", "priority", "reasons", "tags", "public", "exploit_maturity",
+                                           "not_read_again", "last_run", "origin")     # the last three: #386
                          if f.get(k) not in (None, "", [])}
     return event
 
 
-def export(findings_file: str | Path, out: str | Path, min_severity: str = "info", ndjson: bool = False) -> list[dict]:
+def export(findings_file: str | Path, out: str | Path, min_severity: str = "info", ndjson: bool = False,
+           this_run_only: bool = False) -> list[dict]:
     path = Path(findings_file)
-    findings = read_findings(path, bare_list=True)
+    findings = read_findings(path, bare_list=True, still_open=not this_run_only)   # with the ones still open (#386)
     floor = Severity.parse(min_severity)
     time_ms = int(path.stat().st_mtime * 1000)   # when the cycle wrote its findings
     events = [to_event(f, time_ms) for f in findings if Severity.parse(f.get("severity")) >= floor]
