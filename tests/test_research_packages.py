@@ -73,7 +73,7 @@ def test_package_lists_are_source_names_and_versions():
     assert packages.ecosystem(UBUNTU) == "Ubuntu:24.04:LTS" and packages.ecosystem(ALPINE) == "Alpine:v3.19"
     assert packages.ecosystem({"id": "ubuntu", "version": "24.10"}) == "Ubuntu:24.10"
     assert packages.ecosystem({"id": "debian", "version": "12"}) == "Debian:12"
-    assert packages.ecosystem({"id": "rhel", "version": "10.0"}) is None and packages.ecosystem(None) is None
+    assert packages.ecosystem({"id": "rhel", "version": "7.9"}) is None and packages.ecosystem(None) is None
 
 
 def test_ubuntu_host_what_to_update_and_what_has_no_fix():
@@ -189,10 +189,10 @@ def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     for other in ("centos", "fedora", "amzn", "ol", "sles", "opensuse-tumbleweed"):
         assert packages.ecosystem({"id": other, "version": "9.3"}) is None, other
     session = Recorded()
-    findings, summary = packages.host_findings(_host({"id": "rhel", "version": "10.0"}, rpm=RPM), OsvClient(session=session))
+    findings, summary = packages.host_findings(_host({"id": "rhel", "version": "7.9"}, rpm=RPM), OsvClient(session=session))
     assert findings == [] and session.queries == []        # nothing is asked for a release that is not covered
     assert summary["ecosystem"] is None and summary["packages"] == 11
-    assert summary["reason"].startswith("of Red Hat Enterprise Linux, releases 8 and 9 are looked up")
+    assert summary["reason"].startswith("of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up")
     # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
@@ -292,7 +292,7 @@ def test_red_hat_is_asked_per_repository_by_binary_package():
     asked = packages.repositories(RHEL)
     assert asked[:3] == ["Red Hat:enterprise_linux:9::baseos", "Red Hat:enterprise_linux:9::appstream",
                          "Red Hat:enterprise_linux:9::crb"] and len(asked) == len(packages.RHEL_REPOSITORIES) == 12
-    assert packages.repositories(UBUNTU) == ["Ubuntu:24.04:LTS"] and packages.repositories({"id": "rhel", "version": "10.0"}) == []
+    assert packages.repositories(UBUNTU) == ["Ubuntu:24.04:LTS"] and packages.repositories({"id": "rhel", "version": "7.9"}) == []
     session = Recorded()
     findings, summary = packages.host_findings(_host(RHEL, rpm=RHEL_RPM), OsvClient(session=session))
     assert summary == {"host": "web-1", "ecosystem": "Red Hat:enterprise_linux:9", "packages": 9, "with_advisories": 7,
@@ -346,4 +346,46 @@ def test_sles_is_asked_per_module_and_says_when_a_fix_needs_long_term_support():
     del detail["affected"][1]
     assert packages._fixed(detail, tuple(asked), "curl") == ("8.14.1-150600.4.40.1", True)
     assert packages._fixed(detail, ("SUSE:Linux Enterprise Module for Basesystem 15 SP7",), "curl") == ("", False)
+
+
+# ---------------------------------------------------------------- Red Hat Enterprise Linux 10 (#262)
+# a part of the packages of two of Red Hat's UBI 10 images, as rpm lists them: the 10.0 one, and the current one
+# (10.3), built a few months later
+RHEL10_RPM = (FIX / "host" / "rhel-10.0-rpm_packages.txt").read_text()
+RHEL103_RPM = (FIX / "host" / "rhel-10.3-rpm_packages.txt").read_text()
+RHEL10, RHEL103 = {"id": "rhel", "version": "10.0"}, {"id": "rhel", "version": "10.3"}
+
+
+def test_red_hat_10_is_asked_per_minor_release():
+    assert packages.ecosystem(RHEL10) == packages.ecosystem(RHEL103) == "Red Hat:enterprise_linux:10"
+    asked = packages.repositories(RHEL10)
+    # no repository in the name, and every minor release whatever the host's own: it moves forward to get their fixes
+    assert asked == [f"Red Hat:enterprise_linux:10.{minor}" for minor in range(11)] == packages.repositories(RHEL103)
+    assert packages.ecosystem({"id": "rhel", "version": "7.9"}) is None and "releases 8, 9 and 10" in packages.NOT_COVERED["rhel"]
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(RHEL10, rpm=RHEL10_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "Red Hat:enterprise_linux:10", "packages": 9, "with_advisories": 7,
+                       "to_update": 7, "no_fix": 0, "not_examined": 0}
+    assert {q["package"]["ecosystem"] for q in session.queries} == set(asked)
+    # each fix is filed under the minor release it came out in: none is left in 10.0 for the last 10.0 image
+    answered = {eco for eco in asked if RECORDED["ecosystems"].get(eco)}
+    assert answered == {"Red Hat:enterprise_linux:10.1", "Red Hat:enterprise_linux:10.2", "Red Hat:enterprise_linux:10.3"}
+    by_name = {f.raw.get("package"): f for f in findings if f.rule_id == packages.RULE}
+    assert set(by_name) == {"curl", "expat", "gnutls", "krb5", "ncurses", "openssl", "sqlite"}
+    assert by_name["openssl"].severity == Severity.CRITICAL
+    assert by_name["openssl"].title == "openssl 1:3.2.2-16.el10_0.4: 10 known vulnerabilities (2 critical, 4 high, 4 medium)"
+    # the version to install is the one the current image ships, where it has the fix
+    current = {line.split("\t")[2].rsplit("-", 2)[0]: line.split("\t")[1].removeprefix("0:") for line in RHEL103_RPM.splitlines()}
+    for name in ("curl", "expat", "krb5", "openssl"):
+        assert by_name[name].remediation.startswith(f"Update {name} to {current[name]} or later"), name
+    assert by_name["ncurses"].remediation.startswith("Update ncurses to 6.4-15.20240127.el10_1 or later")   # a fix of 10.1
+    assert all("every minor release together" in f.description and "Extended Update Support" in f.description for f in findings)
+    # the current image: one fix came out since it was built, and nothing else is reported
+    findings, summary = packages.host_findings(_host(RHEL103, rpm=RHEL103_RPM), OsvClient(session=Recorded()))
+    assert summary["with_advisories"] == summary["to_update"] == 1
+    assert [f.title for f in findings] == ["sqlite 3.46.1-7.el10_3: 1 known vulnerability (1 high)"]
+    assert findings[0].remediation.startswith("Update sqlite to 3.46.1-8.el10_3 or later")
+    # releases 8 and 9 are still told that their repositories were read together
+    nine, _ = packages.host_findings(_host(RHEL, rpm=RHEL_RPM), OsvClient(session=Recorded()))
+    assert all("every repository together" in f.description for f in nine)
 

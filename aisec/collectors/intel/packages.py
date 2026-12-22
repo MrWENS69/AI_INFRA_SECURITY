@@ -63,8 +63,8 @@ def ecosystem(os_: dict | None) -> str | None:
         return f"{RPM_ECOSYSTEMS[name]}:{major}"
     if name == "opensuse-leap" and major.isdigit() and minor.isdigit():
         return f"openSUSE:Leap {major}.{minor}"
-    if name == "rhel" and major in RHEL_RELEASES:
-        return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository, see repositories()
+    if name == "rhel" and major in RHEL_RELEASES | RHEL_PER_MINOR:
+        return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository or per minor release
     if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
         return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
     return None
@@ -77,6 +77,8 @@ def repositories(os_: dict | None) -> list[str]:
     label = ecosystem(os_)
     if not label:
         return []
+    if label.startswith("Red Hat:") and label.rsplit(":", 1)[1] in RHEL_PER_MINOR:
+        return [f"{label}.{minor}" for minor in RHEL_MINORS]
     if label.startswith("Red Hat:"):
         return [f"{label}::{repo}" for repo in RHEL_REPOSITORIES]
     if label.startswith("SUSE:"):
@@ -91,8 +93,8 @@ UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
 NOT_COVERED = {
     **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
-    "rhel": "of Red Hat Enterprise Linux, releases 8 and 9 are looked up: this one is filed differently in OSV and "
-            "was not checked on a real package set",
+    "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
+            "package set",
     "sles": "of SUSE Linux Enterprise Server, 15 with a service pack is looked up: this release was not checked on "
             "a real package set",
     **dict.fromkeys(("sled", "sle-micro", "opensuse-tumbleweed"),
@@ -101,13 +103,23 @@ NOT_COVERED = {
 }
 # Red Hat Enterprise Linux: one ecosystem per repository of a release (Red Hat:enterprise_linux:9::baseos). The
 # repository names are the ones of OSV's own export of Red Hat's advisories (read on 2026-12-22) for releases 8
-# and 9; release 10 is filed under other names. An advisory names the source package and the binary packages
-# built from it, and carries a CVSS vector.
+# and 9. An advisory names the source package and the binary packages built from it, and carries a CVSS vector.
+# Release 10 is filed per minor release instead, without a repository (Red Hat:enterprise_linux:10.2): the
+# standard stream of a host is every minor release, the ones after its own included (it moves forward to get
+# their fixes). The export has 10.0 to 10.3 today; the minor releases asked are 0 to 10, as releases 8 and 9 had,
+# and a name that does not exist yet answers nothing.
 RHEL_RELEASES = {"8", "9"}
+RHEL_PER_MINOR = {"10"}
+RHEL_MINORS = range(11)
 RHEL_REPOSITORIES = ("baseos", "appstream", "crb", "highavailability", "resilientstorage", "nfv", "realtime",
                      "fastdatapath", "extensions", "supplementary", "sap", "sap_hana")
-RHEL_STREAM = ("Red Hat's advisories are read for the standard stream of the release, every repository together: a "
+RHEL_STREAM = ("Red Hat's advisories are read for the standard stream of the release, every {parts} together: a "
                "host held on an Extended Update Support minor release gets other package versions.")
+
+
+def _stream(eco: str) -> str:
+    """What was assumed of a Red Hat host, said in its findings."""
+    return RHEL_STREAM.format(parts="minor release" if eco.rsplit(":", 1)[1] in RHEL_PER_MINOR else "repository")
 # SUSE Linux Enterprise 15: one ecosystem per module of a service pack (SUSE:Linux Enterprise Module for
 # Basesystem 15 SP6), by source package, without a severity. The names are the ones of OSV's export of SUSE's
 # advisories (2026-12-22) for 15 SP6 and SP7; a name that does not exist for a service pack answers nothing.
@@ -272,7 +284,7 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
         if late:
             f.description += f" {late} of the fixes {_LATE}"
         if eco.startswith("Red Hat:"):
-            f.description += " " + RHEL_STREAM
+            f.description += " " + _stream(eco)
         if waiting:
             f.description += f" {len(waiting)} more ha{'s' if len(waiting) == 1 else 've'} no fix in {eco} yet."
         if len(hits[(name, version)]) > len(ids):
@@ -293,7 +305,7 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
                                         + (", ..." if len(routine) > 12 else "") + "."
                                         + (f" {late_routine} of the fixes {_LATE}" if (late_routine := sum(
                                             r.get("extended", 0) for r in routine)) else "")
-                                        + (" " + RHEL_STREAM if eco.startswith("Red Hat:") else ""),
+                                        + (" " + _stream(eco) if eco.startswith("Red Hat:") else ""),
             remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
                         "--security / zypper patch), and turn unattended security upgrades on so they do not pile up.",
             cves=sorted({c for r in routine for c in r["cves"]})[:100], fix_available=True,

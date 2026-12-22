@@ -40,11 +40,16 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
                             "passwordCredentials", "keyCredentials"],
                            {"passwordCredentials": CREDENTIAL, "keyCredentials": [*CREDENTIAL, "type", "usage"]}),
     "service_principal_owners": ("servicePrincipals/{id}/owners", ["id"], {}),
+    # asked on the Microsoft Graph service principal of the tenant: every principal that was granted one of its
+    # application permissions (app roles), in one list
+    "graph_app_roles_granted": ("servicePrincipals/{id}/appRoleAssignedTo",
+                                ["id", "appRoleId", "principalId", "principalType", "resourceId"], {}),
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
     # userType and creationType: whether the account is a regular member of the tenant (a Conditional Access policy
     # may leave guests and external users out)
     "user": ("users/{id}", ["id", "displayName", "accountEnabled", "userType", "creationType"], {}),
-    "group": ("groups/{id}", ["id", "displayName"], {}),
+    # isAssignableToRole: a role-assignable group, whose membership takes more than a group permission to change
+    "group": ("groups/{id}", ["id", "displayName", "isAssignableToRole"], {}),
     # who is in a group the graph names, nested groups included. Asked without any query option (on this request
     # they need Graph's advanced query mode); only the id is read, and what each member is (its @odata.type)
     "group_members": ("groups/{id}/transitiveMembers", ["id"], {}),
@@ -71,12 +76,22 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
         "grantControls.authenticationStrength": ["id", "displayName", "requirementsSatisfied"]}),
     # security defaults: on or off
     "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ["id", "isEnabled"], {}),
+    # the named locations, read when a policy names one: what kind each is (see DERIVED)
+    "named_locations": ("identity/conditionalAccess/namedLocations", ["id"], {}),
+}
+# the types an item of a list may be (its @odata.type), with the fields read of each: they must derive from the
+# type of the list, or from the abstract type one of those fields holds
+DERIVED = {
+    "named_locations": {
+        "ipNamedLocation": ["isTrusted", "ipRanges"],
+        "countryNamedLocation": ["countryLookupMethod", "countriesAndRegions", "includeUnknownCountriesAndRegions"],
+        "iPv4CidrRange": ["cidrAddress"], "iPv6CidrRange": ["cidrAddress"]},
 }
 
 
 # requests that take no OData query option (Microsoft's reference says so): the whole object comes back, and the
 # extract then lists every property of its type, to check the lab's answer
-PLAIN = {"registration", "group_members", "conditional_access", "security_defaults"}
+PLAIN = {"registration", "group_members", "conditional_access", "security_defaults", "named_locations"}
 
 
 class Metadata:
@@ -143,6 +158,17 @@ class Metadata:
             current = self._name(members[part])[0]
         return current
 
+    def derives(self, type_name: str, bases: set[str]) -> bool:
+        el = self.types.get(type_name)
+        while el is not None:
+            base = el.get("BaseType")
+            if not base:
+                return False
+            if self._name(base)[0] in bases:
+                return True
+            el = self.types.get(self._name(base)[0])
+        return False
+
     def fields(self, type_name: str, wanted: list[str], where: str) -> dict[str, str]:
         members = self.members(type_name)
         missing = [f for f in wanted if f not in members]
@@ -162,6 +188,18 @@ def extract(xml: str) -> dict:
             **({"properties": dict(sorted(meta.members(entity).items()))} if name in PLAIN else {}),
             "nested": {field: meta.fields(meta.inside(entity, field, f"{name}.{field}"), inner, f"{name}.{field}")
                        for field, inner in sorted(nested.items())}}
+        derived = {}
+        for short, wanted in sorted(DERIVED.get(name, {}).items()):
+            kind = f"microsoft.graph.{short}"
+            got = meta.fields(kind, wanted, f"{name}.{short}")
+            derived[f"#{kind}"] = got
+        # each one is a kind of the list's type, or of the abstract type a field of such a kind holds
+        bases = {entity} | {meta._name(kind)[0] for got in derived.values() for kind in got.values()}
+        for kind in derived:
+            if not meta.derives(kind[1:], bases):
+                raise SystemExit(f"{name}: {kind} is not a kind of {', '.join(sorted(bases))}")
+        if derived:
+            out["requests"][name]["derived"] = derived
     return out
 
 

@@ -118,6 +118,20 @@
     "state": "graph.conditionalAccessPolicyState"
    }
   },
+  "graph_app_roles_granted": {
+   "entity": "microsoft.graph.appRoleAssignment",
+   "list": true,
+   "nested": {},
+   "path": "servicePrincipals/{id}/appRoleAssignedTo",
+   "query": true,
+   "select": {
+    "appRoleId": "Edm.Guid",
+    "id": "Edm.String",
+    "principalId": "Edm.Guid",
+    "principalType": "Edm.String",
+    "resourceId": "Edm.Guid"
+   }
+  },
   "group": {
    "entity": "microsoft.graph.group",
    "list": false,
@@ -126,7 +140,8 @@
    "query": true,
    "select": {
     "displayName": "Edm.String",
-    "id": "Edm.String"
+    "id": "Edm.String",
+    "isAssignableToRole": "Edm.Boolean"
    }
   },
   "group_members": {
@@ -137,6 +152,40 @@
    "properties": {
     "deletedDateTime": "Edm.DateTimeOffset",
     "id": "Edm.String"
+   },
+   "query": false,
+   "select": {
+    "id": "Edm.String"
+   }
+  },
+  "named_locations": {
+   "derived": {
+    "#microsoft.graph.countryNamedLocation": {
+     "countriesAndRegions": "Collection(Edm.String)",
+     "countryLookupMethod": "graph.countryLookupMethodType",
+     "includeUnknownCountriesAndRegions": "Edm.Boolean"
+    },
+    "#microsoft.graph.iPv4CidrRange": {
+     "cidrAddress": "Edm.String"
+    },
+    "#microsoft.graph.iPv6CidrRange": {
+     "cidrAddress": "Edm.String"
+    },
+    "#microsoft.graph.ipNamedLocation": {
+     "ipRanges": "Collection(graph.ipRange)",
+     "isTrusted": "Edm.Boolean"
+    }
+   },
+   "entity": "microsoft.graph.namedLocation",
+   "list": true,
+   "nested": {},
+   "path": "identity/conditionalAccess/namedLocations",
+   "properties": {
+    "createdDateTime": "Edm.DateTimeOffset",
+    "deletedDateTime": "Edm.DateTimeOffset",
+    "displayName": "Edm.String",
+    "id": "Edm.String",
+    "modifiedDateTime": "Edm.DateTimeOffset"
    },
    "query": false,
    "select": {

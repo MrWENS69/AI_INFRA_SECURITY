@@ -102,6 +102,15 @@ def cmd_recon_azure(args) -> int:
         print(f"Microsoft Entra ID: {len(directory['applications'])} applications of the tenant, "
               f"{len(directory['service_principals'])} service principals kept of {directory['service_principals_seen']}, "
               f"{len(directory['directory_roles'])} directory role assignments read")
+        holders = [sp for sp in directory["service_principals"] if sp.get("graph_permissions")]
+        if directory.get("graph_permissions_not_read"):
+            print("note: the application permissions on Microsoft Graph were not read: a workload that holds one is "
+                  "not on the paths")
+        else:
+            print(f"Microsoft Graph: {len(holders)} workload(s) hold a high-impact application permission"
+                  + (" (read in part)" if directory.get("graph_permissions_truncated") else "")
+                  + "".join(f"\n  {sp.get('name') or sp['id']}{'' if sp.get('enabled', True) else ' (disabled)'}: "
+                            f"{', '.join(sp['graph_permissions'])}" for sp in holders))
         if directory.get("sign_in_not_read"):
             print(f"note: {directory['sign_in_not_read']}: no user is a way in on the paths")
         access = directory.get("conditional_access")

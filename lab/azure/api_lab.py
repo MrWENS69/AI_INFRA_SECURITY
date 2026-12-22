@@ -89,9 +89,12 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
         return (200, shaped(found)) if found else error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
     items = data.get(name) or []
     if key is not None:   # the owners of one application or service principal: none is an empty list
-        parents = data.get(name.replace("_owners", "s")) or []
+        granted = name == "graph_app_roles_granted"   # asked on a service principal: who holds its app roles
+        parents = data.get("service_principals" if granted else name.replace("_owners", "s")) or []
         if not any(parent.get("id") == key for parent in parents):
             return error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
+        if granted and data.get(name) is None:   # null in a scenario = no permission (Application.Read.All)
+            return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
         items = (data.get(name) or {}).get(key) or []
     wanted = re.fullmatch(r"roleDefinitionId eq '([^']+)'", (query.get("$filter") or [""])[0])
     if name == "role_assignments":
@@ -99,7 +102,7 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
             return error(400, "BadRequest", "The lab answers roleAssignments with a filter on roleDefinitionId.")
         items = [i for i in items if i["roleDefinitionId"] == wanted.group(1)]
     start = int((query.get("$skiptoken") or ["0"])[0])
-    size = GRAPH_PAGE if name == "service_principals" else len(items) or 1
+    size = GRAPH_PAGE if name in ("service_principals", "graph_app_roles_granted") else len(items) or 1
     page = {"value": [shaped(i) for i in items[start:start + size]]}
     if start + size < len(items):
         page["@odata.nextLink"] = f"{link}&$skiptoken={start + size}"

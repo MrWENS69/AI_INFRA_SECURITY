@@ -5,6 +5,26 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon azure`: **application permissions on Microsoft Graph**. A workload with
+  `RoleManagement.ReadWrite.Directory` or `AppRoleAssignment.ReadWrite.All` can make itself an administrator of
+  the directory without holding any directory role, and one with `Application.ReadWrite.All` signs in as the
+  other applications: these are now moves of the graph and a finding (`azure-graph-permission-escalation`).
+  Who holds them is read in one request on the Microsoft Graph service principal of the tenant, so a tool nobody
+  remembers or a managed identity without an Azure role is found too. Broad write permissions are a finding
+  without a move (`azure-graph-permission-broad`); a group that is not role-assignable is reached when the
+  workload may add itself to it. Each move is backed by Microsoft's own caution, quoted on the ticket. (#257)
+- `aisec research versions`: host packages of **Red Hat Enterprise Linux 10**. Red Hat files release 10 per
+  minor release and without a repository, unlike releases 8 and 9: every minor release is asked, the ones after
+  the host's own included. Checked on two real package sets (UBI 10.0: 43 of 120 source packages with a fix,
+  at the versions the current image has; the current UBI 10 image: one fix pending). (#262)
+- `aisec recon azure`: **Conditional Access policies on named locations** are decided instead of being listed as
+  not decided. A location made of address ranges is one the attacker is outside of; a country looked up by IP
+  address is one they choose, so a policy that leaves it out closes nothing. Only what a location is is kept
+  (how many ranges or countries), never its addresses or its name. A country looked up by GPS stays named and
+  not decided. (#259)
+
 ## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
 
 Helm chart 0.3.3 (appVersion 0.4.3).

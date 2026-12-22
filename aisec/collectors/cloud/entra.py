@@ -10,7 +10,8 @@ directory itself (every user, every group, memberships) is not listed.
 Permissions: Application.Read.All and RoleManagement.Read.Directory; User.Read.All and Group.Read.All for the
 display names; AuditLog.Read.All for the authentication methods report (whether a named user has a second factor
 it may use: two booleans, nothing about the methods themselves); GroupMember.ReadBasic.All for the members of the
-groups the graph names (their id and what they are; Member.Read.Hidden for a group with hidden membership);
+groups the graph names (their id and what they are; Member.Read.Hidden for a group with hidden membership); the
+application permissions the kept service principals hold on Microsoft Graph (Application.Read.All is enough);
 Policy.Read.All for Conditional Access, which is only read when a named user has no second factor: who each
 policy applies to, on what, from where and what it asks for (aisec/paths/conditional_access.py decides what that
 closes). Of the accounts a policy names, only the ones the graph already names are kept. The token comes from
@@ -36,8 +37,10 @@ REQUESTS = {
     "service_principals": ("servicePrincipals", ("id", "appId", "displayName", "servicePrincipalType", "accountEnabled",
                                                  "passwordCredentials", "keyCredentials")),
     "service_principal_owners": ("servicePrincipals/{id}/owners", ("id",)),
+    "graph_app_roles_granted": ("servicePrincipals/{id}/appRoleAssignedTo",
+                                ("id", "appRoleId", "principalId", "principalType", "resourceId")),
     "user": ("users/{id}", ("id", "displayName", "accountEnabled", "userType", "creationType")),
-    "group": ("groups/{id}", ("id", "displayName")),
+    "group": ("groups/{id}", ("id", "displayName", "isAssignableToRole")),
     "role_assignments": ("roleManagement/directory/roleAssignments", ("id", "principalId", "roleDefinitionId",
                                                                       "directoryScopeId")),
     # the authentication methods report, one user at a time: has this account a second factor it may use?
@@ -49,9 +52,10 @@ REQUESTS = {
     "conditional_access": ("identity/conditionalAccess/policies", ("id", "displayName", "state", "conditions",
                                                                    "grantControls")),
     "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ("id", "isEnabled")),
+    "named_locations": ("identity/conditionalAccess/namedLocations", ("id",)),
 }
 # requests sent without any OData query option: the fields are read from the whole answer
-PLAIN = {"registration", "group_members", "conditional_access", "security_defaults"}
+PLAIN = {"registration", "group_members", "conditional_access", "security_defaults", "named_locations"}
 # what is read inside a policy (the nested fields of the metadata extract; a test compares them)
 POLICY_FIELDS = {
     "conditions": ("applications", "authenticationFlows", "clientAppTypes", "clientApplications", "devices",
@@ -85,8 +89,24 @@ DIRECTORY_ROLES = {
     "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3": "Application Administrator",
     "158c047a-c907-4556-b7ef-446551a6b5f7": "Cloud Application Administrator",
 }
+# Microsoft Graph in every tenant: the appId Microsoft's own examples use to find its service principal
+GRAPH_APP_ID = "00000003-0000-0000-c000-000000000000"
+# application permissions of Microsoft Graph that are kept, by the identifier of Microsoft's permissions
+# reference: the three it puts a caution on (they grant privileges or manage credentials), the others its
+# incident response playbook lists as "the highest risk impact permissions", and the one that is enough to change
+# who is in a group. Any other permission is not kept
+GRAPH_PERMISSIONS = {
+    "dbaae8cf-10b5-4b86-a4a1-f871c94c6695": "GroupMember.ReadWrite.All",
+    "9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8": "RoleManagement.ReadWrite.Directory",
+    "06b708a9-e830-4db3-a914-8e69da51d44f": "AppRoleAssignment.ReadWrite.All",
+    "1bfefb4e-e0b5-418b-a88f-73c46d2cc8e9": "Application.ReadWrite.All",
+    "19dbc75e-c2e2-444c-a770-ec69d8559fc7": "Directory.ReadWrite.All",
+    "62a82d76-70ea-41e2-9197-370581804d09": "Group.ReadWrite.All",
+    "741f803b-c850-494e-b5df-cde7c675a1ca": "User.ReadWrite.All",
+}
 PAGE = 999          # the maximum page size of the applications and servicePrincipals lists
 MAX_PAGES = 200
+MAX_GRANTS = 5000   # application permissions of Microsoft Graph read for the tenant; more is said to be read in part
 MAX_NAMES = 500     # users and groups looked up by id for their display name
 
 
@@ -199,18 +219,29 @@ class EntraRecon:
         ours = {a["app_id"] for a in applications}
         wanted = set(named) | {r["principal_id"] for r in roles} | {o for a in applications for o in a["owners"]}
         listed = self._get("service_principals", {"$top": str(PAGE)}) or []
+        # who holds a high-impact application permission on Microsoft Graph: asked once, on the Graph service
+        # principal of the tenant (the one of the list with Microsoft Graph's appId), which "returns all service
+        # principals that have been granted any app-only permissions to Microsoft Graph"
+        graph_sp = next((sp.get("id", "") for sp in listed if sp.get("appId") == GRAPH_APP_ID), "")
+        granted = self._get("graph_app_roles_granted", limit=MAX_GRANTS, id=graph_sp) if graph_sp else None
+        holds: dict[str, set[str]] = {}
+        for a in (granted or [])[:MAX_GRANTS]:
+            if a.get("appRoleId") in GRAPH_PERMISSIONS and a.get("principalType") == "ServicePrincipal":
+                holds.setdefault(a.get("principalId", ""), set()).add(GRAPH_PERMISSIONS[a["appRoleId"]])
         service_principals = []
         for sp in listed:
             own = self._dates(sp.get("passwordCredentials"))
-            # kept: the ones of this tenant's applications, the ones the graph names, the ones with their own secret
-            if sp.get("appId") in ours or sp.get("id") in wanted or own:
+            # kept: the ones of this tenant's applications, the ones the graph names, the ones with their own
+            # secret, the ones with a high-impact permission on Microsoft Graph
+            if sp.get("appId") in ours or sp.get("id") in wanted or own or sp.get("id") in holds:
                 service_principals.append({
                     "id": sp.get("id", ""), "app_id": sp.get("appId", ""), "name": sp.get("displayName", ""),
                     "type": sp.get("servicePrincipalType", ""), "enabled": sp.get("accountEnabled") is not False,
                     "client_keys": own, "certificates": self._dates(sp.get("keyCredentials")),
                     # a managed identity is run by Azure for a resource: its owners are not asked for
                     "owners": self._owners("service_principal_owners", sp.get("id", ""))
-                    if sp.get("servicePrincipalType") != "ManagedIdentity" else []})
+                    if sp.get("servicePrincipalType") != "ManagedIdentity" else [],
+                    **({"graph_permissions": sorted(holds[sp["id"]])} if sp.get("id") in holds else {})})
         known = {sp["id"] for sp in service_principals}
         wanted |= {o for sp in service_principals for o in sp["owners"]}
         users, groups = {}, {}
@@ -227,7 +258,8 @@ class EntraRecon:
                     (users if kind == "user" else groups)[oid] = (
                         {"name": got[0].get("displayName", ""), "enabled": got[0].get("accountEnabled") is not False,
                          **self._outside(got[0])}
-                        if kind == "user" else {"name": got[0].get("displayName", "")})
+                        if kind == "user" else {"name": got[0].get("displayName", ""),
+                                                 "assignable_to_role": got[0].get("isAssignableToRole") is True})
                     break
                 # an id that is not a user is not an error worth a warning: it is then asked as a group, or left
                 del self.errors[before:]
@@ -263,7 +295,11 @@ class EntraRecon:
                     resolve(member["id"], ["user"])
         out = {"applications": applications, "service_principals": service_principals,
                "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
-               **({"sign_in_not_read": state["report"]} if state["report"] else {})}
+               **({"sign_in_not_read": state["report"]} if state["report"] else {}),
+               # the application permissions on Microsoft Graph: not read (no Graph service principal in the list,
+               # or the request refused), or read in part
+               **({"graph_permissions_not_read": True} if granted is None else {}),
+               **({"graph_permissions_truncated": True} if len(granted or []) > MAX_GRANTS else {})}
         # Conditional Access is read for one question only: is an account without a second factor asked for more
         # than its password? Without such an account among the named users, it is not read at all
         if any(u.get("enabled") and u.get("mfa_capable") is False for u in users.values()):
@@ -322,6 +358,34 @@ class EntraRecon:
                                    "satisfies": strength.get("requirementsSatisfied")} if strength else None,
                       "terms_of_use": bool(grant.get("termsOfUse")),
                       "custom": bool(grant.get("customAuthenticationFactors"))} if grant else None}
+
+    def _locations(self, live: list[dict]) -> dict:
+        """The named locations the enforced or report-only policies name, as what each is: address ranges (how
+        many, whether one of them is the whole internet, whether the location is marked trusted) or countries (how
+        many, and how the country is looked up). The addresses and the countries themselves are not kept."""
+        named = {i for p in live for i in ((p.get("locations") or {}).get("include") or [])
+                 + ((p.get("locations") or {}).get("exclude") or [])} - {"All", "AllTrusted"}
+        if not named:
+            return {}
+        listed = self._get("named_locations")
+        if listed is None:
+            return {"locations_not_read": True}
+        out = {}
+        for item in listed:
+            if item.get("id") not in named:
+                continue
+            kind = str(item.get("@odata.type") or "")
+            if kind.endswith(".ipNamedLocation"):
+                ranges = [str(r.get("cidrAddress") or "") for r in item.get("ipRanges") or []]
+                out[item["id"]] = {"kind": "ip", "trusted": item.get("isTrusted") is True, "ranges": len(ranges),
+                                   "everything": any(r.endswith("/0") for r in ranges)}
+            elif kind.endswith(".countryNamedLocation"):
+                out[item["id"]] = {"kind": "country", "lookup": item.get("countryLookupMethod") or "",
+                                   "countries": len(item.get("countriesAndRegions") or []),
+                                   "unknown": item.get("includeUnknownCountriesAndRegions") is True}
+            else:
+                out[item["id"]] = {"kind": "other"}
+        return {"locations": out}
 
     def _conditional_access(self, users: dict, groups: dict, roles: list[dict], workloads: set[str]) -> dict | None:
         """The policies, and what deciding them for the named users needs: which of those users are in the groups a
@@ -389,4 +453,5 @@ class EntraRecon:
                                  "through_groups": sorted(through - direct), **({"partial": True} if partial else {})}
         defaults = self._get("security_defaults")
         return {"policies": policies, "groups": in_groups, "roles": holders,
-                "security_defaults": defaults[0].get("isEnabled") if defaults else None}
+                "security_defaults": defaults[0].get("isEnabled") if defaults else None,
+                **self._locations(live)}

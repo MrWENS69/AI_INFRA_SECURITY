@@ -817,6 +817,10 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
+| workload with `RoleManagement.ReadWrite.Directory` on Microsoft Graph -> subscription owner | an application permission, used without a signed-in user and without any directory role: it adds members to Microsoft Entra roles, so it makes itself Global Administrator (cost 2) |
+| workload with `AppRoleAssignment.ReadWrite.All` -> subscription owner | it grants application permissions on any API, Microsoft Graph included, so it grants itself the permission above first (cost 3) |
+| workload with `Application.ReadWrite.All` -> every other application | it adds a credential to the application and signs in as it (cost 1). Not to Microsoft Graph's own permissions: Microsoft's description leaves them out |
+| workload with `GroupMember.ReadWrite.All` or `Group.ReadWrite.All`, and `Application.ReadWrite.All` -> group | it adds itself to a group that is not role-assignable, and holds what the group holds (cost 1) |
 
 - Read-only, GET only: `applications`, `servicePrincipals`, their `owners`, the assignments of those four
   directory roles, and the display name of the users and groups the graph names (looked up one by one: the
@@ -836,14 +840,40 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   listed (`azure-group-members-not-read`) and nobody is put in it by guesswork. Microsoft documents that the
   members list of Graph v1.0 can leave service principals out: a service principal that holds its roles through
   a group may be missing.
+- Who holds a high-impact application permission on Microsoft Graph, read in one request on the Microsoft Graph
+  service principal of the tenant (`servicePrincipals/{id}/appRoleAssignedTo`, permission
+  `Application.Read.All`), which "returns all service principals that have been granted any app-only
+  permissions to Microsoft Graph". Seven permissions are kept, by the identifier of Microsoft's permissions
+  reference; any other is dropped. A service principal that holds one is kept in the inventory even when
+  nothing else names it (a tool nobody remembers, a managed identity without an Azure role).
+  - The moves come from the three permissions Microsoft itself puts a caution on: the first two "allow an
+    application to grant additional privileges to itself, other applications, or any user", the third lets it
+    "act as other entities, and use the privileges they were granted" (`azure-graph-permission-escalation`,
+    high). That Global Administrator is one of the roles `RoleManagement.ReadWrite.Directory` may assign is
+    aisec's reading of "adding and removing members to and from Microsoft Entra roles": Microsoft names no role.
+  - `Directory.ReadWrite.All`, `Group.ReadWrite.All`, `GroupMember.ReadWrite.All` and `User.ReadWrite.All` are a
+    finding without a move (`azure-graph-permission-broad`, medium): Microsoft lists them among "the highest
+    risk impact permissions" to look at after an incident, but states no escalation for them.
+  - A group: Microsoft's permissions table for adding a member asks for `GroupMember.ReadWrite.All` and
+    `Application.ReadWrite.All` when the member is a service principal, so the move is drawn with both only.
+    A role-assignable group is out of reach ("the RoleManagement.ReadWrite.Directory permission is required
+    [...] The Group.ReadWrite.All permission won't work"); `isAssignableToRole` is read with each group, and a
+    group whose flag is not known is left out. Whether a group's membership can be changed by hand at all
+    (dynamic groups, groups synchronized from an on-premises directory) is not checked.
+  - A service principal that is disabled signs nobody in: it is kept in the inventory, without a move or a
+    finding. For an application that is not registered in the tenant, the finding says its credentials are not
+    managed there.
+  - When the request is refused, or Microsoft Graph's service principal is not in the list, the inventory says
+    so (`azure-graph-permissions-not-read`) and no move is drawn. Delegated permissions (what an application
+    may do on behalf of a signed-in user) are not read.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible (PIM) assignments, named locations, and the permissions an application holds on Microsoft Graph
-  itself.
+  eligible (PIM) assignments, the delegated permissions of an application, and its
+  application permissions on other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
 account asked for more than its password? (`identity/conditionalAccess/policies` and
@@ -863,11 +893,23 @@ option.) The rule, and what it rests on in Microsoft's documentation:
 - A policy only counts when its conditions cannot be stepped around: every client app, every device platform
   (Microsoft: the platform comes from the user agent and "isn't verified"), every location or every location but
   the trusted ones (the finding then says "from outside the trusted locations"), no risk level.
+- **Named locations** are read when a policy names one (`identity/conditionalAccess/namedLocations`, the same
+  `Policy.Read.All`). Of each, only what it is is kept, never its addresses, its countries or its name: address
+  ranges (how many, whether one is as wide as the internet) or countries (how many, looked up by IP address or
+  by GPS). Microsoft: "A user's location is determined using their public IP address or the GPS coordinates
+  provided by the Microsoft Authenticator app", and behind a proxy "the IP address Microsoft Entra ID uses while
+  evaluating a policy is the IP address of the proxy". From there, and this is aisec's reading:
+  - address ranges: whoever signs in from the internet is outside them. A policy that leaves such a location
+    out applies to them, as with the trusted locations; a policy that applies there only does not;
+  - countries looked up by IP address: the attacker chooses the country (a proxy in it is enough). A policy that
+    leaves a country out, or applies to some countries only, is stepped around and closes nothing;
+  - a country looked up by GPS, address ranges as wide as the internet, a location that could not be read: not
+    decided, and named.
 - **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
-  applications or with applications left out, on named locations, with a device filter, whose grant is an
-  approved application, a custom control or a strength that gives no multifactor claim, that names guests while
-  the account is one, or that names a directory role the account holds through a group. A policy that is not
-  decided closes nothing: the account stays a way in.
+  applications or with applications left out, on a location that is not decided, with a device filter, whose
+  grant is an approved application, a custom control or a strength that gives no multifactor claim, that names
+  guests while the account is one, or that names a directory role the account holds through a group. A policy
+  that is not decided closes nothing: the account stays a way in.
 - To decide "is this account in the group / does it hold the role a policy names", the members of those groups
   and the holders of those roles are read (up to 40 of each); only the users the graph already names are kept.
   Of the accounts a policy lists, likewise: an emergency account that the graph does not name is not copied.
@@ -1155,8 +1197,8 @@ uv run aisec run -i out/versions.json
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
 ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
-15.6`, and per repository or module for Red Hat Enterprise Linux 8 and 9 and SLES 15), so a backported fix counts
-as fixed.
+15.6`, and per repository, minor release or module for Red Hat Enterprise Linux 8, 9 and 10 and SLES 15), so a
+backported fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1190,6 +1232,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
   minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
   image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **Red Hat Enterprise Linux 10**: filed per minor release and without a repository
+  (`Red Hat:enterprise_linux:10.2`; names from OSV's export, which has 10.0 to 10.3 today). The standard stream
+  of a host is every minor release, the ones after its own included, since it moves forward to get their fixes:
+  minor releases 0 to 10 are asked, as releases 8 and 9 had, and a name that does not exist yet answers nothing.
+  Checked on two real package sets: Red Hat's UBI 10.0 image (43 of 120 source packages with a fix, each filed
+  under 10.1, 10.2 or 10.3; the versions proposed are the ones the current image has) and the current UBI 10
+  image, a 10.3 (one fix pending, which came out after the image was built).
 - **SUSE Linux Enterprise Server 15 SPn**: filed per module (`SUSE:Linux Enterprise Module for Basesystem 15
   SP6`... twenty-two names, from OSV's export), by source package, without a severity. Once the general support
   of a service pack has ended, its fixes are filed under `Linux Enterprise Server 15 SPn-LTSS` and `Linux
@@ -1198,8 +1247,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix, 71 of the 78 fixes in the long-term
   support only.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
-  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux 10, SLES 12 and
-  16, SLED, SLE Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything
+  has no advisories for them: its API answers "invalid ecosystem"); SLES 12 and 16, SLED, SLE Micro and
+  Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an extended
+  support stream (its fixes are filed apart, and a package list does not say the host is on one); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
