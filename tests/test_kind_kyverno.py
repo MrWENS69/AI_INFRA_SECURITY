@@ -191,3 +191,44 @@ def test_what_this_kyverno_answers_to_a_kyverno_io_cluster_policy(deny):
     if proc.returncode == 0:
         kubectl("delete", "-f", str(LEGACY), "--ignore-not-found", "--wait=false")
     assert proc.returncode != 0, "a kyverno.io ClusterPolicy was accepted: see what recon and #299's note say of it"
+
+
+def test_an_identity_kyverno_is_told_not_to_check_creates_what_the_policies_reject(deny):
+    """#304: before any policy, Kyverno lets through the requests of the identities its ConfigMap excludes. The
+    graph must keep the move to the node for a service account among them, and only for it."""
+    from aisec.paths import build_graph
+
+    probe, pod = "system:serviceaccount:default:probe", privileged("default", "aisec-as-probe")
+
+    def as_probe() -> subprocess.CompletedProcess:
+        proc = kubectl("create", "-f", "-", "--as", probe, stdin=yaml.safe_dump(pod))
+        if proc.returncode == 0:
+            delete(pod)
+        return proc
+
+    def to_node() -> str:
+        graph = build_graph(K8sRecon(kubeconfig=KUBECONFIG).collect())
+        return next((e.technique for e in graph.edges if (e.src, e.dst) == ("sa:default/probe", "node:cluster")), "")
+
+    for args in (("create", "serviceaccount", "probe", "-n", "default"),
+                 ("create", "role", "pod-creator", "--verb=create", "--resource=pods", "-n", "default"),
+                 ("create", "rolebinding", "probe-creates-pods", "--role=pod-creator", "--serviceaccount=default:probe", "-n", "default")):
+        made = kubectl(*args)
+        assert made.returncode == 0, made.stderr
+    # Kyverno checks it: refused, and the namespace is protected from it
+    refused = as_probe()
+    assert by_kyverno(refused) and "disallow-privileged" in refused.stderr, refused.stderr
+    assert to_node() == ""
+    try:
+        patched = kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p",
+                          json.dumps({"data": {"excludeRoles": "default:pod-creator"}}))
+        assert patched.returncode == 0, patched.stderr
+        # Kyverno reloads its ConfigMap by itself
+        wait("Kyverno to stop checking the excluded identity", lambda: as_probe().returncode == 0, seconds=180)
+        # only that identity: the same pod from the admin of the cluster is still refused
+        other = create(privileged("default", "aisec-as-admin"))
+        assert by_kyverno(other) and "disallow-privileged" in other.stderr, other.stderr
+        assert to_node() == ("create a privileged / hostPath pod in default (admission evaluated; Kyverno does not check "
+                             "this identity: excludeRoles: default:pod-creator)")
+    finally:
+        kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p", json.dumps({"data": {"excludeRoles": ""}}))
