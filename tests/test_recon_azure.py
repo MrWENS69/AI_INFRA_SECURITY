@@ -3,12 +3,14 @@ import copy
 import json
 import runpy
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 import requests
 
 from aisec import ingest
+from aisec.collectors.cloud import entra
 from aisec.collectors.cloud.azure import CALLS, AzureRecon
 from aisec.core.models import Severity
 from aisec.ingest import azure as azure_findings
@@ -18,6 +20,8 @@ from aisec.paths.azure import Subscription, _minus, allowed_from_internet, close
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 CONTRACT = json.loads((FIX / "azure" / "arm-extract.json").read_text())["operations"]
+GRAPH = json.loads((FIX / "azure" / "graph-extract.json").read_text())["requests"]   # Microsoft Graph's metadata
+NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 LAB = runpy.run_path(str(ROOT / "lab" / "azure" / "api_lab.py"))
 SUB = "00000000-0000-0000-0000-000000000000"
 RG = f"/subscriptions/{SUB}/resourceGroups/rg-prod"
@@ -47,7 +51,7 @@ def lab():
 @pytest.fixture(scope="module")
 def run(lab):
     session = Recorder()
-    recon = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{lab.server_address[1]}", session=session)
+    recon = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{lab.server_address[1]}", session=session, now=NOW)
     return recon, recon.collect(), session
 
 
@@ -85,12 +89,29 @@ def _check(value, kind, where):
         assert isinstance(value, expected) and not (kind == "integer" and isinstance(value, bool)), f"{where}: {value!r}"
 
 
+def _graph_check(answer: dict, spec: dict, where: str) -> None:
+    """A Microsoft Graph answer of the lab only has the fields selected, which are fields of Graph's metadata."""
+    kinds = {"Edm.String": str, "Edm.Guid": str, "Edm.DateTimeOffset": str, "Edm.Boolean": bool}
+    for item in answer["value"] if spec["list"] else [answer]:
+        assert set(item) <= set(spec["select"]), f"{where}: not in the metadata extract: {sorted(set(item) - set(spec['select']))}"
+        for field, value in item.items():
+            if field in spec["nested"]:
+                for entry in value:
+                    assert set(entry) <= set(spec["nested"][field]), f"{where}.{field}: {sorted(entry)}"
+                    assert all(isinstance(v, kinds[spec["nested"][field][k]]) for k, v in entry.items()), f"{where}.{field}"
+            else:
+                assert isinstance(value, kinds[spec["select"][field]]), f"{where}.{field}: {value!r}"
+
+
 def test_the_lab_answers_in_microsofts_shapes(run):
     recon, _, session = run
     assert len(recon.requests) == len(session.answers) >= 19
     for (operation, url), answer in zip(recon.requests, session.answers):
-        _check(answer, CONTRACT[operation]["response"], f"{operation} {url}")
-    assert {operation for operation, _ in recon.requests} == set(CALLS)
+        if operation in GRAPH:
+            _graph_check(answer, GRAPH[operation], f"{operation} {url}")
+        else:
+            _check(answer, CONTRACT[operation]["response"], f"{operation} {url}")
+    assert {operation for operation, _ in recon.requests} == set(CALLS) | set(GRAPH)
 
 
 def test_only_reads_with_the_published_api_version(lab, run):
@@ -107,7 +128,7 @@ def test_only_reads_with_the_published_api_version(lab, run):
 def test_inventory_keeps_identifiers_and_flags(run):
     recon, inv, _ = run
     assert inv["errors"] == [] and inv["cloud"] == "azure" and inv["subscription"] == SUB
-    assert len(inv["role_assignments"]) == 14   # three pages of the lab, through nextLink
+    assert len(inv["role_assignments"]) == 15   # three pages of the lab, through nextLink
     assert sum(a["conditional"] for a in inv["role_assignments"]) == 1
     names = {r["name"] for r in inv["role_definitions"].values()}
     assert "Owner" in names and "Pipeline deployer" in names and len(names) == 12
@@ -123,8 +144,8 @@ def test_inventory_keeps_identifiers_and_flags(run):
     assert reports["federated"][0]["subject"] == "system:serviceaccount:shop:reports"
     files = next(a for a in inv["storage_accounts"] if a["name"] == "stprodfiles")
     assert files["shared_key"] is True and files["allow_blob_public_access"] is False   # null means Shared Key is on
-    assert [(v["name"], v["rbac"]) for v in inv["key_vaults"]] == [("kv-prod", True), ("kv-prod-legacy", False),
-                                                                    ("kv-prod-internal", True)]
+    assert [(v["name"], v["rbac"]) for v in inv["key_vaults"]] == [
+        ("kv-prod", True), ("kv-prod-legacy", False), ("kv-prod-internal", True), ("kv-pipeline", True)]
     cluster = inv["aks_clusters"][0]
     assert cluster["kubelet_identity"] and cluster["oidc_issuer"].startswith("https://westeurope.oic.prod-aks.azure.com/")
     assert not cluster["private"] and not cluster["local_accounts_disabled"]
@@ -284,7 +305,8 @@ def test_single_step_findings(inv):
         found.setdefault(f.rule_id, []).append(f)
     assert set(found) == {"azure-nsg-open-to-internet", "azure-public-ip-without-nsg", "azure-identity-can-assign-roles",
                           "azure-storage-public-container", "azure-storage-shared-key", "azure-keyvault-access-policies",
-                          "azure-aks-api-open", "azure-aks-local-accounts"}
+                          "azure-aks-api-open", "azure-aks-local-accounts", "azure-app-client-secret-old",
+                          "azure-directory-role-on-application"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -492,4 +514,155 @@ def test_a_resource_closed_to_public_networks_costs_more_and_says_so(inv):
     opened = copy.deepcopy(inv)
     next(a for a in opened["storage_accounts"] if a["name"] == "stprodinternal")["default_action"] = "Allow"
     assert (INTERNET, "bucket:stprodinternal") in _edges(build_graph(opened))
+
+
+# ---------------------------------------------------------------- Microsoft Entra ID through Microsoft Graph (#219)
+PIPELINE, OPS, DEPLOY = (f"sp:{oid}" for oid in ("cccccccc-0000-0000-0000-000000000002", "dddddddd-0000-0000-0000-000000000001",
+                                                  "dddddddd-0000-0000-0000-000000000002"))
+BUILD_USER, PLATFORM = "user:aaaaaaaa-0000-0000-0000-000000000004", "group:aaaaaaaa-0000-0000-0000-000000000003"
+
+
+def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
+    assert {name: (spec["path"], tuple(spec["select"])) for name, spec in GRAPH.items()} == \
+        {name: (path, tuple(sorted(select))) for name, (path, select) in entra.REQUESTS.items()}
+    # a secret's value and its hint are never asked for (Graph does not return the value anyway)
+    assert not {"secretText", "hint", "key", "customKeyIdentifier"} & {f for spec in GRAPH.values() for f in
+                                                                         [*spec["select"], *(x for n in spec["nested"].values() for x in n)]}
+    assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
+                             for _, query in lab.graph)
+    roles = [query["$filter"] for path, query in lab.graph if path.endswith("/roleAssignments")]
+    wanted = [f"roleDefinitionId eq '{template}'" for template in entra.DIRECTORY_ROLES]
+    assert roles[:4] == wanted and set(roles) == set(wanted)                                        # asked per role
+    pages = sum(1 for path, _ in lab.graph if path == "/v1.0/servicePrincipals")
+    assert pages >= 4 and pages % 4 == 0                                                           # ten of them, three per page
+    assert not any(path in ("/v1.0/users", "/v1.0/groups") for path, _ in lab.graph)                # the directory is not listed
+    port = lab.server_address[1]
+    refused = requests.get(f"http://127.0.0.1:{port}/v1.0/applications", params={"$select": "id,secretText"}, timeout=5)
+    assert refused.status_code == 400 and refused.json()["error"]["code"] == "BadRequest"   # not a field of the extract
+    assert requests.post(f"http://127.0.0.1:{port}/v1.0/applications", json={}, timeout=5).status_code == 405
+
+
+def test_entra_inventory_keeps_dates_and_names_never_values(run):
+    _, inv, _ = run
+    directory = inv["entra"]
+    apps = {a["name"]: a for a in directory["applications"]}
+    assert apps["ci-deployer"]["client_keys"] == [{"age_days": 684, "expired": False, "expires_in_days": 45},
+                                                  {"age_days": 1370, "expired": True, "expires_in_days": -1005}]
+    assert apps["ops-automation"]["client_keys"] == [] and apps["ops-automation"]["certificates"][0]["age_days"] == 183
+    assert apps["ci-deployer"]["owners"] == ["aaaaaaaa-0000-0000-0000-000000000004"]
+    kept = {sp["name"] for sp in directory["service_principals"]}
+    assert directory["service_principals_seen"] == 10 and "Microsoft Graph" not in kept and "old-reporting-tool" not in kept
+    assert {"ci-deployer", "ops-automation", "identity-deployer", "access-reviews", "id-web"} <= kept
+    assert {(r["principal_id"][:8], r["role"], r["scope"]) for r in directory["directory_roles"]} == {
+        ("aaaaaaaa", "Global Administrator", "/"), ("dddddddd", "Global Administrator", "/"),
+        ("aaaaaaaa", "Application Administrator", "/"),
+        ("aaaaaaaa", "Cloud Application Administrator", "/abababab-0000-0000-0000-000000000002")}
+    assert directory["users"]["aaaaaaaa-0000-0000-0000-000000000001"] == {"name": "Wens", "enabled": True}
+    assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team"}}
+    text = json.dumps(inv)
+    # the name a secret was given, its identifier and the application's address are not kept
+    assert "rotated in November" not in text and "first secret" not in text and "12340000-" not in text
+    assert "entra_not_read" not in inv and inv["errors"] == []
+
+
+def test_an_application_with_an_old_secret_and_a_role_is_an_attack_path(inv):
+    g = build_graph(inv)
+    edges, paths = _edges(g), {p.target: p for p in g.paths()}
+    assert g.nodes[PIPELINE]["label"] == "application ci-deployer"          # named, not an object id
+    assert g.nodes["user:aaaaaaaa-0000-0000-0000-000000000001"]["label"] == "user Wens"
+    assert g.nodes[PLATFORM]["label"] == "group Platform team"
+    vault = paths["secret:kv/kv-pipeline"]
+    assert vault.nodes == [INTERNET, PIPELINE, "secret:kv/kv-pipeline"] and vault.cost == 4
+    assert vault.edges[0].technique.startswith("long-lived client secret of application ci-deployer (684 days old)")
+    assert "federated credential" in vault.edges[0].fix
+    # a recent secret, a certificate, an expired secret: not a way in
+    assert (INTERNET, DEPLOY) not in edges and (INTERNET, OPS) not in edges
+    # with a role on the subscription itself: the same way in, then the subscription
+    wide = copy.deepcopy(inv)
+    wide["role_assignments"].append({"principal_id": PIPELINE[3:], "principal_type": "ServicePrincipal", "conditional": False,
+                                     "role_id": next(k for k, r in inv["role_definitions"].items() if r["name"] == "Owner"),
+                                     "scope": f"/subscriptions/{SUB}"})
+    owner = build_graph(wide).shortest(ADMIN)
+    assert owner.nodes == [INTERNET, PIPELINE, ADMIN] and owner.cost == 3
+    # the secret of a disabled service principal signs nobody in
+    off = copy.deepcopy(inv)
+    next(sp for sp in off["entra"]["service_principals"] if sp["name"] == "ci-deployer")["enabled"] = False
+    assert (INTERNET, PIPELINE) not in _edges(build_graph(off))
+
+
+def test_owners_and_directory_roles(inv):
+    edges = _edges(build_graph(inv))
+    assert edges[(BUILD_USER, PIPELINE)].technique == \
+        "owner of application ci-deployer: adds a client secret to it and signs in as it"
+    assert (DEPLOY, DEPLOY) not in edges                       # an application that owns itself goes nowhere
+    # Global Administrator: elevate access reaches every subscription
+    assert "elevates access" in edges[(OPS, ADMIN)].technique and edges[(OPS, ADMIN)].cost == 1
+    # Application Administrator on the directory: every application of the tenant
+    assert {dst for (src, dst) in edges if src == PLATFORM} >= {PIPELINE, OPS, DEPLOY}
+    assert edges[(PLATFORM, PIPELINE)].technique == \
+        "Application Administrator: adds a credential to application ci-deployer and signs in as it"
+    # Cloud Application Administrator scoped to one application: that one only
+    scoped = {dst for (src, dst) in edges if src == BUILD_USER and "Cloud Application Administrator" in edges[(src, dst)].technique}
+    assert scoped == {OPS}
+    # a path that only exists through Microsoft Entra ID: the build operator owns nothing in Azure, but administers
+    # the application that is Global Administrator
+    assert edges[(BUILD_USER, OPS)].cost == 1 and (OPS, ADMIN) in edges
+    other = copy.deepcopy(inv)
+    other["entra"]["directory_roles"].append({"principal_id": DEPLOY[3:], "role": "Privileged Role Administrator",
+                                              "template_id": "e8611ab8-c189-46e8-94e1-60213ab1f814", "scope": "/"})
+    assert "assigns itself Global Administrator" in _edges(build_graph(other))[(DEPLOY, ADMIN)].technique
+    found = {f.rule_id: f for f in azure_findings.parse(inv)}
+    old = found["azure-app-client-secret-old"]
+    assert old.title == "Application ci-deployer signs in with a client secret 684 days old"
+    assert old.severity == Severity.HIGH and "Key Vault Secrets User" in old.description     # it holds a role
+    assert found["azure-directory-role-on-application"].resource == "application ops-automation"
+
+
+def test_the_graph_still_works_without_microsoft_graph(lab, tmp_path, capsys):
+    base = f"http://127.0.0.1:{lab.server_address[1]}"
+    before = len(lab.graph)
+    plain = AzureRecon(SUB, endpoint=base, entra=False).collect()
+    assert plain["entra"] is None and plain["entra_not_read"] == "not asked for" and len(lab.graph) == before
+    g = build_graph(plain)
+    assert g.nodes[PIPELINE]["label"] == "service principal cccccccc-0000-0000-0000-000000000002"
+    assert (INTERNET, PIPELINE) not in _edges(g) and "secret:kv/kv-pipeline" not in {p.target for p in g.paths()}
+    assert {p.target for p in g.paths()} >= {ADMIN, "bucket:stprodfiles"}          # the paths it had are still there
+    assert not [f for f in azure_findings.parse(plain) if f.rule_id.startswith(("azure-entra", "azure-app", "azure-directory"))]
+    # no token for Microsoft Graph on a real subscription: said, and nothing is sent
+    assert AzureRecon(SUB, token="t", graph_token="")._directory([]) == {
+        "entra": None, "entra_not_read": "no Microsoft Graph token (AISEC_GRAPH_TOKEN, or the Azure CLI)"}
+    # Microsoft Graph refuses (no permission on the directory): the rest of the inventory is there, and it is said
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["graph"] = None
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        from aisec.cli import main
+
+        out = tmp_path / "az.json"
+        code = main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{server.server_address[1]}",
+                     "--out", str(out)])
+    finally:
+        server.shutdown()
+    printed = capsys.readouterr()
+    refused = json.loads(out.read_text())
+    assert code == 0 and refused["entra"] is None and refused["entra_not_read"] == "Microsoft Graph refused the request"
+    assert {"call": "graph.applications", "status": 403, "reason": "Authorization_RequestDenied"} in refused["errors"]
+    assert "Microsoft Entra ID was not read (Microsoft Graph refused the request)" in printed.out
+    finding = next(f for f in azure_findings.parse(refused) if f.rule_id == "azure-entra-not-read")
+    assert finding.severity == Severity.LOW and "Application.Read.All" in finding.remediation
+
+
+def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
+    from aisec.cli import main
+
+    out = tmp_path / "az.json"
+    assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
+                 "--out", str(out), "--paths"]) == 0
+    printed = capsys.readouterr().out
+    assert "Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 10, 4 directory role assignments read" in printed
+    assert "internet -> application ci-deployer: long-lived client secret of application ci-deployer" in printed
+    assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
+                 "--out", str(out), "--no-entra"]) == 0
+    assert "Microsoft Entra ID was not read (not asked for)" in capsys.readouterr().out
 

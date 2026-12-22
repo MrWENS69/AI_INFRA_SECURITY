@@ -9,6 +9,7 @@ that leave the API server or the cluster-admin credentials open.
 from __future__ import annotations
 
 from aisec.core.models import Finding, Severity
+from aisec.paths.aws import STALE_KEY_DAYS
 from aisec.paths.azure import (
     ALL_PORTS,
     ASSIGN_ROLES,
@@ -94,6 +95,42 @@ def parse(inv: dict) -> list[Finding]:
                 + " controls the subscription: whoever runs code as it, or gets its token, can give itself any role.",
                 who, "Give the identity the roles its workload needs, at the narrowest scope; for a pipeline that "
                 "must assign roles, add a condition that limits which roles and to whom.")
+
+    entra = az.get("entra")
+    if entra is None and "entra_not_read" in az and az["entra_not_read"] != "not asked for":
+        add("azure-entra-not-read", Severity.LOW, "Microsoft Entra ID was not read",
+            f"{az['entra_not_read']}. Applications' client secrets, their owners and the directory roles (Global "
+            "Administrator reaches every subscription) are therefore not in the attack paths, and principals are "
+            "shown by object id.", f"subscription {s.id}",
+            "Run the inventory with a Microsoft Graph token that has Application.Read.All and "
+            "RoleManagement.Read.Directory (az login is enough for an account that may read the directory).")
+    for sp in (entra or {}).get("service_principals", []):
+        if sp.get("type") == "ManagedIdentity" or not sp.get("enabled", True):
+            continue
+        name, oid = sp.get("name") or sp["id"], sp["id"]
+        registered = [a for a in entra.get("applications", []) if a.get("app_id") and a.get("app_id") == sp.get("app_id")]
+        ages = [k.get("age_days", 0) for holder in [sp, *registered] for k in holder.get("client_keys", [])
+                if not k.get("expired")]
+        old = [a for a in ages if a >= STALE_KEY_DAYS]
+        held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"] for a in s.assignments.get(oid, [])})
+        directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] == oid})
+        if old:
+            add("azure-app-client-secret-old", Severity.HIGH if held or directory else Severity.MEDIUM,
+                f"Application {name} signs in with a client secret {max(old)} days old",
+                "A client secret is a password for the application: it does not expire by itself before its end "
+                "date, lives outside Azure (a pipeline variable, a configuration file, a laptop) and a leak is "
+                "enough to sign in as the application"
+                + (f", which holds {', '.join(held + directory)}." if held or directory else "."),
+                f"application {name}", "Replace the secret with a federated credential (workload identity "
+                "federation), a managed identity or a certificate, then remove it.")
+        if directory:
+            add("azure-directory-role-on-application", Severity.HIGH,
+                f"Application {name} holds the directory role {', '.join(directory)}",
+                "A workload with a directory-wide role controls the tenant: whoever signs in as it, owns it or can "
+                "add a credential to it gets that role. " + ("Global Administrator can also elevate its access to "
+                                                           "every Azure subscription. " if "Global Administrator" in directory else "")
+                + "Only the role names and who holds them are read.", f"application {name}",
+                "Give the application the Microsoft Graph permissions it needs instead of a directory role.")
 
     for account in az.get("storage_accounts", []):
         public = _public_containers(account)

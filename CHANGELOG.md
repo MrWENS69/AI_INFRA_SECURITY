@@ -44,6 +44,16 @@ minor version may change Python import paths, never the command line without a n
   why, and its public containers are no longer one step from the internet). Three operations added to the
   specification extract (16), read from Microsoft's documents; the lab has an exposed scale set and a closed
   vault and account. (#220)
+- `aisec recon azure` reads **Microsoft Entra ID** through Microsoft Graph when a token for it is there
+  (`AISEC_GRAPH_TOKEN`, or the Azure CLI's; `--no-entra` to skip): the tenant's applications and service
+  principals with their client secrets and certificates as dates only, their owners, who holds Global
+  Administrator, Privileged Role Administrator, Application Administrator and Cloud Application Administrator,
+  and the display names of the principals the graph names. An application's client secret older than 90 days is
+  a way in; owners and application administrators reach the application; Global Administrator reaches every
+  subscription (elevate access). Findings `azure-app-client-secret-old`, `azure-directory-role-on-application`
+  and `azure-entra-not-read`. Paths and fields come from Graph's public metadata
+  (`tests/fixtures/azure/graph-extract.json`, rechecked weekly); the lab serves Graph too. Without Graph the
+  graph is what it was. (#219)
 
 ### Changed
 

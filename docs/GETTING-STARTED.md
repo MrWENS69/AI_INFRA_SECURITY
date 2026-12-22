@@ -718,6 +718,8 @@ uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 \
 
 export AISEC_AZURE_TOKEN=$(az account get-access-token --resource https://management.azure.com/ \
     --query accessToken --output tsv)                    # a real subscription (or just be logged in with az)
+export AISEC_GRAPH_TOKEN=$(az account get-access-token --resource https://graph.microsoft.com/ \
+    --query accessToken --output tsv)                    # optional: Microsoft Entra ID (applications, directory roles)
 uv run aisec recon azure --subscription <subscription id> --out out/azure.json --paths
 uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
 ```
@@ -742,6 +744,39 @@ policies name. The token is only sent to `management.azure.com` (a `nextLink` to
 Roles are evaluated as Azure does: for each assignment at or above the resource, the role definition's actions
 minus its notActions (data actions and notDataActions for the data plane), with wildcards. `Contributor` is
 therefore everything but role assignment, and `Owner` does not read a secret of an RBAC vault by itself.
+
+**Microsoft Entra ID.** With a token for Microsoft Graph (`AISEC_GRAPH_TOKEN`, or the Azure CLI's; skip with
+`--no-entra`), the applications of the tenant are read too, and what was a bare object id gets a way in and a
+name.
+
+```
+Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 10, 4 directory role assignments read
+
+[HIGH] internet -> secrets of key vault kv-pipeline (2 steps, cost 4)
+  internet -> application ci-deployer: long-lived client secret of application ci-deployer (705 days old): one leak from a repository, a pipeline variable or a laptop is enough to sign in as it
+  application ci-deployer -> secrets of key vault kv-pipeline: reads the secrets (Key Vault Secrets User)
+```
+
+| Move | When |
+|---|---|
+| internet -> application | a client secret that is not expired and older than 90 days, on the application or its service principal (cost 3, as an old AWS access key or GCP service-account key) |
+| owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
+| Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
+| Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
+| Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
+
+- Read-only, GET only: `applications`, `servicePrincipals`, their `owners`, the assignments of those four
+  directory roles, and the display name of the users and groups the graph names (looked up one by one: the
+  directory is never listed). Permissions: `Application.Read.All`, `RoleManagement.Read.Directory`;
+  `User.Read.All` and `Group.Read.All` for the names.
+- Of a client secret or a certificate only its dates are kept. Its value cannot be read back from Graph, and
+  neither its three-character hint nor the name it was given is asked for.
+- Findings: `azure-app-client-secret-old` (high when the application holds a role),
+  `azure-directory-role-on-application` (a workload with a directory-wide role), and `azure-entra-not-read`
+  when Graph could not be read: the graph is then built as before, with principals shown by object id.
+- Not read: users' sign-in protection (a user still has no way in here), group membership, roles scoped to an
+  administrative unit, eligible (PIM) assignments, and the permissions an application holds on Microsoft Graph
+  itself.
 
 **Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
 one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
@@ -780,8 +815,8 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Microsoft Entra ID itself (a user or an application is
-a principal with no way in: sign-in protection and application credentials are not read), load balancers and
+evaluated), deny assignments, eligible (PIM) assignments, users' sign-in protection and group membership in
+Microsoft Entra ID (a user is a principal with no way in), load balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
 here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
 it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
@@ -789,7 +824,10 @@ it allows (IP rules, virtual network rules, private endpoints, the trusted servi
 How it is tested: the collector is written against Microsoft's published specifications
 (github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by
 `scripts/azure_spec_extract.py`, holds the operations, their API versions and the fields read; the tests check
-that the collector calls exactly those and that the lab answers only with those fields. Role contents in the lab
+that the collector calls exactly those and that the lab answers only with those fields. The Microsoft Graph part
+follows Graph's public metadata document the same way (`tests/fixtures/azure/graph-extract.json`,
+`scripts/graph_metadata_extract.py`, rechecked every week), and what a role or an owner can do follows
+Microsoft's documentation. Role contents in the lab
 are the ones Microsoft documents for the built-in roles. It has not been validated on a live subscription yet:
 say so in a report that relies on it.
 

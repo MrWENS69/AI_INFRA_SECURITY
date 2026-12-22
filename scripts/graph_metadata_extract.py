@@ -1,0 +1,143 @@
+"""Rebuild tests/fixtures/azure/graph-extract.json from Microsoft Graph's public metadata.
+
+``aisec recon azure`` reads Microsoft Entra ID through Microsoft Graph v1.0. Graph publishes its contract as an
+OData metadata document (https://graph.microsoft.com/v1.0/$metadata, public, no token): entity sets, entity
+types, their properties and navigation properties. This script keeps the part the collector uses: for each
+request, the path (walked through the metadata from an entity set or a singleton), whether it answers a list or
+one object, and the type of each field it selects. A secret's value and its hint are never selected. Tests then check that the collector asks exactly these paths and fields, and that the lab server
+only answers with them.
+
+    uv run python scripts/graph_metadata_extract.py            # rewrite the fixture
+    uv run python scripts/graph_metadata_extract.py --check    # exit 1 when Microsoft changed a path or a field
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import xml.etree.ElementTree as ET  # noqa: S405 - Microsoft's own document, fetched over TLS
+from pathlib import Path
+
+import requests
+
+OUT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "azure" / "graph-extract.json"
+URL = "https://graph.microsoft.com/v1.0/$metadata"
+EDM = "{http://docs.oasis-open.org/odata/ns/edm}"
+CREDENTIAL = ["keyId", "displayName", "startDateTime", "endDateTime"]
+# request -> (path from the service root, with {id} for a key; the fields selected; fields of nested complex types)
+REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
+    "applications": ("applications", ["id", "appId", "displayName", "passwordCredentials", "keyCredentials"],
+                     {"passwordCredentials": CREDENTIAL, "keyCredentials": [*CREDENTIAL, "type", "usage"]}),
+    "application_owners": ("applications/{id}/owners", ["id"], {}),
+    "service_principals": ("servicePrincipals",
+                           ["id", "appId", "displayName", "servicePrincipalType", "accountEnabled",
+                            "passwordCredentials", "keyCredentials"],
+                           {"passwordCredentials": CREDENTIAL, "keyCredentials": [*CREDENTIAL, "type", "usage"]}),
+    "service_principal_owners": ("servicePrincipals/{id}/owners", ["id"], {}),
+    # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
+    "user": ("users/{id}", ["id", "displayName", "accountEnabled"], {}),
+    "group": ("groups/{id}", ["id", "displayName"], {}),
+    # asked once per directory role the graph reads, with a filter on roleDefinitionId, as Microsoft's examples do
+    "role_assignments": ("roleManagement/directory/roleAssignments",
+                         ["id", "principalId", "roleDefinitionId", "directoryScopeId"], {}),
+}
+
+
+class Metadata:
+    def __init__(self, xml: str):
+        self.types: dict[str, ET.Element] = {}
+        self.roots: dict[str, str] = {}   # entity set or singleton -> its type
+        for schema in ET.fromstring(xml).iter(EDM + "Schema"):  # noqa: S314
+            ns = schema.get("Namespace", "")
+            for el in schema:
+                if el.tag in (EDM + "EntityType", EDM + "ComplexType"):
+                    self.types[f"{ns}.{el.get('Name')}"] = el
+                elif el.tag == EDM + "EntityContainer":
+                    for item in el:
+                        if item.tag == EDM + "EntitySet":
+                            self.roots[item.get("Name", "")] = f"Collection({item.get('EntityType')})"
+                        elif item.tag == EDM + "Singleton":
+                            self.roots[item.get("Name", "")] = item.get("Type", "")
+
+    @staticmethod
+    def _name(kind: str) -> tuple[str, bool]:
+        many = kind.startswith("Collection(")
+        name = kind[len("Collection("):-1] if many else kind
+        return ("microsoft.graph." + name[len("graph."):] if name.startswith("graph.") else name), many
+
+    def members(self, type_name: str) -> dict[str, str]:
+        """Property and navigation property -> type, through the base types."""
+        found: dict[str, str] = {}
+        el = self.types.get(type_name)
+        while el is not None:
+            for child in el:
+                if child.tag in (EDM + "Property", EDM + "NavigationProperty") and child.get("Name") not in found:
+                    found[child.get("Name", "")] = child.get("Type", "")
+            base = el.get("BaseType")
+            el = self.types.get(self._name(base)[0]) if base else None
+        return found
+
+    def walk(self, path: str) -> tuple[str, bool]:
+        """(the entity type a path ends on, is it a collection?): ``applications/{id}/owners`` ->
+        (microsoft.graph.directoryObject, True)."""
+        first, *rest = path.split("/")
+        if first not in self.roots:
+            raise SystemExit(f"{path}: {first} is not an entity set or a singleton of the metadata")
+        current, many = self._name(self.roots[first])
+        for segment in rest:
+            if segment == "{id}":
+                if not many:
+                    raise SystemExit(f"{path}: a key after something that is not a collection")
+                many = False
+                continue
+            members = self.members(current)
+            if segment not in members:
+                raise SystemExit(f"{path}: {current} has no {segment}")
+            current, many = self._name(members[segment])
+        return current, many
+
+    def fields(self, type_name: str, wanted: list[str], where: str) -> dict[str, str]:
+        members = self.members(type_name)
+        missing = [f for f in wanted if f not in members]
+        if missing:
+            raise SystemExit(f"{where}: no longer in the metadata: {', '.join(missing)}")
+        return {f: members[f] for f in wanted}
+
+
+def extract(xml: str) -> dict:
+    meta = Metadata(xml)
+    out = {"source": URL, "requests": {}}
+    for name, (path, select, nested) in sorted(REQUESTS.items()):
+        entity, many = meta.walk(path)
+        fields = meta.fields(entity, select, name)
+        out["requests"][name] = {
+            "path": path, "entity": entity, "list": many, "select": fields,
+            "nested": {field: meta.fields(meta._name(fields[field])[0], inner, f"{name}.{field}")
+                       for field, inner in sorted(nested.items())}}
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="compare with the fixture instead of rewriting it")
+    ap.add_argument("--from-file", help="read the metadata document from this file instead of the network")
+    args = ap.parse_args()
+    if args.from_file:
+        xml = Path(args.from_file).read_text(encoding="utf-8")
+    else:
+        r = requests.get(URL, timeout=180)
+        r.raise_for_status()
+        xml = r.text
+    new = extract(xml)
+    if args.check:
+        same = json.loads(OUT.read_text()) == new
+        print("contract unchanged" if same else "Microsoft Graph's metadata changed: rerun without --check and review the diff")
+        return 0 if same else 1
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
+    print(f"{len(new['requests'])} requests -> {OUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

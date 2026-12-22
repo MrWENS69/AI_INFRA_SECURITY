@@ -9,6 +9,9 @@ The inventory keeps identifiers, names and flags: no storage key, no secret, no 
 for (a key vault is its name, its permission model and who its access policies name).
 
 The access token comes from ``AISEC_AZURE_TOKEN`` or from ``az account get-access-token``.
+
+Microsoft Entra ID (applications and their credentials as dates, owners, a few directory roles, display names) is
+read through Microsoft Graph when a token for it is there (``entra.py``); the inventory says so when it is not.
 """
 from __future__ import annotations
 
@@ -17,11 +20,13 @@ import os
 import re
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import requests
 
 from aisec.collectors.base import Context, register
+from aisec.collectors.cloud.entra import EntraRecon
 from aisec.core.inventory import write_inventory
 from aisec.paths import FORMAT
 
@@ -90,13 +95,17 @@ class AzureRecon:
     """``endpoint`` replaces https://management.azure.com (the lab server); no token is sent then unless given."""
 
     def __init__(self, subscription: str, endpoint: str | None = None, token: str | None = None,
-                 session: requests.Session | None = None, timeout: int = 30):
+                 session: requests.Session | None = None, timeout: int = 30, entra: bool = True,
+                 graph_token: str | None = None, now: datetime | None = None):
         self.subscription = subscription
         self.base = (endpoint or ARM).rstrip("/")
         self.endpoint = endpoint
         self.token = token if token is not None else ("" if endpoint else access_token())
         self.session = session or requests.Session()
         self.timeout = timeout
+        # Microsoft Entra ID through Microsoft Graph: its own token (another audience); the lab serves both APIs
+        self.entra = EntraRecon(endpoint=endpoint, token=graph_token, session=self.session, timeout=timeout,
+                                now=now) if entra else None
         self.errors: list[dict] = []
         self.requests: list[tuple[str, str]] = []   # (operation id, URL) of every call made
 
@@ -299,6 +308,18 @@ class AzureRecon:
                                      for p in (v.get("properties") or {}).get("accessPolicies") or []]}
                 for v in self._list("Vaults_ListBySubscription")]
 
+    def _directory(self, assignments: list[dict]) -> dict:
+        """``entra``: applications, service principals, directory roles and names read from Microsoft Graph, or
+        None with ``entra_not_read`` saying why. The rest of the inventory does not depend on it."""
+        if self.entra is None:
+            return {"entra": None, "entra_not_read": "not asked for"}
+        if not self.entra.token and not self.endpoint:
+            return {"entra": None, "entra_not_read": "no Microsoft Graph token (AISEC_GRAPH_TOKEN, or the Azure CLI)"}
+        got = self.entra.collect({a["principal_id"]: a["principal_type"] for a in assignments if a["principal_id"]})
+        self.errors.extend(self.entra.errors)
+        self.requests.extend(self.entra.requests)
+        return {"entra": got} if got is not None else {"entra": None, "entra_not_read": "Microsoft Graph refused the request"}
+
     def collect(self) -> dict:
         assignments = [{"principal_id": (a.get("properties") or {}).get("principalId", ""),
                         "principal_type": (a.get("properties") or {}).get("principalType", ""),
@@ -312,17 +333,18 @@ class AzureRecon:
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets),
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(), "key_vaults": self._vaults(),
-               "errors": self.errors}
+               **self._directory(assignments), "errors": self.errors}
         for e in self.errors:
             log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])
         return inv
 
 
-@register("recon-azure", keys={"subscription", "endpoint"})
+@register("recon-azure", keys={"subscription", "endpoint", "entra"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-azure``: read-only Azure subscription inventory -> attack paths (``subscription``; ``endpoint`` for
-    the lab)."""
-    recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"))
+    the lab; ``entra: false`` to leave Microsoft Entra ID unread)."""
+    recon = AzureRecon(subscription=spec["subscription"], endpoint=spec.get("endpoint"),
+                       entra=spec.get("entra", True) is not False)
     if not recon.endpoint and not recon.token:
         raise RuntimeError("no Azure access token: set AISEC_AZURE_TOKEN or log in with the Azure CLI")
     write_inventory(ctx.out, recon.collect())

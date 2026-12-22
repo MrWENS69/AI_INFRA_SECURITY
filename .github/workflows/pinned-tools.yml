@@ -66,7 +66,7 @@ jobs:
           else gh issue create --title "Pinned tools: updates available" --label dependencies --body-file issue.md; fi
 
   contracts:
-    name: Cloud API contracts still match (Google Discovery documents)
+    name: Cloud API contracts still match (Google Discovery documents, Microsoft Graph metadata)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,3 +79,6 @@ jobs:
       # a red run means Google changed one of them; rerun the script without --check and review the diff
       - name: GCP methods and response schemas
         run: uv run --no-project --with requests python scripts/gcp_discovery_extract.py --check
+      # the Microsoft Entra ID part of `aisec recon azure` is written against tests/fixtures/azure/graph-extract.json
+      - name: Microsoft Graph paths and fields
+        run: uv run --no-project --with requests python scripts/graph_metadata_extract.py --check

@@ -1,0 +1,114 @@
+{
+ "requests": {
+  "application_owners": {
+   "entity": "microsoft.graph.directoryObject",
+   "list": true,
+   "nested": {},
+   "path": "applications/{id}/owners",
+   "select": {
+    "id": "Edm.String"
+   }
+  },
+  "applications": {
+   "entity": "microsoft.graph.application",
+   "list": true,
+   "nested": {
+    "keyCredentials": {
+     "displayName": "Edm.String",
+     "endDateTime": "Edm.DateTimeOffset",
+     "keyId": "Edm.Guid",
+     "startDateTime": "Edm.DateTimeOffset",
+     "type": "Edm.String",
+     "usage": "Edm.String"
+    },
+    "passwordCredentials": {
+     "displayName": "Edm.String",
+     "endDateTime": "Edm.DateTimeOffset",
+     "keyId": "Edm.Guid",
+     "startDateTime": "Edm.DateTimeOffset"
+    }
+   },
+   "path": "applications",
+   "select": {
+    "appId": "Edm.String",
+    "displayName": "Edm.String",
+    "id": "Edm.String",
+    "keyCredentials": "Collection(graph.keyCredential)",
+    "passwordCredentials": "Collection(graph.passwordCredential)"
+   }
+  },
+  "group": {
+   "entity": "microsoft.graph.group",
+   "list": false,
+   "nested": {},
+   "path": "groups/{id}",
+   "select": {
+    "displayName": "Edm.String",
+    "id": "Edm.String"
+   }
+  },
+  "role_assignments": {
+   "entity": "microsoft.graph.unifiedRoleAssignment",
+   "list": true,
+   "nested": {},
+   "path": "roleManagement/directory/roleAssignments",
+   "select": {
+    "directoryScopeId": "Edm.String",
+    "id": "Edm.String",
+    "principalId": "Edm.String",
+    "roleDefinitionId": "Edm.String"
+   }
+  },
+  "service_principal_owners": {
+   "entity": "microsoft.graph.directoryObject",
+   "list": true,
+   "nested": {},
+   "path": "servicePrincipals/{id}/owners",
+   "select": {
+    "id": "Edm.String"
+   }
+  },
+  "service_principals": {
+   "entity": "microsoft.graph.servicePrincipal",
+   "list": true,
+   "nested": {
+    "keyCredentials": {
+     "displayName": "Edm.String",
+     "endDateTime": "Edm.DateTimeOffset",
+     "keyId": "Edm.Guid",
+     "startDateTime": "Edm.DateTimeOffset",
+     "type": "Edm.String",
+     "usage": "Edm.String"
+    },
+    "passwordCredentials": {
+     "displayName": "Edm.String",
+     "endDateTime": "Edm.DateTimeOffset",
+     "keyId": "Edm.Guid",
+     "startDateTime": "Edm.DateTimeOffset"
+    }
+   },
+   "path": "servicePrincipals",
+   "select": {
+    "accountEnabled": "Edm.Boolean",
+    "appId": "Edm.String",
+    "displayName": "Edm.String",
+    "id": "Edm.String",
+    "keyCredentials": "Collection(graph.keyCredential)",
+    "passwordCredentials": "Collection(graph.passwordCredential)",
+    "servicePrincipalType": "Edm.String"
+   }
+  },
+  "user": {
+   "entity": "microsoft.graph.user",
+   "list": false,
+   "nested": {},
+   "path": "users/{id}",
+   "select": {
+    "accountEnabled": "Edm.Boolean",
+    "displayName": "Edm.String",
+    "id": "Edm.String"
+   }
+  }
+ },
+ "source": "https://graph.microsoft.com/v1.0/$metadata"
+}
