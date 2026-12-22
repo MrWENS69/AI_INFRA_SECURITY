@@ -8,188 +8,248 @@ policies:
 resources:
 - resources.yaml
 results:
-- policy: high-priority-security
-  rule: disallow-privileged
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-host-path
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-host-ports
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-privilege-escalation
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-privileged
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-run-as-uid-0
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: restrict-seccomp
+  isValidatingPolicy: true
+  resources:
+  - fz-safe
+  kind: Pod
+  result: pass
+- policy: disallow-privileged
+  isValidatingPolicy: true
   resources:
   - fz-privileged
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-privileged
+- policy: disallow-privileged
+  isValidatingPolicy: true
   resources:
   - fzd-privileged
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-privileged
+- policy: disallow-privileged
+  isValidatingPolicy: true
   resources:
   - fz-privileged-init
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-privileged
+- policy: disallow-privileged
+  isValidatingPolicy: true
   resources:
   - fzd-privileged-init
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-privileged
+- policy: disallow-privileged
+  isValidatingPolicy: true
   resources:
   - fz-privileged-ephemeral
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: disallow-privilege-escalation
+- policy: disallow-privilege-escalation
+  isValidatingPolicy: true
   resources:
   - fz-privilege-escalation
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-privilege-escalation
+- policy: disallow-privilege-escalation
+  isValidatingPolicy: true
   resources:
   - fzd-privilege-escalation
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fz-host-network
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fzd-host-network
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fz-host-pid
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fzd-host-pid
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fz-host-ipc
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-host-namespaces
+- policy: disallow-host-namespaces
+  isValidatingPolicy: true
   resources:
   - fzd-host-ipc
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-host-path
+- policy: disallow-host-path
+  isValidatingPolicy: true
   resources:
   - fz-host-path
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-host-path
+- policy: disallow-host-path
+  isValidatingPolicy: true
   resources:
   - fzd-host-path
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-host-ports
+- policy: disallow-host-ports
+  isValidatingPolicy: true
   resources:
   - fz-host-port
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-host-ports
+- policy: disallow-host-ports
+  isValidatingPolicy: true
   resources:
   - fzd-host-port
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: require-run-as-non-root
+- policy: require-run-as-non-root
+  isValidatingPolicy: true
   resources:
   - fz-run-as-root-pod
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-require-run-as-non-root
+- policy: require-run-as-non-root
+  isValidatingPolicy: true
   resources:
   - fzd-run-as-root-pod
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-run-as-uid-0
+- policy: disallow-run-as-uid-0
+  isValidatingPolicy: true
   resources:
   - fz-run-as-uid-0
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-run-as-uid-0
+- policy: disallow-run-as-uid-0
+  isValidatingPolicy: true
   resources:
   - fzd-run-as-uid-0
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-run-as-uid-0
+- policy: disallow-run-as-uid-0
+  isValidatingPolicy: true
   resources:
   - fz-run-as-uid-0-pod
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-run-as-uid-0
+- policy: disallow-run-as-uid-0
+  isValidatingPolicy: true
   resources:
   - fzd-run-as-uid-0-pod
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: restrict-capabilities
+- policy: restrict-capabilities
+  isValidatingPolicy: true
   resources:
   - fz-cap-sys-admin
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-restrict-capabilities
+- policy: restrict-capabilities
+  isValidatingPolicy: true
   resources:
   - fzd-cap-sys-admin
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: restrict-capabilities
+- policy: restrict-capabilities
+  isValidatingPolicy: true
   resources:
   - fz-cap-net-raw-init
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-restrict-capabilities
+- policy: restrict-capabilities
+  isValidatingPolicy: true
   resources:
   - fzd-cap-net-raw-init
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: restrict-seccomp
+- policy: restrict-seccomp
+  isValidatingPolicy: true
   resources:
   - fz-seccomp-unconfined
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-restrict-seccomp
+- policy: restrict-seccomp
+  isValidatingPolicy: true
   resources:
   - fzd-seccomp-unconfined
   kind: Deployment
   result: fail
-- policy: high-priority-security
-  rule: disallow-latest-tag
+- policy: disallow-latest-tag
+  isValidatingPolicy: true
   resources:
   - fz-image-latest
   kind: Pod
   result: fail
-- policy: high-priority-security
-  rule: autogen-disallow-latest-tag
+- policy: disallow-latest-tag
+  isValidatingPolicy: true
   resources:
   - fzd-image-latest
   kind: Deployment

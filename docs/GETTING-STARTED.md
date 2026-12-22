@@ -38,7 +38,7 @@ Optional CLIs (only for policy work):
 | Tool | Why | Install |
 |---|---|---|
 | Cloud Custodian | validate / dry-run `policies/custodian/*.yml` | `uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow` |
-| Kyverno CLI | `kyverno test`, `aisec fuzz k8s` | download the release binary from github.com/kyverno/kyverno/releases (check the SHA-256), or `brew install kyverno` |
+| Kyverno CLI, 1.20 or later | `kyverno test`, `aisec fuzz k8s` | download the release binary from github.com/kyverno/kyverno/releases (check the SHA-256), or `brew install kyverno`. The policies are `ValidatingPolicy` objects, which a CLI before 1.20 does not run: `aisec fuzz k8s` says so instead of answering |
 | Semgrep | SAST | nothing to install: `uvx semgrep@1.190.0 scan ...` |
 | Trivy | dependencies / IaC / secrets | release binary, **pinned and checksum-verified** (never 0.69.4-0.69.6, see the supply-chain note in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md`) |
 | Prowler | cloud posture (CSPM) | `uvx --from "prowler==5.*" prowler aws ...` |
@@ -530,7 +530,51 @@ rejects privileged / hostPath / hostPID pods. Kyverno policies are evaluated off
 those three shapes; a namespace counts as protected only if all three are rejected by rules in Enforce mode and
 Kyverno's resource webhook is installed. Namespace labels are passed to `kyverno apply`, so rules with a
 `namespaceSelector` are evaluated. Audit-mode rules (how `policies/kubernetes/high-priority-kyverno.yml` ships) do
-not count. Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
+not count. Both Kyverno policy types are read: `kyverno.io` `ClusterPolicy` / `Policy`, and the
+`policies.kyverno.io` `ValidatingPolicy` / `NamespacedValidatingPolicy` that Kyverno 1.20 and later run instead
+(enforced when `validationActions` has `Deny`). Kyverno 1.20 no longer runs the first type, so three cases are
+said in the output rather than guessed:
+
+- the cluster runs Kyverno 1.20 or later (read from the image of its admission controller, `kyverno_version` in
+  the inventory) and still has `kyverno.io` policies: they stop nothing, whatever their mode, and are not counted;
+- the version could not be read (image pinned by digest alone, or two versions at once): `kyverno.io` policies
+  in Enforce mode are counted, with a note that this holds only below 1.20;
+- the installed `kyverno` CLI does not run one of the two types (a CLI runs one or the other): those policies
+  are not evaluated and the edge to the node is kept as an upper bound.
+
+A policy in Enforce mode protects a namespace only if Kyverno sees the pods created there. Two settings of
+Kyverno decide that, and the offline CLI knows neither, so the collector reads them:
+
+- the `namespaceSelector` of Kyverno's webhook (`kyverno-resource-validating-webhook-cfg`): the API server does not
+  call Kyverno for the other namespaces. By default, `kube-system` and Kyverno's own namespace. Only the webhooks
+  that evaluate policies count (`vpol.validate.kyverno.svc`, `nvpol.validate.kyverno.svc`, `validate.kyverno.svc`):
+  the same object holds others, called for every namespace, that evaluate none. A policy webhook with an
+  `objectSelector` protects no namespace: whoever creates the pod chooses its labels;
+- Kyverno's resource filters (`resourceFilters` in its ConfigMap, entries `[<Kind>,<Namespace>,<Name>]`). By
+  default they leave out `kube-system`, `kube-public`, `kube-node-lease` and Kyverno's namespace. A filter that
+  names pods (`[Pod,shop,debug-*]`) counts for the whole namespace: whoever creates the pod chooses its name.
+
+Such a namespace is not counted as protected and the output names it with the reason (`Kyverno does not check the
+pods of kube-system, kyverno (...)`). Of the ConfigMap, only the filters and the identities Kyverno does not check
+are kept (`kyverno_config`). When it cannot be read (no right to get it, or a name other than `kyverno`), the
+default filters are assumed and the output says so. Identities Kyverno is told not to check (`excludeGroups`,
+`excludeUsernames`, `excludeRoles`, `excludeClusterRoles`) are named in a note when there are others than the
+default `system:nodes`; the graph does not model them yet.
+
+Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
+`aisec run -i`), each one a statement about objects that were read:
+
+| What the cluster has | Rule | Severity |
+|---|---|---|
+| `kyverno.io` policies, and Kyverno 1.20 or later running: they are no longer run | `k8s-kyverno-policies-not-run` | HIGH when some were in Enforce mode (what they rejected is admitted now), MEDIUM when only reports were lost |
+| Kyverno policies and no `kyverno-resource-validating-webhook-cfg` (both policy types are called through it) | `k8s-kyverno-webhook-missing` | HIGH when some are written to reject, else MEDIUM |
+| Gatekeeper constraints and no Gatekeeper validating webhook | `k8s-gatekeeper-webhook-missing` | HIGH when some have the `deny` action, else MEDIUM |
+| Kyverno policies that are called and all in Audit | `k8s-kyverno-audit-only` | LOW |
+
+The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
+version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
+
+Gatekeeper: deny constraints of the library's pod-security set (K8sPSPPrivilegedContainer,
 K8sPSPHostFilesystem without a writable allowed path, K8sPSPHostNamespace) that match the namespace, with the
 Gatekeeper webhook installed (`dryrun` / `warn` do not count; custom constraint templates are not interpreted).
 Pods that already run are not re-checked, so their escape edges stay.
@@ -2822,6 +2866,7 @@ reads GitHub Enterprise Server (https only, the token is sent there). Workflow f
 |---|---|
 | `ScopeError: ... is out of scope` | expected protection: use a lab host, or `--scope host --authorized` with written permission |
 | `kyverno CLI not found` | install it (section 1) or skip `aisec fuzz k8s` |
+| `the Kyverno CLI 1.x does not run ValidatingPolicy` | the policies need a Kyverno CLI of 1.20 or later; for a cluster on Kyverno 1.19 or older, the same controls are in `policies/kubernetes/legacy/` |
 | `unrecognized scanner output format` | the file is not JSON from a supported tool; check with `uv run aisec ingest <file>` |
 | gate fails on the first CI run | first run = baseline, every critical is "new"; fix or `aisec risk accept <fingerprint> --reason ...` |
 | `uv sync --locked` fails | `pyproject.toml` changed without `uv lock`: run `uv lock` and commit `uv.lock` |

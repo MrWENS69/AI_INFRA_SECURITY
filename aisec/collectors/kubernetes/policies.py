@@ -11,6 +11,7 @@ no rule rejects: a gap an attacker can deploy through.
 from __future__ import annotations
 
 import copy
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,10 @@ from typing import Callable
 import yaml
 
 from aisec.core.models import Finding, Severity
+
+# what a result of `kyverno apply` says of a ValidatingPolicy (policies.kyverno.io, Kyverno 1.20 and later)
+VALIDATING_SOURCE = "KyvernoValidatingPolicy"
+VALIDATING_KINDS = ("ValidatingPolicy", "NamespacedValidatingPolicy")
 
 SAFE_POD = {
     "apiVersion": "v1",
@@ -76,7 +81,8 @@ MUTATIONS: dict[str, tuple[Callable[[dict], None], str]] = {
 
 
 def variants() -> list[tuple[str, str, dict]]:
-    """(name, expected_rule, resource) for every risky variant, as a Pod and as a Deployment."""
+    """(name, the control expected to reject it, resource) for every risky variant, as a Pod and as a Deployment.
+    A control is a ValidatingPolicy: the same one answers for a pod and for the pod template of a controller."""
     out = []
     for name, (mutate, rule) in MUTATIONS.items():
         pod = copy.deepcopy(SAFE_POD)
@@ -91,12 +97,47 @@ def variants() -> list[tuple[str, str, dict]]:
             "spec": {"replicas": 1, "selector": {"matchLabels": {"app": name}},
                      "template": {"metadata": {"labels": {"app": name}}, "spec": copy.deepcopy(pod["spec"])}},
         }
-        out.append((deploy["metadata"]["name"], f"autogen-{rule}", deploy))
+        out.append((deploy["metadata"]["name"], rule, deploy))
     return out
 
 
 def find_kyverno() -> str | None:
     return shutil.which("kyverno")
+
+
+VALIDATING_SINCE = (1, 20)     # the first Kyverno whose CLI runs policies.kyverno.io/v1 (and no longer kyverno.io)
+
+
+def cli_version(kyverno: str) -> tuple[int, ...]:
+    """(major, minor) of a Kyverno CLI, () when it does not say."""
+    try:
+        out = subprocess.run([kyverno, "version"], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    m = re.search(r"Version:\s*v?(\d+)\.(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else ()
+
+
+def kinds(policy: str | Path) -> set[str]:
+    """The kinds of the documents of a policy file."""
+    return {str(d.get("kind") or "") for d in yaml.safe_load_all(Path(policy).read_text()) if isinstance(d, dict)}
+
+
+def runs(kyverno: str, policy: str | Path) -> str:
+    """"" when this Kyverno CLI runs the policy types of the file, else why it does not: a CLI evaluates
+    kyverno.io policies (before 1.20) or policies.kyverno.io ones (1.20 and later), and an answer from the wrong
+    one reads as a policy that stops nothing."""
+    version, found = cli_version(kyverno), kinds(policy)
+    if not version:
+        return ""
+    shown = ".".join(map(str, version))
+    if found & set(VALIDATING_KINDS) and version < VALIDATING_SINCE:
+        return (f"the Kyverno CLI {shown} does not run ValidatingPolicy (policies.kyverno.io): install 1.20 or later, "
+                "or use policies/kubernetes/legacy/ for a Kyverno of 1.19 and older")
+    if found & {"ClusterPolicy", "Policy"} and version >= VALIDATING_SINCE:
+        return (f"the Kyverno CLI {shown} no longer runs kyverno.io ClusterPolicy and Policy: use a CLI of 1.19 or "
+                "older for this file, or the ValidatingPolicy form")
+    return ""
 
 
 def run_kyverno(policy: str | Path, resources: list[dict], kyverno: str,
@@ -123,14 +164,25 @@ def run_kyverno(policy: str | Path, resources: list[dict], kyverno: str,
         for res_ref in r.get("resources") or []:
             failed.setdefault(res_ref["name"], set())
             if r.get("result") == "fail":
-                failed[res_ref["name"]].add(r.get("rule", ""))
+                failed[res_ref["name"]].add(control(r))
     return failed
+
+
+def control(result: dict) -> str:
+    """The name of the control a result of ``kyverno apply`` is about. A ClusterPolicy has named rules. A
+    ValidatingPolicy has none (its result says ``rule: validation``): the control is the policy itself."""
+    if result.get("source") == VALIDATING_SOURCE:
+        return result.get("policy", "")
+    return result.get("rule", "")
 
 
 def fuzz_policy(policy: str | Path, kyverno: str | None = None) -> tuple[list[Finding], dict]:
     kyverno = kyverno or find_kyverno()
     if not kyverno:
         raise FileNotFoundError("kyverno CLI not found (see docs/GETTING-STARTED.md)")
+    why = runs(kyverno, policy)
+    if why:       # an answer from a CLI that does not run this policy type would read as 31 gaps
+        raise RuntimeError(why)
     cases = variants()
     failed = run_kyverno(policy, [SAFE_POD] + [r for _, _, r in cases], kyverno)
     findings = []
@@ -157,14 +209,16 @@ def fuzz_policy(policy: str | Path, kyverno: str | None = None) -> tuple[list[Fi
 
 
 def write_tests(directory: str | Path, policy_rel: str = "../high-priority-kyverno.yml") -> Path:
-    """Write a `kyverno test` suite: the safe pod must pass every rule, each variant must fail its rule."""
+    """Write a `kyverno test` suite for the ValidatingPolicies: the safe pod must pass every control, each variant
+    must fail its control (one policy per control, named after it)."""
     d = Path(directory)
     d.mkdir(parents=True, exist_ok=True)
     cases = variants()
     (d / "resources.yaml").write_text(yaml.safe_dump_all([SAFE_POD] + [r for _, _, r in cases], sort_keys=False))
-    results = []
+    results = [{"policy": rule, "isValidatingPolicy": True, "resources": [SAFE_POD["metadata"]["name"]],
+                "kind": SAFE_POD["kind"], "result": "pass"} for rule in sorted({rule for _, rule, _ in cases})]
     for name, rule, resource in cases:
-        results.append({"policy": "high-priority-security", "rule": rule, "resources": [name],
+        results.append({"policy": rule, "isValidatingPolicy": True, "resources": [name],
                         "kind": resource["kind"], "result": "fail"})
     test = {"apiVersion": "cli.kyverno.io/v1alpha1", "kind": "Test",
             "metadata": {"name": "high-priority-security"},

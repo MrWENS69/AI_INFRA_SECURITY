@@ -219,6 +219,17 @@ entries:
       - "Check it: aisec scan mcp for an MCP server, aisec scan model for a model file, the provider's data terms for an AI library or service, aisec recon k8s / host for a workload."
       - "Approved: accept it in .aisec/accepted.yaml with an owner, a reason and an expiry, so the next diff stays quiet. Not approved: remove it."
     policy_kind: process
+  - id: k8s-admission-not-working
+    match: {source: "^recon-k8s$", rule: "^k8s-(kyverno|gatekeeper)-"}
+    title: Make admission control do what its policies say (${rule_id})
+    summary: The cluster has admission policies that are not applied - of a type its Kyverno no longer runs, with no webhook to call them, or in Audit only. Pods they were written to reject are admitted.
+    steps:
+      - "k8s-kyverno-policies-not-run: rewrite each kyverno.io ClusterPolicy / Policy as a ValidatingPolicy (policies.kyverno.io/v1). policies/kubernetes/high-priority-kyverno.yml has the ten pod-security controls in that form; check yours with `kyverno apply <policy> --resource <manifest>`, then delete the kyverno.io objects."
+      - "k8s-kyverno-webhook-missing / k8s-gatekeeper-webhook-missing: check that the admission controller of the engine runs and that its ValidatingWebhookConfiguration exists (pods, RBAC, a chart installed with the webhook disabled, an object deleted by hand)."
+      - "k8s-kyverno-audit-only: read the policy reports, fix or except what they list, then switch the policies to reject (validationActions [Deny], or failureAction Enforce on Kyverno 1.19 and older)."
+      - "Run `aisec recon k8s` again: the namespace must show as protected (admission: new escape pods rejected in ...)."
+    policy_kind: process
+    verify: "`aisec recon k8s` no longer reports the finding and lists the namespaces as protected."
   - id: k8s-ai-workloads
     match: {source: "^recon-k8s$", rule: "^k8s-ai-"}
     title: Put ${resource} behind authentication and a NetworkPolicy (${rule_id})
@@ -610,17 +621,18 @@ entries:
     summary: The workload can escape to the node (privileged, host namespaces, hostPath) or runs as root. Kyverno blocks these at admission.
     steps:
       - Fix the manifest (${location}) - see the policy rule matching the issue.
-      - Deploy policies/kubernetes/high-priority-kyverno.yml (rules in Audit), review PolicyReports, then switch rules to Enforce.
+      - Deploy policies/kubernetes/high-priority-kyverno.yml (ValidatingPolicy objects in Audit, for Kyverno 1.20 and later), review the policy reports, then set validationActions to [Deny] on each policy.
+      - On Kyverno 1.19 or older, deploy policies/kubernetes/legacy/high-priority-kyverno-clusterpolicy.yml instead (the same controls as one ClusterPolicy; Kyverno 1.20 no longer runs that type).
       - Run `kyverno test policies/kubernetes/tests` in CI to keep the policies correct.
     policy_kind: kyverno
     destructive: true
     verify: "`kyverno apply policies/kubernetes/high-priority-kyverno.yml --resource <manifest>` reports no failures."
     policy: |
-      # Rules already maintained in policies/kubernetes/high-priority-kyverno.yml:
+      # Controls already maintained in policies/kubernetes/high-priority-kyverno.yml, one ValidatingPolicy each:
       #   disallow-privileged, disallow-privilege-escalation, disallow-host-namespaces, disallow-host-path,
       #   disallow-host-ports, require-run-as-non-root, disallow-run-as-uid-0, restrict-capabilities,
       #   restrict-seccomp, disallow-latest-tag
-      # Each rule starts with validate.failureAction: Audit; switch it to Enforce once PolicyReports are clean.
+      # Each policy starts with validationActions: [Audit]; set it to [Deny] once the policy reports are clean.
 
   # ------------------------------------------------------------------ secrets
   - id: secrets

@@ -2,7 +2,8 @@ name: Kubernetes deployment
 
 # The Helm chart (deploy/helm/aisec): strict lint, chart tests (restricted pods, read-only RBAC, our Kyverno policies),
 # then a real install on a kind cluster with the image built from this commit, and one cycle that must see the
-# cluster through the pod's service account. Pinned binaries, SHA-256 checked.
+# cluster through the pod's service account. A second kind cluster runs Kyverno: the policies of this repository
+# are applied to it and its admission controller must refuse what they reject. Pinned binaries, SHA-256 checked.
 
 on:
   pull_request:
@@ -14,6 +15,7 @@ on:
       - "policies/kubernetes/**"
       - "tests/test_helm.py"
       - "tests/test_kind_cluster.py"
+      - "tests/test_kind_kyverno.py"
       - "lab/k8s/**"
       - "aisec/paths/**"
       - "uv.lock"
@@ -39,8 +41,11 @@ env:
   KIND_SHA256: "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d"
   KUBECTL_VERSION: "v1.33.4"
   KUBECTL_SHA256: "c2ba72c115d524b72aaee9aab8df8b876e1596889d2f3f27d68405262ce86ca1"
-  KYVERNO_VERSION: "1.15.2"
-  KYVERNO_SHA256: "c90520ba24fb8b8df003ec22d6d2621e4a3d3c7497665fdcf84e9eab4ff1dfe0"
+  KYVERNO_VERSION: "1.20.0"
+  KYVERNO_SHA256: "06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
+  # install.yaml of the same release, for the cluster of the kyverno job. It is not in the release's checksums.txt:
+  # SHA-256 recorded from the asset, to move by hand with KYVERNO_VERSION
+  KYVERNO_INSTALL_SHA256: "a93cbe980ce77142f6a5b2c0fdee72a2aaa7b1d0434116d2adbed1909dc9483e"
   CALICO_VERSION: "v3.33.1"     # manifests/calico.yaml of the tag; SHA-256 recorded from it
   CALICO_SHA256: "3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495"
   KUBEHOUND_VERSION: "1.6.7"    # no checksum file is published: SHA-256 recorded from the release asset
@@ -157,3 +162,54 @@ jobs:
         run: |
           kubectl get pods -A || true
           kubectl -n aisec get events --sort-by=.lastTimestamp || true
+
+  # The policies are evaluated offline by the Kyverno CLI everywhere else. Here Kyverno's admission controller
+  # answers (#302): its own cluster, so that Kyverno's pods and webhooks change nothing in the chart job.
+  kyverno:
+    name: Kyverno policies on a kind cluster where Kyverno runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kind, kubectl and kyverno (pinned, checksum verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
+          tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
+          chmod +x "$RUNNER_TEMP/bin/"*
+          rm -f kyverno.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: kind cluster with Kyverno (the release's install manifest)
+        run: |
+          kind create cluster --name kyverno
+          curl -sSfLo "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/install.yaml"
+          echo "${KYVERNO_INSTALL_SHA256}  $RUNNER_TEMP/kyverno-install.yaml" | sha256sum -c - || {
+            echo "::error::install.yaml of Kyverno ${KYVERNO_VERSION} does not have the recorded SHA-256: KYVERNO_INSTALL_SHA256 moves by hand with KYVERNO_VERSION"; exit 1; }
+          kubectl create -f "$RUNNER_TEMP/kyverno-install.yaml" > /dev/null
+          kubectl -n kyverno rollout status deployment/kyverno-admission-controller --timeout=300s
+          kubectl -n default get serviceaccount default > /dev/null 2>&1 || sleep 10
+          kind get kubeconfig --name kyverno > "$RUNNER_TEMP/kyverno.kubeconfig"
+      - name: The policies against Kyverno's admission controller
+        run: |
+          uv sync --locked
+          AISEC_KYVERNO_KUBECONFIG="$RUNNER_TEMP/kyverno.kubeconfig" AISEC_KYVERNO_VERSION="$KYVERNO_VERSION" \
+            uv run pytest -q -s tests/test_kind_kyverno.py
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl get validatingpolicies.policies.kyverno.io -o wide || true
+          kubectl get validatingwebhookconfigurations || true
+          kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o yaml | head -n 120 || true
+          kubectl -n kyverno logs deployment/kyverno-admission-controller --tail=120 || true

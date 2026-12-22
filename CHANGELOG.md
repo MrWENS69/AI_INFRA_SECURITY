@@ -13,8 +13,35 @@ minor version may change Python import paths, never the command line without a n
   standard support. Before, a release past its standard support read as up to date: on the current Ubuntu
   18.04 image, 0 packages with a fix to install, now 21 (94 fixes); on 16.04, 0, now 30. (#296)
 
+- `aisec recon k8s`: the policy types of Kyverno 1.20 and later (`ValidatingPolicy`,
+  `NamespacedValidatingPolicy`) are read and evaluated; before, a cluster protected by them read as having no
+  Kyverno policy. The version of the Kyverno that runs in the cluster is read too (`kyverno_version`), and
+  `kyverno.io` policies found on a cluster that runs Kyverno 1.20 or later are said to stop nothing instead
+  of being counted as protection, whatever their mode. When the version cannot be read, or when the installed
+  CLI does not run one of the two policy types, the output says so. The Helm chart's read-only role covers
+  the new API group. (#299)
+- `aisec recon k8s`: admission control that is not applied becomes **findings**, where it was a line printed
+  by the command: `k8s-kyverno-policies-not-run` (`kyverno.io` policies on Kyverno 1.20 or later; HIGH when some
+  were in Enforce mode), `k8s-kyverno-webhook-missing` and `k8s-gatekeeper-webhook-missing` (policies or
+  constraints that no webhook calls), `k8s-kyverno-audit-only` (LOW). The objects are named, the catalog has
+  the fix, and an inventory written by an earlier version gives none of them. (#301)
+
+- CI: the Kyverno policies are applied to a kind cluster where Kyverno runs, and its admission controller
+  answers instead of the CLI: every risky shape of the fuzzer is created for real and must be refused with its
+  control named, the compliant pod must come in, a privileged pod must come in where Kyverno does not look
+  (`kube-system`, `kube-public`, `kube-node-lease`), and `aisec recon k8s` must count as protected what the
+  cluster protects. (#302)
+
 ### Changed
 
+- **The Kyverno policies are `ValidatingPolicy` objects** (`policies.kyverno.io/v1`), one per control, with the
+  names and messages of the ten rules they replace. Kyverno deprecated `kyverno.io` `ClusterPolicy` in 1.19 and
+  no longer runs it from 1.20, so the previous file stopped nothing on a current Kyverno. The two forms were
+  compared before the switch, each with a CLI that runs it (1.15.2 and 1.20.0): on 173 generated pods and 41
+  deployments, no resource is decided differently, control by control. The previous form stays, frozen, in
+  `policies/kubernetes/legacy/` for clusters on Kyverno 1.19 and older. The CI moves to the Kyverno CLI 1.20.0
+  and the hold on that update is lifted. `aisec fuzz k8s` needs a CLI of 1.20 or later and refuses to answer
+  with one that does not run the policy type of the file (its answer would read as 31 gaps). (#299)
 - uv 0.14.0 (from 0.11.32) in the workflows, the action and the two images: the first update delivered by the
   pinned tools job. The uv of the pinned tools workflow itself was not in the script's table and now moves with
   the others. The same delivery proposed Kyverno 1.20.0, which is **not** taken: it no longer runs
@@ -25,6 +52,16 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec recon k8s` counted **every** namespace as protected once the cluster's Kyverno policies rejected escape
+  pods, `kube-system` included, and removed the move `create pods -> node` there. Kyverno does not see those pods:
+  by default its webhook is not called for `kube-system` and its own namespace, and its resource filters leave
+  out `kube-public` and `kube-node-lease` (its install manifest and documentation). The namespaces the webhook is
+  called for are now read from the webhook itself, the resource filters from Kyverno's ConfigMap, with Kyverno's
+  own matching rules; a namespace it leaves out is not counted as protected, and the output names it with the
+  reason. A filter that names pods of a namespace counts for the whole namespace. When the ConfigMap cannot be
+  read, the default filters are assumed and said. The Helm chart's role gets that one ConfigMap, by name.
+  Checked on a cluster where Kyverno 1.20.0 runs: with the policies set to reject, the same privileged pod is
+  refused in `default` and admitted in `kube-system`, `kube-public` and `kube-node-lease`. (#303)
 - The weekly update of the pinned scanners was never delivered: the job pushed a branch that changes workflow
   files, which the token of a job may not do, so its first scheduled run failed and no issue was opened. The
   update now comes as a patch, in an issue labelled `dependencies` and as an artifact of the run, and the job

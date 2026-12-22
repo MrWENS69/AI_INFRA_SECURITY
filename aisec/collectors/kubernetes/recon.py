@@ -42,6 +42,9 @@ LISTS = {
     "namespaces": "/api/v1/namespaces",
     "cluster_policies": "/apis/kyverno.io/v1/clusterpolicies",  # 404 without Kyverno: empty list
     "policies": "/apis/kyverno.io/v1/policies",
+    # the policy types Kyverno 1.20 and later run (it no longer runs the two above); 404 on an older Kyverno
+    "validating_policies": "/apis/policies.kyverno.io/v1/validatingpolicies",
+    "namespaced_validating_policies": "/apis/policies.kyverno.io/v1/namespacedvalidatingpolicies",
     "webhooks": "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations",
     "nodes": "/api/v1/nodes",
     "network_policies": "/apis/networking.k8s.io/v1/networkpolicies",
@@ -112,6 +115,60 @@ def in_cluster_available(sa_dir: Path = SERVICE_ACCOUNT_DIR) -> bool:
     return bool(os.getenv("KUBERNETES_SERVICE_HOST")) and (sa_dir / "token").is_file()
 
 
+# the image of Kyverno's admission controller (the others have their own: background-controller, reports-controller,
+# cleanup-controller, kyvernopre), as its Helm chart names it, behind whatever registry
+_KYVERNO_IMAGE = re.compile(r"(?:^|/)kyverno/kyverno:v?(\d+\.\d+\.\d+)")
+
+
+def kyverno_version(pods: list[dict]) -> str:
+    """The version of the Kyverno admission controller that runs in the cluster, from the tag of its image. ""
+    when no such image is among the pods, when it is pinned by digest alone, or when two versions run at once."""
+    found = {m.group(1) for p in pods for image in p.get("images") or [] for m in [_KYVERNO_IMAGE.search(image)] if m}
+    return found.pop() if len(found) == 1 else ""
+
+
+KYVERNO_WEBHOOK = "kyverno-resource-validating"   # kyverno-resource-validating-webhook-cfg: both policy types
+# what is kept of Kyverno's ConfigMap: what it leaves out. Nothing else of the object is read into the inventory
+KYVERNO_CONFIG_KEYS = {"resourceFilters": "resource_filters", "excludeGroups": "exclude_groups",
+                       "excludeUsernames": "exclude_usernames", "excludeRoles": "exclude_roles",
+                       "excludeClusterRoles": "exclude_cluster_roles"}
+
+
+def _covers_pods(rules: list[dict]) -> bool:
+    """Do the rules of a webhook send the creation of a pod to it?"""
+    for rule in rules or []:
+        groups, resources, ops = rule.get("apiGroups") or [], rule.get("resources") or [], rule.get("operations") or []
+        if (("" in groups or "*" in groups) and ({"pods", "*", "*/*"} & set(resources))
+                and ({"CREATE", "*"} & set(ops))):
+            return True
+    return False
+
+
+# the webhooks that evaluate policies, by the names Kyverno gives them (pkg/config/config.go): kyverno.io policies
+# (Kyverno 1.19 and older), ValidatingPolicy and NamespacedValidatingPolicy. The configuration object holds others,
+# which evaluate none (protect-generation-labels.kyverno.svc: every namespace, every resource)
+KYVERNO_POLICY_WEBHOOKS = ("validate.kyverno.svc", "vpol.validate.kyverno.svc", "nvpol.validate.kyverno.svc")
+
+
+def _kyverno_configurations(configurations: list[dict]) -> list[dict]:
+    return [c for c in configurations if (c.get("metadata") or {}).get("name", "").startswith(KYVERNO_WEBHOOK)]
+
+
+def kyverno_webhooks(configurations: list[dict]) -> list[dict]:
+    """The webhooks through which the API server asks Kyverno to evaluate policies: for each, the namespaces it is
+    called for (namespaceSelector), the objects (objectSelector) and whether pods are sent to it."""
+    return [{"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
+             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or [])}
+            for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
+            if w.get("name", "").startswith(KYVERNO_POLICY_WEBHOOKS)]
+
+
+def kyverno_service_namespaces(configurations: list[dict]) -> set[str]:
+    """The namespace(s) of the service Kyverno's webhooks call: where Kyverno runs."""
+    return {ns for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
+            if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
+
+
 class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
                  session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
@@ -171,6 +228,8 @@ class K8sRecon:
                 return items  # not allowed or API not served: keep the rest of the inventory
             resp.raise_for_status()
             data = resp.json()
+            if "items" not in data:
+                return [data] if data else []  # one object asked by name, not a list: a list of one
             items += data.get("items", [])
             token = (data.get("metadata") or {}).get("continue")
             if not token:
@@ -193,6 +252,16 @@ class K8sRecon:
                             "enforcement_action": spec.get("enforcementAction", "deny"),
                             "match": spec.get("match") or {}, "parameters": spec.get("parameters") or {}})
         return out
+
+    def _kyverno_config(self, namespace: str) -> dict | None:
+        """What Kyverno leaves out, from its ConfigMap (``kyverno`` in its namespace, the default name): resource
+        filters and the identities it does not check. None when the object cannot be read (no right, another
+        name): the caller says so."""
+        found = self._list(f"/api/v1/namespaces/{namespace}/configmaps/kyverno") if namespace else []
+        if not found:
+            return None
+        data = found[0].get("data") or {}
+        return {"namespace": namespace, **{key: str(data.get(src, "")) for src, key in KYVERNO_CONFIG_KEYS.items()}}
 
     def _issuer(self) -> str:
         """The service-account token issuer (the OIDC provider IAM trusts for IRSA on EKS)."""
@@ -264,7 +333,14 @@ class K8sRecon:
                                                               .get("spec") or {}).get("containers") or [])]}
                  for d in raw["system_daemonsets"]]),
             "kyverno_policies": [policy({"kind": "ClusterPolicy", **o}) for o in raw["cluster_policies"]]
-                                + [policy({"kind": "Policy", **o}) for o in raw["policies"]],
+                                + [policy({"kind": "Policy", **o}) for o in raw["policies"]]
+                                + [policy({**o, "apiVersion": "policies.kyverno.io/v1", "kind": kind})
+                                   for kind, key in (("ValidatingPolicy", "validating_policies"),
+                                                     ("NamespacedValidatingPolicy", "namespaced_validating_policies"))
+                                   for o in raw[key]],
+            # the Kyverno that runs in the cluster, from the image of its admission controller: 1.20 and later no
+            # longer run kyverno.io policies
+            "kyverno_version": kyverno_version(pods),
             "kyverno_webhook": any(meta(w).get("name", "").startswith("kyverno-resource-validating")
                                    for w in raw["webhooks"]),
             "gatekeeper_webhook": any(meta(w).get("name", "").startswith("gatekeeper-validating")
@@ -285,7 +361,16 @@ class K8sRecon:
             "cluster_role_bindings": [binding(b) for b in raw["cluster_role_bindings"]],
             "secrets": [{"namespace": meta(x).get("namespace", ""), "name": meta(x).get("name", "")} for x in secrets],
         }
+        if inv["kyverno_policies"] or inv["kyverno_webhook"]:
+            # the namespaces Kyverno is not called for, and what it filters out itself: a policy in Enforce mode
+            # protects nothing there (by default kube-system and its own namespace, kube-public, kube-node-lease)
+            inv["kyverno_webhooks"] = kyverno_webhooks(raw["webhooks"])
+            own = sorted(kyverno_service_namespaces(raw["webhooks"])
+                         or {p["namespace"] for p in pods if kyverno_version([p])})
+            inv["kyverno_namespace"] = own[0] if len(own) == 1 else ""
+            inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
+        inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:
             inv["admission_notes"].append(
                 "NetworkPolicies found but no enforcing CNI detected (Calico, Cilium, Antrea, AWS network policy "

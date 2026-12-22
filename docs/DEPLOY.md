@@ -110,8 +110,8 @@ helm install aisec deploy/helm/aisec -n aisec --set mode=cycle --set schedule="1
 |---|---|---|
 | `mode` | `watch`: a Deployment running `aisec watch` | `cycle`: a CronJob running one cycle on `schedule` (one writer of the knowledge base either way) |
 | `config` | `intel` and `recon-k8s` with `in_cluster: true` | the whole `aisec.yaml` (see `config/aisec.example.yaml`), mounted read-only; paths under `/data` |
-| pods | non-root (uid 10001), read-only root filesystem, no capabilities, seccomp `RuntimeDefault`, no privilege escalation | passes the restricted Pod Security profile and this repository's Kyverno policies |
-| `rbac` | a ClusterRole with get / list / watch on what the attack graph needs, nothing else | `rbac.secretNames=true` adds `list secrets` so paths can end at the secrets a pod reads. Kubernetes cannot limit that to metadata: it also lets the service account read secret data (aisec only asks for names) |
+| pods | non-root (uid 10001), read-only root filesystem, no capabilities, seccomp `RuntimeDefault`, no privilege escalation | passes the restricted Pod Security profile and this repository's Kyverno policies (`policies/kubernetes/high-priority-kyverno.yml` for Kyverno 1.20 and later, `policies/kubernetes/legacy/` for 1.19 and older) |
+| `rbac` | a ClusterRole with get / list / watch on what the attack graph needs, nothing else (of ConfigMaps: only the one named `kyverno`, to know what Kyverno does not check) | `rbac.secretNames=true` adds `list secrets` so paths can end at the secrets a pod reads. Kubernetes cannot limit that to metadata: it also lets the service account read secret data (aisec only asks for names) |
 | `networkPolicy` | no ingress; egress to DNS and TCP 443 / 6443 | narrow `networkPolicy.egress` to your API server and proxy |
 | `persistence` | a 2 GiB PersistentVolumeClaim for `/data` (knowledge base, reports, intel cache) | `persistence.existingClaim` to reuse one |
 | `image` | `ghcr.io/mrwens69/aisec:<appVersion>` | `image.digest=sha256:...` pins it |

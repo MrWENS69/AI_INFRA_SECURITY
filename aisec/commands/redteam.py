@@ -90,7 +90,11 @@ def cmd_fuzz_k8s(args) -> int:
         d = k8s.write_tests(args.write_tests)
         print(f"kyverno test suite written to {d} - run: kyverno test {d}")
         return 0
-    findings, stats = k8s.fuzz_policy(args.policy)
+    try:
+        findings, stats = k8s.fuzz_policy(args.policy)
+    except (FileNotFoundError, RuntimeError) as exc:   # no Kyverno CLI, or one that does not run this policy type
+        print(f"aisec fuzz k8s: {exc}", file=sys.stderr)
+        return 2
     print(f"{stats['variants']} risky variants, {stats['blocked']} blocked, {len(stats['gaps'])} gaps")
     if stats["safe_pod_rejected_by"]:
         print(f"  WARNING: the compliant pod is rejected by {stats['safe_pod_rejected_by']} (false positive)")

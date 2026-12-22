@@ -152,12 +152,25 @@ def test_admission_removes_create_pods_to_node(inv):
     assert ("sa:jobs/runner", NODE) not in {(e.src, e.dst) for e in build_graph(cluster_wide).edges}
 
 
+POLICIES = Path(__file__).resolve().parents[1] / "policies" / "kubernetes"
+
+
 def _policy(action: str) -> dict:
+    """The ClusterPolicy for Kyverno 1.19 and older, with every rule in the given mode."""
     import yaml
-    pol = yaml.safe_load((Path(__file__).resolve().parents[1] / "policies/kubernetes/high-priority-kyverno.yml").read_text())
+    pol = yaml.safe_load((POLICIES / "legacy" / "high-priority-kyverno-clusterpolicy.yml").read_text())
     for rule in pol["spec"]["rules"]:
         rule.get("validate", {})["failureAction"] = action
     return pol
+
+
+def _validating(action: str) -> list[dict]:
+    """The ValidatingPolicies Kyverno 1.20 and later run, with the given validation action."""
+    import yaml
+    docs = list(yaml.safe_load_all((POLICIES / "high-priority-kyverno.yml").read_text()))
+    for doc in docs:
+        doc["spec"]["validationActions"] = [action]
+    return docs
 
 
 def test_admission_evaluation_rules(monkeypatch):
@@ -171,20 +184,69 @@ def test_admission_evaluation_rules(monkeypatch):
     assert "no Kyverno resource webhook" in admission.evaluate(enforce)[1][0]
     audit = {**inv, "kyverno_policies": [_policy("Audit")], "kyverno_webhook": True}
     assert "Audit mode" in admission.evaluate(audit)[1][0]  # the repo policy ships in Audit
-    assert "kyverno CLI not installed" in admission.evaluate({**enforce, "kyverno_webhook": True})[1][0]
+    assert any("kyverno CLI not installed" in n for n in admission.evaluate({**enforce, "kyverno_webhook": True})[1])
     assert "disallow-privileged" in admission.enforced_rules([_policy("Enforce")])
+    # a ValidatingPolicy is its own control: enforced when its validationActions has Deny
+    assert admission.enforced_rules(_validating("Audit")) == set()                 # how the repository ships them
+    assert len(admission.enforced_rules(_validating("Deny"))) == 10
+    assert "disallow-host-path" in admission.enforced_rules(_validating("Deny"))
+    assert "Audit mode" in admission.evaluate({**inv, "kyverno_policies": _validating("Audit"), "kyverno_webhook": True})[1][0]
+    assert "kyverno CLI not installed" in admission.evaluate({**inv, "kyverno_policies": _validating("Deny"),
+                                                              "kyverno_webhook": True})[1][0]
+
+
+def test_kyverno_io_policies_stop_nothing_on_a_kyverno_that_no_longer_runs_them(monkeypatch):
+    from aisec.collectors.kubernetes import admission
+    from aisec.collectors.kubernetes.recon import kyverno_version
+
+    # the version is the tag of the admission controller's image, whatever the registry; the other controllers
+    # of Kyverno have their own images
+    pod = lambda *images: {"images": list(images)}  # noqa: E731
+    assert kyverno_version([pod("ghcr.io/kyverno/kyverno:v1.20.0", "ghcr.io/kyverno/kyvernopre:v1.20.0")]) == "1.20.0"
+    assert kyverno_version([pod("registry.example.com/mirror/kyverno/kyverno:v1.15.2")]) == "1.15.2"
+    assert kyverno_version([pod("ghcr.io/kyverno/background-controller:v1.20.0"), pod("nginx:1.27")]) == ""
+    assert kyverno_version([pod("ghcr.io/kyverno/kyverno@sha256:" + "a" * 64)]) == ""            # pinned by digest alone
+    assert kyverno_version([pod("ghcr.io/kyverno/kyverno:v1.19.4"), pod("ghcr.io/kyverno/kyverno:v1.20.0")]) == ""
+
+    monkeypatch.setattr(admission, "find_kyverno", lambda: None)
+    inv = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True, "kyverno_policies": [_policy("Enforce")]}
+    # Kyverno 1.20 in the cluster: the ClusterPolicy is not run, in Enforce or not. Nothing is protected, and it is said
+    blocked, notes = admission.evaluate({**inv, "kyverno_version": "1.20.0"})
+    assert blocked == {} and len(notes) == 1
+    assert notes[0].startswith("1 kyverno.io policy is installed (ClusterPolicy, Policy), and Kyverno 1.20.0 runs in the cluster")
+    assert notes[0].endswith("They stop nothing: migrate them to ValidatingPolicy")
+    # the same with ValidatingPolicies next to it: those are what counts (no CLI here, so they are an upper bound)
+    blocked, notes = admission.evaluate({**inv, "kyverno_version": "1.21.3", "kyverno_policies": [_policy("Enforce"), *_validating("Deny")]})
+    assert blocked == {} and "stop nothing" in notes[0] and "kyverno CLI not installed" in notes[1]
+    # Kyverno 1.19 and older still runs them
+    assert not any("stop nothing" in n for n in admission.evaluate({**inv, "kyverno_version": "1.19.4"})[1])
+    # the version was not read: they are counted, and that is said
+    assert any("the version of the Kyverno that runs in the cluster was not read" in n for n in admission.evaluate(inv)[1])
+    assert not any("was not read" in n for n in admission.evaluate({**inv, "kyverno_policies": [_policy("Audit")]})[1])
 
 
 @pytest.mark.skipif(not __import__("shutil").which("kyverno"), reason="kyverno CLI not installed")
 def test_admission_with_kyverno_cli():
+    """Each policy type is evaluated by a Kyverno CLI that runs it: the one installed here decides which."""
     from aisec.collectors.kubernetes import admission
+    from aisec.collectors.kubernetes import policies as k8s_policies
 
-    inv = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True, "kyverno_policies": [_policy("Enforce")]}
+    current = k8s_policies.cli_version("kyverno") >= k8s_policies.VALIDATING_SINCE
+    ours, other = (_validating("Deny"), [_policy("Enforce")]) if current else ([_policy("Enforce")], _validating("Deny"))
+    inv = {"namespaces": [{"name": "b", "labels": {}}], "kyverno_webhook": True, "kyverno_policies": ours}
     blocked, notes = admission.evaluate(inv)
     assert set(blocked) == {"b"} and "disallow-privileged" in blocked["b"] and "disallow-host-path" in blocked["b"]
-    partial = _policy("Enforce")
-    partial["spec"]["rules"] = [r for r in partial["spec"]["rules"] if r["name"] != "disallow-host-path"]
-    assert admission.evaluate({**inv, "kyverno_policies": [partial]})[0] == {}  # hostPath still lets the pod out
+    assert not any("not evaluated" in n for n in notes)
+    partial = [p for p in ours if p["metadata"]["name"] != "disallow-host-path"] if current else [_policy("Enforce")]
+    if not current:
+        partial[0]["spec"]["rules"] = [r for r in partial[0]["spec"]["rules"] if r["name"] != "disallow-host-path"]
+    assert admission.evaluate({**inv, "kyverno_policies": partial})[0] == {}  # hostPath still lets the pod out
+    # the other type: this CLI does not run it. Not counted as protection, and said
+    blocked, notes = admission.evaluate({**inv, "kyverno_policies": other})
+    assert blocked == {} and any("not evaluated: the installed kyverno CLI does not run that policy type" in n for n in notes)
+    # both types installed: what this CLI runs protects the namespace, the rest is said
+    blocked, notes = admission.evaluate({**inv, "kyverno_policies": [*ours, *other]})
+    assert set(blocked) == {"b"} and any("not evaluated" in n for n in notes)
 
 
 @pytest.mark.skipif(not os.getenv("AISEC_K8S_KUBECONFIG"), reason="set AISEC_K8S_KUBECONFIG to the lab API server")
@@ -552,12 +614,19 @@ def test_one_proposal_for_a_fix_shared_by_several_paths(inv, tmp_path):
 @pytest.mark.skipif(not __import__("shutil").which("kyverno"), reason="kyverno CLI not installed")
 def test_kyverno_namespace_selector_rules_are_evaluated():
     from aisec.collectors.kubernetes import admission
+    from aisec.collectors.kubernetes import policies as k8s_policies
 
-    pol = _policy("Enforce")
-    for rule in pol["spec"]["rules"]:
-        for m in rule["match"]["any"]:
-            m["resources"]["namespaceSelector"] = {"matchLabels": {"env": "prod"}}
-    inv = {"kyverno_webhook": True, "kyverno_policies": [pol],
+    selector = {"matchLabels": {"env": "prod"}}
+    if k8s_policies.cli_version("kyverno") >= k8s_policies.VALIDATING_SINCE:      # the type this CLI runs
+        pols = _validating("Deny")
+        for pol in pols:
+            pol["spec"]["matchConstraints"]["namespaceSelector"] = selector
+    else:
+        pols = [_policy("Enforce")]
+        for rule in pols[0]["spec"]["rules"]:
+            for m in rule["match"]["any"]:
+                m["resources"]["namespaceSelector"] = selector
+    inv = {"kyverno_webhook": True, "kyverno_policies": pols,
            "namespaces": [{"name": "shop", "labels": {"env": "prod"}}, {"name": "sandbox", "labels": {"env": "dev"}}]}
     blocked, _ = admission.evaluate(inv)
     assert set(blocked) == {"shop"}  # rules that only select prod namespaces

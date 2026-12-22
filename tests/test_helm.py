@@ -7,9 +7,11 @@ import pytest
 import yaml
 from conftest import FIXTURES
 
+from aisec.collectors.kubernetes import policies as k8s_policies
 from aisec.orchestrator import Config
 
 ROOT = FIXTURES.parents[1]
+POLICY = ROOT / "policies" / "kubernetes" / "high-priority-kyverno.yml"
 CHART = ROOT / "deploy" / "helm" / "aisec"
 pytestmark = pytest.mark.skipif(not shutil.which("helm"), reason="helm CLI not installed")
 
@@ -56,6 +58,13 @@ def test_rbac_is_read_only_and_secrets_are_opt_in():
     assert verbs <= {"get", "list", "watch"}
     assert not any("*" in r["resources"] for r in role["rules"])     # scanners read a wildcard as "manage all"
     assert not any("secrets" in r["resources"] for r in role["rules"])
+    # the admission check reads both Kyverno policy types: kyverno.io, and what Kyverno 1.20 and later run instead
+    by_group = {g: set(r["resources"]) for r in role["rules"] for g in r["apiGroups"]}
+    assert by_group["kyverno.io"] == {"clusterpolicies", "policies"}
+    assert by_group["policies.kyverno.io"] == {"validatingpolicies", "namespacedvalidatingpolicies"}
+    # ConfigMaps: Kyverno's own, by name, to know what it leaves out. Never a list, never another one
+    configmaps = [r for r in role["rules"] if "configmaps" in r["resources"]]
+    assert configmaps == [{"apiGroups": [""], "resources": ["configmaps"], "resourceNames": ["kyverno"], "verbs": ["get"]}]
     with_secrets = kinds(render("rbac.secretNames=true"))["ClusterRole"]
     assert {"apiGroups": [""], "resources": ["secrets"], "verbs": ["list"]} in with_secrets["rules"]
     assert "ClusterRole" not in kinds(render("rbac.create=false"))
@@ -90,11 +99,12 @@ def test_secret_digest_and_volume_options():
     assert {"name": "data", "emptyDir": {}} in pod_spec(docs["Deployment"])["volumes"]
 
 
-@pytest.mark.skipif(not shutil.which("kyverno"), reason="kyverno CLI not installed")
+@pytest.mark.skipif(not shutil.which("kyverno") or bool(k8s_policies.runs(shutil.which("kyverno"), POLICY)),
+                    reason="no Kyverno CLI of 1.20 or later installed")
 @pytest.mark.parametrize("mode", ["watch", "cycle"])
 def test_our_kyverno_policies_pass(tmp_path, mode):
     manifest = tmp_path / "chart.yaml"
     manifest.write_text(yaml.safe_dump_all(render(f"mode={mode}", "rbac.secretNames=true")))
-    out = subprocess.run(["kyverno", "apply", str(ROOT / "policies/kubernetes/high-priority-kyverno.yml"),
+    out = subprocess.run(["kyverno", "apply", str(POLICY),
                           "--resource", str(manifest)], capture_output=True, text=True)
     assert "fail: 0" in out.stdout and "error: 0" in out.stdout, out.stdout + out.stderr

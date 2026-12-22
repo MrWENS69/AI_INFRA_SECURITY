@@ -1,0 +1,193 @@
+"""The Kyverno policies on a cluster where Kyverno runs: kind, in CI (#302, kubernetes-deploy.yml).
+
+Everywhere else the policies are evaluated offline, by the Kyverno CLI. Here Kyverno's admission controller answers:
+every risky shape of the fuzzer is created for real and must be refused by its control, the compliant pod must come
+in, a pod in a namespace Kyverno leaves out must come in whatever the policies say (#303), and what
+``aisec recon k8s`` says of the cluster must be what the cluster does.
+"""
+import copy
+import json
+import os
+import subprocess
+import time
+
+import pytest
+import yaml
+from conftest import FIXTURES
+
+from aisec.collectors.kubernetes import policies as k8s
+from aisec.collectors.kubernetes.recon import K8sRecon
+from aisec.ingest import k8s_admission
+
+ROOT = FIXTURES.parents[1]
+POLICY = ROOT / "policies" / "kubernetes" / "high-priority-kyverno.yml"
+LEGACY = ROOT / "policies" / "kubernetes" / "legacy" / "high-priority-kyverno-clusterpolicy.yml"
+KUBECONFIG = os.getenv("AISEC_KYVERNO_KUBECONFIG")
+VERSION = os.getenv("AISEC_KYVERNO_VERSION", "")       # the Kyverno the job installed
+WEBHOOKS = "kyverno-resource-validating-webhook-cfg"
+pytestmark = pytest.mark.skipif(not KUBECONFIG, reason="set AISEC_KYVERNO_KUBECONFIG (kind with Kyverno installed)")
+
+
+def kubectl(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["kubectl", "--kubeconfig", KUBECONFIG, *args], input=stdin, capture_output=True, text=True,
+                          timeout=180)
+
+
+def create(resource: dict) -> subprocess.CompletedProcess:
+    return kubectl("create", "-f", "-", stdin=yaml.safe_dump(resource))
+
+
+def delete(resource: dict) -> None:
+    meta = resource["metadata"]
+    kubectl("delete", resource["kind"].lower(), meta["name"], "-n", meta.get("namespace", "default"),
+            "--ignore-not-found", "--wait=false")
+
+
+def by_kyverno(proc: subprocess.CompletedProcess) -> bool:
+    """Was the creation refused by Kyverno's webhook (and not by the API server's own validation)?"""
+    return proc.returncode != 0 and "admission webhook" in proc.stderr and "kyverno" in proc.stderr
+
+
+def privileged(namespace: str, name: str = "aisec-privileged") -> dict:
+    """A privileged pod the API server itself accepts (the fuzzer's shape also keeps allowPrivilegeEscalation: false,
+    a combination the API server refuses before any admission policy is asked)."""
+    pod = copy.deepcopy(k8s.SAFE_POD)
+    pod["metadata"] = {"name": name, "namespace": namespace}
+    pod["spec"]["containers"][0]["securityContext"] = {"privileged": True}
+    return pod
+
+
+def policies(action: str) -> str:
+    docs = list(yaml.safe_load_all(POLICY.read_text()))
+    for doc in docs:
+        doc["spec"]["validationActions"] = [action]
+    return yaml.safe_dump_all(docs)
+
+
+def wait(what: str, check, seconds: int = 240):
+    deadline = time.monotonic() + seconds
+    while True:
+        got = check()
+        if got:
+            return got
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        time.sleep(3)
+
+
+@pytest.fixture(scope="module")
+def audit():
+    """The policies as the repository ships them (Audit), accepted by the cluster and known to Kyverno's webhook."""
+    applied = kubectl("apply", "-f", str(POLICY))
+    assert applied.returncode == 0, applied.stderr
+
+    def configured():
+        conf = kubectl("get", "validatingwebhookconfiguration", WEBHOOKS, "-o", "json")
+        names = [w["name"] for w in json.loads(conf.stdout).get("webhooks") or []] if conf.returncode == 0 else []
+        return [n for n in names if n.startswith("vpol.validate.kyverno.svc")]
+    return wait("Kyverno's webhook to know the ValidatingPolicies", configured)
+
+
+@pytest.fixture(scope="module")
+def deny(audit):
+    """The same policies with validationActions: [Deny], once Kyverno refuses a privileged pod in `default`."""
+    applied = kubectl("apply", "-f", "-", stdin=policies("Deny"))
+    assert applied.returncode == 0, applied.stderr
+    probe = privileged("default", "aisec-probe")
+
+    def refused():
+        proc = create(probe)
+        if proc.returncode == 0:
+            delete(probe)
+            time.sleep(2)
+        return proc if by_kyverno(proc) else None
+    return wait("Kyverno to refuse a privileged pod", refused)
+
+
+def test_the_cluster_accepts_the_policies_and_calls_kyverno_for_them(audit):
+    got = json.loads(kubectl("get", "validatingpolicies.policies.kyverno.io", "-o", "json").stdout)["items"]
+    assert sorted(p["metadata"]["name"] for p in got) == sorted(d["metadata"]["name"] for d in yaml.safe_load_all(POLICY.read_text()))
+    assert all(p["apiVersion"] == "policies.kyverno.io/v1" for p in got)
+    # the webhooks of ValidatingPolicy are in the configuration object aisec looks for (#301)
+    print("\nwebhooks of ValidatingPolicy in", WEBHOOKS, ":", audit)
+
+
+def test_in_audit_recon_reads_the_policies_and_says_they_only_report(audit):
+    inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+    assert inv["kyverno_version"] == VERSION and inv["kyverno_webhook"] and inv["kyverno_namespace"] == "kyverno"
+    assert sorted((p["kind"], p["metadata"]["name"]) for p in inv["kyverno_policies"]) == sorted(
+        ("ValidatingPolicy", d["metadata"]["name"]) for d in yaml.safe_load_all(POLICY.read_text()))
+    assert not any(why.startswith("Kyverno") for why in inv["admission"].values())
+    assert [i["code"] for i in inv["admission_issues"]] == ["kyverno-audit-only"]
+    assert [f.rule_id for f in k8s_admission.parse(inv)] == ["k8s-kyverno-audit-only"]
+    # Kyverno's own configuration was read, and it is the default one of its install manifest
+    default = json.loads((FIXTURES / "kyverno" / "default-config.json").read_text())
+    assert inv["kyverno_config"]["resource_filters"] == default["resourceFilters"]
+    assert inv["kyverno_config"]["exclude_groups"] == default["excludeGroups"]
+    # the webhooks that evaluate policies: sent the pods, not called for kube-system nor for Kyverno's namespace
+    assert inv["kyverno_webhooks"] and all(w["name"].startswith("vpol.validate.kyverno.svc") and w["pods"] and not w["object_selector"]
+                                           for w in inv["kyverno_webhooks"])
+    excluded = json.loads(default["webhooks"])["namespaceSelector"]["matchExpressions"]      # NotIn kube-system, NotIn kyverno
+    assert all(w["namespace_selector"].get("matchExpressions") == excluded and not w["namespace_selector"].get("matchLabels")
+               for w in inv["kyverno_webhooks"]), inv["kyverno_webhooks"]
+
+
+def test_every_risky_shape_is_refused_and_kyverno_names_the_control(deny):
+    assert "disallow-privileged" in deny.stderr, deny.stderr
+    admitted, wrong, kyverno, api = [], [], [], []
+    for name, control, resource in k8s.variants():
+        if name.endswith("-ephemeral"):
+            continue        # the API server refuses ephemeral containers at creation, whatever the policies
+        proc = create(resource)
+        if proc.returncode == 0:
+            admitted.append(name)
+            delete(resource)
+        elif by_kyverno(proc):
+            kyverno.append(name)
+            if control not in proc.stderr:
+                wrong.append((name, control, proc.stderr.strip()[-300:]))
+        else:
+            api.append((name, proc.stderr.strip()[-160:]))
+    print(f"\nrefused by Kyverno: {len(kyverno)}; refused by the API server's own validation: {len(api)}")
+    for name, why in api:
+        print(f"  API server: {name}: {why}")
+    assert admitted == [], f"admitted by a cluster whose policies reject: {admitted}"
+    assert wrong == [], wrong
+    # the API server refuses some shapes itself (privileged with allowPrivilegeEscalation: false); the others are Kyverno's
+    assert len(kyverno) >= 20 and {n for n in kyverno if n.startswith("fzd-")}, (kyverno, api)
+
+
+def test_the_compliant_pod_comes_in(deny):
+    proc = create(k8s.SAFE_POD)
+    delete(k8s.SAFE_POD)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_a_namespace_kyverno_leaves_out_admits_what_the_policies_reject(deny):
+    # the same pod: refused in `default`, admitted in kube-system (Kyverno's webhook is not called there, #303)
+    refused = create(privileged("default"))
+    assert by_kyverno(refused) and "disallow-privileged" in refused.stderr, refused.stderr
+    for namespace in ("kube-system", "kube-public", "kube-node-lease"):
+        pod = privileged(namespace)
+        proc = create(pod)
+        delete(pod)
+        assert proc.returncode == 0, f"{namespace}: {proc.stderr}"
+
+
+def test_recon_counts_as_protected_what_the_cluster_protects(deny):
+    inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+    protected = {ns for ns, why in inv["admission"].items() if why.startswith("Kyverno: ")}
+    assert "default" in protected and "disallow-privileged" in inv["admission"]["default"]
+    assert not protected & {"kube-system", "kube-public", "kube-node-lease", "kyverno"}
+    notes = " | ".join(inv["admission_notes"])
+    assert "Kyverno does not check the pods of kube-system, kyverno" in notes and "resource filter [*/*,kube-public,*]" in notes
+    assert inv["admission_issues"] == [] and k8s_admission.parse(inv) == []
+
+
+def test_what_this_kyverno_answers_to_a_kyverno_io_cluster_policy(deny):
+    # recorded, not assumed: Kyverno's source says the creation of a kyverno.io policy is refused from 1.20
+    proc = kubectl("create", "-f", str(LEGACY))
+    print(f"\nkubectl create of a kyverno.io ClusterPolicy on Kyverno {VERSION}: exit {proc.returncode}: "
+          f"{(proc.stderr or proc.stdout).strip()[-400:]}")
+    if proc.returncode == 0:
+        kubectl("delete", "-f", str(LEGACY), "--ignore-not-found", "--wait=false")
+    assert proc.returncode != 0, "a kyverno.io ClusterPolicy was accepted: see what recon and #299's note say of it"

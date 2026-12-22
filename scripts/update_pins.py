@@ -28,9 +28,9 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 DENY = {"trivy": {"0.69.4", "0.69.5", "0.69.6"}}   # compromised releases (CVE-2026-33634): never pinned
-# a tool held below a release, with the reason: nothing at or above it is proposed until the reason is gone
-HOLD = {"kyverno": ("1.20.0", "Kyverno 1.20 no longer runs kyverno.io ClusterPolicy, the type of the policies of this "
-                              "repository: they are to be migrated first (#299)")}
+# a tool held below a release, with the reason: {tool: (release, why)}. Nothing at or above that release is proposed
+# until the reason is gone. Empty when nothing is held
+HOLD: dict[str, tuple[str, str]] = {}
 
 
 @dataclass
