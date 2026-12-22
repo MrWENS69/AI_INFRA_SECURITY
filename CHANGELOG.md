@@ -14,6 +14,12 @@ minor version may change Python import paths, never the command line without a n
   gives one; requests are spaced for the NVD's rate limit and cached for a day; a CVE filed against every version
   without a bound is left out and counted. Without the flag these products are listed as known to the NVD only.
   Tests replay NVD answers recorded on 2026-12-22. (#224)
+- `aisec paths --kubehound <export>` and `aisec export bloodhound --kubehound <export>`: KubeHound's moves laid
+  over aisec's graph of the same cluster, between the nodes both tools know. A move both found keeps aisec's
+  technique and fix and is marked with KubeHound's attack names; a path whose every move inside the cluster
+  KubeHound found too is said so (and tagged `confirmed-by-kubehound` as a finding); a move only KubeHound found
+  becomes an edge that says where it comes from. On the kind lab cluster: 12 moves confirmed, 2 added, and the
+  path from the storefront Service to the node confirmed end to end. Nothing changes without the option. (#225)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

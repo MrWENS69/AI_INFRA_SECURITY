@@ -9,6 +9,7 @@ from aisec import ingest
 from aisec.core.models import Severity
 from aisec.ingest import kubehound
 from aisec.paths import annotate, build_graph, inventory_findings
+from aisec.paths.kubehound import node_id
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "kubehound"
@@ -60,15 +61,15 @@ def test_vertices_as_aisec_graph_nodes():
     def v(label, **props):
         return {"label": label, "properties": props}
 
-    assert kubehound.node_id(v("Pod", namespace="shop", name="debug")) == "pod:shop/debug"
-    assert kubehound.node_id(v("Container", namespace="shop", name="shell", pod="debug")) == "pod:shop/debug"
-    assert kubehound.node_id(v("Identity", namespace="shop", name="storefront", type="ServiceAccount")) == "sa:shop/storefront"
-    assert kubehound.node_id(v("Identity", namespace="", name="system:masters", type="Group")) is None
-    assert kubehound.node_id(v("Endpoint", namespace="shop", name="x", serviceEndpoint="storefront", exposure=3)) == \
+    assert node_id(v("Pod", namespace="shop", name="debug")) == "pod:shop/debug"
+    assert node_id(v("Container", namespace="shop", name="shell", pod="debug")) == "pod:shop/debug"
+    assert node_id(v("Identity", namespace="shop", name="storefront", type="ServiceAccount")) == "sa:shop/storefront"
+    assert node_id(v("Identity", namespace="", name="system:masters", type="Group")) is None
+    assert node_id(v("Endpoint", namespace="shop", name="x", serviceEndpoint="storefront", exposure=3)) == \
         "k8s-svc:shop/storefront"
-    assert kubehound.node_id(v("Endpoint", namespace="shop", name="x", serviceEndpoint="http", exposure=1)) is None
-    assert kubehound.node_id(v("Node", name="worker-1")) == "node:cluster"
-    assert kubehound.node_id(v("PermissionSet", name="r::b", role="r")) is None and kubehound.node_id(v("Volume", name="x")) is None
+    assert node_id(v("Endpoint", namespace="shop", name="x", serviceEndpoint="http", exposure=1)) is None
+    assert node_id(v("Node", name="worker-1")) == "node:cluster"
+    assert node_id(v("PermissionSet", name="r::b", role="r")) is None and node_id(v("Volume", name="x")) is None
     # the graph itself stores each property as a list of one: same result as the exporter's plain values
     raw = copy.deepcopy(EXPORT)
     for path in raw["paths"]:

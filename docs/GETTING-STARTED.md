@@ -1683,6 +1683,31 @@ uv run aisec run -i out/kubehound-paths.json -i out/k8s.json    # with aisec's o
   identity). Whether a Service is reachable from outside is what `aisec recon k8s` works out.
 - KubeHound only looks at running pods.
 
+The same export can be laid over aisec's own graph of the cluster:
+
+```bash
+uv run aisec paths out/k8s.json --kubehound out/kubehound-paths.json
+uv run aisec export bloodhound out/k8s.json --kubehound out/kubehound-paths.json --out out/bloodhound.json
+```
+
+```
+KubeHound: 12 of these moves found by KubeHound too, 2 move(s) only KubeHound found added, 0 outside the nodes both tools know
+  + service account kube-system/bootstrap-signer -> service account kube-system/attachdetach-controller: KubeHound: PERMISSION_DISCOVER, TOKEN_BRUTEFORCE (ATT&CK T1069, T1528)
+
+[CRITICAL] internet -> cluster node (container escape) (5 steps, cost 5) - every move inside the cluster also found by KubeHound
+  service account shop/storefront -> pod shop/debug: kubectl exec into the pod  [KubeHound: PERMISSION_DISCOVER, POD_EXEC]
+```
+
+- Only between nodes both tools know (pods with their containers, service accounts, Services, the node): a
+  permission set or a volume is a step inside a move, and no node is made up.
+- A move of aisec that KubeHound found too keeps its technique and its fix and is marked with what KubeHound
+  calls it; a path whose every move inside the cluster is so marked is said so (KubeHound has no internet, so
+  the first step is aisec's).
+- A move only KubeHound found becomes an edge that says so (`found_by: kubehound` in the BloodHound payload), at a
+  fixed cost of 2 because KubeHound gives none, with a link to its reference. It counts in the paths like any
+  other move, so it can open a path aisec did not have.
+- Without `--kubehound` nothing changes.
+
 Written from a real export: the kind job of the CI runs KubeHound 1.6.7 on the lab cluster and keeps the export as
 the artifact `kubehound-paths`; `tests/fixtures/kubehound/` holds one of them.
 

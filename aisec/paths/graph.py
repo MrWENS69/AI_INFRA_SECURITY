@@ -34,6 +34,8 @@ class Edge:
     fix: str
     remedy: dict | None = None   # Cloud Custodian resource / filters / actions that remove this move (when automatable)
     residual: tuple[str, int] | None = None   # (technique, cost) of what is left once the fix is applied
+    origin: str = ""             # the tool that found the move when it is not aisec ("kubehound")
+    confirmed: str = ""          # another tool found this move too: what it calls it ("KubeHound: POD_EXEC")
 
 
 @dataclass
@@ -54,6 +56,7 @@ class AttackPath:
 class AttackGraph:
     nodes: dict[str, dict] = field(default_factory=dict)   # id -> {kind, label, keys}
     edges: list[Edge] = field(default_factory=list)
+    overlays: dict[str, dict] = field(default_factory=dict)   # what another tool's view changed ("kubehound")
 
     def add_node(self, nid: str, kind: str, label: str, keys: list[str] | None = None) -> None:
         self.nodes.setdefault(nid, {"kind": kind, "label": label, "keys": sorted({k for k in (keys or []) if k})})
