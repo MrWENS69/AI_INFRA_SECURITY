@@ -91,6 +91,8 @@ def cmd_recon_azure(args) -> int:
         print(f"Microsoft Entra ID: {len(directory['applications'])} applications of the tenant, "
               f"{len(directory['service_principals'])} service principals kept of {directory['service_principals_seen']}, "
               f"{len(directory['directory_roles'])} directory role assignments read")
+        if directory.get("sign_in_not_read"):
+            print(f"note: {directory['sign_in_not_read']}: no user is a way in on the paths")
     elif inv.get("entra_not_read"):
         print(f"note: Microsoft Entra ID was not read ({inv['entra_not_read']}): applications, their owners and "
               "directory roles are not in the graph")

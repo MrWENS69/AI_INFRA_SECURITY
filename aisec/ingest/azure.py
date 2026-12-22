@@ -132,6 +132,30 @@ def parse(inv: dict) -> list[Finding]:
                 + "Only the role names and who holds them are read.", f"application {name}",
                 "Give the application the Microsoft Graph permissions it needs instead of a directory role.")
 
+    for oid, user in sorted(((entra or {}).get("users") or {}).items()):
+        if not user.get("enabled", True) or user.get("mfa_capable") is not False:
+            continue
+        name = user.get("name") or oid
+        held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"] for a in s.assignments.get(oid, [])})
+        directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] == oid})
+        if held or directory:
+            wide = "Owner" in held or bool(directory)
+            add("azure-user-no-mfa", Severity.HIGH if wide else Severity.MEDIUM,
+                f"User {name} holds {', '.join(directory + held)} and has no multifactor method it may use",
+                "The authentication methods report says this account has no strong method registered that the "
+                "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
+                                            if user.get("mfa_registered") else "")
+                + ": a guessed or reused password is enough to sign in, unless a Conditional Access policy asks for "
+                "multifactor authentication, which is not read here.", f"user {name}",
+                "Register a phishing-resistant method for the account and require multifactor authentication for "
+                "privileged roles with Conditional Access.")
+    if (entra or {}).get("sign_in_not_read"):
+        add("azure-sign-in-methods-not-read", Severity.LOW, "Users' sign-in methods were not read",
+            f"{entra['sign_in_not_read']}. Whether the users who hold roles have a second factor is therefore not "
+            "known, and no user is a way in on the attack paths.", f"subscription {s.id}",
+            "Grant AuditLog.Read.All to the identity that runs the inventory (see Microsoft's page on the "
+            "permissions and licences of the authentication methods activity report).")
+
     for account in az.get("storage_accounts", []):
         public = _public_containers(account)
         wall = closed(account)

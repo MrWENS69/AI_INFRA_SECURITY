@@ -20,9 +20,11 @@ Microsoft Entra ID, when the inventory has it (read through Microsoft Graph): an
 older than 90 days is a way in, as an old access key is; the owners of an application, and the Application
 Administrators, can add a secret to it and sign in as it; a Global Administrator can elevate access to assign
 roles on every subscription, and a Privileged Role Administrator can make itself one. Principals are then named.
+A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
+as an AWS console user without MFA is; Conditional Access, which may still ask for one at sign-in, is not read.
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
-users' sign-in protection (a user is a principal without a way in here), group membership, directory roles
+Conditional Access, the users the graph does not name, group membership, directory roles
 scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, load balancers
 and application gateways in front of a scale set, Azure Firewall and other network appliances.
 """
@@ -33,7 +35,7 @@ import re
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
-from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph
+from aisec.paths.graph import ADMIN, INTERNET, K8S_ADMIN, AttackGraph, subtract
 
 ASSIGN_ROLES = "Microsoft.Authorization/roleAssignments/write"
 # Run Command: the action form and the managed form ("requires the ... runCommands/write permission")
@@ -226,14 +228,6 @@ def _applies(rule: dict, address: str, asgs: frozenset[str]) -> bool:
     return not address or _to(rule, address)
 
 
-def _minus(span: tuple[int, int], holes: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """What is left of a port range once the ranges of ``holes`` are taken out."""
-    left = [span]
-    for hlo, hhi in holes:
-        left = [piece for lo, hi in left for piece in ((lo, min(hi, hlo - 1)), (max(lo, hhi + 1), hi)) if piece[0] <= piece[1]]
-    return left
-
-
 def allowed_from_internet(nsg: dict, address: str = "", asgs: frozenset[str] = frozenset()) -> list[tuple[tuple[int, int], str]]:
     """(port range, rule) a network security group lets in from the internet: inbound rules in priority order, the
     first match decides, so a deny rule with a lower priority number takes its ports out of the allow rules after
@@ -250,7 +244,7 @@ def allowed_from_internet(nsg: dict, address: str = "", asgs: frozenset[str] = f
                   and str(d.get("protocol", "*")).lower() in ("*", str(rule.get("protocol", "*")).lower())
                   for span in _ranges(d.get("ports", []))]
         for span in _ranges(rule.get("ports", [])):
-            out += [(piece, rule.get("name", "")) for piece in _minus(span, denied)]
+            out += [(piece, rule.get("name", "")) for piece in subtract(span, denied)]
     return out
 
 
@@ -486,6 +480,16 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                 g.add_edge(src, node, f"owner of application {name}: adds a client secret to it and signs in as it", 1,
                            f"Remove {s.nodes[owner][2]} from the owners of {name}, or keep its roles to what an "
                            "owner may hold")
+    for oid, user in sorted((entra.get("users") or {}).items()):
+        node = s.node(oid)
+        # an enabled account whose registered methods give it no second factor it may use: the password is all
+        if node and user.get("enabled", True) and user.get("mfa_capable") is False:
+            name = user.get("name") or oid
+            g.add_edge(INTERNET, node, f"password only: user {name} has no multifactor method it may use (password "
+                       "spraying / credential stuffing; a Conditional Access policy may still ask for one at "
+                       "sign-in: not read)", 2,
+                       f"Have {name} register a phishing-resistant method and require multifactor authentication "
+                       "with Conditional Access")
     for role in entra.get("directory_roles", []):
         src, scope = s.node(role["principal_id"]), str(role.get("scope") or "/")
         if not src:

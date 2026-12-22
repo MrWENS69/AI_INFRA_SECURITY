@@ -29,7 +29,7 @@ from datetime import datetime
 
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
-from aisec.paths.graph import ADMIN, INTERNET, OPEN_CIDRS, AttackGraph
+from aisec.paths.graph import ADMIN, INTERNET, OPEN_CIDRS, AttackGraph, subtract
 
 SET_PROJECT_IAM = "resourcemanager.projects.setIamPolicy"
 GET_TOKEN = "iam.serviceAccounts.getAccessToken"
@@ -321,14 +321,30 @@ def _applies(rule: dict, inst: dict) -> bool:
     return True
 
 
-def _denied(deny: dict, protocol: str, port: str) -> bool:
-    return deny.get("protocol") in ("all", protocol) and (not deny.get("ports") or port in deny["ports"])
+ALL_PORTS = (0, 65535)
+
+
+def _spans(entry: dict) -> list[tuple[int, int]]:
+    """The port ranges of an allowed / denied entry of a firewall rule: none listed is every port. A port that is
+    not a number or a range (the API accepts nothing else) is left out."""
+    out = []
+    for spec in entry.get("ports") or ["0-65535"]:
+        lo, _, hi = str(spec).partition("-")
+        try:
+            out.append((int(lo), int(hi or lo)))
+        except ValueError:
+            continue
+    return out
+
+
+def _show(lo: int, hi: int) -> str:
+    return "all" if (lo, hi) == ALL_PORTS else (str(lo) if lo == hi else f"{lo}-{hi}")
 
 
 def open_ports(inv: dict, inst: dict) -> list[tuple[str, str]]:
     """(port, firewall rule) the internet reaches on the instance: enabled ingress rules from 0.0.0.0/0 that apply
-    to it. A deny rule from the internet with a higher or equal priority (lower or equal number) removes the ports
-    it names exactly; overlapping port ranges are not split."""
+    to it. A deny rule from the internet with a higher or equal priority (lower or equal number) takes its ports
+    out of what the rule allows, splitting a range it covers in part."""
     rules = [r for r in inv.get("firewalls", [])
              if r.get("direction", "INGRESS") == "INGRESS" and not r.get("disabled")
              and OPEN_CIDRS & set(r.get("source_ranges", [])) and _applies(r, inst)]
@@ -338,11 +354,10 @@ def open_ports(inv: dict, inst: dict) -> list[tuple[str, str]]:
             protocol = allow.get("protocol", "")
             if protocol not in ("all", "tcp", "udp", "sctp"):
                 continue
-            for port in allow.get("ports") or ["all"]:
-                blocked = any(_denied(d, protocol, port) for r in rules
-                              if r.get("priority", 1000) <= rule.get("priority", 1000) for d in r.get("denied", []))
-                if not blocked:
-                    out.append((port, rule.get("name", "")))
+            denied = [span for r in rules if r.get("priority", 1000) <= rule.get("priority", 1000)
+                      for d in r.get("denied", []) if d.get("protocol") in ("all", protocol) for span in _spans(d)]
+            for span in _spans(allow):
+                out += [(_show(*piece), rule.get("name", "")) for piece in subtract(span, denied)]
     return out
 
 

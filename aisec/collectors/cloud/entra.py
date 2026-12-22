@@ -8,7 +8,8 @@ owners, who holds a few directory roles, and the display name of the users and g
 directory itself (every user, every group, memberships) is not listed.
 
 Permissions: Application.Read.All and RoleManagement.Read.Directory; User.Read.All and Group.Read.All for the
-display names. The token comes from ``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource
+display names; AuditLog.Read.All for the authentication methods report (whether a named user has a second factor
+it may use: two booleans, nothing about the methods themselves). The token comes from ``AISEC_GRAPH_TOKEN`` or from ``az account get-access-token --resource
 https://graph.microsoft.com/``. Without one, or when Graph refuses, the Azure graph is built without it.
 """
 from __future__ import annotations
@@ -34,7 +35,11 @@ REQUESTS = {
     "group": ("groups/{id}", ("id", "displayName")),
     "role_assignments": ("roleManagement/directory/roleAssignments", ("id", "principalId", "roleDefinitionId",
                                                                       "directoryScopeId")),
+    # the authentication methods report, one user at a time: has this account a second factor it may use?
+    "registration": ("reports/authenticationMethods/userRegistrationDetails/{id}", ("id", "isMfaRegistered",
+                                                                                    "isMfaCapable")),
 }
+PLAIN = {"registration"}   # requests that take no OData query option: the fields are read from the whole object
 # directory roles the graph reads, by the template id Microsoft's role reference gives (a built-in role's
 # definition id is its template id)
 GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
@@ -80,7 +85,7 @@ class EntraRecon:
         a get in a list. None when Graph refuses or cannot be reached: the caller goes on without that part."""
         path, select = REQUESTS[request]
         url = f"{self.base}/{VERSION}/{path.format(**params)}"
-        query = {"$select": ",".join(select), **(query or {})}
+        query = None if request in PLAIN else {"$select": ",".join(select), **(query or {})}
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         items: list[dict] = []
         for _ in range(MAX_PAGES):
@@ -172,6 +177,7 @@ class EntraRecon:
         known = {sp["id"] for sp in service_principals}
         wanted |= {o for sp in service_principals for o in sp["owners"]}
         users, groups = {}, {}
+        report = ""   # why the authentication methods report was not read, once Graph has refused it
         for oid in sorted(wanted - known)[:MAX_NAMES]:
             # a role assignment says what its principal is; an owner or a directory role holder does not
             kinds = {"Group": ["group"], "User": ["user"], None: ["user", "group"]}.get(named.get(oid), [])
@@ -185,5 +191,17 @@ class EntraRecon:
                     break
                 # an id that is not a user is not an error worth a warning: it is then asked as a group, or left
                 del self.errors[before:]
+            if oid in users and users[oid]["enabled"] and not report:   # the report has no line for a disabled user
+                before = len(self.errors)
+                got = self._get("registration", id=oid)
+                if got:
+                    # capable: a strong method is registered and the tenant's policy allows it
+                    users[oid]["mfa_capable"] = got[0].get("isMfaCapable")
+                    users[oid]["mfa_registered"] = got[0].get("isMfaRegistered")
+                elif self.errors[before:] and self.errors[-1]["status"] in (401, 403):
+                    report = "Microsoft Graph refused the authentication methods report (AuditLog.Read.All)"
+                else:   # no line for this user: nothing is known, and nothing is assumed
+                    del self.errors[before:]
         return {"applications": applications, "service_principals": service_principals,
-                "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups}
+                "service_principals_seen": len(listed), "directory_roles": roles, "users": users, "groups": groups,
+                **({"sign_in_not_read": report} if report else {})}

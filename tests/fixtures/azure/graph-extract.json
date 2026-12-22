@@ -5,6 +5,7 @@
    "list": true,
    "nested": {},
    "path": "applications/{id}/owners",
+   "query": true,
    "select": {
     "id": "Edm.String"
    }
@@ -29,6 +30,7 @@
     }
    },
    "path": "applications",
+   "query": true,
    "select": {
     "appId": "Edm.String",
     "displayName": "Edm.String",
@@ -42,9 +44,40 @@
    "list": false,
    "nested": {},
    "path": "groups/{id}",
+   "query": true,
    "select": {
     "displayName": "Edm.String",
     "id": "Edm.String"
+   }
+  },
+  "registration": {
+   "entity": "microsoft.graph.userRegistrationDetails",
+   "list": false,
+   "nested": {},
+   "path": "reports/authenticationMethods/userRegistrationDetails/{id}",
+   "properties": {
+    "id": "Edm.String",
+    "isAdmin": "Edm.Boolean",
+    "isMfaCapable": "Edm.Boolean",
+    "isMfaRegistered": "Edm.Boolean",
+    "isPasswordlessCapable": "Edm.Boolean",
+    "isSsprCapable": "Edm.Boolean",
+    "isSsprEnabled": "Edm.Boolean",
+    "isSsprRegistered": "Edm.Boolean",
+    "isSystemPreferredAuthenticationMethodEnabled": "Edm.Boolean",
+    "lastUpdatedDateTime": "Edm.DateTimeOffset",
+    "methodsRegistered": "Collection(Edm.String)",
+    "systemPreferredAuthenticationMethods": "Collection(Edm.String)",
+    "userDisplayName": "Edm.String",
+    "userPreferredMethodForSecondaryAuthentication": "graph.userDefaultAuthenticationMethod",
+    "userPrincipalName": "Edm.String",
+    "userType": "graph.signInUserType"
+   },
+   "query": false,
+   "select": {
+    "id": "Edm.String",
+    "isMfaCapable": "Edm.Boolean",
+    "isMfaRegistered": "Edm.Boolean"
    }
   },
   "role_assignments": {
@@ -52,6 +85,7 @@
    "list": true,
    "nested": {},
    "path": "roleManagement/directory/roleAssignments",
+   "query": true,
    "select": {
     "directoryScopeId": "Edm.String",
     "id": "Edm.String",
@@ -64,6 +98,7 @@
    "list": true,
    "nested": {},
    "path": "servicePrincipals/{id}/owners",
+   "query": true,
    "select": {
     "id": "Edm.String"
    }
@@ -88,6 +123,7 @@
     }
    },
    "path": "servicePrincipals",
+   "query": true,
    "select": {
     "accountEnabled": "Edm.Boolean",
     "appId": "Edm.String",
@@ -103,6 +139,7 @@
    "list": false,
    "nested": {},
    "path": "users/{id}",
+   "query": true,
    "select": {
     "accountEnabled": "Edm.Boolean",
     "displayName": "Edm.String",

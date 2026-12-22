@@ -246,6 +246,16 @@ def test_firewall_rules():
     assert ports(_rule(), {**deny, "priority": 900}) == [] and ports(_rule(), deny) == []   # equal priority: deny wins
     assert ports(_rule(), {**deny, "priority": 2000}) == ["22"]
     assert ports(_rule(), {**deny, "priority": 1, "denied": [{"protocol": "all", "ports": []}]}) == []
+    # a deny rule that covers part of a range splits it; one that comes after (a higher number) changes nothing
+    wide = _rule(allowed=[{"protocol": "tcp", "ports": ["8000-8100", "22"]}])
+    metrics = _rule(name="d", allowed=[], denied=[{"protocol": "tcp", "ports": ["8090"]}])
+    assert ports(wide, {**metrics, "priority": 900}) == ["8000-8089", "8091-8100", "22"]
+    assert ports(wide, {**metrics, "priority": 2000}) == ["8000-8100", "22"]
+    assert ports(_rule(allowed=[{"protocol": "tcp", "ports": []}]), {**metrics, "priority": 900}) == ["0-8089", "8091-65535"]
+    # every protocol allowed: a deny of one protocol leaves the port open to the others
+    assert ports(_rule(allowed=[{"protocol": "all", "ports": []}]), {**metrics, "priority": 900}) == ["all"]
+    assert ports(wide, {**metrics, "priority": 900, "denied": [{"protocol": "tcp", "ports": ["8050-9000", "20-25"]}]}) == ["8000-8049"]
+    assert ports(wide, {**metrics, "priority": 900, "denied": [{"protocol": "udp", "ports": ["8090"]}]}) == ["8000-8100", "22"]
 
 
 def _gke(run):

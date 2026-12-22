@@ -59,6 +59,14 @@ def _graph(data: dict | None, name: str, spec: dict, key: str | None, query: dic
 
     if data is None:   # "graph": null in a scenario = the caller has no permission on Microsoft Graph
         return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
+    if not spec.get("query", True):   # a request that takes no OData query option: the whole object, or nothing
+        if query:
+            return error(400, "BadRequest", "This method does not support OData query parameters.")
+        table = data.get(name + "s")
+        if table is None:   # "registrations": null = no permission on the report (AuditLog.Read.All)
+            return error(403, "Authorization_RequestDenied", "Insufficient privileges to complete the operation.")
+        found = table.get(key or "")
+        return (200, found) if found else error(404, "Request_ResourceNotFound", f"Resource '{key}' does not exist.")
     select = [f for f in (query.get("$select") or [""])[0].split(",") if f]
     unknown = [f for f in select if f not in spec["select"]]
     if unknown:

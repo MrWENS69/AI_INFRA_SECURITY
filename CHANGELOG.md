@@ -59,6 +59,11 @@ minor version may change Python import paths, never the command line without a n
   `X-Powered-By` headers kept by `aisec recon web` (nginx, Apache httpd, PHP). A banner that names a
   distribution is not looked up (its fixes are backported) and the output says to look the host's packages up
   instead; a finding that comes from a banner says so and is tagged `banner`. (#230)
+- `aisec recon azure`: a user the graph names (it holds a role, owns an application) who has **no multifactor
+  method it may use** is a way in (cost 2), read from Microsoft Graph's authentication methods report, one user
+  at a time (`AuditLog.Read.All`). Two booleans are kept per user, nothing about the methods or the account's
+  address. Findings `azure-user-no-mfa` and, when the report cannot be read, `azure-sign-in-methods-not-read`
+  (no user is then a way in: nothing is assumed). Conditional Access is not read, and the move says so. (#231)
 
 ### Changed
 
@@ -66,6 +71,9 @@ minor version may change Python import paths, never the command line without a n
   covers a range in part (`8000-8100` with `8090` denied is `8000-8089, 8091-8100`); before, a range was only
   removed when a deny rule covered all of it. One finding per machine for a public address without a security
   group, instead of one per network interface. (#220)
+- `aisec recon gcp`: a deny firewall rule with a higher or equal priority now takes its ports out of the ranges
+  an allow rule opens, splitting a range it covers in part (`8000-8100` with `8090` denied is `8000-8089,
+  8091-8100`), as the Azure security groups do. (#233)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

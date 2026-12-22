@@ -170,6 +170,15 @@ def choke_points(g: AttackGraph, top: int = 10, targets: set[str] | None = None)
     return sorted(ranked, key=lambda r: (-r["score"], r["fix"]))[:top]
 
 
+def subtract(span: tuple[int, int], holes: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """What is left of a port range once the ranges of ``holes`` are taken out: a deny rule that covers part of an
+    allowed range splits it."""
+    left = [span]
+    for hlo, hhi in holes:
+        left = [piece for lo, hi in left for piece in ((lo, min(hi, hlo - 1)), (max(lo, hhi + 1), hi)) if piece[0] <= piece[1]]
+    return left
+
+
 _TOKEN = re.compile(r"[\s/:,]+")
 
 
