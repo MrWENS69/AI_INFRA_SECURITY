@@ -28,12 +28,13 @@ from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
 from aisec.collectors.base import Context, inventories_of, register
-from aisec.collectors.intel import cpe
+from aisec.collectors.intel import cpe, windows_updates
 from aisec.collectors.intel.packages import host_findings
 from aisec.collectors.intel.updateinfo import Repositories
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories
 from aisec.core.intel import ThreatIntel
 from aisec.core.models import Finding, findings_document
+from aisec.core.msrc import MsrcClient
 from aisec.core.nvd import NvdClient
 from aisec.core.osv import OsvClient
 from aisec.core.targets import read_inventories
@@ -230,7 +231,8 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
 
 
 def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
-              nvd: NvdClient | None = None, stream: str = "", repos: Repositories | None = None) -> dict:
+              nvd: NvdClient | None = None, stream: str = "", repos: Repositories | None = None,
+              msrc: MsrcClient | None = None) -> dict:
     """The findings document: one finding per vulnerable product version, with what was and was not looked up.
     With an NVD client, server software that has no OSV package is looked up by CPE name. ``stream``: the extended
     support stream the Red Hat hosts are held on, for the inventories that do not say it themselves. ``repos``:
@@ -268,7 +270,12 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
                 os_ = part.get("os") or {}
                 if stream and str(os_.get("id") or "").lower() == "rhel" and not os_.get("stream"):
                     part = {**part, "os": {**os_, "stream": stream}}
-                found, summary = host_findings(part, osv, kev, repos)
+                if str(os_.get("id") or "").lower() == "windows":
+                    # its updates are told from its build against what Microsoft publishes (#398); before, a
+                    # Windows inventory has no package list and was passed over without a word
+                    found, summary = windows_updates.host_findings(part, msrc, kev)
+                else:
+                    found, summary = host_findings(part, osv, kev, repos)
                 findings += found
                 hosts += [summary] if summary else []
     return findings_document(
@@ -279,13 +286,14 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
 
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,
-        osv: OsvClient | None = None, nvd: bool = False, stream: str = "") -> dict:
+        osv: OsvClient | None = None, nvd: bool = False, stream: str = "", msrc: MsrcClient | None = None) -> dict:
     inventories = read_inventories(paths)      # one that cannot be read is an error, not something to skip (#374)
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     kev = set(ThreatIntel.load(intel_dir).kev) if intel_dir else None
     nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
     repos = Repositories(cache_dir=Path(cache_dir) / "updateinfo" if cache_dir else None)
-    return correlate(inventories, client, kev, nvd_client, stream, repos)
+    msrc = msrc or MsrcClient(cache_dir=Path(cache_dir) / "msrc" if cache_dir else None)
+    return correlate(inventories, client, kev, nvd_client, stream, repos, msrc)
 
 
 @register("version-match", keys={"inventories_from", "inventories", "cache", "nvd"})

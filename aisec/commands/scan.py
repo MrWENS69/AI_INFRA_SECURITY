@@ -421,6 +421,18 @@ def cmd_research_versions(args) -> int:
             shown = ", ".join(f"{u['name']} {u['version']}" for u in some[:8]) + (", ..." if len(some) > 8 else "")
             print(f"{len(some)} {what}, not looked up: {shown}")
     for h in doc.get("hosts", []):
+        if h.get("windows"):        # a Windows host: its updates, told from its build (#398)
+            if not h.get("looked_up"):
+                print(f"host {h['host']} (Windows): not looked up ({h.get('reason')})")
+                continue
+            newest = h.get("newest") or {}
+            latest = f"KB{newest.get('kb')}, build {newest.get('build')}" if newest else "none found"
+            print(f"host {h['host']} ({h['product']}, build {h['build']}): "
+                  + (f"{h['missing']} vulnerabilit{'y' if h['missing'] == 1 else 'ies'} not fixed" if h["missing"]
+                     else "no security update missing")
+                  + (f", {h['undecided']} not decided (the host may follow the hotpatch updates)" if h["undecided"] else "")
+                  + f"; newest update: {latest}; {len(h.get('months') or [])} monthly document(s) of Microsoft read")
+            continue
         if not h.get("ecosystem"):
             print(f"host {h['host']}: {h['packages']} package(s) not looked up ({h.get('reason')})")
             continue

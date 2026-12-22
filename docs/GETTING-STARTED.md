@@ -2003,8 +2003,39 @@ What the inventory holds, and what it does not:
   account that is not an administrator can read has not been measured on a real host.
 
 No rule reads a Windows inventory yet: the command reports one finding that says so, where the rules of a
-Linux host would have reported "no host firewall" on a host whose firewall is on. Rules, the missing
-security updates and remote hosts are the next steps.
+Linux host would have reported "no host firewall" on a host whose firewall is on. Rules and remote hosts
+are the next steps.
+
+### Windows hosts: the security updates that are missing
+
+```bash
+uv run aisec research versions out/host.json --out scans/versions.json     # then: aisec run -i scans/versions.json
+```
+
+For a Windows Server inventory, the lookup compares the build of the host with what Microsoft publishes for
+machines to read: the API of its Security Response Center (one document per month, no key). For each
+vulnerability and each product, a document gives the KB article that fixes it and the build that has the
+fix. A vulnerability whose fixed build is above the build of the host is not fixed on it: the finding lists
+them, worst first, with the update to install, and the ones in the CISA KEV catalog are marked. On the two
+real hosts of the CI the build the registry gives is the fixed build of the newest update Microsoft lists,
+and both are reported with nothing missing.
+
+The months are read from the newest back, until one whose every fixed build the host already has. A month
+is about 25 MB: what the lookup uses is kept in the cache folder, and read again only when Microsoft
+revises the document.
+
+What the build alone does not tell is said, not guessed:
+
+- **hotpatch**: for some products Microsoft publishes two updates for the same vulnerability, a "Security
+  Update" and a "Security Hotpatch Update", whose builds interleave. A host below the first and at or above
+  the second is reported in a separate finding as not decided;
+- a host that matches no product of the documents is reported as not looked up. Windows Server is matched
+  ("Windows Server 2022", and its Server Core installation); a client Windows is not yet;
+- the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at.
+
+Microsoft rates a vulnerability Critical, Important, Moderate or Low: they are read as critical, high,
+medium and low. What the numbers of its documents mean (a remediation of type 2 is a KB article) is taken
+from Microsoft's own module for this API, and no other number is used.
 
 ## 20. Source code: Semgrep profiles (PHP, JavaScript / TypeScript, Go, Java, LLM, MCP) and scanning another project
 

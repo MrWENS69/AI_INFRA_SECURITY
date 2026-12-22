@@ -1,7 +1,7 @@
 # Windows hosts (#393), on real Windows machines:
 # - probe: scripts/windows_probe.ps1, what a host shows to candidate read-only commands (#395);
 # - inventory: the script aisec ships (aisec/data/windows_inventory.ps1) and `aisec recon host --local` run for real
-#   on the host (#397).
+#   on the host (#397), then the lookup of its missing security updates against Microsoft's API (#398).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
@@ -11,6 +11,8 @@ on:
       - "scripts/windows_probe.ps1"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
+      - "aisec/collectors/intel/windows_updates.py"
+      - "aisec/core/msrc.py"
       - "aisec/commands/recon.py"
       - "aisec/ingest/host.py"
       - ".github/workflows/windows-probe.yml"
@@ -78,6 +80,11 @@ jobs:
           uv sync --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\windows-host-${{ matrix.os }}.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
+        shell: powershell
+        run: |
+          uv run aisec research versions out\windows-host-${{ matrix.os }}.json --cache out\cache --intel out\intel --out out\versions-${{ matrix.os }}.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
