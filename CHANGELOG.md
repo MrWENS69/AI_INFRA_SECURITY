@@ -5,8 +5,21 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research versions`: Ubuntu fixes that are **published for Ubuntu Pro (ESM) only**. An Ubuntu LTS host
+  is now asked under the release name and under its Ubuntu Pro name in OSV; a fix that only exists under the
+  second is counted apart, and the finding says it takes an Ubuntu Pro subscription or a release still in
+  standard support. Before, a release past its standard support read as up to date: on the current Ubuntu
+  18.04 image, 0 packages with a fix to install, now 21 (94 fixes); on 16.04, 0, now 30. (#296)
+
 ### Changed
 
+- uv 0.14.0 (from 0.11.32) in the workflows, the action and the two images: the first update delivered by the
+  pinned tools job. The uv of the pinned tools workflow itself was not in the script's table and now moves with
+  the others. The same delivery proposed Kyverno 1.20.0, which is **not** taken: it no longer runs
+  `kyverno.io` `ClusterPolicy`, the type of the policies of this repository (tried with the CLI before taking
+  it). The pin is held below 1.20 with that reason until the policies are migrated (#299). (#298)
 - The CI lints with ruff 0.17.8 (from 0.8.4): the update the pinned tools job had found and could not deliver.
   One import moved (`tomllib` is part of the standard library). (#294)
 

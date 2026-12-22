@@ -28,6 +28,9 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 DENY = {"trivy": {"0.69.4", "0.69.5", "0.69.6"}}   # compromised releases (CVE-2026-33634): never pinned
+# a tool held below a release, with the reason: nothing at or above it is proposed until the reason is gone
+HOLD = {"kyverno": ("1.20.0", "Kyverno 1.20 no longer runs kyverno.io ClusterPolicy, the type of the policies of this "
+                              "repository: they are to be migrated first (#299)")}
 
 
 @dataclass
@@ -72,7 +75,8 @@ TOOLS = [
     Tool("uv", ("github", "astral-sh/uv"), {
         f: [Pin("UV_VERSION")] for f in (".github/workflows/security-pipeline.yml", ".github/workflows/kubernetes-deploy.yml",
                                          ".github/workflows/release.yml", ".github/workflows/scheduled-scan.yml",
-                                         ".github/workflows/daily-intel.yml", ".github/workflows/docs.yml")},
+                                         ".github/workflows/daily-intel.yml", ".github/workflows/docs.yml",
+                                         ".github/workflows/pinned-tools.yml")},
         extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
         images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv"), ("infra/Dockerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
@@ -185,6 +189,10 @@ def plan(tools=TOOLS, root: Path = ROOT, min_age_days: int = 3, now: datetime | 
             continue
         if want in DENY.get(tool.name, set()):
             updates.append({"tool": tool.name, "from": have, "to": want, "skipped": "denied (known-bad release)"})
+            continue
+        below, why = HOLD.get(tool.name, ("", ""))
+        if below and version_key(want) >= version_key(below):
+            updates.append({"tool": tool.name, "from": have, "to": want, "skipped": f"held below {below}: {why}"})
             continue
         age = (now - published).days
         if age < min_age_days:

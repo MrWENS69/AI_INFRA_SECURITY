@@ -1128,6 +1128,30 @@
     "USN-9218-1"
    ]
   },
+  "Ubuntu:Pro:18.04:LTS": {
+   "apt\t1.6.17": [
+    "UBUNTU-CVE-2026-109518",
+    "USN-8996-1"
+   ],
+   "bzip2\t1.0.6-8.1ubuntu0.2": [
+    "UBUNTU-CVE-2026-42250",
+    "USN-8685-1"
+   ],
+   "dpkg\t1.19.0.5ubuntu2.4": [
+    "UBUNTU-CVE-2025-6297",
+    "UBUNTU-CVE-2026-91094",
+    "USN-9815-1"
+   ],
+   "gzip\t1.6-5ubuntu1.2": [
+    "UBUNTU-CVE-2026-41991",
+    "UBUNTU-CVE-2026-41992",
+    "USN-8733-2"
+   ],
+   "sed\t4.4-2": [
+    "UBUNTU-CVE-2026-5958",
+    "USN-8229-2"
+   ]
+  },
   "openSUSE:Leap 15.6": {
    "curl\t8.6.0-150600.2.2": [
     "SUSE-SU-2024:2784-1",
@@ -22808,6 +22832,43 @@
     "CVE-2024-56433"
    ]
   },
+  "UBUNTU-CVE-2025-6297": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "dpkg",
+      "purl": "pkg:deb/ubuntu/dpkg?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2025-6297",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2025-6297"
+   ]
+  },
   "UBUNTU-CVE-2026-107493": {
    "affected": [
     {
@@ -22894,6 +22955,47 @@
    "summary": "",
    "upstream": [
     "CVE-2026-107496"
+   ]
+  },
+  "UBUNTU-CVE-2026-109518": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "apt",
+      "purl": "pkg:deb/ubuntu/apt?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.6.19+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-109518",
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+     "source": "SELF",
+     "type": "CVSS_V4"
+    },
+    {
+     "score": "high",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-109518"
    ]
   },
   "UBUNTU-CVE-2026-111951": {
@@ -23143,6 +23245,180 @@
     "CVE-2026-150246"
    ]
   },
+  "UBUNTU-CVE-2026-41991": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "gzip",
+      "purl": "pkg:deb/ubuntu/gzip?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.6-5ubuntu1.2+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-41991",
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:L/AC:H/AT:P/PR:N/UI:P/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+     "source": "CNA",
+     "type": "CVSS_V4"
+    },
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:N",
+     "source": "NVD",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-41991"
+   ]
+  },
+  "UBUNTU-CVE-2026-41992": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "gzip",
+      "purl": "pkg:deb/ubuntu/gzip?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.6-5ubuntu1.2+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-41992",
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+     "source": "CNA",
+     "type": "CVSS_V4"
+    },
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+     "source": "NVD",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-41992"
+   ]
+  },
+  "UBUNTU-CVE-2026-42250": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "bzip2",
+      "purl": "pkg:deb/ubuntu/bzip2?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.0.6-8.1ubuntu0.2+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-42250",
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+     "source": "CNA",
+     "type": "CVSS_V4"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-42250"
+   ]
+  },
+  "UBUNTU-CVE-2026-5958": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "sed",
+      "purl": "pkg:deb/ubuntu/sed?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "4.4-2ubuntu0.1~esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-5958",
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+     "source": "CNA",
+     "type": "CVSS_V4"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-5958"
+   ]
+  },
   "UBUNTU-CVE-2026-84786": {
    "affected": [
     {
@@ -23232,6 +23508,46 @@
     "CVE-2026-8926"
    ]
   },
+  "UBUNTU-CVE-2026-91094": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "dpkg",
+      "purl": "pkg:deb/ubuntu/dpkg?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.19.0.5ubuntu2.4+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "UBUNTU-CVE-2026-91094",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-91094"
+   ]
+  },
   "UBUNTU-CVE-2026-95690": {
    "affected": [
     {
@@ -23269,6 +23585,128 @@
    "summary": "",
    "upstream": [
     "CVE-2026-95690"
+   ]
+  },
+  "USN-8229-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "sed",
+      "purl": "pkg:deb/ubuntu/sed?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "4.4-2ubuntu0.1~esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "USN-8229-2",
+   "summary": "sed vulnerability",
+   "upstream": [
+    "CVE-2026-5958",
+    "UBUNTU-CVE-2026-5958"
+   ]
+  },
+  "USN-8685-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "bzip2",
+      "purl": "pkg:deb/ubuntu/bzip2?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.0.6-8.1ubuntu0.2+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "USN-8685-1",
+   "summary": "bzip2 vulnerability",
+   "upstream": [
+    "CVE-2026-42250",
+    "UBUNTU-CVE-2026-42250"
+   ]
+  },
+  "USN-8733-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "gzip",
+      "purl": "pkg:deb/ubuntu/gzip?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.6-5ubuntu1.2+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "USN-8733-2",
+   "summary": "gzip vulnerabilities",
+   "upstream": [
+    "CVE-2026-41991",
+    "CVE-2026-41992",
+    "UBUNTU-CVE-2026-41991",
+    "UBUNTU-CVE-2026-41992"
+   ]
+  },
+  "USN-8996-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "apt",
+      "purl": "pkg:deb/ubuntu/apt?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.6.19+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "USN-8996-1",
+   "summary": "apt vulnerability",
+   "upstream": [
+    "CVE-2026-109518",
+    "UBUNTU-CVE-2026-109518"
    ]
   },
   "USN-9218-1": {
@@ -23363,6 +23801,36 @@
     "UBUNTU-CVE-2026-88823",
     "UBUNTU-CVE-2026-95691",
     "UBUNTU-CVE-2026-95692"
+   ]
+  },
+  "USN-9815-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:Pro:18.04:LTS",
+      "name": "dpkg",
+      "purl": "pkg:deb/ubuntu/dpkg?arch=source&distro=esm-infra%2Fbionic"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.19.0.5ubuntu2.4+esm1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "USN-9815-1",
+   "summary": "dpkg vulnerability",
+   "upstream": [
+    "CVE-2026-91094",
+    "UBUNTU-CVE-2026-91094"
    ]
   },
   "USN-9867-1": {

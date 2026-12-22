@@ -384,7 +384,9 @@ def cmd_research_versions(args) -> int:
         print(f"host {h['host']} ({h['ecosystem']}): {h['packages']} source packages, {h['to_update']} with a fix to "
               f"install or exploited in the wild, {h['no_fix']} with vulnerabilities that have no fix yet"
               + (f"; {h['not_examined']} older advisories not examined" if h.get("not_examined") else "")
-              + (f"; {h['extended_support_only']} of the fixes are in the long-term support of the service pack only"
+              + (f"; {h['extended_support_only']} of the fixes are "
+                 + ("published for Ubuntu Pro only" if str(h["ecosystem"]).startswith("Ubuntu:")
+                    else "in the long-term support of the service pack only")
                  if h.get("extended_support_only") else "")
               + (f"; the latest security advisory of its repository is dated {h['advisories_until']}"
                  if h.get("advisories_until") else "")

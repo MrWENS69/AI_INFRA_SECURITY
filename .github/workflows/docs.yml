@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UV_VERSION: "0.11.32"
+  UV_VERSION: "0.14.0"
   MKDOCS_VERSION: "1.6.1"            # updated by .github/workflows/pinned-tools.yml
   MKDOCS_MATERIAL_VERSION: "9.8.3"
 

@@ -1284,6 +1284,17 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   AlmaLinux repeat in each advisory), CVSS when it gives none: a 9.1 for curl in general is often "low" for the
   distribution's package.
 - For a package with more than 150 advisories (the kernel) the most recent 150 are read, and the finding says so.
+- **Ubuntu LTS and Ubuntu Pro**: an LTS release has two names in OSV, the release (`Ubuntu:18.04:LTS`) and
+  `Ubuntu:Pro:18.04:LTS`, which "refers to fixes that landed in Ubuntu 18.04 LTS (bionic) under Ubuntu Pro/ESM"
+  (OSV schema). Both are asked. A fix that only exists under the Ubuntu Pro name is counted apart, and its
+  finding says what it takes: an Ubuntu Pro subscription attached to the host, or a release that still has it
+  in its standard security maintenance. Canonical: an LTS gets "5 years of standard security maintenance", and
+  "If you continue to run Ubuntu 18.04 LTS without ESM, you will not receive any security updates after 31 May
+  2023"; the `esm-apps` stream also covers the packages of universe on a release that is still supported.
+  Whether the host has Ubuntu Pro attached is not read. Checked on the current public images, read with dpkg
+  itself: Ubuntu 18.04, 21 of 60 source packages with a fix to install, 94 fixes all published for Ubuntu Pro
+  (under the release name alone: none, and "no fix yet" for vulnerabilities that have one); Ubuntu 16.04, 30
+  of 62; Ubuntu 22.04, as before (3, none of them for Ubuntu Pro).
 - **Rocky Linux and AlmaLinux**: `rpm -qa` gives each package with its epoch and the source rpm it was built
   from. Rocky Linux files most advisories under the source package, AlmaLinux under the binary packages, and
   Rocky Linux has some under a binary name only: each source is asked under its own name and under its

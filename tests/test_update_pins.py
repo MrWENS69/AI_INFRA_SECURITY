@@ -1,5 +1,6 @@
 """scripts/update_pins.py: pinned versions and checksums move together, never too early, never to a denied release."""
 import importlib.util
+import re
 import shutil
 import sys
 from datetime import datetime, timedelta, timezone
@@ -38,6 +39,22 @@ def test_every_pinned_variable_is_found_in_the_repository():
                     assert pins._var_rx(p.var).search((ROOT / path).read_text()), f"{t.name}: {p.var} not in {path}"
 
 
+def test_every_workflow_that_pins_a_tool_is_known_to_the_script():
+    # a pin the script does not know stays behind when the others move (the uv of the pinned tools workflow did)
+    known = {(path, p.var) for t in pins.TOOLS for path, ps in t.files.items() for p in ps}
+    moved_by_hand = {"KUBECTL_VERSION", "KUBECTL_SHA256", "CALICO_VERSION", "CALICO_SHA256", "KUBEHOUND_VERSION",
+                     "KUBEHOUND_SHA256", "GREMLINPYTHON_VERSION", "SHELLCHECK_VERSION", "SHELLCHECK_SHA256"}
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        path = f".github/workflows/{workflow.name}"
+        for var in re.findall(r'^  ([A-Z0-9_]+_(?:VERSION|SHA256)): "', workflow.read_text(), re.M):
+            assert (path, var) in known or var in moved_by_hand, f"{path}: {var} is pinned and not in scripts/update_pins.py"
+    assert (".github/workflows/pinned-tools.yml", "UV_VERSION") in known
+    # every place that pins uv has the same version
+    uv = {re.search(r'UV_VERSION: "([^"]+)"', (ROOT / path).read_text()).group(1) for path in tool("uv").files
+          if "workflows" in path}
+    assert len(uv) == 1, uv
+
+
 def test_trivy_update_moves_every_pin_with_published_checksums(repo):
     sha = {"trivy_9.9.9_Linux-64bit.tar.gz": "a" * 64, "trivy_9.9.9_Linux-ARM64.tar.gz": "b" * 64}
     checksums = "\n".join(f"{v}  {k}" for k, v in sha.items()) + f"\n{'c' * 64}  trivy_9.9.9_macOS-64bit.tar.gz\n"
@@ -62,6 +79,20 @@ def test_too_recent_and_denied_releases_are_held(repo):
         assert held[0]["skipped"] == "denied (known-bad release)"
     finally:
         del pins.DENY["semgrep"]
+
+
+def test_a_tool_held_below_a_release_is_not_moved_and_says_why(repo):
+    # Kyverno 1.20 refuses the policies of this repository (kyverno.io ClusterPolicy): the pin stays below it
+    assert pins.HOLD["kyverno"][0] == "1.20.0" and "ClusterPolicy" in pins.HOLD["kyverno"][1]
+    old = NOW - timedelta(days=40)
+    for release in ("1.20.0", "1.21.3"):
+        got = pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t, r=release: (r, old),
+                        checksum_fn=lambda t, v: "", digest_fn=lambda image, v: "")
+        assert len(got) == 1 and got[0]["to"] == release and got[0]["skipped"].startswith("held below 1.20.0: Kyverno 1.20 no longer runs")
+    assert pins.current(tool("kyverno"), repo) == "1.15.2"            # nothing was written
+    report = pins.markdown(pins.plan([tool("kyverno")], repo, now=NOW, latest_fn=lambda t: ("1.20.0", old),
+                                     checksum_fn=lambda t, v: "", digest_fn=lambda image, v: ""))
+    assert "Held back:" in report and "kyverno 1.20.0: held below 1.20.0" in report
 
 
 def test_no_update_when_current_and_source_errors_are_reported(repo):

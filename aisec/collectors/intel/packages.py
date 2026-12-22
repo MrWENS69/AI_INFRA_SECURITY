@@ -114,6 +114,10 @@ def repositories(os_: dict | None) -> list[str]:
     if label.startswith("SUSE:Linux Enterprise 15 "):
         sp = label.removeprefix("SUSE:Linux Enterprise ")
         return [f"SUSE:{product.format(sp=sp)}" for product in SUSE_PRODUCTS + SUSE_EXTENDED]
+    if label.startswith("Ubuntu:") and label.endswith(":LTS"):
+        # an LTS release has a second name, for what Canonical publishes for Ubuntu Pro (Expanded Security
+        # Maintenance): the fixes of a release past its standard support, and of the packages of universe
+        return [label, label.replace("Ubuntu:", UBUNTU_PRO, 1)]
     return [label]
 
 
@@ -235,9 +239,18 @@ RATING = {"low": Severity.LOW, "moderate": Severity.MEDIUM, "important": Severit
 PRIORITY = {"negligible": Severity.INFO, "unimportant": Severity.INFO, "low": Severity.LOW, "medium": Severity.MEDIUM,
             "high": Severity.HIGH, "critical": Severity.CRITICAL}
 _PER_CVE = re.compile(r"^[A-Z]+-CVE-\d{4}-\d+$")   # UBUNTU-CVE-..., DEBIAN-CVE-..., ALPINE-CVE-...
+UBUNTU_PRO = "Ubuntu:Pro:"
 _LATE = ("are published for the long-term support of this service pack only (LTSS, or SLES for SAP): its general "
          "support has ended, and a host without that subscription gets them by moving to a service pack or a "
          "release that is still in general support.")
+_LATE_UBUNTU = ("are published for Ubuntu Pro only (Expanded Security Maintenance): a host gets them with an Ubuntu "
+                "Pro subscription attached, or by moving to a release that still has them in its standard security "
+                "maintenance. Whether this host has Ubuntu Pro is not read.")
+
+
+def _late(eco: str) -> str:
+    """What is said of the fixes that are published for an extended support only, for a distribution."""
+    return _LATE_UBUNTU if eco.startswith("Ubuntu:") else _LATE
 
 
 def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
@@ -271,9 +284,10 @@ def _recent(advisory_id: str) -> tuple:
 
 
 def _extended(eco: str) -> bool:
-    """A SUSE ecosystem of the long-term support of a service pack (or of SLES for SAP, which keeps it too)."""
-    return eco.startswith("SUSE:") and (eco.endswith("-LTSS") or " for SAP Applications " in eco
-                                        or " LTSS Extended Security " in eco)
+    """An ecosystem whose fixes take a subscription the release does not come with: the long-term support of a
+    SUSE service pack (or SLES for SAP, which keeps it too), Ubuntu Pro."""
+    return eco.startswith(UBUNTU_PRO) or eco.startswith("SUSE:") and (
+        eco.endswith("-LTSS") or " for SAP Applications " in eco or " LTSS Extended Security " in eco)
 
 
 def _fixed(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[str] = frozenset()) -> tuple[str, bool]:
@@ -338,7 +352,7 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
                             "fixed": (re.search(r"Update \S+ to (\S+) or later", f.remediation) or [None, ""])[1]})
             continue
         if late:
-            f.description += f" {late} of the fixes {_LATE}"
+            f.description += f" {late} of the fixes {_late(eco)}"
         if eco.startswith("Red Hat:"):
             f.description += " " + _stream(eco)
         if waiting:
@@ -359,7 +373,7 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
             severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
             category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
                                         + (", ..." if len(routine) > 12 else "") + "."
-                                        + (f" {late_routine} of the fixes {_LATE}" if (late_routine := sum(
+                                        + (f" {late_routine} of the fixes {_late(eco)}" if (late_routine := sum(
                                             r.get("extended", 0) for r in routine)) else "")
                                         + (" " + _stream(eco) if eco.startswith("Red Hat:") else "") + note,
             remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
