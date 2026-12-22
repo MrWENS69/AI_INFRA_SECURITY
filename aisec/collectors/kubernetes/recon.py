@@ -228,6 +228,8 @@ class K8sRecon:
                 return items  # not allowed or API not served: keep the rest of the inventory
             resp.raise_for_status()
             data = resp.json()
+            if "items" not in data:
+                return [data] if data else []  # one object asked by name, not a list: a list of one
             items += data.get("items", [])
             token = (data.get("metadata") or {}).get("continue")
             if not token:
@@ -255,16 +257,10 @@ class K8sRecon:
         """What Kyverno leaves out, from its ConfigMap (``kyverno`` in its namespace, the default name): resource
         filters and the identities it does not check. None when the object cannot be read (no right, another
         name): the caller says so."""
-        if not namespace:
+        found = self._list(f"/api/v1/namespaces/{namespace}/configmaps/kyverno") if namespace else []
+        if not found:
             return None
-        try:
-            resp = self.session.get(f"{self.server}/api/v1/namespaces/{namespace}/configmaps/kyverno", timeout=30,
-                                    verify=self.verify)
-            data = (resp.json().get("data") or {}) if resp.status_code == 200 else None
-        except (requests.RequestException, ValueError):
-            data = None
-        if data is None:
-            return None
+        data = found[0].get("data") or {}
         return {"namespace": namespace, **{key: str(data.get(src, "")) for src, key in KYVERNO_CONFIG_KEYS.items()}}
 
     def _issuer(self) -> str:
