@@ -1185,8 +1185,8 @@ uv run aisec run -i out/versions.json
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
 ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
-15.6`, and per repository or module for Red Hat Enterprise Linux 8 and 9 and SLES 15), so a backported fix counts
-as fixed.
+15.6`, and per repository, minor release or module for Red Hat Enterprise Linux 8, 9 and 10 and SLES 15), so a
+backported fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1220,6 +1220,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
   minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
   image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **Red Hat Enterprise Linux 10**: filed per minor release and without a repository
+  (`Red Hat:enterprise_linux:10.2`; names from OSV's export, which has 10.0 to 10.3 today). The standard stream
+  of a host is every minor release, the ones after its own included, since it moves forward to get their fixes:
+  minor releases 0 to 10 are asked, as releases 8 and 9 had, and a name that does not exist yet answers nothing.
+  Checked on two real package sets: Red Hat's UBI 10.0 image (43 of 120 source packages with a fix, each filed
+  under 10.1, 10.2 or 10.3; the versions proposed are the ones the current image has) and the current UBI 10
+  image, a 10.3 (one fix pending, which came out after the image was built).
 - **SUSE Linux Enterprise Server 15 SPn**: filed per module (`SUSE:Linux Enterprise Module for Basesystem 15
   SP6`... twenty-two names, from OSV's export), by source package, without a severity. Once the general support
   of a service pack has ended, its fixes are filed under `Linux Enterprise Server 15 SPn-LTSS` and `Linux
@@ -1228,8 +1235,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   SUSE's SLE BCI 15 SP6 base image: 34 of 107 source packages with a fix, 71 of the 78 fixes in the long-term
   support only.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
-  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux 10, SLES 12 and
-  16, SLED, SLE Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything
+  has no advisories for them: its API answers "invalid ecosystem"); SLES 12 and 16, SLED, SLE Micro and
+  Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an extended
+  support stream (its fixes are filed apart, and a package list does not say the host is on one); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan

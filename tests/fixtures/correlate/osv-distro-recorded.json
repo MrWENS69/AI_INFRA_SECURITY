@@ -116,6 +116,115 @@
     "ALPINE-CVE-2025-9232"
    ]
   },
+  "Red Hat:enterprise_linux:10.1": {
+   "curl\t8.9.1-5.el10": [
+    "RHSA-2026:1825"
+   ],
+   "expat\t2.7.1-1.el10_0.3": [
+    "RHSA-2025:21030"
+   ],
+   "gnutls\t3.8.9-9.el10_0.14": [
+    "RHSA-2026:3477"
+   ],
+   "ncurses\t6.4-14.20240127.el10": [
+    "RHSA-2026:5913"
+   ],
+   "ncurses-libs\t6.4-14.20240127.el10": [
+    "RHSA-2026:5913"
+   ],
+   "openssl\t1:3.2.2-16.el10_0.4": [
+    "RHBA-2025:20119",
+    "RHSA-2025:21248",
+    "RHSA-2026:1472"
+   ],
+   "openssl-libs\t1:3.2.2-16.el10_0.4": [
+    "RHBA-2025:20119",
+    "RHSA-2025:21248",
+    "RHSA-2026:1472"
+   ]
+  },
+  "Red Hat:enterprise_linux:10.2": {
+   "curl\t8.9.1-5.el10": [
+    "RHSA-2026:55432",
+    "RHSA-2026:55450",
+    "RHSA-2026:69125",
+    "RHSA-2026:80512",
+    "RHSA-2026:96092"
+   ],
+   "expat\t2.7.1-1.el10_0.3": [
+    "RHSA-2026:22715",
+    "RHSA-2026:64810",
+    "RHSA-2026:74001",
+    "RHSA-2026:88248"
+   ],
+   "gnutls\t3.8.9-9.el10_0.14": [
+    "RHSA-2026:20613"
+   ],
+   "krb5\t1.21.3-8.el10_0": [
+    "RHSA-2026:19145"
+   ],
+   "krb5-libs\t1.21.3-8.el10_0": [
+    "RHSA-2026:19145"
+   ],
+   "openssl\t1:3.2.2-16.el10_0.4": [
+    "RHSA-2026:19066",
+    "RHSA-2026:22314",
+    "RHSA-2026:25237",
+    "RHSA-2026:67154",
+    "RHSA-2026:76918"
+   ],
+   "openssl-libs\t1:3.2.2-16.el10_0.4": [
+    "RHSA-2026:19066",
+    "RHSA-2026:22314",
+    "RHSA-2026:25237",
+    "RHSA-2026:67154",
+    "RHSA-2026:76918"
+   ],
+   "sqlite\t3.46.1-5.el10_0": [
+    "RHSA-2026:58927"
+   ],
+   "sqlite-libs\t3.46.1-5.el10_0": [
+    "RHSA-2026:58927"
+   ]
+  },
+  "Red Hat:enterprise_linux:10.3": {
+   "curl\t8.9.1-5.el10": [
+    "RHSA-2026:100685"
+   ],
+   "expat\t2.7.1-1.el10_0.3": [
+    "RHSA-2026:100681",
+    "RHSA-2026:114365",
+    "RHSA-2026:98582"
+   ],
+   "krb5\t1.21.3-8.el10_0": [
+    "RHSA-2026:99624"
+   ],
+   "krb5-libs\t1.21.3-8.el10_0": [
+    "RHSA-2026:99624"
+   ],
+   "openssl\t1:3.2.2-16.el10_0.4": [
+    "RHSA-2026:111468",
+    "RHSA-2026:98588"
+   ],
+   "openssl-libs\t1:3.2.2-16.el10_0.4": [
+    "RHSA-2026:111468",
+    "RHSA-2026:98588"
+   ],
+   "sqlite\t3.46.1-5.el10_0": [
+    "RHSA-2026:104829",
+    "RHSA-2026:120622"
+   ],
+   "sqlite\t3.46.1-7.el10_3": [
+    "RHSA-2026:120622"
+   ],
+   "sqlite-libs\t3.46.1-5.el10_0": [
+    "RHSA-2026:104829",
+    "RHSA-2026:120622"
+   ],
+   "sqlite-libs\t3.46.1-7.el10_3": [
+    "RHSA-2026:120622"
+   ]
+  },
   "Red Hat:enterprise_linux:9::appstream": {
    "sqlite\t3.34.1-7.el9_3": [
     "RHSA-2025:11992",
@@ -2895,6 +3004,61 @@
     "CVE-2026-71200"
    ]
   },
+  "RHBA-2025:20119": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-3.el10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-3.el10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHBA-2025:20119",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Bug Fix Advisory: openssl and openssl-fips-provider bug fix and enhancement update",
+   "upstream": [
+    "CVE-2024-13176"
+   ]
+  },
   "RHBA-2025:20537": {
    "affected": [
     {
@@ -3750,6 +3914,96 @@
     "CVE-2025-6965"
    ]
   },
+  "RHSA-2025:21030": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.1-1.el10_1.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:21030",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2025-59375"
+   ]
+  },
+  "RHSA-2025:21248": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-4.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-4.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:21248",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2025-9230"
+   ]
+  },
   "RHSA-2025:21255": {
    "affected": [
     {
@@ -4021,6 +4275,99 @@
     "CVE-2025-3576"
    ]
   },
+  "RHSA-2026:100681": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-2.el10_3.8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:100681",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370"
+   ]
+  },
+  "RHSA-2026:100685": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-9.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:100685",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2025-14017",
+    "CVE-2025-14819",
+    "CVE-2026-10536",
+    "CVE-2026-11856",
+    "CVE-2026-12064",
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-5545",
+    "CVE-2026-6253",
+    "CVE-2026-6429",
+    "CVE-2026-7168",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8926",
+    "CVE-2026-8927",
+    "CVE-2026-8932",
+    "CVE-2026-9079",
+    "CVE-2026-92392",
+    "CVE-2026-9547"
+   ]
+  },
   "RHSA-2026:100686": {
    "affected": [
     {
@@ -4107,6 +4454,71 @@
     "CVE-2026-8927",
     "CVE-2026-8932",
     "CVE-2026-9547"
+   ]
+  },
+  "RHSA-2026:104829": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "sqlite",
+      "purl": "pkg:rpm/redhat/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-7.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/redhat/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-7.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:104829",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: sqlite security update",
+   "upstream": [
+    "CVE-2026-119371",
+    "CVE-2026-119372",
+    "CVE-2026-119373",
+    "CVE-2026-119374",
+    "CVE-2026-119375",
+    "CVE-2026-119376",
+    "CVE-2026-119377",
+    "CVE-2026-119378",
+    "CVE-2026-119379",
+    "CVE-2026-119586",
+    "CVE-2026-119591"
    ]
   },
   "RHSA-2026:104830": {
@@ -4259,6 +4671,109 @@
     "CVE-2026-95692"
    ]
   },
+  "RHSA-2026:111468": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.10-1.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.10-1.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:111468",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-107493",
+    "CVE-2026-107494",
+    "CVE-2026-107496",
+    "CVE-2026-121482",
+    "CVE-2026-124709",
+    "CVE-2026-35190",
+    "CVE-2026-84785",
+    "CVE-2026-84786",
+    "CVE-2026-88822",
+    "CVE-2026-88823",
+    "CVE-2026-95690",
+    "CVE-2026-95691",
+    "CVE-2026-95692"
+   ]
+  },
+  "RHSA-2026:114365": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-2.el10_3.11"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:114365",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-128241",
+    "CVE-2026-137992"
+   ]
+  },
   "RHSA-2026:117416": {
    "affected": [
     {
@@ -4296,6 +4811,64 @@
     "CVE-2026-137072",
     "CVE-2026-137073",
     "CVE-2026-137075"
+   ]
+  },
+  "RHSA-2026:120622": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "sqlite",
+      "purl": "pkg:rpm/redhat/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-8.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/redhat/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-8.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:120622",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: sqlite security update",
+   "upstream": [
+    "CVE-2026-154739",
+    "CVE-2026-154740",
+    "CVE-2026-154741",
+    "CVE-2026-154742"
    ]
   },
   "RHSA-2026:120656": {
@@ -4451,6 +5024,72 @@
     "CVE-2025-9086"
    ]
   },
+  "RHSA-2026:1472": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-7.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.1-7.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:1472",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2025-11187",
+    "CVE-2025-15467",
+    "CVE-2025-15468",
+    "CVE-2025-15469",
+    "CVE-2025-66199",
+    "CVE-2025-68160",
+    "CVE-2025-69418",
+    "CVE-2025-69419",
+    "CVE-2025-69420",
+    "CVE-2025-69421",
+    "CVE-2026-22795",
+    "CVE-2026-22796"
+   ]
+  },
   "RHSA-2026:1473": {
    "affected": [
     {
@@ -4515,6 +5154,153 @@
     "CVE-2025-69421",
     "CVE-2026-22795",
     "CVE-2026-22796"
+   ]
+  },
+  "RHSA-2026:1825": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-2.el10_1.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:1825",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2025-9086"
+   ]
+  },
+  "RHSA-2026:19066": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-2.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-2.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:19066",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2026-2673",
+    "CVE-2026-31790"
+   ]
+  },
+  "RHSA-2026:19145": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "krb5",
+      "purl": "pkg:rpm/redhat/krb5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.3-10.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "krb5-libs",
+      "purl": "pkg:rpm/redhat/krb5-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.3-10.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:19145",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: krb5 security update",
+   "upstream": [
+    "CVE-2026-40355",
+    "CVE-2026-40356"
    ]
   },
   "RHSA-2026:19218": {
@@ -4628,6 +5414,53 @@
     "CVE-2026-40356"
    ]
   },
+  "RHSA-2026:20613": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "gnutls",
+      "purl": "pkg:rpm/redhat/gnutls"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.8.10-4.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:20613",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: gnutls security update",
+   "upstream": [
+    "CVE-2026-33845",
+    "CVE-2026-33846",
+    "CVE-2026-3832",
+    "CVE-2026-3833",
+    "CVE-2026-42009",
+    "CVE-2026-42010",
+    "CVE-2026-42011",
+    "CVE-2026-42012",
+    "CVE-2026-42013",
+    "CVE-2026-42014",
+    "CVE-2026-42015",
+    "CVE-2026-5260",
+    "CVE-2026-5419"
+   ]
+  },
   "RHSA-2026:22312": {
    "affected": [
     {
@@ -4682,6 +5515,165 @@
    "upstream": [
     "CVE-2026-2673",
     "CVE-2026-28390"
+   ]
+  },
+  "RHSA-2026:22314": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-3.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-3.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:22314",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2026-28390"
+   ]
+  },
+  "RHSA-2026:22715": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-1.el10_2.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:22715",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-45186"
+   ]
+  },
+  "RHSA-2026:25237": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-4.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.5-4.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:25237",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2026-34180",
+    "CVE-2026-34181",
+    "CVE-2026-34182",
+    "CVE-2026-34183",
+    "CVE-2026-42764",
+    "CVE-2026-42766",
+    "CVE-2026-42767",
+    "CVE-2026-42768",
+    "CVE-2026-42769",
+    "CVE-2026-42770",
+    "CVE-2026-45445",
+    "CVE-2026-45446",
+    "CVE-2026-45447",
+    "CVE-2026-7383",
+    "CVE-2026-9076"
    ]
   },
   "RHSA-2026:25239": {
@@ -4823,6 +5815,42 @@
     "CVE-2024-34459"
    ]
   },
+  "RHSA-2026:3477": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "gnutls",
+      "purl": "pkg:rpm/redhat/gnutls"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.8.10-3.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:3477",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: gnutls security update",
+   "upstream": [
+    "CVE-2025-14831",
+    "CVE-2025-9820"
+   ]
+  },
   "RHSA-2026:39317": {
    "affected": [
     {
@@ -4856,6 +5884,41 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2025-6170"
+   ]
+  },
+  "RHSA-2026:55432": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-4.el10_2.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:55432",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2026-8927"
    ]
   },
   "RHSA-2026:55439": {
@@ -4936,6 +5999,103 @@
     "CVE-2026-9547"
    ]
   },
+  "RHSA-2026:55450": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-4.el10_2.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:55450",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2025-14819",
+    "CVE-2026-12064",
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-8286",
+    "CVE-2026-9547"
+   ]
+  },
+  "RHSA-2026:58927": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "sqlite",
+      "purl": "pkg:rpm/redhat/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-6.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/redhat/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.46.1-6.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:58927",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: sqlite security update",
+   "upstream": [
+    "CVE-2026-11822",
+    "CVE-2026-11824"
+   ]
+  },
   "RHSA-2026:58936": {
    "affected": [
     {
@@ -5012,6 +6172,61 @@
     "CVE-2026-11824"
    ]
   },
+  "RHSA-2026:5913": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "ncurses",
+      "purl": "pkg:rpm/redhat/ncurses"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:6.4-15.20240127.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.1",
+      "name": "ncurses-libs",
+      "purl": "pkg:rpm/redhat/ncurses-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:6.4-15.20240127.el10_1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:5913",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: ncurses security update",
+   "upstream": [
+    "CVE-2025-69720"
+   ]
+  },
   "RHSA-2026:61247": {
    "affected": [
     {
@@ -5046,6 +6261,105 @@
    "upstream": [
     "CVE-2026-11979",
     "CVE-2026-6653"
+   ]
+  },
+  "RHSA-2026:64810": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-1.el10_2.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:64810",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-50219",
+    "CVE-2026-56132"
+   ]
+  },
+  "RHSA-2026:67154": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.8-1.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.8-1.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:67154",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-14456",
+    "CVE-2026-14457",
+    "CVE-2026-18798",
+    "CVE-2026-54874",
+    "CVE-2026-63072",
+    "CVE-2026-63073",
+    "CVE-2026-63074",
+    "CVE-2026-63075",
+    "CVE-2026-63076"
    ]
   },
   "RHSA-2026:67165": {
@@ -5110,6 +6424,46 @@
     "CVE-2026-63075",
     "CVE-2026-63076",
     "CVE-2026-75803"
+   ]
+  },
+  "RHSA-2026:69125": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-4.el10_2.6"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:69125",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2026-11856",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8926",
+    "CVE-2026-8932",
+    "CVE-2026-9079"
    ]
   },
   "RHSA-2026:69126": {
@@ -5226,6 +6580,97 @@
     "CVE-2026-86142",
     "CVE-2026-86143",
     "CVE-2026-86144"
+   ]
+  },
+  "RHSA-2026:74001": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-1.el10_2.5"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:74001",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-66046",
+    "CVE-2026-93990"
+   ]
+  },
+  "RHSA-2026:76918": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.8-2.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.8-2.el10_2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:76918",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2026-84782"
    ]
   },
   "RHSA-2026:77396": {
@@ -5359,6 +6804,81 @@
     "CVE-2026-8924"
    ]
   },
+  "RHSA-2026:80512": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-4.el10_2.7"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:80512",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-5545",
+    "CVE-2026-6253",
+    "CVE-2026-6429",
+    "CVE-2026-7168"
+   ]
+  },
+  "RHSA-2026:88248": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-1.el10_2.7"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:88248",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-102633",
+    "CVE-2026-77214"
+   ]
+  },
   "RHSA-2026:89749": {
    "affected": [
     {
@@ -5487,6 +7007,41 @@
    "summary": "Red Hat Security Advisory: curl security update",
    "upstream": [
     "CVE-2026-8932"
+   ]
+  },
+  "RHSA-2026:96092": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.2",
+      "name": "curl",
+      "purl": "pkg:rpm/redhat/curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:8.12.1-4.el10_2.8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:96092",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: curl security update",
+   "upstream": [
+    "CVE-2026-92392"
    ]
   },
   "RHSA-2026:97456": {
@@ -5706,6 +7261,183 @@
    "summary": "Red Hat Security Advisory: xz security update",
    "upstream": [
     "CVE-2026-34743"
+   ]
+  },
+  "RHSA-2026:98582": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.7.3-2.el10_3.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:98582",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-102633",
+    "CVE-2026-66046",
+    "CVE-2026-77214",
+    "CVE-2026-93990"
+   ]
+  },
+  "RHSA-2026:98588": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.9-1.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.5.9-1.el10_3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:98588",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-35189",
+    "CVE-2026-35191",
+    "CVE-2026-42772",
+    "CVE-2026-54872",
+    "CVE-2026-54873",
+    "CVE-2026-54875",
+    "CVE-2026-72897",
+    "CVE-2026-75804",
+    "CVE-2026-75805",
+    "CVE-2026-75806",
+    "CVE-2026-77696",
+    "CVE-2026-84784"
+   ]
+  },
+  "RHSA-2026:99624": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "krb5",
+      "purl": "pkg:rpm/redhat/krb5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.3-11.el10_3.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:10.3",
+      "name": "krb5-libs",
+      "purl": "pkg:rpm/redhat/krb5-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.3-11.el10_3.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:99624",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: krb5 security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-107364",
+    "CVE-2026-107708",
+    "CVE-2026-107778",
+    "CVE-2026-107884",
+    "CVE-2026-111423",
+    "CVE-2026-112314",
+    "CVE-2026-112315",
+    "CVE-2026-112316",
+    "CVE-2026-112317",
+    "CVE-2026-112318",
+    "CVE-2026-112319",
+    "CVE-2026-112320",
+    "CVE-2026-112321",
+    "CVE-2026-112322",
+    "CVE-2026-112323",
+    "CVE-2026-118380",
+    "CVE-2026-119079",
+    "CVE-2026-71199",
+    "CVE-2026-71200"
    ]
   },
   "RHSA-2026:99715": {

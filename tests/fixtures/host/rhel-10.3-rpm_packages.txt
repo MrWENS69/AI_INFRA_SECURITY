@@ -1,0 +1,9 @@
+bash	0:5.2.26-6.el10	bash-5.2.26-6.el10.src.rpm
+curl	0:8.12.1-9.el10_3	curl-8.12.1-9.el10_3.src.rpm
+expat	0:2.7.3-2.el10_3.11	expat-2.7.3-2.el10_3.11.src.rpm
+gnutls	0:3.8.10-5.el10_2	gnutls-3.8.10-5.el10_2.src.rpm
+krb5-libs	0:1.21.3-11.el10_3.2	krb5-1.21.3-11.el10_3.2.src.rpm
+ncurses-libs	0:6.4-15.20240127.el10_1	ncurses-6.4-15.20240127.el10_1.src.rpm
+openssl-libs	1:3.5.10-1.el10_3	openssl-3.5.10-1.el10_3.src.rpm
+sqlite-libs	0:3.46.1-7.el10_3	sqlite-3.46.1-7.el10_3.src.rpm
+zlib-ng-compat	0:2.2.3-3.el10_1	zlib-ng-2.2.3-3.el10_1.src.rpm
