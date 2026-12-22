@@ -666,8 +666,19 @@ note: deny rule not applied (the paths are shown as if it did not exist): no-ser
   service account of this project / folder / organization" and everyone are matched; the three permission groups
   Google documents (`SERVICE/RESOURCE.*`, `SERVICE/*.VERB`, `SERVICE/*.*`) too.
 - **IAM conditions**: one that only bounds the time (`request.time < timestamp("...")`, alone or joined by `&&`)
-  is decided when the inventory is read, so an expired grant is not a move. Any other condition is left out and
-  listed.
+  is decided when the inventory is read, so an expired grant is not a move.
+- **Conditions on the resource** (`resource.name.startsWith(...)`, `resource.name == / !=`, `resource.type`,
+  `resource.service`, joined by `&&`, `||`, `!` and parentheses) are decided for each bucket and each secret of
+  the project. The objects of a bucket are not listed, so the question is asked of all the names that begin
+  with `projects/_/buckets/BUCKET/objects/` (for a secret, `projects/PROJECT_NUMBER/secrets/ID/versions/`: the
+  number, as Google requires). The condition holds for all of them (the binding counts), for none (it gives
+  nothing there), or for a part of them: a longer prefix, one exact name. The move then exists and says "which
+  holds for a part of them only". A prefix written without its final slash also holds for every bucket whose
+  name begins the same way: Google warns that such a condition "matches a bucket as well as the objects in
+  that bucket", and it is decided as written.
+- Left out and listed (`gcp-condition-not-evaluated`), as before: a condition that uses anything else (the time
+  of day, tags, `extract`), two partial conditions joined by `&&` (they may not hold together), and what a
+  binding with a condition gives on other kinds of resources (a service account, the project).
 - **Said, not guessed**: a level the identity may not read is listed (`not_read`, and the finding
   `gcp-policy-not-read`): the paths are then computed without it. A deny rule with a condition on resource tags,
   or whose exceptions name a group, is not applied and listed (`gcp-deny-rule-not-applied`): the paths stay an
@@ -697,8 +708,8 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
-What it does not see, so a clean result is not a proof: IAM conditions other than a time bound (listed, not
-evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
+What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
+on the resource for buckets and secrets (listed, not evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
 VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
@@ -865,8 +876,35 @@ What it does not see, so a clean result is not a proof: role assignments with a 
 evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
 (named in the output), load balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
-here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
-it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
+here), Azure Firewall, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
+on-premises links.
+
+**Resource firewalls.** A storage account or a key vault closed to public networks (public network access
+disabled, or a firewall that denies by default) is read with what it lets in: the subnets of its virtual
+network rules (a rule left for a deleted subnet does not count), its address ranges, and its approved private
+endpoints with the subnet each one sits in (`PrivateEndpoints_ListBySubscription`).
+
+- A principal with access keeps its move at a higher cost (3): the credential has to be used from a network the
+  resource lets in, and the move says which ("1 subnet, 1 address range").
+- **A machine that is inside and carries an identity with access** reaches the resource at the cost of an open
+  one (3: the token from the metadata service, then the access), in one move that names how it is inside: its
+  subnet is named by a virtual network rule, or a private endpoint of the resource is in its virtual network.
+- **A resource that lets no network in** (public access disabled and no approved private endpoint, or a deny by
+  default with no rule) is not a target: no move leads to its data, whatever the roles say.
+- With public network access disabled the virtual network rules and the address ranges do not apply: private
+  endpoints only.
+- Address ranges are shown but put no machine of the subscription inside. Microsoft: IP network rules take
+  public internet addresses only and "have no effect on requests that originate from the same Azure region as
+  the storage account".
+- A key vault's firewall is about its data plane: Microsoft, "Control plane operations are not subject to the
+  restrictions specified in firewall rules". Listing the keys of a storage account is a control plane call too:
+  the keys are obtained from anywhere, and used from inside.
+- When the private endpoints cannot be listed, the resource still says it has approved endpoints but not where:
+  nobody is put inside by guesswork.
+- Not followed: peered virtual networks and on-premises links (Microsoft lists both as able to reach a private
+  endpoint), the trusted services exception, resource instance rules. That a private endpoint is reached
+  whatever the firewall rules say is stated by Microsoft for key vaults ("allows only connections through
+  private endpoints"); the storage pages do not say it in so many words.
 
 How it is tested: the collector is written against Microsoft's published specifications
 (github.com/Azure/azure-rest-api-specs). `tests/fixtures/azure/arm-extract.json`, rebuilt by

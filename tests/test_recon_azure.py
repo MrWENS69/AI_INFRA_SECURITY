@@ -426,12 +426,15 @@ def test_an_exposed_scale_set_gives_the_same_path_as_a_virtual_machine(inv):
     assert way_in.technique == "exposed service (port 8000-8089, 8091-8100 open to the internet: allow-api) on at least one instance"
     assert "Metadata: true" in edges[(VMSS, VMSS_MI)].technique
     paths = {p.target: p for p in g.paths()}
-    assert paths["secret:kv/kv-prod-internal"].nodes == [INTERNET, VMSS, VMSS_MI, "secret:kv/kv-prod-internal"]
-    assert paths["bucket:stprodinternal"].nodes == [INTERNET, VMSS, VMSS_MI, "bucket:stprodinternal"]
+    # both resources are closed to public networks, and the scale set is in a network each of them lets in: its
+    # token is used where it is taken (the next tests), one move from the scale set
+    assert paths["secret:kv/kv-prod-internal"].nodes == [INTERNET, VMSS, "secret:kv/kv-prod-internal"]
+    assert paths["bucket:stprodinternal"].nodes == [INTERNET, VMSS, "bucket:stprodinternal"]
     assert "vmss:vmss-jobs" not in g.nodes          # Flexible: its instances would be virtual machines
-    # the same shape as the virtual machine path of the lab: way in, token from the metadata service, the data
+    # the same cost as the virtual machine path of the lab to an open account: way in, token from the metadata
+    # service, the data
     vm = paths["bucket:stprodfiles"]
-    assert [e.cost for e in vm.edges[:2]] == [e.cost for e in paths["bucket:stprodinternal"].edges[:2]] == [1, 2]
+    assert [e.cost for e in vm.edges] == [1, 2, 1] and [e.cost for e in paths["bucket:stprodinternal"].edges] == [1, 3]
     # no public address on the instances: no way in, the identity moves stay
     quiet = copy.deepcopy(inv)
     for nic in quiet["scale_sets"][0]["nics"]:
@@ -516,10 +519,12 @@ def test_a_resource_closed_to_public_networks_costs_more_and_says_so(inv):
     assert closed({"public_network_access": "Enabled", "default_action": "Allow"}) == "" and closed({}) == ""
     edges = _edges(build_graph(inv))
     vault = edges[(VMSS_MI, "secret:kv/kv-prod-internal")]
-    assert vault.cost == 3 and vault.technique == ("reads the secrets (Key Vault Secrets User); public network access is "
-                                                   "disabled: private endpoints only, so the token has to be used from an allowed network")
+    assert vault.cost == 3 and vault.technique == (
+        "reads the secrets (Key Vault Secrets User); public network access is disabled: private endpoints only, so the "
+        "token has to be used from an allowed network (1 private endpoint)")
     account = edges[(VMSS_MI, "bucket:stprodinternal")]
     assert account.cost == 3 and "its firewall denies by default" in account.technique
+    assert account.technique.endswith("so the credential has to be used from an allowed network (1 subnet, 1 address range)")
     # the open ones are what they were
     assert edges[("mi:rg-prod/id-reports", "secret:kv/kv-prod")].cost == 1 and "allowed network" not in \
         edges[("mi:rg-prod/id-reports", "secret:kv/kv-prod")].technique
@@ -1066,4 +1071,102 @@ def test_conditional_access_may_not_be_readable(tmp_path, capsys):
     rules = {f.rule_id: f for f in azure_findings.parse(got)}
     assert rules["azure-conditional-access-not-read"].severity == Severity.LOW and "azure-user-no-mfa" in rules
     assert "Policy.Read.All" in rules["azure-conditional-access-not-read"].remediation
+
+
+# ---------------------------------------------------------------- which networks a closed resource lets in (#239)
+from aisec.paths.azure import inside, lets_in  # noqa: E402
+
+NET = f"/subscriptions/{SUB}/resourcegroups/rg-prod/providers/microsoft.network"
+INTERNAL_ACCOUNT, INTERNAL_VAULT = "bucket:stprodinternal", "secret:kv/kv-prod-internal"
+
+
+def _resource(inv, name):
+    return next(r for r in inv["storage_accounts"] + inv["key_vaults"] if r["name"] == name)
+
+
+def test_the_rules_of_a_resource_firewall_are_read(lab, run):
+    _, inv, _ = run
+    account, vault = _resource(inv, "stprodinternal"), _resource(inv, "kv-prod-internal")
+    # the rule left behind for a subnet that was deleted does not count; the address range is kept as written
+    assert account["allowed_subnets"] == [f"{NET}/virtualnetworks/vnet-prod/subnets/snet-api"]
+    assert account["allowed_addresses"] == ["198.51.100.0/24"] and account["bypass"] == "AzureServices"
+    assert account["private_endpoints"] == [] and account["default_action"] == "Deny"
+    # of the vault's two private endpoint connections the approved one counts, with the subnet its endpoint sits in
+    assert vault["private_endpoints"] == [{"id": f"{NET}/privateendpoints/pe-kv-internal",
+                                           "subnet": f"{NET}/virtualnetworks/vnet-prod/subnets/snet-internal"}]
+    assert "pe-kv-partner" not in json.dumps(vault) and "private_endpoints_not_read" not in vault
+    assert _resource(inv, "kv-prod")["allowed_subnets"] == [] and next(
+        v for v in inv["vms"] if v["name"] == "vm-batch")["nics"][0]["subnet"].endswith("/snet-internal")
+    assert ("GET", f"/subscriptions/{SUB}/providers/Microsoft.Network/privateEndpoints", "2025-03-01") in lab.seen
+    assert lets_in(account) == "1 subnet, 1 address range" and lets_in(vault) == "1 private endpoint"
+    assert lets_in({"public_network_access": "Disabled", "allowed_subnets": ["x"], "allowed_addresses": ["y"],
+                    "private_endpoints": []}) == ""           # disabled: the rules of the public endpoint do not apply
+    assert lets_in({"default_action": "Deny"}) is None        # an inventory written before the rules were read
+
+
+def test_a_machine_in_a_network_the_resource_lets_in_uses_the_token_where_it_is(inv):
+    api = inv["scale_sets"][0]
+    account, vault = _resource(inv, "stprodinternal"), _resource(inv, "kv-prod-internal")
+    assert inside(account, api) == "its subnet snet-api is let in by a virtual network rule"
+    assert inside(vault, api) == "private endpoint pe-kv-internal is in its virtual network vnet-prod"
+    batch = next(v for v in inv["vms"] if v["name"] == "vm-batch")
+    assert inside(account, batch) == "" and inside(vault, batch).startswith("private endpoint pe-kv-internal")
+    edges = _edges(build_graph(inv))
+    direct = edges[(VMSS, INTERNAL_ACCOUNT)]
+    assert direct.cost == 3 and direct.technique == (
+        "token of system-assigned identity of scale set vmss-api from the instance metadata service, used where it is "
+        "taken: its subnet snet-api is let in by a virtual network rule (reads the blobs (Storage Blob Data Reader))")
+    assert edges[(VMSS, INTERNAL_VAULT)].cost == 3 and "private endpoint pe-kv-internal" in edges[(VMSS, INTERNAL_VAULT)].technique
+    # the token taken elsewhere still has to be brought inside: the identity's own move keeps its higher cost
+    assert edges[(VMSS_MI, INTERNAL_ACCOUNT)].cost == 3 and edges[(VMSS, VMSS_MI)].cost == 2
+    # a machine inside that carries no identity with access gets no move, and neither does an open resource
+    assert ("vm:vm-batch", INTERNAL_VAULT) not in edges and not any(src == VMSS and dst == "bucket:stprodfiles" for src, dst in edges)
+    # the endpoint in another virtual network: the scale set is outside again
+    moved = copy.deepcopy(inv)
+    _resource(moved, "kv-prod-internal")["private_endpoints"][0]["subnet"] = f"{NET}/virtualnetworks/vnet-shared/subnets/snet-endpoints"
+    assert (VMSS, INTERNAL_VAULT) not in _edges(build_graph(moved)) and (VMSS_MI, INTERNAL_VAULT) in _edges(build_graph(moved))
+    # public network access disabled on the account: its virtual network rule no longer lets the subnet in
+    shut = copy.deepcopy(inv)
+    _resource(shut, "stprodinternal")["public_network_access"] = "Disabled"
+    assert inside(_resource(shut, "stprodinternal"), api) == "" and (VMSS, INTERNAL_ACCOUNT) not in _edges(build_graph(shut))
+
+
+def test_a_resource_that_lets_no_network_in_is_not_a_target(inv):
+    vault = _resource(inv, "kv-prod-internal")
+    vault["private_endpoints"] = []
+    assert lets_in(vault) == ""
+    g = build_graph(inv)
+    assert not any(dst == INTERNAL_VAULT for _, dst in _edges(g))        # whatever the roles say
+    assert INTERNAL_VAULT in g.nodes and INTERNAL_VAULT not in {p.target for p in g.paths()}
+    # an inventory written before the rules were read: the move it had, at the cost it had
+    old = copy.deepcopy(inv)
+    for resource in old["storage_accounts"] + old["key_vaults"]:
+        for key in ("allowed_subnets", "allowed_addresses", "private_endpoints", "bypass"):
+            resource.pop(key, None)
+    for machine in old["vms"] + old["scale_sets"]:
+        for nic in machine["nics"]:
+            nic.pop("subnet", None)
+    edges = _edges(build_graph(old))
+    assert edges[(VMSS_MI, INTERNAL_VAULT)].cost == 3 and edges[(VMSS_MI, INTERNAL_VAULT)].technique.endswith(
+        "so the token has to be used from an allowed network")
+    assert (VMSS, INTERNAL_VAULT) not in edges and (VMSS, INTERNAL_ACCOUNT) not in edges
+
+
+def test_private_endpoints_that_cannot_be_listed(tmp_path):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["PrivateEndpoints_ListBySubscription"] = None          # the caller may not list them
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    assert {"call": "PrivateEndpoints_ListBySubscription", "status": 403, "reason": "AuthorizationFailed"} in got["errors"]
+    vault = _resource(got, "kv-prod-internal")
+    # the vault itself says it has an approved endpoint; where that endpoint sits is not known
+    assert vault["private_endpoints"] == [{"id": f"{NET}/privateendpoints/pe-kv-internal", "subnet": ""}]
+    assert vault["private_endpoints_not_read"] is True and lets_in(vault) == "1 private endpoint"
+    edges = _edges(build_graph(got))
+    assert (VMSS, INTERNAL_VAULT) not in edges and edges[(VMSS_MI, INTERNAL_VAULT)].cost == 3      # nobody is put inside by guesswork
+    assert (VMSS, INTERNAL_ACCOUNT) in edges                         # the account's rule names the subnet itself
 

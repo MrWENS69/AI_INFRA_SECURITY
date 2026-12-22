@@ -11,7 +11,10 @@ organization are the project's too (allow policies add up down the hierarchy), a
 project or above removes the permissions it names from the principals it names, whatever grants them.
 
 IAM conditions: one that only bounds the time (``request.time < timestamp("...")``) is decided at collection time,
-so an expired grant is not a move. Any other condition is left out and listed (``Project.unevaluated``).
+so an expired grant is not a move. One on a resource's name, type or service is decided for each bucket and each
+secret of the inventory (gcp_conditions.py): the binding counts for the resources its condition holds for, and
+the move says when that is a part of them only. Any other condition, and what such a binding gives on other
+kinds of resources, is left out and listed (``Project.unevaluated``).
 
 Deny rules that cannot be decided here are not applied, so the graph stays an upper bound there, and are listed
 (``Project.deny_unevaluated``): a rule with a condition (it holds for the resources that carry a tag, which the
@@ -27,6 +30,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from aisec.paths import gcp_conditions as cel
 from aisec.paths import netpol
 from aisec.paths.aws import STALE_KEY_DAYS
 from aisec.paths.graph import ADMIN, INTERNET, OPEN_CIDRS, AttackGraph, subtract
@@ -164,6 +168,9 @@ class Project:
         self.conditional = 0                       # bindings left out: a condition that is not evaluated
         self.expired = 0                           # bindings left out: a time bound that has passed (or not begun)
         self.unevaluated: list[dict] = []          # those conditions: role, title, expression
+        # bindings with a condition on the resource, decided per bucket and per secret:
+        # principal node -> [(scope of the binding, role, permissions, title, {resource scope: all | some})]
+        self.narrowed: dict[str, list[tuple[tuple[str, str], str, frozenset[str], str, dict]]] = {}
         self.number = str(inv.get("project_number") or "")
         self.above = [(a["type"], str(a["id"])) for a in inv.get("ancestors") or []]   # nearest first
         self.deny_rules = [{**rule, "policy": d.get("name", ""), "attached_to": d.get("attached_to", "")}
@@ -228,7 +235,7 @@ class Project:
             condition = binding.get("condition") or {}
             if condition.get("state") in (EXPIRED, NOT_STARTED):
                 self.expired += 1
-            else:
+            elif not self._narrowed(binding, scope):
                 self.conditional += 1
                 self.unevaluated.append({"role": binding.get("role", ""), "title": condition.get("title", ""),
                                          "expression": condition.get("expression", ""),
@@ -239,6 +246,28 @@ class Project:
             node = self.principal(member)
             if node:
                 self.grants.setdefault(node, []).append((scope, binding["role"], perms))
+
+    def _narrowed(self, binding: dict, scope: tuple[str, str]) -> bool:
+        """A binding whose condition is on the resource: decided for the buckets and the secrets it may be about.
+        False when something of it stays undecided (the caller then lists it): an expression that is not read
+        here, a resource it could not be decided for, or permissions on other kinds of resources."""
+        tree = cel.parse((binding.get("condition") or {}).get("expression", ""))
+        perms = self.permissions(binding.get("role", ""))
+        reads = perms & {READ_OBJECTS, READ_SECRET}
+        if tree is None or not reads:
+            return False
+        about = [(kind, item[key]) for kind, items, key, perm in (
+            ("bucket", self.inv.get("buckets", []), "name", READ_OBJECTS),
+            ("secret", self.inv.get("secrets", []), "name", READ_SECRET))
+            for item in items if perm in reads and (scope == (kind, item[key]) or scope[0] not in ("bucket", "secret", "sa"))]
+        verdicts = {r: cel.evaluate(tree, cel.Family(r[0], r[1], self.number)) for r in about}
+        holds = {r: v for r, v in verdicts.items() if v in (cel.ALL, cel.SOME)}
+        title = (binding.get("condition") or {}).get("title", "")
+        for member in binding.get("members", []) if holds else []:
+            node = self.principal(member)
+            if node:
+                self.narrowed.setdefault(node, []).append((scope, binding["role"], reads, title, holds))
+        return cel.UNDECIDED not in verdicts.values() and perms == reads
 
     def _is(self, node: str, principal: str) -> bool | None:
         """Is the graph node this principal of a deny rule? None when it cannot be known (a group's members)."""
@@ -293,6 +322,11 @@ class Project:
         order = {PROJECT: 1, **{level: n for n, level in enumerate(self.above, 2)}}
         hits = [(0 if s == scope and s != PROJECT else order[s], role, s) for s, role, perms in self.grants.get(node, [])
                 if perm in perms and (s == scope or s in order)]
+        for s, role, perms, title, holds in self.narrowed.get(node, []):   # after a grant without condition
+            if perm in perms and scope in holds and (s == scope or s in order):
+                label = f'{role} with condition "{title}"' if title else f"{role} with a condition"
+                part = ", which holds for a part of them only," if holds[scope] == cel.SOME else ""
+                hits.append(((0 if s == scope else order[s]) + 0.5, label + part, s))
         if not hits or self.denies(node, perm):
             return None
         rank, role, level = min(hits, key=lambda h: h[0])
@@ -459,7 +493,7 @@ def _build_gcp(inv: dict, g: AttackGraph) -> AttackGraph:
                        "the metadata server", 2,
                        f"Remove the credentials from the metadata of {inst['name']} (Secret Manager at boot), rotate them")
 
-    for node in sorted(p.grants):
+    for node in sorted({*p.grants, *p.narrowed}):   # a grant, with or without a condition on the resource
         who = "anyone" if node == INTERNET else g.nodes[node]["label"]
         public = "public binding (allUsers / allAuthenticatedUsers): " if node == INTERNET else ""
         admin = p.why(node, SET_PROJECT_IAM)

@@ -7,6 +7,17 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon gcp`: **IAM conditions on a resource's name, type or service** are decided for each bucket and
+  each secret, instead of being left out. A binding counts for the resources its condition holds for; when it
+  holds for a part of their objects only (a longer prefix, one exact name) the move says so; a prefix without
+  its final slash also covers every bucket whose name begins the same way, as Google warns. What is still not
+  decided (the time of day, tags, `extract`, other kinds of resources) is listed as before. (#240)
+- `aisec recon azure`: **which networks a closed storage account or key vault lets in**. The subnets of its
+  virtual network rules, its address ranges and its approved private endpoints (with the subnet each sits in:
+  `PrivateEndpoints_ListBySubscription`) are read. A machine that is inside and carries an identity with access
+  reaches the resource at the cost of an open one, in a move that names how it is inside; a principal elsewhere
+  keeps the higher cost, and the move says what the resource lets in; a resource that lets no network in is no
+  longer a target. (#239)
 - `aisec recon azure`: **Conditional Access**, for the accounts without a second factor. The policies are read
   through Microsoft Graph (with security defaults, the members of the groups and the holders of the directory
   roles they name) and decided per account: a policy that requires multifactor authentication does not stop an
@@ -29,8 +40,7 @@ minor version may change Python import paths, never the command line without a n
 - Host packages of **openSUSE Leap** (`openSUSE:Leap <version>` in OSV, advisories by source package). The
   distribution gives no severity there, so the packages with a fix to install come as one finding that says so.
   Checked live on the current Leap 15.6 image and on packages of its release repository. A distribution that is
-  not looked up now says why: Amazon Linux, Oracle Linux, CentOS and Fedora have no advisories in OSV; Red Hat
-  Enterprise Linux and SUSE Linux Enterprise file theirs by repository or module. (#241)
+  not looked up now says why (Amazon Linux, Oracle Linux, CentOS and Fedora have no advisories in OSV). (#241)
 
 ## v0.4.1 - 2026-12-22 - NVD lookups, Microsoft Entra ID, Azure scale sets, GCP inheritance, rpm packages
 

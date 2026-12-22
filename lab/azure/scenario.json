@@ -1050,8 +1050,28 @@
     "minimumTlsVersion": "TLS1_2",
     "publicNetworkAccess": "Enabled",
     "networkAcls": {
-     "defaultAction": "Deny"
-    }
+     "bypass": "AzureServices",
+     "defaultAction": "Deny",
+     "ipRules": [
+      {
+       "value": "198.51.100.0/24",
+       "action": "Allow"
+      }
+     ],
+     "virtualNetworkRules": [
+      {
+       "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-api",
+       "action": "Allow",
+       "state": "Succeeded"
+      },
+      {
+       "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-retired",
+       "action": "Allow",
+       "state": "NetworkSourceDeleted"
+      }
+     ]
+    },
+    "privateEndpointConnections": []
    }
   }
  ],
@@ -1141,7 +1161,31 @@
     "networkAcls": {
      "defaultAction": "Deny"
     },
-    "accessPolicies": []
+    "accessPolicies": [],
+    "privateEndpointConnections": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.KeyVault/vaults/kv-prod-internal/privateEndpointConnections/pe-kv-internal",
+      "properties": {
+       "privateEndpoint": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/privateEndpoints/pe-kv-internal"
+       },
+       "privateLinkServiceConnectionState": {
+        "status": "Approved"
+       }
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.KeyVault/vaults/kv-prod-internal/privateEndpointConnections/pe-kv-partner",
+      "properties": {
+       "privateEndpoint": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/privateEndpoints/pe-kv-partner"
+       },
+       "privateLinkServiceConnectionState": {
+        "status": "Rejected"
+       }
+      }
+     }
+    ]
    }
   },
   {
@@ -1912,5 +1956,31 @@
    "description": "Security defaults is a set of basic identity security mechanisms recommended by Microsoft.",
    "isEnabled": false
   }
- }
+ },
+ "PrivateEndpoints_ListBySubscription": [
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/privateEndpoints/pe-kv-internal",
+   "name": "pe-kv-internal",
+   "properties": {
+    "subnet": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-internal"
+    },
+    "privateLinkServiceConnections": [
+     {
+      "name": "pe-kv-internal",
+      "properties": {
+       "privateLinkServiceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.KeyVault/vaults/kv-prod-internal",
+       "groupIds": [
+        "vault"
+       ],
+       "privateLinkServiceConnectionState": {
+        "status": "Approved"
+       }
+      }
+     }
+    ],
+    "manualPrivateLinkServiceConnections": []
+   }
+  }
+ ]
 }

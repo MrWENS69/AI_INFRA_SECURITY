@@ -48,6 +48,14 @@ INTERFACE = {"id": 1, "name": 1, "properties": {
                                                     "subnet": {"id": 1}, "applicationSecurityGroups": [{"id": 1}]}}]}}
 ADDRESS = {"id": 1, "name": 1, "sku": {"name": 1}, "properties": {"ipAddress": 1, "publicIPAllocationMethod": 1}}
 COMPUTE = ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json"
+# the firewall of a storage account: who is let in when its default action is Deny
+FIREWALL = {"defaultAction": 1, "bypass": 1, "ipRules": [{"value": 1, "action": 1}],
+            "virtualNetworkRules": [{"id": 1, "action": 1, "state": 1}]}
+# the private endpoint connections a storage account or a key vault lists, wherever the endpoint is
+CONNECTIONS = [{"id": 1, "properties": {"privateEndpoint": {"id": 1}, "privateLinkServiceConnectionState": {"status": 1}}}]
+# a private endpoint: the subnet it sits in and the resource it leads to
+LINK = [{"name": 1, "properties": {"privateLinkServiceId": 1, "groupIds": [1],
+                                   "privateLinkServiceConnectionState": {"status": 1}}}]
 # operation id -> (document, the fields the collector reads: 1 = a value, [x] = a list, {"*": x} = a map)
 OPERATIONS: dict[str, tuple[str, dict]] = {
     "RoleAssignments_ListForSubscription": (AUTH + "authorization-RoleAssignmentsCalls.json", {
@@ -79,6 +87,9 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
     "VirtualNetworks_ListAll": (NETWORK + "virtualNetwork.json", {
         "id": 1, "name": 1, "properties": {"subnets": [{"id": 1, "name": 1, "properties": {
             "addressPrefix": 1, "networkSecurityGroup": {"id": 1}}}]}}),
+    "PrivateEndpoints_ListBySubscription": (NETWORK + "privateEndpoint.json", {
+        "id": 1, "name": 1, "properties": {"subnet": {"id": 1}, "privateLinkServiceConnections": LINK,
+                                           "manualPrivateLinkServiceConnections": LINK}}),
     "ManagedClusters_List": (
         ROOT + "containerservice/resource-manager/Microsoft.ContainerService/aks/stable/2026-10-01/managedClusters.json",
         {"id": 1, "name": 1, "location": 1, "identity": {"type": 1, "principalId": 1},
@@ -93,7 +104,8 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
         ROOT + "storage/resource-manager/Microsoft.Storage/Storage/stable/2026-09-01/openapi.json",
         {"id": 1, "name": 1, "location": 1, "kind": 1,
          "properties": {"allowBlobPublicAccess": 1, "allowSharedKeyAccess": 1, "publicNetworkAccess": 1,
-                        "supportsHttpsTrafficOnly": 1, "minimumTlsVersion": 1, "networkAcls": {"defaultAction": 1}}}),
+                        "supportsHttpsTrafficOnly": 1, "minimumTlsVersion": 1, "networkAcls": FIREWALL,
+                        "privateEndpointConnections": CONNECTIONS}}),
     "BlobContainers_List": (
         ROOT + "storage/resource-manager/Microsoft.Storage/Storage/stable/2026-09-01/openapi.json",
         {"id": 1, "name": 1, "properties": {"publicAccess": 1}}),
@@ -101,7 +113,9 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
         ROOT + "keyvault/resource-manager/Microsoft.KeyVault/KeyVault/stable/2026-05-15/openapi.json",
         {"id": 1, "name": 1, "location": 1,
          "properties": {"tenantId": 1, "vaultUri": 1, "enableRbacAuthorization": 1, "publicNetworkAccess": 1,
-                        "networkAcls": {"defaultAction": 1},
+                        "networkAcls": {"defaultAction": 1, "bypass": 1, "ipRules": [{"value": 1}],
+                                        "virtualNetworkRules": [{"id": 1}]},
+                        "privateEndpointConnections": CONNECTIONS,
                         "accessPolicies": [{"tenantId": 1, "objectId": 1, "permissions": {
                             "secrets": [1], "keys": [1], "certificates": [1]}}]}}),
 }
