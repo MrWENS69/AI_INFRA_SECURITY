@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec fuzz api`: requests that got no answer were counted as tried. Against an address where nothing
+  listens, the command printed "269 requests, 0 findings" and exited 0, `--fail-on-vuln` included. A run in
+  which no request got an answer (or whose specification has no operation) is now a finding
+  `not-tested:api-fuzz` (severity info), said on the error output with the first error, and exit 2. When only
+  some requests got no answer, their number is printed and the result stands for the others. Configured API
+  campaigns return the same finding. (#340)
+
 ## v0.4.11 - 2026-12-22 - Nothing tried is not a pass: garak scans that did not finish, and selections that select nothing
 
 Helm chart 0.3.11 (appVersion 0.4.11).

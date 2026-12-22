@@ -82,14 +82,21 @@ def cmd_fuzz_api(args) -> int:
     fuzzer = ApiFuzzer(args.base_url or base, ops, llm=get_llm(args.llm) if args.llm else None,
                        scope=args.scope, authorized=args.authorized)
     findings = fuzzer.run()
-    print(f"{fuzzer.attempts} requests, {len(findings)} findings")
-    for f in sorted(findings, key=lambda f: -int(f.severity)):
+    reached = [f for f in findings if "not-tested" not in f.tags]
+    print(f"{fuzzer.attempts} requests, {len(reached)} findings"
+          + (f", {fuzzer.unanswered} request(s) got no answer" if fuzzer.unanswered else ""))
+    for f in sorted(reached, key=lambda f: -int(f.severity)):
         print(f"  {f.severity.label:<8} {f.rule_id:<18} {f.location}")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(findings_document(findings), indent=1))
         print(f"findings: {args.out}")
-    return 1 if (args.fail_on_vuln and findings) else 0
+    if fuzzer.not_tested():      # no request got an answer: "0 findings" would read as an API that resisted (#340)
+        return _nothing_to_test(fuzzer.not_tested())
+    if fuzzer.unanswered:
+        print(f"{fuzzer.unanswered} of {fuzzer.attempts} requests got no answer (first error: {fuzzer.first_error}): "
+              "the result stands for the others only", file=sys.stderr)
+    return 1 if (args.fail_on_vuln and reached) else 0
 
 
 def cmd_fuzz_k8s(args) -> int:
