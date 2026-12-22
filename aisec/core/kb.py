@@ -65,10 +65,13 @@ class KnowledgeBase:
     def _migrate(self) -> None:
         """Columns added since a knowledge base was created (CREATE TABLE IF NOT EXISTS leaves an older table as it
         is). The rows already there keep NULL in them, which is read as "recorded before"."""
-        for table, column in (("runs", "origins"), ("run_findings", "origin")):
-            if column not in {row["name"] for row in self.db.execute(f"PRAGMA table_info({table})")}:
-                with self.tx() as db:
-                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+        # each statement is written out: no SQL is built from a string here, not even from these two names
+        if "origins" not in {row["name"] for row in self.db.execute("PRAGMA table_info(runs)")}:
+            with self.tx() as db:
+                db.execute("ALTER TABLE runs ADD COLUMN origins TEXT")
+        if "origin" not in {row["name"] for row in self.db.execute("PRAGMA table_info(run_findings)")}:
+            with self.tx() as db:
+                db.execute("ALTER TABLE run_findings ADD COLUMN origin TEXT")
 
     def close(self) -> None:
         self.db.close()
@@ -106,13 +109,11 @@ class KnowledgeBase:
 
     def tools_of(self, fingerprints: Iterable[str]) -> set[str]:
         """The tools of these findings (the part of their source before a colon)."""
-        wanted = sorted(set(fingerprints))
-        tools: set[str] = set()
-        for start in range(0, len(wanted), 500):
-            part = wanted[start:start + 500]
-            rows = self.db.execute(f"SELECT DISTINCT source FROM findings WHERE fingerprint IN ({','.join('?' * len(part))})", part)
-            tools |= {str(row["source"] or "").split(":")[0] for row in rows}
-        return tools
+        wanted = set(fingerprints)
+        if not wanted:
+            return set()
+        rows = self.db.execute("SELECT fingerprint, source FROM findings")      # filtered here: no list in the SQL
+        return {str(row["source"] or "").split(":")[0] for row in rows if row["fingerprint"] in wanted}
 
     def origin_fingerprints(self, run_id: int, origin: str | None) -> set[str]:
         """The findings a run got from one input; ``None``: the ones recorded without an input."""
