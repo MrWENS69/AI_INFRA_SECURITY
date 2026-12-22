@@ -1988,7 +1988,8 @@ One read-only script (`aisec/data/windows_inventory.ps1`) is run with Windows Po
 Windows host has without installing anything. It reads the system and its full build, the installed
 software, the services with their account and command line, the local administrators and users, the
 firewall profiles, the shares, the listening ports, remote desktop and WinRM. It was written from what a
-probe returned on real Windows Server 2022 and 2025 machines, and it runs for real on both in the CI.
+probe returned on real Windows Server 2022 and 2025 machines, and it runs for real in the CI on both and
+on a Windows 11 machine.
 
 What the inventory holds, and what it does not:
 
@@ -1999,6 +2000,9 @@ What the inventory holds, and what it does not:
 - the updates listed are the ones `Get-HotFix` returns, marked `complete: false`. Microsoft documents that
   the class it reads "returns only the updates supplied by Component Based Servicing": a machine that is
   up to date lists a handful. It is not the list a missing update is told from;
+- the name of the system is the one `Get-ComputerInfo` gives. On a real Windows 11 the registry's
+  `ProductName` says "Windows 10 Enterprise": it is kept as it is in `os.product_name`, and is not the
+  name;
 - a part the account could not read is listed under `not_read` with the error the host gave. What an
   account that is not an administrator can read has not been measured on a real host.
 
@@ -2033,8 +2037,11 @@ What the build alone does not tell is said, not guessed:
   reported as not looked up, never as a host with nothing missing;
 - the lookup reads 36 documents at most: for a host older than all of them the count is given as "at
   least";
-- a host that matches no product of the documents is reported as not looked up. Windows Server is matched
-  ("Windows Server 2022", and its Server Core installation); a client Windows is not yet;
+- a host that matches no product of the documents is reported as not looked up. Matched: Windows Server
+  ("Windows Server 2022", and its Server Core installation) and client Windows 10 and 11, whose product is
+  told from the name, the version and the architecture the host gives ("Windows 11 Version 25H2 for
+  ARM64-based Systems"). Checked on a real Windows 11 machine. A 32-bit Windows has not been seen: its
+  wording follows the documents;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
 - when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on

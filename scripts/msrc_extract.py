@@ -3,8 +3,8 @@
     curl -H "Accept: application/json" https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Dec > month.json
     uv run python scripts/msrc_extract.py month.json tests/fixtures/msrc/2026-Dec.json
 
-A month is about 25 MB. The fixture keeps the Windows Server 2022 and 2025 products (and one product that is not an
-operating system, which the reader must leave aside), and for each KB article of those products the first two
+A month is about 25 MB. The fixture keeps the Windows Server 2022 and 2025 products and three client ones (and one
+product that is not an operating system, which the reader must leave aside), and for each KB article of those products the first two
 vulnerabilities it fixes, with the fields ``aisec.core.msrc`` reads, and the "Legal Disclaimer" note of the
 document. Nothing is rewritten: what is kept is as Microsoft published it.
 """
@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 KEEP = ("Windows Server 2022", "Windows Server 2022 (Server Core installation)", "Windows Server 2025",
-        "Windows Server 2025 (Server Core installation)")
+        "Windows Server 2025 (Server Core installation)", "Windows 11 Version 25H2 for ARM64-based Systems",
+        "Windows 11 Version 25H2 for x64-based Systems", "Windows 11 version 26H1 for x64-based Systems")
 PER_UPDATE = 2
 
 

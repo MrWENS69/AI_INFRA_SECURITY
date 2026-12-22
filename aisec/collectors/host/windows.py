@@ -60,6 +60,12 @@ def _rows(part) -> list[dict]:
     return [row for row in value or [] if isinstance(row, dict)]
 
 
+def _system_name(os_name) -> str | None:
+    """ "Microsoft Windows Server 2022 Datacenter" -> "Windows Server 2022 Datacenter"."""
+    name = str(os_name or "").strip()
+    return name.removeprefix("Microsoft ").strip() or None
+
+
 def parse(raw: dict, name: str, now: int | None = None) -> dict:
     """What the script returned -> a host inventory. ValueError when it is not the script's output."""
     if not isinstance(raw, dict) or raw.get("format") != RAW_FORMAT:
@@ -76,8 +82,10 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                  for row in _rows(raw.get("listening")) if str(row.get("LocalPort", "")).isdigit()]
     return {
         "format": FORMAT, "host": name, "collected_at": int(now if now is not None else time.time()),
-        "os": {"id": "windows", "name": version.get("ProductName") or system.get("OsName"),
-               "version": version.get("DisplayVersion"),
+        # On a real Windows 11 the registry's ProductName says "Windows 10 Enterprise" and Get-ComputerInfo says
+        # "Microsoft Windows 11 Enterprise" (#401): the second names the system, the first is kept as it is.
+        "os": {"id": "windows", "name": _system_name(system.get("OsName")) or version.get("ProductName"),
+               "product_name": version.get("ProductName"), "version": version.get("DisplayVersion"),
                # the full build is CurrentBuild.UBR; without UBR the build is not complete and is not made up
                "build": f"{build}.{ubr}" if build and ubr is not None else None,
                "current_build": build, "edition": version.get("EditionID"),
