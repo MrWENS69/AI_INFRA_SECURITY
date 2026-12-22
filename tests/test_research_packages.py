@@ -745,3 +745,13 @@ def test_ubuntu_pro_fixes_follow_what_the_host_says_of_ubuntu_pro():
     assert summary["ubuntu_pro"] == "services not read" and "whether it gets them is not known" in said(found)
     # another distribution is not concerned
     assert packages.pro_state(None) == "" and packages._late("SUSE:Linux Enterprise Server 15 SP5-LTSS", {"attached": False}) == packages._LATE
+    # the line of the command, for every state the report can give
+    from aisec.commands.scan import ubuntu_pro_line
+
+    assert ubuntu_pro_line("") == "" and ubuntu_pro_line("something newer") == ""
+    assert ubuntu_pro_line("not attached") == "; no Ubuntu Pro subscription is attached on this host"
+    assert ubuntu_pro_line("without esm-apps") == "; Ubuntu Pro is attached without esm-apps enabled"
+    assert "counted as fixes to install" in ubuntu_pro_line("delivered")
+    for pro in ({"attached": False}, {"attached": True, "contract_valid": False}, {"attached": True, "contract_valid": True, "services": None},
+                {"attached": True, "contract_valid": True, "services": []}, {"attached": True, "contract_valid": True, "services": ["esm-infra", "esm-apps"]}):
+        assert ubuntu_pro_line(packages.pro_state(pro)).startswith("; "), pro
