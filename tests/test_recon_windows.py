@@ -84,12 +84,82 @@ def test_one_object_is_read_as_a_list_of_one():
     assert len(windows.parse(raw, "lab", 1)["windows"]["administrators"]) == 1
 
 
-def test_no_linux_rule_reads_a_windows_inventory():
-    """Measured: the rules of a Linux host reported "No host firewall detected" on a Windows inventory, whose
-    three firewall profiles are on. A Windows inventory gives one finding that says no rule reads it yet."""
-    (finding,) = host.parse(windows.parse(_raw("windows-server-2022"), "lab", 1))
-    assert finding.rule_id == "not-tested:windows-host" and finding.severity.label == "info"
-    assert finding.tags == ["host", "not-tested"] and "says nothing about the host" in finding.description
+def _findings(inv: dict) -> dict:
+    return {f.rule_id: f for f in host.parse(inv)}
+
+
+@pytest.mark.parametrize("label", ["windows-server-2022", "windows-server-2025", "windows-11"])
+def test_the_real_machines_as_github_ships_them_have_remote_desktop_on_and_nothing_else(label):
+    """#408. Measured before the rules: those of a Linux host reported "No host firewall detected" on a Windows
+    inventory whose three firewall profiles are on. On the three real machines the firewall is on, Guest is
+    disabled, every enabled account requires a password, and Remote Desktop listens on every address."""
+    (finding,) = host.parse(windows.parse(_raw(label), "lab", 1))
+    assert finding.rule_id == "host-windows-remote-desktop-enabled" and finding.severity.label == "low"
+    assert finding.location == "port 3389" and finding.public is True and finding.source == "recon-host"
+    assert "the registry says Remote Desktop is enabled (fDenyTSConnections is 0)" in finding.description
+    assert "Whether Windows Firewall lets it in from outside is not known: its rules are not read" in finding.description
+
+
+def test_a_windows_host_set_wrong_is_told_so():
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    inv["windows"]["firewall"][2]["enabled"] = "False"
+    for user in inv["windows"]["users"]:
+        if user["sid"].endswith("-501"):
+            user["enabled"] = True                     # the Guest account; it has never had a password set
+    inv["listening"].append({"proto": "tcp", "address": "0.0.0.0", "port": 6379, "pid": 4})
+    found = _findings(inv)
+    assert sorted(found) == ["host-sensitive-port-public", "host-windows-account-without-password",
+                             "host-windows-firewall-off", "host-windows-guest-enabled", "host-windows-remote-desktop-enabled"]
+    firewall = found["host-windows-firewall-off"]
+    assert firewall.title == "Windows Firewall is off for the Public profile" and firewall.severity.label == "medium"
+    assert "Set-NetFirewallProfile -Profile Public -Enabled True" in firewall.description
+    # with a profile off nothing on the host filters Remote Desktop when that profile is active: one level up
+    assert found["host-windows-remote-desktop-enabled"].severity.label == "medium"
+    assert "A firewall profile is off" in found["host-windows-remote-desktop-enabled"].description
+    assert found["host-windows-guest-enabled"].severity.label == "medium" and found["host-windows-guest-enabled"].category == "identity"
+    # the rule a Linux host has for a database bound to every address, with what Windows adds
+    assert found["host-sensitive-port-public"].title == "Redis listens on a public address (port 6379)"
+    assert "check that Windows Firewall does not let it in" in found["host-sensitive-port-public"].description
+    # Guest, enabled, not required to have a password, and none was ever set
+    account = found["host-windows-account-without-password"]
+    assert account.severity.label == "medium" and "No password was ever set for: Guest" in account.description
+    assert "net user <name> /passwordreq:yes" in account.description
+    # a port that listens on the machine itself only is not exposed
+    local = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    local["listening"] = [{**s, "address": "127.0.0.1"} for s in local["listening"]]
+    assert host.parse(local) == []
+
+
+def test_an_account_made_with_a_password_carries_the_flag_and_is_a_weak_sign():
+    """Read on a real Windows Server 2025 (#400): the account the job made with New-LocalUser and a password says
+    that a password is not required, and has a date for its password."""
+    inv = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    made = next(u for u in inv["windows"]["users"] if u["name"] == "labuser")
+    assert made["enabled"] is True and made["password_required"] is False and made["password_last_set"]
+    account = _findings(inv)["host-windows-account-without-password"]
+    assert account.severity.label == "low" and account.title == "1 enabled local account is not required to have a password"
+    assert "Each of them has had a password set" in account.description and "labuser" in account.evidence
+    # disabled accounts with the same flag (Guest and DefaultAccount, on every real machine) are not reported
+    assert all(u["enabled"] is False for u in inv["windows"]["users"] if u["name"] in ("Guest", "DefaultAccount"))
+
+
+def test_a_part_the_rules_need_and_that_was_not_read_is_not_silence():
+    raw = _raw("windows-server-2022")
+    raw["firewall"] = {"ok": False, "error": "CimException: Access denied"}
+    raw["users"] = {"ok": False, "error": "AccessDeniedException: Access denied."}
+    found = _findings(windows.parse(raw, "lab", 1))
+    assert sorted(found) == ["host-windows-remote-desktop-enabled", "not-tested:windows-firewall", "not-tested:windows-users"]
+    blind = found["not-tested:windows-firewall"]
+    assert blind.severity.label == "info" and blind.tags == ["host", "not-tested"]
+    assert blind.title == "Windows host: the firewall profiles not looked at"
+    assert "could not be read on the host (CimException: Access denied)" in blind.description
+    # a profile that is neither on nor off (a value Group Policy leaves aside) is not decided
+    odd = windows.parse(_raw("windows-server-2022"), "lab", 1)
+    odd["windows"]["firewall"][0]["enabled"] = "NotConfigured"
+    assert "Domain (NotConfigured) is neither True nor False" in _findings(odd)["not-tested:windows-firewall"].description
+    # the port listens although the registry says Remote Desktop is off: reported, and the contradiction is said
+    odd["windows"]["remote_desktop"]["fDenyTSConnections"] = 1
+    assert "yet the port listens: a Group Policy can set it elsewhere" in _findings(odd)["host-windows-remote-desktop-enabled"].description
 
 
 def test_the_script_is_shipped_ascii_and_only_reads():
@@ -130,7 +200,8 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "host srv-2022: 1 finding(s)" in printed and "[info] Windows host: the inventory was read" in printed
+    assert "host srv-2022: 1 finding(s)" in printed
+    assert "[low] Remote Desktop is enabled and listens on every address" in printed
     inv = json.loads(out.read_text())
     assert inv["os"]["build"] == "20348.6019" and inv["host"] == "srv-2022"
     # the script answered nothing that can be read: said in a line, exit 2

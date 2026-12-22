@@ -3,7 +3,8 @@
 # - inventory: the script aisec ships (aisec/data/windows_inventory.ps1) and `aisec recon host --local` run for real
 #   on the host (#397), then the lookup of its missing security updates against Microsoft's API (#398);
 #   The inventory job also runs on a Windows 11 machine: what a client Windows says of itself (#401);
-# - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400).
+# - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400);
+# - misconfigured: a throwaway machine set wrong on purpose, on which every rule of a Windows inventory must fire (#408).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
@@ -84,6 +85,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\windows-host-${{ matrix.os }}.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: What the rules say of this host, which is set as GitHub ships it (#408)
+        shell: powershell
+        run: |
+          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
         shell: powershell
         run: |
@@ -144,5 +150,54 @@ jobs:
         if: always()
         with:
           name: windows-standard-account-${{ matrix.os }}
+          path: out/
+          retention-days: 14
+
+
+  misconfigured:
+    name: The rules on a Windows host set wrong on purpose (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set this throwaway machine wrong (a firewall profile off, Guest enabled, two accounts made by New-LocalUser)
+        shell: powershell
+        # The machine is GitHub's, made for this job and thrown away after it. Nothing here is a secret: the
+        # password of the second account is made in the job and never printed.
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-NetFirewallProfile -Profile Public -Enabled False
+          Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Enable-LocalUser
+          New-LocalUser -Name "aisec-nopw" -NoPassword -Description "aisec #408, this job only" | Out-Null
+          $secret = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid().ToString("N")) -AsPlainText -Force
+          New-LocalUser -Name "aisec-pw" -Password $secret -Description "aisec #408, this job only" | Out-Null
+          Get-NetFirewallProfile | Select-Object Name, Enabled | Format-Table -AutoSize
+          Get-LocalUser | Select-Object Name, Enabled, PasswordRequired, PasswordLastSet | Format-Table -AutoSize
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: aisec recon host --local, then every rule must have fired
+        shell: powershell
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path out | Out-Null
+          uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Put the machine back
+        if: always()
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -Enabled True
+          Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Disable-LocalUser
+          Remove-LocalUser -Name "aisec-nopw", "aisec-pw" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-misconfigured
           path: out/
           retention-days: 14

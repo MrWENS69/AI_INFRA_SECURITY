@@ -18,6 +18,12 @@ minor version may change Python import paths, never the command line without a n
   over by the lookup without a word. When Microsoft's API cannot be read, the host is reported as not
   looked up with the error, the other inventories are still looked up, and the command exits 2: it is never
   read as a host with nothing missing. (#398, #404)
+- The first rules on a Windows inventory, in place of the single "no rule looks at it yet" finding: a
+  firewall profile that is off, Remote Desktop listening on every address, the Guest account enabled, an
+  enabled account that is not required to have a password, and the sensitive ports a Linux host is already
+  told about. Each follows what Microsoft documents of the value it reads, and says what it cannot see
+  (the firewall's rules are not read). Checked in the CI on three real machines as GitHub ships them and
+  on one set wrong on purpose, where every rule must fire. (#408)
 - The missing security updates of a client Windows (10 and 11), told like those of a server. Its product
   in Microsoft's documents comes from what the host says: its name, its version and its architecture
   ("Windows 11 Version 25H2 for ARM64-based Systems"). Checked on a real Windows 11 machine, whose build

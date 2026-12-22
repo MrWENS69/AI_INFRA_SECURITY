@@ -10,6 +10,7 @@ import re
 
 from aisec.ai import workloads as ai_workloads
 from aisec.core.models import Finding, Severity
+from aisec.ingest import host_windows
 
 FORMAT = "aisec-host-inventory"
 SENSITIVE_PORTS = {  # port -> (service, severity) when reachable from outside
@@ -65,18 +66,15 @@ def parse(inv: dict) -> list[Finding]:
 
     if (inv.get("os") or {}).get("id") == "windows":
         # The rules below read what a Linux host shows (its firewall services, sshd, apt, timers...): on a Windows
-        # inventory they find "no host firewall" on a host whose firewall is on. No rule reads a Windows inventory
-        # yet (#393), and an inventory with no finding would read as a host with nothing to report.
-        out.append(Finding(
-            source="recon-host", rule_id="not-tested:windows-host",
-            title="Windows host: the inventory was read, no rule looks at it yet",
-            severity=Severity.INFO,       # not a vulnerability: checks that do not exist yet
-            resource=res, location="", category="host",
-            description=("The inventory of this Windows host was written (system and build, software, services, "
-                         "administrators, firewall profiles, shares, listening ports, remote access). No rule of "
-                         "aisec reads a Windows inventory yet, so the absence of other findings says nothing about "
-                         "the host."),
-            cloud="", tags=["host", "not-tested"]))
+        # inventory they find "no host firewall" on a host whose firewall is on. A Windows inventory has its own (#408).
+        def not_tested(what: str, why: str) -> None:
+            out.append(Finding(source="recon-host", rule_id=f"not-tested:windows-{what.replace('_', '-')}",
+                               title=f"Windows host: {host_windows.NEEDED.get(what, what)} not looked at",
+                               severity=Severity.INFO,    # not a vulnerability: a check that did not run
+                               resource=res, location="", category="host", description=why, cloud="",
+                               tags=["host", "not-tested"]))
+
+        host_windows.rules(inv, add, not_tested, _public, SENSITIVE_PORTS)
         return out
 
     # network exposure
