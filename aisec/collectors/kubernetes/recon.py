@@ -144,18 +144,29 @@ def _covers_pods(rules: list[dict]) -> bool:
     return False
 
 
+# the webhooks that evaluate policies, by the names Kyverno gives them (pkg/config/config.go): kyverno.io policies
+# (Kyverno 1.19 and older), ValidatingPolicy and NamespacedValidatingPolicy. The configuration object holds others,
+# which evaluate none (protect-generation-labels.kyverno.svc: every namespace, every resource)
+KYVERNO_POLICY_WEBHOOKS = ("validate.kyverno.svc", "vpol.validate.kyverno.svc", "nvpol.validate.kyverno.svc")
+
+
+def _kyverno_configurations(configurations: list[dict]) -> list[dict]:
+    return [c for c in configurations if (c.get("metadata") or {}).get("name", "").startswith(KYVERNO_WEBHOOK)]
+
+
 def kyverno_webhooks(configurations: list[dict]) -> list[dict]:
-    """The webhooks through which the API server asks Kyverno about resources: for each, the namespaces it is
-    called for (namespaceSelector), whether pods are sent to it, and the namespace Kyverno runs in."""
-    out = []
-    for conf in configurations:
-        if not (conf.get("metadata") or {}).get("name", "").startswith(KYVERNO_WEBHOOK):
-            continue
-        for w in conf.get("webhooks") or []:
-            out.append({"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
-                        "pods": _covers_pods(w.get("rules") or []),
-                        "service_namespace": ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", "")})
-    return out
+    """The webhooks through which the API server asks Kyverno to evaluate policies: for each, the namespaces it is
+    called for (namespaceSelector), the objects (objectSelector) and whether pods are sent to it."""
+    return [{"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
+             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or [])}
+            for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
+            if w.get("name", "").startswith(KYVERNO_POLICY_WEBHOOKS)]
+
+
+def kyverno_service_namespaces(configurations: list[dict]) -> set[str]:
+    """The namespace(s) of the service Kyverno's webhooks call: where Kyverno runs."""
+    return {ns for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
+            if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
 
 
 class K8sRecon:
@@ -358,7 +369,7 @@ class K8sRecon:
             # the namespaces Kyverno is not called for, and what it filters out itself: a policy in Enforce mode
             # protects nothing there (by default kube-system and its own namespace, kube-public, kube-node-lease)
             inv["kyverno_webhooks"] = kyverno_webhooks(raw["webhooks"])
-            own = sorted({w["service_namespace"] for w in inv["kyverno_webhooks"] if w["service_namespace"]}
+            own = sorted(kyverno_service_namespaces(raw["webhooks"])
                          or {p["namespace"] for p in pods if kyverno_version([p])})
             inv["kyverno_namespace"] = own[0] if len(own) == 1 else ""
             inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])

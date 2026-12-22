@@ -153,9 +153,9 @@ SELECTOR = json.loads(DEFAULTS["webhooks"])["namespaceSelector"]
 NAMESPACES = [{"name": n, "labels": {}} for n in ("default", "kube-node-lease", "kube-public", "kube-system", "kyverno", "shop")]
 
 
-def _webhook(selector=None, pods=True) -> dict:
+def _webhook(selector=None, pods=True, objects=None) -> dict:
     return {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR if selector is None else selector,
-            "pods": pods, "service_namespace": "kyverno"}
+            "object_selector": objects or {}, "pods": pods}
 
 
 def _cluster(**state) -> dict:
@@ -200,6 +200,13 @@ def test_namespaces_kyverno_leaves_out():
     assert admission.kyverno_left_out(labelled)[0] == {"dev": "its webhook is not called for the pods of that namespace"}
     assert set(admission.kyverno_left_out({**labelled, "kyverno_webhooks": [_webhook({}, pods=False)]})[0]) == {"shop", "dev"}
     assert set(admission.kyverno_left_out({**labelled, "kyverno_webhooks": []})[0]) == {"shop", "dev"}
+    # an objectSelector on the webhook: whoever creates the pod chooses its labels, so no namespace is protected by it;
+    # unless another policy webhook takes every pod of the namespace
+    choosy = _webhook({}, objects={"matchLabels": {"checked": "yes"}})
+    assert admission.kyverno_left_out({**labelled, "kyverno_webhooks": [choosy]})[0] == {
+        ns: "its webhook is called for the pods an objectSelector selects, and whoever creates the pod chooses its labels"
+        for ns in ("shop", "dev")}
+    assert admission.kyverno_left_out({**labelled, "kyverno_webhooks": [choosy, _webhook({})]})[0] == {}
     # the ConfigMap was not read: the default filters are assumed, and that is said
     left, notes = admission.kyverno_left_out(_cluster(kyverno_config=None, kyverno_webhooks=[_webhook({})]))
     assert left == {ns: "left out by Kyverno's default resource filters" for ns in ("kube-node-lease", "kube-public", "kube-system", "kyverno")}
@@ -241,21 +248,31 @@ def test_a_namespace_kyverno_leaves_out_is_not_counted_as_protected(monkeypatch)
 
 
 def test_the_collector_reads_what_kyverno_leaves_out():
-    from aisec.collectors.kubernetes.recon import K8sRecon, kyverno_webhooks
+    from aisec.collectors.kubernetes.recon import K8sRecon, kyverno_service_namespaces, kyverno_webhooks
 
     rules = [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["pods"]}]
+    service = {"service": {"namespace": "kyverno", "name": "kyverno-svc"}}
+    # the configuration object as a cluster where Kyverno 1.20.0 runs shows it (kind, in CI): next to the webhook of
+    # the ValidatingPolicies, one that protects labels: every namespace, every resource, and no policy evaluated
     configurations = [
         {"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": [
+            {"name": "protect-generation-labels.kyverno.svc", "namespaceSelector": {}, "clientConfig": service,
+             "objectSelector": {"matchExpressions": [{"key": "generate.kyverno.io/policy-name", "operator": "Exists"}]},
+             "rules": [{"apiGroups": ["*"], "apiVersions": ["*"], "operations": ["CREATE", "UPDATE"], "resources": ["*/*"]}]},
             {"name": "vpol.validate.kyverno.svc-fail", "namespaceSelector": SELECTOR, "rules": rules,
-             "clientConfig": {"service": {"namespace": "kyverno", "name": "kyverno-svc", "path": "/vpol/fail"}, "caBundle": "x"}},
-            {"name": "protect-generation-labels.kyverno.svc", "namespaceSelector": SELECTOR,
-             "rules": [{"apiGroups": ["*"], "operations": ["UPDATE"], "resources": ["*/*"]}],
-             "clientConfig": {"service": {"namespace": "kyverno", "name": "kyverno-svc"}}}]},
-        {"metadata": {"name": "kyverno-policy-validating-webhook-cfg"}, "webhooks": [{"name": "validate-policy.kyverno.svc", "rules": rules}]}]
-    # only the resource webhooks, and only what decides where they are called
+             "clientConfig": {**service, "caBundle": "x"}}]},
+        {"metadata": {"name": "kyverno-policy-validating-webhook-cfg"}, "webhooks": [
+            {"name": "validate-policy.kyverno.svc", "rules": rules, "clientConfig": {"service": {"namespace": "elsewhere"}}}]}]
+    # only the webhooks that evaluate policies, and only what decides where they are called
     assert kyverno_webhooks(configurations) == [
-        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "pods": True, "service_namespace": "kyverno"},
-        {"name": "protect-generation-labels.kyverno.svc", "namespace_selector": SELECTOR, "pods": False, "service_namespace": "kyverno"}]
+        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "object_selector": {}, "pods": True}]
+    assert kyverno_service_namespaces(configurations) == {"kyverno"}
+    # the names Kyverno gives them: kyverno.io policies (1.19 and older), ValidatingPolicy, NamespacedValidatingPolicy
+    named = [{"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": [
+        {"name": n, "rules": rules} for n in ("validate.kyverno.svc-fail", "validate.kyverno.svc-ignore", "nvpol.validate.kyverno.svc-fail",
+                                               "gpol.validate.kyverno.svc-fail", "monitor-webhooks.kyverno.svc")]}]
+    assert [w["name"] for w in kyverno_webhooks(named)] == ["validate.kyverno.svc-fail", "validate.kyverno.svc-ignore",
+                                                            "nvpol.validate.kyverno.svc-fail"]
 
     class Api(FakeApi):
         configmap = 200
@@ -277,7 +294,7 @@ def test_the_collector_reads_what_kyverno_leaves_out():
     api = Api()
     inv = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
     assert [u for u, _ in api.calls if "configmaps" in u] == ["http://127.0.0.1:8001/api/v1/namespaces/kyverno/configmaps/kyverno"]
-    assert inv["kyverno_namespace"] == "kyverno" and [w["pods"] for w in inv["kyverno_webhooks"]] == [True, False]
+    assert inv["kyverno_namespace"] == "kyverno" and [w["name"] for w in inv["kyverno_webhooks"]] == ["vpol.validate.kyverno.svc-fail"]
     # of the ConfigMap, only what Kyverno leaves out is kept
     assert inv["kyverno_config"] == {"namespace": "kyverno", "resource_filters": DEFAULTS["resourceFilters"], "exclude_groups": "system:nodes",
                                      "exclude_usernames": "", "exclude_roles": "", "exclude_cluster_roles": ""}

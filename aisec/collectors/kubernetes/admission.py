@@ -123,7 +123,9 @@ def gatekeeper_protected(inv: dict) -> dict[str, str]:
 # ---------------------------------------------------------------------------------- what Kyverno leaves out
 # Two settings decide whether Kyverno sees a pod at all, whatever its policies say. The offline CLI knows neither.
 # - the namespaceSelector of its webhook (ConfigMap key ``webhooks``; "The Kyverno and kube-system Namespaces are
-#   excluded by default"): the API server does not call Kyverno for the other namespaces;
+#   excluded by default"): the API server does not call Kyverno for the other namespaces. Only the webhooks that
+#   evaluate policies count: on a cluster where Kyverno 1.20 runs, the same configuration object also holds
+#   protect-generation-labels.kyverno.svc, with an empty namespaceSelector, which evaluates none;
 # - its resource filters (ConfigMap key ``resourceFilters``, entries ``[<Kind>,<Namespace>,<Name>]``): "where the
 #   policy is not evaluated by the admission webhook". Both policy types go through them.
 # The matching below follows Kyverno 1.20.0 (pkg/config: parseKinds, ToFilter; pkg/utils/kube: ParseKindSelector;
@@ -195,8 +197,13 @@ def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
     if webhooks is not None:
         for n in namespaces:
             labels = {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
-            if not any(w.get("pods") and netpol.selector_matches(w.get("namespace_selector"), labels) for w in webhooks):
+            called = [w for w in webhooks if w.get("pods") and netpol.selector_matches(w.get("namespace_selector"), labels)]
+            if not called:
                 out[n["name"]] = "its webhook is not called for the pods of that namespace"
+            elif all(w.get("object_selector") for w in called):
+                # an objectSelector: only the pods with (or without) some labels are sent to Kyverno
+                out[n["name"]] = ("its webhook is called for the pods an objectSelector selects, and whoever creates "
+                                  "the pod chooses its labels")
     if "kyverno_config" in inv:
         config = inv["kyverno_config"]
         if config is None:

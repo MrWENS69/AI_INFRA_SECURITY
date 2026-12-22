@@ -546,7 +546,10 @@ A policy in Enforce mode protects a namespace only if Kyverno sees the pods crea
 Kyverno decide that, and the offline CLI knows neither, so the collector reads them:
 
 - the `namespaceSelector` of Kyverno's webhook (`kyverno-resource-validating-webhook-cfg`): the API server does not
-  call Kyverno for the other namespaces. By default, `kube-system` and Kyverno's own namespace;
+  call Kyverno for the other namespaces. By default, `kube-system` and Kyverno's own namespace. Only the webhooks
+  that evaluate policies count (`vpol.validate.kyverno.svc`, `nvpol.validate.kyverno.svc`, `validate.kyverno.svc`):
+  the same object holds others, called for every namespace, that evaluate none. A policy webhook with an
+  `objectSelector` protects no namespace: whoever creates the pod chooses its labels;
 - Kyverno's resource filters (`resourceFilters` in its ConfigMap, entries `[<Kind>,<Namespace>,<Name>]`). By
   default they leave out `kube-system`, `kube-public`, `kube-node-lease` and Kyverno's namespace. A filter that
   names pods (`[Pod,shop,debug-*]`) counts for the whole namespace: whoever creates the pod chooses its name.

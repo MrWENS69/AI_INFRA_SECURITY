@@ -59,7 +59,9 @@ minor version may change Python import paths, never the command line without a n
   called for are now read from the webhook itself, the resource filters from Kyverno's ConfigMap, with Kyverno's
   own matching rules; a namespace it leaves out is not counted as protected, and the output names it with the
   reason. A filter that names pods of a namespace counts for the whole namespace. When the ConfigMap cannot be
-  read, the default filters are assumed and said. The Helm chart's role gets that one ConfigMap, by name. (#303)
+  read, the default filters are assumed and said. The Helm chart's role gets that one ConfigMap, by name.
+  Checked on a cluster where Kyverno 1.20.0 runs: with the policies set to reject, the same privileged pod is
+  refused in `default` and admitted in `kube-system`, `kube-public` and `kube-node-lease`. (#303)
 - The weekly update of the pinned scanners was never delivered: the job pushed a branch that changes workflow
   files, which the token of a job may not do, so its first scheduled run failed and no issue was opened. The
   update now comes as a patch, in an issue labelled `dependencies` and as an artifact of the run, and the job
