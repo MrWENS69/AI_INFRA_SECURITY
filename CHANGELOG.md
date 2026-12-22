@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.5 - 2026-12-22 - SLES 12 and 16, extended support streams, eligible directory roles, peered networks
+
+Helm chart 0.3.5 (appVersion 0.4.5).
+
+Host packages now cover SUSE Linux Enterprise Server 12 SP5 and 16, and a Red Hat host held on an extended
+support stream can be declared so that its own fixes are looked up. On Azure, a user who is eligible for a
+directory role is one activation away from it, a private endpoint is reached from a peered network, and the
+security groups behind an application gateway are read. The package lookups were checked on real package sets
+read from the vendors' public images.
+
 ### Added
 
 - `aisec research versions`: host packages of **SLES 16** and **SLES 12 SP5**. Release 16 is one name at the
