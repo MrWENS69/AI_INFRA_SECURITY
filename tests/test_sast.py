@@ -2,6 +2,7 @@
 checked by `semgrep --test` in CI) and `aisec sast` for projects that live elsewhere. Fixture: the real Semgrep
 output of the profile on its own test file (paths anonymised)."""
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -13,9 +14,28 @@ from aisec.collectors.sast import semgrep as sast
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 ROOT = FIX.parents[1]
-RULES = {"php-sql-built-with-string-operations": 4, "php-xss-request-data-echoed": 2, "php-include-from-request-data": 2,
-         "php-command-from-request-data": 2, "php-unserialize-request-data": 2, "php-weak-session-cookie": 3,
-         "php-state-change-without-csrf-check": 1, "php-hardcoded-credentials": 3}
+
+
+def annotated(path: Path) -> dict[str, int]:
+    """How many matches the annotations of a rule test file announce, rule by rule (`ruleid: <rule>`)."""
+    counts: dict[str, int] = {}
+    for rule in re.findall(r"\bruleid:\s*([\w-]+)", path.read_text()):
+        counts[rule] = counts.get(rule, 0) + 1
+    return counts
+
+
+# What a scan of the PHP test file must report: what its annotations announce. Read from the file, so that a
+# rule added there cannot leave these tests behind (they compared with a list of 8 rules when the profile had
+# 12, and nothing ran them: #323)
+RULES = annotated(ROOT / ".semgrep" / "php-rules.php")
+
+
+def test_the_expected_matches_are_read_from_the_annotations():
+    assert len(RULES) >= 12 and RULES["php-sql-built-with-string-operations"] == 4 and RULES["php-wordpress-query-without-prepare"] == 2
+    import yaml
+
+    # every rule of the profile has at least one annotated match, and no annotation names a rule that is not there
+    assert set(RULES) == {r["id"] for r in yaml.safe_load((ROOT / ".semgrep" / "php-rules.yml").read_text())["rules"]}
 
 
 def test_semgrep_command_scans_in_place(tmp_path):

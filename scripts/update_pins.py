@@ -59,6 +59,7 @@ TOOLS = [
                                  Pin("TRIVY_SHA256_ARM64", "sha:trivy_{v}_Linux-ARM64.tar.gz")]},
         checksums="trivy_{v}_checksums.txt"),
     Tool("nuclei", ("github", "projectdiscovery/nuclei"), {
+        ".github/workflows/security-pipeline.yml": [Pin("NUCLEI_VERSION"), Pin("NUCLEI_SHA256", "sha:nuclei_{v}_linux_amd64.zip")],
         "deploy/Containerfile": [Pin("NUCLEI_VERSION"), Pin("NUCLEI_SHA256_AMD64", "sha:nuclei_{v}_linux_amd64.zip"),
                                  Pin("NUCLEI_SHA256_ARM64", "sha:nuclei_{v}_linux_arm64.zip")]},
         checksums="nuclei_{v}_checksums.txt"),

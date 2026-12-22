@@ -47,3 +47,30 @@ def test_nuclei_against_the_lab(tmp_path):
     text = out.read_text()
     assert '"response"' not in text and "lab-only-not-a-real-secret" not in text
     assert any(f.rule_id == "laravel-env" for f in ingest.load_file(out))
+
+
+def test_a_scan_with_a_single_result_is_read(tmp_path):
+    """#323: nuclei writes one line per result, and a file with one line is read as one JSON object, not as a list
+    of one. Seen with the real nuclei on a site with one finding: the file was not recognised at all."""
+    lines = [line for line in (FIX.parent / "nuclei.jsonl").read_text().split("\n") if line.strip()]
+    for n, line in enumerate(lines):
+        one = tmp_path / f"one-{n}.jsonl"
+        one.write_text(line + "\n")
+        found = ingest.load_file(one)
+        assert len(found) == 1 and found[0].rule_id == json.loads(line)["template-id"]
+        assert found == ingest.parse([json.loads(line)])        # the same finding as a list of one
+    assert not ingest.nuclei.detect({"template-id": "x"}) and not ingest.nuclei.detect([]) and not ingest.nuclei.detect({})
+
+
+def test_one_record_of_a_line_oriented_output_is_recognised_as_the_whole_file_is(tmp_path):
+    """The same for every scanner output that is one record per line: a run with one record must not change what
+    the file is taken for."""
+    for name in ("nuclei.jsonl", "falco/events.jsonl", "falco/k8s-events.jsonl", "llm-gateway/gateway.jsonl",
+                 "trufflehog/trufflehog.jsonl"):
+        whole = ingest.detect_format(ingest.read_json_any(FIX.parent / name))
+        lines = [line for line in (FIX.parent / name).read_text().split("\n") if line.strip()]
+        assert len(lines) > 1
+        for n, line in enumerate(lines):
+            one = tmp_path / f"{whole}-{n}.jsonl"
+            one.write_text(line + "\n")
+            assert ingest.detect_format(ingest.read_json_any(one)) == whole, (name, n)

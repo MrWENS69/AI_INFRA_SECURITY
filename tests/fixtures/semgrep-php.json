@@ -514,6 +514,168 @@
     "validation_state": "NO_VALIDATOR",
     "engine_kind": "OSS"
    }
+  },
+  {
+   "check_id": "semgrep.php-laravel-raw-sql-with-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 122,
+    "col": 24,
+    "offset": 4544
+   },
+   "end": {
+    "line": 122,
+    "col": 29,
+    "offset": 4549
+   },
+   "extra": {
+    "message": "Request data reaches a raw SQL fragment (DB::raw, whereRaw, selectRaw, orderByRaw, DB::statement / select). Raw fragments are not escaped. Use the query builder with bound values (where('col', $value)) or bindings ([$value]).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-laravel-raw-sql-with-request-data",
+   "path": "app/index.php",
+   "start": {
+    "line": 124,
+    "col": 16,
+    "offset": 4620
+   },
+   "end": {
+    "line": 124,
+    "col": 82,
+    "offset": 4686
+   },
+   "extra": {
+    "message": "Request data reaches a raw SQL fragment (DB::raw, whereRaw, selectRaw, orderByRaw, DB::statement / select). Raw fragments are not escaped. Use the query builder with bound values (where('col', $value)) or bindings ([$value]).",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-symfony-process-from-shell-string",
+   "path": "app/index.php",
+   "start": {
+    "line": 134,
+    "col": 5,
+    "offset": 5041
+   },
+   "end": {
+    "line": 134,
+    "col": 67,
+    "offset": 5103
+   },
+   "extra": {
+    "message": "Process::fromShellCommandline runs a whole string through a shell. With a variable in it, anything a user controls runs as a command. Use new Process([$command, $arg1, ...]) with an argument array.",
+    "metadata": {
+     "cwe": "CWE-78: OS Command Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-wordpress-query-without-prepare",
+   "path": "app/index.php",
+   "start": {
+    "line": 145,
+    "col": 5,
+    "offset": 5472
+   },
+   "end": {
+    "line": 145,
+    "col": 80,
+    "offset": 5547
+   },
+   "extra": {
+    "message": "SQL built from strings is sent through $wpdb without $wpdb->prepare(). Wrap the query in $wpdb->prepare() with %s / %d placeholders.",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-wordpress-query-without-prepare",
+   "path": "app/index.php",
+   "start": {
+    "line": 147,
+    "col": 5,
+    "offset": 5604
+   },
+   "end": {
+    "line": 147,
+    "col": 68,
+    "offset": 5667
+   },
+   "extra": {
+    "message": "SQL built from strings is sent through $wpdb without $wpdb->prepare(). Wrap the query in $wpdb->prepare() with %s / %d placeholders.",
+    "metadata": {
+     "cwe": "CWE-89: SQL Injection",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "ERROR",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
+  },
+  {
+   "check_id": "semgrep.php-wordpress-handler-without-nonce",
+   "path": "app/index.php",
+   "start": {
+    "line": 155,
+    "col": 5,
+    "offset": 5936
+   },
+   "end": {
+    "line": 155,
+    "col": 72,
+    "offset": 6003
+   },
+   "extra": {
+    "message": "A WordPress handler writes request data ($_POST / $_GET / $_REQUEST) without checking a nonce or the user's capability. Any page the victim visits can send that request with their session (CSRF), or any logged-in user can call it. Add check_ajax_referer() / check_admin_referer() / wp_verify_nonce() and current_user_can().",
+    "metadata": {
+     "cwe": "CWE-352: Cross-Site Request Forgery",
+     "category": "security",
+     "profile": "php"
+    },
+    "severity": "WARNING",
+    "fingerprint": "requires login",
+    "lines": "requires login",
+    "validation_state": "NO_VALIDATOR",
+    "engine_kind": "OSS"
+   }
   }
  ],
  "errors": [],

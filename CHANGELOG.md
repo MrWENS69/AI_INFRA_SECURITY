@@ -15,8 +15,22 @@ minor version may change Python import paths, never the command line without a n
   (`validate.kyverno.svc-ignore`), and the `ValidatingPolicy` form is enforced by that Kyverno too. Nothing in
   the collector had to change. (#321)
 
+### Changed
+
+- Tests that ran in no CI job now run in one. Six tests were skipped everywhere: `aisec scan sast` with the real
+  Semgrep (PHP and LLM profiles), `aisec scan trivy` and the SBOM of an image with the real Trivy,
+  `aisec scan nuclei` on the web lab with the real nuclei, and the input guard's classifier with its model. One
+  had been failing unseen (it expected 8 PHP rules, the profile has 12; its expectations are now read from the
+  annotations of the rule file) and one found the nuclei defect below. In the CI's full run, a test skipped for
+  a reason that `tests/conftest.py` does not declare now fails the job; the self-test against a local model is
+  the one declared as run by no job. (#323)
+
 ### Fixed
 
+- A nuclei scan that finds exactly one thing was not read: nuclei writes one result per line, a file with one
+  line is read as one JSON object, and the parser only recognised a list. The file was refused ("unrecognized
+  scanner output format") and its finding lost. Seen with the real nuclei 3.11.1 on a site with a single
+  exposure; two results or more were read correctly. (#324)
 - `aisec fuzz k8s` and `aisec recon k8s` with a Kyverno CLI of 1.17 to 1.19, found by running the two policy
   files of this repository with six CLIs (1.15.2, 1.16.4, 1.17.2, 1.18.2, 1.19.2, 1.20.0). Three defects: the
   1.19 CLI prints a deprecation warning before its report when it is given a `ClusterPolicy`, and the report was

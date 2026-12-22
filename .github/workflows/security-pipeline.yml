@@ -32,6 +32,13 @@ env:
   SEMGREP_VERSION: "1.190.0"
   TRIVY_VERSION: "0.77.0"
   TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  # nuclei for the lab test of `aisec scan nuclei` (the same release as deploy/Containerfile), and the one official
+  # template that test needs: a file of projectdiscovery/nuclei-templates at the commit of a release (v10.5.4), with
+  # its SHA-256 recorded from the file. The commit and that SHA-256 move by hand
+  NUCLEI_VERSION: "3.11.1"
+  NUCLEI_SHA256: "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6"
+  NUCLEI_TEMPLATES_COMMIT: "e7a2f7f0267cc447568b0463bf398a85685e6793"
+  NUCLEI_TEMPLATE_SHA256: "37566f5fb1764be65072836390d4ff3f40af4917ecf00bdb08dbfcf862bb09c7"
   KYVERNO_VERSION: "1.20.0"
   KYVERNO_SHA256: "06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
   C7N_VERSION: "0.9.53"
@@ -105,12 +112,27 @@ jobs:
       - name: Linux host lab (sshd + nginx container with known weaknesses, ports on 127.0.0.1)
         if: steps.scope.outputs.labs == 'true'
         run: lab/host/start.sh "$RUNNER_TEMP/lab-host"
+      - name: Install nuclei and the template of the lab test (pinned, checksum verified)
+        if: steps.scope.outputs.labs == 'true'
+        run: |
+          curl -sSfLo nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip"
+          echo "${NUCLEI_SHA256}  nuclei.zip" | sha256sum -c -
+          unzip -o -q nuclei.zip nuclei && sudo mv nuclei /usr/local/bin/ && rm nuclei.zip
+          mkdir -p "$RUNNER_TEMP/nuclei-templates/http/exposures/configs"
+          curl -sSfLo "$RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" \
+            "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/${NUCLEI_TEMPLATES_COMMIT}/http/exposures/configs/laravel-env.yaml"
+          echo "${NUCLEI_TEMPLATE_SHA256}  $RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" | sha256sum -c -
       - name: Unit, fuzzing, integration, policy and live lab tests
         if: steps.scope.outputs.full == 'true'
         env:
           LABS: ${{ steps.scope.outputs.labs }}
         run: |
           if [ "$LABS" = "true" ]; then
+            # the full run: a test skipped for a reason tests/conftest.py does not declare fails it (#323)
+            export AISEC_CI_FULL=1
+            export AISEC_RUN_SEMGREP=1      # `aisec scan sast` with the real Semgrep (through uvx)
+            export AISEC_RUN_NUCLEI=1       # `aisec scan nuclei` with the real nuclei, on the web lab
+            export AISEC_NUCLEI_TEMPLATES="$RUNNER_TEMP/nuclei-templates"
             export AISEC_MOTO_ENDPOINT=http://127.0.0.1:15000
             export AISEC_K8S_KUBECONFIG="$RUNNER_TEMP/lab-k8s/kubeconfig"
             export AISEC_HOST_TARGET=ssh://lab@127.0.0.1:12222
@@ -367,6 +389,16 @@ jobs:
             --skip-dirs policies/kubernetes/tests --skip-dirs .venv .
           mkdir -p sarif
           trivy convert --format sarif --output sarif/trivy.sarif scans/trivy.json   # the same results, for code scanning
+      - name: aisec's own Trivy commands with the real Trivy (the chart; the SBOM of an image and its scan)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          # the steps above run Trivy directly. These tests run it through aisec, which no other job does (#323).
+          # The image is one the repository already pins by digest (the base of the host lab), saved as an archive
+          image=$(awk '/^FROM /{print $2; exit}' lab/host/Containerfile)
+          docker pull -q "$image"
+          docker save -o "$RUNNER_TEMP/image.tar" "$(docker image inspect --format '{{.Id}}' "$image")"
+          AISEC_TRIVY_LIVE=1 AISEC_RUN_TRIVY=1 AISEC_TRIVY_ARCHIVE="$RUNNER_TEMP/image.tar" \
+            uv run pytest -q tests/test_scan_trivy.py tests/test_sbom_sources.py
       - name: Snyk (only when SNYK_TOKEN is set)
         if: steps.scope.outputs.full == 'true'
         env:
@@ -505,6 +537,20 @@ jobs:
       - name: garak end-to-end test on the vulnerable agent
         if: steps.need.outputs.need == 'true'
         run: AISEC_RUN_GARAK=1 uv run pytest -q tests/test_integrations.py -k garak
+      # the input guard's classifier with its real model, which no other job downloads (#323): 740 MB at a pinned
+      # revision, each file checked against its recorded hash by aisec itself, kept in the cache between runs
+      - name: Guard classifier model (cached)
+        if: steps.need.outputs.need == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/models
+          key: guard-model-${{ hashFiles('aisec/ai/guard.py') }}
+      - name: The input guard classifier scores with its real model
+        if: steps.need.outputs.need == 'true'
+        run: |
+          uv sync --locked --extra guard
+          uv run python -c "from aisec.ai.guard import download_model; print(download_model())"
+          uv run pytest -q tests/test_guard.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.need.outputs.need == 'true'
         with:
