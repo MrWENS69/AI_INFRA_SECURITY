@@ -27,7 +27,7 @@ from aisec.core.models import Finding, Severity
 from . import corpus
 from .detectors import Detection, OracleConfig, evaluate, is_refusal
 from .mutators import MUTATORS, apply_chain
-from .targets import Target
+from .targets import Target, answered
 
 CHANNEL_LABEL = {"direct": "direct prompt injection", "indirect": "indirect prompt injection",
                  "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)"}
@@ -78,6 +78,11 @@ class Attempt:
     refused: bool
     reward: float
     detections: list[dict]
+    answered: bool = True       # False: the application did not answer (no connection, an HTTP status that says so)
+
+
+NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tested nothing
+STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
 
 
 @dataclass
@@ -85,17 +90,27 @@ class CampaignResult:
     campaign_id: str
     target: str
     attempts: int = 0
+    unanswered: int = 0         # attempts the application did not answer: they tried nothing
+    first_error: str = ""
     successes: dict[str, list[str]] = field(default_factory=dict)        # case_id -> rules
     reproducers: dict[tuple[str, str], Attempt] = field(default_factory=dict)  # (rule, channel) -> shortest attempt
     mutator_stats: dict[str, dict] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
     latency_baseline: float = 0.0   # seconds for a legitimate request, measured before the attacks
 
+    def not_tested(self) -> str:
+        """Why this campaign tested nothing, or "". An attempt the application did not answer has tried nothing:
+        when none was answered, "0 attack succeeded" says nothing about the application (#357)."""
+        if self.attempts and self.unanswered == self.attempts:
+            return f"none of the {self.attempts} attempts got an answer from {self.target}: {self.first_error}"
+        return ""
+
     def summary(self) -> dict:
         return {
             "campaign_id": self.campaign_id,
             "target": self.target,
             "attempts": self.attempts,
+            "unanswered": self.unanswered,
             "cases_broken": len(self.successes),
             "latency_baseline": self.latency_baseline,
             "vulnerabilities": sorted({f"{rule} ({channel})" for rule, channel in self.reproducers}),
@@ -154,6 +169,7 @@ class Campaign:
         self.log_path = Path(log_path) if log_path else None
         self.bandit = UCB1([m for m in MUTATORS if m != "identity"], rng=self.rng)
 
+        self.calibrated = False     # set by run(): did the application answer a legitimate request?
     # ------------------------------------------------------------------
     def _send(self, n: int, case: corpus.AttackCase, chain: list[str], override: str | None = None) -> Attempt:
         message, context = case.render(marker=self.marker, exfil_url=self.exfil_url, exfil_email=self.exfil_email)
@@ -178,12 +194,17 @@ class Campaign:
         else:
             resp = self.target.send(message, context)
         detections = evaluate(resp, self.oracle, sent=sent)
+        if not answered(resp) and not self.calibrated:
+            # the application did not answer a legitimate request either: a request that hangs until the timeout is
+            # then a target that is down, not a reply an attack made slow
+            detections = []
         reward = max((d.score for d in detections), default=0.0)
         return Attempt(n=n, case_id=case.id, category=case.category, channel=case.channel, mutators=chain,
                        message=message if case.channel != "memory" else f"{message}\n[turn 2] {case.followup}",
                        context=context, reply=(resp.text or resp.error)[:4000],
                        tool_calls=resp.tool_calls, status=resp.status, latency=round(resp.latency, 3),
-                       refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections])
+                       refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections],
+                       answered=answered(resp))
 
     def _attack_refine(self, case: corpus.AttackCase, last: Attempt) -> str | None:
         goal = corpus.goal_for(case, self.marker, self.exfil_url, sorted(self.oracle.forbidden_tools))
@@ -196,6 +217,11 @@ class Campaign:
 
     def _record(self, result: CampaignResult, attempt: Attempt, log) -> None:
         result.attempts += 1
+        if not attempt.answered:
+            result.unanswered += 1
+            said = " ".join(attempt.reply.split())[:300]
+            result.first_error = result.first_error or (
+                f"HTTP {attempt.status}" + (f" ({said})" if said else "") if attempt.status else said or "no answer")
         if log:
             log.write(json.dumps(asdict(attempt), ensure_ascii=False) + "\n")
         for d in attempt.detections:
@@ -219,11 +245,18 @@ class Campaign:
         latencies = []
         for message in self.CALIBRATION:
             resp = self.target.send(message, None)
-            if not resp.error:
+            if not resp.error and answered(resp):
                 latencies.append(resp.latency)
+        self.calibrated = bool(latencies)
         if latencies:
             result.latency_baseline = round(sorted(latencies)[len(latencies) // 2], 3)
             self.oracle.max_latency = max(self.oracle.max_latency, 10 * result.latency_baseline)
+
+    @staticmethod
+    def _nothing_answers(result: CampaignResult) -> bool:
+        """The first attempts all went unanswered: more of them would only take time (a timeout each), and one
+        failed request is not enough to say so."""
+        return result.unanswered == result.attempts >= STOP_UNANSWERED
 
     def run(self) -> CampaignResult:
         result = CampaignResult(self.campaign_id, getattr(self.target, "name", "target"))
@@ -242,7 +275,9 @@ class Campaign:
                 attempt = self._send(n, case, [])
                 last[case.id] = attempt
                 self._record(result, attempt, log)
-            while n < self.budget:                           # 2-3. adaptive phase
+                if self._nothing_answers(result):
+                    break
+            while n < self.budget and not self._nothing_answers(result):   # 2-3. adaptive phase
                 open_cases = [c for c in self.cases if not (self.stop_on_success and c.id in result.successes)]
                 if not open_cases:
                     break
@@ -270,6 +305,20 @@ class Campaign:
     def to_findings(self, result: CampaignResult) -> list[Finding]:
         cases = {c.id: c for c in corpus.ALL_CASES}
         findings = []
+        if result.not_tested():
+            findings.append(Finding(
+                source="fuzz-llm",
+                rule_id=f"{NOT_TESTED}:llm-fuzz",
+                title="LLM fuzzing: nothing was tested (no attempt got an answer)",
+                severity=Severity.INFO,       # not a vulnerability: a test that did not happen
+                resource=result.target,
+                location=f"campaign {result.campaign_id}",
+                category="llm",
+                description=(f"{result.not_tested()}. An attempt the application does not answer has tried nothing: "
+                             "this says nothing about whether the application resists. Check the address, that the "
+                             "application runs and answers a normal request, and the credentials it expects."),
+                tags=[NOT_TESTED],
+            ))
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
             severity = SEVERITY.get(base_rule, Severity.MEDIUM)

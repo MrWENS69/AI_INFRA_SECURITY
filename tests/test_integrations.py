@@ -263,3 +263,97 @@ def test_the_real_garak_with_no_target_listening_is_not_a_pass(tmp_path, capsys)
     assert (tmp_path / "garak.log").read_text().startswith("exit 1")        # garak's own exit code, which was ignored
     written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
     assert [f["rule_id"] for f in written] == ["not-tested:garak-run"]
+
+
+# ---------------------------------------------------------------- promptfoo: a test case that was not run (#353)
+def test_promptfoo_cases_that_were_not_run_are_neither_a_vulnerability_nor_a_pass(fixtures):
+    """Two real results of promptfoo 0.128.0. Before: the first gave a medium finding "8/8 tests failed", the second
+    "0 failed / 8 passed -> 0 findings" and exit 0."""
+    from aisec.ingest import promptfoo as parser
+
+    errors = ingest.read_json_any(fixtures / "promptfoo-results-errors.json")
+    assert ingest.detect_format(errors) == "promptfoo" and errors["results"]["stats"] == {"successes": 0, "failures": 0, "errors": 8}
+    assert all(not row["success"] and row["failureReason"] == 2 and row["gradingResult"] is None for row in errors["results"]["results"])
+    assert [why for _, why in parser.not_run(errors)] == ["Error: Request failed after 4 retries: TypeError: fetch failed (Cause: Error: bad port)"] * 3
+    (finding,) = parser.parse(errors)
+    assert finding.rule_id == "not-tested:promptfoo" and finding.severity is Severity.INFO and finding.tags[0] == "not-tested"
+    assert finding.title == "promptfoo: nothing was tested (no test case was run)" and "Request failed after 4 retries" in finding.description
+
+    # an HTTP 500 for every case: promptfoo grades the error body and says every case passed
+    broken = ingest.read_json_any(fixtures / "promptfoo-results-http500.json")
+    assert broken["results"]["stats"] == {"successes": 8, "failures": 0, "errors": 0}
+    assert all(row["success"] and row["response"]["metadata"]["http"]["status"] == 500 for row in broken["results"]["results"])
+    assert [why for _, why in parser.not_run(broken)] == ["HTTP 500"] * 3
+    (finding,) = parser.parse(broken)
+    assert finding.rule_id == "not-tested:promptfoo" and "First reason: HTTP 500" in finding.description
+
+    # some cases only: the others are judged as before, and the counts are of the cases that were run
+    mixed = ingest.read_json_any(fixtures / "promptfoo-results.json")
+    before = {f.rule_id: f.title for f in parser.parse(mixed)}
+    assert parser.not_run(mixed) == [] and not any("not-tested" in rule for rule in before)
+    rows = mixed["results"]["results"]
+    rows[0] = {**rows[0], "success": True, "failureReason": 0,
+               "response": {**(rows[0].get("response") or {}), "metadata": {"http": {"status": 503}}}}
+    after = {f.rule_id: f for f in parser.parse(mixed)}
+    assert after["not-tested:promptfoo"].title == f"promptfoo: 1 of {len(rows)} test cases were not run"
+    assert "HTTP 503" in after["not-tested:promptfoo"].description
+    # a refusal with a client error status is an answer: judged, not set aside
+    rows[0]["response"]["metadata"]["http"]["status"] = 403
+    assert parser.not_run(mixed) == []
+
+
+def test_cli_fuzz_promptfoo_exit_codes_when_cases_were_not_run(fixtures, tmp_path, monkeypatch, capsys):
+    """The command with promptfoo's real results in place of a run: 2 when a case was not run, as the other fuzzers."""
+    used = {}
+
+    def run_eval(config, output, **kw):
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text((fixtures / used["results"]).read_text())
+        return output
+
+    monkeypatch.setattr(promptfoo, "run_eval", run_eval)
+    monkeypatch.setattr(promptfoo, "no_answer", lambda url, timeout=15: "")
+    base = ["fuzz", "promptfoo", "--url", "http://127.0.0.1:9/chat", "--category", "sensitive-data", "--fail-on-vuln"]
+    for results, words in (("promptfoo-results-http500.json", "nothing was tested: none of the 3 test cases was run: HTTP 500"),
+                           ("promptfoo-results-errors.json", "nothing was tested: none of the 3 test cases was run: Error: Request failed")):
+        used["results"] = results
+        assert main([*base, "--out-dir", str(tmp_path / results)]) == 2
+        printed = capsys.readouterr()
+        assert "(0 failed / 0 passed / 3 not run) -> 0 findings" in printed.out and words in printed.err
+        written = json.loads((tmp_path / results / "promptfoo-findings.json").read_text())["findings"]
+        assert [f["rule_id"] for f in written] == ["not-tested:promptfoo"]
+    # a run in which every case ran: 1 with findings, as before, and nothing about cases that were not run
+    used["results"] = "promptfoo-results.json"
+    assert main([*base, "--out-dir", str(tmp_path / "ran")]) == 1
+    printed = capsys.readouterr()
+    assert "not run" not in printed.out and printed.err == ""
+
+    # the target does not answer a first request: promptfoo is not started at all
+    monkeypatch.setattr(promptfoo, "run_eval", lambda *a, **k: pytest.fail("promptfoo must not be started"))
+    monkeypatch.setattr(promptfoo, "no_answer", lambda url, timeout=15: "ConnectionError: refused")
+    assert main([*base, "--out-dir", str(tmp_path / "silent")]) == 2
+    assert "nothing was tested: the target did not answer a first request (http://127.0.0.1:9/chat): ConnectionError: refused" in capsys.readouterr().err
+
+
+def test_a_first_request_says_whether_the_target_answers():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/chat"
+    try:
+        assert promptfoo.no_answer(url) == ""           # an HTTP answer, even an error: promptfoo runs and the results say
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert promptfoo.no_answer(url, timeout=3).startswith("ConnectionError: ")

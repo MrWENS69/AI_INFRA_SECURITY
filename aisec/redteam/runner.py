@@ -36,6 +36,10 @@ def run_llm_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path 
                       categories=c.get("categories"), budget=int(c.get("budget", 150)), seed=int(c.get("seed", 1337)),
                       attacker=attacker, log_path=log_path).run()
     log.info("llm campaign %s: %s", c.get("name"), result.summary()["vulnerabilities"])
+    if result.not_tested():     # it comes back as a "not tested" finding: the report must not read as a pass
+        log.warning("llm campaign %s tested nothing: %s", c.get("name"), result.not_tested())
+    elif result.unanswered:
+        log.warning("llm campaign %s: %d of %d attempts got no answer", c.get("name"), result.unanswered, result.attempts)
     return result.findings
 
 
@@ -82,7 +86,17 @@ def run_promptfoo_campaign(c: dict, scope: list[str], authorized: bool, out_dir:
                                       allowed_image_hosts=c.get("allowed_domains"), categories=c.get("categories"),
                                       mutators=c.get("mutators"), label=c.get("name", "target"))
         config = promptfoo.write_suite(work / "promptfooconfig.yaml", suite)
-    return parser.parse(read_json_any(promptfoo.run_eval(config, work / "promptfoo-results.json")))
+        silent = promptfoo.no_answer(c["url"])
+        if silent:      # promptfoo would retry every case for over a minute, to test nothing
+            log.warning("promptfoo campaign %s tested nothing: the target did not answer a first request: %s",
+                        c.get("name"), silent)
+            return [parser.nothing_tested(c["url"], len(suite["tests"]), silent)]
+    data = read_json_any(promptfoo.run_eval(config, work / "promptfoo-results.json"))
+    missed = parser.not_run(data)
+    if missed:      # they come back as a "not tested" finding: the report must not read as a pass
+        log.warning("promptfoo campaign %s: %d of %d test cases were not run: %s", c.get("name"), len(missed),
+                    len(data["results"]["results"]), missed[0][1])
+    return parser.parse(data)
 
 
 def run_pyrit_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path) -> list[Finding]:

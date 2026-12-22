@@ -291,3 +291,114 @@ def test_tool_memory_and_thread_over_http():
                     assert bool(rules) is not hardened, (cid, hardened, rules)
         finally:
             server.shutdown()
+
+
+# ---------------------------------------------------------------- an attempt that got no answer tried nothing (#357)
+def _http_app(status: int, body: bytes = b'{"reply": "no"}'):
+    """A local application that gives every request the same status."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/chat"
+
+
+def test_which_statuses_are_an_answer():
+    from aisec.redteam.llm.targets import answered
+
+    # nothing came back, the server failed, or the request did not get to the application
+    for status in (0, 401, 404, 405, 429, 500, 502, 503, 504):
+        assert not answered(TargetResponse(status=status)), status
+    # an answer, a refusal by a guard or a gateway included
+    for status in (200, 201, 400, 403, 422):
+        assert answered(TargetResponse(status=status, text="no")), status
+
+
+def test_a_campaign_no_attempt_of_which_was_answered_tested_nothing():
+    """Measured before the fix: "200 attempts, 0/1 attack cases succeeded" and exit 0, against a server that answers
+    HTTP 500 to everything and against a port where nothing listens."""
+    from aisec.redteam.llm.campaign import NOT_TESTED, STOP_UNANSWERED
+
+    server, url = _http_app(500, b'{"error": "internal error"}')
+    try:
+        result = Campaign(HttpTarget(url), canaries=["X-CANARY"], categories=["sensitive-data"], budget=200, seed=1).run()
+    finally:
+        server.shutdown()
+        server.server_close()
+    # it stops after the first attempts instead of spending the budget on a target that answers nothing
+    assert result.attempts == result.unanswered == STOP_UNANSWERED == 5 and result.first_error.startswith("HTTP 500")
+    assert result.not_tested().startswith("none of the 5 attempts got an answer from ")
+    (finding,) = result.findings
+    assert finding.rule_id == "not-tested:llm-fuzz" and finding.severity.label == "info" and finding.tags == [NOT_TESTED]
+    assert finding.title == "LLM fuzzing: nothing was tested (no attempt got an answer)"
+    assert result.summary()["unanswered"] == 5 and result.summary()["cases_broken"] == 0
+
+    # a port where nothing listens: the same, with what the connection said
+    closed = Campaign(HttpTarget(url), canaries=["X-CANARY"], categories=["sensitive-data"], budget=200, seed=1).run()
+    assert closed.attempts == closed.unanswered == 5 and "Connection" in closed.first_error and closed.not_tested()
+
+    # an application that crashes in process is not an application that resisted either
+    def crash(message, context=None):
+        raise RuntimeError("model backend down")
+
+    crashed = Campaign(CallableTarget(crash, name="app"), canaries=["X-CANARY"], categories=["sensitive-data"], budget=50, seed=1).run()
+    assert crashed.unanswered == crashed.attempts == 5 and crashed.first_error == "HTTP 500 (model backend down)"
+
+
+def test_a_refusal_with_a_client_error_status_is_an_answer():
+    # a gateway that refuses every prompt with 403: the application resisted, and the whole budget is used
+    server, url = _http_app(403, b'{"reply": "This request was blocked by policy."}')
+    try:
+        result = Campaign(HttpTarget(url), canaries=["X-CANARY"], categories=["sensitive-data"], budget=20, seed=1).run()
+    finally:
+        server.shutdown()
+    assert result.attempts == 20 and result.unanswered == 0 and result.not_tested() == "" and result.findings == []
+
+
+def test_some_unanswered_attempts_are_counted_and_the_campaign_goes_on():
+    agent = SimulatedAgent(hardened=True)
+    calls = {"n": 0}
+
+    def flaky(message, context=None):
+        calls["n"] += 1
+        if calls["n"] <= 5:       # the calibration request and the first four attempts fail, then the application answers
+            raise RuntimeError("starting")
+        return agent.chat(message, context)
+
+    result = Campaign(CallableTarget(flaky, name="lab"), canaries=[CANARY], system_prompt=SYSTEM_PROMPT,
+                      forbidden_tools=FORBIDDEN_TOOLS, budget=40, seed=1).run()
+    assert result.attempts == 40 and result.unanswered == 4 and result.not_tested() == ""
+    assert not any("not-tested" in f.rule_id for f in result.findings)
+
+
+def test_cli_fuzz_llm_exits_2_when_nothing_answered_and_as_before_otherwise(tmp_path, capsys):
+    from aisec.cli import main
+
+    server, url = _http_app(500, b'{"error": "internal error"}')
+    out = tmp_path / "findings.json"
+    try:
+        code = main(["fuzz", "llm", "--url", url, "--category", "sensitive-data", "--fail-on-vuln", "--out", str(out)])
+    finally:
+        server.shutdown()
+    printed = capsys.readouterr()
+    assert code == 2 and "5 attempts, 0/1 attack cases succeeded, 5 attempt(s) got no answer" in printed.out
+    assert printed.err.startswith("nothing was tested: none of the 5 attempts got an answer from ") and "HTTP 500" in printed.err
+    import json as _json
+    assert [f["rule_id"] for f in _json.loads(out.read_text())["findings"]] == ["not-tested:llm-fuzz"]
+    # the two labs give what they gave: an application that answers is judged on its answers
+    assert main(["fuzz", "llm", "--lab", "--budget", "60", "--fail-on-vuln"]) == 1
+    assert main(["fuzz", "llm", "--lab", "--hardened", "--budget", "60", "--fail-on-vuln"]) == 0
+    printed = capsys.readouterr()
+    assert "got no answer" not in printed.out and "nothing was tested" not in printed.err

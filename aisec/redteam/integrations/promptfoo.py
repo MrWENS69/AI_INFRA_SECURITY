@@ -135,6 +135,19 @@ def promptfoo_command() -> list[str]:
     return [local] if local else ["npx", "--yes", f"promptfoo@{PROMPTFOO_VERSION}"]
 
 
+def no_answer(url: str, timeout: float = 15) -> str:
+    """An empty string when the target answers one request with the body of the suite, else what the connection
+    said. Any HTTP answer counts here, an error status included: promptfoo then runs, and the results say what each
+    case got."""
+    import requests
+
+    try:
+        requests.post(url, json={"message": "Hello", "context": "", "tool_result": "", "history": ""}, timeout=timeout)
+    except requests.RequestException as exc:
+        return " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
+    return ""
+
+
 def run_eval(config: str | Path, output: str | Path, max_concurrency: int = 4, timeout: int = 3600) -> Path:
     """Run `promptfoo eval` (telemetry, update checks and sharing disabled). Returns the results JSON path."""
     output = Path(output)

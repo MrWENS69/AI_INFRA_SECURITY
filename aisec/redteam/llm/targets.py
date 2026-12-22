@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 
 import requests
 
+from aisec.core.answers import answered_status
 from aisec.core.scope import check_target
 
 
@@ -21,6 +22,13 @@ class TargetResponse:
     status: int = 200
     latency: float = 0.0
     error: str = ""
+
+
+def answered(resp: TargetResponse) -> bool:
+    """Did the application answer? Not when nothing came back (status 0: no connection, a timeout), nor when the
+    status says the request did not get to an answer (aisec.core.answers). An attempt that was not answered has
+    tried nothing: it is not an attack the application resisted."""
+    return answered_status(resp.status)
 
 
 class Target(Protocol):
