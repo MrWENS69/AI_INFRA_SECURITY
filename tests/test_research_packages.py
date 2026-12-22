@@ -199,8 +199,9 @@ def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
-    assert {reasons[i] for i in ("centos", "fedora")} == {"OSV has no advisories for this distribution"}
-    assert reasons["amzn"] == reasons["ol"] and reasons["amzn"].startswith("OSV has no advisories for this distribution; the")
+    assert reasons["centos"].startswith("OSV has no advisories for this distribution, and the repositories of CentOS Stream")
+    assert reasons["amzn"] == reasons["ol"] == reasons["fedora"]
+    assert reasons["amzn"].startswith("OSV has no advisories for this distribution; the")
     assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up")
     assert reasons["unknown-linux"] == "distribution not covered"
 

@@ -34,7 +34,9 @@ real package set); packages installed outside the package manager.
 """
 from __future__ import annotations
 
+import calendar
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from aisec.collectors.intel import updateinfo
@@ -47,6 +49,11 @@ from aisec.core.osv import OsvClient, osv_severity
 RULE = "host-package-vulnerable"
 RULE_UPDATES = "host-packages-updates"
 RULE_NO_FIX = "host-packages-no-fix"
+RULE_STOPPED = "host-advisories-stopped"
+# a repository whose latest security advisory is older than this is reported: "nothing pending" then only means
+# nothing was published. The number of days is a choice made here, not a vendor's rule: the repositories that are
+# fed publish a security advisory every few days.
+STOPPED_AFTER_DAYS = 180
 MAX_DETAILS = 150   # advisories read per package (the kernel has more than a thousand): the most recent ones
 _CVE = re.compile(r"CVE-\d{4}-\d+")
 
@@ -111,10 +118,11 @@ def repositories(os_: dict | None) -> list[str]:
 UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
 NOT_COVERED = {
-    **dict.fromkeys(("centos", "fedora"), "OSV has no advisories for this distribution"),
-    **dict.fromkeys(("amzn", "ol"), "OSV has no advisories for this distribution; the advisories of its own "
-                                    "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10, "
-                                    "with aisec research versions"),
+    "centos": "OSV has no advisories for this distribution, and the repositories of CentOS Stream publish none "
+              "(their index names no updateinfo)",
+    **dict.fromkeys(("amzn", "ol", "fedora"),
+                    "OSV has no advisories for this distribution; the advisories of its own repository are read for "
+                    "Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora, with aisec research versions"),
     "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
             "package set",
     "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
@@ -408,7 +416,24 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
         host, eco, len(sources), per_package, len(per_package), 0, kev, "updateinfo",
         " Read from the security advisories of the distribution's own repository and compared on this machine; a "
         "vulnerability that has no fix yet is not in that source.", manager="rpm")
-    return findings, {**summary, **({"module_streams_not_compared": streams} if streams else {}),
+    until = repos.until(os_)
+    now = inv.get("collected_at") or time.time()
+    if until and (now - calendar.timegm(time.strptime(until, "%Y-%m-%d"))) / 86400 > STOPPED_AFTER_DAYS:
+        findings.append(Finding(
+            source="updateinfo", rule_id=RULE_STOPPED, severity=Severity.MEDIUM, category="sca",
+            title=f"Host {host}: the repository of {eco} has had no security advisory since {until}",
+            resource=f"host {host}", location=f"host {host}",
+            description=f"The latest security advisory in the public repository of {eco} is dated {until}. What "
+                        "is reported for this host stops there: a package with nothing pending is one for which "
+                        "nothing was published, not one without a known vulnerability. Whether the release still "
+                        "gets fixes somewhere else (an extended support channel) is not read.",
+            remediation="Check the support status of this release with its vendor, and move the host to a release "
+                        "that still gets security updates, or to its extended support channel.",
+            fix_available=False, tags=["host-package", eco, "end-of-updates"],
+            raw={"ecosystem": eco, "advisories_until": until}))
+    return findings, {**summary, **({"advisories_until": until} if until else {}),
+                      **({"checksum": "sha1"} if repos.sha1_only(os_) else {}),
+                      **({"module_streams_not_compared": streams} if streams else {}),
                       **({"repositories_not_read": unread} if unread else {})}
 
 

@@ -16,12 +16,14 @@ import argparse
 import gzip
 import hashlib
 import io
+import re
 from html import escape
 from pathlib import Path
 
 from defusedxml import ElementTree
 
 KEEP_ARCH = {"x86_64", "noarch", "src"}
+CVE = re.compile(r"CVE-\d{4}-\d{4,}")
 
 
 def _tag(name: str, attributes: dict[str, str], text: str | None = None, indent: int = 0) -> str:
@@ -49,8 +51,11 @@ def trimmed(source: bytes, names: set[str]) -> bytes:
                   for tag in ("id", "title", "severity") if update.find(tag) is not None]
         lines += [_tag(tag, {"date": update.find(tag).get("date", "")}, indent=2)
                   for tag in ("issued", "updated") if update.find(tag) is not None]
-        lines += ["  <references>", *(_tag("reference", {"id": ref.get("id", ""), "type": "cve"}, indent=3)
-                                      for ref in update.iter("reference") if ref.get("type") == "cve"), "  </references>"]
+        # a reference of type cve as it is; of another kind (Fedora: a bug report), only the CVE ids its title names
+        refs = [_tag("reference", {"id": ref.get("id", ""), "type": "cve"}, indent=3) if ref.get("type") == "cve"
+                else _tag("reference", {"type": ref.get("type", ""), "title": " ".join(CVE.findall(ref.get("title", "")))}, indent=3)
+                for ref in update.iter("reference") if ref.get("type") == "cve" or CVE.search(ref.get("title", ""))]
+        lines += ["  <references>", *refs, "  </references>"]
         lines += ["  <pkglist>", *collections, "  </pkglist>", " </update>"]
     lines.append("</updates>")
     packed = io.BytesIO()
@@ -59,10 +64,10 @@ def trimmed(source: bytes, names: set[str]) -> bytes:
     return packed.getvalue()
 
 
-def repomd(packed: bytes, href: str) -> bytes:
+def repomd(packed: bytes, href: str, kind: str = "sha256") -> bytes:
     return "\n".join([
         '<?xml version="1.0" encoding="UTF-8"?>', '<repomd xmlns="http://linux.duke.edu/metadata/repo">',
-        ' <data type="updateinfo">', _tag("checksum", {"type": "sha256"}, hashlib.sha256(packed).hexdigest(), indent=2),
+        ' <data type="updateinfo">', _tag("checksum", {"type": kind}, hashlib.new(kind, packed).hexdigest(), indent=2),
         _tag("location", {"href": href}, indent=2), _tag("size", {}, str(len(packed)), indent=2), " </data>", "</repomd>", ""]).encode()
 
 
@@ -71,6 +76,8 @@ def main() -> int:
     ap.add_argument("--updateinfo", required=True, help="the real updateinfo.xml, as downloaded (.gz or plain)")
     ap.add_argument("--packages", action="append", required=True, help="a package list of the host collector")
     ap.add_argument("--out", required=True, help="prefix of the two files written")
+    ap.add_argument("--checksum", default="sha256", choices=("sha256", "sha1"),
+                    help="the checksum the index gives (sha1: what the index of Oracle Linux 7 has)")
     args = ap.parse_args()
     raw = Path(args.updateinfo).read_bytes()
     source = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
@@ -81,7 +88,7 @@ def main() -> int:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     Path(f"{out}-updateinfo.xml.gz").write_bytes(packed)
-    Path(f"{out}-repomd.xml").write_bytes(repomd(packed, f"repodata/{out.name}-updateinfo.xml.gz"))
+    Path(f"{out}-repomd.xml").write_bytes(repomd(packed, f"repodata/{out.name}-updateinfo.xml.gz", args.checksum))
     print(f"{len(names)} package names -> {len(packed)} bytes, {gzip.decompress(packed).count(b'<update ')} advisories")
     return 0
 

@@ -386,6 +386,10 @@ def cmd_research_versions(args) -> int:
               + (f"; {h['not_examined']} older advisories not examined" if h.get("not_examined") else "")
               + (f"; {h['extended_support_only']} of the fixes are in the long-term support of the service pack only"
                  if h.get("extended_support_only") else "")
+              + (f"; the latest security advisory of its repository is dated {h['advisories_until']}"
+                 if h.get("advisories_until") else "")
+              + ("; its repository index only gives a SHA-1 for the advisories, which is what was checked"
+                 if h.get("checksum") == "sha1" else "")
               + (f"; {h['module_streams_not_compared']} packages built for a module stream not compared"
                  if h.get("module_streams_not_compared") else "")
               + (f"; a repository could not be read, so fixes may be missing ({'; '.join(h['repositories_not_read'])})"

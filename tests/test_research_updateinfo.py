@@ -8,12 +8,16 @@ from pathlib import Path
 
 from aisec.collectors.host import linux
 from aisec.collectors.intel import packages, updateinfo, versions
-from aisec.collectors.intel.updateinfo import AMAZON_2023, Repositories
+from aisec.collectors.intel.updateinfo import AMAZON_2, AMAZON_2023, FEDORA, ORACLE_7, Repositories
 from aisec.core import package_versions
 from aisec.core.models import Severity
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 AL_BASE = "https://cdn.amazonlinux.com/al2023/core/guids/" + "0" * 64 + "/x86_64/"
+AL2_BASE = "https://cdn.amazonlinux.com/2/core/2.0/x86_64/" + "0" * 64 + "/"
+DAY = 86400
+# the fixtures were read on 2026-12-22: a host inventory collected that day
+READ_ON = 1797897600
 OL = "https://yum.oracle.com/repo/OracleLinux/OL{}/{}/x86_64/"
 AMAZON = {"id": "amzn", "version": "2023", "name": "Amazon Linux 2023"}
 NOTE = ("Read from the security advisories of the distribution's own repository and compared on this machine; a "
@@ -29,8 +33,11 @@ class Published:
     """The public repositories, as files: what is not there answers 404. Keeps every URL asked."""
 
     def __init__(self):
-        self.files, self.asked = {AMAZON_2023: (AL_BASE + "\n").encode()}, []
+        self.files, self.asked = {AMAZON_2023: (AL_BASE + "\n").encode(), AMAZON_2: (AL2_BASE + "\n").encode()}, []
         self.add(AL_BASE, "al2023-core")
+        self.add(AL2_BASE, "al2-core")
+        self.add(ORACLE_7[0], "ol7-latest")
+        self.add(FEDORA.format(major="43"), "fedora43-updates")
         for major in ("8", "9", "10"):
             self.add(OL.format(major, "baseos/latest"), f"ol{major}-baseos")
             self.add(OL.format(major, "appstream"), f"ol{major}-appstream")
@@ -45,7 +52,7 @@ class Published:
 
 
 def _host(os_, name, extra=""):
-    return {"format": "aisec-host-inventory", "host": "web-1", "os": os_,
+    return {"format": "aisec-host-inventory", "host": "web-1", "os": os_, "collected_at": READ_ON,
             "packages": linux.parse_packages("", "", (FIX / "host" / f"{name}-rpm_packages.txt").read_text() + extra)}
 
 
@@ -67,7 +74,8 @@ def test_amazon_linux_2023_packages_are_compared_with_the_advisories_of_its_repo
     # the image of October 2024: fourteen source packages of it
     found, summary, session, repos = _look(AMAZON, "amzn-2023")
     assert summary == {"host": "web-1", "ecosystem": "Amazon Linux 2023", "packages": 14, "with_advisories": 10,
-                       "to_update": 10, "no_fix": 0, "not_examined": 0} and repos.errors == []
+                       "to_update": 10, "no_fix": 0, "not_examined": 0, "advisories_until": "2026-12-18"}
+    assert repos.errors == []
     by_package = {f.raw["package"]: f for f in found if f.rule_id == "host-package-vulnerable"}
     assert sorted(by_package) == ["curl", "expat", "glibc", "gnupg2", "krb5", "libcap", "libxml2", "openssl", "sqlite"]
     openssl = by_package["openssl"]
@@ -91,7 +99,7 @@ def test_amazon_linux_2023_packages_are_compared_with_the_advisories_of_its_repo
     current = _host(AMAZON, "amzn-2023-current")
     assert packages.host_findings(current, None, repos=Repositories(session=Published())) == ([], {
         "host": "web-1", "ecosystem": "Amazon Linux 2023", "packages": 14, "with_advisories": 0, "to_update": 0,
-        "no_fix": 0, "not_examined": 0})
+        "no_fix": 0, "not_examined": 0, "advisories_until": "2026-12-18"})
     installed = dict(map(tuple, current["packages"]["sources"]))
     proposed = _proposed(found)
     assert len(proposed) == 10
@@ -102,7 +110,8 @@ def test_amazon_linux_2023_packages_are_compared_with_the_advisories_of_its_repo
 def test_oracle_linux_packages_are_compared_with_the_advisories_of_its_two_repositories():
     found, summary, session, repos = _look({"id": "ol", "version": "8.6"}, "ol-8.6")
     assert summary == {"host": "web-1", "ecosystem": "Oracle Linux 8", "packages": 13, "with_advisories": 10,
-                       "to_update": 10, "no_fix": 0, "not_examined": 0} and repos.errors == []
+                       "to_update": 10, "no_fix": 0, "not_examined": 0, "advisories_until": summary["advisories_until"]}
+    assert summary["advisories_until"].startswith("2026-") and repos.errors == []
     assert session.asked == [OL.format("8", "baseos/latest") + "repodata/repomd.xml",
                              OL.format("8", "baseos/latest") + "repodata/ol8-baseos-updateinfo.xml.gz",
                              OL.format("8", "appstream") + "repodata/repomd.xml",
@@ -194,7 +203,7 @@ def test_advisories_that_do_not_have_their_checksum_are_refused():
     # an index that gives no SHA-256, a repository that does not answer: said, nothing is guessed
     session = Published()
     session.files[AL_BASE + "repodata/repomd.xml"] = b'<repomd xmlns="http://linux.duke.edu/metadata/repo"></repomd>'
-    assert "names no updateinfo with a SHA-256" in _look(AMAZON, "amzn-2023", session=session)[1]["reason"]
+    assert "names no updateinfo with a checksum that can be checked" in _look(AMAZON, "amzn-2023", session=session)[1]["reason"]
     session = Published()
     del session.files[AL_BASE + "repodata/repomd.xml"]
     found, summary, _, _ = _look(AMAZON, "amzn-2023", session=session)
@@ -240,15 +249,21 @@ def test_the_advisories_are_kept_and_read_once(tmp_path):
 
 def test_releases_whose_repositories_are_not_read_say_so():
     assert updateinfo.label(AMAZON) == "Amazon Linux 2023" and updateinfo.label({"id": "ol", "version": "9.9"}) == "Oracle Linux 9"
-    for os_ in ({"id": "amzn", "version": "2"}, {"id": "ol", "version": "7.9"}, {"id": "centos", "version": "9"},
-                {"id": "fedora", "version": "42"}, {"id": "rhel", "version": "9.4"}, None):
+    for os_ in ({"id": "amzn", "version": "2018.03"}, {"id": "ol", "version": "6.10"}, {"id": "centos", "version": "9"},
+                {"id": "fedora", "version": "rawhide"}, {"id": "rhel", "version": "9.4"}, None):
         assert updateinfo.label(os_) is None, os_
     session = Published()
-    found, summary = packages.host_findings(_host({"id": "amzn", "version": "2"}, "amzn-2023"), None,
+    found, summary = packages.host_findings(_host({"id": "amzn", "version": "2018.03"}, "amzn-2023"), None,
                                             repos=Repositories(session=session))
     assert found == [] and session.asked == [] and summary["ecosystem"] is None
     assert summary["reason"].startswith("OSV has no advisories for this distribution; the advisories of its own "
-                                        "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10")
+                                        "repository are read for Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora")
+    # CentOS Stream: the index of its repositories names no advisories at all, so there is nothing to read
+    found, summary = packages.host_findings(_host({"id": "centos", "version": "9"}, "amzn-2023"), None,
+                                            repos=Repositories(session=session))
+    assert found == [] and session.asked == [] and summary["reason"] == (
+        "OSV has no advisories for this distribution, and the repositories of CentOS Stream publish none (their "
+        "index names no updateinfo)")
     # without the repositories (a caller that only has OSV): not looked up, and the reason says where it is
     found, summary = packages.host_findings(_host(AMAZON, "amzn-2023"), None)
     assert found == [] and summary["ecosystem"] is None and "aisec research versions" in summary["reason"]
@@ -261,3 +276,100 @@ def test_research_versions_reads_the_repositories_for_such_hosts():
     rules = [f["rule_id"] for f in report["findings"]]
     assert rules.count("host-package-vulnerable") == 9 and rules.count("host-packages-updates") == 1
     assert all(f["source"] == "updateinfo" for f in report["findings"])
+
+
+# ---------------------------------------------------------------- Amazon Linux 2, Oracle Linux 7, Fedora (#285)
+def test_amazon_linux_2_is_read_from_its_own_mirror_list():
+    found, summary, session, repos = _look({"id": "amzn", "version": "2"}, "amzn-2")           # the image of December 2020
+    assert summary["ecosystem"] == "Amazon Linux 2" and summary["packages"] == 12 and repos.errors == []
+    assert summary["to_update"] == summary["with_advisories"] > 5 and summary["advisories_until"].startswith("2026-")
+    assert session.asked == [AMAZON_2, AL2_BASE + "repodata/repomd.xml", AL2_BASE + "repodata/al2-core-updateinfo.xml.gz"]
+    assert all(f.tags[:2] == ["host-package", "Amazon Linux 2"] for f in found)
+    current = _host({"id": "amzn", "version": "2"}, "amzn-2-current")
+    now, summary = packages.host_findings(current, None, repos=Repositories(session=Published()))
+    assert now == [] and summary["to_update"] == 0
+    installed = dict(map(tuple, current["packages"]["sources"]))
+    for name, fix in _proposed(found).items():
+        assert package_versions.rpm_compare(installed[name], fix) >= 0, (name, installed[name], fix)
+    # the two releases have their own list: one does not answer for the other
+    assert Repositories(session=Published()).bases({"id": "amzn", "version": "2023"}) == [AL_BASE]
+
+
+def test_oracle_linux_7_and_a_repository_that_is_no_longer_fed():
+    found, summary, session, repos = _look({"id": "ol", "version": "7.6"}, "ol-7.6")
+    assert summary["ecosystem"] == "Oracle Linux 7" and summary["packages"] == 11 and summary["to_update"] > 5
+    assert session.asked == [ORACLE_7[0] + "repodata/repomd.xml", ORACLE_7[0] + "repodata/ol7-latest-updateinfo.xml.gz"]
+    # the index of release 7 only gives a SHA-1 for the file: that is what is checked, and it is said
+    assert b'<checksum type="sha1">' in session.files[ORACLE_7[0] + "repodata/repomd.xml"] and summary["checksum"] == "sha1"
+    assert "checksum" not in _look(AMAZON, "amzn-2023")[1]
+    tampered = Published()
+    tampered.files[ORACLE_7[0] + "repodata/ol7-latest-updateinfo.xml.gz"] += b" "
+    assert "does not have the checksum its repository gives for it" in _look({"id": "ol", "version": "7.6"}, "ol-7.6", session=tampered)[1]["reason"]
+    # its latest security advisory is two years old: said in the summary, and as a finding of its own (the whole
+    # repository stops on 2024-12-23; the part of it kept here, on 2024-10-14)
+    assert summary["advisories_until"] == "2024-10-14"
+    stopped = [f for f in found if f.rule_id == "host-advisories-stopped"]
+    assert len(stopped) == 1 and stopped[0].severity == Severity.MEDIUM and not stopped[0].fix_available
+    assert stopped[0].title == "Host web-1: the repository of Oracle Linux 7 has had no security advisory since 2024-10-14"
+    assert "nothing was published, not one without a known vulnerability" in stopped[0].description
+    # the image of 7.9: nothing to install, and that finding is all there is. It is the one that matters there
+    now, summary = packages.host_findings(_host({"id": "ol", "version": "7.9"}, "ol-7.9"), None, repos=Repositories(session=Published()))
+    assert [f.rule_id for f in now] == ["host-advisories-stopped"] and summary["to_update"] == 0
+    # a repository that is fed gets no such finding, and the threshold is counted from when the host was read
+    assert not [f for f in _look(AMAZON, "amzn-2023")[0] if f.rule_id == "host-advisories-stopped"]
+    inv = {**_host({"id": "ol", "version": "7.9"}, "ol-7.9"), "collected_at": 1728864000 + 180 * DAY}   # 2024-10-14 + 180 days
+    assert packages.host_findings(inv, None, repos=Repositories(session=Published()))[0] == []
+    inv["collected_at"] += DAY
+    assert [f.rule_id for f in packages.host_findings(inv, None, repos=Repositories(session=Published()))[0]] == ["host-advisories-stopped"]
+
+
+def test_fedora_is_read_from_its_updates_repository():
+    found, summary, session, repos = _look({"id": "fedora", "version": "43"}, "fedora-43")     # a compose of July 2025
+    base = FEDORA.format(major="43")
+    assert summary["ecosystem"] == "Fedora 43" and summary["advisories_until"].startswith("2026-")
+    assert session.asked == [base + "repodata/repomd.xml", base + "repodata/fedora43-updates-updateinfo.xml.gz"]
+    proposed = _proposed(found)
+    assert proposed["acl"] == "2.4.0-1.fc43" and proposed["brotli"] == "1.2.1-1.fc43"
+    # Fedora names the CVE in the title of a bug report, not in a reference of its own
+    by_package = {f.raw["package"]: f for f in found if f.rule_id == "host-package-vulnerable"}
+    assert by_package["acl"].cves == ["CVE-2026-54369", "CVE-2026-54370"] and "FEDORA-2026-" in by_package["acl"].description
+    current = _host({"id": "fedora", "version": "43"}, "fedora-43-current")
+    now, summary = packages.host_findings(current, None, repos=Repositories(session=Published()))
+    assert now == [] and summary["to_update"] == 0
+    installed = dict(map(tuple, current["packages"]["sources"]))
+    for name, fix in proposed.items():
+        assert package_versions.rpm_compare(installed[name], fix) >= 0, (name, installed[name], fix)
+    # a release that is not on the download server any more (archived): said, nothing is read elsewhere
+    found, summary, session, _ = _look({"id": "fedora", "version": "40"}, "fedora-43")
+    assert found == [] and summary["ecosystem"] is None and len(session.asked) == 1
+    assert summary["reason"] == ("the advisories of Fedora 40 could not be read from its repository "
+                                 "(dl.fedoraproject.org answered 404)")
+
+
+def test_fedora_metadata_compressed_with_zstd_is_read():
+    # the real file is .xml.zst: the same advisories, compressed that way, with the index that names them
+    try:
+        from compression import zstd
+        pack = zstd.compress
+    except ImportError:
+        import zstandard
+        pack = zstandard.ZstdCompressor().compress
+    session = Published()
+    base = FEDORA.format(major="43")
+    packed = pack(gzip.decompress(session.files[base + "repodata/fedora43-updates-updateinfo.xml.gz"]))
+    del session.files[base + "repodata/fedora43-updates-updateinfo.xml.gz"]
+    session.files[base + "repodata/aa-updateinfo.xml.zst"] = packed
+    session.files[base + "repodata/repomd.xml"] = (
+        '<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="updateinfo"><checksum type="sha256">'
+        + hashlib.sha256(packed).hexdigest() + '</checksum><location href="repodata/aa-updateinfo.xml.zst"/></data>'
+        '<data type="updateinfo_zck"><checksum type="sha256">00</checksum><location href="repodata/aa.xml.zck"/></data>'
+        "</repomd>").encode()
+    found, summary, _, repos = _look({"id": "fedora", "version": "43"}, "fedora-43", session=session)
+    assert repos.errors == [] and summary["ecosystem"] == "Fedora 43" and _proposed(found)["acl"] == "2.4.0-1.fc43"
+    # a file that is not what its name says is not read
+    session.files[base + "repodata/aa-updateinfo.xml.zst"] = b"not zstd"
+    session.files[base + "repodata/repomd.xml"] = session.files[base + "repodata/repomd.xml"].replace(
+        hashlib.sha256(packed).hexdigest().encode(), hashlib.sha256(b"not zstd").hexdigest().encode())
+    assert _look({"id": "fedora", "version": "43"}, "fedora-43", session=session)[1]["reason"].endswith(
+        "(dl.fedoraproject.org: the updateinfo could not be decompressed)")
+

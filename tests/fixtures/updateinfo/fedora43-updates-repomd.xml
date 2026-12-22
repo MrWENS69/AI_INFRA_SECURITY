@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">72ae47cbbebe396cb0f6b1a19180599476ae1f18024cde0f699a8af3b7ba0ef8</checksum>
+  <location href="repodata/fedora43-updates-updateinfo.xml.gz" />
+  <size>1033</size>
+ </data>
+</repomd>

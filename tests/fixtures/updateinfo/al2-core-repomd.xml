@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">c893145bcb6d9d67923feb08dc0d5162526a078be19aa232ea3a884c027afcb4</checksum>
+  <location href="repodata/al2-core-updateinfo.xml.gz" />
+  <size>8064</size>
+ </data>
+</repomd>

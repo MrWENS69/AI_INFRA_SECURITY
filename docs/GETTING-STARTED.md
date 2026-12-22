@@ -1346,11 +1346,13 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   long-term support of 15. Checked on two of SUSE's public SLES 12 SP5 images: an early one (48 of 86 source
   packages with a fix) and the current one, where every one of the 98 pending fixes needs the long-term
   support. The earlier service packs of 12 were not read and are not looked up.
-- **Amazon Linux 2023 and Oracle Linux 8, 9 and 10**: OSV has no advisories for them, so their own are read.
+- **Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora**: OSV has no advisories for them, so their own are read.
   An rpm repository publishes its security advisories as metadata (`repodata/updateinfo.xml`, what `dnf
   updateinfo` reads on the host). The file is downloaded from the distribution's public repository
-  (`cdn.amazonlinux.com`; `yum.oracle.com`, the `baseos` and `appstream` repositories), its SHA-256 checked
-  against the one the repository index gives, kept in the cache, and compared with the installed packages **on
+  (`cdn.amazonlinux.com`; `yum.oracle.com`, the `baseos` and `appstream` repositories, `latest` for release 7;
+  `dl.fedoraproject.org`, the `updates` repository of the release), its SHA-256 checked against the one the
+  repository index gives (the index of Oracle Linux 7 only has a SHA-1: that is what is checked, and the output
+  says so), kept in the cache, and compared with the installed packages **on
   this machine**: the request is the same for everyone and nothing about the host is sent. An installed binary
   package older than the one an advisory ships has that fix to install; the severity is the distribution's own
   rating. What differs from the others: a vulnerability that has no fix yet is not in that source (no
@@ -1363,13 +1365,23 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
     module it does not use.
   - A mirror list is only followed on the host it came from, a file that does not have its checksum is refused,
     and a repository that cannot be read is said (`a repository could not be read, so fixes may be missing`).
+  - **A repository that is no longer fed is reported** (`host-advisories-stopped`, medium): the output gives
+    the date of the latest security advisory read, and when it is more than 180 days before the host was read,
+    a finding says that "nothing pending" then only means nothing was published. Oracle Linux 7: its public
+    repository stops on 2024-12-23, so the current 7.9 image has nothing to install and that finding. The 180
+    days are a choice made here (the repositories that are fed publish every few days), not a vendor's rule,
+    and whether a release still gets fixes on an extended support channel is not read.
+  - Fedora names the CVE in the title of a bug report rather than in a reference of its own: it is read from
+    there. A release that has left the download server (archived) answers 404 and is reported as not read.
   - Checked on real package sets, read with rpm itself from public images: Amazon Linux 2023 of October 2024
     (30 of 78 source packages with a fix) and the current image (nothing pending, and at or above every version
-    proposed to the older one); Oracle Linux 8.6 (53 of 137) and 8.10 (nothing pending); the Oracle Linux 9 and
-    10 images as published (two and one package behind their repository).
-- Not covered, and the output says why instead of guessing: Amazon Linux 2, Oracle Linux 7, CentOS Stream and
-  Fedora (OSV has no advisories for them: its API answers "invalid ecosystem"; their repositories are not read
-  here); SLES 12 before SP5, SLES for SAP, SLED, SLE Micro and Tumbleweed (filed under other names: not checked
+    proposed to the older one); Amazon Linux 2 of December 2020 (42 of 83) and the current image (none);
+    Oracle Linux 8.6 (53 of 137) and 8.10 (none); 7.6 (35 of 151) and 7.9 (none); the Oracle Linux 9 and 10
+    images as published (two and one package behind their repository); a Fedora 43 compose of July 2025 (26 of
+    102) and the current image (none).
+- Not covered, and the output says why instead of guessing: CentOS Stream (OSV has no advisories for it, and
+  the index of its repositories names no `updateinfo`: it publishes none); Amazon Linux 1 and Oracle Linux 6
+  (not read); SLES 12 before SP5, SLES for SAP, SLED, SLE Micro and Tumbleweed (filed under other names: not checked
   on a real package set); and anything installed outside the package manager.
 - **The version proposed** for a package is the highest of its fixes, compared the way its package manager
   compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
