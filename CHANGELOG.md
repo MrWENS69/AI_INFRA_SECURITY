@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.2 - 2026-12-22 - Conditional Access, cloud firewalls and load balancers, GCP conditions, RHEL and SUSE packages
+
+Helm chart 0.3.2 (appVersion 0.4.2).
+
+The cloud graphs decide more of what used to be left out, each rule read on the vendor's documentation first.
+Azure: Conditional Access for the accounts without a second factor (a policy that requires multifactor
+authentication does not stop an account that has no method, unless the registration of one is protected too),
+group members, the networks a closed storage account or key vault lets in, and public load balancers in front of
+machines that have no public address. GCP: IAM conditions on a resource's name, type or service. Host packages:
+openSUSE Leap, Red Hat Enterprise Linux 8 and 9, SUSE Linux Enterprise Server 15, checked on the vendors' public
+images.
+
 ### Added
 
 - `aisec recon azure`: **public load balancers**. A machine or a scale set without a public address of its own
