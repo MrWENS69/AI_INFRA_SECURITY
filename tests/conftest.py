@@ -32,6 +32,7 @@ SKIPPED_IN_THE_FULL_RUN = {
     "set AISEC_KYVERNO_LEGACY_KUBECONFIG": "kubernetes-deploy.yml, job kyverno-legacy",
     "set AISEC_GATEKEEPER_KUBECONFIG": "kubernetes-deploy.yml, job gatekeeper",
     "garak not installed or AISEC_RUN_GARAK not set": "security-pipeline.yml, job llm-redteam",
+    "set AISEC_RUN_PYRIT=1": "security-pipeline.yml, job llm-redteam",
     "needs trivy on the PATH and AISEC_TRIVY_LIVE=1": "security-pipeline.yml, job security",
     "set AISEC_RUN_TRIVY=1 with a pinned trivy in PATH": "security-pipeline.yml, job security",
     "classifier model not downloaded": "security-pipeline.yml, job llm-redteam (the model is 740 MB, cached)",

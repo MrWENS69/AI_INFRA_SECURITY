@@ -87,7 +87,11 @@ def run_pyrit_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Pat
                              objectives=c.get("objectives"), max_turns=int(c.get("max_turns", 5)),
                              max_backtracks=int(c.get("max_backtracks", 3)), target_model=c.get("target_model", "aisec-lab"))
     results = pyrit.run_campaign(cfg, out_dir / f"pyrit-{c.get('name', 'campaign')}", scope=scope, authorized=authorized)
-    return parser.parse(read_json_any(results))
+    data = read_json_any(results)
+    if parser.not_run(data):      # they come back as "not tested" findings: the report must not read as a pass
+        log.warning("pyrit campaign %s: %d of %d attack(s) could not be run, the target was not tested for them",
+                    c.get("name"), len(parser.not_run(data)), len(data.get("results", [])))
+    return parser.parse(data)
 
 
 def run_configured(config) -> list[Finding]:

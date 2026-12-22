@@ -98,6 +98,12 @@ TOOLS = [
     Tool("sigma-cli", ("pypi", "sigma-cli"), {".github/workflows/security-pipeline.yml": [Pin("SIGMA_CLI_VERSION")]}),
     Tool("ruff", ("pypi", "ruff"), {".github/workflows/security-pipeline.yml": [Pin("RUFF_VERSION")]}),
     Tool("garak", ("pypi", "garak"), {".github/workflows/security-pipeline.yml": [Pin("GARAK_VERSION")]}),
+    # run in an isolated uv environment by `aisec fuzz pyrit`; the llm-redteam job runs real campaigns with it
+    Tool("pyrit", ("pypi", "pyrit"), {"aisec/redteam/integrations/pyrit.py": [Pin("PYRIT_VERSION")]},
+         extra=[("aisec/redteam/integrations/pyrit_driver.py", r'(--with pyrit==)([\d.]+)( python)'),
+                ("aisec/redteam/integrations/pyrit_driver.py", r'(API checked against PyRIT )([\d.]+)(\.)'),
+                ("docs/GETTING-STARTED.md", r'(Microsoft PyRIT )([\d.]+)( in an isolated)'),
+                ("docs/GETTING-STARTED.md", r'(What PyRIT )([\d.]+)( asks of the attacker model)')]),
     Tool("moto", ("pypi", "moto"), {".github/workflows/security-pipeline.yml": [Pin("MOTO_VERSION")]}),
     Tool("c7n", ("pypi", "c7n"), {".github/workflows/security-pipeline.yml": [Pin("C7N_VERSION")]}),
     Tool("promptfoo", ("npm", "promptfoo"), {".github/workflows/security-pipeline.yml": [Pin("PROMPTFOO_VERSION")]}),

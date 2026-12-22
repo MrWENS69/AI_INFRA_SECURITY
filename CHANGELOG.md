@@ -5,8 +5,22 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec fuzz pyrit`: an attack that could not be run was counted as resisted. With no attacker model listening,
+  or one that does not answer in the format PyRIT expects, every attack ended in an error, and the command
+  printed "0 findings" and exited 0, `--fail-on-vuln` included: a campaign in which nothing was tried read as a
+  target that resisted everything. Each such attack is now a finding `not-tested:<objective>` (severity info,
+  with PyRIT's reason), listed on the error output, and the command exits 2. Scheduled campaigns return the same
+  findings. Seen by running the real PyRIT 1.2.1 against the lab. (#332)
+
 ### Changed
 
+- The PyRIT driver runs against the PyRIT it pins, in the CI: real campaigns against the lab agents with a
+  scripted attacker in place of a model (the objective reached on the vulnerable agent, not on the hardened
+  one, and two campaigns that cannot be run). It had never been run by a test, and its imports of PyRIT are
+  inside a function, so nothing even loaded the package. PyRIT's version is now followed by the weekly check
+  of pinned tools. (#331)
 - `aisec scan secrets` and `aisec scan kubescape` are run with the real TruffleHog (3.100.2) and Kubescape
   (4.0.23) on each pull request: a repository built by the test, whose history holds a made-up token, and the
   lab API server. Both tools are pinned by version and SHA-256, and the weekly check of pinned tools now

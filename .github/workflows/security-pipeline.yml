@@ -554,6 +554,11 @@ jobs:
       - name: garak end-to-end test on the vulnerable agent
         if: steps.need.outputs.need == 'true'
         run: AISEC_RUN_GARAK=1 uv run pytest -q tests/test_integrations.py -k garak
+      # the PyRIT driver against the PyRIT it pins, which no other job runs (#331): real campaigns against the lab
+      # agents, with a scripted attacker in place of a model (the driver's environment is an isolated uv one)
+      - name: PyRIT campaigns against the lab with a scripted attacker (the pinned PyRIT)
+        if: steps.need.outputs.need == 'true'
+        run: AISEC_RUN_PYRIT=1 uv run pytest -q tests/test_pyrit.py
       # the input guard's classifier with its real model, which no other job downloads (#323): 740 MB at a pinned
       # revision, each file checked against its recorded hash by aisec itself, kept in the cache between runs
       - name: Guard classifier model (cached)
