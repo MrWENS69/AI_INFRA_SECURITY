@@ -83,22 +83,33 @@ class OsvClient:
         self.cache = Path(cache_dir) if cache_dir else None
         self.timeout = timeout
 
-    def querybatch(self, purls: list[str]) -> dict[str, list[str]]:
-        out: dict[str, list[str]] = {}
-        for i in range(0, len(purls), 1000):
-            chunk = purls[i:i + 1000]
-            queries = [{"package": {"purl": p}} for p in chunk]
-            while queries:
-                resp = self.session.post(f"{OSV_API}/querybatch", json={"queries": queries}, timeout=self.timeout)
+    def _batch(self, queries: list[dict]) -> list[list[str]]:
+        """Advisory ids for each query, in order (1000 queries per call, every result page followed)."""
+        out: list[list[str]] = [[] for _ in queries]
+        for start in range(0, len(queries), 1000):
+            pending = list(enumerate(queries[start:start + 1000], start))
+            while pending:
+                resp = self.session.post(f"{OSV_API}/querybatch", json={"queries": [q for _, q in pending]},
+                                         timeout=self.timeout)
                 resp.raise_for_status()
                 again = []
-                for q, r in zip(queries, resp.json().get("results", [])):
-                    purl = q["package"]["purl"]
-                    out.setdefault(purl, []).extend(v["id"] for v in r.get("vulns") or [])
+                for (i, q), r in zip(pending, resp.json().get("results", [])):
+                    out[i].extend(v["id"] for v in r.get("vulns") or [])
                     if r.get("next_page_token"):
-                        again.append({**q, "page_token": r["next_page_token"]})
-                queries = again
+                        again.append((i, {**q, "page_token": r["next_page_token"]}))
+                pending = again
         return out
+
+    def querybatch(self, purls: list[str]) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for purl, ids in zip(purls, self._batch([{"package": {"purl": p}} for p in purls])):
+            out.setdefault(purl, []).extend(ids)
+        return out
+
+    def querybatch_packages(self, ecosystem: str, packages: list[tuple[str, str]]) -> dict[tuple[str, str], list[str]]:
+        """Advisory ids of (name, version) pairs in one ecosystem, e.g. source packages of ``Debian:12``."""
+        queries = [{"package": {"name": name, "ecosystem": ecosystem}, "version": version} for name, version in packages]
+        return {pkg: ids for pkg, ids in zip(packages, self._batch(queries)) if ids}
 
     def vuln(self, vid: str) -> dict:
         path = self.cache / f"{re.sub(r'[^A-Za-z0-9._-]', '_', vid)}.json" if self.cache else None

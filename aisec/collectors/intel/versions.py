@@ -8,10 +8,13 @@ several places is one finding that lists them.
 
 Only package names and versions leave the machine, never an address or a resource name.
 
-What is looked up: the products of ``SOFTWARE``. Each entry names the package OSV files the product under, and was
+The packages installed on a host (``aisec recon host`` lists them) are looked up too, under the distribution's
+own ecosystem: see ``aisec.collectors.intel.packages``.
+
+What is looked up among products: those of ``SOFTWARE``. Each entry names the package OSV files the product under, and was
 checked against api.osv.dev with an old version. A product that is not in the table is not guessed: it is
-listed under ``not_looked_up`` in the output, so the coverage is visible. Not covered here: operating-system
-packages and language dependencies (``aisec scan image``, the ``sbom`` collector), WordPress plugins and themes
+listed under ``not_looked_up`` in the output, so the coverage is visible. Not covered here: the packages inside
+container images and language dependencies (``aisec scan image``, the ``sbom`` collector), WordPress plugins and themes
 (``aisec recon web --advisories``), and managed control planes (GKE, AKS and EKS versions carry the provider's
 own patches).
 """
@@ -24,6 +27,7 @@ from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
 from aisec.collectors.base import Context, as_list, last_output, register
+from aisec.collectors.intel.packages import host_findings
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories
 from aisec.core.intel import ThreatIntel
 from aisec.core.models import Finding, findings_document
@@ -210,9 +214,16 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
         f.description += " Seen at: " + "; ".join(c.where[:12]) + ("; ..." if len(c.where) > 12 else "") + "."
         f.raw = {**f.raw, "purl": c.purl, "where": c.where}
         findings.append(f)
+    hosts = []
+    for inv in inventories:   # the packages of each host inventory, under its distribution's own ecosystem
+        for part in [inv, *(inv.get("parts") or [])]:
+            if part.get("format") == "aisec-host-inventory":
+                found, summary = host_findings(part, osv, kev)
+                findings += found
+                hosts += [summary] if summary else []
     return findings_document(
         findings, looked_up=[{"product": c.product, "version": c.version, "purl": c.purl, "where": c.where,
-                              "exposed": c.exposed} for c in looked_up], not_looked_up=unknown)
+                              "exposed": c.exposed} for c in looked_up], not_looked_up=unknown, hosts=hosts)
 
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,

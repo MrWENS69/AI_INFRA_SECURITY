@@ -359,13 +359,22 @@ def cmd_research_versions(args) -> int:
     doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache)
     found, looked_up, unknown = doc["findings"], doc["looked_up"], doc["not_looked_up"]
     kev = sum("kev" in f.get("tags", []) for f in found)
-    print(f"{len(looked_up)} product version(s) looked up in OSV: {len(found)} with known vulnerabilities"
-          + (f", {kev} exploited in the wild (CISA KEV)" if kev else ""))
+    products = [f for f in found if "version-correlation" in f.get("tags", [])]
+    print(f"{len(looked_up)} product version(s) looked up in OSV: {len(products)} with known vulnerabilities"
+          + (f"; {kev} finding(s) with a vulnerability exploited in the wild (CISA KEV)" if kev else ""))
     for f in sorted(found, key=lambda f: -Severity.parse(f["severity"])):
-        print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
+        if f in products or Severity.parse(f["severity"]) >= Severity.HIGH or "kev" in f.get("tags", []):
+            print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
     if unknown:
         shown = ", ".join(f"{u['name']} {u['version']}" for u in unknown[:8]) + (", ..." if len(unknown) > 8 else "")
         print(f"{len(unknown)} with a version but no known package in OSV, not looked up: {shown}")
+    for h in doc.get("hosts", []):
+        if not h.get("ecosystem"):
+            print(f"host {h['host']}: {h['packages']} package(s) not looked up ({h.get('reason')})")
+            continue
+        print(f"host {h['host']} ({h['ecosystem']}): {h['packages']} source packages, {h['to_update']} with a fix to "
+              f"install or exploited in the wild, {h['no_fix']} with vulnerabilities that have no fix yet"
+              + (f"; {h['not_examined']} older advisories not examined" if h.get("not_examined") else ""))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(doc, indent=1, default=str))

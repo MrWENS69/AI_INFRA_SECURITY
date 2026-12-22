@@ -51,6 +51,13 @@ minor version may change Python import paths, never the command line without a n
   meet in a run; on the kind lab cluster the two agree on container escapes and token moves. The kind job of the
   CI runs KubeHound 1.6.7 (binary checked with SHA-256) on the lab cluster and keeps the export as an artifact;
   the parser was written from it. In that job the `shop` pods of the lab scenario now really run. (#125)
+- Host packages by version: `aisec recon host` now lists the installed packages (dpkg, apk: source package and
+  version, nothing else), and `aisec research versions` looks each one up in OSV under the distribution's own
+  ecosystem (Debian, Ubuntu, Alpine), so a backported fix counts as fixed. One finding per package with a high or
+  critical vulnerability to fix or a CVE in CISA KEV, one for the other pending security updates with the version
+  to reach, one count of what the distribution has not fixed yet. Severity is the distribution's own priority
+  rather than the CVSS base score. Tested on OSV answers recorded for real package sets (an Ubuntu 24.04 system,
+  the Alpine 3.19.1 mini root filesystem). rpm-based distributions are not covered yet. (#210)
 
 ### Changed
 

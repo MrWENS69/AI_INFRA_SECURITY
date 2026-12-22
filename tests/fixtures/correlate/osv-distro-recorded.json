@@ -1,0 +1,1510 @@
+{
+ "_about": "Answers of api.osv.dev recorded on 2026-12-22 for real package sets: five source packages of an Ubuntu 24.04 system, and the packages of the Alpine 3.19.1 mini root filesystem. Advisories are trimmed to the fields aisec reads and to the ecosystem asked.",
+ "ecosystems": {
+  "Alpine:v3.19": {
+   "busybox\t1.36.1-r15": [
+    "ALPINE-CVE-2023-42363",
+    "ALPINE-CVE-2023-42364",
+    "ALPINE-CVE-2023-42365",
+    "ALPINE-CVE-2023-42366",
+    "ALPINE-CVE-2024-58251",
+    "ALPINE-CVE-2025-46394"
+   ],
+   "musl\t1.2.4_git20230717-r4": [
+    "ALPINE-CVE-2025-26519",
+    "ALPINE-CVE-2026-40200",
+    "ALPINE-CVE-2026-6042"
+   ],
+   "openssl\t3.1.4-r5": [
+    "ALPINE-CVE-2024-13176",
+    "ALPINE-CVE-2024-2511",
+    "ALPINE-CVE-2024-4603",
+    "ALPINE-CVE-2024-4741",
+    "ALPINE-CVE-2024-5535",
+    "ALPINE-CVE-2024-6119",
+    "ALPINE-CVE-2024-9143",
+    "ALPINE-CVE-2025-9230",
+    "ALPINE-CVE-2025-9232"
+   ]
+  },
+  "Ubuntu:24.04:LTS": {
+   "curl\t8.5.0-2ubuntu10.16": [
+    "UBUNTU-CVE-2026-111951",
+    "UBUNTU-CVE-2026-125700",
+    "UBUNTU-CVE-2026-8926",
+    "USN-9886-1"
+   ],
+   "openssl\t3.0.13-0ubuntu3.16": [
+    "UBUNTU-CVE-2026-107493",
+    "UBUNTU-CVE-2026-107496",
+    "UBUNTU-CVE-2026-120666",
+    "UBUNTU-CVE-2026-121481",
+    "UBUNTU-CVE-2026-121482",
+    "UBUNTU-CVE-2026-84786",
+    "UBUNTU-CVE-2026-95690",
+    "USN-9466-1"
+   ],
+   "shadow\t1:4.13+dfsg1-4ubuntu3.2": [
+    "UBUNTU-CVE-2024-56433",
+    "UBUNTU-CVE-2026-150246",
+    "USN-9867-1"
+   ],
+   "slang2\t2.3.3-3build2": [
+    "UBUNTU-CVE-2023-45927",
+    "UBUNTU-CVE-2023-45929",
+    "USN-9218-1"
+   ]
+  }
+ },
+ "vulns": {
+  "ALPINE-CVE-2023-42363": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r17"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A use-after-free vulnerability was discovered in xasprintf function in xfuncs_printf.c:344 in BusyBox v.1.36.1.",
+   "id": "ALPINE-CVE-2023-42363",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-42363"
+   ]
+  },
+  "ALPINE-CVE-2023-42364": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r19"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A use-after-free vulnerability in BusyBox v.1.36.1 allows attackers to cause a denial of service via a crafted awk pattern in the awk.c evaluate function.",
+   "id": "ALPINE-CVE-2023-42364",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-42364"
+   ]
+  },
+  "ALPINE-CVE-2023-42365": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r19"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A use-after-free vulnerability was discovered in BusyBox v.1.36.1 via a crafted awk pattern in the awk.c copyvar function.",
+   "id": "ALPINE-CVE-2023-42365",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-42365"
+   ]
+  },
+  "ALPINE-CVE-2023-42366": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r16"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A heap-buffer-overflow was discovered in BusyBox v.1.36.1 in the next_token function at awk.c:1159.",
+   "id": "ALPINE-CVE-2023-42366",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-42366"
+   ]
+  },
+  "ALPINE-CVE-2024-13176": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.8-r0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: A timing side-channel which could potentially allow recovering\nthe private key exists in the ECDSA signature computation.\n\nImpact summary: A timing side-channel in ECDSA signature compu",
+   "id": "ALPINE-CVE-2024-13176",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-13176"
+   ]
+  },
+  "ALPINE-CVE-2024-2511": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.4-r6"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Some non-default TLS server configurations can cause unbounded\nmemory growth when processing TLSv1.3 sessions\n\nImpact summary: An attacker may exploit certain server configurations to t",
+   "id": "ALPINE-CVE-2024-2511",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-2511"
+   ]
+  },
+  "ALPINE-CVE-2024-4603": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.5-r0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Checking excessively long DSA keys or parameters may be very\nslow.\n\nImpact summary: Applications that use the functions EVP_PKEY_param_check()\nor EVP_PKEY_public_check() to check a DSA ",
+   "id": "ALPINE-CVE-2024-4603",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-4603"
+   ]
+  },
+  "ALPINE-CVE-2024-4741": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.6-r0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Calling the OpenSSL API function SSL_free_buffers may cause\nmemory to be accessed that was previously freed in some situations\n\nImpact summary: A use after free can have a range of pote",
+   "id": "ALPINE-CVE-2024-4741",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-4741"
+   ]
+  },
+  "ALPINE-CVE-2024-5535": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.6-r0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Calling the OpenSSL API function SSL_select_next_proto with an\nempty supported client protocols buffer may cause a crash or memory contents to\nbe sent to the peer.\n\nImpact summary: A bu",
+   "id": "ALPINE-CVE-2024-5535",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-5535"
+   ]
+  },
+  "ALPINE-CVE-2024-58251": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r21"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "In netstat in BusyBox through 1.37.0, local users can launch of network application with an argv[0] containing an ANSI terminal escape sequence, leading to a denial of service (terminal locked up) whe",
+   "id": "ALPINE-CVE-2024-58251",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-58251"
+   ]
+  },
+  "ALPINE-CVE-2024-6119": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.7-r0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Applications performing certificate name checks (e.g., TLS\nclients checking server certificates) may attempt to read an invalid memory\naddress resulting in abnormal termination of the a",
+   "id": "ALPINE-CVE-2024-6119",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-6119"
+   ]
+  },
+  "ALPINE-CVE-2024-9143": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.1.0"
+        },
+        {
+         "fixed": "3.1.7-r1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Use of the low-level GF(2^m) elliptic curve APIs with untrusted\nexplicit values for the field polynomial can lead to out-of-bounds memory reads\nor writes.\n\nImpact summary: Out of bound ",
+   "id": "ALPINE-CVE-2024-9143",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-9143"
+   ]
+  },
+  "ALPINE-CVE-2025-26519": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "musl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0.9.13"
+        },
+        {
+         "fixed": "1.2.4_git20230717-r5"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "musl libc 0.9.13 through 1.2.5 before 1.2.6 has an out-of-bounds write vulnerability when an attacker can trigger iconv conversion of untrusted EUC-KR text to UTF-8.",
+   "id": "ALPINE-CVE-2025-26519",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2025-26519"
+   ]
+  },
+  "ALPINE-CVE-2025-46394": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "busybox"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.36.1-r21"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "In tar in BusyBox through 1.37.0, a TAR archive can have filenames hidden from a listing through the use of terminal escape sequences.",
+   "id": "ALPINE-CVE-2025-46394",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2025-46394"
+   ]
+  },
+  "ALPINE-CVE-2025-9230": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.0.0"
+        },
+        {
+         "fixed": "3.1.8-r1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: An application trying to decrypt CMS messages encrypted using\npassword based encryption can trigger an out-of-bounds read and write.\n\nImpact summary: This out-of-bounds read may trigger",
+   "id": "ALPINE-CVE-2025-9230",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2025-9230"
+   ]
+  },
+  "ALPINE-CVE-2025-9232": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "3.0.0"
+        },
+        {
+         "fixed": "3.1.8-r1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: An application using the OpenSSL HTTP client API functions may\ntrigger an out-of-bounds read if the 'no_proxy' environment variable is set and\nthe host portion of the authority componen",
+   "id": "ALPINE-CVE-2025-9232",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2025-9232"
+   ]
+  },
+  "ALPINE-CVE-2026-40200": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "musl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.2.4_git20230717-r6"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "An issue was discovered in musl libc 0.7.10 through 1.2.6. Stack-based memory corruption can occur during qsort of very large arrays, due to incorrectly implemented double-word primitives. The number ",
+   "id": "ALPINE-CVE-2026-40200",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-40200"
+   ]
+  },
+  "ALPINE-CVE-2026-6042": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Alpine:v3.19",
+      "name": "musl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.2.4_git20230717-r6"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A security flaw has been discovered in musl libc up to 1.2.6. Affected is the function iconv of the file src/locale/iconv.c of the component GB18030 4-byte Decoder. Performing a manipulation results i",
+   "id": "ALPINE-CVE-2026-6042",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+     "type": "CVSS_V4"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-6042"
+   ]
+  },
+  "UBUNTU-CVE-2023-45927": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "slang2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "S-Lang 2.3.2 was discovered to contain an arithmetic exception via the function tt_sprintf().",
+   "id": "UBUNTU-CVE-2023-45927",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-45927"
+   ]
+  },
+  "UBUNTU-CVE-2023-45929": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "slang2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.3.3-3ubuntu0.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "S-Lang 2.3.2 was discovered to contain a segmentation fault via the function fixup_tgetstr().",
+   "id": "UBUNTU-CVE-2023-45929",
+   "related": [
+    "USN-9218-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2023-45929"
+   ]
+  },
+  "UBUNTU-CVE-2024-56433": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "shadow"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "shadow-utils (aka shadow) 4.4 through 4.17.0 establishes a default /etc/subuid behavior (e.g., uid 100000 through 165535 for the first user account) that can realistically conflict with the uids of us",
+   "id": "UBUNTU-CVE-2024-56433",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N",
+     "source": "CNA",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2024-56433"
+   ]
+  },
+  "UBUNTU-CVE-2026-107493": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.0.13-0ubuntu3.18"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: When an application passes a stack to PEM_X509_INFO_read_bio_ex() to add entries to, and reading fails, OpenSSL frees every entry in the stack, both the old ones and any new ones, but l",
+   "id": "UBUNTU-CVE-2026-107493",
+   "related": [
+    "USN-9466-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-107493"
+   ]
+  },
+  "UBUNTU-CVE-2026-107496": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.0.13-0ubuntu3.18"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Encrypting a CMS message to an EC certificate whose group order is 1 may cause CMS_encrypt() or CMS_encrypt_ex() to loop indefinitely. Impact summary: An attacker able to supply the rec",
+   "id": "UBUNTU-CVE-2026-107496",
+   "related": [
+    "USN-9466-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-107496"
+   ]
+  },
+  "UBUNTU-CVE-2026-111951": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.5.0-2ubuntu10.17"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "[Unknown description]",
+   "id": "UBUNTU-CVE-2026-111951",
+   "related": [
+    "USN-9886-1"
+   ],
+   "severity": [
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-111951"
+   ]
+  },
+  "UBUNTU-CVE-2026-120666": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: An application that passes additional authenticated data to EVP_EncryptUpdate() or EVP_DecryptUpdate() after the plaintext when using AES-SIV may have that data excluded from authentica",
+   "id": "UBUNTU-CVE-2026-120666",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-120666"
+   ]
+  },
+  "UBUNTU-CVE-2026-121481": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Calling EVP_EncodeBlock() with an input length close to INT_MAX may overflow the calculation of the encoded output size and write past the end of the caller-supplied output buffer. Impa",
+   "id": "UBUNTU-CVE-2026-121481",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-121481"
+   ]
+  },
+  "UBUNTU-CVE-2026-121482": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.0.13-0ubuntu3.18"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Verifying a maliciously crafted CMS or PKCS#7 SignedData message with CRL checking enabled may consume excessive CPU time, growing with the square of the message size. Impact summary: A",
+   "id": "UBUNTU-CVE-2026-121482",
+   "related": [
+    "USN-9466-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-121482"
+   ]
+  },
+  "UBUNTU-CVE-2026-125700": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.5.0-2ubuntu10.17"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "[Unknown description]",
+   "id": "UBUNTU-CVE-2026-125700",
+   "related": [
+    "USN-9886-1"
+   ],
+   "severity": [
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-125700"
+   ]
+  },
+  "UBUNTU-CVE-2026-150246": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "shadow"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:4.13+dfsg1-4ubuntu3.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "A flaw was found in shadow-utils. The prefix option processing in the account management utilities scans the full command line for the \"--prefix\" option before parsing their normal options, and confus",
+   "id": "UBUNTU-CVE-2026-150246",
+   "related": [
+    "USN-9867-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+     "source": "CNA",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "high",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-150246"
+   ]
+  },
+  "UBUNTU-CVE-2026-84786": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.0.13-0ubuntu3.18"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: A DANE-enabled TLS client may crash by dereferencing a NULL pointer when processing an unusual combination of certificate and TLSA records. Impact summary: The impact is limited to a cl",
+   "id": "UBUNTU-CVE-2026-84786",
+   "related": [
+    "USN-9466-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-84786"
+   ]
+  },
+  "UBUNTU-CVE-2026-8926": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.5.0-2ubuntu10.17"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "When asking curl to use a `.netrc` file to find credentials and at the same time specifying a URL with a username (without a password), like `https://user@example.com/`, curl could wrongly get and use",
+   "id": "UBUNTU-CVE-2026-8926",
+   "related": [
+    "USN-8487-1",
+    "USN-9886-1"
+   ],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "low",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-8926"
+   ]
+  },
+  "UBUNTU-CVE-2026-95690": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Issue summary: Receiving crafted out-of-sequence DTLS handshake fragments may cause OpenSSL to allocate a full message-length reassembly buffer for each buffered message, so a small amount of wire dat",
+   "id": "UBUNTU-CVE-2026-95690",
+   "related": [],
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    },
+    {
+     "score": "medium",
+     "source": "SELF",
+     "type": "Ubuntu"
+    }
+   ],
+   "summary": "",
+   "upstream": [
+    "CVE-2026-95690"
+   ]
+  },
+  "USN-9218-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "slang2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.3.3-3ubuntu0.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "It was discovered that S-Lang did not properly handle certain crafted\nterminfo files. An attacker could possibly use this issue to cause a denial\nof service or expose sensitive information.",
+   "id": "USN-9218-1",
+   "related": [
+    "UBUNTU-CVE-2023-45929"
+   ],
+   "severity": [],
+   "summary": "slang2 vulnerability",
+   "upstream": [
+    "CVE-2023-45929",
+    "UBUNTU-CVE-2023-45929"
+   ]
+  },
+  "USN-9466-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "3.0.13-0ubuntu3.18"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Filipe Casal discovered that OpenSSL did not correctly handle certain\nmemory operations. An attacker could possibly use this issue to cause a\ndenial of service or execute arbitrary code. (CVE-2026-107",
+   "id": "USN-9466-1",
+   "related": [
+    "UBUNTU-CVE-2026-107493",
+    "UBUNTU-CVE-2026-107494",
+    "UBUNTU-CVE-2026-107496",
+    "UBUNTU-CVE-2026-121482",
+    "UBUNTU-CVE-2026-124709",
+    "UBUNTU-CVE-2026-84786",
+    "UBUNTU-CVE-2026-88823",
+    "UBUNTU-CVE-2026-95691",
+    "UBUNTU-CVE-2026-95692"
+   ],
+   "severity": [],
+   "summary": "openssl vulnerabilities",
+   "upstream": [
+    "CVE-2026-107493",
+    "CVE-2026-107494",
+    "CVE-2026-107496",
+    "CVE-2026-121482",
+    "CVE-2026-124709",
+    "CVE-2026-84786",
+    "CVE-2026-88823",
+    "CVE-2026-95691",
+    "CVE-2026-95692",
+    "UBUNTU-CVE-2026-107493",
+    "UBUNTU-CVE-2026-107494",
+    "UBUNTU-CVE-2026-107496",
+    "UBUNTU-CVE-2026-121482",
+    "UBUNTU-CVE-2026-124709",
+    "UBUNTU-CVE-2026-84786",
+    "UBUNTU-CVE-2026-88823",
+    "UBUNTU-CVE-2026-95691",
+    "UBUNTU-CVE-2026-95692"
+   ]
+  },
+  "USN-9867-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "shadow"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:4.13+dfsg1-4ubuntu3.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Matko Zlati\u0107 discovered that the account management utilities in shadow\nincorrectly handled the --prefix and --root options. If a privileged\nprocess passed an attacker-controlled argument to one of th",
+   "id": "USN-9867-1",
+   "related": [
+    "UBUNTU-CVE-2026-150246"
+   ],
+   "severity": [],
+   "summary": "shadow vulnerability",
+   "upstream": [
+    "CVE-2026-150246",
+    "UBUNTU-CVE-2026-150246"
+   ]
+  },
+  "USN-9886-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "name": "curl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.5.0-2ubuntu10.17"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "aliases": [],
+   "details": "Joshua Rogers discovered that curl could send a password from a .netrc file\nfor the wrong account when a URL specified a username without a password. A\nremote attacker could possibly use this issue to",
+   "id": "USN-9886-1",
+   "related": [
+    "UBUNTU-CVE-2026-111480",
+    "UBUNTU-CVE-2026-111481",
+    "UBUNTU-CVE-2026-111482",
+    "UBUNTU-CVE-2026-111878",
+    "UBUNTU-CVE-2026-111950",
+    "UBUNTU-CVE-2026-111951",
+    "UBUNTU-CVE-2026-111952",
+    "UBUNTU-CVE-2026-111954",
+    "UBUNTU-CVE-2026-124333",
+    "UBUNTU-CVE-2026-124334",
+    "UBUNTU-CVE-2026-125700",
+    "UBUNTU-CVE-2026-8926"
+   ],
+   "severity": [],
+   "summary": "curl vulnerabilities",
+   "upstream": [
+    "CVE-2026-111480",
+    "CVE-2026-111481",
+    "CVE-2026-111482",
+    "CVE-2026-111878",
+    "CVE-2026-111950",
+    "CVE-2026-111951",
+    "CVE-2026-111952",
+    "CVE-2026-111954",
+    "CVE-2026-124333",
+    "CVE-2026-124334",
+    "CVE-2026-125700",
+    "CVE-2026-8926",
+    "UBUNTU-CVE-2026-111480",
+    "UBUNTU-CVE-2026-111481",
+    "UBUNTU-CVE-2026-111482",
+    "UBUNTU-CVE-2026-111878",
+    "UBUNTU-CVE-2026-111950",
+    "UBUNTU-CVE-2026-111951",
+    "UBUNTU-CVE-2026-111952",
+    "UBUNTU-CVE-2026-111954",
+    "UBUNTU-CVE-2026-124333",
+    "UBUNTU-CVE-2026-124334",
+    "UBUNTU-CVE-2026-125700",
+    "UBUNTU-CVE-2026-8926"
+   ]
+  }
+ }
+}

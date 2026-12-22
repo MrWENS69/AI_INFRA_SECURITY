@@ -139,7 +139,8 @@ def test_cli_and_collector(tmp_path, capsys, monkeypatch):
                  "--out", str(out), "--fail-on", "critical"])
     printed = capsys.readouterr().out
     assert code == 1   # a KEV vulnerability on something that runs here
-    assert "3 product version(s) looked up in OSV: 2 with known vulnerabilities, 1 exploited in the wild" in printed
+    assert "3 product version(s) looked up in OSV: 2 with known vulnerabilities; 1 finding(s) with a vulnerability " \
+           "exploited in the wild (CISA KEV)" in printed
     assert "[CRITICAL] Weaviate 1.24.0" in printed and "not looked up: busybox 1.36, nginx 1.27, tgi 3.0.1" in printed
     assert {f.source for f in ingest.load_file(out)} == {"osv"}
     assert main(["research", "versions", str(files[0]), "--intel", str(tmp_path / "none"), "--cache", str(tmp_path)]) == 0

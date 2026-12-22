@@ -8,7 +8,8 @@ What it reads (a fixed allowlist of commands, nothing written, no sudo):
 - Nginx: enabled server blocks (TLS protocols and ciphers, security headers, admin areas, default vhost) and the
   expiry date of each certificate (public certificates only, never private keys);
 - intrusion prevention: CrowdSec / Fail2ban / the CrowdSec firewall bouncer, age of the CrowdSec hub index;
-- services: failed systemd units, application runtimes running as root.
+- services: failed systemd units, application runtimes running as root;
+- installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``.
 
 The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
 into findings. Targets come from the config or the command line; credentials come from the SSH agent or an
@@ -96,6 +97,10 @@ COMMANDS = {
                          "\"mounts\":{{json .Mounts}},\"env\":[{{range $i, $e := .Config.Env}}{{if $i}},{{end}}"
                          "{{json (index (split $e \"=\") 0)}}{{end}}]}' 2>/dev/null",
     "docker_images": "docker images --digests --no-trunc --format '{{json .}}' 2>/dev/null",
+    # installed packages as source package and version: what the distributions' security trackers are keyed by.
+    # Names and versions only (from the apk database, the name, version and origin lines: not the maintainers).
+    "dpkg_packages": "dpkg-query -W -f='${db:Status-Abbrev}\\t${source:Package}\\t${source:Version}\\n' 2>/dev/null",
+    "apk_packages": "grep -E '^(P|V|o):|^$' /lib/apk/db/installed 2>/dev/null",
 }
 _SAFE_PATH = re.compile(r"^/[A-Za-z0-9._/@+-]{1,255}$")
 
@@ -150,6 +155,36 @@ class LocalRunner:
 def parse_os(text: str) -> dict:
     kv = dict(re.findall(r'^([A-Z_]+)="?([^"\n]*)"?$', text, re.M))
     return {"id": kv.get("ID", ""), "version": kv.get("VERSION_ID", ""), "name": kv.get("PRETTY_NAME", "")}
+
+
+def parse_dpkg(text: str) -> list[list[str]]:
+    """[source package, version] of every installed package (``ii``), once per source."""
+    found = set()
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].startswith("ii") and parts[1].strip() and parts[2].strip():
+            found.add((parts[1].strip(), parts[2].strip()))
+    return [list(p) for p in sorted(found)]
+
+
+def parse_apk(text: str) -> list[list[str]]:
+    """[origin package, version] from the apk database (records of ``P:`` name, ``V:`` version, ``o:`` origin)."""
+    found, record = set(), {}
+    for line in [*text.splitlines(), ""]:
+        if not line.strip():
+            if record.get("V") and (record.get("o") or record.get("P")):
+                found.add((record.get("o") or record["P"], record["V"]))
+            record = {}
+        elif line[:2] in ("P:", "V:", "o:"):
+            record[line[0]] = line[2:].strip()
+    return [list(p) for p in sorted(found)]
+
+
+def parse_packages(dpkg: str, apk: str) -> dict | None:
+    for manager, sources in (("dpkg", parse_dpkg(dpkg)), ("apk", parse_apk(apk))):
+        if sources:
+            return {"manager": manager, "sources": sources}
+    return None
 
 
 def _version_key(v: str) -> tuple:
@@ -504,6 +539,7 @@ class HostRecon:
                         "cron": sorted({t.strip() for t in raw["backup_cron"].splitlines() if t.strip()})},
             "podman": parse_podman(raw["podman_containers"], raw["podman_images"], raw["podman_rootless"]),
             "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
+            "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"]),
         }
 
 
