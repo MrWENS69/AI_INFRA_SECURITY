@@ -17,6 +17,11 @@ minor version may change Python import paths, never the command line without a n
   to its web application: the move names the gateway, the listener port and the backend port, and says when a
   web application firewall is in front. What filters the clients is the security group of the gateway's subnet,
   not the machine's own: the gateway opens its own connection to the backend. (#249)
+- `aisec recon gcp`: **who is in a group**. The direct members of the groups the bindings and the deny policies
+  name are read through the Cloud Identity API; a user or a service account that is a member reaches the group,
+  and so what the group holds, at cost 0. A nested group is listed and not followed; a group that cannot be read
+  is listed (`gcp-group-members-not-read`) and nobody is put in it by guesswork. A deny rule whose exceptions
+  name a group is decided for the members read in full. (#247)
 
 ## v0.4.2 - 2026-12-22 - Conditional Access, cloud firewalls and load balancers, GCP conditions, RHEL and SUSE packages
 

@@ -84,7 +84,8 @@ def test_the_calls_are_the_ones_google_publishes():
     assert CALLS == published
     # reads only: list, get, getIamPolicy, getAncestry (some of those are POST in the Discovery documents)
     assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList", "getAncestry", "listPolicies",
-                                          "getEffectiveFirewalls") for name in CALLS)
+                                          "getEffectiveFirewalls", "lookup") for name in CALLS)
+    assert CALLS["cloudidentity.groups.lookup"][0] == CALLS["cloudidentity.groups.memberships.list"][0] == "GET"
     assert CALLS["compute.networks.getEffectiveFirewalls"][0] == "GET"
     assert {n for n, (verb, _) in CALLS.items() if verb == "POST"} == {
         "crm.projects.getIamPolicy", "iam.projects.serviceAccounts.getIamPolicy", "crm.projects.getAncestry",
@@ -119,9 +120,14 @@ def test_the_lab_answers_in_googles_shapes(run):
     recon, _, session = run
     assert len(recon.requests) == len(session.answers) > 25
     seen = set()
+    refused = []
     for (method, path), answer in zip(recon.requests, session.answers):
-        _check(answer, {"$ref": CONTRACT["methods"][method]["response"]}, f"{method} {path}")
         seen.add(method)
+        if set(answer) == {"error"}:      # Google's error shape: the groups the lab's caller cannot see
+            refused.append((method, answer["error"]["status"]))
+            continue
+        _check(answer, {"$ref": CONTRACT["methods"][method]["response"]}, f"{method} {path}")
+    assert refused and set(refused) == {("cloudidentity.groups.lookup", "NOT_FOUND")}
     assert seen == set(CALLS)   # every published method the collector knows was exercised
 
 
@@ -305,7 +311,7 @@ def test_single_step_findings(inv):
     assert set(found) == {"gcp-firewall-open-to-internet", "gcp-sa-user-managed-key", "gcp-sa-basic-role",
                           "gcp-bucket-public", "gcp-instance-default-sa-full-scope", "gcp-instance-metadata-secrets",
                           "gcp-gke-control-plane-open", "gcp-gke-node-metadata-exposed", "gcp-gke-default-node-sa",
-                          "gcp-condition-not-evaluated", "gcp-deny-rule-not-applied"}
+                          "gcp-condition-not-evaluated", "gcp-deny-rule-not-applied", "gcp-group-members-not-read"}
     assert "roles/editor on organization 500000000001: office-hours" in found["gcp-condition-not-evaluated"][0].description
     assert "no-service-account-keys (organization 500000000001)" in found["gcp-deny-rule-not-applied"][0].description
     assert "gcp-policy-not-read" not in found   # every level was read
@@ -785,3 +791,95 @@ def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
     old = copy.deepcopy(inv)
     del old["firewall_policies"]
     assert open_ports(old, _web(old)) == WEB_PORTS
+
+
+# ---------------------------------------------------------------- who is in a group (#247)
+from aisec.paths.gcp import group_notes  # noqa: E402
+
+DEV, LEAD = "user:dev@example.com", "user:lead@example.com"
+PLATFORM_GROUP = "platform-team@example.com"
+
+
+def test_the_members_of_the_groups_the_bindings_name_are_read(lab, run):
+    _, inv, _ = run
+    # the direct members, as the IAM members they are; the shared drive is left out; four memberships, three per page
+    assert inv["groups"]["engineering@example.com"] == {
+        "members": ["group:contractors@example.com", "user:dev@example.com", "user:lead@example.com"]}
+    # the group a deny policy's exceptions name is not one the lab's caller can see: said, and not an error
+    others = {email: g for email, g in inv["groups"].items() if email != "engineering@example.com"}
+    assert others and all(g == {"members_not_read": True} for g in others.values()) and inv["errors"] == []
+    asked = [(path, raw) for (_v, path), (_v2, raw) in zip(lab.seen, lab.raw) if "/v1/groups" in path]
+    assert ("/v1/groups:lookup", "/v1/groups:lookup") in asked
+    assert any(path == "/v1/groups/01abcd23efgh456/memberships" for path, _ in asked)
+    assert not any("searchTransitiveMemberships" in path for path, _ in asked)       # needs an Enterprise edition
+    assert group_notes(inv)[-1] == ("group contractors@example.com is a member of group engineering@example.com: "
+                                    "nested groups are not followed")
+
+
+def test_what_a_group_holds_its_members_hold(inv):
+    g = build_graph(inv)
+    edges = _edges(g)
+    assert g.nodes[DEV]["label"] == "user dev@example.com"
+    joins = edges[(DEV, ENGINEERING)]
+    assert joins.cost == 0 and joins.technique == "member of group engineering@example.com: what the group holds, each member holds"
+    assert (LEAD, ENGINEERING) in edges
+    # the group reads one bucket and one secret (its conditional bindings): so do its members, one move further
+    assert (ENGINEERING, ASSETS) in edges and (ENGINEERING, BILLING) in edges
+    # a nested group is listed, not given the roles of the group it is in
+    assert "group:contractors@example.com" not in g.nodes
+    # a service account that is a member: whoever gets its token gets what the group holds
+    member = copy.deepcopy(inv)
+    member["groups"]["engineering@example.com"]["members"].append(f"serviceAccount:{sa('ci')}")
+    assert (f"gsa:{sa('ci')}", ENGINEERING) in _edges(build_graph(member))
+    # a group whose members were not read: nobody is put in it
+    unread = copy.deepcopy(inv)
+    unread["groups"]["engineering@example.com"] = {"members_not_read": True}
+    assert DEV not in build_graph(unread).nodes
+    notes = group_notes(unread)
+    assert "the members of group engineering@example.com were not read" in notes
+    finding = next(f for f in gcp_findings.parse(unread) if f.rule_id == "gcp-group-members-not-read")
+    assert finding.severity == Severity.LOW and "engineering@example.com" in finding.description
+    assert "Groups administrator role" in finding.remediation
+    # an inventory written before groups were read
+    old = copy.deepcopy(inv)
+    del old["groups"]
+    assert DEV not in build_graph(old).nodes and group_notes(old) == []
+
+
+def test_a_deny_rule_whose_exception_is_a_group_is_decided_for_the_members_read(inv):
+    p = Project(inv)
+    # today the exception group cannot be read: the rule is not applied and that is said, as before
+    assert any("its exceptions name a group or a pool, whose members are not known" in why for why in p.deny_unevaluated)
+    exception = next(e for rule in p.deny_rules for e in rule.get("exception_principals") or []
+                     if e.startswith("principalSet://goog/group/"))
+    email = exception.rsplit("/", 1)[-1]
+    assert p._is(f"gsa:{sa('ci')}", exception) is None
+    # its members read in full: the rule is applied, with the members as its exceptions
+    read = copy.deepcopy(inv)
+    read["groups"][email] = {"members": [f"serviceAccount:{sa('ci')}", "user:dev@example.com"]}
+    q = Project(read)
+    assert q._is(f"gsa:{sa('ci')}", exception) is True and q._is(f"gsa:{sa('reports')}", exception) is False
+    assert not any("whose members are not known" in why and email in json.dumps(read["deny_policies"]) and "exceptions name a group" in why
+                   for why in q.deny_unevaluated if "condition" not in why)
+    # a nested group among them, or a group read in part: not known again
+    for partial in ({"members": ["group:other@example.com"]}, {"members": [], "members_truncated": True}):
+        read["groups"][email] = partial
+        assert Project(read)._is(f"gsa:{sa('reports')}", exception) is None
+
+
+def test_groups_that_cannot_be_read_at_all(tmp_path):
+    scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    scenario["groups"] = None                                   # no Groups administrator role
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+        lookups = [path for _verb, path in server.seen if path == "/v1/groups:lookup"]
+    finally:
+        server.shutdown()
+    assert len(lookups) == 1                                    # refused once: not asked again for every group
+    assert len(got["groups"]) >= 2 and all(g == {"members_not_read": True} for g in got["groups"].values())
+    assert {"call": "cloudidentity.groups.lookup", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
+    assert DEV not in build_graph(got).nodes
+    assert "gcp-group-members-not-read" in {f.rule_id for f in gcp_findings.parse(got)}
+

@@ -45,6 +45,24 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
     def role(prefix: str):
         return lambda m, q: s["roles"].get(prefix + m.group(1))
 
+    def group_lookup(m, q):
+        if s.get("groups") is None:
+            return DENIED
+        group = s["groups"].get(q.get("groupKey.id", [""])[0])
+        return {"name": group["name"]} if group else None
+
+    def group_members(m, q):
+        if s.get("groups") is None:
+            return DENIED
+        group = next((g for g in s["groups"].values() if g["name"] == f"groups/{m.group(1)}"), None)
+        if group is None:
+            return None
+        start = int(q.get("pageToken", ["0"])[0])
+        page = {"memberships": group["memberships"][start:start + PAGE]}
+        if start + PAGE < len(group["memberships"]):
+            page["nextPageToken"] = str(start + PAGE)
+        return page
+
     def instances(m, q):
         return {"kind": "compute#instanceAggregatedList", "id": f"projects/{project}/aggregated/instances",
                 "items": {zone: ({"instances": found} if found else {}) for zone, found in s["instances"].items()}}
@@ -87,6 +105,10 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         ("GET", re.compile(rf"/compute/v1/projects/{p}/global/firewalls"),
          lambda m, q: {"kind": "compute#firewallList", "id": f"projects/{project}/global/firewalls",
                        "items": s["firewalls"]}),
+        # Cloud Identity. "groups": null in a scenario = the caller may not read groups; a group that is not in
+        # it is not found. Memberships come three per page
+        ("GET", re.compile(r"/v1/groups:lookup"), group_lookup),
+        ("GET", re.compile(r"/v1/groups/([^/:]+)/memberships"), group_members),
         # "networks": null in a scenario = the caller may not list them; a network without an entry in
         # "effectiveFirewalls" = it may not read that network's effective firewalls
         ("GET", re.compile(rf"/compute/v1/projects/{p}/global/networks"),

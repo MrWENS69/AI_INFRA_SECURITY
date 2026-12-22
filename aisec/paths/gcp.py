@@ -173,10 +173,22 @@ class Project:
         self.narrowed: dict[str, list[tuple[tuple[str, str], str, frozenset[str], str, dict]]] = {}
         self.number = str(inv.get("project_number") or "")
         self.above = [(a["type"], str(a["id"])) for a in inv.get("ancestors") or []]   # nearest first
+        # who is in the groups the bindings name (their direct members): group address -> its members' nodes
+        self.groups: dict[str, dict] = inv.get("groups") or {}
+        self.memberships: list[tuple[str, str]] = []      # (member node, group address)
+        self.nested: list[tuple[str, str]] = []           # (group that is a member, group it is in): not followed
         self.deny_rules = [{**rule, "policy": d.get("name", ""), "attached_to": d.get("attached_to", "")}
                            for d in inv.get("deny_policies") or [] for rule in d.get("rules") or []]
         self.deny_unevaluated: list[str] = []      # deny rules that were not applied, and why
         self.denied: set[tuple[str, str, str]] = set()   # (principal node, permission, policy) that a rule removed
+        for email, group in sorted(self.groups.items()):
+            for member in group.get("members") or []:
+                if member.startswith("group:"):
+                    self.nested.append((member.partition(":")[2], email))
+                    continue
+                node = self.principal(member)
+                if node:
+                    self.memberships.append((node, email))
         for rule in self.deny_rules:
             why = ""
             if rule.get("condition"):
@@ -279,8 +291,15 @@ class Project:
         if principal.startswith("principal://goog/subject/"):
             return kind == "user" and value == principal.rsplit("/", 1)[-1]
         if principal.startswith("principalSet://goog/group/"):
-            # the group itself when a binding names it; whether another principal is one of its members is not known
-            return True if (kind, value) == ("group", principal.rsplit("/", 1)[-1]) else None
+            # the group itself when a binding names it, and its direct members when they were read. Otherwise, and
+            # for a group with a nested group or read in part, whether the node is one of its members is not known
+            email = principal.rsplit("/", 1)[-1]
+            if (kind, value) == ("group", email) or (node, email) in self.memberships:
+                return True
+            known = self.groups.get(email) or {}
+            whole = "members" in known and not known.get("members_truncated") and not any(
+                m.startswith("group:") for m in known["members"])
+            return False if whole else None
         every = _ALL_SAS.match(principal)
         if every:
             level, ident = every.groups()
@@ -494,6 +513,17 @@ def open_ports(inv: dict, inst: dict) -> list[tuple[str, str]]:
     return [(_show(*span), name) for span, name in sorted(set(layered[0]))]
 
 
+def group_notes(inv: dict) -> list[str]:
+    """What is not known of the groups the bindings name: members that could not be read, a group read in part, a
+    group that is a member of another (its members are not given the other group's roles)."""
+    groups = inv.get("groups") or {}
+    notes = [f"the members of group {email} were not read" for email, g in sorted(groups.items()) if g.get("members_not_read")]
+    notes += [f"group {email} has more members than were read" for email, g in sorted(groups.items()) if g.get("members_truncated")]
+    notes += [f"group {member.partition(':')[2]} is a member of group {email}: nested groups are not followed"
+              for email, g in sorted(groups.items()) for member in g.get("members") or [] if member.startswith("group:")]
+    return notes
+
+
 def firewall_policy_notes(inv: dict) -> list[str]:
     """What was left aside when the firewall policies were applied, and what could not be read."""
     notes = [f"the effective firewalls of network {s.get('network', '')} could not be read: its firewall policies "
@@ -572,6 +602,10 @@ def _build_gcp(inv: dict, g: AttackGraph) -> AttackGraph:
         g.add_node(f"secret:{s['name']}", "secret", f"secret {s['name']}", [s["name"]])
     for nid, (kind, label, keys) in p.nodes.items():
         g.add_node(nid, kind, label, keys)
+    for member, email in p.memberships:      # what a group holds, each of its members holds
+        if f"group:{email}" in g.nodes and member in g.nodes:
+            g.add_edge(member, f"group:{email}", f"member of group {email}: what the group holds, each member holds", 0,
+                       f"Remove {g.nodes[member]['label']} from {email}, or give the group only what every member may hold")
     for email in sorted(p.external):
         g.add_edge(INTERNET, f"gsa:{email}", "compromise of another project (its service account is trusted here)", 3,
                    f"Review what {email} needs in this project")

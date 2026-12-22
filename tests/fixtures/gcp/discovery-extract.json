@@ -1,5 +1,24 @@
 {
  "methods": {
+  "cloudidentity.groups.lookup": {
+   "http": "GET",
+   "path": "v1/groups:lookup",
+   "query": [
+    "groupKey.id",
+    "groupKey.namespace"
+   ],
+   "response": "cloudidentity.LookupGroupNameResponse"
+  },
+  "cloudidentity.groups.memberships.list": {
+   "http": "GET",
+   "path": "v1/groups/{groupsId}/memberships",
+   "query": [
+    "pageSize",
+    "pageToken",
+    "view"
+   ],
+   "response": "cloudidentity.ListMembershipsResponse"
+  },
   "compute.firewalls.list": {
    "http": "GET",
    "path": "compute/v1/projects/{project}/global/firewalls",
@@ -185,6 +204,7 @@
   }
  },
  "revisions": {
+  "cloudidentity": "20261216",
   "compute": "20261210",
   "container": "20261210",
   "crm": "20261210",
@@ -195,6 +215,36 @@
   "storage": "20261215"
  },
  "schemas": {
+  "cloudidentity.EntityKey": {
+   "id": "string",
+   "namespace": "string"
+  },
+  "cloudidentity.ListMembershipsResponse": {
+   "memberships": [
+    {
+     "$ref": "cloudidentity.Membership"
+    }
+   ],
+   "nextPageToken": "string"
+  },
+  "cloudidentity.LookupGroupNameResponse": {
+   "name": "string"
+  },
+  "cloudidentity.Membership": {
+   "name": "string",
+   "preferredMemberKey": {
+    "$ref": "cloudidentity.EntityKey"
+   },
+   "roles": [
+    {
+     "$ref": "cloudidentity.MembershipRole"
+    }
+   ],
+   "type": "string"
+  },
+  "cloudidentity.MembershipRole": {
+   "name": "string"
+  },
   "compute.AccessConfig": {
    "kind": "string",
    "name": "string",
