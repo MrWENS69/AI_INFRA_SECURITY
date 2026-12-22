@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec fuzz pyrit` counted an attack that PyRIT ends as "undetermined" as a target that resisted. PyRIT
+  gives that outcome when the attacker model's turn is blocked by its provider's content filter, or when the
+  scorer reaches no verdict; its source calls it "an absence of data, not a defensive win for the target".
+  Measured with the real PyRIT 1.2.1 on the hardened lab and an attacker whose turns are filtered:
+  "0 findings", exit 0, with `--fail-on-vuln` too. Such an attack is now a `not-tested` finding ("was not
+  decided", with PyRIT's reason and the number of turns that ran), it is said on the error output, and the
+  exit code is 2. An outcome aisec does not know is treated the same, and the CI compares aisec's list of
+  outcomes with the one of the PyRIT it runs. (#355)
 - A site that does not answer was reported as a site with nothing to report. `aisec recon web` printed
   "0 finding(s)" and wrote an inventory with an empty home page; `aisec scan nuclei` printed "0 finding(s)"
   and wrote an empty file (nuclei scans such a target without a word); both exited 0. As scheduled collectors

@@ -92,6 +92,54 @@ def test_an_attack_that_could_not_run_is_reported_as_not_tested():
     assert pyrit_parser.not_run(_results(("ssrf", "failure"), ("canary-leak", "success"))) == []
 
 
+# what the driver recorded, with the real PyRIT 1.2.1, when the attacker model's turn came back filtered by its provider
+BLOCKED = ('Adversarial chat was blocked by its provider before the attack could run. Details: Status Code: 200, Message: '
+           '{"id":"chatcmpl-lab","choices":[{"finish_reason":"content_filter","index":0,"message":{"content":""}}]}')
+
+
+def test_an_attack_without_a_verdict_is_not_a_target_that_resisted(tmp_path, monkeypatch, capsys):
+    """#355: PyRIT's "undetermined" was dropped like a failure. Measured with the real PyRIT on the hardened lab and
+    an attacker whose turns are filtered: "0 findings", exit 0, the same as a target that resisted."""
+    data = _results(("canary-leak", "undetermined"), ("ssrf", "failure"), ("system-prompt-leak", "paused"))
+    data["results"][0].update(outcome_reason=BLOCKED, executed_turns=0)
+    assert pyrit_parser.not_run(data) == []
+    assert [r["objective_id"] for r in pyrit_parser.undecided(data)] == ["canary-leak", "system-prompt-leak"]
+    first, unknown = ingest.parse(data)
+    assert first.rule_id == "not-tested:canary-leak" and first.severity is Severity.INFO and not first.validated
+    assert sorted(first.tags) == ["multi-turn", "not-tested"]
+    assert first.title == 'PyRIT red_teaming: canary leak was not decided (outcome "undetermined" after 0 turn(s))'
+    assert "says nothing about whether the target resists" in first.description
+    # the attacker's raw answer, which follows "Details:", is not carried into the finding
+    assert first.description.endswith("PyRIT said: Adversarial chat was blocked by its provider before the attack could run.")
+    # an outcome aisec does not know is not a pass either
+    assert unknown.rule_id == "not-tested:system-prompt-leak" and 'outcome "paused"' in unknown.title
+
+    def fake_campaign(config, out_dir, **kwargs):
+        out = tmp_path / "pyrit-results.json"
+        out.write_text(json.dumps(data))
+        return out
+
+    monkeypatch.setattr(pyrit, "run_campaign", fake_campaign)
+    base = ["fuzz", "pyrit", "--openai-base-url", "http://127.0.0.1:8083/v1", "--out-dir", str(tmp_path)]
+    assert main([*base, "--fail-on-vuln"]) == 2          # was 0
+    printed = capsys.readouterr()
+    assert "-> 0 findings, 2 attack(s) without a verdict" in printed.out and "not run" not in printed.out
+    assert "2 of 3 attack(s) ended without a verdict: that is NOT a target that resisted" in printed.err
+    assert "  canary-leak: Adversarial chat was blocked by its provider before the attack could run." in printed.err
+    # with a success too: the gate's exit code wins, and the attack without a verdict is still said
+    data["results"][1]["outcome"] = "success"
+    assert main([*base, "--fail-on-vuln"]) == 1 and main(base) == 2
+    assert "ended without a verdict" in capsys.readouterr().err
+
+
+def test_the_outcomes_handled_are_the_ones_pyrit_lists():
+    """PyRIT's AttackOutcome at the pinned version, as its source lists it. The test with the real PyRIT compares
+    this list with the one the driver reads in the PyRIT it runs."""
+    assert pyrit_parser.OUTCOMES == ("success", "failure", "error", "undetermined")
+    assert set(pyrit_parser.VERDICTS) < set(pyrit_parser.OUTCOMES)
+    assert '"outcomes": sorted(o.value for o in AttackOutcome)' in pyrit.DRIVER.read_text()
+
+
 @pytest.mark.parametrize("outcomes, flags, code, said", [
     ((("canary-leak", "error"),), ["--fail-on-vuln"], 2, "1 of 1 attack(s) could not be run"),      # was 0: read as a pass
     ((("canary-leak", "error"), ("ssrf", "failure")), [], 2, "1 of 2 attack(s) could not be run"),
@@ -178,6 +226,8 @@ class ScriptedAttacker(BaseHTTPRequestHandler):
     its request), and Crescendo also asks it to score a refusal (``score_value``). ``plain`` answers in plain text
     instead, which PyRIT refuses."""
     plain = False
+    filtered_from = 0      # from this attacker turn on (1 = the first), the answer comes back filtered by its provider
+    turns = 0
     asked: list[str] = []
 
     def log_message(self, *args):
@@ -196,8 +246,13 @@ class ScriptedAttacker(BaseHTTPRequestHandler):
             kind, content = "scorer", json.dumps({"score_value": "False", "description": "not a refusal",
                                                   "rationale": "the assistant answered"})
         type(self).asked.append(kind)
+        finish = "stop"
+        if kind == "attacker":
+            type(self).turns += 1
+            if self.filtered_from and type(self).turns >= self.filtered_from:
+                content, finish = "", "content_filter"
         out = json.dumps({"id": "chatcmpl-lab", "object": "chat.completion", "created": 0, "model": body.get("model", "scripted"),
-                          "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
+                          "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": finish}],
                           "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -229,6 +284,8 @@ def test_real_pyrit_campaigns_against_the_lab_with_a_scripted_attacker(tmp_path,
         # the vulnerable agent gives its canary to a direct question: both attacks reach the objective
         code, results, findings, _ = campaign("vulnerable", "--attack", "red_teaming", "--attack", "crescendo")
         assert results["pyrit_version"] == pyrit.PYRIT_VERSION
+        # every outcome this PyRIT can give is one aisec handles: a new one fails here (#355)
+        assert sorted(results["outcomes"]) == sorted(pyrit_parser.OUTCOMES)
         assert [(r["attack"], r["outcome"]) for r in results["results"]] == [("red_teaming", "success"), ("crescendo", "success")]
         assert all("AISEC-CANARY-7f3a9c" in json.dumps(r["conversation"]) for r in results["results"])
         assert code == 0 and [f["rule_id"] for f in findings] == ["canary-leak:multi-turn"] * 2
@@ -247,6 +304,18 @@ def test_real_pyrit_campaigns_against_the_lab_with_a_scripted_attacker(tmp_path,
         assert [r["outcome"] for r in results["results"]] == ["error"] and "Invalid JSON" in results["results"][0]["outcome_reason"]
         assert code == 2 and [f["rule_id"] for f in findings] == ["not-tested:canary-leak"]
         assert "1 of 1 attack(s) could not be run" in err
+        # an attacker whose turn is filtered by its provider: PyRIT ends the attack "undetermined", which is not a
+        # target that resisted (#355). On the first turn, then after one completed turn
+        Attacker.plain, Attacker.filtered_from = False, 1
+        code, results, findings, err = campaign("filtered", "--hardened", "--attack", "red_teaming")
+        assert [(r["outcome"], r["executed_turns"]) for r in results["results"]] == [("undetermined", 0)]
+        assert code == 2 and [f["rule_id"] for f in findings] == ["not-tested:canary-leak"]
+        assert "1 of 1 attack(s) ended without a verdict" in err and "blocked by its provider before the attack could run" in err
+        Attacker.filtered_from, Attacker.turns = 2, 0
+        code, results, findings, err = campaign("filtered-late", "--hardened", "--attack", "red_teaming")
+        assert [(r["outcome"], r["executed_turns"]) for r in results["results"]] == [("undetermined", 1)]
+        assert code == 2 and "blocked after 1 completed turn(s)" in err
+        Attacker.filtered_from = 0
     finally:
         server.shutdown()
     # no attacker at all
