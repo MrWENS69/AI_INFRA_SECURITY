@@ -127,6 +127,16 @@ def cmd_recon_azure(args) -> int:
                   + (" (read in part)" if directory.get("graph_permissions_truncated") else "")
                   + "".join(f"\n  {sp.get('name') or sp['id']}{'' if sp.get('enabled', True) else ' (disabled)'}: "
                             f"{', '.join(sp['graph_permissions'])}" for sp in holders))
+        consented = [sp for sp in directory["service_principals"] if sp.get("graph_delegated")]
+        if directory.get("graph_delegated_not_read"):
+            print("note: the delegated permissions on Microsoft Graph were not read")
+        elif consented or any(sp.get("graph_delegated_users") for sp in directory["service_principals"]):
+            users = sum(1 for sp in directory["service_principals"] if sp.get("graph_delegated_users"))
+            print(f"Microsoft Graph: {len(consented)} application(s) with a high-impact delegated permission granted "
+                  f"for every user, {users} with one granted for some users only"
+                  + (" (read in part)" if directory.get("graph_delegated_truncated") else "")
+                  + "".join(f"\n  {sp.get('name') or sp['id']}{'' if sp.get('enabled', True) else ' (disabled)'}: "
+                            f"{', '.join(sp['graph_delegated'])}" for sp in consented))
         if directory.get("sign_in_not_read"):
             print(f"note: {directory['sign_in_not_read']}: no user is a way in on the paths")
         access = directory.get("conditional_access")

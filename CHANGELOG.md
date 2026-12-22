@@ -17,6 +17,33 @@ minor version may change Python import paths, never the command line without a n
   enabled is not in a package list) and are counted. On real images: Amazon Linux 2023 of October 2024, 30 of 78
   source packages with a fix, the current image none; Oracle Linux 8.6, 53 of 137, 8.10 none. (#278)
 
+- `aisec recon host`: a Red Hat host says whether it is **held on an extended support stream** (EUS, E4S, AUS,
+  TUS...). The names of its enabled repositories are read (the section names and `enabled` lines of the `.repo`
+  files, nothing else), the stream is written in the inventory, and `aisec research versions` then reads that
+  stream without `--stream`. The standard and an extended stream enabled together is reported as not decided.
+  Only the stream is kept. (#280)
+
+- `aisec research versions`: host packages of **Amazon Linux 2, Oracle Linux 7 and Fedora**, read from the
+  security advisories of their own repositories like Amazon Linux 2023 and Oracle Linux 8 to 10. Fedora's are
+  compressed with zstd (Python 3.14 reads it; the `zstandard` package is installed for 3.11 to 3.13). CentOS
+  Stream publishes no advisories in its repositories, and the output says so. On real images: Amazon Linux 2 of
+  December 2020, 42 of 83 source packages with a fix; Oracle Linux 7.6, 35 of 151; a Fedora 43 compose of July
+  2025, 26 of 102; the current images, none. (#285)
+- New finding `host-advisories-stopped` (medium): the repository of the host's release has had no security
+  advisory for more than 180 days (Oracle Linux 7: since 2024-12-23), so "nothing pending" only means nothing was
+  published. The date of the latest advisory read is in the output for every such host. (#285)
+
+- `aisec research versions`: host packages of **SUSE Linux Micro 6.0 and 6.1 and SUSE Linux Enterprise Micro
+  5.x**, under the product's own name in OSV. Checked on the oldest and the latest of SUSE's public images: 67
+  of 175, 26 of 173 and 72 of 172 source packages with a fix, then none. Only identities seen on a real image
+  are looked up (`sl-micro`, `sle-micro-rancher`); the others still say why. (#279)
+
+- `aisec recon azure`: **delegated permissions on Microsoft Graph**. The grants are listed once, and an
+  application that an administrator allowed to use a high-impact permission on behalf of every user of the
+  tenant is reported (`azure-graph-delegated-permission-tenant-wide`: medium for the permissions Microsoft puts
+  a caution on, low for the others). It is a finding and not a move: what the application can do depends on
+  who signs in to it, which is not read. Grants for single users are counted. (#281)
+
 ### Fixed
 
 - The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.

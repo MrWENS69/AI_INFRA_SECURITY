@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha1">d48d93c14ddc21f1f445fba5f571e6027638de56</checksum>
+  <location href="repodata/ol7-latest-updateinfo.xml.gz" />
+  <size>8911</size>
+ </data>
+</repomd>

@@ -1,7 +1,7 @@
 """Host packages of rpm distributions OSV has no advisories for: the distribution's own repository advisories.
 
 An rpm repository publishes its security advisories as metadata (``repodata/updateinfo.xml``, named in
-``repomd.xml`` with its checksum): what ``dnf updateinfo`` reads on the host. Amazon Linux 2023 and Oracle Linux
+``repomd.xml`` with its checksum): what ``dnf updateinfo`` reads on the host. Amazon Linux, Oracle Linux and Fedora
 publish theirs on public repositories; they are downloaded from there, the checksum verified, and compared with
 the installed packages **locally**: nothing about the host is sent anywhere, the request is the same for everyone.
 
@@ -17,6 +17,7 @@ import gzip
 import hashlib
 import io
 import lzma
+import re
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -26,18 +27,39 @@ from defusedxml import ElementTree
 from aisec.core.models import Severity
 from aisec.core.package_versions import rpm_newer
 
-# os-release ID -> what the distribution is called in the findings
-NAMES = {"amzn": "Amazon Linux", "ol": "Oracle Linux"}
+# Amazon Linux gives its current repository in a mirror list (release -> the list)
 AMAZON_2023 = "https://cdn.amazonlinux.com/al2023/core/mirrors/latest/x86_64/mirror.list"
-# Oracle Linux: the two repositories a default installation has enabled, as yum.oracle.com lays them out
+AMAZON_2 = "https://cdn.amazonlinux.com/2/core/latest/x86_64/mirror.list"
+AMAZON = {"2023": AMAZON_2023, "2": AMAZON_2}
+# Oracle Linux: the two repositories a default installation has enabled, as yum.oracle.com lays them out (release
+# 7 has one)
 ORACLE = ("https://yum.oracle.com/repo/OracleLinux/OL{major}/baseos/latest/x86_64/",
           "https://yum.oracle.com/repo/OracleLinux/OL{major}/appstream/x86_64/")
-ORACLE_RELEASES = {"8", "9", "10"}
+ORACLE_7 = ("https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/",)
+ORACLE_RELEASES = {"7", "8", "9", "10"}
+# Fedora: the updates repository of a release, while the release is on the download server (an archived release
+# answers 404 there, and that is what the output says)
+FEDORA = "https://dl.fedoraproject.org/pub/fedora/linux/updates/{major}/Everything/x86_64/"
 # the distribution's own rating of an advisory
 RATING = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "medium": Severity.MEDIUM,
           "moderate": Severity.MEDIUM, "low": Severity.LOW}
 MAX_BYTES = 200 * 1024 * 1024      # an updateinfo larger than this is not read
 _REPO = "{http://linux.duke.edu/metadata/repo}"
+# the checksum a repository index gives for a file -> the hashlib name. The index and the file come from the same
+# server over HTTPS: the checksum says the file is the one the index describes, whole. SHA-256 everywhere but on
+# Oracle Linux 7, whose index only has a SHA-1.
+CHECKSUMS = {"sha256": "sha256", "sha512": "sha512", "sha1": "sha1", "sha": "sha1"}
+_CVE = re.compile(r"CVE-\d{4}-\d{4,}")
+
+
+def _zstd(packed: bytes) -> bytes:
+    """Fedora compresses its metadata with zstd: read with Python's own module (3.14) or the zstandard package."""
+    try:
+        from compression import zstd
+        return zstd.decompress(packed)
+    except ImportError:
+        import zstandard
+        return zstandard.ZstdDecompressor().stream_reader(io.BytesIO(packed)).read()
 
 
 def modular(release: str) -> bool:
@@ -52,10 +74,12 @@ def label(os_: dict | None) -> str | None:
     not among the ones read."""
     name, version = str((os_ or {}).get("id") or "").lower(), str((os_ or {}).get("version") or "")
     major = version.partition(".")[0]
-    if name == "amzn" and version == "2023":
-        return "Amazon Linux 2023"
+    if name == "amzn" and version in AMAZON:
+        return f"Amazon Linux {version}"
     if name == "ol" and major in ORACLE_RELEASES:
         return f"Oracle Linux {major}"
+    if name == "fedora" and major.isdigit():
+        return f"Fedora {major}"
     return None
 
 
@@ -71,6 +95,8 @@ class Repositories:
         self.requests: list[str] = []       # every URL asked: none of them carries anything about the host
         self._read: dict[str, bytes | None] = {}    # repository -> its updateinfo, read once
         self._bases: dict[str, list[str]] = {}      # release -> its repositories, looked for once
+        self._until: dict[str, str] = {}            # repository -> the date of its latest security advisory
+        self._sha1: set[str] = set()                # repositories whose index only gives a SHA-1 for the file
 
     def _get(self, url: str) -> bytes | None:
         self.requests.append(url)
@@ -85,22 +111,25 @@ class Repositories:
         return r.content if len(r.content) <= MAX_BYTES else None
 
     def bases(self, os_: dict) -> list[str]:
-        """The repositories of the release. Amazon Linux 2023 gives its current one in a mirror list: its first
-        line is followed only when it stays on the host the list came from."""
-        name, major = str(os_.get("id") or "").lower(), str(os_.get("version") or "").partition(".")[0]
+        """The repositories of the release. Amazon Linux gives its current one in a mirror list: its first line
+        is followed only when it stays on the host the list came from."""
+        name, version = str(os_.get("id") or "").lower(), str(os_.get("version") or "")
+        major = version.partition(".")[0]
         if name == "ol":
-            return [repo.format(major=major) for repo in ORACLE]
-        if "amzn" not in self._bases:
-            self._bases["amzn"] = self._amazon()
-        return self._bases["amzn"]
+            return [repo.format(major=major) for repo in (ORACLE_7 if major == "7" else ORACLE)]
+        if name == "fedora":
+            return [FEDORA.format(major=major)]
+        if version not in self._bases:
+            self._bases[version] = self._amazon(version)
+        return self._bases[version]
 
-    def _amazon(self) -> list[str]:
-        listed = self._get(AMAZON_2023)
+    def _amazon(self, version: str) -> list[str]:
+        listed = self._get(AMAZON[version])
         first = (listed or b"").decode("utf-8", "replace").strip().splitlines()[:1]
         if not first:
             return []
-        if urlparse(first[0]).scheme != "https" or urlparse(first[0]).hostname != urlparse(AMAZON_2023).hostname:
-            self.errors.append("the mirror list of Amazon Linux 2023 points to another host: not followed")
+        if urlparse(first[0]).scheme != "https" or urlparse(first[0]).hostname != urlparse(AMAZON[version]).hostname:
+            self.errors.append(f"the mirror list of Amazon Linux {version} points to another host: not followed")
             return []
         return [first[0].rstrip("/") + "/"]
 
@@ -117,17 +146,21 @@ class Repositories:
         entry = next((d for d in root.iter(_REPO + "data") if d.get("type") == "updateinfo"), None)
         location = entry.find(_REPO + "location") if entry is not None else None
         checksum = entry.find(_REPO + "checksum") if entry is not None else None
-        if location is None or checksum is None or checksum.get("type") != "sha256" or not checksum.text:
-            self.errors.append(f"{urlparse(base).hostname}: the repository names no updateinfo with a SHA-256")
+        kind = CHECKSUMS.get(checksum.get("type") or "") if checksum is not None else None
+        if location is None or kind is None or not (checksum.text or "").strip():
+            self.errors.append(f"{urlparse(base).hostname}: the repository names no updateinfo with a checksum "
+                               "that can be checked")
             return None
+        if kind == "sha1":      # the index of an old release gives nothing stronger: checked, and said
+            self._sha1.add(base)
         href, want = location.get("href", ""), checksum.text.strip().lower()
         kept = self.cache / f"{want}{Path(href).suffix}" if self.cache else None
         packed = kept.read_bytes() if kept is not None and kept.exists() else None
-        if packed is None or hashlib.sha256(packed).hexdigest() != want:     # no copy, or a damaged one
+        if packed is None or hashlib.new(kind, packed).hexdigest() != want:     # no copy, or a damaged one
             packed = self._get(urljoin(base, href))
         if packed is None:
             return None
-        if hashlib.sha256(packed).hexdigest() != want:
+        if hashlib.new(kind, packed).hexdigest() != want:
             self.errors.append(f"{urlparse(base).hostname}: the updateinfo does not have the checksum its "
                                "repository gives for it: not read")
             return None
@@ -135,12 +168,17 @@ class Repositories:
             kept.parent.mkdir(parents=True, exist_ok=True)
             kept.write_bytes(packed)
         try:
-            unpack = {".gz": gzip.decompress, ".xz": lzma.decompress, ".bz2": bz2.decompress}.get(Path(href).suffix)
+            unpack = {".gz": gzip.decompress, ".xz": lzma.decompress, ".bz2": bz2.decompress,
+                      ".zst": _zstd}.get(Path(href).suffix)
             if unpack is None and Path(href).suffix != ".xml":
                 self.errors.append(f"{urlparse(base).hostname}: updateinfo compressed as {Path(href).suffix}: not read")
                 return None
             return unpack(packed) if unpack else packed
-        except (OSError, EOFError, lzma.LZMAError):
+        except ImportError:
+            self.errors.append(f"{urlparse(base).hostname}: the updateinfo is compressed with zstd, which needs "
+                               "Python 3.14 or the zstandard package")
+            return None
+        except Exception:      # noqa: BLE001 - a codec's own error type: a file that does not decompress is not read
             self.errors.append(f"{urlparse(base).hostname}: the updateinfo could not be decompressed")
             return None
 
@@ -158,15 +196,19 @@ class Repositories:
             if data is None:
                 continue
             try:
+                latest = ""
                 for update in _updates(data):
+                    issued = update.find("issued")
+                    latest = max(latest, (issued.get("date") or "")[:10] if issued is not None else "")
                     shipped = _shipped(update, names)
                     if not shipped:
                         continue
                     entry = {"id": (update.findtext("id") or "").strip(),
                              "title": " ".join((update.findtext("title") or "").split()),
                              "severity": RATING.get((update.findtext("severity") or "").strip().lower()),
-                             "cves": sorted({ref.get("id", "") for ref in update.iter("reference")
-                                             if ref.get("type") == "cve" and ref.get("id")})}
+                             # a reference of type cve, or (Fedora) the CVE named in the title of a bug report
+                             "cves": sorted({cve for ref in update.iter("reference") for cve in _CVE.findall(
+                                 f"{ref.get('id', '') if ref.get('type') == 'cve' else ''} {ref.get('title', '')}")})}
                     for key, version in shipped.items():
                         out.setdefault(key, []).append({**entry, "evr": version})
             except ElementTree.ParseError:
@@ -174,7 +216,18 @@ class Repositories:
                 self._read[base] = None
                 continue
             read += 1
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", latest):
+                self._until[base] = latest
         return out if read else None
+
+    def sha1_only(self, os_: dict) -> bool:
+        """Was a file of the release checked against a SHA-1, for want of a stronger checksum in its index?"""
+        return any(base in self._sha1 for base in self.bases(os_))
+
+    def until(self, os_: dict) -> str:
+        """The date of the latest security advisory read for the release ("" when none): a repository that is no
+        longer fed shows here."""
+        return max((self._until.get(base, "") for base in self.bases(os_)), default="")
 
 
 def _updates(data: bytes):

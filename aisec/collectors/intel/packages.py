@@ -34,7 +34,9 @@ real package set); packages installed outside the package manager.
 """
 from __future__ import annotations
 
+import calendar
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from aisec.collectors.intel import updateinfo
@@ -47,6 +49,11 @@ from aisec.core.osv import OsvClient, osv_severity
 RULE = "host-package-vulnerable"
 RULE_UPDATES = "host-packages-updates"
 RULE_NO_FIX = "host-packages-no-fix"
+RULE_STOPPED = "host-advisories-stopped"
+# a repository whose latest security advisory is older than this is reported: "nothing pending" then only means
+# nothing was published. The number of days is a choice made here, not a vendor's rule: the repositories that are
+# fed publish a security advisory every few days.
+STOPPED_AFTER_DAYS = 180
 MAX_DETAILS = 150   # advisories read per package (the kernel has more than a thousand): the most recent ones
 _CVE = re.compile(r"CVE-\d{4}-\d+")
 
@@ -73,6 +80,10 @@ def ecosystem(os_: dict | None) -> str | None:
         if (os_ or {}).get("stream"):
             return None
         return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository or per minor release
+    if name == "sl-micro" and version in SL_MICRO_RELEASES:
+        return f"SUSE:Linux Micro {version}"                  # one ecosystem: the product at its minor release
+    if name in SLE_MICRO and major == "5" and minor.isdigit():
+        return f"SUSE:Linux Enterprise Micro {major}.{minor}"  # one ecosystem, for the flavours of the product
     if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
         return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
     if name == "sles" and major == "12" and minor in SLES12_SERVICE_PACKS:
@@ -110,18 +121,30 @@ def repositories(os_: dict | None) -> list[str]:
 # and the summary says the severity is not known instead of "none above medium"
 UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
+# SUSE Linux Micro: the releases whose os-release was seen on a public image (ID=sl-micro). The public image of 6.2
+# says it is SLES 16.0, and is looked up as that.
+SL_MICRO_RELEASES = {"6.0", "6.1"}
+# SUSE Linux Enterprise Micro 5: the os-release ids seen on SUSE's public images (the "for Rancher" flavour is what
+# the registry has; the id of the plain product was not seen)
+SLE_MICRO = {"sle-micro-rancher"}
 NOT_COVERED = {
-    **dict.fromkeys(("centos", "fedora"), "OSV has no advisories for this distribution"),
-    **dict.fromkeys(("amzn", "ol"), "OSV has no advisories for this distribution; the advisories of its own "
-                                    "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10, "
-                                    "with aisec research versions"),
+    "centos": "OSV has no advisories for this distribution, and the repositories of CentOS Stream publish none "
+              "(their index names no updateinfo)",
+    **dict.fromkeys(("amzn", "ol", "fedora"),
+                    "OSV has no advisories for this distribution; the advisories of its own repository are read for "
+                    "Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora, with aisec research versions"),
     "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
             "package set",
     "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
             "was not checked on a real package set",
-    **dict.fromkeys(("sled", "sle-micro", "opensuse-tumbleweed"),
+    **dict.fromkeys(("sled", "opensuse-tumbleweed"),
                     "SUSE's advisories for this product are filed under other names or for a rolling release: not "
                     "checked on a real package set yet"),
+    "sl-micro": "of SUSE Linux Micro, 6.0 and 6.1 are looked up: the os-release of this release was not seen on a "
+                "real image",
+    **dict.fromkeys(("sle-micro", "sle-micro-rancher"),
+                    "of SUSE Linux Enterprise Micro, 5.x images that say they are sle-micro-rancher are looked up: "
+                    "this os-release was not seen on a real image"),
 }
 # Red Hat Enterprise Linux: one ecosystem per repository of a release (Red Hat:enterprise_linux:9::baseos). The
 # repository names are the ones of OSV's own export of Red Hat's advisories (read on 2026-12-22) for releases 8
@@ -408,7 +431,24 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
         host, eco, len(sources), per_package, len(per_package), 0, kev, "updateinfo",
         " Read from the security advisories of the distribution's own repository and compared on this machine; a "
         "vulnerability that has no fix yet is not in that source.", manager="rpm")
-    return findings, {**summary, **({"module_streams_not_compared": streams} if streams else {}),
+    until = repos.until(os_)
+    now = inv.get("collected_at") or time.time()
+    if until and (now - calendar.timegm(time.strptime(until, "%Y-%m-%d"))) / 86400 > STOPPED_AFTER_DAYS:
+        findings.append(Finding(
+            source="updateinfo", rule_id=RULE_STOPPED, severity=Severity.MEDIUM, category="sca",
+            title=f"Host {host}: the repository of {eco} has had no security advisory since {until}",
+            resource=f"host {host}", location=f"host {host}",
+            description=f"The latest security advisory in the public repository of {eco} is dated {until}. What "
+                        "is reported for this host stops there: a package with nothing pending is one for which "
+                        "nothing was published, not one without a known vulnerability. Whether the release still "
+                        "gets fixes somewhere else (an extended support channel) is not read.",
+            remediation="Check the support status of this release with its vendor, and move the host to a release "
+                        "that still gets security updates, or to its extended support channel.",
+            fix_available=False, tags=["host-package", eco, "end-of-updates"],
+            raw={"ecosystem": eco, "advisories_until": until}))
+    return findings, {**summary, **({"advisories_until": until} if until else {}),
+                      **({"checksum": "sha1"} if repos.sha1_only(os_) else {}),
+                      **({"module_streams_not_compared": streams} if streams else {}),
                       **({"repositories_not_read": unread} if unread else {})}
 
 
@@ -458,5 +498,9 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
     for (name, version), ids in sorted(wanted.items()):
         also = frozenset(b for b, _ in built.get(name, []))
         per_package[(name, version)] = ([_advisory(details[i], ecos, name, also) for i in ids], len(hits[(name, version)]))
-    return _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
-                   manager=str((inv.get("packages") or {}).get("manager") or ""))
+    findings, summary = _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
+                                manager=str((inv.get("packages") or {}).get("manager") or ""))
+    undecided = (inv.get("os") or {}).get("streams_enabled")
+    if undecided and eco.startswith("Red Hat:"):      # repositories of several streams enabled together on the host
+        summary["streams_enabled"] = list(undecided)
+    return findings, summary

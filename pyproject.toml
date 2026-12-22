@@ -9,6 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
   "pyyaml>=6",
   "requests>=2.31",
+  "zstandard>=0.23 ; python_full_version < '3.14'",
 ]
 
 [project.optional-dependencies]

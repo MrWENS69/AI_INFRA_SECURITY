@@ -199,8 +199,9 @@ def test_rpm_distributions_that_are_covered_and_those_that_are_not():
     # each one says why: no advisories in OSV at all, or advisories split in a way the package list does not give
     reasons = {os_id: packages.host_findings(_host({"id": os_id, "version": "2023"}, rpm=RPM), OsvClient(session=Recorded()))[1]["reason"]
                for os_id in ("amzn", "ol", "centos", "fedora", "sles", "unknown-linux")}
-    assert {reasons[i] for i in ("centos", "fedora")} == {"OSV has no advisories for this distribution"}
-    assert reasons["amzn"] == reasons["ol"] and reasons["amzn"].startswith("OSV has no advisories for this distribution; the")
+    assert reasons["centos"].startswith("OSV has no advisories for this distribution, and the repositories of CentOS Stream")
+    assert reasons["amzn"] == reasons["ol"] == reasons["fedora"]
+    assert reasons["amzn"].startswith("OSV has no advisories for this distribution; the")
     assert reasons["sles"].startswith("of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up")
     assert reasons["unknown-linux"] == "distribution not covered"
 
@@ -563,4 +564,51 @@ def test_the_version_proposed_for_a_package_is_its_highest_fix(monkeypatch):
     named = {p["name"]: p["fixed"] for f in found if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
     named |= {f.raw["package"]: f.remediation.split(" to ")[1].split(" or later")[0] for f in found if f.rule_id == "host-package-vulnerable"}
     assert named["busybox"] == "1.36.1-r21" and named["musl"] == "1.2.4_git20230717-r6"
+
+
+# ---------------------------------------------------------------- SUSE Linux Micro 6 and SLE Micro 5.5 (#279)
+# five source packages of SUSE's public images, the oldest and the latest of each, as rpm describes them
+MICRO = [("sl-micro-6.0", {"id": "sl-micro", "version": "6.0"}, "SUSE:Linux Micro 6.0", {"curl", "expat", "glibc", "krb5", "zlib"}),
+         ("sl-micro-6.1", {"id": "sl-micro", "version": "6.1"}, "SUSE:Linux Micro 6.1", {"curl", "expat", "krb5"}),
+         ("sle-micro-5.5", {"id": "sle-micro-rancher", "version": "5.5"}, "SUSE:Linux Enterprise Micro 5.5",
+          {"curl", "expat", "glibc", "krb5", "zlib"})]
+
+
+def test_suse_micro_hosts_are_looked_up_under_their_own_product():
+    for name, os_, eco, with_a_fix in MICRO:
+        session = Recorded()
+        old = _host(os_, rpm=(FIX / "host" / f"{name}-rpm_packages.txt").read_text())
+        found, summary = packages.host_findings(old, OsvClient(session=session))
+        assert packages.ecosystem(os_) == eco and packages.repositories(os_) == [eco]
+        assert {q["package"]["ecosystem"] for q in session.queries} == {eco}          # one name, the product's own
+        assert summary["ecosystem"] == eco and summary["packages"] == 5 and summary["no_fix"] == 0
+        proposed = {p["name"]: p["fixed"] for f in found if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
+        assert set(proposed) == with_a_fix and summary["to_update"] == len(with_a_fix), name
+        assert all(eco in f.tags for f in found) and "extended_support_only" not in summary
+        # the latest image of the same product: nothing pending, and at or above every version proposed
+        current = _host(os_, rpm=(FIX / "host" / f"{name}-current-rpm_packages.txt").read_text())
+        now, summary = packages.host_findings(current, OsvClient(session=Recorded()))
+        assert now == [] and summary["to_update"] == 0, name
+        installed = dict(map(tuple, current["packages"]["sources"]))
+        for package, fix in proposed.items():
+            if package in installed:        # krb5 is not in the latest 6.0 image any more
+                assert package_versions.rpm_compare(installed[package], fix) >= 0, (name, package, installed[package], fix)
+    # SLE Micro 5.5: every version proposed to the oldest image is exactly what the latest one has
+    assert proposed == installed == {"curl": "8.14.1-150400.5.98.1", "expat": "2.10.0-150400.3.48.1", "glibc": "2.31-150300.112.1",
+                                     "krb5": "1.20.1-150500.3.31.1", "zlib": "1.2.13-150500.4.6.1"}
+
+
+def test_suse_micro_releases_whose_identity_was_not_seen_say_so():
+    # the public image of SL Micro 6.2 says it is SLES 16.0, and is looked up as that; "sl-micro 6.2" was never seen
+    session = Recorded()
+    for os_, why in (({"id": "sl-micro", "version": "6.2"}, "of SUSE Linux Micro, 6.0 and 6.1 are looked up"),
+                     ({"id": "sl-micro", "version": "7.0"}, "of SUSE Linux Micro, 6.0 and 6.1 are looked up"),
+                     ({"id": "sle-micro", "version": "5.5"}, "of SUSE Linux Enterprise Micro, 5.x images that say they are sle-micro-rancher"),
+                     ({"id": "sle-micro-rancher", "version": "6.0"}, "of SUSE Linux Enterprise Micro, 5.x images"),
+                     ({"id": "sles_sap", "version": "15.6"}, "distribution not covered")):
+        assert packages.ecosystem(os_) is None, os_
+        found, summary = packages.host_findings(_host(os_, rpm=SLES_RPM), OsvClient(session=session))
+        assert found == [] and summary["ecosystem"] is None and summary["reason"].startswith(why), os_
+    assert session.queries == []             # nothing is asked under a name that was not checked
+    assert packages.ecosystem({"id": "sles", "version": "16.0"}) == "SUSE:Linux Enterprise Server 16.0"
 

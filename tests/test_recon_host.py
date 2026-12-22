@@ -8,7 +8,17 @@ from pathlib import Path
 import pytest
 
 from aisec import ingest
-from aisec.collectors.host.linux import COMMANDS, HostRecon, SshRunner, parse_nginx, parse_sshd
+from aisec.collectors.host.linux import (
+    COMMANDS,
+    RHEL_REPO_STREAMS,
+    HostRecon,
+    SshRunner,
+    parse_enabled_repos,
+    parse_nginx,
+    parse_sshd,
+    rhel_stream,
+)
+from aisec.collectors.intel import packages
 from aisec.core.scope import ScopeError
 from aisec.ingest import host
 
@@ -290,3 +300,129 @@ def test_ai_container_rules():
     assert _gpu({"Devices": [{"PathOnHost": "/dev/nvidia0", "PathInContainer": "/dev/nvidia0", "CgroupPermissions": "rwm"}]})
     assert _gpu({"Devices": [{"PathOnHost": "/dev/dri/renderD128", "PathInContainer": "/dev/dri/renderD128"}]})
     assert not _gpu({"Devices": [{"PathOnHost": "/dev/fuse", "PathInContainer": "/dev/fuse"}], "DeviceRequests": None})
+
+
+# ---------------------------------------------------------------- a Red Hat host held on a minor release (#280)
+class Answers(FixtureRunner):
+    """A fixture host where some commands answer something else."""
+
+    def __init__(self, folder: str, **answers: str):
+        super().__init__(folder)
+        self.answers = answers
+
+    def run(self, command: str) -> tuple[int, str]:
+        name = self.by_command.get(command)
+        if name in self.answers:
+            self.commands.append(command)
+            return 0, self.answers[name]
+        return super().run(command)
+
+
+RHEL94 = (FIX / "rhel-9.4-os-release.txt").read_text()       # /usr/lib/os-release of Red Hat's UBI 9.4 image
+# what the command gives for a host on Extended Update Support: the section names and the "enabled" lines of its
+# .repo files. The repository ids are the ones of Red Hat's own table of repositories.
+EUS_REPOS = """[rhel-9-for-x86_64-baseos-eus-rpms]
+enabled = 1
+[rhel-9-for-x86_64-appstream-eus-rpms]
+enabled = 1
+[rhel-9-for-x86_64-baseos-rpms]
+enabled = 0
+[rhel-9-for-x86_64-appstream-rpms]
+enabled = 0
+[rhel-9-for-x86_64-baseos-eus-source-rpms]
+enabled = 0
+[codeready-builder-for-rhel-9-x86_64-eus-rpms]
+enabled = 1
+"""
+
+
+def test_only_the_names_of_the_repositories_and_whether_they_are_enabled_are_read():
+    command = COMMANDS["dnf_repos"]
+    assert command.startswith("grep -hsE ") and command.endswith(" /etc/yum.repos.d/*.repo 2>/dev/null")
+    pattern = re.compile(r"^[ \t]*(\[[^]]+\]|enabled[ \t]*=.*)$")           # what the command keeps of a .repo file
+    assert "'^[[:space:]]*(\\[[^]]+\\]|enabled[[:space:]]*=.*)$'" in command
+    file = ["# Managed by (rhsm) subscription-manager", "[rhel-9-for-x86_64-baseos-eus-rpms]",
+            "name = Red Hat Enterprise Linux 9 for x86_64 - BaseOS - Extended Update Support (RPMs)",
+            "baseurl = https://cdn.example.com/content/eus/rhel9/$releasever/x86_64/baseos/os", "enabled = 1",
+            "sslclientcert = /etc/pki/entitlement/1234567890123456789.pem", "enabled_metadata = 1", "gpgcheck = 1"]
+    assert [line for line in file if pattern.match(line)] == ["[rhel-9-for-x86_64-baseos-eus-rpms]", "enabled = 1"]
+
+    # DNF: the section name is the repository id, and "enabled" defaults to True
+    assert parse_enabled_repos(EUS_REPOS) == ["codeready-builder-for-rhel-9-x86_64-eus-rpms",
+                                              "rhel-9-for-x86_64-appstream-eus-rpms", "rhel-9-for-x86_64-baseos-eus-rpms"]
+    assert parse_enabled_repos("[main]\nenabled=1\n[a]\n  [b]\nenabled = False\n[c]\nenabled=no\n[d]\nenabled = 1\n") == ["a", "d"]
+    assert parse_enabled_repos("") == [] and parse_enabled_repos("enabled = 1\n") == []
+
+
+def test_the_stream_of_a_red_hat_host_is_what_its_enabled_base_repositories_say():
+    base = "rhel-{}-for-{}-{}-{}rpms"
+    # one extended support stream, the standard repositories off: the host is on that stream
+    for marker, stream in RHEL_REPO_STREAMS.items():
+        assert rhel_stream([base.format(9, "x86_64", "baseos", marker + "-"), base.format(9, "x86_64", "appstream", marker + "-")]) == {"stream": stream}
+    assert RHEL_REPO_STREAMS["extended-eus"] == "eus-long-life" and rhel_stream(parse_enabled_repos(EUS_REPOS)) == {"stream": "eus"}
+    # every stream the package lookup knows by name can be read from a host
+    assert set(packages.RHEL_STREAMS) <= set(RHEL_REPO_STREAMS.values())
+    # the names of a cloud image, another architecture, release 8 and 10
+    assert rhel_stream(["rhui-rhel-9-for-x86_64-baseos-e4s-rhui-rpms"]) == {"stream": "e4s"}
+    assert rhel_stream(["rhel-9-for-x86_64-baseos-eus-rhui-rpms"]) == {"stream": "eus"}
+    assert rhel_stream(["rhel-8-for-aarch64-appstream-aus-rpms"]) == {"stream": "aus"}
+    assert rhel_stream(["rhel-10-for-s390x-baseos-eus-rpms"]) == {"stream": "eus"}
+    # the standard repositories alone, or nothing that is a base repository: nothing is said
+    assert rhel_stream(["rhel-9-for-x86_64-baseos-rpms", "rhel-9-for-x86_64-appstream-rpms"]) == {}
+    assert rhel_stream(["rhel-9-for-x86_64-baseos-rhui-rpms", "epel", "codeready-builder-for-rhel-9-x86_64-eus-rpms",
+                        "rhel-9-for-x86_64-baseos-eus-source-rpms", "rhel-9-for-x86_64-baseos-eus-debug-rpms"]) == {}
+    assert rhel_stream([]) == {}
+    # Red Hat: the standard base repository "is mutually exclusive with any EUS repositories". Both enabled, or two
+    # streams: not decided, and what is enabled is kept so that it can be said
+    assert rhel_stream(["rhel-9-for-x86_64-baseos-eus-rpms", "rhel-9-for-x86_64-baseos-rpms"]) == {"streams_enabled": ["eus", "standard"]}
+    assert rhel_stream(["rhel-9-for-x86_64-baseos-eus-rpms", "rhel-9-for-x86_64-appstream-e4s-rpms"]) == {"streams_enabled": ["e4s", "eus"]}
+
+
+def test_a_red_hat_host_says_its_stream_and_its_packages_are_looked_up_on_it():
+    from test_research_packages import RHEL94_RPM, Recorded
+
+    from aisec.core.osv import OsvClient
+
+    runner = Answers("hardened", os=RHEL94, dnf_repos=EUS_REPOS, rpm_packages=RHEL94_RPM, dpkg_packages="", apk_packages="")
+    inv = HostRecon(runner, "db-1").collect()
+    assert inv["os"] == {"id": "rhel", "version": "9.4", "name": "Red Hat Enterprise Linux 9.4 (Plow)", "stream": "eus"}
+    assert COMMANDS["dnf_repos"] in runner.commands
+    # the stream is kept, the names of the repositories are not (a Satellite names them after the organization)
+    assert "rhel-9-for" not in json.dumps(inv) and "codeready" not in json.dumps(inv)
+    # no option: the extended stream of the host's own minor release is read
+    session = Recorded()
+    findings, summary = packages.host_findings(inv, OsvClient(session=session))
+    assert summary["ecosystem"] == "Red Hat:rhel_eus:9.4" and summary["to_update"] > 0
+    assert {q["package"]["ecosystem"].split("::")[0] for q in session.queries} == {"Red Hat:rhel_eus:9.4"}
+    assert all("extended support stream declared for this host (eus, release 9.4)" in f.description
+               for f in findings if f.rule_id == "host-package-vulnerable")
+
+    # the standard repositories: nothing is added, and the findings say the standard stream was read
+    standard = "[rhel-9-for-x86_64-baseos-rpms]\nenabled = 1\n[rhel-9-for-x86_64-appstream-rpms]\nenabled = 1\n"
+    inv = HostRecon(Answers("hardened", os=RHEL94, dnf_repos=standard, rpm_packages=RHEL94_RPM, dpkg_packages="",
+                            apk_packages=""), "db-1").collect()
+    assert "stream" not in inv["os"] and "streams_enabled" not in inv["os"]
+    findings, summary = packages.host_findings(inv, OsvClient(session=Recorded()))
+    assert summary["ecosystem"] == "Red Hat:enterprise_linux:9" and "streams_enabled" not in summary
+    assert any("read for the standard stream of the release" in f.description for f in findings)
+
+    # both kinds enabled together: not decided. The standard stream is read, and the summary says what is enabled
+    both = EUS_REPOS.replace("[rhel-9-for-x86_64-baseos-rpms]\nenabled = 0", "[rhel-9-for-x86_64-baseos-rpms]\nenabled = 1")
+    inv = HostRecon(Answers("hardened", os=RHEL94, dnf_repos=both, rpm_packages=RHEL94_RPM, dpkg_packages="",
+                            apk_packages=""), "db-1").collect()
+    assert inv["os"]["streams_enabled"] == ["eus", "standard"] and "stream" not in inv["os"]
+    _, summary = packages.host_findings(inv, OsvClient(session=Recorded()))
+    assert summary["ecosystem"] == "Red Hat:enterprise_linux:9" and summary["streams_enabled"] == ["eus", "standard"]
+
+    # a stream the advisories are not filed under by name (e6s): said, not read as another one
+    e6s = "[rhel-9-for-x86_64-baseos-e6s-rpms]\nenabled = 1\n"
+    inv = HostRecon(Answers("hardened", os=RHEL94, dnf_repos=e6s, rpm_packages=RHEL94_RPM, dpkg_packages="",
+                            apk_packages=""), "db-1").collect()
+    found, summary = packages.host_findings(inv, OsvClient(session=Recorded()))
+    assert inv["os"]["stream"] == "e6s" and found == [] and summary["ecosystem"] is None
+    assert summary["reason"].startswith("the stream declared for this host (e6s) is not one Red Hat's advisories are filed under")
+
+    # another distribution: its repositories are not read into the inventory at all
+    inv = HostRecon(Answers("hardened", dnf_repos=EUS_REPOS), "web-1").collect()
+    assert "stream" not in inv["os"] and inv["os"]["id"] != "rhel"
+

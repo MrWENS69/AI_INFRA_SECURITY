@@ -2482,6 +2482,56 @@
      ]
     }
    }
+  ],
+  "graph_delegated_grants": [
+   {
+    "id": "delegated-0001",
+    "clientId": "dddddddd-0000-0000-0000-000000000001",
+    "consentType": "AllPrincipals",
+    "principalId": null,
+    "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+    "scope": "openid profile User.Read RoleManagement.ReadWrite.Directory"
+   },
+   {
+    "id": "delegated-0002",
+    "clientId": "dddddddd-0000-0000-0000-000000000002",
+    "consentType": "AllPrincipals",
+    "principalId": null,
+    "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+    "scope": "openid profile User.Read GroupMember.Read.All"
+   },
+   {
+    "id": "delegated-0003",
+    "clientId": "cccccccc-0000-0000-0000-000000000002",
+    "consentType": "AllPrincipals",
+    "principalId": null,
+    "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+    "scope": "User.Read Directory.ReadWrite.All Group.ReadWrite.All"
+   },
+   {
+    "id": "delegated-0004",
+    "clientId": "dddddddd-0000-0000-0000-000000000002",
+    "consentType": "Principal",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000001",
+    "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+    "scope": "User.Read User.ReadWrite.All"
+   },
+   {
+    "id": "delegated-0005",
+    "clientId": "dddddddd-0000-0000-0000-000000000002",
+    "consentType": "Principal",
+    "principalId": "aaaaaaaa-0000-0000-0000-000000000002",
+    "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+    "scope": "User.ReadWrite.All"
+   },
+   {
+    "id": "delegated-0006",
+    "clientId": "eeeeeeee-0000-0000-0000-00000000000a",
+    "consentType": "AllPrincipals",
+    "principalId": null,
+    "resourceId": "eeeeeeee-0000-0000-0000-0000000000ff",
+    "scope": "Directory.ReadWrite.All"
+   }
   ]
  },
  "PrivateEndpoints_ListBySubscription": [

@@ -21,6 +21,7 @@ one, or when Graph refuses, the Azure graph is built without it.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -28,6 +29,7 @@ from datetime import datetime, timezone
 import requests
 
 GRAPH = "https://graph.microsoft.com"
+_GUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")     # an object id, before it goes in a filter
 VERSION = "v1.0"
 CREDENTIAL = ("keyId", "displayName", "startDateTime", "endDateTime")
 # request -> (path, fields selected): the same as the metadata extract (a test compares them)
@@ -39,6 +41,8 @@ REQUESTS = {
     "service_principal_owners": ("servicePrincipals/{id}/owners", ("id",)),
     "graph_app_roles_granted": ("servicePrincipals/{id}/appRoleAssignedTo",
                                 ("id", "appRoleId", "principalId", "principalType", "resourceId")),
+    "graph_delegated_grants": ("oauth2PermissionGrants",
+                               ("id", "clientId", "consentType", "principalId", "resourceId", "scope")),
     "user": ("users/{id}", ("id", "displayName", "accountEnabled", "userType", "creationType")),
     "group": ("groups/{id}", ("id", "displayName", "isAssignableToRole")),
     "role_assignments": ("roleManagement/directory/roleAssignments", ("id", "principalId", "roleDefinitionId",
@@ -238,12 +242,28 @@ class EntraRecon:
         for a in (granted or [])[:MAX_GRANTS]:
             if a.get("appRoleId") in GRAPH_PERMISSIONS and a.get("principalType") == "ServicePrincipal":
                 holds.setdefault(a.get("principalId", ""), set()).add(GRAPH_PERMISSIONS[a["appRoleId"]])
+        # the same permissions in their delegated form: what an application may do on behalf of a signed-in user.
+        # A grant names its permissions by their value ("A space-separated list of the claim values"); AllPrincipals
+        # "indicates authorization to impersonate all users", Principal a specific one (counted, the user not kept)
+        consented = (self._get("graph_delegated_grants", {"$filter": f"resourceId eq '{graph_sp}'"}, limit=MAX_GRANTS)
+                     if _GUID.fullmatch(graph_sp) else None)
+        for_all: dict[str, set[str]] = {}
+        for_one: dict[str, set[str]] = {}
+        for grant in (consented or [])[:MAX_GRANTS]:
+            names = set(str(grant.get("scope") or "").split()) & set(GRAPH_PERMISSIONS.values())
+            if not names or grant.get("resourceId") != graph_sp:
+                continue
+            if grant.get("consentType") == "AllPrincipals":
+                for_all.setdefault(grant.get("clientId", ""), set()).update(names)
+            elif grant.get("consentType") == "Principal":
+                for_one.setdefault(grant.get("clientId", ""), set()).add(str(grant.get("principalId") or ""))
         service_principals = []
         for sp in listed:
             own = self._dates(sp.get("passwordCredentials"))
             # kept: the ones of this tenant's applications, the ones the graph names, the ones with their own
             # secret, the ones with a high-impact permission on Microsoft Graph
-            if sp.get("appId") in ours or sp.get("id") in wanted or own or sp.get("id") in holds:
+            if (sp.get("appId") in ours or sp.get("id") in wanted or own or sp.get("id") in holds
+                    or sp.get("id") in for_all or sp.get("id") in for_one):
                 service_principals.append({
                     "id": sp.get("id", ""), "app_id": sp.get("appId", ""), "name": sp.get("displayName", ""),
                     "type": sp.get("servicePrincipalType", ""), "enabled": sp.get("accountEnabled") is not False,
@@ -251,7 +271,9 @@ class EntraRecon:
                     # a managed identity is run by Azure for a resource: its owners are not asked for
                     "owners": self._owners("service_principal_owners", sp.get("id", ""))
                     if sp.get("servicePrincipalType") != "ManagedIdentity" else [],
-                    **({"graph_permissions": sorted(holds[sp["id"]])} if sp.get("id") in holds else {})})
+                    **({"graph_permissions": sorted(holds[sp["id"]])} if sp.get("id") in holds else {}),
+                    **({"graph_delegated": sorted(for_all[sp["id"]])} if sp.get("id") in for_all else {}),
+                    **({"graph_delegated_users": len(for_one[sp["id"]])} if sp.get("id") in for_one else {})})
         known = {sp["id"] for sp in service_principals}
         wanted |= {o for sp in service_principals for o in sp["owners"]}
         users, groups = {}, {}
@@ -311,7 +333,10 @@ class EntraRecon:
                # the application permissions on Microsoft Graph: not read (no Graph service principal in the list,
                # or the request refused), or read in part
                **({"graph_permissions_not_read": True} if granted is None else {}),
-               **({"graph_permissions_truncated": True} if len(granted or []) > MAX_GRANTS else {})}
+               **({"graph_permissions_truncated": True} if len(granted or []) > MAX_GRANTS else {}),
+               # the delegated permissions on Microsoft Graph, the same way
+               **({"graph_delegated_not_read": True} if consented is None else {}),
+               **({"graph_delegated_truncated": True} if len(consented or []) > MAX_GRANTS else {})}
         # Conditional Access is read for one question only: is an account without a second factor asked for more
         # than its password? Without such an account among the named users, it is not read at all
         if any(u.get("enabled") and u.get("mfa_capable") is False for u in users.values()):

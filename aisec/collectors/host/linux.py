@@ -103,6 +103,10 @@ COMMANDS = {
     "dpkg_packages": "dpkg-query -W -f='${db:Status-Abbrev}\\t${source:Package}\\t${source:Version}\\n' 2>/dev/null",
     "apk_packages": "grep -E '^(P|V|o):|^$' /lib/apk/db/installed 2>/dev/null",
     "rpm_packages": "rpm -qa --qf '%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\n' 2>/dev/null",
+    # the repositories dnf reads (DNF: "all *.repo files found under /etc/yum.repos.d"): the section names and
+    # whether each is enabled, and no other line. A .repo file also holds URLs and the paths of the client
+    # certificates of a subscription, which are not read.
+    "dnf_repos": "grep -hsE '^[[:space:]]*(\\[[^]]+\\]|enabled[[:space:]]*=.*)$' /etc/yum.repos.d/*.repo 2>/dev/null",
 }
 _SAFE_PATH = re.compile(r"^/[A-Za-z0-9._/@+-]{1,255}$")
 
@@ -157,6 +161,48 @@ class LocalRunner:
 def parse_os(text: str) -> dict:
     kv = dict(re.findall(r'^([A-Z_]+)="?([^"\n]*)"?$', text, re.M))
     return {"id": kv.get("ID", ""), "version": kv.get("VERSION_ID", ""), "name": kv.get("PRETTY_NAME", "")}
+
+
+def parse_enabled_repos(text: str) -> list[str]:
+    """The ids of the enabled dnf repositories, from the section names and ``enabled`` lines of the .repo files.
+    DNF: "The section name of the repository in brackets serve as repo ID reference", and of ``enabled``, "Include
+    this repository as a package source. The default is True."."""
+    repos: dict[str, bool] = {}
+    current = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            current = line[1:-1].strip()
+            repos.setdefault(current, True)
+        elif current and re.match(r"enabled\s*=", line):
+            repos[current] = line.split("=", 1)[1].strip().lower() not in ("0", "false", "no", "off")
+    return sorted(repo for repo, enabled in repos.items() if enabled and repo != "main")
+
+
+# Red Hat's own table of repositories (security.access.redhat.com/data/metrics/repository-to-cpe.json, read on
+# 2026-12-22): the base repositories of a release are rhel-<release>-for-<arch>-(baseos|appstream)-rpms, and those
+# of an extended support stream carry its marker before "rpms" (rhel-9-for-x86_64-baseos-eus-rpms), with "rhui"
+# around them on a cloud image. marker -> the stream as it is declared (--stream, the keys of the package lookup).
+RHEL_REPO_STREAMS = {"eus": "eus", "e4s": "e4s", "aus": "aus", "tus": "tus", "e6s": "e6s",
+                     "extended-eus": "eus-long-life"}
+_RHEL_BASE_REPO = re.compile(r"(?:rhui-)?rhel-\d+-for-[a-z0-9_]+-(?:baseos|appstream)-"
+                             r"(?:(aus|e4s|e6s|eus|extended-eus|tus)-)?(?:rhui-)?rpms")
+
+
+def rhel_stream(repos: list[str]) -> dict:
+    """What the enabled repositories of a Red Hat host say of the stream it is on. ``{"stream": ...}`` when the
+    base repositories of one extended support stream are enabled and the standard ones are not: Red Hat, "EUS can
+    be activated for individual systems by subscribing them to the matching EUS repository(s)" and "The standard
+    base repository [...] is mutually exclusive with any EUS repositories". ``{"streams_enabled": [...]}`` when
+    several are enabled together (not decided). Nothing when only the standard ones are, or none is recognized."""
+    found = set()
+    for repo in repos:
+        m = _RHEL_BASE_REPO.fullmatch(repo)
+        if m:
+            found.add(RHEL_REPO_STREAMS[m[1]] if m[1] else "standard")
+    if len(found) == 1 and found != {"standard"}:
+        return {"stream": found.pop()}
+    return {"streams_enabled": sorted(found)} if len(found) > 1 else {}
 
 
 def parse_dpkg(text: str) -> list[list[str]]:
@@ -551,9 +597,12 @@ class HostRecon:
                 t.update(dict(re.findall(r"^(Result|ExecMainStatus|LoadState)=(\S*)$", state, re.M)))
         lists_age = raw["apt_lists_age"].strip()
         hub = raw["crowdsec_hub"].strip()
+        os_ = parse_os(raw["os"])
+        if os_["id"] == "rhel":     # is it held on a minor release? what its enabled repositories say, nothing else
+            os_ |= rhel_stream(parse_enabled_repos(raw["dnf_repos"]))
         return {
             "format": FORMAT, "host": self.name, "collected_at": now,
-            "os": parse_os(raw["os"]),
+            "os": os_,
             "kernel": parse_kernels(raw["kernel"], raw["boot"]),
             "listening": parse_listening(raw["listening"]) if raw["listening"].strip() else None,
             "firewall": {"services": parse_states(raw["firewall_services"]), "nft": parse_nft(raw["nft"])},

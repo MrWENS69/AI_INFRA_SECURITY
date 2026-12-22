@@ -881,16 +881,25 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
     finding. For an application that is not registered in the tenant, the finding says its credentials are not
     managed there.
   - When the request is refused, or Microsoft Graph's service principal is not in the list, the inventory says
-    so (`azure-graph-permissions-not-read`) and no move is drawn. Delegated permissions (what an application
-    may do on behalf of a signed-in user) are not read.
+    so (`azure-graph-permissions-not-read`) and no move is drawn.
+  - **Delegated permissions** (what an application may do on behalf of a signed-in user) are read for the same
+    seven permissions, each of which also exists in a delegated form that requires admin consent (Microsoft's
+    published permission data). The grants on Microsoft Graph are listed once (`oauth2PermissionGrants`, with the
+    filter on the resource the list supports; `Directory.Read.All` is the least privileged permission Microsoft
+    gives for it). A grant made by an administrator **for every user** (`consentType` AllPrincipals: Microsoft,
+    "authorization to impersonate all users") is a finding, `azure-graph-delegated-permission-tenant-wide`:
+    medium for the three permissions Microsoft puts a caution on, low for the others. It is **not a move**:
+    Microsoft, "the application can't access anything the signed-in user couldn't access", so what the
+    application can do depends on who signs in to it, which is not read. A grant for one user is counted on the
+    application and the user is not kept. Refused or read in part: `azure-graph-delegated-permissions-not-read`.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible membership of a group, the delegated permissions of an application, and its
-  application permissions on other APIs than Microsoft Graph.
+  eligible membership of a group, who signs in to an application, and the permissions of an application on
+  other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
 account asked for more than its password? (`identity/conditionalAccess/policies` and
@@ -1297,9 +1306,26 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
 - **A Red Hat host held on an extended support stream** gets other fixes than the standard stream, filed apart
   (`Red Hat:rhel_eus:9.4::baseos`, `rhel_e4s`, `rhel_aus`, `rhel_tus`, `rhel_eus_long_life` for releases 8 and
   9; `Red Hat:enterprise_linux_eus:10.0` for release 10; names from OSV's export). A package list does not say a
-  host is held, so it is a declaration: `aisec research versions --stream eus`, or `"stream": "eus"` in the
-  `os` of a host inventory. The stream of the host's own minor release is then asked **instead of** the
-  standard one, and every finding says so. A stream the release does not have is reported, and nothing is
+  host is held: **`aisec recon host` reads it from the repositories the host has enabled** and writes
+  `"stream": "eus"` in the `os` of its inventory, and for an inventory that does not say it, it is a
+  declaration: `aisec research versions --stream eus`. The stream of the host's own minor release is then asked
+  **instead of** the standard one, and every finding says so.
+  - What is read: the section names and the `enabled` lines of `/etc/yum.repos.d/*.repo`, and no other line
+    (a `.repo` file also holds URLs and the paths of the client certificates of a subscription). DNF: "all
+    *.repo files found under /etc/yum.repos.d", "The section name of the repository in brackets serve as repo ID
+    reference", and `enabled` "The default is True".
+  - How it is decided: Red Hat names the base repositories of a stream after it
+    (`rhel-9-for-x86_64-baseos-eus-rpms`, and `e4s`, `aus`, `tus`, `e6s`, `extended-eus`; taken from Red Hat's
+    own table of repositories, with the `rhui` names of cloud images), and says that EUS "can be activated for
+    individual systems by subscribing them to the matching EUS repository(s)" and that the standard base
+    repository "is mutually exclusive with any EUS repositories". One stream enabled and the standard
+    repositories off: the host is on that stream. Both enabled, or two streams: not decided, the standard
+    stream is read and the output says what is enabled.
+  - Only the stream is kept: the names of the repositories are not (a Satellite names them after the
+    organization), nor anything of the subscription. The release set with `subscription-manager release` is
+    not read (where it is kept is not in the pages read): the minor release is the one the host runs.
+    Not checked on a subscribed host: the repository names are Red Hat's, the file is in the format DNF
+    documents. A stream the release does not have is reported, and nothing is
   asked in its place. Checked on the packages of Red Hat's UBI 9.4 image (137 source packages): 24 have a fix
   in the extended stream of 9.4, at `el9_4` builds; on the standard stream the same list gives 48, at builds of
   later minor releases a held host does not get.
@@ -1329,11 +1355,22 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   long-term support of 15. Checked on two of SUSE's public SLES 12 SP5 images: an early one (48 of 86 source
   packages with a fix) and the current one, where every one of the 98 pending fixes needs the long-term
   support. The earlier service packs of 12 were not read and are not looked up.
-- **Amazon Linux 2023 and Oracle Linux 8, 9 and 10**: OSV has no advisories for them, so their own are read.
+- **SUSE Linux Micro 6.0 and 6.1, SUSE Linux Enterprise Micro 5.x**: one name each, the product at its minor
+  release (`SUSE:Linux Micro 6.0`, `SUSE:Linux Enterprise Micro 5.5`; names from OSV's export), without modules
+  or a long-term support stream. Checked on SUSE's public images, the oldest and the latest of each: SL Micro
+  6.0 (67 of 175 source packages with a fix, then none), 6.1 (26 of 173, then none), SLE Micro 5.5 (72 of 172,
+  then none; for the five packages compared, the version proposed is exactly the one the latest image has).
+  What decides is the `os-release` a host shows, and only identities seen on a real image are looked up:
+  `sl-micro` 6.0 and 6.1, and `sle-micro-rancher` for SLE Micro 5 (the "for Rancher" flavour is what SUSE's
+  registry has; the id of the plain product was not seen, and the pages read do not give it). The public image
+  of SL Micro 6.2 says it is SLES 16.0, and is looked up as that.
+- **Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora**: OSV has no advisories for them, so their own are read.
   An rpm repository publishes its security advisories as metadata (`repodata/updateinfo.xml`, what `dnf
   updateinfo` reads on the host). The file is downloaded from the distribution's public repository
-  (`cdn.amazonlinux.com`; `yum.oracle.com`, the `baseos` and `appstream` repositories), its SHA-256 checked
-  against the one the repository index gives, kept in the cache, and compared with the installed packages **on
+  (`cdn.amazonlinux.com`; `yum.oracle.com`, the `baseos` and `appstream` repositories, `latest` for release 7;
+  `dl.fedoraproject.org`, the `updates` repository of the release), its SHA-256 checked against the one the
+  repository index gives (the index of Oracle Linux 7 only has a SHA-1: that is what is checked, and the output
+  says so), kept in the cache, and compared with the installed packages **on
   this machine**: the request is the same for everyone and nothing about the host is sent. An installed binary
   package older than the one an advisory ships has that fix to install; the severity is the distribution's own
   rating. What differs from the others: a vulnerability that has no fix yet is not in that source (no
@@ -1346,19 +1383,29 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
     module it does not use.
   - A mirror list is only followed on the host it came from, a file that does not have its checksum is refused,
     and a repository that cannot be read is said (`a repository could not be read, so fixes may be missing`).
+  - **A repository that is no longer fed is reported** (`host-advisories-stopped`, medium): the output gives
+    the date of the latest security advisory read, and when it is more than 180 days before the host was read,
+    a finding says that "nothing pending" then only means nothing was published. Oracle Linux 7: its public
+    repository stops on 2024-12-23, so the current 7.9 image has nothing to install and that finding. The 180
+    days are a choice made here (the repositories that are fed publish every few days), not a vendor's rule,
+    and whether a release still gets fixes on an extended support channel is not read.
+  - Fedora names the CVE in the title of a bug report rather than in a reference of its own: it is read from
+    there. A release that has left the download server (archived) answers 404 and is reported as not read.
   - Checked on real package sets, read with rpm itself from public images: Amazon Linux 2023 of October 2024
     (30 of 78 source packages with a fix) and the current image (nothing pending, and at or above every version
-    proposed to the older one); Oracle Linux 8.6 (53 of 137) and 8.10 (nothing pending); the Oracle Linux 9 and
-    10 images as published (two and one package behind their repository).
-- Not covered, and the output says why instead of guessing: Amazon Linux 2, Oracle Linux 7, CentOS Stream and
-  Fedora (OSV has no advisories for them: its API answers "invalid ecosystem"; their repositories are not read
-  here); SLES 12 before SP5, SLES for SAP, SLED, SLE Micro and Tumbleweed (filed under other names: not checked
-  on a real package set); and anything installed outside the package manager.
+    proposed to the older one); Amazon Linux 2 of December 2020 (42 of 83) and the current image (none);
+    Oracle Linux 8.6 (53 of 137) and 8.10 (none); 7.6 (35 of 151) and 7.9 (none); the Oracle Linux 9 and 10
+    images as published (two and one package behind their repository); a Fedora 43 compose of July 2025 (26 of
+    102) and the current image (none).
+- Not covered, and the output says why instead of guessing: CentOS Stream (OSV has no advisories for it, and
+  the index of its repositories names no `updateinfo`: it publishes none); Amazon Linux 1 and Oracle Linux 6
+  (not read); SLES 12 before SP5, SLES for SAP (no public image: its `os-release` was not seen), SLED and
+  Tumbleweed (filed under other names: not checked on a real package set); and anything installed outside the
+  package manager.
 - **The version proposed** for a package is the highest of its fixes, compared the way its package manager
   compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
   themselves, and Alpine's is written from its specification of a version (apk-package(5)) and agrees with the
-  738 comparisons of apk-tools' own test data (it is not run against `apk` here). `aisec recon host` does not read whether a Red Hat host is held on a minor
-  release: without the declaration above, the standard stream is assumed and said.
+  738 comparisons of apk-tools' own test data (it is not run against `apk` here).
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control
