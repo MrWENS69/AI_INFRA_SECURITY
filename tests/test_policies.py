@@ -17,7 +17,7 @@ TESTS = ROOT / "policies" / "kubernetes" / "tests"
 CUSTODIAN_FILES = sorted((ROOT / "policies" / "custodian").glob("*.yml"))
 
 kyverno = shutil.which("kyverno")
-# the policies are ValidatingPolicy objects: a Kyverno CLI before 1.20 does not run them (the CI installs a current one)
+# the policies are ValidatingPolicy objects: a Kyverno CLI before 1.17 does not run them (the CI installs a current one)
 current = bool(kyverno) and not k8s.runs(kyverno, POLICY)
 custodian = shutil.which("custodian")
 
@@ -66,15 +66,59 @@ def test_the_policies_are_the_type_kyverno_runs_and_the_frozen_form_has_the_same
 def test_a_cli_that_does_not_run_a_policy_type_says_so_instead_of_answering(tmp_path, monkeypatch):
     legacy_kinds, current_kinds = k8s.kinds(LEGACY), k8s.kinds(POLICY)
     assert legacy_kinds == {"ClusterPolicy"} and current_kinds == {"ValidatingPolicy"}
-    for version, policy, expected in (((1, 15), POLICY, "does not run ValidatingPolicy"), ((1, 19), POLICY, "does not run ValidatingPolicy"),
-                                      ((1, 20), POLICY, ""), ((1, 24), POLICY, ""), ((1, 15), LEGACY, ""),
-                                      ((1, 20), LEGACY, "no longer runs kyverno.io ClusterPolicy"), ((), POLICY, "")):
+    # as observed with the CLIs 1.15.2, 1.16.4, 1.17.2, 1.18.2, 1.19.2 and 1.20.0: ValidatingPolicy from 1.17, a
+    # ClusterPolicy until 1.19; 1.17 to 1.19 run both (#320)
+    for version, policy, expected in (((1, 15), POLICY, "does not run ValidatingPolicy"), ((1, 16), POLICY, "does not run ValidatingPolicy"),
+                                      ((1, 17), POLICY, ""), ((1, 19), POLICY, ""), ((1, 20), POLICY, ""), ((1, 24), POLICY, ""),
+                                      ((1, 15), LEGACY, ""), ((1, 17), LEGACY, ""), ((1, 19), LEGACY, ""),
+                                      ((1, 20), LEGACY, "no longer runs kyverno.io ClusterPolicy"),
+                                      ((1, 21), LEGACY, "no longer runs kyverno.io ClusterPolicy"), ((), POLICY, "")):
         monkeypatch.setattr(k8s, "cli_version", lambda kyverno, v=version: v)
         assert expected in k8s.runs("kyverno", policy) and bool(k8s.runs("kyverno", policy)) == bool(expected), (version, policy.name)
     # the fuzzer refuses to answer with such a CLI: its answer would read as "31 gaps"
     monkeypatch.setattr(k8s, "cli_version", lambda kyverno: (1, 15))
     with pytest.raises(RuntimeError, match="does not run ValidatingPolicy"):
         k8s.fuzz_policy(POLICY, "kyverno")
+
+
+def test_the_report_of_the_1_19_cli_is_read_past_its_warning_and_generated_rules_count_for_their_control():
+    """#320: what the Kyverno CLI 1.19.2 really prints for the legacy ClusterPolicy on three resources (the
+    compliant pod, a pod and a deployment with a privileged init container). No CLI is needed here."""
+    printed = (ROOT / "tests" / "fixtures" / "kyverno" / "apply-1.19.2-clusterpolicy.txt").read_text()
+    # a line before the report, on standard output: reading it all as YAML fails
+    assert printed.startswith("Warning: clusterpolicy.yml: kyverno.io/v1 ClusterPolicy is deprecated")
+    with pytest.raises(yaml.YAMLError):
+        list(yaml.safe_load_all(printed))
+    report = k8s.read_report(printed)
+    assert report["kind"] == "ClusterReport" and len(report["results"]) == 30        # ten rules, three resources
+    failed: dict[str, set[str]] = {}
+    for r in report["results"]:
+        for ref in r["resources"]:
+            failed.setdefault(ref["name"], set())
+            if r["result"] == "fail":
+                failed[ref["name"]].add(k8s.control(r))
+    # the deployment fails the rule Kyverno generated from the control: it counts for the control
+    assert {r["rule"] for r in report["results"] if r["resources"][0]["kind"] == "Deployment"} == {
+        "autogen-" + name for name in (d["metadata"]["name"] for d in yaml.safe_load_all(POLICY.read_text()))}
+    assert failed == {"fz-safe": set(), "fz-privileged-init": {"disallow-privileged"}, "fzd-privileged-init": {"disallow-privileged"}}
+    assert k8s.control({"rule": "autogen-cronjob-disallow-host-path"}) == "disallow-host-path"
+    assert k8s.control({"rule": "autogen-restrict-seccomp"}) == "restrict-seccomp" and k8s.control({"rule": "my-autogen-rule"}) == "my-autogen-rule"
+    # a ValidatingPolicy named like that keeps its name: the policy is the control
+    assert k8s.control({"policy": "autogen-x", "rule": "validation", "source": "KyvernoValidatingPolicy"}) == "autogen-x"
+    # nothing that opens a document, or a report that cannot be read: no report, not a crash
+    assert k8s.read_report("") is None and k8s.read_report("Error: failed to load file x.yml") is None
+    assert k8s.read_report("apiVersion: v1\nkind: List\n  bad: [") is None
+    assert k8s.read_report("apiVersion: openreports.io/v1alpha1\nkind: ClusterReport\nresults: []\n") == {
+        "apiVersion": "openreports.io/v1alpha1", "kind": "ClusterReport", "results": []}
+
+
+def test_a_cli_whose_output_cannot_be_read_is_an_error_that_says_so(tmp_path, monkeypatch):
+    class Proc:
+        stdout, stderr = "Warning: something\nno report here\n", ""
+
+    monkeypatch.setattr(k8s.subprocess, "run", lambda *a, **kw: Proc())
+    with pytest.raises(RuntimeError, match="kyverno apply produced no report: Warning: something"):
+        k8s.run_kyverno(POLICY, [k8s.SAFE_POD], "kyverno")
 
 
 def test_a_result_names_its_control_for_both_policy_types():
@@ -92,13 +136,13 @@ def test_a_result_names_its_control_for_both_policy_types():
     assert not any(r["policy"].startswith("autogen-") for r in suite["results"])
 
 
-@pytest.mark.skipif(not current, reason="no Kyverno CLI of 1.20 or later installed")
+@pytest.mark.skipif(not current, reason="no Kyverno CLI that runs ValidatingPolicy installed (1.17 or later)")
 def test_kyverno_suite_passes():
     proc = subprocess.run([kyverno, "test", str(TESTS)], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stdout[-2000:]
 
 
-@pytest.mark.skipif(not current, reason="no Kyverno CLI of 1.20 or later installed")
+@pytest.mark.skipif(not current, reason="no Kyverno CLI that runs ValidatingPolicy installed (1.17 or later)")
 def test_policy_fuzzer_finds_no_gap():
     findings, stats = k8s.fuzz_policy(POLICY, kyverno)
     assert stats["gaps"] == [] and stats["safe_pod_rejected_by"] == []

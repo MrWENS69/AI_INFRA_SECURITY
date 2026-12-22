@@ -22,7 +22,7 @@ import yaml
 
 from aisec.core.models import Finding, Severity
 
-# what a result of `kyverno apply` says of a ValidatingPolicy (policies.kyverno.io, Kyverno 1.20 and later)
+# what a result of `kyverno apply` says of a ValidatingPolicy (policies.kyverno.io)
 VALIDATING_SOURCE = "KyvernoValidatingPolicy"
 VALIDATING_KINDS = ("ValidatingPolicy", "NamespacedValidatingPolicy")
 
@@ -105,7 +105,11 @@ def find_kyverno() -> str | None:
     return shutil.which("kyverno")
 
 
-VALIDATING_SINCE = (1, 20)     # the first Kyverno whose CLI runs policies.kyverno.io/v1 (and no longer kyverno.io)
+# which Kyverno CLI runs which policy type, as observed with the CLIs 1.15.2, 1.16.4, 1.17.2, 1.18.2, 1.19.2 and
+# 1.20.0 on the two policy files of this repository: policies.kyverno.io/v1 from 1.17 (1.16 prints nothing for
+# it), kyverno.io until 1.19 (1.20 fails to load it). 1.17 to 1.19 run both
+VALIDATING_SINCE = (1, 17)
+LEGACY_UNTIL = (1, 20)
 
 
 def cli_version(kyverno: str) -> tuple[int, ...]:
@@ -124,17 +128,16 @@ def kinds(policy: str | Path) -> set[str]:
 
 
 def runs(kyverno: str, policy: str | Path) -> str:
-    """"" when this Kyverno CLI runs the policy types of the file, else why it does not: a CLI evaluates
-    kyverno.io policies (before 1.20) or policies.kyverno.io ones (1.20 and later), and an answer from the wrong
-    one reads as a policy that stops nothing."""
+    """"" when this Kyverno CLI runs the policy types of the file, else why it does not. An answer from a CLI
+    that does not run a policy type reads as a policy that stops nothing."""
     version, found = cli_version(kyverno), kinds(policy)
     if not version:
         return ""
     shown = ".".join(map(str, version))
     if found & set(VALIDATING_KINDS) and version < VALIDATING_SINCE:
-        return (f"the Kyverno CLI {shown} does not run ValidatingPolicy (policies.kyverno.io): install 1.20 or later, "
-                "or use policies/kubernetes/legacy/ for a Kyverno of 1.19 and older")
-    if found & {"ClusterPolicy", "Policy"} and version >= VALIDATING_SINCE:
+        return (f"the Kyverno CLI {shown} does not run ValidatingPolicy (policies.kyverno.io): it takes 1.17 or "
+                "later; policies/kubernetes/legacy/ has the same controls as a ClusterPolicy")
+    if found & {"ClusterPolicy", "Policy"} and version >= LEGACY_UNTIL:
         return (f"the Kyverno CLI {shown} no longer runs kyverno.io ClusterPolicy and Policy: use a CLI of 1.19 or "
                 "older for this file, or the ValidatingPolicy form")
     return ""
@@ -156,9 +159,10 @@ def run_kyverno(policy: str | Path, resources: list[dict], kyverno: str,
             }, sort_keys=False))
             cmd += ["--values-file", str(values)]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    report = next((d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict) and "results" in d), None)
+    report = read_report(proc.stdout)
     if report is None:
-        raise RuntimeError(f"kyverno apply produced no report: {proc.stderr[-500:]}")
+        said = (proc.stderr or proc.stdout).strip()
+        raise RuntimeError(f"kyverno apply produced no report: {said[-500:]}")
     failed: dict[str, set[str]] = {}
     for r in report.get("results") or []:
         for res_ref in r.get("resources") or []:
@@ -168,12 +172,32 @@ def run_kyverno(policy: str | Path, resources: list[dict], kyverno: str,
     return failed
 
 
+def read_report(stdout: str) -> dict | None:
+    """The policy report in what ``kyverno apply --policy-report`` printed, or None. The report starts at the
+    first line that opens a document: a CLI may print other lines before it (1.19 warns, on its standard output,
+    that a kyverno.io ClusterPolicy is deprecated)."""
+    lines = stdout.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith("apiVersion:")), None)
+    if start is None:
+        return None
+    try:
+        return next((d for d in yaml.safe_load_all("\n".join(lines[start:])) if isinstance(d, dict) and "results" in d), None)
+    except yaml.YAMLError:
+        return None
+
+
+AUTOGEN = ("autogen-cronjob-", "autogen-")     # what Kyverno puts before the name of a rule it generates for a controller
+
+
 def control(result: dict) -> str:
-    """The name of the control a result of ``kyverno apply`` is about. A ClusterPolicy has named rules. A
-    ValidatingPolicy has none (its result says ``rule: validation``): the control is the policy itself."""
+    """The name of the control a result of ``kyverno apply`` is about. A ValidatingPolicy has no named rule (its
+    result says ``rule: validation``): the control is the policy itself, for a pod and for a controller. A
+    ClusterPolicy has named rules, and for a controller the rule Kyverno generates from one of them, named
+    ``autogen-<rule>`` (``autogen-cronjob-<rule>`` for a CronJob): it counts for that rule."""
     if result.get("source") == VALIDATING_SOURCE:
         return result.get("policy", "")
-    return result.get("rule", "")
+    rule = str(result.get("rule") or "")
+    return next((rule[len(prefix):] for prefix in AUTOGEN if rule.startswith(prefix)), rule)
 
 
 def fuzz_policy(policy: str | Path, kyverno: str | None = None) -> tuple[list[Finding], dict]:

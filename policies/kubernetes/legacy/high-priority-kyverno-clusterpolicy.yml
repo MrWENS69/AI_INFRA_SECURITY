@@ -4,6 +4,8 @@
 # ../high-priority-kyverno.yml, the same ten controls as ValidatingPolicy resources. When this file was frozen,
 # the two forms decided the same on every pod and deployment they were compared on, control by control (each
 # with a Kyverno CLI that runs it: 1.15.2 here, 1.20.0 there). The CI runs the current form only.
+# A Kyverno CLI of 1.19 or older runs this file (seen with 1.15.2, 1.16.4, 1.17.2, 1.18.2 and 1.19.2: every
+# shape of the fuzzer blocked); 1.20.0 fails to load it.
 #
 # Blocks the pod shapes that let a compromised workload (or an attacker with
 # deploy rights) escape to the node: privileged containers, host namespaces,

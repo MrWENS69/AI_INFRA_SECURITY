@@ -38,7 +38,7 @@ Optional CLIs (only for policy work):
 | Tool | Why | Install |
 |---|---|---|
 | Cloud Custodian | validate / dry-run `policies/custodian/*.yml` | `uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow` |
-| Kyverno CLI, 1.20 or later | `kyverno test`, `aisec fuzz k8s` | download the release binary from github.com/kyverno/kyverno/releases (check the SHA-256), or `brew install kyverno`. The policies are `ValidatingPolicy` objects, which a CLI before 1.20 does not run: `aisec fuzz k8s` says so instead of answering |
+| Kyverno CLI, 1.17 or later | `kyverno test`, `aisec fuzz k8s` | download the release binary from github.com/kyverno/kyverno/releases (check the SHA-256), or `brew install kyverno`. The policies are `ValidatingPolicy` objects, which a CLI before 1.17 does not run: `aisec fuzz k8s` says so instead of answering. The CI uses 1.20.0 |
 | Semgrep | SAST | nothing to install: `uvx semgrep@1.190.0 scan ...` |
 | Trivy | dependencies / IaC / secrets | release binary, **pinned and checksum-verified** (never 0.69.4-0.69.6, see the supply-chain note in `docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md`) |
 | Prowler | cloud posture (CSPM) | `uvx --from "prowler==5.*" prowler aws ...` |
@@ -2916,7 +2916,8 @@ reads GitHub Enterprise Server (https only, the token is sent there). Workflow f
 |---|---|
 | `ScopeError: ... is out of scope` | expected protection: use a lab host, or `--scope host --authorized` with written permission |
 | `kyverno CLI not found` | install it (section 1) or skip `aisec fuzz k8s` |
-| `the Kyverno CLI 1.x does not run ValidatingPolicy` | the policies need a Kyverno CLI of 1.20 or later; for a cluster on Kyverno 1.19 or older, the same controls are in `policies/kubernetes/legacy/` |
+| `the Kyverno CLI 1.x does not run ValidatingPolicy` | the policies need a Kyverno CLI of 1.17 or later; the same controls are in `policies/kubernetes/legacy/` as a `ClusterPolicy`, which a CLI of 1.19 or older runs |
+| `the Kyverno CLI 1.x no longer runs kyverno.io ClusterPolicy and Policy` | a CLI from 1.20 does not load that policy type: use a CLI of 1.19 or older for that file (1.17 to 1.19 run both types), or the `ValidatingPolicy` form |
 | `unrecognized scanner output format` | the file is not JSON from a supported tool; check with `uv run aisec ingest <file>` |
 | gate fails on the first CI run | first run = baseline, every critical is "new"; fix or `aisec risk accept <fingerprint> --reason ...` |
 | `uv sync --locked` fails | `pyproject.toml` changed without `uv lock`: run `uv lock` and commit `uv.lock` |

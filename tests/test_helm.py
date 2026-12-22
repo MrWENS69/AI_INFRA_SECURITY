@@ -105,7 +105,7 @@ def test_secret_digest_and_volume_options():
 
 
 @pytest.mark.skipif(not shutil.which("kyverno") or bool(k8s_policies.runs(shutil.which("kyverno"), POLICY)),
-                    reason="no Kyverno CLI of 1.20 or later installed")
+                    reason="no Kyverno CLI that runs ValidatingPolicy installed (1.17 or later)")
 @pytest.mark.parametrize("mode", ["watch", "cycle"])
 def test_our_kyverno_policies_pass(tmp_path, mode):
     manifest = tmp_path / "chart.yaml"
