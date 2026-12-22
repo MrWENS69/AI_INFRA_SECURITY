@@ -63,6 +63,14 @@
    ],
    "response": "compute.NetworkList"
   },
+  "compute.regionNetworkFirewallPolicies.getEffectiveFirewalls": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/regions/{region}/firewallPolicies/getEffectiveFirewalls",
+   "query": [
+    "network"
+   ],
+   "response": "compute.RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponse"
+  },
   "container.projects.locations.clusters.list": {
    "http": "GET",
    "path": "v1/projects/{projectsId}/locations/{locationsId}/clusters",
@@ -473,6 +481,24 @@
     }
    ],
    "shortName": "string",
+   "type": "string"
+  },
+  "compute.RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponse": {
+   "firewallPolicys": [
+    {
+     "$ref": "compute.RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponseEffectiveFirewallPolicy"
+    }
+   ]
+  },
+  "compute.RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponseEffectiveFirewallPolicy": {
+   "displayName": "string",
+   "name": "string",
+   "priority": "integer",
+   "rules": [
+    {
+     "$ref": "compute.FirewallPolicyRule"
+    }
+   ],
    "type": "string"
   },
   "compute.ServiceAccount": {

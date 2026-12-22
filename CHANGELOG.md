@@ -24,6 +24,11 @@ minor version may change Python import paths, never the command line without a n
   address is one they choose, so a policy that leaves it out closes nothing. Only what a location is is kept
   (how many ranges or countries), never its addresses or its name. A country looked up by GPS stays named and
   not decided. (#259)
+- `aisec recon gcp`: **regional firewall policies**. They are read with the method Google's reference names
+  for them, for each region where the project has an instance, and applied where Google's numbered order of
+  evaluation places them: the regional system policies right after the hierarchical ones, the regional network
+  policies after the global ones. The region of an instance is the one of its subnetwork, not a guess from the
+  name of its zone. (#260)
 
 ## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
 

@@ -728,11 +728,17 @@ through the Cloud Identity API (`groups.lookup` by address, then `groups.members
 
 **Firewall policies.** For each network of the project, `compute.networks.getEffectiveFirewalls` gives the
 firewall policies that apply to it: the hierarchical policies of the organization and the folders, and the
-global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). What the internet
-reaches on an instance follows Google's order of evaluation:
+global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). Google's reference says
+of that method "Use regionNetworkFirewallPolicies.getEffectiveFirewalls to get Regional Network Firewall
+Policies as well": that one is asked for each region where the project has an instance in the network
+(permission `compute.networks.getRegionEffectiveFirewalls`), and its answer, which has the global and the
+hierarchical policies again, is the one applied to the instances of that region. What the internet reaches on
+an instance follows the order of evaluation Google numbers:
 
-1. the hierarchical policies; 2. the VPC firewall rules, then the global network firewall policies (the other
-way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
+1. the hierarchical policies; 2. the regional system policies (Google's own); 3. the VPC firewall rules; 4. the
+global network policies; 5. the regional network policies; 6. the implied deny. When the network says
+`BEFORE_CLASSIC_FIREWALL`, the VPC rules come after the regional network policies instead of before the global
+ones.
 
 - In a policy the first rule that matches decides: `allow`, `deny`, or `goto_next`, which hands the traffic to
   the next step, as no match does. So a hierarchical deny removes a port a VPC rule allows, a hierarchical
@@ -745,12 +751,14 @@ way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
   targets secure tags (they are not read on the instances), one that combines the internet with other source
   parameters, one with destination ranges, `apply_security_profile_group`. With several hierarchical policies
   the order is the API's, which Google does not document as the order of evaluation, and that is said.
-- Not read by this method, as Google's reference says: regional network firewall policies and regional system
-  firewall policies. An instance in several networks keeps its VPC rules only.
+- The region of an instance is the one of its subnetwork, as the instance gives it: it is not worked out from
+  the name of its zone. An instance without it, or a region whose policies could not be read, keeps the policies
+  read for the network, and that is said. A policy of a type the numbered steps do not place (`SYSTEM_GLOBAL`)
+  is left aside and listed. An instance in several networks keeps its VPC rules only.
 
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
 on the resource for buckets and secrets (listed, not evaluated), the members of nested groups and of the groups
-that could not be read, principal access boundary policies, regional firewall policies, VPC Service Controls.
+that could not be read, principal access boundary policies, the secure tags of an instance, VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that

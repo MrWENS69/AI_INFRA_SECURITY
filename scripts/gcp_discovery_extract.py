@@ -38,7 +38,8 @@ METHODS = {
     "crm3": ["folders.getIamPolicy", "organizations.getIamPolicy"],
     "iam2": ["policies.listPolicies", "policies.get"],
     # networks.getEffectiveFirewalls: the hierarchical and the global network firewall policies of a network
-    "compute": ["firewalls.list", "instances.aggregatedList", "networks.list", "networks.getEffectiveFirewalls"],
+    "compute": ["firewalls.list", "instances.aggregatedList", "networks.list", "networks.getEffectiveFirewalls",
+                "regionNetworkFirewallPolicies.getEffectiveFirewalls"],
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
@@ -63,6 +64,9 @@ SCHEMAS = {
                 "NetworksGetEffectiveFirewallsResponse": ["firewallPolicys"],
                 "NetworksGetEffectiveFirewallsResponseEffectiveFirewallPolicy": ["name", "shortName", "type",
                                                                                  "priority", "rules"],
+                "RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponse": ["firewallPolicys"],
+                "RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponseEffectiveFirewallPolicy": [
+                    "name", "displayName", "type", "priority", "rules"],
                 "FirewallPolicyRule": ["ruleName", "priority", "action", "direction", "disabled", "match",
                                        "targetResources", "targetServiceAccounts", "targetSecureTags", "kind"],
                 "FirewallPolicyRuleMatcher": ["srcIpRanges", "srcNetworkType", "srcNetworkContext", "srcAddressGroups",

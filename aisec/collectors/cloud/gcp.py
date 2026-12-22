@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -69,6 +70,8 @@ CALLS = {
     "compute.networks.list": ("GET", "compute/v1/projects/{project}/global/networks"),
     "compute.networks.getEffectiveFirewalls": (
         "GET", "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls"),
+    "compute.regionNetworkFirewallPolicies.getEffectiveFirewalls": (
+        "GET", "compute/v1/projects/{project}/regions/{region}/firewallPolicies/getEffectiveFirewalls"),
     "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
     "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
     "storage.buckets.list": ("GET", "storage/v1/b"),
@@ -256,11 +259,14 @@ class GcpRecon:
         out.update({email: {"members_not_read": True} for email in emails[MAX_GROUPS:]})
         return out
 
-    def _firewall_policies(self) -> list[dict]:
-        """Per network of the project: its enforcement order and the firewall policies that apply to it, as
-        networks.getEffectiveFirewalls gives them (hierarchical policies of the organization and the folders,
-        global network policies; not the regional ones). Of a rule: its action, what it matches and whom it
-        targets, and the names of the source parameters that are not address ranges."""
+    def _firewall_policies(self, instances: list[dict]) -> list[dict]:
+        """Per network of the project: its enforcement order and the firewall policies that apply to it. Globally,
+        as networks.getEffectiveFirewalls gives them (hierarchical policies of the organization and the folders,
+        global network policies); and per region where the project has an instance in the network, as
+        regionNetworkFirewallPolicies.getEffectiveFirewalls gives them (the same, plus the regional network and
+        regional system policies of that region: Google's reference sends to that method for those). Of a rule:
+        its action, what it matches and whom it targets, and the names of the source parameters that are not
+        address ranges."""
         other = ("srcAddressGroups", "srcFqdns", "srcRegionCodes", "srcThreatIntelligences", "srcSecureTags", "srcNetworks")
 
         def rule(r: dict) -> dict:
@@ -277,17 +283,26 @@ class GcpRecon:
                     "target_service_accounts": list(r.get("targetServiceAccounts") or []),
                     "target_secure_tags": len(r.get("targetSecureTags") or [])}
 
+        def policies(got: dict | None) -> list[dict]:
+            return [{"name": p.get("name", ""), "short_name": p.get("shortName") or p.get("displayName") or "",
+                     "type": p.get("type", ""), "priority": p.get("priority"),
+                     "rules": [rule(r) for r in p.get("rules") or []]} for p in (got or {}).get("firewallPolicys") or []]
+
         out = []
         for network in self._pages("compute.networks.list", "items", {"project": self.project}):
             name = network.get("name", "")
             got = self._call("compute.networks.getEffectiveFirewalls", {"project": self.project, "network": name})
+            regional = {}
+            # the regions where an instance of the project is in this network: the region of its subnetwork
+            for region in sorted({i["region"] for i in instances if name in i["networks"] and i.get("region")}):
+                there = self._call("compute.regionNetworkFirewallPolicies.getEffectiveFirewalls",
+                                   {"project": self.project, "region": region},
+                                   query={"network": network.get("selfLink") or name})
+                regional[region] = {"not_read": True} if there is None else {"policies": policies(there)}
             out.append({"network": name,
                         "order": network.get("networkFirewallPolicyEnforcementOrder") or "AFTER_CLASSIC_FIREWALL",
-                        **({"not_read": True} if got is None else {}),
-                        "policies": [{"name": p.get("name", ""), "short_name": p.get("shortName", ""),
-                                      "type": p.get("type", ""), "priority": p.get("priority"),
-                                      "rules": [rule(r) for r in p.get("rules") or []]}
-                                     for p in (got or {}).get("firewallPolicys") or []]})
+                        **({"not_read": True} if got is None else {}), "policies": policies(got),
+                        "regional": regional})
         return out
 
     def _instances(self) -> list[dict]:
@@ -300,6 +315,10 @@ class GcpRecon:
                 out.append({"name": i.get("name", ""), "zone": _last(i.get("zone", "")), "status": i.get("status", ""),
                             "tags": list((i.get("tags") or {}).get("items") or []),
                             "networks": sorted({_last(n.get("network", "")) for n in nics if n.get("network")}),
+                            # from the URL of its first subnetwork (.../regions/REGION/subnetworks/NAME)
+                            "region": next((m.group(1) for n in nics
+                                            for m in [re.search(r"/regions/([^/]+)/subnetworks/", n.get("subnetwork") or "")]
+                                            if m), ""),
                             "private_ip": next((n["networkIP"] for n in nics if n.get("networkIP")), ""),
                             "public_ips": sorted({c["natIP"] for n in nics for c in n.get("accessConfigs") or []
                                                   if c.get("natIP")}),
@@ -414,6 +433,7 @@ class GcpRecon:
         deny, deny_unread = self._deny_policies(
             [("project", f"projects/{self.project}")]
             + [(f"{a['type']} {a['id']}", f"{a['type']}s/{a['id']}") for a in ancestors])
+        instances = self._instances()
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
                "ancestors": ancestors, "deny_policies": deny,
@@ -421,8 +441,8 @@ class GcpRecon:
                "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
                + [f"deny policies of {label}" for label in deny_unread],
                "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
-               "firewalls": self._firewalls(), "firewall_policies": self._firewall_policies(),
-               "instances": self._instances(), "gke_clusters": self._clusters(),
+               "firewalls": self._firewalls(), "firewall_policies": self._firewall_policies(instances),
+               "instances": instances, "gke_clusters": self._clusters(),
                "buckets": self._buckets(), "secrets": self._secrets()}
         # the groups a binding or a deny rule names: their direct members
         everywhere = [*inv["bindings"], *(b for a in ancestors for b in a["bindings"] or []),

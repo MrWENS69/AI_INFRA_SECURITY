@@ -159,8 +159,8 @@ def parse(inv: dict) -> list[Finding]:
             f"{len(aside)} point(s) of the firewall policies were left aside",
             "; ".join(aside[:8]) + ("; ..." if len(aside) > 8 else "") + ". What is left aside is treated as if it did "
             "not exist: an instance may be shown as exposed although one of these rules closes the port, or the "
-            "other way round. Regional network firewall policies and regional system firewall policies are not "
-            "read by the method used.", f"project {project}",
+            "other way round. Regional firewall policies are read for the regions where the project has an "
+            "instance whose subnetwork is known.", f"project {project}",
             "Check these rules by hand for the instances the attack paths show as exposed.", category="network")
 
     if p.deny_unevaluated:

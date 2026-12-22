@@ -63,8 +63,11 @@ def cmd_recon_gcp(args) -> int:
     for rule in p.deny_unevaluated:
         print(f"note: deny rule not applied (the paths are shown as if it did not exist): {rule}")
     policies = sum(len(s.get("policies") or []) for s in inv.get("firewall_policies") or [])
+    regions = sorted({region for s in inv.get("firewall_policies") or []
+                      for region, there in (s.get("regional") or {}).items() if "policies" in there})
     if policies:
-        print(f"firewall policies: {policies} applied to the networks of the project, before or after the VPC rules")
+        print(f"firewall policies: {policies} applied to the networks of the project, before or after the VPC rules"
+              + (f"; regional policies read for {', '.join(regions)}" if regions else ""))
     for note in firewall_policy_notes(inv):
         print(f"note: {note}")
     groups = inv.get("groups") or {}
