@@ -34,6 +34,11 @@ rules:
   - apiGroups: [policies.kyverno.io]
     resources: [validatingpolicies, namespacedvalidatingpolicies]
     verbs: [get, list]
+  # Gatekeeper's Config resource, by name: the namespaces it excludes from its webhook
+  - apiGroups: [config.gatekeeper.sh]
+    resources: [configs]
+    resourceNames: [config]
+    verbs: [get]
   # Kyverno's own configuration, one object by name: the namespaces and resources it does not check
   - apiGroups: [""]
     resources: [configmaps]

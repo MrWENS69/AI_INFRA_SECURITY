@@ -569,6 +569,21 @@ ClusterRole counts when bound cluster-wide or by a RoleBinding of the namespace 
 Security Admission and Gatekeeper are not concerned by these exclusions. When Kyverno's ConfigMap was not read,
 nothing is assumed about identities.
 
+The same holds for Gatekeeper: deny constraints protect a namespace only if Gatekeeper is asked about its pods.
+
+- its webhook `validation.gatekeeper.sh` is not called for a namespace that carries the label
+  `admission.gatekeeper.sh/ignore`, nor for Gatekeeper's own namespace (its install manifest); the
+  `namespaceSelector` is read from the cluster;
+- its `Config` resource (`config` in Gatekeeper's namespace) can exclude namespaces from the webhook:
+  `spec.match[]` entries whose `processes` hold `webhook` or `*`, with Gatekeeper's wildcards (a `*` at the front,
+  at the end, or both). The resource is optional; when the collector may not read it, the output says so and
+  assumes nothing.
+
+Such a namespace is not counted as protected (`Gatekeeper does not check the pods of ... (...)`). Unlike
+Kyverno, Gatekeeper checks `kube-system` unless told otherwise. Its webhook is installed with
+`failurePolicy: Ignore`: when Gatekeeper does not answer, the API server admits the request. The namespaces stay
+counted as protected, and it is a finding (`k8s-gatekeeper-fails-open`).
+
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
 
@@ -578,6 +593,7 @@ Admission objects that are not applied are findings too (`admission_issues` in t
 | Kyverno policies and no `kyverno-resource-validating-webhook-cfg` (both policy types are called through it) | `k8s-kyverno-webhook-missing` | HIGH when some are written to reject, else MEDIUM |
 | Gatekeeper constraints and no Gatekeeper validating webhook | `k8s-gatekeeper-webhook-missing` | HIGH when some have the `deny` action, else MEDIUM |
 | Kyverno policies that are called and all in Audit | `k8s-kyverno-audit-only` | LOW |
+| Gatekeeper deny constraints behind a webhook with `failurePolicy: Ignore` (its default) | `k8s-gatekeeper-fails-open` | MEDIUM |
 
 The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
 version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.

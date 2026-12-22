@@ -76,8 +76,6 @@ GATEKEEPER_KINDS = {"privileged": "K8sPSPPrivilegedContainer", "host-path": "K8s
 
 
 def _gatekeeper_applies(constraint: dict, namespace: str, labels: dict) -> bool:
-    from fnmatch import fnmatchcase
-
     from aisec.paths.netpol import selector_matches
 
     if (constraint.get("enforcement_action") or "deny").lower() != "deny":
@@ -86,9 +84,9 @@ def _gatekeeper_applies(constraint: dict, namespace: str, labels: dict) -> bool:
     kinds = match.get("kinds")
     if kinds and not any("Pod" in (k.get("kinds") or []) for k in kinds):
         return False
-    if match.get("namespaces") and not any(fnmatchcase(namespace, n) for n in match["namespaces"]):
+    if match.get("namespaces") and not any(gatekeeper_wildcard(n, namespace) for n in match["namespaces"]):
         return False
-    if any(fnmatchcase(namespace, n) for n in match.get("excludedNamespaces") or []):
+    if any(gatekeeper_wildcard(n, namespace) for n in match.get("excludedNamespaces") or []):
         return False
     if match.get("namespaceSelector") and not selector_matches(match["namespaceSelector"], labels):
         return False
@@ -181,6 +179,67 @@ def filtered_pods(filters: list[tuple[str, str, str]], namespace: str) -> str:
     return ""
 
 
+def _not_called(namespaces: list[dict], webhooks: list[dict]) -> dict[str, str]:
+    """{namespace: why} for the namespaces whose pods the API server does not send to an admission engine, from
+    the webhooks through which it asks that engine to evaluate policies."""
+    out = {}
+    for n in namespaces:
+        labels = {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
+        called = [w for w in webhooks if w.get("pods") and netpol.selector_matches(w.get("namespace_selector"), labels)]
+        if not called:
+            out[n["name"]] = "its webhook is not called for the pods of that namespace"
+        elif all(w.get("object_selector") for w in called):
+            # an objectSelector: only the pods with (or without) some labels are sent to the engine
+            out[n["name"]] = ("its webhook is called for the pods an objectSelector selects, and whoever creates "
+                              "the pod chooses its labels")
+    return out
+
+
+# ------------------------------------------------------------------------------- what Gatekeeper leaves out
+# - the namespaceSelector of its webhook validation.gatekeeper.sh: by default the namespaces that carry the label
+#   admission.gatekeeper.sh/ignore, and its own ("Gatekeeper's webhook will not be called by the API server for any
+#   resource in that namespace");
+# - its Config resource: spec.match[] entries with excludedNamespaces and processes ("webhook process exclusion will
+#   exclude resources from specified namespace(s) from the admission webhook"; "* includes all current processes").
+# Namespace patterns follow Gatekeeper 3.24.0 (pkg/wildcard): a glob at the front, at the end, or both.
+WEBHOOK_PROCESSES = {"webhook", "*"}
+
+
+def gatekeeper_wildcard(pattern: str, candidate: str) -> bool:
+    if pattern.startswith("*") and pattern.endswith("*"):
+        return pattern[1:-1] in candidate       # "*" alone: everything
+    if pattern.startswith("*"):
+        return candidate.endswith(pattern[1:])
+    if pattern.endswith("*"):
+        return candidate.startswith(pattern[:-1])
+    return pattern == candidate
+
+
+def gatekeeper_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
+    """({namespace: why Gatekeeper does not check the pods created there}, notes). Empty for an inventory that does
+    not say (written before the collector read these settings)."""
+    out: dict[str, str] = {}
+    notes: list[str] = []
+    namespaces = inv.get("namespaces", [])
+    webhooks = inv.get("gatekeeper_webhooks")
+    if webhooks is not None:
+        out.update(_not_called(namespaces, webhooks))
+    if "gatekeeper_config" in inv:
+        config = inv["gatekeeper_config"]
+        if config is None:
+            notes.append("Gatekeeper's Config resource was not read (no right to get it): the namespaces it excludes "
+                         "from the webhook, if any, are not known")
+        else:
+            for entry in config.get("match") or []:
+                if not WEBHOOK_PROCESSES & set(entry.get("processes") or []):
+                    continue
+                for n in namespaces:
+                    hit = next((p for p in entry.get("excluded_namespaces") or [] if gatekeeper_wildcard(p, n["name"])), "")
+                    if hit:
+                        out.setdefault(n["name"], f"its Config resource excludes {hit} from the webhook")
+    return out, notes
+
+
 def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
     """({namespace: why Kyverno does not check the pods created there}, notes). Empty for an inventory that does not
     say (written before the collector read these settings)."""
@@ -189,15 +248,7 @@ def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
     namespaces = inv.get("namespaces", [])
     webhooks = inv.get("kyverno_webhooks")
     if webhooks is not None:
-        for n in namespaces:
-            labels = {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
-            called = [w for w in webhooks if w.get("pods") and netpol.selector_matches(w.get("namespace_selector"), labels)]
-            if not called:
-                out[n["name"]] = "its webhook is not called for the pods of that namespace"
-            elif all(w.get("object_selector") for w in called):
-                # an objectSelector: only the pods with (or without) some labels are sent to Kyverno
-                out[n["name"]] = ("its webhook is called for the pods an objectSelector selects, and whoever creates "
-                                  "the pod chooses its labels")
+        out.update(_not_called(namespaces, webhooks))
     if "kyverno_config" in inv:
         config = inv["kyverno_config"]
         if config is None:
@@ -238,7 +289,9 @@ def issues(inv: dict) -> list[dict]:
     - ``kyverno-webhook-missing`` / ``gatekeeper-webhook-missing``: policies or constraints, and no validating
       webhook of that engine: nothing calls them. Kyverno serves both policy types from the same configuration
       object (``kyverno-resource-validating-webhook-cfg``);
-    - ``kyverno-audit-only``: Kyverno policies that are called and none of which rejects."""
+    - ``kyverno-audit-only``: Kyverno policies that are called and none of which rejects;
+    - ``gatekeeper-fails-open``: deny constraints behind a webhook with ``failurePolicy: Ignore`` (Gatekeeper's
+      default): when Gatekeeper does not answer, what they reject is admitted."""
     out: list[dict] = []
     policies = inv.get("kyverno_policies") or []
     legacy = [p for p in policies if p.get("kind") not in VALIDATING_KINDS]
@@ -253,11 +306,16 @@ def issues(inv: dict) -> list[dict]:
     elif policies and not enforced_rules(policies):
         out.append({"code": "kyverno-audit-only", "policies": sorted(_name(p) for p in policies)})
     constraints = inv.get("gatekeeper_constraints") or []
+    deny = sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints if c.get("enforcement_action") == "deny")
     if constraints and not inv.get("gatekeeper_webhook"):
         out.append({"code": "gatekeeper-webhook-missing",
                     "constraints": sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints),
-                    "enforced": sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints
-                                       if c.get("enforcement_action") == "deny")})
+                    "enforced": deny})
+    open_ = sorted(w.get("name", "") for w in inv.get("gatekeeper_webhooks") or []
+                   if w.get("pods") and str(w.get("failure_policy")) == "Ignore")
+    if deny and open_:
+        # "when the webhook is down, or otherwise unreachable, constraints will not be enforced" (its documentation)
+        out.append({"code": "gatekeeper-fails-open", "webhooks": open_, "enforced": deny})
     return out
 
 
@@ -270,8 +328,20 @@ def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], lis
         level = (n.get("labels") or {}).get(PSA_LABEL, "")
         if level in PSA_BLOCKING:
             blocked[n["name"]] = f"Pod Security '{level}' enforced"
+    left_out, more = gatekeeper_left_out(inv)
+    skipped: dict[str, list[str]] = {}
     for ns, why in gatekeeper_protected(inv).items():
+        if ns in blocked:       # Pod Security Admission already protects it
+            continue
+        if ns in left_out:      # the constraints would reject the pod, and Gatekeeper is never asked
+            skipped.setdefault(left_out[ns], []).append(ns)
+            continue
         blocked.setdefault(ns, why)
+    if inv.get("gatekeeper_constraints"):
+        notes.extend(more)
+    for why, names in sorted(skipped.items()):
+        notes.append(f"Gatekeeper does not check the pods of {', '.join(sorted(names))} ({why}): not counted as "
+                     "protected, whatever its constraints say")
     if inv.get("gatekeeper_constraints") and not inv.get("gatekeeper_webhook"):
         notes.append("Gatekeeper constraints found but no Gatekeeper validating webhook: they are not called")
     policies = inv.get("kyverno_policies") or []

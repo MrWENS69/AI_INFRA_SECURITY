@@ -169,6 +169,29 @@ def kyverno_service_namespaces(configurations: list[dict]) -> set[str]:
             if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
 
 
+GATEKEEPER_WEBHOOK = "gatekeeper-validating"         # gatekeeper-validating-webhook-configuration
+GATEKEEPER_POLICY_WEBHOOK = "validation.gatekeeper.sh"     # the one that evaluates constraints (its install manifest)
+
+
+def _gatekeeper_configurations(configurations: list[dict]) -> list[dict]:
+    return [c for c in configurations if (c.get("metadata") or {}).get("name", "").startswith(GATEKEEPER_WEBHOOK)]
+
+
+def gatekeeper_webhooks(configurations: list[dict]) -> list[dict]:
+    """The webhook through which the API server asks Gatekeeper to evaluate constraints: the namespaces it is
+    called for, the objects, whether pods are sent to it, and what happens when it does not answer."""
+    return [{"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
+             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or []),
+             "failure_policy": w.get("failurePolicy") or "Fail"}      # the default of the admissionregistration/v1 API
+            for conf in _gatekeeper_configurations(configurations) for w in conf.get("webhooks") or []
+            if w.get("name", "") == GATEKEEPER_POLICY_WEBHOOK]
+
+
+def gatekeeper_service_namespaces(configurations: list[dict]) -> set[str]:
+    return {ns for conf in _gatekeeper_configurations(configurations) for w in conf.get("webhooks") or []
+            if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
+
+
 class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
                  session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
@@ -235,6 +258,7 @@ class K8sRecon:
             params = {"limit": 500, **({"continue": token} if token else {})}
             resp = self.session.get(self.server + path, params=params, timeout=30, verify=self.verify,
                                     headers={"Accept": accept} if accept else None)
+            self.last_status = resp.status_code     # for the callers that tell "no such object" from "not allowed"
             if resp.status_code in (403, 404):
                 return items  # not allowed or API not served: keep the rest of the inventory
             resp.raise_for_status()
@@ -273,6 +297,19 @@ class K8sRecon:
             return None
         data = found[0].get("data") or {}
         return {"namespace": namespace, **{key: str(data.get(src, "")) for src, key in KYVERNO_CONFIG_KEYS.items()}}
+
+    def _gatekeeper_config(self, namespace: str) -> dict | None:
+        """The namespaces Gatekeeper's Config resource excludes, per process (``config`` in its namespace: "The
+        Config resource must be named config for it to be reconciled by Gatekeeper"). The resource is optional: none
+        means nothing is excluded. None when it cannot be read: the caller says so."""
+        if not namespace:
+            return None
+        found = self._list(f"/apis/config.gatekeeper.sh/v1alpha1/namespaces/{namespace}/configs/config")
+        if not found and getattr(self, "last_status", 0) != 404:
+            return None
+        match = ((found[0].get("spec") or {}).get("match") or []) if found else []
+        return {"namespace": namespace, "match": [{"excluded_namespaces": [str(n) for n in m.get("excludedNamespaces") or []],
+                                                   "processes": [str(p) for p in m.get("processes") or []]} for m in match]}
 
     def _issuer(self) -> str:
         """The service-account token issuer (the OIDC provider IAM trusts for IRSA on EKS)."""
@@ -382,6 +419,12 @@ class K8sRecon:
             inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])
         if self.not_verified:
             inv["api_not_verified"] = dict(self.not_verified)
+        if inv["gatekeeper_constraints"] or inv["gatekeeper_webhook"]:
+            # the namespaces Gatekeeper is not asked about, and what its webhook does when it does not answer
+            inv["gatekeeper_webhooks"] = gatekeeper_webhooks(raw["webhooks"])
+            own = sorted(gatekeeper_service_namespaces(raw["webhooks"]))
+            inv["gatekeeper_namespace"] = own[0] if len(own) == 1 else ""
+            inv["gatekeeper_config"] = self._gatekeeper_config(inv["gatekeeper_namespace"])
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
         inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:

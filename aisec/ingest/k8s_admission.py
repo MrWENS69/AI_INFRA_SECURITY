@@ -72,6 +72,18 @@ def parse(inv: dict) -> list[Finding]:
                 + (f"; {_count(len(enforced), 'constraint has', 'constraints have')} the deny action." if enforced else "."),
                 "Check that Gatekeeper runs and that its ValidatingWebhookConfiguration exists (a chart installed "
                 "with the webhook disabled only audits).", issue)
+        elif code == "gatekeeper-fails-open":
+            enforced = issue.get("enforced") or []
+            add("k8s-gatekeeper-fails-open", Severity.MEDIUM,
+                "Gatekeeper's webhook fails open: when it does not answer, what its "
+                f"{_count(len(enforced), 'deny constraint rejects', 'deny constraints reject')} is admitted",
+                f"The webhook {_some(issue.get('webhooks') or [])} has failurePolicy: Ignore, the default of Gatekeeper's "
+                f"install: when Gatekeeper is down, slow or unreachable, the API server admits the request. "
+                f"{_count(len(enforced), 'constraint has', 'constraints have')} the deny action ({_some(enforced)}). "
+                "Whoever can make Gatekeeper unavailable gets past them; its audit reports the objects afterwards.",
+                "Set failurePolicy: Fail on validation.gatekeeper.sh once Gatekeeper runs with several replicas and the "
+                "namespaces the control plane needs are exempt (Gatekeeper's documentation, Failing closed: the "
+                "availability of the control plane then depends on the webhook).", issue)
         elif code == "kyverno-audit-only":
             names = issue.get("policies") or []
             add("k8s-kyverno-audit-only", Severity.LOW,

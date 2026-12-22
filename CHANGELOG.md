@@ -63,6 +63,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec recon k8s` counted a namespace as protected by **Gatekeeper** when deny constraints matched it, without
+  looking at whether Gatekeeper is asked about its pods. A namespace that carries the label
+  `admission.gatekeeper.sh/ignore`, or that Gatekeeper's `Config` resource excludes from the webhook, is not:
+  it is no longer counted as protected, and the output names it with the reason. The webhook's
+  `namespaceSelector` is read from the cluster, the `Config` resource from Gatekeeper's namespace (the chart's
+  role gets that one object), with Gatekeeper's own wildcards. New finding `k8s-gatekeeper-fails-open`
+  (MEDIUM): Gatekeeper installs its webhook with `failurePolicy: Ignore`, so what its constraints reject is
+  admitted when it does not answer. Checked in CI on a kind cluster where Gatekeeper 3.24.0 runs. (#308)
 - `aisec recon k8s` counted **every** namespace as protected once the cluster's Kyverno policies rejected escape
   pods, `kube-system` included, and removed the move `create pods -> node` there. Kyverno does not see those pods:
   by default its webhook is not called for `kube-system` and its own namespace, and its resource filters leave

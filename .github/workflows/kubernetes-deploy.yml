@@ -3,7 +3,8 @@ name: Kubernetes deployment
 # The Helm chart (deploy/helm/aisec): strict lint, chart tests (restricted pods, read-only RBAC, our Kyverno policies),
 # then a real install on a kind cluster with the image built from this commit, and one cycle that must see the
 # cluster through the pod's service account. A second kind cluster runs Kyverno: the policies of this repository
-# are applied to it and its admission controller must refuse what they reject. Pinned binaries, SHA-256 checked.
+# are applied to it and its admission controller must refuse what they reject. A third one runs Gatekeeper with the
+# library constraints aisec recognizes. Pinned binaries, SHA-256 checked.
 
 on:
   pull_request:
@@ -16,6 +17,7 @@ on:
       - "tests/test_helm.py"
       - "tests/test_kind_cluster.py"
       - "tests/test_kind_kyverno.py"
+      - "tests/test_kind_gatekeeper.py"
       - "lab/k8s/**"
       - "aisec/paths/**"
       - "uv.lock"
@@ -46,6 +48,11 @@ env:
   # install.yaml of the same release, for the cluster of the kyverno job. It is not in the release's checksums.txt:
   # SHA-256 recorded from the asset, to move by hand with KYVERNO_VERSION
   KYVERNO_INSTALL_SHA256: "a93cbe980ce77142f6a5b2c0fdee72a2aaa7b1d0434116d2adbed1909dc9483e"
+  # Gatekeeper of the gatekeeper job: deploy/gatekeeper.yaml of the tag and three templates of its policy library
+  # at a fixed commit. No checksum file is published for them: SHA-256 recorded from the files, moved by hand
+  GATEKEEPER_VERSION: "3.24.0"
+  GATEKEEPER_SHA256: "1ac4138e0a115f0b72685dd0cc7ff9eed2612bb0880fb5e435a3b73019c1de8b"
+  GATEKEEPER_LIBRARY_COMMIT: "ed70ef090927582c0814f568587f55d1ab2a1a53"
   CALICO_VERSION: "v3.33.1"     # manifests/calico.yaml of the tag; SHA-256 recorded from it
   CALICO_SHA256: "3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495"
   KUBEHOUND_VERSION: "1.6.7"    # no checksum file is published: SHA-256 recorded from the release asset
@@ -213,3 +220,61 @@ jobs:
           kubectl get validatingwebhookconfigurations || true
           kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o yaml | head -n 120 || true
           kubectl -n kyverno logs deployment/kyverno-admission-controller --tail=120 || true
+
+  # What aisec recon k8s says Gatekeeper protects, against a cluster where Gatekeeper runs (#308): the namespaces
+  # its webhook is not called for, the ones its Config resource excludes, and its failure policy.
+  gatekeeper:
+    name: Gatekeeper constraints on a kind cluster where Gatekeeper runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kind and kubectl (pinned, checksum verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/"*
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: kind cluster with Gatekeeper and three templates of its library
+        run: |
+          kind create cluster --name gatekeeper
+          cd "$RUNNER_TEMP"
+          curl -sSfLo gatekeeper.yaml "https://raw.githubusercontent.com/open-policy-agent/gatekeeper/v${GATEKEEPER_VERSION}/deploy/gatekeeper.yaml"
+          echo "${GATEKEEPER_SHA256}  gatekeeper.yaml" | sha256sum -c - || {
+            echo "::error::deploy/gatekeeper.yaml of Gatekeeper ${GATEKEEPER_VERSION} does not have the recorded SHA-256: GATEKEEPER_SHA256 moves by hand with GATEKEEPER_VERSION"; exit 1; }
+          library="https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/${GATEKEEPER_LIBRARY_COMMIT}/library/pod-security-policy"
+          curl -sSfLo privileged-containers.yaml "$library/privileged-containers/template.yaml"
+          curl -sSfLo host-filesystem.yaml "$library/host-filesystem/template.yaml"
+          curl -sSfLo host-namespaces.yaml "$library/host-namespaces/template.yaml"
+          sha256sum -c - <<'SUMS'
+          c907f613728ee803ab4a9f3cce484b4425ebb383bdf5be30e62ccc7785b0c493  privileged-containers.yaml
+          c075ab6b5b1f71482705160e918cc19f94a92dd913af091d651d66c821e745f6  host-filesystem.yaml
+          b321de154c1c49cc2bd11399fe3bcbce8b31037c38c155e3dfd5e7fcacdecdd0  host-namespaces.yaml
+          SUMS
+          kubectl apply -f gatekeeper.yaml > /dev/null
+          kubectl -n gatekeeper-system rollout status deployment/gatekeeper-controller-manager --timeout=300s
+          kubectl -n gatekeeper-system rollout status deployment/gatekeeper-audit --timeout=300s
+          kubectl apply -f privileged-containers.yaml -f host-filesystem.yaml -f host-namespaces.yaml
+          kind get kubeconfig --name gatekeeper > "$RUNNER_TEMP/gatekeeper.kubeconfig"
+      - name: What aisec says Gatekeeper protects, against Gatekeeper
+        run: |
+          uv sync --locked
+          AISEC_GATEKEEPER_KUBECONFIG="$RUNNER_TEMP/gatekeeper.kubeconfig" uv run pytest -q -s tests/test_kind_gatekeeper.py
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl get constrainttemplates || true
+          kubectl get constraints || true
+          kubectl get validatingwebhookconfiguration gatekeeper-validating-webhook-configuration -o yaml | head -n 90 || true
+          kubectl -n gatekeeper-system get configs.config.gatekeeper.sh -o yaml || true
+          kubectl -n gatekeeper-system logs deployment/gatekeeper-controller-manager --tail=80 || true
