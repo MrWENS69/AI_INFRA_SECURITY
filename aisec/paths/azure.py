@@ -31,8 +31,9 @@ The members of the groups the graph names (nested groups flattened) hold what th
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
 the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
-scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, load balancers
-and application gateways in front of a scale set, Azure Firewall and other network appliances.
+scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, application
+gateways, Front Door, Azure Firewall and other network appliances in front of a machine (public load balancers
+are followed: open_ports).
 """
 from __future__ import annotations
 
@@ -274,21 +275,57 @@ def _port(lo: int, hi: int) -> str:
     return "all" if (lo, hi) == ALL_PORTS else (str(lo) if lo == hi else f"{lo}-{hi}")
 
 
+def _behind(inv: dict, vm: dict, nic: dict) -> list[dict]:
+    """The rules of public load balancers that send traffic to this interface: a load-balancing rule of a backend
+    pool it is in, an inbound NAT rule that points at it (or at its pool), an inbound NAT pool its scale set is in."""
+    pools = set(nic.get("lb_pools") or []) | set(vm.get("lb_pools") or [])
+    nats, nat_pools = set(nic.get("lb_nat_rules") or []), set(vm.get("lb_nat_pools") or [])
+    out = []
+    for lb in inv.get("load_balancers") or []:
+        for r in lb.get("rules", []):
+            to_it = {"rule": r["pool"] in pools, "nat": r["id"] in nats or (bool(r["pool"]) and r["pool"] in pools),
+                     "nat-pool": r["id"] in nat_pools}.get(r["kind"], False)
+            if to_it and str(r.get("protocol") or "").lower() in ("tcp", "udp", "all") and r.get("backend_port") is not None:
+                out.append({**r, "lb": lb["name"], "sku": lb.get("sku", "")})
+    return out
+
+
 def open_ports(inv: dict, vm: dict) -> list[tuple[str, str]]:
     """(port, rule) the internet reaches on the virtual machine, per network interface with a public address:
     the subnet's security group, then the interface's; both must allow when both exist. Without any security
-    group a Standard public address lets nothing in; a Basic one (retired in 2025) lets everything in."""
+    group a Standard public address lets nothing in; a Basic one (retired in 2025) lets everything in.
+
+    An interface behind a public load balancer is reached the same way, on the backend port of each rule that
+    sends traffic to it: the security groups see the internet as the source and the machine as the destination
+    (Microsoft: "from the originating computer, not the load balancer"), and a Standard load balancer is closed
+    unless a security group lets the traffic in. With floating IP the destination they see is the frontend's."""
     nsgs = inv.get("nsgs") or {}
     found: list[tuple[tuple[int, int], str]] = []
-    for nic in vm.get("nics", []):
-        if not nic.get("public_ip"):
-            continue
-        levels = [allowed_from_internet(nsgs[i], nic.get("private_ip", ""), frozenset(nic.get("asgs") or []))
+
+    def let_in(nic: dict, address: str) -> list[tuple[tuple[int, int], str]] | None:
+        levels = [allowed_from_internet(nsgs[i], address, frozenset(nic.get("asgs") or []))
                   for i in (nic.get("subnet_nsg"), nic.get("nsg")) if i and i in nsgs]
-        if not levels:
-            found += [(ALL_PORTS, "no network security group")] if nic.get("public_ip_sku") == "Basic" else []
-        else:
-            found += levels[0] if len(levels) == 1 else _both(levels[0], levels[1])
+        return None if not levels else levels[0] if len(levels) == 1 else _both(levels[0], levels[1])
+
+    for nic in vm.get("nics", []):
+        if nic.get("public_ip"):
+            allowed = let_in(nic, nic.get("private_ip", ""))
+            if allowed is None:
+                found += [(ALL_PORTS, "no network security group")] if nic.get("public_ip_sku") == "Basic" else []
+            else:
+                found += allowed
+        for rule in _behind(inv, vm, nic):
+            first, last = rule["frontend_ports"]
+            shown = f"{rule['frontend']}:" + ("any port" if (first, last) == (0, 0) else str(first) if first == last else f"{first}-{last}")
+            # floating IP: the machine answers on the frontend's address and port, and that is what the groups see
+            port = first if rule["floating"] else rule["backend_port"]
+            span = ALL_PORTS if not port else (port, port)       # 0: every port (Microsoft: "Any Port")
+            allowed = let_in(nic, rule["frontend"] if rule["floating"] else nic.get("private_ip", ""))
+            if allowed is None:
+                allowed = [(ALL_PORTS, "no network security group")] if rule["sku"] == "Basic" else []
+            for (lo, hi), name in allowed:
+                if max(lo, span[0]) <= min(hi, span[1]):
+                    found.append(((max(lo, span[0]), min(hi, span[1])), f"{name} behind load balancer {rule['lb']} ({shown})"))
     return sorted({(_port(lo, hi), rule) for (lo, hi), rule in found})
 
 

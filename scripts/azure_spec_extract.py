@@ -45,7 +45,10 @@ IDENTITY = {"type": 1, "principalId": 1, "tenantId": 1, "userAssignedIdentities"
 INTERFACE = {"id": 1, "name": 1, "properties": {
     "networkSecurityGroup": {"id": 1}, "virtualMachine": {"id": 1},
     "ipConfigurations": [{"name": 1, "properties": {"privateIPAddress": 1, "publicIPAddress": {"id": 1},
-                                                    "subnet": {"id": 1}, "applicationSecurityGroups": [{"id": 1}]}}]}}
+                                                    "subnet": {"id": 1}, "applicationSecurityGroups": [{"id": 1}],
+                                                    # what a load balancer sends to this interface
+                                                    "loadBalancerBackendAddressPools": [{"id": 1}],
+                                                    "loadBalancerInboundNatRules": [{"id": 1}]}}]}}
 ADDRESS = {"id": 1, "name": 1, "sku": {"name": 1}, "properties": {"ipAddress": 1, "publicIPAllocationMethod": 1}}
 COMPUTE = ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json"
 # the firewall of a storage account: who is let in when its default action is Deny
@@ -76,7 +79,10 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
                        "osProfile": {"computerName": 1}}}),
     "VirtualMachineScaleSets_ListAll": (COMPUTE, {
         "id": 1, "name": 1, "location": 1, "sku": {"name": 1, "capacity": 1}, "identity": IDENTITY,
-        "properties": {"provisioningState": 1, "orchestrationMode": 1}}),
+        "properties": {"provisioningState": 1, "orchestrationMode": 1, "virtualMachineProfile": {"networkProfile": {
+            # the backend pools and the inbound NAT pools the instances of the scale set are in
+            "networkInterfaceConfigurations": [{"name": 1, "properties": {"ipConfigurations": [{"name": 1, "properties": {
+                "loadBalancerBackendAddressPools": [{"id": 1}], "loadBalancerInboundNatPools": [{"id": 1}]}}]}}]}}}}),
     "NetworkInterfaces_ListAll": (NETWORK + "networkInterface.json", INTERFACE),
     "PublicIPAddresses_ListAll": (NETWORK + "publicIpAddress.json", ADDRESS),
     # the interfaces and addresses of the instances of a scale set: their own documents, on API version 2018-10-01
@@ -87,6 +93,19 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
     "VirtualNetworks_ListAll": (NETWORK + "virtualNetwork.json", {
         "id": 1, "name": 1, "properties": {"subnets": [{"id": 1, "name": 1, "properties": {
             "addressPrefix": 1, "networkSecurityGroup": {"id": 1}}}]}}),
+    # public load balancers: what their rules send to which backend pool or interface, on which port
+    "LoadBalancers_ListAll": (NETWORK + "loadBalancer.json", {
+        "id": 1, "name": 1, "sku": {"name": 1}, "properties": {
+            "frontendIPConfigurations": [{"id": 1, "name": 1, "properties": {"publicIPAddress": {"id": 1}}}],
+            "loadBalancingRules": [{"id": 1, "name": 1, "properties": {
+                "frontendIPConfiguration": {"id": 1}, "backendAddressPool": {"id": 1}, "protocol": 1,
+                "frontendPort": 1, "backendPort": 1, "enableFloatingIP": 1}}],
+            "inboundNatRules": [{"id": 1, "name": 1, "properties": {
+                "frontendIPConfiguration": {"id": 1}, "backendAddressPool": {"id": 1}, "protocol": 1, "frontendPort": 1,
+                "frontendPortRangeStart": 1, "frontendPortRangeEnd": 1, "backendPort": 1, "enableFloatingIP": 1}}],
+            "inboundNatPools": [{"id": 1, "name": 1, "properties": {
+                "frontendIPConfiguration": {"id": 1}, "protocol": 1, "frontendPortRangeStart": 1,
+                "frontendPortRangeEnd": 1, "backendPort": 1, "enableFloatingIP": 1}}]}}),
     "PrivateEndpoints_ListBySubscription": (NETWORK + "privateEndpoint.json", {
         "id": 1, "name": 1, "properties": {"subnet": {"id": 1}, "privateLinkServiceConnections": LINK,
                                            "manualPrivateLinkServiceConnections": LINK}}),

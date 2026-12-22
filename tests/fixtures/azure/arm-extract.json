@@ -41,6 +41,91 @@
     ]
    }
   },
+  "LoadBalancers_ListAll": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/loadBalancers",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "frontendIPConfigurations": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "publicIPAddress": {
+           "id": "string"
+          }
+         }
+        }
+       ],
+       "inboundNatPools": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "backendPort": "integer",
+          "enableFloatingIP": "boolean",
+          "frontendIPConfiguration": {
+           "id": "string"
+          },
+          "frontendPortRangeEnd": "integer",
+          "frontendPortRangeStart": "integer",
+          "protocol": "string"
+         }
+        }
+       ],
+       "inboundNatRules": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "backendAddressPool": {
+           "id": "string"
+          },
+          "backendPort": "integer",
+          "enableFloatingIP": "boolean",
+          "frontendIPConfiguration": {
+           "id": "string"
+          },
+          "frontendPort": "integer",
+          "frontendPortRangeEnd": "integer",
+          "frontendPortRangeStart": "integer",
+          "protocol": "string"
+         }
+        }
+       ],
+       "loadBalancingRules": [
+        {
+         "id": "string",
+         "name": "string",
+         "properties": {
+          "backendAddressPool": {
+           "id": "string"
+          },
+          "backendPort": "integer",
+          "enableFloatingIP": "boolean",
+          "frontendIPConfiguration": {
+           "id": "string"
+          },
+          "frontendPort": "integer",
+          "protocol": "string"
+         }
+        }
+       ]
+      },
+      "sku": {
+       "name": "string"
+      }
+     }
+    ]
+   }
+  },
   "ManagedClusters_List": {
    "api_version": "2026-10-01",
    "http": "GET",
@@ -120,6 +205,16 @@
             "id": "string"
            }
           ],
+          "loadBalancerBackendAddressPools": [
+           {
+            "id": "string"
+           }
+          ],
+          "loadBalancerInboundNatRules": [
+           {
+            "id": "string"
+           }
+          ],
           "privateIPAddress": "string",
           "publicIPAddress": {
            "id": "string"
@@ -158,6 +253,16 @@
          "name": "string",
          "properties": {
           "applicationSecurityGroups": [
+           {
+            "id": "string"
+           }
+          ],
+          "loadBalancerBackendAddressPools": [
+           {
+            "id": "string"
+           }
+          ],
+          "loadBalancerInboundNatRules": [
            {
             "id": "string"
            }
@@ -584,7 +689,35 @@
       "name": "string",
       "properties": {
        "orchestrationMode": "string",
-       "provisioningState": "string"
+       "provisioningState": "string",
+       "virtualMachineProfile": {
+        "networkProfile": {
+         "networkInterfaceConfigurations": [
+          {
+           "name": "string",
+           "properties": {
+            "ipConfigurations": [
+             {
+              "name": "string",
+              "properties": {
+               "loadBalancerBackendAddressPools": [
+                {
+                 "id": "string"
+                }
+               ],
+               "loadBalancerInboundNatPools": [
+                {
+                 "id": "string"
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
       },
       "sku": {
        "capacity": "integer",

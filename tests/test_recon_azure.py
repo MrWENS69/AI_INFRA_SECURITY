@@ -363,7 +363,7 @@ def test_a_refused_operation_is_reported_not_fatal(tmp_path, capsys):
     finally:
         server.shutdown()
     assert inv["errors"] == [{"call": "Vaults_ListBySubscription", "status": 403, "reason": "AuthorizationFailed"}]
-    assert inv["key_vaults"] == [] and len(inv["vms"]) == 3
+    assert inv["key_vaults"] == [] and len(inv["vms"]) == 4
     import aisec.collectors.cloud.azure as module
     old, module.access_token = module.access_token, lambda: ""
     try:
@@ -1169,4 +1169,101 @@ def test_private_endpoints_that_cannot_be_listed(tmp_path):
     edges = _edges(build_graph(got))
     assert (VMSS, INTERNAL_VAULT) not in edges and edges[(VMSS_MI, INTERNAL_VAULT)].cost == 3      # nobody is put inside by guesswork
     assert (VMSS, INTERNAL_ACCOUNT) in edges                         # the account's rule names the subnet itself
+
+
+# ---------------------------------------------------------------- public load balancers (#245)
+QUEUE = "vm:vm-queue"
+LB = f"{NET}/loadbalancers/lb-jobs"
+
+
+def _queue(inv):
+    return next(v for v in inv["vms"] if v["name"] == "vm-queue")
+
+
+def test_public_load_balancers_are_read_with_where_their_rules_send_traffic(lab, run):
+    _, inv, _ = run
+    # the internal load balancer (a private frontend only) takes nothing from the internet: it is not kept
+    assert [b["name"] for b in inv["load_balancers"]] == ["lb-jobs"] and inv["load_balancers"][0]["sku"] == "Standard"
+    assert inv["load_balancers"][0]["rules"] == [
+        {"kind": "rule", "id": f"{LB}/loadbalancingrules/https", "name": "https", "frontend": "203.0.113.70",
+         "protocol": "Tcp", "frontend_ports": [443, 443], "backend_port": 8443, "pool": f"{LB}/backendaddresspools/pool-jobs",
+         "floating": False},
+        {"kind": "nat", "id": f"{LB}/inboundnatrules/ssh-queue", "name": "ssh-queue", "frontend": "203.0.113.70",
+         "protocol": "Tcp", "frontend_ports": [50022, 50022], "backend_port": 22, "pool": "", "floating": False}]
+    nic = _queue(inv)["nics"][0]
+    assert nic["public_ip"] == "" and nic["lb_pools"] == [f"{LB}/backendaddresspools/pool-jobs"]
+    assert nic["lb_nat_rules"] == [f"{LB}/inboundnatrules/ssh-queue"]
+    assert ("GET", f"/subscriptions/{SUB}/providers/Microsoft.Network/loadBalancers", "2025-03-01") in lab.seen
+
+
+def test_a_machine_behind_a_public_load_balancer_is_exposed_on_the_backend_port(inv):
+    queue = _queue(inv)
+    # the rule maps 443 to 8443, and the interface's security group lets the internet reach 8443: exposed on 8443.
+    # The inbound NAT rule maps 50022 to 22, which no security group lets in: a Standard load balancer is closed
+    # unless a security group allows the traffic
+    assert open_ports(inv, queue) == [("8443", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:443)")]
+    way_in = _edges(build_graph(inv))[(INTERNET, QUEUE)]
+    assert way_in.cost == 1 and way_in.technique == ("exposed service (port 8443 open to the internet: allow-lb-https "
+                                                     "behind load balancer lb-jobs (203.0.113.70:443))")
+    # the security group sees the machine as the destination, not the frontend: a rule for 443 exposes nothing
+    front = copy.deepcopy(inv)
+    front["nsgs"][f"{NET}/networksecuritygroups/nsg-nic-queue"]["rules"][0]["ports"] = ["443"]
+    assert open_ports(front, _queue(front)) == []
+    # with the SSH port let in, the inbound NAT rule exposes it too
+    ssh = copy.deepcopy(inv)
+    ssh["nsgs"][f"{NET}/networksecuritygroups/nsg-nic-queue"]["rules"][0]["ports"] = ["22", "8443"]
+    assert open_ports(ssh, _queue(ssh)) == [
+        ("22", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:50022)"),
+        ("8443", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:443)")]
+    # no security group at all: Standard lets nothing in, Basic (retired in 2025) lets everything in
+    bare = copy.deepcopy(inv)
+    _queue(bare)["nics"][0].update(nsg="", subnet_nsg="")
+    assert open_ports(bare, _queue(bare)) == [] and (INTERNET, QUEUE) not in _edges(build_graph(bare))
+    bare["load_balancers"][0]["sku"] = "Basic"
+    assert [port for port, _ in open_ports(bare, _queue(bare))] == ["22", "8443"]
+    # out of the backend pool and of the NAT rule: the load balancer sends it nothing
+    out = copy.deepcopy(inv)
+    _queue(out)["nics"][0].update(lb_pools=[], lb_nat_rules=[])
+    assert open_ports(out, _queue(out)) == []
+    # an inventory written before load balancers were read builds the graph it built
+    old = copy.deepcopy(inv)
+    del old["load_balancers"]
+    assert (INTERNET, QUEUE) not in _edges(build_graph(old)) and (INTERNET, "vm:vm-web") in _edges(build_graph(old))
+
+
+def test_floating_ip_any_port_and_the_pools_of_a_scale_set(inv):
+    nsg = f"{NET}/networksecuritygroups/nsg-nic-queue"
+    # floating IP: the machine answers on the frontend's address and port, and that is what the groups see
+    floating = copy.deepcopy(inv)
+    floating["load_balancers"][0]["rules"][0]["floating"] = True
+    assert open_ports(floating, _queue(floating)) == []                      # the group lets 8443 in, the flow is 443
+    floating["nsgs"][nsg]["rules"][0].update(ports=["443"], destinations=["203.0.113.70"])
+    assert open_ports(floating, _queue(floating)) == [("443", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:443)")]
+    # a rule on every port (Microsoft: 0 "enables Any Port") exposes what the security group lets in
+    every = copy.deepcopy(inv)
+    every["load_balancers"][0]["rules"][0].update(frontend_ports=[0, 0], backend_port=0)
+    assert open_ports(every, _queue(every)) == [("8443", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:any port)")]
+    # an inbound NAT rule for a whole backend pool, with a range of frontend ports
+    pooled = copy.deepcopy(inv)
+    pooled["load_balancers"][0]["rules"] = [{"kind": "nat", "id": f"{LB}/inboundnatrules/admin", "name": "admin",
+                                             "frontend": "203.0.113.70", "protocol": "Tcp", "frontend_ports": [50000, 50099],
+                                             "backend_port": 8443, "pool": f"{LB}/backendaddresspools/pool-jobs", "floating": False}]
+    pooled_nic = _queue(pooled)["nics"][0]
+    pooled_nic["lb_nat_rules"] = []
+    assert open_ports(pooled, _queue(pooled)) == [("8443", "allow-lb-https behind load balancer lb-jobs (203.0.113.70:50000-50099)")]
+    # a scale set: its model names the inbound NAT pool its instances are in
+    scaled = copy.deepcopy(inv)
+    api = scaled["scale_sets"][0]
+    for nic in api["nics"]:
+        nic["public_ip"] = ""                                               # no public address on the instances
+    assert (INTERNET, VMSS) not in _edges(build_graph(scaled))
+    scaled["load_balancers"][0]["rules"] = [{"kind": "nat-pool", "id": f"{LB}/inboundnatpools/admin", "name": "admin",
+                                             "frontend": "203.0.113.70", "protocol": "Tcp", "frontend_ports": [50000, 50119],
+                                             "backend_port": 8080, "pool": "", "floating": False}]
+    api["lb_nat_pools"] = [f"{LB}/inboundnatpools/admin"]
+    way_in = _edges(build_graph(scaled))[(INTERNET, VMSS)]
+    # 8080 is in the range the subnet's security group lets in to the members of asg-api
+    assert way_in.technique == ("exposed service (port 8080 open to the internet: allow-api behind load balancer lb-jobs "
+                                "(203.0.113.70:50000-50119)) on at least one instance")
+    assert api["lb_pools"] == [] and inv["scale_sets"][0]["lb_nat_pools"] == []       # read from the model of the scale set
 

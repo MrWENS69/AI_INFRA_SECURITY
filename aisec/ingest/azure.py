@@ -69,8 +69,8 @@ def parse(inv: dict) -> list[Finding]:
                     f"Inbound allow from {', '.join(rule.get('sources', []))} at priority {rule.get('priority')}"
                     + (f", to the members of application security group {', '.join(_name(g) for g in rule['destination_asgs'])}"
                        if rule.get("destination_asgs") else "")
-                    + ". Whether a machine is reached also depends on its public address and on the other security "
-                    "group (subnet or network interface).",
+                    + ". Whether a machine is reached also depends on its public address, or on a public load "
+                    "balancer in front of it, and on the other security group (subnet or network interface).",
                     f"network security group {nsg['name']}", "Restrict the source to known addresses, or use Azure "
                     "Bastion / just-in-time access for administration.", category="network", public=True)
 
