@@ -728,11 +728,17 @@ through the Cloud Identity API (`groups.lookup` by address, then `groups.members
 
 **Firewall policies.** For each network of the project, `compute.networks.getEffectiveFirewalls` gives the
 firewall policies that apply to it: the hierarchical policies of the organization and the folders, and the
-global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). What the internet
-reaches on an instance follows Google's order of evaluation:
+global network firewall policies (permission `compute.networks.getEffectiveFirewalls`). Google's reference says
+of that method "Use regionNetworkFirewallPolicies.getEffectiveFirewalls to get Regional Network Firewall
+Policies as well": that one is asked for each region where the project has an instance in the network
+(permission `compute.networks.getRegionEffectiveFirewalls`), and its answer, which has the global and the
+hierarchical policies again, is the one applied to the instances of that region. What the internet reaches on
+an instance follows the order of evaluation Google numbers:
 
-1. the hierarchical policies; 2. the VPC firewall rules, then the global network firewall policies (the other
-way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
+1. the hierarchical policies; 2. the regional system policies (Google's own); 3. the VPC firewall rules; 4. the
+global network policies; 5. the regional network policies; 6. the implied deny. When the network says
+`BEFORE_CLASSIC_FIREWALL`, the VPC rules come after the regional network policies instead of before the global
+ones.
 
 - In a policy the first rule that matches decides: `allow`, `deny`, or `goto_next`, which hands the traffic to
   the next step, as no match does. So a hierarchical deny removes a port a VPC rule allows, a hierarchical
@@ -745,12 +751,14 @@ way round when the network says `BEFORE_CLASSIC_FIREWALL`); 3. the implied deny.
   targets secure tags (they are not read on the instances), one that combines the internet with other source
   parameters, one with destination ranges, `apply_security_profile_group`. With several hierarchical policies
   the order is the API's, which Google does not document as the order of evaluation, and that is said.
-- Not read by this method, as Google's reference says: regional network firewall policies and regional system
-  firewall policies. An instance in several networks keeps its VPC rules only.
+- The region of an instance is the one of its subnetwork, as the instance gives it: it is not worked out from
+  the name of its zone. An instance without it, or a region whose policies could not be read, keeps the policies
+  read for the network, and that is said. A policy of a type the numbered steps do not place (`SYSTEM_GLOBAL`)
+  is left aside and listed. An instance in several networks keeps its VPC rules only.
 
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
 on the resource for buckets and secrets (listed, not evaluated), the members of nested groups and of the groups
-that could not be read, principal access boundary policies, regional firewall policies, VPC Service Controls.
+that could not be read, principal access boundary policies, the secure tags of an instance, VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that
@@ -785,6 +793,7 @@ policies name. The token is only sent to `management.azure.com` (a `nextLink` to
 | virtual machine or scale set -> managed identity | the token of each identity of the machine from the instance metadata service (it needs the `Metadata: true` header: code execution, or an SSRF that sets headers) |
 | internet -> external workload -> managed identity | a federated credential that trusts another issuer (a CI pipeline, another cluster): cost 3 |
 | principal -> subscription owner | `Owner`, or any role with `Microsoft.Authorization/roleAssignments/write` on the subscription |
+| user -> the same user with its eligible roles active | an eligible role assignment (Privileged Identity Management) the user activates without an approval: one more step (cost 1), which says what activation asks for. The roles then give that node the moves they give anyone |
 | principal -> managed identity | adds a federated credential to it, or attaches it to a virtual machine or a scale set it can change (`assign/action` with `virtualMachines/write` or `virtualMachineScaleSets/write`) |
 | principal -> virtual machine or scale set | Run Command (`runCommand/action` or `runCommands/write`, on the machine or on the instances of the scale set): a script as root / System |
 | principal -> storage account | lists the account keys (when Shared Key is not disabled), or the blob read data action; a public container is one step from the internet, unless the account is closed to public networks |
@@ -872,7 +881,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible (PIM) assignments, the delegated permissions of an application, and its
+  eligible assignments of directory roles, the delegated permissions of an application, and its
   application permissions on other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
@@ -954,8 +963,32 @@ uv run aisec paths out/azure.json out/k8s.json
   blocks `169.254.169.254`) and root on a node get the token of the kubelet identity.
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
+**Eligible role assignments.** Privileged Identity Management lets a user be eligible for a role without holding
+it. Microsoft: "If users are eligible for a role, then they must activate the role assignment before using the
+role", and activating "might include performing a multifactor authentication (MFA) check" or "requesting
+approval from designated approvers". The eligibilities of the subscription are read
+(`roleEligibilityScheduleInstances`, api-version 2020-10-01), then, for each scope one of them names, the role
+management policies in effect there (`roleManagementPolicyAssignments`): of each, the rules of the end user's
+activation only.
+
+- An eligibility the user activates **without an approval** is a move: the user, then the same user with its
+  eligible roles active. The move says what activation asks for (multifactor authentication, a justification, a
+  ticket number, an authentication context, nothing, or "not read"). None of those is another person, so none
+  removes the move; an authentication context sends activation through a Conditional Access policy that is not
+  evaluated, and that is said. This is aisec's reading: Microsoft describes what activation may ask, not what
+  stops an attacker who holds the account.
+- An eligibility that needs **an approval** is not a move: another person stands in the way. It is counted.
+- **Left aside and listed** (`azure-eligible-role-not-decided`): an eligibility held by a group or by a
+  workload (how those activate it is not read), or one with a condition.
+- Findings: `azure-eligible-role-self-activated` for a role that assigns roles and is activated without an
+  approval (medium when activation does not ask for multifactor authentication either, low otherwise), and
+  `azure-eligible-roles-not-read` when the list is refused: nothing is assumed then.
+- Not read: the eligible assignments of directory roles (Global Administrator through Privileged Identity
+  Management), eligible membership of a group, and what the list returns for scopes below the subscription,
+  which Microsoft's reference does not state. The status of an eligibility is kept as given, not interpreted.
+
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, the Conditional Access policies that are not decided
+evaluated), deny assignments, eligible directory roles, the Conditional Access policies that are not decided
 (named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
 on-premises links.
 

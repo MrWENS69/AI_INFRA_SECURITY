@@ -448,23 +448,41 @@ def _policy_rule(rule: dict, inst: dict, network: str) -> bool | str:
 
 def _layers(inv: dict, inst: dict) -> tuple[list[tuple[tuple[int, int], str]], list[str]] | None:
     """(what the internet reaches, what was left aside) once the firewall policies of the instance's network are
-    taken into account, or None when there is none to apply. Google's order: the hierarchical policies, then the
-    VPC firewall rules and the global network firewall policies (the VPC rules first unless the network says
+    taken into account, or None when there is none to apply. Google's numbered order of evaluation: the
+    hierarchical policies, the regional system policies, then the VPC firewall rules, the global network policies
+    and the regional network policies (the VPC rules last of those three when the network says
     BEFORE_CLASSIC_FIREWALL), then the implied deny. In a policy the first rule that matches decides: allow, deny,
-    or goto_next, which hands the traffic to the next step, as no match does."""
+    or goto_next, which hands the traffic to the next step, as no match does.
+
+    The policies are the ones read for the instance's region when there are any (they include the global and the
+    hierarchical ones); else the ones read for the network, and the regional ones are said to be missing."""
     networks = inst.get("networks") or []
     setting = next((s for s in inv.get("firewall_policies") or [] if s.get("network") in networks), None)
-    if not setting or not setting.get("policies"):
+    regional = ((setting or {}).get("regional") or {}).get(inst.get("region") or "")
+    if not setting or not (setting.get("policies") or (regional or {}).get("policies")):
         return None
     if len(networks) > 1:
         return [(span, name) for span, _protocol, name in _vpc_allowed(inv, inst)], [
             f"instance {inst.get('name', '')} is in several networks: their firewall policies are not applied to it"]
     network, notes = networks[0], []
-    policies = setting["policies"]
+    if regional and "policies" in regional:
+        policies = regional["policies"]
+    else:
+        policies = setting["policies"]
+        if "regional" in setting:     # not in an inventory written before the regional policies were read
+            notes.append(f"the regional firewall policies of network {network} in region {inst['region']} could not "
+                         "be read: they are not applied" if inst.get("region") else
+                         f"the region of instance {inst.get('name', '')} is not known: the regional firewall policies "
+                         f"of network {network} are not applied to it")
+    by_priority = lambda pol: pol.get("priority") or 0   # noqa: E731
     first = [pol for pol in policies if pol.get("type") in ("HIERARCHY", "SYSTEM")]
-    after = sorted((pol for pol in policies if pol.get("type") == "NETWORK"), key=lambda pol: pol.get("priority") or 0)
-    notes += [f"firewall policy {pol.get('short_name') or pol.get('name', '')} of network {network} has a type that "
-              "is not read: left aside" for pol in policies if pol.get("type") not in ("HIERARCHY", "SYSTEM", "NETWORK")]
+    first += [pol for pol in policies if pol.get("type") == "SYSTEM_REGIONAL"]
+    after = sorted((pol for pol in policies if pol.get("type") == "NETWORK"), key=by_priority)
+    after += sorted((pol for pol in policies if pol.get("type") == "NETWORK_REGIONAL"), key=by_priority)
+    placed = ("HIERARCHY", "SYSTEM", "SYSTEM_REGIONAL", "NETWORK", "NETWORK_REGIONAL")
+    notes += [f"firewall policy {pol.get('short_name') or pol.get('name', '')} of network {network} has a type "
+              f"Google's order of evaluation does not place ({pol.get('type') or 'none'}): left aside"
+              for pol in policies if pol.get("type") not in placed]
     if sum(1 for pol in first if pol.get("type") == "HIERARCHY") > 1:
         notes.append(f"several hierarchical firewall policies apply to network {network}: they are taken in the order "
                      "the API returned them, which Google does not document as the order of evaluation")

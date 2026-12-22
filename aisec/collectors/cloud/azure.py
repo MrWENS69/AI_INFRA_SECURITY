@@ -39,6 +39,11 @@ GROUP = "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/prov
 CALLS = {
     "RoleAssignments_ListForSubscription": (SUB + "Microsoft.Authorization/roleAssignments", "2022-04-01"),
     "RoleDefinitions_List": ("/{scope}/providers/Microsoft.Authorization/roleDefinitions", "2022-04-01"),
+    # Privileged Identity Management: who is eligible for a role, and what activating it asks for
+    "RoleEligibilityScheduleInstances_ListForScope": (
+        "/{scope}/providers/Microsoft.Authorization/roleEligibilityScheduleInstances", "2020-10-01"),
+    "RoleManagementPolicyAssignments_ListForScope": (
+        "/{scope}/providers/Microsoft.Authorization/roleManagementPolicyAssignments", "2020-10-01"),
     "UserAssignedIdentities_ListBySubscription": (SUB + "Microsoft.ManagedIdentity/userAssignedIdentities", "2024-11-30"),
     "FederatedIdentityCredentials_List": (
         GROUP + "Microsoft.ManagedIdentity/userAssignedIdentities/{resourceName}/federatedIdentityCredentials", "2024-11-30"),
@@ -69,6 +74,7 @@ CALLS = {
     "Vaults_ListBySubscription": (SUB + "Microsoft.KeyVault/vaults", "2026-05-15"),
 }
 MAX_PAGES = 200
+MAX_ELIGIBLE_SCOPES = 20   # scopes whose role management policies are read: the ones an eligibility names
 
 
 def access_token() -> str:
@@ -151,6 +157,37 @@ class AzureRecon:
                 self.errors.append({"call": operation, "status": 200, "reason": "nextLink on another host: not followed"})
                 break
         return items
+
+    def _eligible(self) -> dict:
+        """Who is eligible for a role without holding it (Privileged Identity Management), and what activating it
+        asks of them, from the rules in effect of the role management policy of that role at that scope: an
+        approval, multifactor authentication, a justification, a ticket, an authentication context. The status
+        of an eligibility is kept as given, not interpreted."""
+        before = len(self.errors)
+        listed = self._list("RoleEligibilityScheduleInstances_ListForScope", scope=f"subscriptions/{self.subscription}")
+        if self.errors[before:]:
+            return {"eligible_assignments": [], "eligible_not_read": True}
+        out = []
+        for e in listed:
+            p = e.get("properties") or {}
+            out.append({"principal_id": p.get("principalId", ""), "principal_type": p.get("principalType", ""),
+                        "role_id": _role_id(p.get("roleDefinitionId", "")), "scope": p.get("scope", ""),
+                        "conditional": bool(p.get("condition")), "member_type": p.get("memberType", ""),
+                        "status": p.get("status", "")})
+        asked: dict[tuple[str, str], dict] = {}
+        for scope in sorted({e["scope"] for e in out if e["scope"]})[:MAX_ELIGIBLE_SCOPES]:
+            for a in self._list("RoleManagementPolicyAssignments_ListForScope", scope=scope.strip("/")):
+                p = a.get("properties") or {}
+                rules = {r.get("id"): r for r in p.get("effectiveRules") or []}
+                asked[(str(p.get("scope", "")).lower(), _role_id(p.get("roleDefinitionId", "")))] = {
+                    "approval": bool(((rules.get("Approval_EndUser_Assignment") or {}).get("setting") or {})
+                                     .get("isApprovalRequired")),
+                    "asks": sorted(str(x) for x in (rules.get("Enablement_EndUser_Assignment") or {}).get("enabledRules") or []),
+                    "context": bool((rules.get("AuthenticationContext_EndUser_Assignment") or {}).get("isEnabled"))}
+        for e in out:
+            if (e["scope"].lower(), e["role_id"]) in asked:
+                e["activation"] = asked[(e["scope"].lower(), e["role_id"])]
+        return {"eligible_assignments": out}
 
     def _roles(self, assignments: list[dict]) -> dict:
         used = {a["role_id"] for a in assignments}
@@ -456,16 +493,18 @@ class AzureRecon:
                         "scope": (a.get("properties") or {}).get("scope", ""),
                         "conditional": bool((a.get("properties") or {}).get("condition"))}
                        for a in self._list("RoleAssignments_ListForSubscription")]
+        eligible = self._eligible()
+        held = assignments + eligible["eligible_assignments"]
         nsgs, subnets, nics, balancers, gateways = self._network()
         endpoints = self._private_endpoints()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
-               "role_assignments": assignments, "role_definitions": self._roles(assignments),
+               "role_assignments": assignments, **eligible, "role_definitions": self._roles(held),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
                "application_gateways": gateways,
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
                "key_vaults": self._vaults(endpoints),
-               **self._directory(assignments), "errors": self.errors}
+               **self._directory(held), "errors": self.errors}
         for e in self.errors:
             log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])
         return inv

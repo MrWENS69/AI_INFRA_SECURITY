@@ -768,7 +768,7 @@ def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
     assert any("its action is apply_security_profile_group" in n for n in notes) and len(notes) == 4
     finding = next(f for f in gcp_findings.parse(tagged) if f.rule_id == "gcp-firewall-policy-not-decided")
     assert finding.severity == Severity.LOW and "rule tagged of firewall policy org" in finding.description
-    assert "Regional network firewall policies" in finding.description
+    assert "Regional firewall policies are read for the regions where the project has an instance" in finding.description
     assert "gcp-firewall-policy-not-decided" not in {f.rule_id for f in gcp_findings.parse(inv)}
     # two hierarchical policies: their order is the API's, and that is said
     two = _with(inv, ("org", "HIERARCHY", []), ("folder", "HIERARCHY", []))
@@ -782,7 +782,11 @@ def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
         got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
     finally:
         server.shutdown()
-    assert got["firewall_policies"] == [{"network": "default", "order": "AFTER_CLASSIC_FIREWALL", "not_read": True, "policies": []}]
+    # the regional method still answers for the region: its policies (hierarchical ones included) are then applied
+    setting = got["firewall_policies"][0]
+    assert {k: v for k, v in setting.items() if k != "regional"} == {
+        "network": "default", "order": "AFTER_CLASSIC_FIREWALL", "not_read": True, "policies": []}
+    assert [pol["type"] for pol in setting["regional"]["europe-west1"]["policies"]] == ["HIERARCHY", "NETWORK_REGIONAL"]
     assert {"call": "compute.networks.getEffectiveFirewalls", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
     assert open_ports(got, _web(got)) == WEB_PORTS
     assert firewall_policy_notes(got) == ["the effective firewalls of network default could not be read: its firewall "
@@ -882,4 +886,97 @@ def test_groups_that_cannot_be_read_at_all(tmp_path):
     assert {"call": "cloudidentity.groups.lookup", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
     assert DEV not in build_graph(got).nodes
     assert "gcp-group-members-not-read" in {f.rule_id for f in gcp_findings.parse(got)}
+
+
+# ---------------------------------------------------------------- regional firewall policies (#260)
+REGION = "europe-west1"
+
+
+def _regional(inv, *policies, order="AFTER_CLASSIC_FIREWALL"):
+    """The inventory with these policies as what the regional method gave for the lab's region."""
+    out = copy.deepcopy(inv)
+    setting = out["firewall_policies"][0]
+    setting["order"] = order
+    setting["regional"] = {REGION: {"policies": [
+        {"name": str(n), "short_name": name, "type": kind, "priority": n, "rules": list(rules)}
+        for n, (name, kind, rules) in enumerate(policies, 1)]}}
+    return out
+
+
+def test_the_regional_policies_are_read_for_the_regions_that_have_instances(lab, run):
+    recon, inv, _ = run
+    # the region of an instance is the one of its subnetwork, not a guess from the name of its zone
+    assert {i["region"] for i in inv["instances"]} == {REGION}
+    setting = inv["firewall_policies"][0]
+    assert list(setting["regional"]) == [REGION]
+    there = setting["regional"][REGION]["policies"]
+    # Google: the regional method gives the regional policies, and the global and hierarchical ones again
+    assert [(p["short_name"], p["type"]) for p in there] == [("org-baseline", "HIERARCHY"), ("regional-web", "NETWORK_REGIONAL")]
+    assert there[1]["rules"] == [_policy_rule(100, "deny", ["8080"], name="deny-alt-http")]
+    asked = [(verb, path) for verb, path in lab.seen if "/regions/" in path]
+    assert asked and set(asked) == {("GET", f"/compute/v1/projects/example-project/regions/{REGION}/firewallPolicies/getEffectiveFirewalls")}
+    assert ("compute.regionNetworkFirewallPolicies.getEffectiveFirewalls",
+            f"compute/v1/projects/example-project/regions/{REGION}/firewallPolicies/getEffectiveFirewalls") in recon.requests
+    assert CALLS["compute.regionNetworkFirewallPolicies.getEffectiveFirewalls"][0] == "GET"
+    # in the default order the VPC rules come before the regional network policies: the VPC rule that allows 8080
+    # decides, and the regional deny after it changes nothing
+    assert open_ports(inv, _web(inv)) == WEB_PORTS and firewall_policy_notes(inv) == []
+
+
+def test_a_regional_policy_is_applied_where_google_places_it(inv):
+    deny_8080 = ("regional-web", "NETWORK_REGIONAL", [_policy_rule(100, "deny", ["8080"])])
+    # the network evaluates its policies before the VPC rules: the regional deny now comes first
+    before = _regional(inv, deny_8080, order="BEFORE_CLASSIC_FIREWALL")
+    assert open_ports(before, _web(before)) == [("22", "allow-web-admin")]
+    # a global network policy is evaluated before a regional one, whatever their priorities
+    both = _regional(inv, deny_8080, ("global-allow", "NETWORK", [_policy_rule(100, "allow", ["8080"], name="open-alt")]),
+                     order="BEFORE_CLASSIC_FIREWALL")
+    assert ("8080", "rule open-alt of firewall policy global-allow") in open_ports(both, _web(both))
+    # a regional system policy comes right after the hierarchical ones, before the VPC rules in both orders
+    system = ("google-managed", "SYSTEM_REGIONAL", [_policy_rule(100, "deny", ["22"])])
+    for order in ("AFTER_CLASSIC_FIREWALL", "BEFORE_CLASSIC_FIREWALL"):
+        closed = _regional(inv, system, order=order)
+        assert open_ports(closed, _web(closed)) == [("8080", "allow-web-admin")], order
+    # ... and after them: a hierarchical allow decides first
+    above = _regional(inv, system, ("org", "HIERARCHY", [_policy_rule(100, "allow", ["22"], name="admin")]))
+    assert ("22", "rule admin of firewall policy org") in open_ports(above, _web(above))
+    # an instance in another region is not concerned by this region's policies
+    elsewhere = _regional(inv, system)
+    _web(elsewhere)["region"] = "us-central1"
+    assert open_ports(elsewhere, _web(elsewhere)) == WEB_PORTS
+    assert firewall_policy_notes(elsewhere) == ["the regional firewall policies of network default in region us-central1 "
+                                                "could not be read: they are not applied"]
+    # a type Google's numbered steps do not place is left aside, and said
+    odd = _regional(inv, ("everywhere", "SYSTEM_GLOBAL", [_policy_rule(100, "deny", ["22"])]))
+    assert open_ports(odd, _web(odd)) == WEB_PORTS
+    assert firewall_policy_notes(odd) == ["firewall policy everywhere of network default has a type Google's order of "
+                                          "evaluation does not place (SYSTEM_GLOBAL): left aside"]
+
+
+def test_regional_policies_that_cannot_be_read_or_a_region_that_is_not_known(inv):
+    scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    scenario["regionalEffectiveFirewalls"] = {}
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    assert got["firewall_policies"][0]["regional"] == {REGION: {"not_read": True}}
+    assert {"call": "compute.regionNetworkFirewallPolicies.getEffectiveFirewalls", "status": 403,
+            "reason": "PERMISSION_DENIED"} in got["errors"]
+    # the policies read for the network are applied, and the missing ones are said
+    assert open_ports(got, _web(got)) == WEB_PORTS
+    assert firewall_policy_notes(got) == [f"the regional firewall policies of network default in region {REGION} could "
+                                          "not be read: they are not applied"]
+    assert "gcp-firewall-policy-not-decided" in {f.rule_id for f in gcp_findings.parse(got)}
+    # an instance whose subnetwork is not given: its region is not guessed from its zone
+    unknown = copy.deepcopy(inv)
+    _web(unknown)["region"] = ""
+    assert firewall_policy_notes(unknown) == ["the region of instance web-1 is not known: the regional firewall policies "
+                                              "of network default are not applied to it"]
+    # an inventory written before the regional policies were read: as before, without a note
+    old = copy.deepcopy(inv)
+    del old["firewall_policies"][0]["regional"]
+    assert open_ports(old, _web(old)) == WEB_PORTS and firewall_policy_notes(old) == []
 

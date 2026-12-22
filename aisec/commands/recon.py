@@ -63,8 +63,11 @@ def cmd_recon_gcp(args) -> int:
     for rule in p.deny_unevaluated:
         print(f"note: deny rule not applied (the paths are shown as if it did not exist): {rule}")
     policies = sum(len(s.get("policies") or []) for s in inv.get("firewall_policies") or [])
+    regions = sorted({region for s in inv.get("firewall_policies") or []
+                      for region, there in (s.get("regional") or {}).items() if "policies" in there})
     if policies:
-        print(f"firewall policies: {policies} applied to the networks of the project, before or after the VPC rules")
+        print(f"firewall policies: {policies} applied to the networks of the project, before or after the VPC rules"
+              + (f"; regional policies read for {', '.join(regions)}" if regions else ""))
     for note in firewall_policy_notes(inv):
         print(f"note: {note}")
     groups = inv.get("groups") or {}
@@ -97,6 +100,17 @@ def cmd_recon_azure(args) -> int:
           f"{len(inv['role_assignments'])} role assignments, {len(inv['nsgs'])} network security groups, "
           f"{len(inv['aks_clusters'])} AKS clusters, {len(inv['storage_accounts'])} storage accounts, "
           f"{len(inv['key_vaults'])} key vaults (names only) -> {args.out}")
+    eligible = inv.get("eligible_assignments") or []
+    if inv.get("eligible_not_read"):
+        print("note: the eligible role assignments (Privileged Identity Management) were not read: a user who "
+              "activates a role is not on the paths")
+    elif eligible:
+        held = Subscription(inv)
+        print(f"eligible role assignments: {len(eligible)} read, {sum(len(v) for v in held.activations.values())} "
+              f"activated by the user alone (a move), {held.eligible_approval} that need an approval, "
+              f"{len(held.eligible_aside)} left aside")
+        for note in held.eligible_aside:
+            print(f"note: {note}")
     directory = inv.get("entra")
     if directory:
         print(f"Microsoft Entra ID: {len(directory['applications'])} applications of the tenant, "
