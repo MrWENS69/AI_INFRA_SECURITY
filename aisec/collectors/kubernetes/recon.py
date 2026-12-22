@@ -158,7 +158,11 @@ def kyverno_webhooks(configurations: list[dict]) -> list[dict]:
     """The webhooks through which the API server asks Kyverno to evaluate policies: for each, the namespaces it is
     called for (namespaceSelector), the objects (objectSelector) and whether pods are sent to it."""
     return [{"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
-             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or [])}
+             "object_selector": w.get("objectSelector") or {}, "pods": _covers_pods(w.get("rules") or []),
+             # what the API server does when Kyverno does not answer, and the path it calls: for the webhooks of
+             # ValidatingPolicy, Kyverno writes the names of the policies in it
+             "failure_policy": w.get("failurePolicy") or "Fail",
+             "path": str(((w.get("clientConfig") or {}).get("service") or {}).get("path") or "")}
             for conf in _kyverno_configurations(configurations) for w in conf.get("webhooks") or []
             if w.get("name", "").startswith(KYVERNO_POLICY_WEBHOOKS)]
 

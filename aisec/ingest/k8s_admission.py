@@ -84,6 +84,19 @@ def parse(inv: dict) -> list[Finding]:
                 "Set failurePolicy: Fail on validation.gatekeeper.sh once Gatekeeper runs with several replicas and the "
                 "namespaces the control plane needs are exempt (Gatekeeper's documentation, Failing closed: the "
                 "availability of the control plane then depends on the webhook).", issue)
+        elif code == "kyverno-fails-open":
+            enforced = issue.get("enforced") or []
+            which = (f"{_count(len(enforced), 'policy that rejects is', 'policies that reject are')} behind it: "
+                     f"{_some(enforced)}" if enforced else "Policies that reject are behind it")
+            add("k8s-kyverno-fails-open", Severity.MEDIUM,
+                "Kyverno policies fail open: when Kyverno does not answer, what "
+                + (f"{_count(len(enforced), 'policy rejects', 'policies reject')}" if enforced else "they reject")
+                + " is admitted",
+                f"The webhook {issue.get('webhook', '')} has failurePolicy: Ignore: when Kyverno is down, slow or "
+                f"unreachable, the API server admits the request. {which}. Whoever can make Kyverno unavailable gets "
+                "past them.",
+                "Set failurePolicy: Fail on these policies (the default) once Kyverno's admission controller runs with "
+                "several replicas; keep Ignore only for policies whose failure must never block the cluster.", issue)
         elif code == "kyverno-audit-only":
             names = issue.get("policies") or []
             add("k8s-kyverno-audit-only", Severity.LOW,

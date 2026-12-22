@@ -227,6 +227,7 @@ entries:
       - "k8s-kyverno-policies-not-run: rewrite each kyverno.io ClusterPolicy / Policy as a ValidatingPolicy (policies.kyverno.io/v1). policies/kubernetes/high-priority-kyverno.yml has the ten pod-security controls in that form; check yours with `kyverno apply <policy> --resource <manifest>`, then delete the kyverno.io objects."
       - "k8s-kyverno-webhook-missing / k8s-gatekeeper-webhook-missing: check that the admission controller of the engine runs and that its ValidatingWebhookConfiguration exists (pods, RBAC, a chart installed with the webhook disabled, an object deleted by hand)."
       - "k8s-gatekeeper-fails-open: Gatekeeper installs its webhook with failurePolicy Ignore. Run it with several replicas, exempt the namespaces the control plane needs, then set failurePolicy to Fail on validation.gatekeeper.sh (its documentation, Failing closed)."
+      - "k8s-kyverno-fails-open: the policies named are set to failurePolicy Ignore. Run Kyverno's admission controller with several replicas, then set failurePolicy to Fail (the default) on the policies that must hold."
       - "k8s-kyverno-audit-only: read the policy reports, fix or except what they list, then switch the policies to reject (validationActions [Deny], or failureAction Enforce on Kyverno 1.19 and older)."
       - "Run `aisec recon k8s` again: the namespace must show as protected (admission: new escape pods rejected in ...)."
     policy_kind: process

@@ -13,6 +13,10 @@ minor version may change Python import paths, never the command line without a n
   install; otherwise the finding says what is missing (no subscription, a contract that is no longer valid,
   `esm-apps` or `esm-infra` not enabled). Before, each finding ended with "Whether this host has Ubuntu Pro is
   not read". Only attached or not, valid or not, and the two services are kept. (#297)
+- `aisec recon k8s`: Kyverno policies that reject and are set to `failurePolicy: Ignore` are a finding,
+  `k8s-kyverno-fails-open` (MEDIUM), as Gatekeeper's webhook is since v0.4.7: when Kyverno does not answer, the
+  API server admits what they reject. The failure policy is read from the cluster's webhook configuration, which
+  also names the policies behind each webhook. The namespaces stay counted as protected. (#314)
 
 ### Fixed
 

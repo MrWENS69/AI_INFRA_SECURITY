@@ -291,7 +291,8 @@ def issues(inv: dict) -> list[dict]:
       object (``kyverno-resource-validating-webhook-cfg``);
     - ``kyverno-audit-only``: Kyverno policies that are called and none of which rejects;
     - ``gatekeeper-fails-open``: deny constraints behind a webhook with ``failurePolicy: Ignore`` (Gatekeeper's
-      default): when Gatekeeper does not answer, what they reject is admitted."""
+      default): when Gatekeeper does not answer, what they reject is admitted;
+    - ``kyverno-fails-open``: the same for Kyverno policies that reject and are set to ``failurePolicy: Ignore``."""
     out: list[dict] = []
     policies = inv.get("kyverno_policies") or []
     legacy = [p for p in policies if p.get("kind") not in VALIDATING_KINDS]
@@ -305,6 +306,18 @@ def issues(inv: dict) -> list[dict]:
                     "enforced": sorted(_name(p) for p in policies if enforced_rules([p]))})
     elif policies and not enforced_rules(policies):
         out.append({"code": "kyverno-audit-only", "policies": sorted(_name(p) for p in policies)})
+    # policies that reject behind a webhook the API server ignores when Kyverno does not answer (a policy's
+    # failurePolicy: "Allowed values are Ignore or Fail. Defaults to Fail."). Kyverno writes the names of the
+    # ValidatingPolicies a webhook serves in its path
+    enforced = enforced_rules(policies)
+    for w in inv.get("kyverno_webhooks") or []:
+        if not w.get("pods") or str(w.get("failure_policy")) != "Ignore":
+            continue
+        served = [s for s in str(w.get("path") or "").split("/") if s]
+        names_policies = served[:1] in (["vpol"], ["nvpol"])     # the webhook of kyverno.io policies does not
+        named = sorted(set(served[1:]) & enforced) if names_policies else []
+        if named or (enforced and not names_policies):
+            out.append({"code": "kyverno-fails-open", "webhook": w.get("name", ""), "enforced": named})
     constraints = inv.get("gatekeeper_constraints") or []
     deny = sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints if c.get("enforcement_action") == "deny")
     if constraints and not inv.get("gatekeeper_webhook"):

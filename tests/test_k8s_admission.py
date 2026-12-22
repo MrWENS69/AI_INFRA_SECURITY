@@ -156,7 +156,7 @@ NAMESPACES = [{"name": n, "labels": {}} for n in ("default", "kube-node-lease", 
 
 def _webhook(selector=None, pods=True, objects=None) -> dict:
     return {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR if selector is None else selector,
-            "object_selector": objects or {}, "pods": pods}
+            "object_selector": objects or {}, "pods": pods, "failure_policy": "Fail", "path": "/vpol/disallow-privileged"}
 
 
 def _cluster(**state) -> dict:
@@ -267,7 +267,8 @@ def test_the_collector_reads_what_kyverno_leaves_out():
             {"name": "validate-policy.kyverno.svc", "rules": rules, "clientConfig": {"service": {"namespace": "elsewhere"}}}]}]
     # only the webhooks that evaluate policies, and only what decides where they are called
     assert kyverno_webhooks(configurations) == [
-        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "object_selector": {}, "pods": True}]
+        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "object_selector": {}, "pods": True,
+         "failure_policy": "Fail", "path": ""}]
     assert kyverno_service_namespaces(configurations) == {"kyverno"}
     # the names Kyverno gives them: kyverno.io policies (1.19 and older), ValidatingPolicy, NamespacedValidatingPolicy
     named = [{"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": [
@@ -532,3 +533,32 @@ def test_the_collector_reads_gatekeepers_webhook_and_config():
     api = FakeApi()
     plain = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
     assert "gatekeeper_config" not in plain and not any("/configs/" in u for u, _ in api.calls)
+
+
+# ------------------------------------------------------------------ #314: Kyverno policies that fail open
+def test_kyverno_policies_that_reject_and_fail_open_are_a_finding():
+    deny = _validating("Deny")
+    names = sorted(p["metadata"]["name"] for p in deny)
+    closed = {"kyverno_webhook": True, "kyverno_version": "1.20.0", "kyverno_policies": deny,
+              "kyverno_webhooks": [{**_webhook(), "path": "/vpol/" + "/".join(names)}]}
+    assert admission.issues(closed) == []
+    # one policy set to failurePolicy: Ignore: Kyverno serves it through a webhook the API server may skip
+    ignore = {**_webhook(), "name": "vpol.validate.kyverno.svc-ignore", "failure_policy": "Ignore", "path": "/vpol/disallow-privileged"}
+    inv = {**closed, "kyverno_webhooks": [closed["kyverno_webhooks"][0], ignore]}
+    assert admission.issues(inv) == [{"code": "kyverno-fails-open", "webhook": "vpol.validate.kyverno.svc-ignore",
+                                      "enforced": ["disallow-privileged"]}]
+    (finding,) = k8s_admission.parse({"cloud": "kubernetes", "admission_issues": admission.issues(inv)})
+    assert (finding.rule_id, finding.severity) == ("k8s-kyverno-fails-open", Severity.MEDIUM)
+    assert finding.title == "Kyverno policies fail open: when Kyverno does not answer, what 1 policy rejects is admitted"
+    assert "1 policy that rejects is behind it: disallow-privileged" in finding.description
+    assert RemediationAgent().propose(finding).policy_kind == "process"
+    # a policy that only reports behind it: nothing is lost when it is skipped
+    audit = [{**p, "spec": {**p["spec"], "validationActions": ["Audit"]}} if p["metadata"]["name"] == "disallow-privileged" else p for p in deny]
+    assert admission.issues({**inv, "kyverno_policies": audit}) == []
+    # a webhook that pods are not sent to, or one of another engine's shape: nothing
+    assert admission.issues({**inv, "kyverno_webhooks": [{**ignore, "pods": False}]}) == []
+    # kyverno.io policies (Kyverno 1.19 and older): their webhook does not name them
+    legacy = {"kyverno_webhook": True, "kyverno_version": "1.19.4", "kyverno_policies": [_policy("Enforce")],
+              "kyverno_webhooks": [{**ignore, "name": "validate.kyverno.svc-ignore", "path": "/validate/ignore"}]}
+    assert admission.issues(legacy) == [{"code": "kyverno-fails-open", "webhook": "validate.kyverno.svc-ignore", "enforced": []}]
+    assert "Policies that reject are behind it" in k8s_admission.parse({"cloud": "kubernetes", "admission_issues": admission.issues(legacy)})[0].description

@@ -272,3 +272,32 @@ def test_what_recon_says_of_each_namespace_is_what_a_dry_run_answers(deny):
         assert "Kyverno does not check this identity: excludeGroups: system:serviceaccounts:default" in to_node()
     finally:
         kubectl("-n", "kyverno", "patch", "configmap", "kyverno", "--type", "merge", "-p", json.dumps({"data": {"excludeGroups": "system:nodes"}}))
+
+
+def test_a_policy_that_rejects_and_fails_open_is_reported(deny):
+    """#314: what the cluster's webhook configuration shows for a policy with failurePolicy: Ignore, and what
+    aisec recon k8s says of it."""
+    policy = next(d for d in yaml.safe_load_all(policies("Deny")) if d["metadata"]["name"] == "disallow-latest-tag")
+    policy["metadata"] = {"name": "aisec-fail-open"}
+    policy["spec"]["failurePolicy"] = "Ignore"
+    applied = kubectl("apply", "-f", "-", stdin=yaml.safe_dump(policy))
+    assert applied.returncode == 0, applied.stderr
+
+    def entries() -> list[tuple[str, str, str]]:
+        conf = json.loads(kubectl("get", "validatingwebhookconfiguration", WEBHOOKS, "-o", "json").stdout)
+        return [(w["name"], w.get("failurePolicy", ""), (w["clientConfig"].get("service") or {}).get("path", ""))
+                for w in conf.get("webhooks") or []]
+    try:
+        seen = wait("Kyverno's webhook to show the policy that fails open",
+                    lambda: (e := entries()) and any("aisec-fail-open" in path for _, _, path in e) and e, seconds=180)
+        print("\nwebhooks of", WEBHOOKS, "with a policy that fails open:")
+        for name, failure, path in seen:
+            print(f"  {name} | failurePolicy {failure} | {path}")
+        inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
+        opened = [i for i in inv["admission_issues"] if i["code"] == "kyverno-fails-open"]
+        assert opened == [{"code": "kyverno-fails-open", "webhook": "vpol.validate.kyverno.svc-ignore", "enforced": ["aisec-fail-open"]}], (
+            opened, inv["kyverno_webhooks"])
+        assert [f.rule_id for f in k8s_admission.parse(inv)] == ["k8s-kyverno-fails-open"]
+        assert "default" in inv["admission"]       # the namespaces stay counted as protected
+    finally:
+        kubectl("delete", "validatingpolicies.policies.kyverno.io", "aisec-fail-open", "--ignore-not-found", "--wait=false")

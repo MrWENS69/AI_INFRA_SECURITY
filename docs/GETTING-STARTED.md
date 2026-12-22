@@ -594,6 +594,7 @@ Admission objects that are not applied are findings too (`admission_issues` in t
 | Gatekeeper constraints and no Gatekeeper validating webhook | `k8s-gatekeeper-webhook-missing` | HIGH when some have the `deny` action, else MEDIUM |
 | Kyverno policies that are called and all in Audit | `k8s-kyverno-audit-only` | LOW |
 | Gatekeeper deny constraints behind a webhook with `failurePolicy: Ignore` (its default) | `k8s-gatekeeper-fails-open` | MEDIUM |
+| Kyverno policies that reject and are set to `failurePolicy: Ignore` | `k8s-kyverno-fails-open` | MEDIUM |
 
 The findings name the objects (the list is cut after eight, with the count of the rest). A cluster whose Kyverno
 version could not be read gets no `k8s-kyverno-policies-not-run`: the note above says so instead.
