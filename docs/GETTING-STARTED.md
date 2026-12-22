@@ -102,6 +102,14 @@ Supported inputs (auto-detected): Prowler OCSF/legacy JSON, Semgrep JSON, Trivy 
 any SARIF 2.1.0 (CodeQL, Checkov, Gitleaks, Snyk Code/IaC...), garak `report.jsonl`, promptfoo results JSON,
 and aisec findings JSON (fuzzers).
 
+The exit codes of `aisec run`: **0** every input was read and no new finding is at or above `--fail-on` (or
+no threshold was given), **1** the gate failed ("GATE FAILED"), **2** an input given with `-i` could not be
+read: a file that is not there (the scanner step failed, or wrote somewhere else), an empty file, something
+that is no scanner output. Such a run used to exit 0 with a line on the error output, so the gate of a
+pipeline passed with nothing to fail on. It still reports what it read, and the report lists the inputs it
+could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
+same for a file of its inbox.
+
 Before applying a proposed Custodian policy:
 
 ```bash
@@ -156,7 +164,9 @@ then what says it.
 
 A collector that reached nothing is a failed run too, not a clean one. A site that does not answer gave an
 empty result with `recon-web` and with `scan-nuclei` (nuclei scans such a target without a word), and an
-empty result reads as "nothing to report": the findings of an earlier run would then be marked as resolved.
+empty result reads as "nothing to report": the report of the cycle shows nothing for that site, and when the
+cycle holds other findings of the same tool (another site of the collector, another collector of that tool),
+the findings of an earlier run for that site are marked as resolved.
 Both now ask the site one request first. When it gets no connection (an HTTP error page is an answer of the
 server), nothing is written and the run fails, with the site named: `aisec collect`, the report and the
 notification above show it. With several sites in one `scan-nuclei` collector, one that does not answer
@@ -991,6 +1001,28 @@ export AISEC_GRAPH_TOKEN=$(az account get-access-token --resource https://graph.
 uv run aisec recon azure --subscription <subscription id> --out out/azure.json --paths
 uv run aisec run -i out/azure.json                     # paths and single-step findings in the report
 ```
+
+A subscription of a national cloud is asked where that cloud is served: `--cloud usgov` (Azure Government),
+`--cloud usgov-dod` (its DoD level: the same Azure Resource Manager, another Microsoft Graph) or `--cloud
+china` (Azure operated by 21Vianet); the `recon-azure` collector takes the same `cloud`. The addresses are
+read in Microsoft's own sources, the cloud definitions of the Azure CLI and Microsoft Graph's page on
+national cloud deployments:
+
+| `--cloud` | Azure Resource Manager | Microsoft Graph |
+|---|---|---|
+| `public` (default) | `management.azure.com` | `graph.microsoft.com` |
+| `usgov` | `management.usgovcloudapi.net` | `graph.microsoft.us` |
+| `usgov-dod` | `management.usgovcloudapi.net` | `dod-graph.microsoft.us` |
+| `china` | `management.chinacloudapi.cn` | `microsoftgraph.chinacloudapi.cn` |
+
+The tokens are asked for those addresses (`az account get-access-token --resource
+https://management.usgovcloudapi.net/` once the Azure CLI is logged in to that cloud), and nothing is asked
+anywhere else. Not verified: on a real tenant of a national cloud, and whether each read operation is offered
+there (an operation that is refused is reported, not fatal, as everywhere). The application that stands for
+Azure management in Conditional Access is recognized by the id Microsoft documents for the public cloud; its
+page says to target the "Azure Government Cloud Management API" application in Azure Government and gives no
+id for it, so a policy on that application alone is decided there only when it carries the same id, and
+stays "not decided" otherwise.
 
 Read-only: sixteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
 secret and no key vault content is asked for: a vault is its name, its permission model and who its access

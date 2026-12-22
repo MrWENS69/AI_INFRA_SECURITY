@@ -90,6 +90,12 @@ runs:
       shell: bash
       env:
         FAIL_ON: ${{ inputs.fail-on }}
+        STATUS: ${{ steps.audit.outputs.status }}
       run: |
-        echo "::error::aisec found issues at or above '$FAIL_ON' (see the job summary and code scanning)"
+        if [ "$STATUS" = "2" ]; then
+          # not the code of findings: the path given is not there, is empty, or a part of it could not be read
+          echo "::error::aisec could not look at everything: nothing was checked for a part of the project (see the log of the audit step)"
+        else
+          echo "::error::aisec found issues at or above '$FAIL_ON' (see the job summary and code scanning)"
+        fi
         exit 1

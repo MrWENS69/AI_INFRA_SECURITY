@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from aisec.collectors.cloud import azure_clouds
+
 GRAPH = "https://graph.microsoft.com"
 _GUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")     # an object id, before it goes in a filter
 VERSION = "v1.0"
@@ -125,13 +127,14 @@ MAX_GRANTS = 5000   # application permissions of Microsoft Graph read for the te
 MAX_NAMES = 500     # users and groups looked up by id for their display name
 
 
-def graph_token() -> str:
-    """AISEC_GRAPH_TOKEN, else the Azure CLI's token for Microsoft Graph. Empty when neither is there."""
+def graph_token(resource: str = GRAPH) -> str:
+    """AISEC_GRAPH_TOKEN, else the Azure CLI's token for Microsoft Graph (``resource``: its address in the cloud
+    that is read). Empty when neither is there."""
     token = os.getenv("AISEC_GRAPH_TOKEN", "").strip()
     if token or not shutil.which("az"):
         return token
     try:
-        done = subprocess.run(["az", "account", "get-access-token", "--resource", GRAPH + "/", "--query", "accessToken",
+        done = subprocess.run(["az", "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
                                "--output", "tsv"], capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -139,12 +142,14 @@ def graph_token() -> str:
 
 
 class EntraRecon:
-    """``endpoint`` replaces https://graph.microsoft.com (the lab server); no token is sent then unless given."""
+    """``endpoint`` replaces https://graph.microsoft.com (the lab server); no token is sent then unless given.
+    ``cloud``: the Azure cloud of the tenant (``azure_clouds.CLOUDS``), which says where Microsoft Graph is served."""
 
     def __init__(self, endpoint: str | None = None, token: str | None = None, session: requests.Session | None = None,
-                 timeout: int = 30, now: datetime | None = None):
-        self.base = (endpoint or GRAPH).rstrip("/")
-        self.token = token if token is not None else ("" if endpoint else graph_token())
+                 timeout: int = 30, now: datetime | None = None, cloud: str | None = None):
+        graph = azure_clouds.cloud(cloud)["graph"]
+        self.base = (endpoint or graph).rstrip("/")
+        self.token = token if token is not None else ("" if endpoint else graph_token(graph))
         self.session = session or requests.Session()
         self.timeout = timeout
         self.now = now or datetime.now(timezone.utc)

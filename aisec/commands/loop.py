@@ -41,6 +41,12 @@ def cmd_run(args) -> int:
         Path(args.github_summary).open("a").write(result.report_path.read_text() + "\n")
     if result.exit_code:
         print(f"GATE FAILED: new findings at or above '{cfg.fail_on}'", file=sys.stderr)
+        return result.exit_code
+    if s.get("ingest_errors"):
+        # a scanner output that is not there, or that is not one: the gate has nothing to fail on, which is not a
+        # pass. The report is written for what was read; the exit code is not the one of a clean run (#369)
+        print(f"{len(s['ingest_errors'])} input(s) could not be read: not everything was looked at", file=sys.stderr)
+        return 2
     return result.exit_code
 
 

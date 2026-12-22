@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon azure --cloud` (and `cloud` on the `recon-azure` collector): a subscription of a national cloud
+  is asked where that cloud is served. `usgov` (Azure Government), `usgov-dod` (the same Azure Resource
+  Manager, another Microsoft Graph) and `china` (Azure operated by 21Vianet); the tokens are asked for those
+  addresses, and nothing is asked anywhere else. The collector read the public cloud only, so such a tenant
+  was not read at all. The addresses come from Microsoft's own sources: the cloud definitions of the Azure
+  CLI and Microsoft Graph's page on national cloud deployments. Not verified on a real tenant of a national
+  cloud. The management application of Azure Government in Conditional Access has no documented id: a policy
+  on it stays "not decided" unless it carries the id of the public cloud. (#361)
 - `aisec research packages`: an advisory of a module whose title names no stream ("ruby security update") is
   given the stream its fix was built for, on AlmaLinux and Rocky Linux. Such advisories were left out, so a
   real fix could be missing for a host: 6 of 484 module advisories on AlmaLinux 8 and 7 of 423 on Rocky Linux
@@ -20,12 +28,19 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec run -i` exited 0 when an input could not be read: a scanner output that is not there (the scanner
+  step failed, or wrote somewhere else), an empty file, a file that is no scanner output, a folder. It
+  printed "ingest errors" and went on with nothing, so `aisec run -i scan.json --fail-on high`, the gate of a
+  pipeline, passed. It now exits 2 ("N input(s) could not be read: not everything was looked at") after
+  reporting what it read; the gate keeps its own exit code, 1, when it fails. The report lists the inputs that
+  could not be read, in the always-on mode too. The GitHub Action says "could not look at everything" instead
+  of the message of findings when the audit exits 2. (#369)
 - A path that does not exist was reported as a project with nothing to report by the scanners that read local
   files: `aisec scan workflows`, `aisec scan agents`, `aisec scan docs`, `aisec scan model` and
   `aisec scan mcp` printed "0 ...: 0 finding(s)" and exited 0, and the `scan-mcp`, `scan-docs`,
-  `scan-workflows` and `scan-model` collectors were a clean run with an empty result, after which the findings
-  of an earlier run are marked as resolved. A path with a typo, or a volume that is not mounted, looks like
-  this. Such a path, and a folder with nothing in it at all, now make the command say "nothing was looked at"
+  `scan-workflows` and `scan-model` collectors were a clean run with an empty result: the report of the cycle
+  shows nothing for that project, and its earlier findings are marked as resolved when the cycle holds other
+  findings of the same tool. A path with a typo, or a volume that is not mounted, looks like this. Such a path, and a folder with nothing in it at all, now make the command say "nothing was looked at"
   and exit 2 (`aisec audit ai` and `aisec export aibom` too), and the collector run fail. A folder that has
   files and none of the kind looked for stays a result. A remote MCP server whose tools cannot be read is the
   same case: `aisec scan mcp --url` exited 0 with the error on one line; it exits 2, and the `scan-mcp`
@@ -57,7 +72,8 @@ target that does not answer, a test case that was not run, or an attack that end
 that resisted: a `not-tested` finding and exit code 2. garak is not started on a target that answers errors
 only, where it retried without end. A scheduled collector that reached nothing (web reconnaissance or nuclei
 on a site that does not answer) is a failed run, which the report and the notification show, and no longer a
-clean one that marks earlier findings as resolved. On Azure, a Conditional Access policy on Azure management
+clean one (corrected after the release: its earlier findings were marked as resolved only when the same cycle
+held other findings of that tool; alone, such a run left them open and out of the report). On Azure, a Conditional Access policy on Azure management
 alone is decided per audience: the account it stops there still signs in to Microsoft Graph with its password,
 and activates from there the directory roles it is eligible for when activation asks for no second factor.
 
@@ -74,9 +90,11 @@ and activates from there the directory roles it is eligible for when activation 
 - A site that does not answer was reported as a site with nothing to report. `aisec recon web` printed
   "0 finding(s)" and wrote an inventory with an empty home page; `aisec scan nuclei` printed "0 finding(s)"
   and wrote an empty file (nuclei scans such a target without a word); both exited 0. As scheduled collectors
-  that was a clean run, after which the findings of an earlier run are marked as resolved. Both now ask the
-  site one request first: when it gets no connection, nothing is written, the commands name the site and exit
-  2, and the collector run fails, which `aisec collect`, the report of the cycle and the notification show.
+  that was a clean run: the report showed nothing for the site, and its earlier findings were marked as resolved
+  when the cycle held other findings of the same tool (corrected after the release: not in every case). Both
+  now ask the site one request first: when it gets no connection, nothing is written, the commands name the
+  site and exit 2, and the collector run fails, which `aisec collect`, the report of the cycle and the
+  notification show.
   One site of several that does not answer fails a `scan-nuclei` collector as a whole. `aisec recon k8s` on
   an API server that does not answer says so in one line and exits 2, instead of a traceback. (#356)
 - `aisec fuzz garak` did not end on a target that answers errors: garak's REST generator retries a 5xx and a

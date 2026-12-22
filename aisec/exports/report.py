@@ -46,7 +46,8 @@ class ReportingAgent:
         }
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
-                 proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None) -> str:
+                 proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None,
+                 unread: list[str] | None = None) -> str:
         s = self.summary(ranked, drift, proposals)
         by_fp = {p.fingerprint: p for p in proposals}
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -72,6 +73,7 @@ class ReportingAgent:
         lines.append(f"- Remediations: {s['proposals']['auto_approved']} auto-approved (non-destructive), "
                      f"**{s['proposals']['pending_approval']} waiting for human approval**.")
         lines += not_tested_section(collectors)
+        lines += not_read_section(unread)
 
         chart = mermaid([f for f, _ in ranked])
         if chart:
@@ -195,6 +197,17 @@ def not_tested_section(collectors: list[dict] | None) -> list[str]:
         lines.append(f"| {md_inline(c.get('name'), 80)} | {md_inline(c.get('kind'), 40)} | {when(c.get('failing_since'))} | "
                      f"{c.get('failures', 0)} | {when(c.get('last_ok'))} | {md_inline(c.get('error'), 240)} |")
     return lines
+
+
+def not_read_section(unread: list[str] | None) -> list[str]:
+    """The inputs of the run that could not be read ("path: reason"): a scanner output that is not there, or that
+    is not one. What they hold is missing from the report, which would otherwise read as a clean one (#369)."""
+    if not unread:
+        return []
+    lines = ["", "## Not read: inputs that could not be read", "",
+             f"{len(unread)} input(s) of this run could not be read. What they hold is missing from this report: no "
+             "finding from them does not mean there is none.", ""]
+    return lines + [f"- {md_inline(entry, 400)}" for entry in unread]
 
 
 def _h(text) -> str:

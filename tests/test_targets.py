@@ -2,7 +2,8 @@
 
 Measured before: ``aisec scan workflows|agents|docs|model|mcp`` on a path that does not exist printed "0 ...: 0
 finding(s)" and exited 0, and the four scheduled collectors (scan-mcp, scan-docs, scan-workflows, scan-model) were a
-clean run with an empty result, after which the findings of an earlier run are marked as resolved."""
+clean run with an empty result: nothing in the report for that project, and its earlier findings marked as resolved
+when the cycle holds other findings of the same tool."""
 import json
 import socket
 
@@ -63,7 +64,7 @@ def test_the_scheduled_scanners_fail_on_a_path_that_is_not_there(tmp_path):
                  intel_dir=str(tmp_path / "intel"),
                  collect=[{"kind": kind, "name": kind, "path": str(tmp_path / "missing")} for kind in kinds])
     kb = KnowledgeBase(cfg.kb_path)
-    assert collect.run_collectors(cfg, kb) == []          # nothing is written, so nothing is marked as resolved
+    assert collect.run_collectors(cfg, kb) == []          # nothing is written: the run failed, and it is said
     states = collect.health(cfg, kb)
     assert [s["name"] for s in states if s["failing"]] == list(kinds)
     assert all("does not exist" in s["error"] for s in states)
