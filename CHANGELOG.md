@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- The container image can carry TruffleHog and Kubescape: `--build-arg WITH_TRUFFLEHOG=1` and
+  `WITH_KUBESCAPE=1`, both off by default, so the published image is unchanged. Each is pinned by version and
+  SHA-256 for amd64 and arm64 and follows the weekly check of pinned tools. Until now the `scan-secrets` and
+  `scan-kubescape` collectors could be scheduled on an image that had neither tool. (#330)
+
 ### Fixed
 
 - `aisec fuzz api`: requests that got no answer were counted as tried. Against an address where nothing
