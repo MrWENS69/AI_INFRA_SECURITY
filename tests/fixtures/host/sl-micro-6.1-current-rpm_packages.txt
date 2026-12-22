@@ -1,0 +1,7 @@
+curl	0:8.22.0-slfo.1.1_1.1	curl-8.22.0-slfo.1.1_1.1.src.rpm
+glibc	0:2.38-slfo.1.1_13.1	glibc-2.38-slfo.1.1_13.1.src.rpm
+glibc-locale-base	0:2.38-slfo.1.1_13.1	glibc-2.38-slfo.1.1_13.1.src.rpm
+krb5	0:1.21.3-slfo.1.1_6.1	krb5-1.21.3-slfo.1.1_6.1.src.rpm
+libcurl4	0:8.22.0-slfo.1.1_1.1	curl-8.22.0-slfo.1.1_1.1.src.rpm
+libexpat1	0:2.10.0-slfo.1.1_1.1	expat-2.10.0-slfo.1.1_1.1.src.rpm
+libz1	0:1.2.13-slfo.1.1_2.1	zlib-1.2.13-slfo.1.1_2.1.src.rpm

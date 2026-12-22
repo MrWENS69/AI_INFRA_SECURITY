@@ -80,6 +80,10 @@ def ecosystem(os_: dict | None) -> str | None:
         if (os_ or {}).get("stream"):
             return None
         return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository or per minor release
+    if name == "sl-micro" and version in SL_MICRO_RELEASES:
+        return f"SUSE:Linux Micro {version}"                  # one ecosystem: the product at its minor release
+    if name in SLE_MICRO and major == "5" and minor.isdigit():
+        return f"SUSE:Linux Enterprise Micro {major}.{minor}"  # one ecosystem, for the flavours of the product
     if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
         return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
     if name == "sles" and major == "12" and minor in SLES12_SERVICE_PACKS:
@@ -117,6 +121,12 @@ def repositories(os_: dict | None) -> list[str]:
 # and the summary says the severity is not known instead of "none above medium"
 UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
+# SUSE Linux Micro: the releases whose os-release was seen on a public image (ID=sl-micro). The public image of 6.2
+# says it is SLES 16.0, and is looked up as that.
+SL_MICRO_RELEASES = {"6.0", "6.1"}
+# SUSE Linux Enterprise Micro 5: the os-release ids seen on SUSE's public images (the "for Rancher" flavour is what
+# the registry has; the id of the plain product was not seen)
+SLE_MICRO = {"sle-micro-rancher"}
 NOT_COVERED = {
     "centos": "OSV has no advisories for this distribution, and the repositories of CentOS Stream publish none "
               "(their index names no updateinfo)",
@@ -127,9 +137,14 @@ NOT_COVERED = {
             "package set",
     "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
             "was not checked on a real package set",
-    **dict.fromkeys(("sled", "sle-micro", "opensuse-tumbleweed"),
+    **dict.fromkeys(("sled", "opensuse-tumbleweed"),
                     "SUSE's advisories for this product are filed under other names or for a rolling release: not "
                     "checked on a real package set yet"),
+    "sl-micro": "of SUSE Linux Micro, 6.0 and 6.1 are looked up: the os-release of this release was not seen on a "
+                "real image",
+    **dict.fromkeys(("sle-micro", "sle-micro-rancher"),
+                    "of SUSE Linux Enterprise Micro, 5.x images that say they are sle-micro-rancher are looked up: "
+                    "this os-release was not seen on a real image"),
 }
 # Red Hat Enterprise Linux: one ecosystem per repository of a release (Red Hat:enterprise_linux:9::baseos). The
 # repository names are the ones of OSV's own export of Red Hat's advisories (read on 2026-12-22) for releases 8

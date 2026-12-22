@@ -553,6 +553,64 @@
     "RLSA-2026:120656"
    ]
   },
+  "SUSE:Linux Enterprise Micro 5.5": {
+   "curl\t8.0.1-150400.5.41.1": [
+    "SUSE-SU-2024:1151-1",
+    "SUSE-SU-2024:1151-3",
+    "SUSE-SU-2024:3080-1",
+    "SUSE-SU-2024:3211-1",
+    "SUSE-SU-2024:3926-1",
+    "SUSE-SU-2024:4359-1",
+    "SUSE-SU-2025:03267-1",
+    "SUSE-SU-2025:0370-1",
+    "SUSE-SU-2025:4309-1",
+    "SUSE-SU-2026:0508-1",
+    "SUSE-SU-2026:0911-1",
+    "SUSE-SU-2026:1717-1",
+    "SUSE-SU-2026:3043-1",
+    "SUSE-SU-2026:3958-1",
+    "SUSE-SU-2026:4954-1"
+   ],
+   "expat\t2.4.4-150400.3.12.1": [
+    "SUSE-SU-2024:1129-1",
+    "SUSE-SU-2024:1129-2",
+    "SUSE-SU-2024:3216-1",
+    "SUSE-SU-2024:4035-1",
+    "SUSE-SU-2025:03624-1",
+    "SUSE-SU-2025:1201-1",
+    "SUSE-SU-2026:0826-1",
+    "SUSE-SU-2026:1166-1",
+    "SUSE-SU-2026:4623-1",
+    "SUSE-SU-2026:5640-1",
+    "SUSE-SU-2026:6016-1"
+   ],
+   "glibc\t2.31-150300.63.1": [
+    "SUSE-SU-2024:0870-1",
+    "SUSE-SU-2024:1375-1",
+    "SUSE-SU-2024:1895-1",
+    "SUSE-SU-2024:1895-2",
+    "SUSE-SU-2025:01784-1",
+    "SUSE-SU-2025:0562-1",
+    "SUSE-SU-2026:0896-1",
+    "SUSE-SU-2026:2333-1",
+    "SUSE-SU-2026:3029-1",
+    "SUSE-SU-2026:4591-1",
+    "SUSE-SU-2026:5831-1"
+   ],
+   "krb5\t1.20.1-150500.3.3.1": [
+    "SUSE-SU-2024:0997-1",
+    "SUSE-SU-2024:2302-1",
+    "SUSE-SU-2025:0304-1",
+    "SUSE-SU-2025:03270-1",
+    "SUSE-SU-2026:1816-1",
+    "SUSE-SU-2026:2847-1",
+    "SUSE-SU-2026:4906-1",
+    "SUSE-SU-2026:5642-1"
+   ],
+   "zlib\t1.2.13-150500.4.3.1": [
+    "SUSE-SU-2026:0783-1"
+   ]
+  },
   "SUSE:Linux Enterprise Server 12 SP5": {
    "curl\t7.60.0-9.8": [
     "SUSE-SU-2020:1734-1",
@@ -947,6 +1005,82 @@
     "SUSE-SU-2023:4505-1",
     "SUSE-SU-2024:0556-1",
     "SUSE-SU-2024:2288-1"
+   ]
+  },
+  "SUSE:Linux Micro 6.0": {
+   "curl\t8.6.0-1.2": [
+    "SUSE-SU-2025:20029-1",
+    "SUSE-SU-2025:20083-1",
+    "SUSE-SU-2025:20106-1",
+    "SUSE-SU-2025:20144-1",
+    "SUSE-SU-2025:20824-1",
+    "SUSE-SU-2025:21198-1",
+    "SUSE-SU-2026:20042-1",
+    "SUSE-SU-2026:20347-1",
+    "SUSE-SU-2026:20722-1",
+    "SUSE-SU-2026:21440-1",
+    "SUSE-SU-2026:22709-1",
+    "SUSE-SU-2026:23361-1",
+    "SUSE-SU-2026:25487-1"
+   ],
+   "expat\t2.5.0-2.188": [
+    "SUSE-SU-2025:20045-1",
+    "SUSE-SU-2025:20086-1",
+    "SUSE-SU-2025:20207-1",
+    "SUSE-SU-2025:20868-1",
+    "SUSE-SU-2026:20350-1",
+    "SUSE-SU-2026:21062-1",
+    "SUSE-SU-2026:24323-1",
+    "SUSE-SU-2026:25478-1"
+   ],
+   "glibc\t2.38-6.4": [
+    "SUSE-SU-2025:20038-1",
+    "SUSE-SU-2025:20135-1",
+    "SUSE-SU-2025:20332-1",
+    "SUSE-SU-2026:20527-1",
+    "SUSE-SU-2026:21069-1",
+    "SUSE-SU-2026:21682-1",
+    "SUSE-SU-2026:22523-1",
+    "SUSE-SU-2026:23830-1",
+    "SUSE-SU-2026:24326-1",
+    "SUSE-SU-2026:25485-1"
+   ],
+   "krb5\t1.20.1-4.11": [
+    "SUSE-SU-2025:20051-1",
+    "SUSE-SU-2025:20153-1",
+    "SUSE-SU-2025:20719-1",
+    "SUSE-SU-2026:21618-1",
+    "SUSE-SU-2026:22702-1"
+   ],
+   "zlib\t1.2.13-6.138": [
+    "SUSE-SU-2026:20709-1"
+   ]
+  },
+  "SUSE:Linux Micro 6.1": {
+   "curl\t8.9.1-slfo.1.1.1": [
+    "SUSE-SU-2025:20239-1",
+    "SUSE-SU-2025:20675-1",
+    "SUSE-SU-2025:20802-1",
+    "SUSE-SU-2025:21206-1",
+    "SUSE-SU-2026:20062-1",
+    "SUSE-SU-2026:20358-1",
+    "SUSE-SU-2026:20668-1",
+    "SUSE-SU-2026:21452-1",
+    "SUSE-SU-2026:22889-1",
+    "SUSE-SU-2026:23350-1",
+    "SUSE-SU-2026:23521-1"
+   ],
+   "expat\t2.5.0-slfo.1.2.7": [
+    "SUSE-SU-2025:20311-1",
+    "SUSE-SU-2025:20895-1",
+    "SUSE-SU-2026:20481-1",
+    "SUSE-SU-2026:21031-1",
+    "SUSE-SU-2026:24554-1"
+   ],
+   "krb5\t1.21.3-slfo.1.1.2": [
+    "SUSE-SU-2025:20303-1",
+    "SUSE-SU-2026:21629-1",
+    "SUSE-SU-2026:22450-1"
    ]
   },
   "Ubuntu:24.04:LTS": {
@@ -13760,6 +13894,123 @@
     "CVE-2024-25062"
    ]
   },
+  "SUSE-SU-2024:0870-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.68.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:0870-1",
+   "summary": "Security update for glibc"
+  },
+  "SUSE-SU-2024:0997-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:0997-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2024-26458",
+    "CVE-2024-26461",
+    "CVE-2024-26462"
+   ]
+  },
+  "SUSE-SU-2024:1129-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.4-150400.3.17.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1129-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2023-52425",
+    "CVE-2024-28757"
+   ]
+  },
+  "SUSE-SU-2024:1129-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.4-150400.3.17.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1129-2",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2023-52425",
+    "CVE-2024-28757"
+   ]
+  },
   "SUSE-SU-2024:1148-1": {
    "affected": [
     {
@@ -13900,6 +14151,95 @@
     "CVE-2024-2398"
    ]
   },
+  "SUSE-SU-2024:1151-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.44.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1151-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-2004",
+    "CVE-2024-2398"
+   ]
+  },
+  "SUSE-SU-2024:1151-3": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.44.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1151-3",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-2004",
+    "CVE-2024-2398"
+   ]
+  },
+  "SUSE-SU-2024:1375-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.74.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1375-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2024-2961"
+   ]
+  },
   "SUSE-SU-2024:1702-1": {
    "affected": [
     {
@@ -13967,6 +14307,70 @@
    "summary": "Security update for krb5",
    "upstream": [
     "CVE-2021-37750"
+   ]
+  },
+  "SUSE-SU-2024:1895-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.83.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1895-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2024-33599",
+    "CVE-2024-33600",
+    "CVE-2024-33601",
+    "CVE-2024-33602"
+   ]
+  },
+  "SUSE-SU-2024:1895-2": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.83.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:1895-2",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2024-33599",
+    "CVE-2024-33600",
+    "CVE-2024-33601",
+    "CVE-2024-33602"
    ]
   },
   "SUSE-SU-2024:2066-1": {
@@ -14167,6 +14571,36 @@
     "CVE-2024-37371"
    ]
   },
+  "SUSE-SU-2024:2302-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:2302-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2024-37370",
+    "CVE-2024-37371"
+   ]
+  },
   "SUSE-SU-2024:2307-1": {
    "affected": [
     {
@@ -14325,6 +14759,35 @@
     "CVE-2024-7264"
    ]
   },
+  "SUSE-SU-2024:3080-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.47.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3080-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-7264"
+   ]
+  },
   "SUSE-SU-2024:3106-1": {
    "affected": [
     {
@@ -14452,6 +14915,66 @@
     "CVE-2024-8096"
    ]
   },
+  "SUSE-SU-2024:3211-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.50.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3211-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-8096"
+   ]
+  },
+  "SUSE-SU-2024:3216-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.4-150400.3.22.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3216-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2024-45490",
+    "CVE-2024-45491",
+    "CVE-2024-45492"
+   ]
+  },
   "SUSE-SU-2024:3501-1": {
    "affected": [
     {
@@ -14505,6 +15028,35 @@
     }
    ],
    "id": "SUSE-SU-2024:3925-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-9681"
+   ]
+  },
+  "SUSE-SU-2024:3926-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.56.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:3926-1",
    "summary": "Security update for curl",
    "upstream": [
     "CVE-2024-9681"
@@ -14637,6 +15189,35 @@
     "CVE-2023-50782"
    ]
   },
+  "SUSE-SU-2024:4035-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.4-150400.3.25.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:4035-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2024-50602"
+   ]
+  },
   "SUSE-SU-2024:4284-1": {
    "affected": [
     {
@@ -14724,6 +15305,35 @@
     "CVE-2024-11053"
    ]
   },
+  "SUSE-SU-2024:4359-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.59.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2024:4359-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-11053"
+   ]
+  },
   "SUSE-SU-2025:01702-1": {
    "affected": [
     {
@@ -14748,6 +15358,35 @@
     }
    ],
    "id": "SUSE-SU-2025:01702-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-4802"
+   ]
+  },
+  "SUSE-SU-2025:01784-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.95.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:01784-1",
    "summary": "Security update for glibc",
    "upstream": [
     "CVE-2025-4802"
@@ -14994,6 +15633,35 @@
     "CVE-2022-49043"
    ]
   },
+  "SUSE-SU-2025:0304-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0304-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-24528"
+   ]
+  },
   "SUSE-SU-2025:03173-1": {
    "affected": [
     {
@@ -15077,6 +15745,65 @@
     "CVE-2025-5025",
     "CVE-2025-5399",
     "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:03267-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.69.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:03267-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-10148",
+    "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:03270-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.17.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:03270-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-3576"
    ]
   },
   "SUSE-SU-2025:03442-1": {
@@ -15166,6 +15893,35 @@
     "CVE-2025-24528"
    ]
   },
+  "SUSE-SU-2025:03624-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-150400.3.31.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:03624-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2025-59375"
+   ]
+  },
   "SUSE-SU-2025:0369-1": {
    "affected": [
     {
@@ -15190,6 +15946,36 @@
     }
    ],
    "id": "SUSE-SU-2025:0369-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-0167",
+    "CVE-2025-0725"
+   ]
+  },
+  "SUSE-SU-2025:0370-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.0.1-150400.5.62.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0370-1",
    "summary": "Security update for curl",
    "upstream": [
     "CVE-2025-0167",
@@ -15304,6 +16090,35 @@
     "CVE-2024-13176"
    ]
   },
+  "SUSE-SU-2025:0562-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.92.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:0562-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-0395"
+   ]
+  },
   "SUSE-SU-2025:0582-1": {
    "affected": [
     {
@@ -15415,6 +16230,35 @@
     "CVE-2025-27113"
    ]
   },
+  "SUSE-SU-2025:1201-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-150400.3.28.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:1201-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2024-8176"
+   ]
+  },
   "SUSE-SU-2025:1438-1": {
    "affected": [
     {
@@ -15504,6 +16348,657 @@
     "CVE-2025-27587"
    ]
   },
+  "SUSE-SU-2025:20029-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.6.0-3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20029-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-2004",
+    "CVE-2024-2379",
+    "CVE-2024-2398",
+    "CVE-2024-2466",
+    "CVE-2024-6197",
+    "CVE-2024-7264"
+   ]
+  },
+  "SUSE-SU-2025:20038-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20038-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2024-2961",
+    "CVE-2024-33599",
+    "CVE-2024-33600",
+    "CVE-2024-33601",
+    "CVE-2024-33602"
+   ]
+  },
+  "SUSE-SU-2025:20045-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.5.0-3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20045-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2024-28757",
+    "CVE-2024-45490",
+    "CVE-2024-45491",
+    "CVE-2024-45492"
+   ]
+  },
+  "SUSE-SU-2025:20051-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20051-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2024-26458",
+    "CVE-2024-26461",
+    "CVE-2024-26462",
+    "CVE-2024-37370",
+    "CVE-2024-37371"
+   ]
+  },
+  "SUSE-SU-2025:20083-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.6.0-4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20083-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-9681"
+   ]
+  },
+  "SUSE-SU-2025:20086-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.5.0-4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20086-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2024-50602"
+   ]
+  },
+  "SUSE-SU-2025:20106-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.6.0-5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20106-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-11053"
+   ]
+  },
+  "SUSE-SU-2025:20135-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20135-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-0395"
+   ]
+  },
+  "SUSE-SU-2025:20144-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.6.0-6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20144-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-0167",
+    "CVE-2025-0725"
+   ]
+  },
+  "SUSE-SU-2025:20153-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20153-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-24528"
+   ]
+  },
+  "SUSE-SU-2025:20207-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20207-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2013-0340",
+    "CVE-2019-15903",
+    "CVE-2023-52425",
+    "CVE-2023-52426",
+    "CVE-2024-28757",
+    "CVE-2024-45490",
+    "CVE-2024-45491",
+    "CVE-2024-45492",
+    "CVE-2024-50602",
+    "CVE-2024-8176"
+   ]
+  },
+  "SUSE-SU-2025:20239-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.12.1-slfo.1.1_1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20239-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2024-11053",
+    "CVE-2024-8096",
+    "CVE-2024-9681",
+    "CVE-2025-0665"
+   ]
+  },
+  "SUSE-SU-2025:20303-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.21.3-slfo.1.1_2.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20303-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-24528"
+   ]
+  },
+  "SUSE-SU-2025:20311-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-slfo.1.1_1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20311-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2013-0340",
+    "CVE-2019-15903",
+    "CVE-2023-52425",
+    "CVE-2023-52426",
+    "CVE-2024-28757",
+    "CVE-2024-45490",
+    "CVE-2024-45491",
+    "CVE-2024-45492",
+    "CVE-2024-50602",
+    "CVE-2024-8176"
+   ]
+  },
+  "SUSE-SU-2025:20332-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20332-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-4802"
+   ]
+  },
+  "SUSE-SU-2025:20675-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20675-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-4947",
+    "CVE-2025-5025",
+    "CVE-2025-5399"
+   ]
+  },
+  "SUSE-SU-2025:20719-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20719-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2025-3576"
+   ]
+  },
+  "SUSE-SU-2025:20802-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_2.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20802-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-10148",
+    "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:20824-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20824-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-10148",
+    "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:20868-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20868-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2025-59375"
+   ]
+  },
+  "SUSE-SU-2025:20895-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-slfo.1.1_3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:20895-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2025-59375"
+   ]
+  },
   "SUSE-SU-2025:21145-1": {
    "affected": [
     {
@@ -15533,6 +17028,64 @@
     "CVE-2025-10148",
     "CVE-2025-11563",
     "CVE-2025-9086"
+   ]
+  },
+  "SUSE-SU-2025:21198-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-2.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:21198-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-11563"
+   ]
+  },
+  "SUSE-SU-2025:21206-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:21206-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-11563"
    ]
   },
   "SUSE-SU-2025:21213-1": {
@@ -15678,6 +17231,35 @@
     }
    ],
    "id": "SUSE-SU-2025:4236-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-11563"
+   ]
+  },
+  "SUSE-SU-2025:4309-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.72.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2025:4309-1",
    "summary": "Security update for curl",
    "upstream": [
     "CVE-2025-11563"
@@ -16064,6 +17646,39 @@
     "CVE-2023-27534"
    ]
   },
+  "SUSE-SU-2026:0508-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.77.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0508-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14017",
+    "CVE-2025-14524",
+    "CVE-2025-14819",
+    "CVE-2025-15079",
+    "CVE-2025-15224"
+   ]
+  },
   "SUSE-SU-2026:0570-1": {
    "affected": [
     {
@@ -16150,12 +17765,62 @@
        "type": "ECOSYSTEM"
       }
      ]
+    },
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "zlib",
+      "purl": "pkg:rpm/suse/zlib?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.2.13-150500.4.6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
     }
    ],
    "id": "SUSE-SU-2026:0783-1",
    "summary": "Security update for zlib",
    "upstream": [
     "CVE-2026-27171"
+   ]
+  },
+  "SUSE-SU-2026:0826-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-150400.3.34.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0826-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-24515",
+    "CVE-2026-25210"
    ]
   },
   "SUSE-SU-2026:0885-1": {
@@ -16230,6 +17895,38 @@
     "CVE-2026-3805"
    ]
   },
+  "SUSE-SU-2026:0896-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0896-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-15281",
+    "CVE-2025-8058",
+    "CVE-2026-0861",
+    "CVE-2026-0915"
+   ]
+  },
   "SUSE-SU-2026:0909-1": {
    "affected": [
     {
@@ -16275,6 +17972,38 @@
    ],
    "id": "SUSE-SU-2026:0909-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:0911-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.80.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:0911-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-3805"
+   ]
   },
   "SUSE-SU-2026:0921-1": {
    "affected": [
@@ -16325,6 +18054,37 @@
     "CVE-2026-1965",
     "CVE-2026-3783",
     "CVE-2026-3784"
+   ]
+  },
+  "SUSE-SU-2026:1166-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-150400.3.37.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:1166-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778"
    ]
   },
   "SUSE-SU-2026:1215-1": {
@@ -16525,6 +18285,70 @@
     "CVE-2026-28390"
    ]
   },
+  "SUSE-SU-2026:1717-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.83.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:1717-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-4873",
+    "CVE-2026-5545",
+    "CVE-2026-6253",
+    "CVE-2026-6276",
+    "CVE-2026-6429"
+   ]
+  },
+  "SUSE-SU-2026:1816-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.20.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:1816-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-40355",
+    "CVE-2026-40356"
+   ]
+  },
   "SUSE-SU-2026:1940-1": {
    "affected": [
     {
@@ -16577,6 +18401,70 @@
     "CVE-2026-6253",
     "CVE-2026-6276",
     "CVE-2026-6429"
+   ]
+  },
+  "SUSE-SU-2026:20042-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-3.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20042-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14524",
+    "CVE-2025-14819",
+    "CVE-2025-15079",
+    "CVE-2025-15224"
+   ]
+  },
+  "SUSE-SU-2026:20062-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20062-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14524",
+    "CVE-2025-14819",
+    "CVE-2025-15079",
+    "CVE-2025-15224"
    ]
   },
   "SUSE-SU-2026:20082-1": {
@@ -16713,6 +18601,94 @@
     "CVE-2026-0989"
    ]
   },
+  "SUSE-SU-2026:20347-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20347-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14017"
+   ]
+  },
+  "SUSE-SU-2026:20350-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20350-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-24515",
+    "CVE-2026-25210"
+   ]
+  },
+  "SUSE-SU-2026:20358-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20358-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2025-14017"
+   ]
+  },
   "SUSE-SU-2026:2042-1": {
    "affected": [
     {
@@ -16759,6 +18735,68 @@
    "id": "SUSE-SU-2026:2042-1",
    "summary": "Security update for container-suseconnect"
   },
+  "SUSE-SU-2026:20481-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-slfo.1.1_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20481-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-24515",
+    "CVE-2026-25210"
+   ]
+  },
+  "SUSE-SU-2026:20527-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-11.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20527-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2025-15281",
+    "CVE-2025-8058",
+    "CVE-2026-0861",
+    "CVE-2026-0915"
+   ]
+  },
   "SUSE-SU-2026:20631-1": {
    "affected": [
     {
@@ -16792,6 +18830,100 @@
     "CVE-2026-1757"
    ]
   },
+  "SUSE-SU-2026:20668-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20668-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-3805"
+   ]
+  },
+  "SUSE-SU-2026:20709-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "zlib",
+      "purl": "pkg:rpm/suse/zlib?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.2.13-7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20709-1",
+   "summary": "Security update for zlib",
+   "upstream": [
+    "CVE-2023-45853",
+    "CVE-2026-27171"
+   ]
+  },
+  "SUSE-SU-2026:20722-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:20722-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-3783",
+    "CVE-2026-3784",
+    "CVE-2026-3805"
+   ]
+  },
   "SUSE-SU-2026:20918-1": {
    "affected": [
     {
@@ -16822,6 +18954,98 @@
     "CVE-2026-3783",
     "CVE-2026-3784",
     "CVE-2026-3805"
+   ]
+  },
+  "SUSE-SU-2026:21031-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-slfo.1.1_5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21031-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778"
+   ]
+  },
+  "SUSE-SU-2026:21062-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.7.1-5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21062-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778"
+   ]
+  },
+  "SUSE-SU-2026:21069-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-12.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21069-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-4437",
+    "CVE-2026-4438"
    ]
   },
   "SUSE-SU-2026:21164-1": {
@@ -16917,6 +19141,163 @@
     "CVE-2026-28390",
     "CVE-2026-31789",
     "CVE-2026-31790"
+   ]
+  },
+  "SUSE-SU-2026:21440-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-6.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21440-1",
+   "summary": "Security update for ovmf",
+   "upstream": [
+    "CVE-2026-25833",
+    "CVE-2026-25834",
+    "CVE-2026-25835",
+    "CVE-2026-34874"
+   ]
+  },
+  "SUSE-SU-2026:21452-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21452-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-1965",
+    "CVE-2026-4873",
+    "CVE-2026-5545",
+    "CVE-2026-6253",
+    "CVE-2026-6276",
+    "CVE-2026-6429"
+   ]
+  },
+  "SUSE-SU-2026:21618-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21618-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-40355",
+    "CVE-2026-40356"
+   ]
+  },
+  "SUSE-SU-2026:21629-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.21.3-slfo.1.1_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21629-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-40355",
+    "CVE-2026-40356"
+   ]
+  },
+  "SUSE-SU-2026:21682-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-13.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:21682-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-4046",
+    "CVE-2026-5450",
+    "CVE-2026-5928"
    ]
   },
   "SUSE-SU-2026:21807-1": {
@@ -17056,6 +19437,65 @@
     "CVE-2026-9076"
    ]
   },
+  "SUSE-SU-2026:22450-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.21.3-slfo.1.1_5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22450-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-11850"
+   ]
+  },
+  "SUSE-SU-2026:22523-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-14.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22523-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-5435",
+    "CVE-2026-6238"
+   ]
+  },
   "SUSE-SU-2026:22582-1": {
    "affected": [
     {
@@ -17124,6 +19564,111 @@
     "CVE-2026-6732"
    ]
   },
+  "SUSE-SU-2026:22702-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22702-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-11850"
+   ]
+  },
+  "SUSE-SU-2026:22709-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22709-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-12064",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8927",
+    "CVE-2026-9079",
+    "CVE-2026-9080",
+    "CVE-2026-9545",
+    "CVE-2026-9547"
+   ]
+  },
+  "SUSE-SU-2026:22889-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:22889-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-12064",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8927",
+    "CVE-2026-9079",
+    "CVE-2026-9080",
+    "CVE-2026-9545",
+    "CVE-2026-9547"
+   ]
+  },
   "SUSE-SU-2026:22947-1": {
    "affected": [
     {
@@ -17175,6 +19720,130 @@
    ],
    "id": "SUSE-SU-2026:22955-1",
    "summary": "Security update for openssl-3"
+  },
+  "SUSE-SU-2026:2333-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.101.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:2333-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-4046",
+    "CVE-2026-5450",
+    "CVE-2026-5928"
+   ]
+  },
+  "SUSE-SU-2026:23350-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_9.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23350-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-5773",
+    "CVE-2026-7168",
+    "CVE-2026-8926"
+   ]
+  },
+  "SUSE-SU-2026:23361-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23361-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-5773",
+    "CVE-2026-7168",
+    "CVE-2026-8926"
+   ]
+  },
+  "SUSE-SU-2026:23521-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-slfo.1.1_10.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23521-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-13608",
+    "CVE-2026-80229",
+    "CVE-2026-80230"
+   ]
   },
   "SUSE-SU-2026:23609-1": {
    "affected": [
@@ -17309,6 +19978,41 @@
     "CVE-2026-54369",
     "CVE-2026-54370",
     "CVE-2026-54371"
+   ]
+  },
+  "SUSE-SU-2026:23830-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-15.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:23830-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-18374",
+    "CVE-2026-19499",
+    "CVE-2026-19542",
+    "CVE-2026-6368",
+    "CVE-2026-6791",
+    "CVE-2026-77117",
+    "CVE-2026-80489"
    ]
   },
   "SUSE-SU-2026:2393-1": {
@@ -17490,6 +20194,100 @@
     "CVE-2026-84784"
    ]
   },
+  "SUSE-SU-2026:24323-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.8.5-159998.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:24323-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2016-0718",
+    "CVE-2016-9063",
+    "CVE-2022-43680",
+    "CVE-2023-52425",
+    "CVE-2024-8176",
+    "CVE-2025-59375",
+    "CVE-2026-102633",
+    "CVE-2026-24515",
+    "CVE-2026-25210",
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778",
+    "CVE-2026-41080",
+    "CVE-2026-45186",
+    "CVE-2026-50219",
+    "CVE-2026-56131",
+    "CVE-2026-56132",
+    "CVE-2026-56403",
+    "CVE-2026-56404",
+    "CVE-2026-56405",
+    "CVE-2026-56406",
+    "CVE-2026-56407",
+    "CVE-2026-56408",
+    "CVE-2026-56409",
+    "CVE-2026-56410",
+    "CVE-2026-56411",
+    "CVE-2026-56412",
+    "CVE-2026-66046",
+    "CVE-2026-72522",
+    "CVE-2026-76641",
+    "CVE-2026-76956",
+    "CVE-2026-76957",
+    "CVE-2026-77214",
+    "CVE-2026-93990"
+   ]
+  },
+  "SUSE-SU-2026:24326-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-159998.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:24326-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-8674",
+    "CVE-2026-86805",
+    "CVE-2026-89092",
+    "CVE-2026-97399"
+   ]
+  },
   "SUSE-SU-2026:24361-1": {
    "affected": [
     {
@@ -17517,6 +20315,63 @@
    "summary": "Security update for ca-certificates-mozilla",
    "upstream": [
     "CVE-2026-114406"
+   ]
+  },
+  "SUSE-SU-2026:24554-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.1",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.1"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.8.5-slfo.1.1_1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:24554-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2025-59375",
+    "CVE-2026-102633",
+    "CVE-2026-24515",
+    "CVE-2026-25210",
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778",
+    "CVE-2026-41080",
+    "CVE-2026-45186",
+    "CVE-2026-50219",
+    "CVE-2026-56131",
+    "CVE-2026-56132",
+    "CVE-2026-56403",
+    "CVE-2026-56404",
+    "CVE-2026-56405",
+    "CVE-2026-56406",
+    "CVE-2026-56407",
+    "CVE-2026-56408",
+    "CVE-2026-56409",
+    "CVE-2026-56410",
+    "CVE-2026-56411",
+    "CVE-2026-56412",
+    "CVE-2026-66046",
+    "CVE-2026-72522",
+    "CVE-2026-76641",
+    "CVE-2026-76956",
+    "CVE-2026-76957",
+    "CVE-2026-77214",
+    "CVE-2026-93990"
    ]
   },
   "SUSE-SU-2026:25345-1": {
@@ -17619,6 +20474,139 @@
     "CVE-2026-124851"
    ]
   },
+  "SUSE-SU-2026:25478-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.10.0-159998.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25478-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370",
+    "CVE-2026-124317",
+    "CVE-2026-128241",
+    "CVE-2026-134703",
+    "CVE-2026-137951",
+    "CVE-2026-137992",
+    "CVE-2026-139881"
+   ]
+  },
+  "SUSE-SU-2026:25485-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.38-159998.2.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25485-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-100290",
+    "CVE-2026-115819",
+    "CVE-2026-121757",
+    "CVE-2026-121758",
+    "CVE-2026-124024",
+    "CVE-2026-126765",
+    "CVE-2026-136270",
+    "CVE-2026-84243"
+   ]
+  },
+  "SUSE-SU-2026:25487-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Micro 6.0",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Micro%206.0"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.22.0-159998.1.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:25487-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-107929",
+    "CVE-2026-11352",
+    "CVE-2026-11564",
+    "CVE-2026-11586",
+    "CVE-2026-11856",
+    "CVE-2026-12064",
+    "CVE-2026-18924",
+    "CVE-2026-19931",
+    "CVE-2026-80255",
+    "CVE-2026-82209",
+    "CVE-2026-86409",
+    "CVE-2026-86410",
+    "CVE-2026-86411",
+    "CVE-2026-86412",
+    "CVE-2026-86413",
+    "CVE-2026-86414",
+    "CVE-2026-87861",
+    "CVE-2026-87862",
+    "CVE-2026-87863",
+    "CVE-2026-87864",
+    "CVE-2026-8932",
+    "CVE-2026-92386",
+    "CVE-2026-92387",
+    "CVE-2026-92388",
+    "CVE-2026-92389",
+    "CVE-2026-92390",
+    "CVE-2026-92391",
+    "CVE-2026-92392",
+    "CVE-2026-94265",
+    "CVE-2026-94266",
+    "CVE-2026-9546"
+   ]
+  },
   "SUSE-SU-2026:2703-1": {
    "affected": [
     {
@@ -17651,6 +20639,35 @@
     "CVE-2026-6253",
     "CVE-2026-6276",
     "CVE-2026-6429"
+   ]
+  },
+  "SUSE-SU-2026:2847-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.23.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:2847-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-11850"
    ]
   },
   "SUSE-SU-2026:2848-1": {
@@ -17858,6 +20875,74 @@
    "summary": "Security update for openssl-3",
    "upstream": [
     "CVE-2026-42767"
+   ]
+  },
+  "SUSE-SU-2026:3029-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.104.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:3029-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-5435",
+    "CVE-2026-6238"
+   ]
+  },
+  "SUSE-SU-2026:3043-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.86.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:3043-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-10536",
+    "CVE-2026-12064",
+    "CVE-2026-8286",
+    "CVE-2026-8458",
+    "CVE-2026-8924",
+    "CVE-2026-8927",
+    "CVE-2026-9079",
+    "CVE-2026-9080",
+    "CVE-2026-9545",
+    "CVE-2026-9547"
    ]
   },
   "SUSE-SU-2026:3048-1": {
@@ -18203,6 +21288,40 @@
     "CVE-2026-75803"
    ]
   },
+  "SUSE-SU-2026:3958-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.91.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:3958-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-13608",
+    "CVE-2026-5773",
+    "CVE-2026-7168",
+    "CVE-2026-80229",
+    "CVE-2026-80230",
+    "CVE-2026-8926"
+   ]
+  },
   "SUSE-SU-2026:4047-1": {
    "affected": [
     {
@@ -18393,6 +21512,106 @@
     "CVE-2026-84782"
    ]
   },
+  "SUSE-SU-2026:4591-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.109.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:4591-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-18374",
+    "CVE-2026-19542",
+    "CVE-2026-6368",
+    "CVE-2026-6791",
+    "CVE-2026-77117",
+    "CVE-2026-80489",
+    "CVE-2026-8674",
+    "CVE-2026-86805",
+    "CVE-2026-89092",
+    "CVE-2026-97399"
+   ]
+  },
+  "SUSE-SU-2026:4623-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.8.5-150400.3.40.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:4623-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2016-0718",
+    "CVE-2016-9063",
+    "CVE-2022-43680",
+    "CVE-2023-52425",
+    "CVE-2024-8176",
+    "CVE-2025-59375",
+    "CVE-2026-102633",
+    "CVE-2026-24515",
+    "CVE-2026-25210",
+    "CVE-2026-32776",
+    "CVE-2026-32777",
+    "CVE-2026-32778",
+    "CVE-2026-41080",
+    "CVE-2026-45186",
+    "CVE-2026-50219",
+    "CVE-2026-56131",
+    "CVE-2026-56132",
+    "CVE-2026-56403",
+    "CVE-2026-56404",
+    "CVE-2026-56405",
+    "CVE-2026-56406",
+    "CVE-2026-56407",
+    "CVE-2026-56408",
+    "CVE-2026-56409",
+    "CVE-2026-56410",
+    "CVE-2026-56411",
+    "CVE-2026-56412",
+    "CVE-2026-66046",
+    "CVE-2026-72522",
+    "CVE-2026-76641",
+    "CVE-2026-76956",
+    "CVE-2026-76957",
+    "CVE-2026-77214",
+    "CVE-2026-93990"
+   ]
+  },
   "SUSE-SU-2026:4675-1": {
    "affected": [
     {
@@ -18484,6 +21703,85 @@
    ],
    "id": "SUSE-SU-2026:4902-1",
    "summary": "Security update for container-suseconnect"
+  },
+  "SUSE-SU-2026:4906-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.26.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:4906-1",
+   "summary": "Security update for krb5",
+   "upstream": [
+    "CVE-2026-107708",
+    "CVE-2026-107778"
+   ]
+  },
+  "SUSE-SU-2026:4954-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "curl",
+      "purl": "pkg:rpm/suse/curl?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "8.14.1-150400.5.98.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:4954-1",
+   "summary": "Security update for curl",
+   "upstream": [
+    "CVE-2026-107929",
+    "CVE-2026-11856",
+    "CVE-2026-18924",
+    "CVE-2026-19931",
+    "CVE-2026-80255",
+    "CVE-2026-82209",
+    "CVE-2026-86409",
+    "CVE-2026-86410",
+    "CVE-2026-86414",
+    "CVE-2026-87862",
+    "CVE-2026-87863",
+    "CVE-2026-87864",
+    "CVE-2026-8932",
+    "CVE-2026-92386",
+    "CVE-2026-92387",
+    "CVE-2026-92388",
+    "CVE-2026-92389",
+    "CVE-2026-92390",
+    "CVE-2026-92391",
+    "CVE-2026-92392",
+    "CVE-2026-94266"
+   ]
   },
   "SUSE-SU-2026:5069-1": {
    "affected": [
@@ -18825,6 +22123,88 @@
     "CVE-2026-71200"
    ]
   },
+  "SUSE-SU-2026:5640-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.10.0-150400.3.45.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5640-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370",
+    "CVE-2026-124317",
+    "CVE-2026-128241",
+    "CVE-2026-134703"
+   ]
+  },
+  "SUSE-SU-2026:5642-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "krb5",
+      "purl": "pkg:rpm/suse/krb5?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1.20.1-150500.3.31.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5642-1",
+   "summary": "Security update for krb5, krb5-mini",
+   "upstream": [
+    "CVE-2026-107364",
+    "CVE-2026-107708",
+    "CVE-2026-107778",
+    "CVE-2026-107884",
+    "CVE-2026-111423",
+    "CVE-2026-112314",
+    "CVE-2026-112315",
+    "CVE-2026-112316",
+    "CVE-2026-112317",
+    "CVE-2026-112318",
+    "CVE-2026-112319",
+    "CVE-2026-112320",
+    "CVE-2026-112321",
+    "CVE-2026-112322",
+    "CVE-2026-112323",
+    "CVE-2026-118380",
+    "CVE-2026-119079",
+    "CVE-2026-71199",
+    "CVE-2026-71200"
+   ]
+  },
   "SUSE-SU-2026:5678-1": {
    "affected": [
     {
@@ -18944,6 +22324,67 @@
     "CVE-2026-119079",
     "CVE-2026-71199",
     "CVE-2026-71200"
+   ]
+  },
+  "SUSE-SU-2026:5831-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "glibc",
+      "purl": "pkg:rpm/suse/glibc?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.31-150300.112.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:5831-1",
+   "summary": "Security update for glibc",
+   "upstream": [
+    "CVE-2026-122054",
+    "CVE-2026-84243"
+   ]
+  },
+  "SUSE-SU-2026:6016-1": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+      "name": "expat",
+      "purl": "pkg:rpm/suse/expat?distro=SUSE%20Linux%20Enterprise%20Micro%205.5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.10.0-150400.3.48.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "SUSE-SU-2026:6016-1",
+   "summary": "Security update for expat",
+   "upstream": [
+    "CVE-2026-137951",
+    "CVE-2026-137992",
+    "CVE-2026-139881"
    ]
   },
   "SUSE-SU-2026:6064-1": {

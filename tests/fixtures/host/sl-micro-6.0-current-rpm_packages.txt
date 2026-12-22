@@ -1,0 +1,5 @@
+curl	0:8.22.0-159998.1.1	curl-8.22.0-159998.1.1.src.rpm
+glibc	0:2.38-159998.3.1	glibc-2.38-159998.3.1.src.rpm
+glibc-locale-base	0:2.38-159998.3.1	glibc-2.38-159998.3.1.src.rpm
+libexpat1	0:2.10.0-159998.1.1	expat-2.10.0-159998.1.1.src.rpm
+libz1	0:1.2.13-7.1	zlib-1.2.13-7.1.src.rpm

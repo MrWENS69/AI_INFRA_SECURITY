@@ -1,0 +1,7 @@
+curl	0:8.6.0-1.2	curl-8.6.0-1.2.src.rpm
+glibc	0:2.38-6.4	glibc-2.38-6.4.src.rpm
+glibc-locale-base	0:2.38-6.4	glibc-2.38-6.4.src.rpm
+krb5	0:1.20.1-4.11	krb5-1.20.1-4.11.src.rpm
+libcurl4	0:8.6.0-1.2	curl-8.6.0-1.2.src.rpm
+libexpat1	0:2.5.0-2.188	expat-2.5.0-2.188.src.rpm
+libz1	0:1.2.13-6.138	zlib-1.2.13-6.138.src.rpm

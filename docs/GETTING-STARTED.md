@@ -1346,6 +1346,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   long-term support of 15. Checked on two of SUSE's public SLES 12 SP5 images: an early one (48 of 86 source
   packages with a fix) and the current one, where every one of the 98 pending fixes needs the long-term
   support. The earlier service packs of 12 were not read and are not looked up.
+- **SUSE Linux Micro 6.0 and 6.1, SUSE Linux Enterprise Micro 5.x**: one name each, the product at its minor
+  release (`SUSE:Linux Micro 6.0`, `SUSE:Linux Enterprise Micro 5.5`; names from OSV's export), without modules
+  or a long-term support stream. Checked on SUSE's public images, the oldest and the latest of each: SL Micro
+  6.0 (67 of 175 source packages with a fix, then none), 6.1 (26 of 173, then none), SLE Micro 5.5 (72 of 172,
+  then none; for the five packages compared, the version proposed is exactly the one the latest image has).
+  What decides is the `os-release` a host shows, and only identities seen on a real image are looked up:
+  `sl-micro` 6.0 and 6.1, and `sle-micro-rancher` for SLE Micro 5 (the "for Rancher" flavour is what SUSE's
+  registry has; the id of the plain product was not seen, and the pages read do not give it). The public image
+  of SL Micro 6.2 says it is SLES 16.0, and is looked up as that.
 - **Amazon Linux 2 and 2023, Oracle Linux 7 to 10 and Fedora**: OSV has no advisories for them, so their own are read.
   An rpm repository publishes its security advisories as metadata (`repodata/updateinfo.xml`, what `dnf
   updateinfo` reads on the host). The file is downloaded from the distribution's public repository
@@ -1381,8 +1390,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
     102) and the current image (none).
 - Not covered, and the output says why instead of guessing: CentOS Stream (OSV has no advisories for it, and
   the index of its repositories names no `updateinfo`: it publishes none); Amazon Linux 1 and Oracle Linux 6
-  (not read); SLES 12 before SP5, SLES for SAP, SLED, SLE Micro and Tumbleweed (filed under other names: not checked
-  on a real package set); and anything installed outside the package manager.
+  (not read); SLES 12 before SP5, SLES for SAP (no public image: its `os-release` was not seen), SLED and
+  Tumbleweed (filed under other names: not checked on a real package set); and anything installed outside the
+  package manager.
 - **The version proposed** for a package is the highest of its fixes, compared the way its package manager
   compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
   themselves, and Alpine's is written from its specification of a version (apk-package(5)) and agrees with the

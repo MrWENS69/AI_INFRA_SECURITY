@@ -33,6 +33,11 @@ minor version may change Python import paths, never the command line without a n
   advisory for more than 180 days (Oracle Linux 7: since 2024-12-23), so "nothing pending" only means nothing was
   published. The date of the latest advisory read is in the output for every such host. (#285)
 
+- `aisec research versions`: host packages of **SUSE Linux Micro 6.0 and 6.1 and SUSE Linux Enterprise Micro
+  5.x**, under the product's own name in OSV. Checked on the oldest and the latest of SUSE's public images: 67
+  of 175, 26 of 173 and 72 of 172 source packages with a fix, then none. Only identities seen on a real image
+  are looked up (`sl-micro`, `sle-micro-rancher`); the others still say why. (#279)
+
 ### Fixed
 
 - The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.
