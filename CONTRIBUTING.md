@@ -7,7 +7,7 @@ Contributions are welcome, from people and from AI coding assistants. AI coding 
 ```bash
 uv sync --extra aws --extra mcp --extra guard   # uv only: never pip or a manual venv
 uv run pytest -q                                # must stay green; labs and optional tools are skipped when absent
-uvx ruff@0.8.4 check aisec tests --select E,F,W --ignore E501,E741
+uvx ruff@0.17.8 check aisec tests --select E,F,W --ignore E501,E741
 ```
 
 Add a dependency with `uv add <pkg>` (`--dev`, `--optional <extra>`) and commit `uv.lock` with `pyproject.toml`.
@@ -54,7 +54,10 @@ Milestones group the tickets of the next version.
 - Scanners pinned in workflows and `deploy/Containerfile`: `uv run --no-project --with requests python
   scripts/update_pins.py` reports newer releases, `--write` applies them (a release is taken once it is 3 days old,
   with the checksum from the project's published file; known-bad releases are denied). The weekly
-  `pinned-tools` workflow does it and pushes `automation/pinned-tools`.
+  `pinned-tools` workflow does it and delivers the update as a patch, in an issue labelled `dependencies` and as
+  an artifact of the run: the token of a job may not change a workflow file, and most pins live in one. Apply
+  it on a branch (`gh run download <run> -n pinned-tools-patch && git apply pinned-tools.patch`) and open a
+  pull request: the CI checks every new version.
 
 ## Releasing
 

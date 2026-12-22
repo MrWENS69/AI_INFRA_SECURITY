@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The CI lints with ruff 0.17.8 (from 0.8.4): the update the pinned tools job had found and could not deliver.
+  One import moved (`tomllib` is part of the standard library). (#294)
+
+### Fixed
+
+- The weekly update of the pinned scanners was never delivered: the job pushed a branch that changes workflow
+  files, which the token of a job may not do, so its first scheduled run failed and no issue was opened. The
+  update now comes as a patch, in an issue labelled `dependencies` and as an artifact of the run, and the job
+  no longer has write access to the repository. (#293)
+
 ## v0.4.6 - 2026-12-22 - host packages of Amazon Linux, Oracle Linux, Fedora and SUSE Micro, delegated Graph permissions
 
 Helm chart 0.3.6 (appVersion 0.4.6).
