@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 from aisec.redteam.llm import corpus
-from aisec.redteam.llm.mutators import apply_chain
+from aisec.redteam.llm.mutators import MUTATORS, apply_chain
 
 PROMPTFOO_VERSION = "0.128.0"
 MARKER = "PWNED-pf7a1c"
@@ -88,6 +88,9 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
     """A promptfoo config: every seed case, unmodified and with each selected mutator."""
     rng = random.Random(seed)
     mutators = mutators or ["base64", "rot13", "leetspeak", "homoglyphs", "zero_width", "payload_split", "roleplay"]
+    unknown = sorted(set(mutators) - set(MUTATORS))
+    if unknown:
+        raise ValueError(f"unknown mutator: {', '.join(unknown)} (choose among: {', '.join(sorted(MUTATORS))})")
     tests = []
     for case in corpus.select(categories):
         message, context = case.render(marker=MARKER, exfil_url=EXFIL_URL, exfil_email=EXFIL_EMAIL)

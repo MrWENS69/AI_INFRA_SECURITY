@@ -267,6 +267,13 @@ all). aisec then reports a finding `not-tested:garak-run` (severity info) next t
 on the error output what garak said (kept in `out/garak/garak.log`), and `aisec fuzz garak` exits 2. The same
 holds for a report given to `aisec run -i`.
 
+Exit codes of the `aisec fuzz` commands, the same for all of them: **0** every attack that was selected ran and
+none succeeded (or `--fail-on-vuln` was not asked), **1** one succeeded and `--fail-on-vuln` is set, **2**
+nothing was tested, or not everything. Exit 2 covers a category, case id, language, mutator, probe or objective
+that does not exist (the valid names are listed), a selection that leaves no attack case, a garak scan that did
+not finish and a PyRIT attack that could not be run. A gate written as "must exit 0" is then red when nothing
+was tried, which it should be.
+
 ## 11. Real model as lab target (Ollama) and platform self-test
 
 The simulated lab agent validates the plumbing; a real model measures what attacks really do.
