@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- `aisec scan secrets` and `aisec scan kubescape` are run with the real TruffleHog (3.100.2) and Kubescape
+  (4.0.23) on each pull request: a repository built by the test, whose history holds a made-up token, and the
+  lab API server. Both tools are pinned by version and SHA-256, and the weekly check of pinned tools now
+  proposes their new releases. Nothing had to be fixed: both commands worked with the latest releases; what was
+  missing is that a release changing their output would have been seen by nobody. (#328)
+
 ## v0.4.9 - 2026-12-22 - Two fixes for published versions, found by running the real tools: nuclei and older Kyverno
 
 Helm chart 0.3.9 (appVersion 0.4.9).

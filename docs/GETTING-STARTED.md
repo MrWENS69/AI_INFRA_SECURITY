@@ -2234,6 +2234,9 @@ The command drops `Raw`, `RawV2`, `Redacted` and `SecretParts` before anything i
 A verified credential is critical (it works right now), an unverified one high (rotate it anyway). The secret is never
 stored: aisec keeps the detector, the file, the line, the commit and the rotation guide when TruffleHog has one.
 
+The CI runs `aisec scan secrets` with the real TruffleHog, at the release above, on each pull request: on a
+repository whose history holds a made-up token, with `--no-verification`.
+
 ### Kubernetes posture from Kubescape
 
 [Kubescape](https://github.com/kubescape/kubescape) (CNCF, Apache-2.0) checks a cluster against the NSA, CIS and MITRE
@@ -2260,6 +2263,9 @@ One finding per failed control and resource (`kubescape-C-0057` privileged conta
 roles...), severity from Kubescape's score factor, at most 200 resources per control. Resources are named like aisec's
 Kubernetes graph (`k8s Pod shop/debug`), so a failed control on a step of an attack path gets the attack-path bonus in
 triage. Recorded from Kubescape 4.0.23 on the Kubernetes lab (NSA: compliance score 50, 12 controls failed).
+The CI runs `aisec scan kubescape` with the real Kubescape, at the release above, on each pull request against
+the lab API server, and checks that there are as many findings as failed pairs of control and resource in the
+report.
 
 ### A second attack graph of the cluster: KubeHound
 
