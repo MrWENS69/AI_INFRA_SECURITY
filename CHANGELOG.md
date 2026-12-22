@@ -5,6 +5,11 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The CI lints with ruff 0.17.8 (from 0.8.4): the update the pinned tools job had found and could not deliver.
+  One import moved (`tomllib` is part of the standard library). (#294)
+
 ### Fixed
 
 - The weekly update of the pinned scanners was never delivered: the job pushed a branch that changes workflow

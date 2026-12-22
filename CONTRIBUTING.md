@@ -7,7 +7,7 @@ Contributions are welcome, from people and from AI coding assistants. AI coding 
 ```bash
 uv sync --extra aws --extra mcp --extra guard   # uv only: never pip or a manual venv
 uv run pytest -q                                # must stay green; labs and optional tools are skipped when absent
-uvx ruff@0.8.4 check aisec tests --select E,F,W --ignore E501,E741
+uvx ruff@0.17.8 check aisec tests --select E,F,W --ignore E501,E741
 ```
 
 Add a dependency with `uv add <pkg>` (`--dev`, `--optional <extra>`) and commit `uv.lock` with `pyproject.toml`.

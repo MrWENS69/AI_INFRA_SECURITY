@@ -15,12 +15,12 @@ import hashlib
 import json
 import os
 import re
+import tomllib
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-import tomllib
 import yaml
 
 from aisec import __version__
