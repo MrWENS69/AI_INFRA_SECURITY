@@ -127,6 +127,37 @@ def kyverno_version(pods: list[dict]) -> str:
     return found.pop() if len(found) == 1 else ""
 
 
+KYVERNO_WEBHOOK = "kyverno-resource-validating"   # kyverno-resource-validating-webhook-cfg: both policy types
+# what is kept of Kyverno's ConfigMap: what it leaves out. Nothing else of the object is read into the inventory
+KYVERNO_CONFIG_KEYS = {"resourceFilters": "resource_filters", "excludeGroups": "exclude_groups",
+                       "excludeUsernames": "exclude_usernames", "excludeRoles": "exclude_roles",
+                       "excludeClusterRoles": "exclude_cluster_roles"}
+
+
+def _covers_pods(rules: list[dict]) -> bool:
+    """Do the rules of a webhook send the creation of a pod to it?"""
+    for rule in rules or []:
+        groups, resources, ops = rule.get("apiGroups") or [], rule.get("resources") or [], rule.get("operations") or []
+        if (("" in groups or "*" in groups) and ({"pods", "*", "*/*"} & set(resources))
+                and ({"CREATE", "*"} & set(ops))):
+            return True
+    return False
+
+
+def kyverno_webhooks(configurations: list[dict]) -> list[dict]:
+    """The webhooks through which the API server asks Kyverno about resources: for each, the namespaces it is
+    called for (namespaceSelector), whether pods are sent to it, and the namespace Kyverno runs in."""
+    out = []
+    for conf in configurations:
+        if not (conf.get("metadata") or {}).get("name", "").startswith(KYVERNO_WEBHOOK):
+            continue
+        for w in conf.get("webhooks") or []:
+            out.append({"name": w.get("name", ""), "namespace_selector": w.get("namespaceSelector") or {},
+                        "pods": _covers_pods(w.get("rules") or []),
+                        "service_namespace": ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", "")})
+    return out
+
+
 class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
                  session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
@@ -208,6 +239,22 @@ class K8sRecon:
                             "enforcement_action": spec.get("enforcementAction", "deny"),
                             "match": spec.get("match") or {}, "parameters": spec.get("parameters") or {}})
         return out
+
+    def _kyverno_config(self, namespace: str) -> dict | None:
+        """What Kyverno leaves out, from its ConfigMap (``kyverno`` in its namespace, the default name): resource
+        filters and the identities it does not check. None when the object cannot be read (no right, another
+        name): the caller says so."""
+        if not namespace:
+            return None
+        try:
+            resp = self.session.get(f"{self.server}/api/v1/namespaces/{namespace}/configmaps/kyverno", timeout=30,
+                                    verify=self.verify)
+            data = (resp.json().get("data") or {}) if resp.status_code == 200 else None
+        except (requests.RequestException, ValueError):
+            data = None
+        if data is None:
+            return None
+        return {"namespace": namespace, **{key: str(data.get(src, "")) for src, key in KYVERNO_CONFIG_KEYS.items()}}
 
     def _issuer(self) -> str:
         """The service-account token issuer (the OIDC provider IAM trusts for IRSA on EKS)."""
@@ -307,6 +354,14 @@ class K8sRecon:
             "cluster_role_bindings": [binding(b) for b in raw["cluster_role_bindings"]],
             "secrets": [{"namespace": meta(x).get("namespace", ""), "name": meta(x).get("name", "")} for x in secrets],
         }
+        if inv["kyverno_policies"] or inv["kyverno_webhook"]:
+            # the namespaces Kyverno is not called for, and what it filters out itself: a policy in Enforce mode
+            # protects nothing there (by default kube-system and its own namespace, kube-public, kube-node-lease)
+            inv["kyverno_webhooks"] = kyverno_webhooks(raw["webhooks"])
+            own = sorted({w["service_namespace"] for w in inv["kyverno_webhooks"] if w["service_namespace"]}
+                         or {p["namespace"] for p in pods if kyverno_version([p])})
+            inv["kyverno_namespace"] = own[0] if len(own) == 1 else ""
+            inv["kyverno_config"] = self._kyverno_config(inv["kyverno_namespace"])
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
         inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:

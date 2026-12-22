@@ -18,12 +18,14 @@ Pods that already run are not affected: admission only checks new pods, so their
 from __future__ import annotations
 
 import copy
+import re
 import tempfile
 from pathlib import Path
 
 import yaml
 
 from aisec.collectors.kubernetes.policies import MUTATIONS, SAFE_POD, VALIDATING_KINDS, find_kyverno, run_kyverno
+from aisec.paths import netpol
 
 ESCAPES = ("privileged", "host-path", "host-pid")
 LEGACY_REMOVED = (1, 20)     # the Kyverno release that no longer runs kyverno.io ClusterPolicy and Policy
@@ -116,6 +118,108 @@ def gatekeeper_protected(inv: dict) -> dict[str, str]:
         else:
             out[n["name"]] = "Gatekeeper: " + ", ".join(sorted(set(stopped)))
     return out
+
+
+# ---------------------------------------------------------------------------------- what Kyverno leaves out
+# Two settings decide whether Kyverno sees a pod at all, whatever its policies say. The offline CLI knows neither.
+# - the namespaceSelector of its webhook (ConfigMap key ``webhooks``; "The Kyverno and kube-system Namespaces are
+#   excluded by default"): the API server does not call Kyverno for the other namespaces;
+# - its resource filters (ConfigMap key ``resourceFilters``, entries ``[<Kind>,<Namespace>,<Name>]``): "where the
+#   policy is not evaluated by the admission webhook". Both policy types go through them.
+# The matching below follows Kyverno 1.20.0 (pkg/config: parseKinds, ToFilter; pkg/utils/kube: ParseKindSelector;
+# ext/wildcard: Match).
+_FILTER = re.compile(r"\[([^\[\]]*)\]")
+_VERSION = re.compile(r"^(v\d+((alpha|beta)\d+)?|\*)$")
+# the namespaces of Kyverno's default resource filters, besides its own (its install manifest)
+DEFAULT_FILTERED = ("kube-system", "kube-public", "kube-node-lease")
+
+
+def _glob(pattern: str, text: str) -> bool:
+    """Kyverno's wildcard match: ``*`` is any run of characters, ``?`` exactly one, an empty pattern matches only
+    an empty text."""
+    rx = "".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern)
+    return re.fullmatch(rx, text, flags=re.S) is not None
+
+
+def _kind_selector(text: str) -> tuple[str, str, str, str]:
+    """(group, version, kind, subresource) of the kind field of a resource filter."""
+    parts = text.split("/")
+    parts = parts[:-1] + parts[-1].split(".")
+    if len(parts) == 1:
+        return "*", "*", parts[0], ""
+    if len(parts) == 2:
+        if parts == ["*", "*"]:
+            return "*", "*", "*", "*"                # all resources and their subresources
+        if parts[0] == "*" and parts[1].lower() == parts[1]:
+            return "*", "*", parts[0], parts[1]      # */subresource
+        if _VERSION.match(parts[0]):
+            return "*", parts[0], parts[1], ""
+        return "*", "*", parts[0], parts[1]          # Kind/subresource
+    if len(parts) == 3:
+        if _VERSION.match(parts[0]):
+            return "*", parts[0], parts[1], parts[2]
+        return parts[0], parts[1], parts[2], ""
+    if len(parts) == 4:
+        return parts[0], parts[1], parts[2], parts[3]
+    return "", "", "", ""
+
+
+def resource_filters(text: str) -> list[tuple[str, str, str]]:
+    """The entries of Kyverno's ``resourceFilters``, as (kind, namespace, name)."""
+    out = []
+    for body in _FILTER.findall(text or ""):
+        fields = body.split(",")
+        if fields[0] and len(fields) <= 3:
+            out.append((fields[0], fields[1] if len(fields) > 1 else "", fields[2] if len(fields) > 2 else ""))
+    return out
+
+
+def filtered_pods(filters: list[tuple[str, str, str]], namespace: str) -> str:
+    """The first resource filter that leaves out pods of the namespace, as written, or "". The name field is not
+    looked at: whoever creates the pod chooses its name (or leaves it to generateName, an empty name at admission),
+    so a filter by name is a way around for them."""
+    for kind, ns, name in filters:
+        group, version, k, sub = _kind_selector(kind)
+        if _glob(group, "") and _glob(version, "v1") and _glob(k, "Pod") and _glob(sub, "") and _glob(ns, namespace):
+            return f"[{kind},{ns},{name}]"
+    return ""
+
+
+def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
+    """({namespace: why Kyverno does not check the pods created there}, notes). Empty for an inventory that does not
+    say (written before the collector read these settings)."""
+    out: dict[str, str] = {}
+    notes: list[str] = []
+    namespaces = inv.get("namespaces", [])
+    webhooks = inv.get("kyverno_webhooks")
+    if webhooks is not None:
+        for n in namespaces:
+            labels = {"kubernetes.io/metadata.name": n["name"], **(n.get("labels") or {})}
+            if not any(w.get("pods") and netpol.selector_matches(w.get("namespace_selector"), labels) for w in webhooks):
+                out[n["name"]] = "its webhook is not called for the pods of that namespace"
+    if "kyverno_config" in inv:
+        config = inv["kyverno_config"]
+        if config is None:
+            own = inv.get("kyverno_namespace") or "kyverno"
+            for n in namespaces:
+                if n["name"] in (*DEFAULT_FILTERED, own):
+                    out.setdefault(n["name"], "left out by Kyverno's default resource filters")
+            notes.append("Kyverno's ConfigMap was not read (no right to get it, or it has another name than "
+                         f"`kyverno`): its resource filters are taken as the default ones ({', '.join(DEFAULT_FILTERED)} "
+                         "and its own namespace are not checked). Filters added to them are not known")
+        else:
+            filters = resource_filters(config.get("resource_filters", ""))
+            for n in namespaces:
+                entry = filtered_pods(filters, n["name"])
+                if entry:
+                    out.setdefault(n["name"], f"resource filter {entry}")
+            exempt = [f"{label} {config[key]}" for key, label in (("exclude_groups", "groups"), ("exclude_usernames", "users"),
+                                                                  ("exclude_roles", "roles"), ("exclude_cluster_roles", "cluster roles"))
+                      if config.get(key) and config[key] != "system:nodes"]
+            if exempt:
+                notes.append("Kyverno does not check the requests of " + "; ".join(exempt) + " (its ConfigMap): a "
+                             "namespace counted as protected is not protected from them. Not modelled in the graph")
+    return out, notes
 
 
 def _name(policy: dict) -> str:
@@ -226,8 +330,18 @@ def evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], lis
             continue
         for resource, controls in got.items():
             failed.setdefault(resource, set()).update(controls)
+    left_out, more = kyverno_left_out(inv)
+    notes.extend(more)
+    skipped: dict[str, list[str]] = {}
     for ns in todo:
         stopped = [failed.get(f"aisec-escape-{shape}-{ns}", set()) & rules for shape in ESCAPES]
-        if all(stopped):
-            blocked[ns] = "Kyverno: " + ", ".join(sorted(set().union(*stopped)))
+        if not all(stopped):
+            continue
+        if ns in left_out:      # the policies would reject the pod, and Kyverno never sees it
+            skipped.setdefault(left_out[ns], []).append(ns)
+            continue
+        blocked[ns] = "Kyverno: " + ", ".join(sorted(set().union(*stopped)))
+    for why, names in sorted(skipped.items()):
+        notes.append(f"Kyverno does not check the pods of {', '.join(sorted(names))} ({why}): not counted as "
+                     "protected, whatever its policies say")
     return blocked, notes

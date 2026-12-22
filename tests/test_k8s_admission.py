@@ -2,6 +2,7 @@
 (aisec.collectors.kubernetes.admission.issues) and the findings made of it (aisec.ingest.k8s_admission)."""
 import json
 
+from conftest import FIXTURES
 from test_k8s_paths import FakeApi, _policy, _Resp, _validating
 
 from aisec import ingest
@@ -144,3 +145,151 @@ def test_the_collector_reads_both_policy_types_and_the_kyverno_version(capsys):
     # a cluster with none of these objects: no policy, no version, no issue
     plain = K8sRecon(api="http://127.0.0.1:8001", session=FakeApi()).collect()
     assert plain["kyverno_policies"] == [] and plain["kyverno_version"] == "" and plain["admission_issues"] == []
+
+
+# ------------------------------------------------------------------ #303: what Kyverno leaves out, whatever its policies say
+DEFAULTS = json.loads((FIXTURES / "kyverno" / "default-config.json").read_text())      # from Kyverno's install manifest
+SELECTOR = json.loads(DEFAULTS["webhooks"])["namespaceSelector"]
+NAMESPACES = [{"name": n, "labels": {}} for n in ("default", "kube-node-lease", "kube-public", "kube-system", "kyverno", "shop")]
+
+
+def _webhook(selector=None, pods=True) -> dict:
+    return {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR if selector is None else selector,
+            "pods": pods, "service_namespace": "kyverno"}
+
+
+def _cluster(**state) -> dict:
+    return {"namespaces": NAMESPACES, "kyverno_webhook": True, "kyverno_webhooks": [_webhook()], "kyverno_namespace": "kyverno",
+            "kyverno_config": {"namespace": "kyverno", "resource_filters": DEFAULTS["resourceFilters"],
+                               "exclude_groups": DEFAULTS["excludeGroups"]}, **state}
+
+
+def test_resource_filters_are_read_as_kyverno_reads_them():
+    filters = admission.resource_filters(DEFAULTS["resourceFilters"])
+    assert len(filters) == 104 and filters[:3] == [("*/*", "kyverno", "*"), ("Event", "*", "*"), ("*/*", "kube-system", "*")]
+    assert {ns: admission.filtered_pods(filters, ns) for ns in ("kyverno", "kube-system", "kube-public", "kube-node-lease", "default", "shop")} == {
+        "kyverno": "[*/*,kyverno,*]", "kube-system": "[*/*,kube-system,*]", "kube-public": "[*/*,kube-public,*]",
+        "kube-node-lease": "[*/*,kube-node-lease,*]", "default": "", "shop": ""}
+    # the kind field: kind, version/kind, group/version/kind, and subresources, which are not the pod itself
+    assert admission._kind_selector("Pod") == ("*", "*", "Pod", "") and admission._kind_selector("*/*") == ("*", "*", "*", "*")
+    assert admission._kind_selector("Node/?*") == ("*", "*", "Node", "?*") and admission._kind_selector("v1/Pod") == ("*", "v1", "Pod", "")
+    assert admission._kind_selector("apps/v1/Deployment") == ("apps", "v1", "Deployment", "")
+    for entry, hit in (("[Pod,shop,*]", True), ("[v1/Pod,shop,*]", True), ("[*,sh*,*]", True), ("[P?d,*,*]", True),
+                       ("[Pod/binding,shop,*]", False), ("[Pod/?*,shop,*]", False), ("[apps/v1/Pod,shop,*]", False),
+                       ("[v2/Pod,shop,*]", False), ("[ReplicaSet,shop,*]", False), ("[Pod,shop-2,*]", False), ("[Pod]", False)):
+        assert bool(admission.filtered_pods(admission.resource_filters(entry), "shop")) is hit, entry
+    # a filter by name is a way around: whoever creates the pod chooses its name
+    assert admission.filtered_pods(admission.resource_filters("[Event,*,*] [Pod,shop,redis*]"), "shop") == "[Pod,shop,redis*]"
+    # Kyverno's wildcards: * any run, ? exactly one, an empty pattern only an empty text; nothing else is special
+    assert admission._glob("redis*", "redis-0") and admission._glob("", "") and admission._glob("*", "")
+    assert not admission._glob("", "x") and not admission._glob("?*", "") and not admission._glob("a.c", "abc")
+    assert admission.resource_filters("") == [] and admission.resource_filters("[] [a,b,c,d] [Pod,shop]") == [("Pod", "shop", "")]
+
+
+def test_namespaces_kyverno_leaves_out():
+    # Kyverno's default configuration: its webhook is not called for kube-system and its own namespace, and its
+    # resource filters leave out kube-public and kube-node-lease
+    assert admission.kyverno_left_out(_cluster()) == ({
+        "kube-system": "its webhook is not called for the pods of that namespace",
+        "kyverno": "its webhook is not called for the pods of that namespace",
+        "kube-public": "resource filter [*/*,kube-public,*]", "kube-node-lease": "resource filter [*/*,kube-node-lease,*]"}, [])
+    # a selector by label, and a webhook that pods are not sent to
+    labelled = _cluster(kyverno_webhooks=[_webhook({"matchLabels": {"policy": "on"}})],
+                        namespaces=[{"name": "shop", "labels": {"policy": "on"}}, {"name": "dev", "labels": {}}],
+                        kyverno_config={"namespace": "kyverno", "resource_filters": ""})
+    assert admission.kyverno_left_out(labelled)[0] == {"dev": "its webhook is not called for the pods of that namespace"}
+    assert set(admission.kyverno_left_out({**labelled, "kyverno_webhooks": [_webhook({}, pods=False)]})[0]) == {"shop", "dev"}
+    assert set(admission.kyverno_left_out({**labelled, "kyverno_webhooks": []})[0]) == {"shop", "dev"}
+    # the ConfigMap was not read: the default filters are assumed, and that is said
+    left, notes = admission.kyverno_left_out(_cluster(kyverno_config=None, kyverno_webhooks=[_webhook({})]))
+    assert left == {ns: "left out by Kyverno's default resource filters" for ns in ("kube-node-lease", "kube-public", "kube-system", "kyverno")}
+    assert len(notes) == 1 and notes[0].startswith("Kyverno's ConfigMap was not read") and "Filters added to them are not known" in notes[0]
+    # identities Kyverno does not check, beyond its default (system:nodes): said, not modelled
+    exempt = _cluster()
+    exempt["kyverno_config"] = {**exempt["kyverno_config"], "exclude_usernames": "ci-bot", "exclude_cluster_roles": "cluster-admin"}
+    assert admission.kyverno_left_out(exempt)[1] == [
+        "Kyverno does not check the requests of users ci-bot; cluster roles cluster-admin (its ConfigMap): a namespace "
+        "counted as protected is not protected from them. Not modelled in the graph"]
+    # an inventory that does not say (written before these settings were read): nothing is left out, as before
+    assert admission.kyverno_left_out({"namespaces": NAMESPACES}) == ({}, [])
+
+
+def test_a_namespace_kyverno_leaves_out_is_not_counted_as_protected(monkeypatch):
+    # the policies reject the escape pods everywhere (what the offline CLI answers: it knows none of these settings)
+    monkeypatch.setattr(admission, "find_kyverno", lambda: "kyverno")
+    monkeypatch.setattr(admission, "run_kyverno", lambda path, pods, kyverno, namespace_labels=None: {
+        p["metadata"]["name"]: {"disallow-privileged", "disallow-host-path", "disallow-host-namespaces"} for p in pods})
+    blocked, notes = admission.evaluate(_cluster(kyverno_policies=_validating("Deny"), kyverno_version="1.20.0"))
+    assert set(blocked) == {"default", "shop"} and blocked["shop"].startswith("Kyverno: ")
+    assert notes == [
+        "Kyverno does not check the pods of kube-system, kyverno (its webhook is not called for the pods of that "
+        "namespace): not counted as protected, whatever its policies say",
+        "Kyverno does not check the pods of kube-node-lease (resource filter [*/*,kube-node-lease,*]): not counted as "
+        "protected, whatever its policies say",
+        "Kyverno does not check the pods of kube-public (resource filter [*/*,kube-public,*]): not counted as "
+        "protected, whatever its policies say"]
+    # Pod Security Admission still protects a namespace Kyverno leaves out
+    psa = _cluster(kyverno_policies=_validating("Deny"), kyverno_version="1.20.0")
+    psa["namespaces"] = [{"name": "kube-system", "labels": {admission.PSA_LABEL: "restricted"}}, {"name": "shop", "labels": {}}]
+    blocked, notes = admission.evaluate(psa)
+    assert blocked["kube-system"] == "Pod Security 'restricted' enforced" and "shop" in blocked and notes == []
+    # a filter by name in a namespace: no longer protected, and the filter is named
+    named = _cluster(kyverno_policies=_validating("Deny"), kyverno_version="1.20.0")
+    named["kyverno_config"] = {"namespace": "kyverno", "resource_filters": "[Pod,shop,debug-*]"}
+    blocked, notes = admission.evaluate(named)
+    assert "shop" not in blocked and any("shop (resource filter [Pod,shop,debug-*])" in n for n in notes)
+
+
+def test_the_collector_reads_what_kyverno_leaves_out():
+    from aisec.collectors.kubernetes.recon import K8sRecon, kyverno_webhooks
+
+    rules = [{"apiGroups": [""], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["pods"]}]
+    configurations = [
+        {"metadata": {"name": "kyverno-resource-validating-webhook-cfg"}, "webhooks": [
+            {"name": "vpol.validate.kyverno.svc-fail", "namespaceSelector": SELECTOR, "rules": rules,
+             "clientConfig": {"service": {"namespace": "kyverno", "name": "kyverno-svc", "path": "/vpol/fail"}, "caBundle": "x"}},
+            {"name": "protect-generation-labels.kyverno.svc", "namespaceSelector": SELECTOR,
+             "rules": [{"apiGroups": ["*"], "operations": ["UPDATE"], "resources": ["*/*"]}],
+             "clientConfig": {"service": {"namespace": "kyverno", "name": "kyverno-svc"}}}]},
+        {"metadata": {"name": "kyverno-policy-validating-webhook-cfg"}, "webhooks": [{"name": "validate-policy.kyverno.svc", "rules": rules}]}]
+    # only the resource webhooks, and only what decides where they are called
+    assert kyverno_webhooks(configurations) == [
+        {"name": "vpol.validate.kyverno.svc-fail", "namespace_selector": SELECTOR, "pods": True, "service_namespace": "kyverno"},
+        {"name": "protect-generation-labels.kyverno.svc", "namespace_selector": SELECTOR, "pods": False, "service_namespace": "kyverno"}]
+
+    class Api(FakeApi):
+        configmap = 200
+
+        def get(self, url, params=None, timeout=None, verify=None, headers=None):
+            if url.endswith("/apis/policies.kyverno.io/v1/validatingpolicies"):
+                return _Resp({"items": _validating("Deny")})
+            if url.endswith("validatingwebhookconfigurations"):
+                return _Resp({"items": configurations})
+            if url.endswith("/api/v1/namespaces"):
+                return _Resp({"items": [{"metadata": {"name": n["name"], "labels": {"kubernetes.io/metadata.name": n["name"]}}}
+                                        for n in NAMESPACES]})
+            if "/configmaps/" in url:
+                self.calls.append((url, headers))
+                return _Resp({"data": {**{k: v for k, v in DEFAULTS.items() if not k.startswith("_")}, "defaultRegistry": "docker.io"}}
+                             if self.configmap == 200 else {}, self.configmap)
+            return super().get(url, params, timeout, verify, headers)
+
+    api = Api()
+    inv = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
+    assert [u for u, _ in api.calls if "configmaps" in u] == ["http://127.0.0.1:8001/api/v1/namespaces/kyverno/configmaps/kyverno"]
+    assert inv["kyverno_namespace"] == "kyverno" and [w["pods"] for w in inv["kyverno_webhooks"]] == [True, False]
+    # of the ConfigMap, only what Kyverno leaves out is kept
+    assert inv["kyverno_config"] == {"namespace": "kyverno", "resource_filters": DEFAULTS["resourceFilters"], "exclude_groups": "system:nodes",
+                                     "exclude_usernames": "", "exclude_roles": "", "exclude_cluster_roles": ""}
+    left, notes = admission.kyverno_left_out(inv)
+    assert set(left) == {"kube-system", "kyverno", "kube-public", "kube-node-lease"} and notes == []
+    # no right to read the ConfigMap: not read, and the evaluation says what it assumed
+    api = Api()
+    api.configmap = 403
+    denied = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
+    assert denied["kyverno_config"] is None and "kyverno_webhooks" in denied
+    assert set(admission.kyverno_left_out(denied)[0]) == {"kube-system", "kyverno", "kube-public", "kube-node-lease"}
+    # a cluster without Kyverno: its ConfigMap is not asked for
+    api = FakeApi()
+    plain = K8sRecon(api="http://127.0.0.1:8001", session=api).collect()
+    assert "kyverno_config" not in plain and not any("configmaps" in u for u, _ in api.calls)

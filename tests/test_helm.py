@@ -62,6 +62,9 @@ def test_rbac_is_read_only_and_secrets_are_opt_in():
     by_group = {g: set(r["resources"]) for r in role["rules"] for g in r["apiGroups"]}
     assert by_group["kyverno.io"] == {"clusterpolicies", "policies"}
     assert by_group["policies.kyverno.io"] == {"validatingpolicies", "namespacedvalidatingpolicies"}
+    # ConfigMaps: Kyverno's own, by name, to know what it leaves out. Never a list, never another one
+    configmaps = [r for r in role["rules"] if "configmaps" in r["resources"]]
+    assert configmaps == [{"apiGroups": [""], "resources": ["configmaps"], "resourceNames": ["kyverno"], "verbs": ["get"]}]
     with_secrets = kinds(render("rbac.secretNames=true"))["ClusterRole"]
     assert {"apiGroups": [""], "resources": ["secrets"], "verbs": ["list"]} in with_secrets["rules"]
     assert "ClusterRole" not in kinds(render("rbac.create=false"))

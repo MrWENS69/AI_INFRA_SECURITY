@@ -46,6 +46,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec recon k8s` counted **every** namespace as protected once the cluster's Kyverno policies rejected escape
+  pods, `kube-system` included, and removed the move `create pods -> node` there. Kyverno does not see those pods:
+  by default its webhook is not called for `kube-system` and its own namespace, and its resource filters leave
+  out `kube-public` and `kube-node-lease` (its install manifest and documentation). The namespaces the webhook is
+  called for are now read from the webhook itself, the resource filters from Kyverno's ConfigMap, with Kyverno's
+  own matching rules; a namespace it leaves out is not counted as protected, and the output names it with the
+  reason. A filter that names pods of a namespace counts for the whole namespace. When the ConfigMap cannot be
+  read, the default filters are assumed and said. The Helm chart's role gets that one ConfigMap, by name. (#303)
 - The weekly update of the pinned scanners was never delivered: the job pushed a branch that changes workflow
   files, which the token of a job may not do, so its first scheduled run failed and no issue was opened. The
   update now comes as a patch, in an issue labelled `dependencies` and as an artifact of the run, and the job

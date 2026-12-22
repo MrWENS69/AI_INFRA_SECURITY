@@ -542,6 +542,22 @@ said in the output rather than guessed:
 - the installed `kyverno` CLI does not run one of the two types (a CLI runs one or the other): those policies
   are not evaluated and the edge to the node is kept as an upper bound.
 
+A policy in Enforce mode protects a namespace only if Kyverno sees the pods created there. Two settings of
+Kyverno decide that, and the offline CLI knows neither, so the collector reads them:
+
+- the `namespaceSelector` of Kyverno's webhook (`kyverno-resource-validating-webhook-cfg`): the API server does not
+  call Kyverno for the other namespaces. By default, `kube-system` and Kyverno's own namespace;
+- Kyverno's resource filters (`resourceFilters` in its ConfigMap, entries `[<Kind>,<Namespace>,<Name>]`). By
+  default they leave out `kube-system`, `kube-public`, `kube-node-lease` and Kyverno's namespace. A filter that
+  names pods (`[Pod,shop,debug-*]`) counts for the whole namespace: whoever creates the pod chooses its name.
+
+Such a namespace is not counted as protected and the output names it with the reason (`Kyverno does not check the
+pods of kube-system, kyverno (...)`). Of the ConfigMap, only the filters and the identities Kyverno does not check
+are kept (`kyverno_config`). When it cannot be read (no right to get it, or a name other than `kyverno`), the
+default filters are assumed and the output says so. Identities Kyverno is told not to check (`excludeGroups`,
+`excludeUsernames`, `excludeRoles`, `excludeClusterRoles`) are named in a note when there are others than the
+default `system:nodes`; the graph does not model them yet.
+
 Admission objects that are not applied are findings too (`admission_issues` in the inventory, read by
 `aisec run -i`), each one a statement about objects that were read:
 
