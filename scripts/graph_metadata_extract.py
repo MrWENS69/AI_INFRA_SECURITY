@@ -40,11 +40,16 @@ REQUESTS: dict[str, tuple[str, list[str], dict[str, list[str]]]] = {
                             "passwordCredentials", "keyCredentials"],
                            {"passwordCredentials": CREDENTIAL, "keyCredentials": [*CREDENTIAL, "type", "usage"]}),
     "service_principal_owners": ("servicePrincipals/{id}/owners", ["id"], {}),
+    # asked on the Microsoft Graph service principal of the tenant: every principal that was granted one of its
+    # application permissions (app roles), in one list
+    "graph_app_roles_granted": ("servicePrincipals/{id}/appRoleAssignedTo",
+                                ["id", "appRoleId", "principalId", "principalType", "resourceId"], {}),
     # one user or group at a time, for the principals the graph names: a tenant's whole directory is never listed
     # userType and creationType: whether the account is a regular member of the tenant (a Conditional Access policy
     # may leave guests and external users out)
     "user": ("users/{id}", ["id", "displayName", "accountEnabled", "userType", "creationType"], {}),
-    "group": ("groups/{id}", ["id", "displayName"], {}),
+    # isAssignableToRole: a role-assignable group, whose membership takes more than a group permission to change
+    "group": ("groups/{id}", ["id", "displayName", "isAssignableToRole"], {}),
     # who is in a group the graph names, nested groups included. Asked without any query option (on this request
     # they need Graph's advanced query mode); only the id is read, and what each member is (its @odata.type)
     "group_members": ("groups/{id}/transitiveMembers", ["id"], {}),

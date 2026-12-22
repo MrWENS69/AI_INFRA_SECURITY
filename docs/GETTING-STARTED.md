@@ -817,6 +817,10 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
+| workload with `RoleManagement.ReadWrite.Directory` on Microsoft Graph -> subscription owner | an application permission, used without a signed-in user and without any directory role: it adds members to Microsoft Entra roles, so it makes itself Global Administrator (cost 2) |
+| workload with `AppRoleAssignment.ReadWrite.All` -> subscription owner | it grants application permissions on any API, Microsoft Graph included, so it grants itself the permission above first (cost 3) |
+| workload with `Application.ReadWrite.All` -> every other application | it adds a credential to the application and signs in as it (cost 1). Not to Microsoft Graph's own permissions: Microsoft's description leaves them out |
+| workload with `GroupMember.ReadWrite.All` or `Group.ReadWrite.All`, and `Application.ReadWrite.All` -> group | it adds itself to a group that is not role-assignable, and holds what the group holds (cost 1) |
 
 - Read-only, GET only: `applications`, `servicePrincipals`, their `owners`, the assignments of those four
   directory roles, and the display name of the users and groups the graph names (looked up one by one: the
@@ -836,14 +840,40 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   listed (`azure-group-members-not-read`) and nobody is put in it by guesswork. Microsoft documents that the
   members list of Graph v1.0 can leave service principals out: a service principal that holds its roles through
   a group may be missing.
+- Who holds a high-impact application permission on Microsoft Graph, read in one request on the Microsoft Graph
+  service principal of the tenant (`servicePrincipals/{id}/appRoleAssignedTo`, permission
+  `Application.Read.All`), which "returns all service principals that have been granted any app-only
+  permissions to Microsoft Graph". Seven permissions are kept, by the identifier of Microsoft's permissions
+  reference; any other is dropped. A service principal that holds one is kept in the inventory even when
+  nothing else names it (a tool nobody remembers, a managed identity without an Azure role).
+  - The moves come from the three permissions Microsoft itself puts a caution on: the first two "allow an
+    application to grant additional privileges to itself, other applications, or any user", the third lets it
+    "act as other entities, and use the privileges they were granted" (`azure-graph-permission-escalation`,
+    high). That Global Administrator is one of the roles `RoleManagement.ReadWrite.Directory` may assign is
+    aisec's reading of "adding and removing members to and from Microsoft Entra roles": Microsoft names no role.
+  - `Directory.ReadWrite.All`, `Group.ReadWrite.All`, `GroupMember.ReadWrite.All` and `User.ReadWrite.All` are a
+    finding without a move (`azure-graph-permission-broad`, medium): Microsoft lists them among "the highest
+    risk impact permissions" to look at after an incident, but states no escalation for them.
+  - A group: Microsoft's permissions table for adding a member asks for `GroupMember.ReadWrite.All` and
+    `Application.ReadWrite.All` when the member is a service principal, so the move is drawn with both only.
+    A role-assignable group is out of reach ("the RoleManagement.ReadWrite.Directory permission is required
+    [...] The Group.ReadWrite.All permission won't work"); `isAssignableToRole` is read with each group, and a
+    group whose flag is not known is left out. Whether a group's membership can be changed by hand at all
+    (dynamic groups, groups synchronized from an on-premises directory) is not checked.
+  - A service principal that is disabled signs nobody in: it is kept in the inventory, without a move or a
+    finding. For an application that is not registered in the tenant, the finding says its credentials are not
+    managed there.
+  - When the request is refused, or Microsoft Graph's service principal is not in the list, the inventory says
+    so (`azure-graph-permissions-not-read`) and no move is drawn. Delegated permissions (what an application
+    may do on behalf of a signed-in user) are not read.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use; low when Conditional Access closes its sign-in), and
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible (PIM) assignments, named locations, and the permissions an application holds on Microsoft Graph
-  itself.
+  eligible (PIM) assignments, named locations, the delegated permissions of an application, and its
+  application permissions on other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
 account asked for more than its password? (`identity/conditionalAccess/policies` and

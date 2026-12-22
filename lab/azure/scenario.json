@@ -1777,7 +1777,8 @@
   "groups": {
    "aaaaaaaa-0000-0000-0000-000000000003": {
     "id": "aaaaaaaa-0000-0000-0000-000000000003",
-    "displayName": "Platform team"
+    "displayName": "Platform team",
+    "isAssignableToRole": true
    }
   },
   "role_assignments": [
@@ -2204,6 +2205,55 @@
    "displayName": "Security Defaults",
    "description": "Security defaults is a set of basic identity security mechanisms recommended by Microsoft.",
    "isEnabled": false
+  },
+  "graph_app_roles_granted": {
+   "eeeeeeee-0000-0000-0000-000000000009": [
+    {
+     "id": "grant-0001",
+     "appRoleId": "0a0a0a0a-0000-0000-0000-000000000001",
+     "principalId": "cccccccc-0000-0000-0000-000000000001",
+     "principalType": "ServicePrincipal",
+     "principalDisplayName": "access-reviews",
+     "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+     "resourceDisplayName": "Microsoft Graph"
+    },
+    {
+     "id": "grant-0002",
+     "appRoleId": "9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8",
+     "principalId": "eeeeeeee-0000-0000-0000-00000000000a",
+     "principalType": "ServicePrincipal",
+     "principalDisplayName": "old-reporting-tool",
+     "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+     "resourceDisplayName": "Microsoft Graph"
+    },
+    {
+     "id": "grant-0003",
+     "appRoleId": "1bfefb4e-e0b5-418b-a88f-73c46d2cc8e9",
+     "principalId": "dddddddd-0000-0000-0000-000000000002",
+     "principalType": "ServicePrincipal",
+     "principalDisplayName": "identity-deployer",
+     "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+     "resourceDisplayName": "Microsoft Graph"
+    },
+    {
+     "id": "grant-0004",
+     "appRoleId": "dbaae8cf-10b5-4b86-a4a1-f871c94c6695",
+     "principalId": "dddddddd-0000-0000-0000-000000000002",
+     "principalType": "ServicePrincipal",
+     "principalDisplayName": "identity-deployer",
+     "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+     "resourceDisplayName": "Microsoft Graph"
+    },
+    {
+     "id": "grant-0005",
+     "appRoleId": "19dbc75e-c2e2-444c-a770-ec69d8559fc7",
+     "principalId": "bbbbbbbb-0000-0000-0000-000000000003",
+     "principalType": "ServicePrincipal",
+     "principalDisplayName": "id-reports",
+     "resourceId": "eeeeeeee-0000-0000-0000-000000000009",
+     "resourceDisplayName": "Microsoft Graph"
+    }
+   ]
   }
  },
  "PrivateEndpoints_ListBySubscription": [

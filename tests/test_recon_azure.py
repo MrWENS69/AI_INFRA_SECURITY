@@ -320,7 +320,8 @@ def test_single_step_findings(inv):
                           "azure-storage-public-container", "azure-storage-shared-key", "azure-keyvault-access-policies",
                           "azure-aks-api-open", "azure-aks-local-accounts", "azure-app-client-secret-old",
                           "azure-directory-role-on-application", "azure-user-no-mfa",
-                          "azure-conditional-access-not-decided"}
+                          "azure-conditional-access-not-decided", "azure-graph-permission-escalation",
+                          "azure-graph-permission-broad"}
     # a public container behind the account's firewall: anonymous for the networks it allows, not for the internet
     behind = next(f for f in found["azure-storage-public-container"] if f.resource == "storage account stprodinternal")
     assert behind.severity == Severity.MEDIUM and not behind.public and "behind its firewall" in behind.title
@@ -589,7 +590,8 @@ def test_entra_inventory_keeps_dates_and_names_never_values(run):
     assert apps["ops-automation"]["client_keys"] == [] and apps["ops-automation"]["certificates"][0]["age_days"] == 183
     assert apps["ci-deployer"]["owners"] == ["aaaaaaaa-0000-0000-0000-000000000004"]
     kept = {sp["name"] for sp in directory["service_principals"]}
-    assert directory["service_principals_seen"] == 10 and "Microsoft Graph" not in kept and "old-reporting-tool" not in kept
+    # Microsoft Graph itself is not kept; a tool that is not the tenant's is, for the permission it holds (#257)
+    assert directory["service_principals_seen"] == 10 and "Microsoft Graph" not in kept and "old-reporting-tool" in kept
     assert {"ci-deployer", "ops-automation", "identity-deployer", "access-reviews", "id-web"} <= kept
     assert {(r["principal_id"][:8], r["role"], r["scope"]) for r in directory["directory_roles"]} == {
         ("aaaaaaaa", "Global Administrator", "/"), ("dddddddd", "Global Administrator", "/"),
@@ -597,7 +599,7 @@ def test_entra_inventory_keeps_dates_and_names_never_values(run):
         ("aaaaaaaa", "Cloud Application Administrator", "/abababab-0000-0000-0000-000000000002")}
     assert directory["users"]["aaaaaaaa-0000-0000-0000-000000000001"] == {
         "name": "Wens", "enabled": True, "mfa_capable": True, "mfa_registered": True}
-    assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team", "members": [
+    assert directory["groups"] == {"aaaaaaaa-0000-0000-0000-000000000003": {"name": "Platform team", "assignable_to_role": True, "members": [
         {"id": "aaaaaaaa-0000-0000-0000-000000000005", "kind": "user"},
         {"id": "aaaaaaaa-0000-0000-0000-000000000006", "kind": "user"},
         {"id": "aaaaaaaa-0000-0000-0000-000000000007", "kind": "group"}]}}       # the device is not a principal
@@ -702,7 +704,10 @@ def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
     assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--paths"]) == 0
     printed = capsys.readouterr().out
-    assert "Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 10, 4 directory role assignments read" in printed
+    assert "Microsoft Entra ID: 3 applications of the tenant, 9 service principals kept of 10, 4 directory role assignments read" in printed
+    assert ("Microsoft Graph: 3 workload(s) hold a high-impact application permission\n"
+            "  identity-deployer: Application.ReadWrite.All, GroupMember.ReadWrite.All\n"
+            "  old-reporting-tool (disabled): RoleManagement.ReadWrite.Directory\n") in printed
     assert "Conditional Access: 5 policies read (4 enforced), for the named users without a second factor" in printed
     assert "internet -> application ci-deployer: long-lived client secret of application ci-deployer" in printed
     assert main(["recon", "azure", "--subscription", SUB, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
@@ -836,7 +841,7 @@ def test_members_that_cannot_be_read_or_only_in_part(tmp_path):
         server.shutdown()
     assert refused.status_code == 400                    # the lab answers this request without query options only
     group = got["entra"]["groups"][PLATFORM[6:]]
-    assert group == {"name": "Platform team", "members_not_read": True}
+    assert group == {"name": "Platform team", "assignable_to_role": True, "members_not_read": True}
     assert {"call": "graph.group_members", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
     assert NIGHT not in build_graph(got).nodes           # nobody is put in the group by guesswork
     finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-group-members-not-read")
@@ -1372,4 +1377,184 @@ def test_pool_membership_by_interface_by_scale_set_model_and_path_based_rules(in
     assert [(r["pool"].rsplit("/", 1)[1], r["addresses"]) for r in got["application_gateways"][0]["routes"]] == [
         ("pool-shop", ["10.10.2.12"]), ("pool-api", ["10.10.2.9"])]
     assert published(got, _vm(got, "vm-queue"))[0]["backend_port"] == 8080
+
+
+# ---------------------------------------------------------------- application permissions on Microsoft Graph (#257)
+GRAPH_SP, OLD_TOOL = "eeeeeeee-0000-0000-0000-000000000009", "sp:eeeeeeee-0000-0000-0000-00000000000a"
+ROLES_PERMISSION, GRANTS_PERMISSION, APPS_PERMISSION = ("RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All",
+                                                        "Application.ReadWrite.All")
+
+
+def _holding(inv, name, *permissions, enabled=True):
+    """A copy of the inventory where one service principal holds these permissions on Microsoft Graph."""
+    out = copy.deepcopy(inv)
+    sp = next(sp for sp in out["entra"]["service_principals"] if sp["name"] == name)
+    sp["enabled"] = enabled
+    sp.pop("graph_permissions", None)
+    if permissions:
+        sp["graph_permissions"] = sorted(permissions)
+    return out
+
+
+def _through(g, *nodes):
+    """The cheapest path to the subscription that only goes through these nodes (the lab has cheaper ones)."""
+    return g.shortest(ADMIN, avoid=set(g.nodes) - {INTERNET, ADMIN, *nodes})
+
+
+def test_who_holds_a_graph_permission_is_read_in_one_request(lab, run):
+    _, inv, _ = run
+    granted = [(path, query) for path, query in lab.graph if path.endswith("/appRoleAssignedTo")]
+    # asked on the Microsoft Graph service principal of the tenant only, found by its appId in the list already read
+    assert entra.GRAPH_APP_ID == "00000003-0000-0000-c000-000000000000"
+    assert granted and {path for path, _ in granted} == {f"/v1.0/servicePrincipals/{GRAPH_SP}/appRoleAssignedTo"}
+    assert all(query["$select"] == "id,appRoleId,principalId,principalType,resourceId" for _, query in granted)
+    assert any(query.get("$skiptoken") for _, query in granted)                 # five grants, three per page
+    assert not any(path.endswith("/appRoleAssignments") for path, _ in lab.graph)   # not one request per principal
+    held = {sp["name"]: sp["graph_permissions"] for sp in inv["entra"]["service_principals"] if sp.get("graph_permissions")}
+    assert held == {"identity-deployer": [APPS_PERMISSION, "GroupMember.ReadWrite.All"],
+                    "old-reporting-tool": [ROLES_PERMISSION], "id-reports": ["Directory.ReadWrite.All"]}
+    # a permission that is not one of the high-impact ones is not kept, whatever its identifier
+    assert "graph_permissions" not in next(sp for sp in inv["entra"]["service_principals"] if sp["name"] == "access-reviews")
+    assert "0a0a0a0a" not in json.dumps(inv) and "graph_permissions_not_read" not in inv["entra"]
+    # the identifiers are the ones of Microsoft's permissions reference: the three it puts a caution on are there
+    assert {ROLES_PERMISSION, GRANTS_PERMISSION, APPS_PERMISSION} <= set(entra.GRAPH_PERMISSIONS.values())
+    assert entra.GRAPH_PERMISSIONS["9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8"] == ROLES_PERMISSION
+    assert len(entra.GRAPH_PERMISSIONS) == 7 and all(len(k) == 36 for k in entra.GRAPH_PERMISSIONS)
+
+
+def test_a_graph_permission_that_grants_privileges_is_a_path_to_the_directory(inv):
+    # the application whose old client secret is a way in, with the permission that adds members to directory roles
+    assert _through(build_graph(inv), PIPELINE) is None                       # without it: a vault, not the directory
+    path = _through(build_graph(_holding(inv, "ci-deployer", ROLES_PERMISSION)), PIPELINE)
+    assert path.nodes == [INTERNET, PIPELINE, ADMIN] and path.cost == 5
+    assert path.edges[1].technique == ("RoleManagement.ReadWrite.Directory on Microsoft Graph: adds members to Microsoft "
+                                       "Entra roles, so it makes itself Global Administrator, then elevates access")
+    assert path.edges[1].fix == "Remove the application permission RoleManagement.ReadWrite.Directory from application ci-deployer"
+    # the permission that grants application permissions: one more step, so one more of cost
+    grants_ = _edges(build_graph(_holding(inv, "ci-deployer", GRANTS_PERMISSION)))[(PIPELINE, ADMIN)]
+    assert grants_.cost == 3 and "grants itself RoleManagement.ReadWrite.Directory" in grants_.technique
+    both = _edges(build_graph(_holding(inv, "ci-deployer", GRANTS_PERMISSION, ROLES_PERMISSION)))[(PIPELINE, ADMIN)]
+    assert both.cost == 2 and both.technique.startswith(ROLES_PERMISSION)
+    # a read permission, or a broad one Microsoft puts no caution on: no move
+    for permissions in ((), ("Directory.ReadWrite.All", "User.ReadWrite.All", "Group.ReadWrite.All")):
+        assert (PIPELINE, ADMIN) not in _edges(build_graph(_holding(inv, "ci-deployer", *permissions)))
+    # the lab: the permission is on a service principal that is disabled, which signs nobody in
+    edges = _edges(build_graph(inv))
+    assert not any(src == OLD_TOOL for src, _ in edges)
+    woken = build_graph(_holding(inv, "old-reporting-tool", ROLES_PERMISSION))
+    assert (OLD_TOOL, ADMIN) in _edges(woken) and woken.nodes[OLD_TOOL]["label"] == "application old-reporting-tool"
+    # a managed identity holds it like an application does
+    identity = _edges(build_graph(_holding(inv, "id-web", ROLES_PERMISSION)))
+    assert identity[("mi:rg-prod/id-web", ADMIN)].cost == 2
+    # an inventory written before these permissions were read
+    old = copy.deepcopy(inv)
+    for sp in old["entra"]["service_principals"]:
+        sp.pop("graph_permissions", None)
+    assert not any("on Microsoft Graph" in e.technique for e in build_graph(old).edges)
+
+
+def test_managing_credentials_reaches_the_other_applications_not_graph(inv):
+    edges = _edges(build_graph(inv))
+    # the lab: identity-deployer holds Application.ReadWrite.All
+    assert edges[(DEPLOY, OPS)].technique == ("Application.ReadWrite.All on Microsoft Graph: adds a credential to "
+                                              "application ops-automation and signs in as it")
+    assert edges[(DEPLOY, OPS)].cost == 1 and (DEPLOY, PIPELINE) in edges and (DEPLOY, DEPLOY) not in edges
+    assert "Application.ReadWrite.OwnedBy" in edges[(DEPLOY, OPS)].fix
+    # it does not grant itself permissions on Microsoft Graph (its description leaves them out): no move of its own
+    assert (DEPLOY, ADMIN) not in edges
+    # ... but ops-automation is Global Administrator: the path goes through it
+    wide = _through(build_graph(_holding(inv, "ci-deployer", APPS_PERMISSION)), PIPELINE, OPS)
+    assert wide.nodes == [INTERNET, PIPELINE, OPS, ADMIN] and wide.cost == 5
+
+
+def test_a_group_permission_reaches_a_group_that_is_not_role_assignable(inv):
+    owners = "aaaaaaaa-0000-0000-0000-0000000000c1"
+    def with_group(**group):
+        out = copy.deepcopy(inv)
+        out["entra"]["groups"][owners] = {"name": "Subscription owners", "members": [], **group}
+        out["role_assignments"].append({
+            "principal_id": owners, "principal_type": "Group", "conditional": False, "scope": f"/subscriptions/{SUB}",
+            "role_id": next(k for k, r in inv["role_definitions"].items() if r["name"] == "Owner")})
+        return out
+
+    # the lab's application holds GroupMember.ReadWrite.All and Application.ReadWrite.All: it adds itself
+    edges = _edges(build_graph(with_group(assignable_to_role=False)))
+    move = edges[(DEPLOY, f"group:{owners}")]
+    assert move.cost == 1 and move.technique == (
+        "GroupMember.ReadWrite.All with Application.ReadWrite.All on Microsoft Graph: adds itself to group "
+        "Subscription owners, and holds what the group holds")
+    assert edges[(f"group:{owners}", ADMIN)].cost == 0
+    # a role-assignable group takes RoleManagement.ReadWrite.Directory: the lab's Platform team is one
+    assert (DEPLOY, f"group:{owners}") not in _edges(build_graph(with_group(assignable_to_role=True)))
+    assert (DEPLOY, PLATFORM) not in edges
+    # a group whose flag was not read is left out, not assumed
+    assert (DEPLOY, f"group:{owners}") not in _edges(build_graph(with_group()))
+    # adding a service principal takes both permissions: the group permission alone is not a move
+    alone = with_group(assignable_to_role=False)
+    next(sp for sp in alone["entra"]["service_principals"] if sp["name"] == "identity-deployer")["graph_permissions"] = [
+        "Group.ReadWrite.All"]
+    assert (DEPLOY, f"group:{owners}") not in _edges(build_graph(alone))
+
+
+def test_findings_on_graph_permissions(inv):
+    found = [f for f in azure_findings.parse(inv) if f.rule_id.startswith("azure-graph-permission")]
+    assert {(f.rule_id, f.resource) for f in found} == {
+        ("azure-graph-permission-escalation", "application identity-deployer"),
+        ("azure-graph-permission-broad", "application identity-deployer"),
+        ("azure-graph-permission-broad", "managed identity id-reports")}      # the disabled one: nothing
+    escalation = next(f for f in found if f.rule_id == "azure-graph-permission-escalation")
+    assert escalation.severity == Severity.HIGH and escalation.title == \
+        "Application identity-deployer holds Application.ReadWrite.All on Microsoft Graph"
+    assert "act as other entities" in escalation.description and "needs no directory role" in escalation.description
+    assert "not one of the applications registered" not in escalation.description      # it is the tenant's
+    broad = next(f for f in found if f.resource == "managed identity id-reports")
+    assert broad.severity == Severity.MEDIUM and broad.title == "Managed identity id-reports holds Directory.ReadWrite.All on Microsoft Graph"
+    assert "not one of the applications registered" not in broad.description           # a managed identity
+    # a tool that is not registered in the tenant: its credentials are managed elsewhere, and that is said
+    woken = [f for f in azure_findings.parse(_holding(inv, "old-reporting-tool", ROLES_PERMISSION, GRANTS_PERMISSION))
+             if f.resource == "application old-reporting-tool"]
+    assert [f.rule_id for f in woken] == ["azure-graph-permission-escalation"]
+    assert woken[0].title == ("Application old-reporting-tool holds AppRoleAssignment.ReadWrite.All, "
+                              "RoleManagement.ReadWrite.Directory on Microsoft Graph")
+    assert "It is not one of the applications registered in this tenant" in woken[0].description
+    assert "grant additional privileges to itself" in woken[0].description
+
+
+def test_graph_permissions_that_cannot_be_read(tmp_path, capsys, monkeypatch):
+    from aisec.cli import main
+
+    def collect(change):
+        scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+        change(scenario["graph"])
+        server = LAB["serve"](0, scenario=scenario)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            out = tmp_path / "az.json"
+            assert main(["recon", "azure", "--subscription", SUB, "--endpoint",
+                         f"http://127.0.0.1:{server.server_address[1]}", "--out", str(out)]) == 0
+            return json.loads(out.read_text()), capsys.readouterr().out, list(server.graph)
+        finally:
+            server.shutdown()
+
+    # refused
+    got, printed, _ = collect(lambda graph: graph.update(graph_app_roles_granted=None))
+    assert got["entra"]["graph_permissions_not_read"] is True
+    assert {"call": "graph.graph_app_roles_granted", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    assert not any(sp.get("graph_permissions") for sp in got["entra"]["service_principals"])
+    assert "old-reporting-tool" not in {sp["name"] for sp in got["entra"]["service_principals"]}   # nothing says to keep it
+    assert "note: the application permissions on Microsoft Graph were not read" in printed
+    finding = next(f for f in azure_findings.parse(got) if f.rule_id == "azure-graph-permissions-not-read")
+    assert finding.severity == Severity.LOW and "Application.Read.All" in finding.remediation
+    assert not any("on Microsoft Graph" in e.technique for e in build_graph(got).edges)
+    # the Microsoft Graph service principal is not in the list: nothing is asked, and it is said
+    def without_graph(graph):
+        graph["service_principals"] = [sp for sp in graph["service_principals"] if sp["displayName"] != "Microsoft Graph"]
+    got, _, asked = collect(without_graph)
+    assert got["entra"]["graph_permissions_not_read"] is True and got["errors"] == []
+    assert not any(path.endswith("/appRoleAssignedTo") for path, _ in asked)
+    # more grants than what is read: the first ones, and the inventory says it is partial
+    monkeypatch.setattr(entra, "MAX_GRANTS", 2)
+    got, printed, _ = collect(lambda graph: None)
+    assert got["entra"]["graph_permissions_truncated"] is True and "(read in part)" in printed
+    assert "only in part" in next(f for f in azure_findings.parse(got) if f.rule_id == "azure-graph-permissions-not-read").title
 

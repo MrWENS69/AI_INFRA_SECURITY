@@ -28,10 +28,12 @@ roles on every subscription, and a Privileged Role Administrator can make itself
 A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
 as an AWS console user without MFA is, unless Conditional Access closes its sign-in (conditional_access.py).
 The members of the groups the graph names (nested groups flattened) hold what the group holds.
+A workload that holds one of the application permissions on Microsoft Graph that Microsoft puts a caution on
+reaches the directory, the other applications or a group without any role (_graph_permission_moves).
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
 the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
-scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, Front Door, Azure
+scoped to an administrative unit, the delegated permissions of an application, Front Door, Azure
 Firewall and other network appliances in front of a machine (public load balancers and application gateways are
 followed: open_ports, published).
 """
@@ -62,6 +64,20 @@ AKS_ADMIN = "Microsoft.ContainerService/managedClusters/listClusterAdminCredenti
 
 OWNER = "Owner"
 # Microsoft Entra directory roles the graph reads, by template id (Microsoft's built-in roles reference)
+# application permissions on Microsoft Graph, as Microsoft's permissions reference names them
+GRAPH_ROLES, GRAPH_GRANTS, GRAPH_APPS = ("RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All",
+                                         "Application.ReadWrite.All")
+GRAPH_GROUPS = ("GroupMember.ReadWrite.All", "Group.ReadWrite.All")
+# the three Microsoft's permissions reference puts a caution on, with what it says of each
+GRAPH_ESCALATION = {
+    GRAPH_ROLES: f"{GRAPH_ROLES} adds and removes members of Microsoft Entra roles: Microsoft warns that it lets an "
+                 "application grant additional privileges to itself, other applications or any user.",
+    GRAPH_GRANTS: f"{GRAPH_GRANTS} grants application permissions on any API, Microsoft Graph included: Microsoft "
+                  "warns that it lets an application grant additional privileges to itself, other applications or "
+                  "any user.",
+    GRAPH_APPS: f"{GRAPH_APPS} manages every application and service principal: Microsoft warns that managing "
+                "credentials lets an application act as other entities and use the privileges they were granted.",
+}
 GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
 ROLE_ADMIN = "e8611ab8-c189-46e8-94e1-60213ab1f814"            # Privileged Role Administrator
 APP_ADMINS = ("9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3",          # Application Administrator
@@ -146,8 +162,8 @@ class Subscription:
             for owner in app.get("owners", []):
                 self._directory_principal(owner)
         for sp in self.entra.get("service_principals", []):
-            if sp.get("client_keys") or sp.get("owners") or any(a.get("app_id") == sp.get("app_id")
-                                                                 for a in self.entra.get("applications", [])):
+            if (sp.get("client_keys") or sp.get("owners") or sp.get("graph_permissions")
+                    or any(a.get("app_id") == sp.get("app_id") for a in self.entra.get("applications", []))):
                 self._directory_principal(sp["id"], "ServicePrincipal")
         for group in (self.entra.get("groups") or {}).values():
             for member in group.get("members", []):
@@ -643,6 +659,7 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                        f"Have {name} register a phishing-resistant method, require multifactor authentication with "
                        "Conditional Access and protect the user action Register security information with an "
                        "enforced policy")
+    _graph_permission_moves(s, g, targets)
     for role in entra.get("directory_roles", []):
         src, scope = s.node(role["principal_id"]), str(role.get("scope") or "/")
         if not src:
@@ -666,6 +683,53 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                     g.add_edge(src, s.node(oid), f"{role.get('role')}: adds a credential to application {targets[oid]} "
                                "and signs in as it", 1, f"Remove {role.get('role')} from {who}, or scope it to the "
                                "applications it manages")
+
+
+def _graph_permission_moves(s: Subscription, g: AttackGraph, targets: dict[str, str]) -> None:
+    """What an application permission on Microsoft Graph gives the workload that holds it, where Microsoft's
+    permissions reference says it: no directory role is needed for any of these.
+
+    - RoleManagement.ReadWrite.Directory and AppRoleAssignment.ReadWrite.All "allow an application to grant
+      additional privileges to itself, other applications, or any user": the first adds members to Microsoft Entra
+      roles, the second grants application permissions "to any API (including Microsoft Graph)";
+    - Application.ReadWrite.All "allow[s] an application to act as other entities": the other applications, not
+      the application permissions of Microsoft Graph, which its description leaves out;
+    - a group: adding a service principal as a member takes GroupMember.ReadWrite.All and
+      Application.ReadWrite.All together (Microsoft's permissions table for that request), and a role-assignable
+      group takes RoleManagement.ReadWrite.Directory ("The Group.ReadWrite.All permission won't work").
+    That Global Administrator is one of the roles the first permission may assign is this module's reading of
+    "adding and removing members to and from Microsoft Entra roles": Microsoft names no role."""
+    entra = s.entra
+    for sp in entra.get("service_principals", []):
+        src, held = s.node(sp["id"]), set(sp.get("graph_permissions") or [])
+        if not src or not held or not sp.get("enabled", True):
+            continue
+        who = s.nodes[sp["id"]][2]
+        if GRAPH_ROLES in held:
+            g.add_edge(src, ADMIN, f"{GRAPH_ROLES} on Microsoft Graph: adds members to Microsoft Entra roles, so it "
+                       "makes itself Global Administrator, then elevates access", 2,
+                       f"Remove the application permission {GRAPH_ROLES} from {who}")
+        elif GRAPH_GRANTS in held:
+            g.add_edge(src, ADMIN, f"{GRAPH_GRANTS} on Microsoft Graph: grants application permissions on any API, "
+                       f"Microsoft Graph included, so it grants itself {GRAPH_ROLES}, then makes itself Global "
+                       "Administrator", 3, f"Remove the application permission {GRAPH_GRANTS} from {who}")
+        if GRAPH_APPS not in held:
+            continue
+        for oid, name in sorted(targets.items()):
+            if s.node(oid) != src:
+                g.add_edge(src, s.node(oid), f"{GRAPH_APPS} on Microsoft Graph: adds a credential to application "
+                           f"{name} and signs in as it", 1,
+                           f"Remove the application permission {GRAPH_APPS} from {who} (Application.ReadWrite.OwnedBy "
+                           "for a workload that manages its own applications)")
+        through = next((p for p in GRAPH_GROUPS if p in held), None)
+        for oid, group in sorted((entra.get("groups") or {}).items()) if through else []:
+            dst = s.node(oid)
+            # a role-assignable group is out of reach of a group permission; one whose flag was not read is left out
+            if dst and dst != src and group.get("assignable_to_role") is False:
+                g.add_edge(src, dst, f"{through} with {GRAPH_APPS} on Microsoft Graph: adds itself to group "
+                           f"{group.get('name') or oid}, and holds what the group holds", 1,
+                           f"Remove the application permission {through} from {who}, or give the roles of group "
+                           f"{group.get('name') or oid} to a role-assignable group")
 
 
 def _bridge_k8s_azure(az: dict, k8s: dict, g: AttackGraph) -> None:

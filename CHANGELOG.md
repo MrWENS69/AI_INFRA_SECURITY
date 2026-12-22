@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon azure`: **application permissions on Microsoft Graph**. A workload with
+  `RoleManagement.ReadWrite.Directory` or `AppRoleAssignment.ReadWrite.All` can make itself an administrator of
+  the directory without holding any directory role, and one with `Application.ReadWrite.All` signs in as the
+  other applications: these are now moves of the graph and a finding (`azure-graph-permission-escalation`).
+  Who holds them is read in one request on the Microsoft Graph service principal of the tenant, so a tool nobody
+  remembers or a managed identity without an Azure role is found too. Broad write permissions are a finding
+  without a move (`azure-graph-permission-broad`); a group that is not role-assignable is reached when the
+  workload may add itself to it. Each move is backed by Microsoft's own caution, quoted on the ticket. (#257)
+
 ## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
 
 Helm chart 0.3.3 (appVersion 0.4.3).

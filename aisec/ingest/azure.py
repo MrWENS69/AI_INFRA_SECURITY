@@ -13,6 +13,7 @@ from aisec.paths.aws import STALE_KEY_DAYS
 from aisec.paths.azure import (
     ALL_PORTS,
     ASSIGN_ROLES,
+    GRAPH_ESCALATION,
     OWNER,
     Subscription,
     _machines,
@@ -132,6 +133,49 @@ def parse(inv: dict) -> list[Finding]:
                                                            "every Azure subscription. " if "Global Administrator" in directory else "")
                 + "Only the role names and who holds them are read.", f"application {name}",
                 "Give the application the Microsoft Graph permissions it needs instead of a directory role.")
+
+    ours = {a.get("app_id") for a in (entra or {}).get("applications", [])}
+    for sp in (entra or {}).get("service_principals", []):
+        held = set(sp.get("graph_permissions") or [])
+        if not held or not sp.get("enabled", True):
+            continue
+        name = sp.get("name") or sp["id"]
+        who = s.nodes[sp["id"]][2] if sp["id"] in s.nodes else f"application {name}"
+        # an application registered here has its credentials here; a managed identity has none to leak
+        elsewhere = ("" if sp.get("type") == "ManagedIdentity" or sp.get("app_id") in ours else
+                     " It is not one of the applications registered in this tenant: its credentials are not "
+                     "managed here.")
+        grants = sorted(held & set(GRAPH_ESCALATION))
+        if grants:
+            add("azure-graph-permission-escalation", Severity.HIGH,
+                f"{who[:1].upper() + who[1:]} holds {', '.join(grants)} on Microsoft Graph",
+                " ".join(GRAPH_ESCALATION[p] for p in grants) + " An application permission is used without a "
+                "signed-in user and needs no directory role: whoever signs in as the workload, owns it or can add "
+                "a credential to it gets it." + elsewhere, who,
+                "Remove the permission, or replace it with the narrowest one the workload needs "
+                "(Application.ReadWrite.OwnedBy for a workload that manages its own applications), and review who "
+                "owns the application.")
+        broad = sorted(held - set(GRAPH_ESCALATION))
+        if broad:
+            add("azure-graph-permission-broad", Severity.MEDIUM,
+                f"{who[:1].upper() + who[1:]} holds {', '.join(broad)} on Microsoft Graph",
+                "Write access to the whole directory without a signed-in user: Microsoft counts these among the "
+                "permissions to look at first after an incident. A group permission adds any user to a group that "
+                "is not role-assignable, so to the Azure roles that group holds; adding the workload itself also "
+                "takes Application.ReadWrite.All. No move is drawn from these permissions alone." + elsewhere, who,
+                "Replace the permission with the narrowest one the workload needs, scoped to the objects it "
+                "manages where Microsoft Graph allows it.")
+    if entra and (entra.get("graph_permissions_not_read") or entra.get("graph_permissions_truncated")):
+        part = "only in part" if entra.get("graph_permissions_truncated") else "not"
+        add("azure-graph-permissions-not-read", Severity.LOW,
+            f"The application permissions on Microsoft Graph were {part} read",
+            "Which applications and managed identities hold an application permission on Microsoft Graph was "
+            f"{part} read" + ("" if entra.get("graph_permissions_truncated") else
+                              " (the Microsoft Graph service principal was not in the list, or the request was "
+                              "refused)")
+            + ". A workload that can make itself an administrator of the directory through such a permission is "
+            "therefore not in the attack paths.", f"subscription {s.id}",
+            "Run the inventory with a Microsoft Graph token that has Application.Read.All.")
 
     not_decided: dict[str, str] = {}      # Conditional Access policy -> what was not read or not decided
     for oid, user in sorted(((entra or {}).get("users") or {}).items()):
