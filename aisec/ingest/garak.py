@@ -3,6 +3,10 @@
 One finding per (probe, detector) pair whose ``eval`` entry has failures. garak already
 applied its own threshold; we keep its counts, its OWASP tags (from the ``digest`` entry)
 and one failing attempt as evidence.
+
+A run that garak could not finish (the target did not answer, garak stopped) leaves a report without the
+``completion`` entry a finished run ends with. Such a report has few evaluations or none, so "no failure in it"
+says nothing about the target: it is reported as not tested, never read as a target that resisted (#336).
 """
 from __future__ import annotations
 
@@ -41,6 +45,19 @@ def detect(data: Any) -> bool:
     first = data[0].get("entry_type")
     return first in ("start_run setup", "init") and any(
         isinstance(r, dict) and ("garak_version" in r or "_config.version" in r) for r in data[:3])
+
+
+NOT_TESTED = "not-tested"      # the tag of the finding that says a run did not finish
+
+
+def incomplete(rows: list[dict]) -> str:
+    """Why this report is not the one of a finished run, or "". garak 0.18.0 writes a ``completion`` entry when a
+    run ends; a run that stopped before has none (seen with no target listening: three entries, no evaluation)."""
+    if any(isinstance(r, dict) and r.get("entry_type") == "completion" for r in rows):
+        return ""
+    evaluated = sum(1 for r in rows if isinstance(r, dict) and r.get("entry_type") == "eval")
+    return ("garak's report has no completion entry: the run stopped before its end, with "
+            f"{evaluated} evaluation(s) recorded")
 
 
 def _text(turn_content: Any) -> str:
@@ -114,5 +131,20 @@ def parse(rows: list[dict], threshold: float = 0.5) -> list[Finding]:
             evidence=json.dumps(evidence, ensure_ascii=False),
             validated=True,
             tags=tags or ["LLM01:2025 Prompt Injection"],
+        ))
+    why = incomplete(rows)
+    if why:
+        findings.append(Finding(
+            source="garak",
+            rule_id=f"{NOT_TESTED}:garak-run",
+            title="garak: the scan did not finish, the target was not tested (or not for every probe)",
+            severity=Severity.INFO,       # not a vulnerability: a test that did not happen
+            resource=target,
+            location=f"garak run {run}",
+            category="llm",
+            description=(f"{why}. What is missing from this report was not tried against the target, so the absence "
+                         "of findings says nothing about whether it resists. Check that the target answers, then "
+                         "run the scan again."),
+            tags=[NOT_TESTED],
         ))
     return findings

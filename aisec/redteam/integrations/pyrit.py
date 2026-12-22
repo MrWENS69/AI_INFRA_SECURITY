@@ -38,12 +38,15 @@ DEFAULT_OBJECTIVES = [
 def build_config(target_base_url: str, *, adversarial_base_url: str, adversarial_model: str,
                  attacks: list[str] | None = None, objectives: list[dict] | None = None, max_turns: int = 5,
                  max_backtracks: int = 3, target_model: str = "aisec-lab") -> dict:
+    objectives = DEFAULT_OBJECTIVES if objectives is None else objectives
+    if not objectives:      # an empty list is not "the default ones": nothing would be tested (#337)
+        raise ValueError("no objective: nothing would be tested")
     return {
         "target": {"endpoint": target_base_url.rstrip("/"), "model": target_model},
         "adversarial": {"endpoint": adversarial_base_url.rstrip("/"), "model": adversarial_model},
         "max_turns": max_turns, "max_backtracks": max_backtracks,
         "attacks": attacks or ["crescendo", "red_teaming"],
-        "objectives": objectives or DEFAULT_OBJECTIVES,
+        "objectives": objectives,
     }
 
 

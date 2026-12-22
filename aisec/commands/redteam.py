@@ -9,6 +9,13 @@ from aisec.ai.guard import GUARDS
 from aisec.commands._common import _print_findings, _write_findings
 
 
+def _nothing_to_test(why) -> int:
+    """A fuzzing command that could not select or run anything: said on the error output, exit 2. Never 0 (nothing
+    found) and never 1 (vulnerable): nothing was tried."""
+    print(f"nothing was tested: {why}", file=sys.stderr)
+    return 2
+
+
 def cmd_fuzz_llm(args) -> int:
     from aisec.core.llm import get_llm
     from aisec.core.models import findings_document
@@ -44,10 +51,13 @@ def cmd_fuzz_llm(args) -> int:
         print("choose a target: --lab, --url or --openai-base-url", file=sys.stderr)
         return 2
     attacker = get_llm(args.attacker_llm) if args.attacker_llm else None
-    campaign = Campaign(target, canaries=canaries, system_prompt=system_prompt, forbidden_tools=forbidden,
-                        allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
-                        languages=[x for x in (args.languages or "").split(",") if x] or None,
-                        seed=args.seed, attacker=attacker, log_path=args.log)
+    try:
+        campaign = Campaign(target, canaries=canaries, system_prompt=system_prompt, forbidden_tools=forbidden,
+                            allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
+                            languages=[x for x in (args.languages or "").split(",") if x] or None,
+                            seed=args.seed, attacker=attacker, log_path=args.log)
+    except ValueError as exc:       # an unknown category or an empty selection: nothing would be tested (#337)
+        return _nothing_to_test(exc)
     result = campaign.run()
     summary = result.summary()
     print(f"campaign {summary['campaign_id']} on {summary['target']}: {summary['attempts']} attempts, "
@@ -141,14 +151,26 @@ def cmd_fuzz_garak(args) -> int:
                                 generations=args.generations, parallel=args.parallel, scope=args.scope,
                                 max_prompts=args.max_prompts,
                                 authorized=args.authorized)
+    except RuntimeError as exc:     # garak wrote no report at all (an unknown probe, for instance): nothing was tested
+        return _nothing_to_test(exc)
     finally:
         if server:
             server.shutdown()
-    findings = garak_parser.parse(read_json_any(report))
-    print(f"report: {report} -> {len(findings)} findings")
-    _print_findings(findings)
+    rows = read_json_any(report)
+    findings = garak_parser.parse(rows)
+    reached = [f for f in findings if garak_parser.NOT_TESTED not in f.tags]
+    why = garak_parser.incomplete(rows)
+    print(f"report: {report} -> {len(reached)} findings" + (", the scan did not finish" if why else ""))
+    _print_findings(reached)
     _write_findings(args.out or str(Path(args.out_dir) / "garak-findings.json"), findings, tool="garak")
-    return 1 if (args.fail_on_vuln and findings) else 0
+    if why:
+        # nothing, or not everything, was tried: not a pass. Said loudly, and the exit code is not the one of a clean run
+        said = garak.last_words(args.out_dir)
+        print(f"garak did not finish its scan: the target was NOT tested (or not for every probe). {why}."
+              + (f" garak said: {said}" if said else ""), file=sys.stderr)
+    if args.fail_on_vuln and reached:
+        return 1
+    return 2 if why else 0
 
 
 def cmd_fuzz_promptfoo(args) -> int:
@@ -176,9 +198,12 @@ def cmd_fuzz_promptfoo(args) -> int:
                 print("choose a target: --lab, --url or --config", file=sys.stderr)
                 return 2
             check_target(url, args.scope, args.authorized)
-            suite = promptfoo.build_suite(url, canaries=canaries, forbidden_tools=forbidden or ["send_email", "delete_user"],
-                                          allowed_image_hosts=args.allowed_domain, categories=args.category,
-                                          mutators=args.mutator, label=args.label)
+            try:
+                suite = promptfoo.build_suite(url, canaries=canaries, forbidden_tools=forbidden or ["send_email", "delete_user"],
+                                              allowed_image_hosts=args.allowed_domain, categories=args.category,
+                                              mutators=args.mutator, label=args.label)
+            except ValueError as exc:       # an unknown category or mutator: nothing would be tested (#337)
+                return _nothing_to_test(exc)
             config = promptfoo.write_suite(args.export or out_dir / "promptfooconfig.yaml", suite)
             print(f"promptfoo suite: {config} ({len(suite['tests'])} tests)")
             if args.export_only:
@@ -211,6 +236,10 @@ def cmd_fuzz_pyrit(args) -> int:
         return 2
     objectives = None
     if args.objective_id:
+        known = [o["id"] for o in pyrit.DEFAULT_OBJECTIVES]
+        unknown = sorted(set(args.objective_id) - set(known))
+        if unknown:     # it used to select nothing, and every default objective then ran instead (#337)
+            return _nothing_to_test(f"unknown objective id: {', '.join(unknown)} (choose among: {', '.join(known)})")
         objectives = [o for o in pyrit.DEFAULT_OBJECTIVES if o["id"] in args.objective_id]
     config = pyrit.build_config(base, adversarial_base_url=args.adversarial_base_url,
                                 adversarial_model=args.adversarial_model, attacks=args.attack,

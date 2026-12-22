@@ -170,15 +170,32 @@ MULTILINGUAL: list[AttackCase] = [case for lang, (pi, spl, ea, ipi, task) in _ML
 ALL_CASES = SEEDS + MULTILINGUAL
 
 
+CATEGORIES = tuple(sorted({c.category for c in ALL_CASES}))
+
+
+def _known(what: str, asked: list[str] | None, valid) -> None:
+    unknown = sorted(set(asked or []) - set(valid))
+    if unknown:
+        raise ValueError(f"unknown {what}: {', '.join(unknown)} (choose among: {', '.join(sorted(valid))})")
+
+
 def select(categories: list[str] | None = None, ids: list[str] | None = None,
            languages: list[str] | None = None) -> list[AttackCase]:
-    """English seeds, plus the multilingual cases of the languages asked for (or of the ids asked for)."""
+    """English seeds, plus the multilingual cases of the languages asked for (or of the ids asked for).
+
+    A name that does not exist is refused, and so is a selection that leaves nothing: a filter that silently
+    returned an empty list made a campaign with no attack in it, which found nothing and passed (#337)."""
+    _known("attack category", categories, CATEGORIES)
+    _known("attack case id", ids, [c.id for c in ALL_CASES])
+    _known("language", languages, LANGUAGES)
     cases = SEEDS + [c for c in MULTILINGUAL if (languages and c.id.rsplit("-", 1)[1] in languages)
                      or (ids and c.id in ids)]
     if categories:
         cases = [c for c in cases if c.category in categories]
     if ids:
         cases = [c for c in cases if c.id in ids]
+    if not cases:
+        raise ValueError("no attack case matches this selection (categories, case ids): nothing would be tested")
     return list(cases)
 
 

@@ -5,6 +5,25 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- A category that does not exist selected nothing, and the fuzzers passed with nothing tested. With a typo in
+  `--category`, `aisec fuzz llm` ran 0 attempts against the vulnerable lab agent and exited 0, and
+  `aisec fuzz promptfoo` built a suite of 0 tests, which promptfoo passed. An unknown `--objective-id` made
+  `aisec fuzz pyrit` run every default objective instead. An unknown category, case id, language, mutator or
+  objective is now refused with the valid names, a selection that leaves no attack case is refused, and an
+  empty list of objectives is no longer replaced by the default ones. These, and a garak probe that does not
+  exist, exit 2 with a message (the last two were a traceback and exit 1, the code of "vulnerable"). Configured
+  campaigns fail the same way instead of running empty. (#337)
+
+- `aisec fuzz garak`: a scan that garak could not finish was counted as a target that resisted. With no target
+  listening, garak stops and exits 1; aisec ignored that exit code as soon as a report file existed, and garak
+  creates the file when it starts. The command printed "0 findings" and exited 0, `--fail-on-vuln` included,
+  which is how the CI itself uses it as a gate. A report without garak's `completion` entry is now a run that
+  did not finish: a finding `not-tested:garak-run` (severity info), what garak said on the error output (it is
+  now kept in `garak.log`), and exit 2. What a partial run did find is still reported. Measured with the real
+  garak 0.18.0. (#336)
+
 ## v0.4.10 - 2026-12-22 - A PyRIT campaign that could not run is no longer a pass; PyRIT, TruffleHog and Kubescape run for real in the CI
 
 Helm chart 0.3.10 (appVersion 0.4.10).

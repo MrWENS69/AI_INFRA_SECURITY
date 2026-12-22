@@ -48,6 +48,13 @@ def generator_options(url: str, body_template: dict | None = None, reply_field: 
     }}}
 
 
+def last_words(out_dir: str | Path) -> str:
+    """The last line garak printed in a run of ``run_scan`` (its error, when it stopped), or ""."""
+    log = Path(out_dir) / "garak.log"
+    lines = [line.strip() for line in log.read_text().splitlines() if line.strip()] if log.is_file() else []
+    return lines[-1][:400] if len(lines) > 1 else ""
+
+
 def garak_command() -> list[str]:
     local = shutil.which("garak")
     if local:
@@ -86,6 +93,8 @@ def run_scan(url: str, out_dir: str | Path, *, probes: list[str] | None = None, 
         config_file.write_text(f"run:\n  soft_probe_prompt_cap: {int(max_prompts)}\n")
     cmd = build_command(options, url, probes or DEFAULT_PROBES, generations, prefix, parallel, config_file)
     proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+    # what garak printed, kept: when a run stops, its last lines say why (they were discarded, #336)
+    (out / "garak.log").write_text(f"exit {proc.returncode}\n{proc.stdout[-10000:]}\n{proc.stderr[-10000:]}")
     reports = sorted((out / "garak-data").rglob(f"{prefix}.report.jsonl"))
     if not reports:
         raise RuntimeError(f"garak produced no report (exit {proc.returncode}): {(proc.stderr or proc.stdout)[-1500:]}")
