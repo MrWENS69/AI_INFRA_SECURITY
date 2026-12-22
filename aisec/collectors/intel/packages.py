@@ -445,6 +445,19 @@ def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str
                       **({"ubuntu_pro": state} if state else {})}
 
 
+# "nodejs:22" in "Important: nodejs:22 security update": a module and its stream, as the title of an advisory names them
+_STREAM_NAMED = re.compile(r"(?<![\w.+-])([A-Za-z0-9][\w.+-]*:[A-Za-z0-9][\w.+-]*)(?![\w+-])")
+
+
+def _module_streams(name: str, version: str, built: dict[str, list[tuple]], modules: dict[str, str]) -> set[str] | None:
+    """None for a source package that was not built for a module; otherwise the module streams rpm gives for its
+    installed packages ("nodejs:20"), which is empty on a host that does not say them."""
+    made = built.get(name, [])
+    if not updateinfo.modular(version) and not any(updateinfo.modular(v) for _, v in made):
+        return None
+    return {modules[b] for b, v in made if updateinfo.modular(v) and b in modules}
+
+
 def _epoch_unknown(sources: list[tuple], built: dict[str, list[tuple]]) -> set[str]:
     """The source packages whose epoch a package list does not give. rpm records, for each installed binary, its
     own epoch and the source rpm it was built from (``lvm2-2.03.14-15.el8_10.3.src.rpm``): the version and release
@@ -464,8 +477,11 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
     eco = updateinfo.label(os_) or ""
     sources = [tuple(p) for p in (inv.get("packages") or {}).get("sources") or [] if len(p) == 2]
     built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
+    # the module stream of each installed package that was built for one, as rpm records it ("nodejs:20")
+    modules = {str(k): str(v) for k, v in ((inv.get("packages") or {}).get("modules") or {}).items()}
     before = len(repos.errors)
-    listed = repos.advisories(os_, {n for n, _ in sources} | {b for made in built.values() for b, _ in made})
+    listed = repos.advisories(os_, {n for n, _ in sources} | {b for made in built.values() for b, _ in made},
+                              streams=frozenset(modules.values()))
     unread = list(dict.fromkeys(repos.errors[before:]))        # what this lookup could not read
     if listed is None:
         return [], {"host": host, "ecosystem": None, "packages": len(sources),
@@ -473,20 +489,27 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
                               + (f" ({'; '.join(unread)})" if unread else "")}
     per_package: dict[tuple[str, str], tuple[list[dict], int]] = {}
     unknown = _epoch_unknown(sources, built)
-    streams = 0     # installed packages built for a module stream: which stream is enabled is not in a package list
+    streams = 0     # source packages built for a module stream on a host that does not say which: not compared
+    compared = 0    # ... and those compared with the advisories of their own stream
     for name, version in sources:
         found: dict[str, dict] = {}
-        if updateinfo.modular(version) or any(updateinfo.modular(v) for _, v in built.get(name, [])):
-            streams += 1
-            continue
+        made = built.get(name, [])
+        if updateinfo.modular(version) or any(updateinfo.modular(v) for _, v in made):
+            if not any(b in modules for b, v in made if updateinfo.modular(v)):
+                streams += 1
+                continue
+            compared += 1
         # the installed binary packages with the binary packages an advisory ships, the source with the sources
         for key, installed in [*([((name, True), version)] if name not in unknown else []),
-                               *(((b, False), v) for b, v in built.get(name, []))]:
-            if updateinfo.modular(installed):
+                               *(((b, False), v) for b, v in made)]:
+            # a package of a module stream: only with what an advisory ships for that stream, and only as a binary
+            # package (its source is not listed with a stream); any other package: only with what has no stream
+            stream = modules.get(key[0]) if updateinfo.modular(installed) and not key[1] else None
+            if updateinfo.modular(installed) and stream is None:
                 continue
             have = package_versions.evr(installed)
             for entry in listed.get(key, []):
-                if package_versions.rpm_newer(entry["evr"], have) and (
+                if entry.get("module") == stream and package_versions.rpm_newer(entry["evr"], have) and (
                         entry["id"] not in found or package_versions.rpm_newer(entry["evr"], found[entry["id"]]["evr"])):
                     found[entry["id"]] = entry
         if found:
@@ -521,6 +544,7 @@ def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tu
                       **({"sources_epoch_unknown": left} if left else {}),
                       **({"checksum": "sha1"} if repos.sha1_only(os_) else {}),
                       **({"module_streams_not_compared": streams} if streams else {}),
+                      **({"module_streams_compared": compared} if compared else {}),
                       **({"repositories_not_read": unread} if unread else {})}
 
 
@@ -546,8 +570,15 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
     # a source whose epoch is not known (no installed binary has its version) is not asked by its own name, as if
     # its epoch were 0: its installed binaries are, with their exact version
     unknown = _epoch_unknown(sources, built)
-    by_name = [src for src in sources if src[0] not in unknown]
-    asked = list(dict.fromkeys(by_name + [b for name, _ in sources for b in built.get(name, [])]))
+    # packages built for a module stream (AppStream modules of release 8 and 9). A stream gets the advisories of
+    # that stream only, and OSV answers with those of every stream of the module (asked for a nodejs of the stream
+    # 20, it returns the advisories fixed by a nodejs 22, 24 and 26 too). So: on a host that does not say the
+    # stream of such a package, it is not asked at all; where rpm gave it, its advisories are sorted below.
+    modules = {str(k): str(v) for k, v in ((inv.get("packages") or {}).get("modules") or {}).items()}
+    streams = {src: found for src in sources if (found := _module_streams(*src, built, modules)) is not None}
+    silent = {src for src, found in streams.items() if not found}
+    by_name = [src for src in sources if src[0] not in unknown and src not in silent]
+    asked = list(dict.fromkeys(by_name + [b for src in sources if src not in silent for b in built.get(src[0], [])]))
     ecos = tuple(repositories(inv.get("os")))   # one ecosystem, or every repository / module of the release
     answers: dict[tuple[str, str], list[str]] = {}
     for one in ecos:
@@ -555,9 +586,25 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
             answers.setdefault(pkg, []).extend(ids)
     hits: dict[tuple[str, str], list[str]] = {}
     for src in sources:
+        if src in silent:
+            continue
         ids = [i for pkg in [*([src] if src[0] not in unknown else []), *built.get(src[0], [])] for i in answers.get(pkg, [])]
         if ids:
             hits[src] = list(dict.fromkeys(ids))
+    # the only place an advisory of these distributions says its stream is its title ("nodejs:22 security
+    # update"): an advisory is kept for a package of a module when its title names the stream of that package.
+    # One whose title names no stream cannot be given to a stream: it is counted, and not reported.
+    unnamed: set[str] = set()
+    labelled = {src: found for src, found in streams.items() if found and src in hits}
+    if labelled:
+        every_id = sorted({i for src in labelled for i in hits[src]})
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            titles = {i: _STREAM_NAMED.findall(str(d.get("summary") or "")) for i, d in zip(every_id, pool.map(client.vuln, every_id))}
+        for src, found in labelled.items():
+            unnamed |= {i for i in hits[src] if not titles[i]}
+            hits[src] = [i for i in hits[src] if found & set(titles[i])]
+            if not hits[src]:
+                del hits[src]
     wanted: dict[tuple[str, str], list[str]] = {}
     skipped = 0
     for pkg, ids in hits.items():
@@ -582,4 +629,10 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
         summary["streams_enabled"] = list(undecided)
     if unknown & {name for name, _ in sources}:
         summary["sources_epoch_unknown"] = len(unknown & {name for name, _ in sources})
+    if silent:
+        summary["module_streams_not_compared"] = len(silent)
+    if len(streams) > len(silent):
+        summary["module_streams_compared"] = len(streams) - len(silent)
+    if unnamed:
+        summary["module_advisories_without_stream"] = len(unnamed)
     return findings, summary

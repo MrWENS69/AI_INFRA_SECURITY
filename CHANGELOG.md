@@ -12,6 +12,15 @@ minor version may change Python import paths, never the command line without a n
   SHA-256 for amd64 and arm64 and follows the weekly check of pinned tools. Until now the `scan-secrets` and
   `scan-kubescape` collectors could be scheduled on an image that had neither tool. (#330)
 
+- Host packages of a module stream (Oracle Linux 8 and 9: `nodejs`, `postgresql`, `php`... as modules) are now
+  compared with the security advisories of their own stream, instead of being counted and left out.
+  `aisec recon host` asks rpm which module and stream each installed package was built for (one more read-only
+  query: the names and rpm's modularity label), and the advisories of a repository are read for those streams
+  only. Checked on Oracle's own Node.js 20 image for Oracle Linux 8, read with rpm: its build of September
+  2024 gets the five advisories of the stream 20 and the build to install (the one today's image has), and
+  none of the newer builds the repository ships for the streams 22, 24 and 26; today's image gets nothing. A
+  host that does not say the stream of its packages is treated as before. (#284)
+
 ### Changed
 
 - The comparison of Alpine package versions is now checked against apk itself, as rpm's and dpkg's are against
@@ -22,6 +31,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- Host packages of a module stream on AlmaLinux, Rocky Linux and Red Hat Enterprise Linux (looked up in OSV)
+  were told the advisories of every stream of their module: OSV answers that way, and only the title of an
+  advisory names its stream. For the nodejs:20 build AlmaLinux 8.9 shipped, 35 vulnerabilities were reported
+  and a build of the stream 26 was proposed as the fix. Such a package now gets the advisories whose title
+  names its own stream (6, and a build of the stream 20), read from rpm by `aisec recon host`. An advisory of a
+  module whose title names no stream is left out and counted; on a host that does not say the stream of its
+  packages, they are no longer asked, and counted. (#284)
 - The always-on mode: a scheduled collector that failed was only a line in the log. With a collector whose
   program is missing (the container image has neither TruffleHog nor Kubescape unless built with them),
   `aisec watch` logged a warning at each cycle, `aisec collect` printed the error and exited 0, and

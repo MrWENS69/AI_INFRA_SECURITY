@@ -1448,6 +1448,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   version, and the output counts such sources. Before that, the current AlmaLinux 8 image was told to update
   lvm2 to an older build than the one it has. On the Rocky Linux 9.3 minimal container
   image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
+  Packages of a **module stream** (release 8 and 9: `nodejs`, `postgresql`, `php`... as modules): OSV answers
+  for a `nodejs` of the stream 20 with the advisories of every stream of the module, and only the title of an
+  advisory says which stream it is for ("Important: nodejs:22 security update"). So a package of a module is
+  given the advisories whose title names its own stream, which `aisec recon host` reads from rpm (the
+  `Modularitylabel` tag of each package). For the nodejs:20 build AlmaLinux 8.9 shipped, that is 6 advisories
+  and a build of the stream 20 to install, where 35 were reported before, with a build of the stream 26 as the
+  fix. An advisory of a module whose title names no stream (6 of 490 on AlmaLinux 8 when this was written)
+  cannot be given to a stream: it is left out, and counted in the output. On a host that does not say the
+  stream of its packages, they are not asked at all, and counted.
 - **openSUSE Leap**: advisories are filed under the source package, and OSV has no severity for them: the
   packages with a fix to install come as one finding that says "not rated by the distribution in OSV" (a
   vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119
@@ -1533,12 +1542,18 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   package older than the one an advisory ships has that fix to install; the severity is the distribution's own
   rating. What differs from the others: a vulnerability that has no fix yet is not in that source (no
   `host-packages-no-fix`), and each finding says where it was read.
-  - Packages of a **module stream** (Oracle Linux 8 and 9: `nodejs`, `postgresql`, `php`... as modules) are not
-    compared: DNF, "Packages from inactive streams are filtered out", and a package list does not say which
-    stream is enabled. They are recognized by their release (`.module+el8...`), which is how every package of a
-    module is written in Oracle's own advisories (a reading of the data, not a sentence of the vendor); the
-    installed ones are counted in the output. Without that, Oracle Linux 8.10 was proposed a `python-six` of a
-    module it does not use.
+  - Packages of a **module stream** (Oracle Linux 8 and 9: `nodejs`, `postgresql`, `php`... as modules) are
+    compared with the advisories of their own stream, and of no other: DNF, "Packages from inactive streams are
+    filtered out". `aisec recon host` asks rpm which module and stream each package was built for (the
+    `Modularitylabel` tag of rpm, `nodejs:20:...`: the names and that label, nothing else), and an advisory says
+    for which stream it ships its packages (`<module name="nodejs" stream="20">`). On Oracle's own Node.js 20
+    image of September 2024, that gives the five advisories of the stream 20 and the build to install, and none
+    of the newer builds the same repository ships for the streams 22, 24 and 26. A package of a module is
+    recognized by its release (`.module+el8...`), which is how every package of a module is written in Oracle's
+    own advisories (a reading of the data, not a sentence of the vendor). On a host that does not say the stream
+    (an inventory collected before, or an rpm that does not know the tag), such packages are counted in the
+    output and not compared. Without that rule, Oracle Linux 8.10 was proposed a `python-six` of a module it
+    does not use.
   - A mirror list is only followed on the host it came from, a file that does not have its checksum is refused,
     and a repository that cannot be read is said (`a repository could not be read, so fixes may be missing`).
   - **A repository that is no longer fed is reported** (`host-advisories-stopped`, medium): the output gives

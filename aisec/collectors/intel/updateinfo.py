@@ -64,8 +64,9 @@ def _zstd(packed: bytes) -> bytes:
 
 def modular(release: str) -> bool:
     """Was this package built for a module stream (AppStream modules of release 8 and 9)? Its release then carries
-    ``.module`` (``9.module+el8.3.0+7824+e0098946``). Such a package is offered only when its stream is enabled,
-    and a package list does not say which streams are: it is never compared here."""
+    ``.module`` (``9.module+el8.3.0+7824+e0098946``). Such a package is offered only when its stream is enabled:
+    it is compared with the advisories of its own stream when the host says which one that is (rpm's modularity
+    label of the installed package), and with nothing otherwise."""
     return ".module" in release
 
 
@@ -182,11 +183,13 @@ class Repositories:
             self.errors.append(f"{urlparse(base).hostname}: the updateinfo could not be decompressed")
             return None
 
-    def advisories(self, os_: dict, names: set[str]) -> dict[tuple[str, bool], list[dict]] | None:
+    def advisories(self, os_: dict, names: set[str], streams: frozenset[str] = frozenset()
+                   ) -> dict[tuple[str, bool], list[dict]] | None:
         """(package name, is it a source package?) -> the security advisories that ship it ({id, title, severity,
-        cves, evr}), for the names given. An advisory lists the binary packages it ships, and some repositories the
-        source package too: the two are kept apart, a source and a binary may share a name and not a version.
-        None when no repository of the release could be read."""
+        cves, evr, module}), for the names given. An advisory lists the binary packages it ships, and some
+        repositories the source package too: the two are kept apart, a source and a binary may share a name and not
+        a version. ``module`` is None, or the module stream the package was built for ("nodejs:20"): the advisories
+        of a module are read for the ``streams`` given only. None when no repository of the release could be read."""
         out: dict[tuple[str, bool], list[dict]] = {}
         read = 0
         for base in self.bases(os_):
@@ -200,7 +203,7 @@ class Repositories:
                 for update in _updates(data):
                     issued = update.find("issued")
                     latest = max(latest, (issued.get("date") or "")[:10] if issued is not None else "")
-                    shipped = _shipped(update, names)
+                    shipped = _shipped(update, names, streams)
                     if not shipped:
                         continue
                     entry = {"id": (update.findtext("id") or "").strip(),
@@ -209,8 +212,8 @@ class Repositories:
                              # a reference of type cve, or (Fedora) the CVE named in the title of a bug report
                              "cves": sorted({cve for ref in update.iter("reference") for cve in _CVE.findall(
                                  f"{ref.get('id', '') if ref.get('type') == 'cve' else ''} {ref.get('title', '')}")})}
-                    for key, version in shipped.items():
-                        out.setdefault(key, []).append({**entry, "evr": version})
+                    for (name, source, stream), version in shipped.items():
+                        out.setdefault((name, source), []).append({**entry, "evr": version, "module": stream})
             except ElementTree.ParseError:
                 self.errors.append(f"{urlparse(base).hostname}: the updateinfo is not XML")
                 self._read[base] = None
@@ -240,20 +243,26 @@ def _updates(data: bytes):
             element.clear()
 
 
-def _shipped(update, names: set[str]) -> dict[tuple[str, bool], tuple[int, str, str]]:
-    """(name, is it a source package?) -> the highest (epoch, version, release) an advisory ships, for the names
-    given. The packages of a module stream are left out."""
-    shipped: dict[tuple[str, bool], tuple[int, str, str]] = {}
+def _shipped(update, names: set[str], streams: frozenset[str] = frozenset()
+             ) -> dict[tuple[str, bool, str | None], tuple[int, str, str]]:
+    """(name, is it a source package?, its module stream or None) -> the highest (epoch, version, release) an
+    advisory ships, for the names given. A collection that names a module (``<module name="nodejs" stream="20"``)
+    holds the packages built for that stream: it is read when ``streams`` has it ("nodejs:20"), and left out
+    otherwise. Outside such a collection, a package whose release says it was built for a module is left out: the
+    advisory does not say there for which stream (Oracle lists the source packages of a module that way)."""
+    shipped: dict[tuple[str, bool, str | None], tuple[int, str, str]] = {}
     for collection in update.iter("collection"):
-        if collection.find("module") is not None:
+        module = collection.find("module")
+        stream = None if module is None else f"{module.get('name') or ''}:{module.get('stream') or ''}"
+        if stream is not None and stream not in streams:
             continue
         for package in collection.iter("package"):
             release = package.get("release") or ""
-            if package.get("name") not in names or modular(release):
+            if package.get("name") not in names or (stream is None and modular(release)):
                 continue
             epoch = package.get("epoch") or "0"
             found = (int(epoch) if epoch.isdigit() else 0, package.get("version") or "", release)
-            key = (package.get("name"), package.get("arch") == "src")
+            key = (package.get("name"), package.get("arch") == "src", stream)
             if key not in shipped or rpm_newer(found, shipped[key]):
                 shipped[key] = found
     return shipped

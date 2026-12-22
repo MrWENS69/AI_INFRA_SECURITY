@@ -15,6 +15,7 @@ from aisec.collectors.host.linux import (
     SshRunner,
     parse_enabled_repos,
     parse_nginx,
+    parse_rpm_modules,
     parse_sshd,
     rhel_stream,
 )
@@ -450,3 +451,26 @@ def test_ubuntu_pro_is_read_from_canonicals_client_and_nothing_of_the_subscripti
     runner = FixtureRunner("weak")
     inv = HostRecon(runner, "web-1").collect()
     assert COMMANDS["ubuntu_pro"] in runner.commands and "ubuntu_pro" not in inv["os"]
+
+
+def test_the_module_stream_of_each_package_is_read_from_rpm():
+    """rpm records, for a package built for a module, the module and stream it was built for: the fixtures are
+    rpm's own answers on Oracle's Node.js 20 image for Oracle Linux 8 (its rpm 4.14.3 knows the tag)."""
+    assert parse_rpm_modules("nodejs\tnodejs:20:8100020240826075257:e155f54d\nbash\t(none)\n\nbroken\nx\t:20:1:a\ny\tphp\n") == {
+        "nodejs": "nodejs:20"}
+    packages_, labels = (FIX / "ol-8.10-nodejs20-rpm_packages.txt").read_text(), (FIX / "ol-8.10-nodejs20-rpm_modules.txt").read_text()
+    oracle = (FIX / "ol-8.10-os-release.txt").read_text()
+    # a label for a package that is not installed is not kept
+    runner = Answers("hardened", os=oracle, rpm_packages=packages_, rpm_modules=labels + "ghost\tphp:8.2:1:a\n",
+                     dpkg_packages="", apk_packages="")
+    inv = HostRecon(runner, "web-1").collect()
+    assert (inv["os"]["id"], inv["os"]["version"]) == ("ol", "8.10")
+    assert inv["packages"]["modules"] == {"nodejs": "nodejs:20", "nodejs-docs": "nodejs:20",
+                                          "nodejs-full-i18n": "nodejs:20", "npm": "nodejs:20"}
+    # one more query of rpm, which only reads: the names and that label, no other field
+    assert COMMANDS["rpm_modules"] in runner.commands
+    assert COMMANDS["rpm_modules"] == "rpm -qa --qf '%{NAME}\\t%{MODULARITYLABEL}\\n' 2>/dev/null | grep -v '(none)$'"
+    # an rpm that does not know the tag answers nothing there: the package list is unchanged, without streams
+    quiet = HostRecon(Answers("hardened", os=oracle, rpm_packages=packages_, rpm_modules="", dpkg_packages="",
+                              apk_packages=""), "web-1").collect()
+    assert "modules" not in quiet["packages"] and quiet["packages"]["sources"] == inv["packages"]["sources"]

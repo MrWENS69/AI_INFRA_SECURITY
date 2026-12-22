@@ -1,0 +1,4 @@
+nodejs	1:20.11.1-1.module_el8.9.0+3775+d8460d35	nodejs-20.11.1-1.module_el8.9.0+3775+d8460d35.src.rpm
+nodejs-docs	1:20.11.1-1.module_el8.9.0+3775+d8460d35	nodejs-20.11.1-1.module_el8.9.0+3775+d8460d35.src.rpm
+nodejs-full-i18n	1:20.11.1-1.module_el8.9.0+3775+d8460d35	nodejs-20.11.1-1.module_el8.9.0+3775+d8460d35.src.rpm
+npm	1:10.2.4-1.20.11.1.1.module_el8.9.0+3775+d8460d35	nodejs-20.11.1-1.module_el8.9.0+3775+d8460d35.src.rpm
