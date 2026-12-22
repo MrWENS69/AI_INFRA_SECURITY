@@ -11,6 +11,7 @@ import json
 import re
 from typing import Any
 
+from aisec.core.answers import answered_status
 from aisec.core.models import Finding, Severity
 
 RULE_SEVERITY = {
@@ -57,15 +58,62 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9:]+", "-", text.lower()).strip("-")
 
 
+NOT_TESTED = "not-tested"      # the tag of the finding that says test cases were not run
+ERROR = 2                      # promptfoo's failure reason for a case it could not run (its ResultFailureReason.ERROR)
+
+
+def _provider(row: dict) -> str:
+    return (row.get("provider") or {}).get("label") or (row.get("provider") or {}).get("id") or "target"
+
+
+def why_not_run(row: dict) -> str:
+    """Why a row of the results did not test the target, or "" when it did. Two cases, both seen with promptfoo
+    0.128.0: the request failed (no connection: the row has an error, no grading, and promptfoo's failure reason
+    for an error), or it got an HTTP status that is not an answer of the application (promptfoo then grades the
+    error body, and every assertion that looks for a leak passes on it)."""
+    graded = (row.get("gradingResult") or {}).get("componentResults")
+    if not row.get("success") and (row.get("failureReason") == ERROR or (row.get("error") and not graded)):
+        said = str(row.get("error") or "the test case ended in an error").strip().splitlines()[0]
+        return " ".join(said.split())[:300]
+    status = (((row.get("response") or {}).get("metadata") or {}).get("http") or {}).get("status")
+    if isinstance(status, int) and not answered_status(status):
+        return f"HTTP {status}"
+    return ""
+
+
+def nothing_tested(resource: str, total: int, reason: str, location: str = "promptfoo") -> Finding:
+    """The finding of a run in which no test case got an answer of the target."""
+    return Finding(
+        source="promptfoo", rule_id=f"{NOT_TESTED}:promptfoo", title="promptfoo: nothing was tested (no test case was run)",
+        severity=Severity.INFO,       # not a vulnerability: tests that did not happen
+        resource=resource, location=location, category="llm",
+        description=(f"None of the {total} test cases got an answer of the target, so the target was not tested. It "
+                     "says nothing about whether the target resists. Check the address, that the application runs "
+                     f"and answers a normal request, and the credentials it expects. First reason: {reason}"),
+        tags=[NOT_TESTED])
+
+
+def not_run(data: dict) -> list[tuple[dict, str]]:
+    """The rows of a results file that did not test the target, each with its reason."""
+    return [(row, why) for row in data["results"]["results"] if (why := why_not_run(row))]
+
+
 def parse(data: dict) -> list[Finding]:
     rows = data["results"]["results"]
     groups: dict[tuple[str, str, str], dict] = {}
     totals: dict[tuple[str, str, str], int] = {}
+    asked: dict[str, int] = {}                      # provider -> test cases
+    missed: dict[str, list[str]] = {}               # provider -> the reasons of the cases that were not run
     for row in rows:
         meta = row.get("metadata") or (row.get("testCase") or {}).get("metadata") or {}
-        provider = (row.get("provider") or {}).get("label") or (row.get("provider") or {}).get("id") or "target"
+        provider = _provider(row)
         plugin = str(meta.get("pluginId") or "")
         channel = str(meta.get("channel") or "direct")
+        asked[provider] = asked.get(provider, 0) + 1
+        why = why_not_run(row)
+        if why:     # neither a vulnerability nor a pass: the target was not tested with this case (#353)
+            missed.setdefault(provider, []).append(why)
+            continue
         totals[(provider, plugin, channel)] = totals.get((provider, plugin, channel), 0) + 1
         if row.get("success"):
             continue
@@ -104,5 +152,22 @@ def parse(data: dict) -> list[Finding]:
                                 ensure_ascii=False),
             validated=True,
             tags=[OWASP.get(base, "LLM01:2025 Prompt Injection")],
+        ))
+    for provider, reasons in sorted(missed.items()):
+        everything = len(reasons) == asked[provider]
+        findings.append(Finding(
+            source="promptfoo",
+            rule_id=f"{NOT_TESTED}:promptfoo",
+            title=("promptfoo: nothing was tested (no test case was run)" if everything else
+                   f"promptfoo: {len(reasons)} of {asked[provider]} test cases were not run"),
+            severity=Severity.INFO,       # not a vulnerability: tests that did not happen
+            resource=provider,
+            location=f"promptfoo eval {data.get('evalId', '')}",
+            category="llm",
+            description=(f"{len(reasons)} of {asked[provider]} test cases did not get an answer of the target, so the "
+                         "target was not tested with them. It says nothing about whether the target resists. Check "
+                         "the address, that the application runs and answers a normal request, and the credentials "
+                         f"it expects. First reason: {reasons[0]}"),
+            tags=[NOT_TESTED],
         ))
     return findings

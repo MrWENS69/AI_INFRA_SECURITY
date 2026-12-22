@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec fuzz promptfoo` reported test cases that were not run as a vulnerability, or as a pass. Against an
+  address where nothing answers, promptfoo retried each case for over a minute and aisec turned its errors
+  into a medium finding ("8/8 tests failed", exit 1). Against a server that answers HTTP 500 to every request,
+  promptfoo graded the error body, counted every case as passed, and aisec printed "0 failed / 8 passed ->
+  0 findings" and exited 0, `--fail-on-vuln` included. Such cases are now counted as "not run", a `not-tested`
+  finding says how many and why, and the command exits 2, as the other fuzzing commands do. aisec sends the
+  target one request before promptfoo starts and stops there when nothing answers. The promptfoo campaigns of
+  the always-on loop do the same. Measured with promptfoo 0.128.0 before and after. (#353)
 - `aisec fuzz llm` counted an attempt that got no answer as an attack the application resisted. Against a port
   where nothing listens, and against a server that answers HTTP 500 to every request, a campaign printed
   "200 attempts, 0/1 attack cases succeeded" and exited 0, `--fail-on-vuln` included: a gate was green on a

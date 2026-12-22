@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 
 import requests
 
+from aisec.core.answers import answered_status
 from aisec.core.scope import check_target
 
 
@@ -23,18 +24,11 @@ class TargetResponse:
     error: str = ""
 
 
-# HTTP statuses that say a request did not get to an answer of the application: no valid credentials (401), no
-# such resource (404), a method the resource does not support (405), too many requests (429), and every 5xx (the
-# server failed to fulfil the request). RFC 9110 and RFC 6585. The other 4xx are kept as answers: a guard or a
-# gateway may refuse a prompt with 400, 403 or 422, which is the application resisting. That split is aisec's.
-NOT_ANSWERED = frozenset({401, 404, 405, 429})
-
-
 def answered(resp: TargetResponse) -> bool:
     """Did the application answer? Not when nothing came back (status 0: no connection, a timeout), nor when the
-    status says the request did not get to an answer. An attempt that was not answered has tried nothing: it is
-    not an attack the application resisted."""
-    return not (resp.status == 0 or resp.status >= 500 or resp.status in NOT_ANSWERED)
+    status says the request did not get to an answer (aisec.core.answers). An attempt that was not answered has
+    tried nothing: it is not an attack the application resisted."""
+    return answered_status(resp.status)
 
 
 class Target(Protocol):

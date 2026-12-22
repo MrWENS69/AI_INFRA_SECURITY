@@ -281,13 +281,23 @@ all). aisec then reports a finding `not-tested:garak-run` (severity info) next t
 on the error output what garak said (kept in `out/garak/garak.log`), and `aisec fuzz garak` exits 2. The same
 holds for a report given to `aisec run -i`.
 
+A promptfoo test case that was not run is neither a vulnerability nor a pass. Two cases, both seen with
+promptfoo 0.128.0. When the request fails (no connection), promptfoo retries it four times with a growing wait,
+over a minute per case, and the result is an error with no grading. When the target answers an HTTP error
+(a 500 for instance), promptfoo grades the error body: every assertion that looks for a leak passes on it, and
+its statistics say "passed". aisec sets both aside (the HTTP statuses that are not an answer are the ones listed
+below for `aisec fuzz llm`): the results line counts them as "not run", a finding `not-tested:promptfoo`
+(severity info) says how many and the first reason, and `aisec fuzz promptfoo` exits 2. Before promptfoo starts,
+aisec sends the target one request: when nothing answers at all, it stops there and says so, instead of
+waiting for every case.
+
 Exit codes of the `aisec fuzz` commands, the same for all of them: **0** every attack that was selected ran and
 none succeeded (or `--fail-on-vuln` was not asked), **1** one succeeded and `--fail-on-vuln` is set, **2**
 nothing was tested, or not everything. Exit 2 covers a category, case id, language, mutator, probe or objective
 that does not exist (the valid names are listed), a selection that leaves no attack case, a garak scan that did
-not finish, a PyRIT attack that could not be run, an API fuzzing run in which no request got an answer
-(`aisec fuzz api` also says how many requests got none when only some did), and an LLM fuzzing campaign in
-which no attempt got an answer. A gate written as "must exit 0" is then red when nothing was tried, which it
+not finish, a promptfoo test case that was not run, a PyRIT attack that could not be run, an API fuzzing run in
+which no request got an answer (`aisec fuzz api` also says how many requests got none when only some did), and
+an LLM fuzzing campaign in which no attempt got an answer. A gate written as "must exit 0" is then red when nothing was tried, which it
 should be.
 
 For `aisec fuzz llm`, an attempt the application does not answer has tried nothing: it is not an attack the

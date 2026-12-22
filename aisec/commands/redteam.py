@@ -223,17 +223,35 @@ def cmd_fuzz_promptfoo(args) -> int:
             print(f"promptfoo suite: {config} ({len(suite['tests'])} tests)")
             if args.export_only:
                 return 0
+            if server is None:
+                # one request before promptfoo starts: against an address where nothing answers, promptfoo retries
+                # each test case four times, with a growing wait (over a minute per case), to test nothing
+                silent = promptfoo.no_answer(url)
+                if silent:
+                    return _nothing_to_test(f"the target did not answer a first request ({url}): {silent}")
         results = promptfoo.run_eval(config, out_dir / "promptfoo-results.json")
     finally:
         if server:
             server.shutdown()
-    findings = pf_parser.parse(read_json_any(results))
-    stats = read_json_any(results)["results"].get("stats", {})
-    print(f"results: {results} ({stats.get('failures', '?')} failed / {stats.get('successes', '?')} passed) "
-          f"-> {len(findings)} findings")
+    data = read_json_any(results)
+    findings = pf_parser.parse(data)
+    reached = [f for f in findings if pf_parser.NOT_TESTED not in f.tags]
+    missed, cases = pf_parser.not_run(data), len(data["results"]["results"])
+    # promptfoo counts a case that got an HTTP error as passed: the counts shown are of the cases that were run
+    failed = sum(1 for row in data["results"]["results"] if not row.get("success")) - sum(
+        1 for row, _ in missed if not row.get("success"))
+    print(f"results: {results} ({failed} failed / {cases - len(missed) - failed} passed"
+          + (f" / {len(missed)} not run" if missed else "") + f") -> {len(reached)} findings")
     _print_findings(findings)
     _write_findings(args.out or str(out_dir / "promptfoo-findings.json"), findings, tool="promptfoo")
-    return 1 if (args.fail_on_vuln and findings) else 0
+    if missed and len(missed) == cases:     # "0 findings" would read as a target that resisted (#353)
+        return _nothing_to_test(f"none of the {cases} test cases was run: {missed[0][1]}")
+    if missed:
+        print(f"{len(missed)} of {cases} test cases were not run (first: {missed[0][1]}): the target was not tested "
+              "with them", file=sys.stderr)
+    if args.fail_on_vuln and reached:
+        return 1
+    return 2 if missed else 0
 
 
 def cmd_fuzz_pyrit(args) -> int:
