@@ -145,6 +145,9 @@ collect:
   #   inventories_from: [recon-k8s, recon-host]
   #   days: 30
   #   every_hours: 24
+  # - kind: version-match       # every product version the inventories show -> OSV advisories (KEV first)
+  #   inventories_from: [recon-k8s, recon-host]
+  #   every_hours: 24
   # - kind: mcp-gateway-log     # decisions of aisec mcp-gateway (withheld tools, injected results)
   #   path: out/mcp-gateway.jsonl
   #   every_hours: 1

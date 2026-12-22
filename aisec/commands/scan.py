@@ -353,6 +353,27 @@ def cmd_research_gaps(args) -> int:
     return 0
 
 
+def cmd_research_versions(args) -> int:
+    from aisec.collectors.intel import versions
+
+    doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache)
+    found, looked_up, unknown = doc["findings"], doc["looked_up"], doc["not_looked_up"]
+    kev = sum("kev" in f.get("tags", []) for f in found)
+    print(f"{len(looked_up)} product version(s) looked up in OSV: {len(found)} with known vulnerabilities"
+          + (f", {kev} exploited in the wild (CISA KEV)" if kev else ""))
+    for f in sorted(found, key=lambda f: -Severity.parse(f["severity"])):
+        print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
+    if unknown:
+        shown = ", ".join(f"{u['name']} {u['version']}" for u in unknown[:8]) + (", ..." if len(unknown) > 8 else "")
+        print(f"{len(unknown)} with a version but no known package in OSV, not looked up: {shown}")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(doc, indent=1, default=str))
+        print(f"-> {args.out} (feed it to `aisec run -i`)")
+    worst = max((Severity.parse(f["severity"]) for f in found), default=Severity.INFO)
+    return 1 if args.fail_on and found and worst >= Severity.parse(args.fail_on) else 0
+
+
 def cmd_research_sbom(args) -> int:
     from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
     from aisec.core.models import findings_document
@@ -533,6 +554,13 @@ def register(sub) -> None:
     rg.add_argument("--summary", help="Markdown summary")
     rg.add_argument("--issues", help="folder: one Markdown file per detection gap (first line: the issue title)")
     rg.set_defaults(fn=cmd_research_gaps)
+    rv = rss.add_parser("versions", help="every product version the inventories show -> OSV.dev advisories, KEV first")
+    rv.add_argument("inventory", nargs="+", help="inventory files (recon k8s / host / web / net), any mix")
+    rv.add_argument("--intel", default="data/intel", help="intel cache with the CISA KEV catalog (aisec intel update)")
+    rv.add_argument("--cache", default="data", help="advisory cache directory (an osv/ folder is created in it)")
+    rv.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")
+    rv.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 at or above this severity")
+    rv.set_defaults(fn=cmd_research_versions)
     rb = rss.add_parser("sbom", help="CycloneDX / SPDX JSON SBOM -> OSV.dev advisories as findings")
     rb.add_argument("sbom", help="e.g. uv export --format cyclonedx1.5 -o sbom.cdx.json")
     rb.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")

@@ -127,6 +127,7 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 |---|---|
 | `intel` | CISA KEV + EPSS, public exploit index (Metasploit, Exploit-DB, nuclei); `nvd: true` CVE records, `ghsa: true` GitHub advisories; alert when an open finding's CVE enters KEV, gets a weaponized exploit or its EPSS jumps |
 | `kev-match` | CVEs added to CISA KEV in the last `days` (30) against the products of the collectors named in `inventories_from` (images, nginx, OS, AI workloads): one finding per product that runs here |
+| `version-match` | every product version in the last inventories named in `inventories_from` (pod and container images, AI services) -> OSV advisories, one finding per product version, CISA KEV first |
 | `sbom` | SBOM -> OSV advisories (`path:` an existing CycloneDX / SPDX file, or `uv_project:` to export a uv.lock) |
 | `recon-aws` | read-only AWS inventory -> attack paths (`region`, optional `endpoint` for the moto lab, `scps`) |
 | `recon-gcp` | read-only GCP project inventory -> attack paths (`project`, optional `endpoint` for the lab); the token comes from `AISEC_GCP_TOKEN` or gcloud |
@@ -855,6 +856,41 @@ A validated draft is written as `<CVE>.check.json` and as a nuclei template (`<C
 and a `compare_versions` matcher) for a person to review; a rejected one prints why (wrong range, the fixed twin
 flagged, the product not recognized). The targets go through the scope guard, so the validation only reaches lab
 hosts. Without a model nothing is drafted.
+
+### Known vulnerabilities of everything that has a version (`aisec research versions`)
+
+A safety net over the targeted checks: whatever the inventories show with a version is looked up in OSV.dev,
+whether it was seen from outside, in a pod or in a container on a host.
+
+```bash
+uv run aisec research versions out/k8s.json out/host.json out/web.json out/net.json --out out/versions.json
+uv run aisec run -i out/versions.json
+```
+
+```
+3 product version(s) looked up in OSV: 3 with known vulnerabilities
+  [CRITICAL] Ollama 0.1.33: 15 known vulnerabilities (1 critical, 10 high, 3 medium, 1 low)  (prod: pod ai/ollama-0)
+  [CRITICAL] ingress-nginx 1.11.0: 10 known vulnerabilities (1 critical, 5 high, 3 medium, 1 low)  (prod: pod ingress/ctrl)
+  [HIGH] Jenkins 2.479: 24 known vulnerabilities (4 high, 19 medium, 1 low)  (prod: pod ci/builder)
+3 with a version but no known package in OSV, not looked up: busybox 1.36, nginx 1.27, python 3.13
+```
+
+- Where versions come from: container images of pods and of containers on hosts (the repository names the
+  product, the tag gives the version), the AI services and CMS `aisec recon web` and `aisec recon net`
+  recognized, in any mix of inventory files (a combined one too).
+- One finding per product version (rule `component-vulnerable-version`), listing every place it was seen. It is
+  critical when one of its CVEs is in the CISA KEV catalog (`--intel`, filled by `aisec intel update`), and
+  `public` when it was seen from outside. `--fail-on high` makes it a gate.
+- About 65 products are known (`SOFTWARE` in `aisec/collectors/intel/versions.py`): AI services and ML platforms,
+  Kubernetes and what usually runs in a cluster, code hosting, identity, databases, common web applications.
+  Each one names the package OSV files it under, checked against the live API. A product outside the table is
+  not guessed: it is listed as not looked up, so the coverage is visible.
+- Only package names and versions are sent, never an address or a resource name. Answers are cached (`--cache`).
+
+Not covered here, on purpose: operating-system packages and language dependencies (`aisec scan image`, the `sbom`
+collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control planes (a GKE, AKS
+or EKS version carries the provider's own patches). A `latest` tag has no version to look up. In `aisec watch`,
+the `version-match` collector does the same on the last inventories of other collectors.
 
 ### Public exploits and CVE records
 

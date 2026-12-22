@@ -36,6 +36,14 @@ minor version may change Python import paths, never the command line without a n
   operations, API versions and fields used, and the tests check the collector and the lab server
   (`lab/azure/api_lab.py`) against it. Not validated on a live subscription yet; conditions, deny and PIM
   assignments, Microsoft Entra ID, scale sets and application security groups are not evaluated. (#2)
+- `aisec research versions <inventory...>` (collector `version-match`): the generic version -> CVE pass of the
+  universal scan. Every product the inventories show with a version (pod and container images, the AI services
+  and CMS seen from outside, in any mix of Kubernetes, host, web and network inventories) is looked up in OSV.dev;
+  one finding per product version lists every place it was seen, is critical when a CVE is in CISA KEV and
+  `public` when it was seen from outside. About 65 products are mapped to the package OSV files them under (AI
+  services and ML platforms, the Kubernetes ecosystem, code hosting, identity, databases, web applications), each
+  checked against the live API; a product outside the table is listed as not looked up instead of guessed. Only
+  package names and versions are sent. Tested on recorded OSV answers. (#209)
 
 ### Changed
 
