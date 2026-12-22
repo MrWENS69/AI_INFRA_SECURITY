@@ -2009,9 +2009,37 @@ What the inventory holds, and what it does not:
   values, except the command line and the account of two system services (`LSM`, `NetSetupSvc`), which
   Windows does not give it. The inventory says which kind of account read the host (`administrator`).
 
-No rule reads a Windows inventory yet: the command reports one finding that says so, where the rules of a
-Linux host would have reported "no host firewall" on a host whose firewall is on. Rules and remote hosts
-are the next steps.
+### Windows hosts: what the rules look at
+
+A Windows inventory has its own rules. Each reads a value of the inventory and follows what Microsoft
+documents of that value; the severities are aisec's own.
+
+| Rule | Reported when | From Microsoft's documentation |
+|---|---|---|
+| `host-windows-firewall-off` (medium) | a firewall profile says `enabled: "False"` | `Set-NetFirewallProfile -Enabled`: "False: Disables Windows Firewall with Advanced Security when the specified profile is active" |
+| `host-windows-remote-desktop-enabled` (low; medium when a firewall profile is off) | port 3389 listens on every address | "If the value of the fDenyTSConnections key is 0, then RDP is enabled" |
+| `host-windows-guest-enabled` (medium) | the account whose identifier ends in 501 is enabled | "it's a best practice to leave the Guest account disabled" |
+| `host-windows-account-without-password` (low; medium when no password was ever set) | an enabled local account is not required to have a password | `PasswordRequired`: "Indicates whether the user must have a password (true) or not (false)" |
+| `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
+
+They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,
+Windows 11), on which only Remote Desktop is reported, and one set wrong on purpose, on which every rule
+must fire.
+
+What these rules do not see, so that a host with no finding is read for what it is:
+
+- **the rules of the firewall are not read.** A port that listens on every address may be filtered: the
+  finding says so. For the same reason the "other ports listen publicly" rule of a Linux host is not
+  applied: a Windows host always listens on every address for RPC and file sharing;
+- Remote Desktop can also be set by Group Policy, in a second registry key the inventory does not read:
+  the rule starts from the port that listens, which is what the host does;
+- an account that is not required to have a password may have one. On a real Windows Server 2025, an
+  account made with `New-LocalUser` and a password still carries the flag: the finding is low unless no
+  password was ever set;
+- a part the rules need and that could not be read (the firewall profiles, the accounts, the ports) gives
+  a `not-tested` finding, never silence;
+- not looked at yet: Network Level Authentication of Remote Desktop, services (unquoted paths, programs
+  an account can write), shares, WinRM. Remote Windows hosts are the next step.
 
 ### Windows hosts: the security updates that are missing
 
