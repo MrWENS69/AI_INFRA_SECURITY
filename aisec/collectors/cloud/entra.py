@@ -63,6 +63,11 @@ REQUESTS = {
 }
 # requests sent without any OData query option: the fields are read from the whole answer
 PLAIN = {"registration", "group_members", "conditional_access", "security_defaults", "named_locations"}
+# The application a Conditional Access policy names to target Azure management ("Windows Azure Service Management
+# API" in the portal). Read in Microsoft's documentation sources (MicrosoftDocs/entra-docs): its dictionary of
+# identifiers has "Azure Resource Manager" under this id, and the example of a policy read from the audit log has
+# it as its only included application.
+AZURE_MANAGEMENT = "797f4846-ba00-4fd7-ba43-dac1f8f63013"
 # asked exactly as Microsoft's reference shows it: the filter it requires and the nested expansion of its example
 AS_DOCUMENTED = {"role_policies"}
 ROLE_POLICIES = {"$filter": "scopeId eq '/' and scopeType eq 'DirectoryRole'", "$expand": "policy($expand=rules)"}
@@ -382,7 +387,11 @@ class EntraRecon:
             "applications": {"all": "All" in targets, "selected": len([a for a in targets if a not in ("All", "None")]),
                              "excluded": len(what.get("excludeApplications") or []),
                              "filtered": bool(what.get("applicationFilter")),
-                             "user_actions": sorted(what.get("includeUserActions") or [])},
+                             "user_actions": sorted(what.get("includeUserActions") or []),
+                             # the one selection that is decided: Azure management and nothing else (the ids of
+                             # the other applications a policy selects are not kept)
+                             **({"azure_management": True} if set(targets) == {AZURE_MANAGEMENT}
+                                and not what.get("excludeApplications") and not what.get("applicationFilter") else {})},
             "client_apps": sorted(cond.get("clientAppTypes") or []),
             "locations": {"include": sorted(where.get("includeLocations") or []),
                           "exclude": sorted(where.get("excludeLocations") or [])} if where else None,

@@ -22,6 +22,15 @@ but the trusted ones, and must not depend on a risk level. Policies on selected 
 filter, or whose grant is an approved app, a custom control or a strength that gives no multifactor claim are not
 decided. Checked against Microsoft's published contract and documentation, not on a live tenant.
 
+One selection of applications is decided: Azure management alone ("Windows Azure Service Management API"). A
+sign-in is then asked per audience (``sign_in(..., audience)``). Microsoft: that policy "is enforced for tokens
+issued to a set of services closely bound to the portal" (Azure Resource Manager, the Azure portal, Azure Data
+Lake, Application Insights API, Log Analytics API), and "It doesn't apply to Microsoft Graph PowerShell, which
+calls the Microsoft Graph API"; Microsoft Graph cannot be targeted on its own. So it counts for a sign-in to Azure
+Resource Manager (``ARM``) and not for one to Microsoft Graph (``GRAPH``). The data of a storage account or of a
+key vault is read with a token for another resource, which is in neither of Microsoft's lists: that policy is not
+said to cover it, and the attack paths keep those moves.
+
 Named locations (``place``). Microsoft: "A user's location is determined using their public IP address or the GPS
 coordinates provided by the Microsoft Authenticator app", and behind a proxy "the IP address Microsoft Entra ID
 uses while evaluating a policy is the IP address of the proxy". From there, and this is our reading:
@@ -37,6 +46,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 REGISTER = "urn:user:registersecurityinfo"   # the user action "Register security information"
+ARM, GRAPH = "Azure Resource Manager", "Microsoft Graph"      # the audiences a sign-in is decided for
 BLOCK, DEVICE, FACTOR = "block", "device", "factor"
 RISK = ("signInRiskLevels", "userRiskLevels", "insiderRiskLevels")
 MODERN = {"browser", "mobileAppsAndDesktopClients"}
@@ -196,9 +206,11 @@ def asks(policy: dict) -> str | None:
     return None if None in kinds else ""
 
 
-def sign_in(entra: dict, uid: str) -> SignIn | None:
+def sign_in(entra: dict, uid: str, audience: str = "") -> SignIn | None:
     """What Conditional Access does to a sign-in of this account with its password alone, from the internet. None
-    when Conditional Access was not read."""
+    when Conditional Access was not read. ``audience``: ``ARM`` or ``GRAPH``, what the token is asked for; a policy
+    on Azure management alone counts for the first and does not apply to the second. Without an audience, such a
+    policy is not decided, as any policy on selected applications."""
     access = (entra or {}).get("conditional_access")
     if access is None:
         return None
@@ -211,6 +223,9 @@ def sign_in(entra: dict, uid: str) -> SignIn | None:
         wanted = asks(policy)
         if not kind or policy["state"] == "disabled" or wanted == "":
             continue
+        management = kind == "access" and not apps["all"] and bool(apps.get("azure_management"))
+        if management and audience == GRAPH:
+            continue      # Azure management alone: not enforced for a token for Microsoft Graph
         applies, missing = covers(policy, uid, user, access)
         if applies is False:
             continue
@@ -220,7 +235,7 @@ def sign_in(entra: dict, uid: str) -> SignIn | None:
         notes = [n for n in (missing, unread) if n]
         if wanted is None:
             notes.append("what it asks for is not one of the controls evaluated")
-        if kind == "access" and not apps["all"]:
+        if kind == "access" and not apps["all"] and not (management and audience == ARM):
             notes.append("it targets selected applications")
         elif kind == "access" and (apps["excluded"] or apps["filtered"]):
             notes.append("it leaves some applications out")

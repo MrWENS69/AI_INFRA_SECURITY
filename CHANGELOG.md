@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- Azure attack paths: a Conditional Access policy on Azure management alone ("Windows Azure Service Management
+  API") is now decided, per audience of the sign-in, instead of being listed as not decided. For an account
+  without a second factor, with the registration of security information protected too, the password does not
+  sign in to Azure Resource Manager: its Azure roles, elevating access, listing account keys or running a
+  command on a machine are no longer moves of that account from the internet. It still signs in to Microsoft
+  Graph, which that policy does not apply to (Microsoft): a second node carries what goes through Microsoft
+  Graph (the applications it owns or administers, what its groups give the same way, and for a role that
+  manages Conditional Access, changing the policy itself), and the data of storage accounts and key vaults,
+  which Microsoft does not list under that policy. The finding says "closes its sign-in to Azure Resource
+  Manager only". Read from Microsoft's documentation and API references, and checked on the lab server, not on
+  a live tenant. (#264)
+
 ## v0.4.12 - 2026-12-22 - What was not tested is said, and module packages get the advisories of their own stream
 
 Helm chart 0.3.12 (appVersion 0.4.12).
