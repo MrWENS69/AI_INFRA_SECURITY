@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
+
+Helm chart 0.3.3 (appVersion 0.4.3).
+
+Three more things the cloud graphs used to leave out. GCP: what the internet reaches now follows Google's order
+of evaluation through hierarchical and network firewall policies, and a role given to a group reaches its
+members. Azure: a machine that only an application gateway publishes is a way in to its web application. Each
+rule was read on the vendor's documentation first, and what cannot be decided from an inventory is listed, not
+guessed.
+
 ### Added
 
 - `aisec recon gcp`: **hierarchical and network firewall policies**. The firewall policies that apply to each
