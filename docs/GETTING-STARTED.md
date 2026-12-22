@@ -102,6 +102,14 @@ Supported inputs (auto-detected): Prowler OCSF/legacy JSON, Semgrep JSON, Trivy 
 any SARIF 2.1.0 (CodeQL, Checkov, Gitleaks, Snyk Code/IaC...), garak `report.jsonl`, promptfoo results JSON,
 and aisec findings JSON (fuzzers).
 
+The exit codes of `aisec run`: **0** every input was read and no new finding is at or above `--fail-on` (or
+no threshold was given), **1** the gate failed ("GATE FAILED"), **2** an input given with `-i` could not be
+read: a file that is not there (the scanner step failed, or wrote somewhere else), an empty file, something
+that is no scanner output. Such a run used to exit 0 with a line on the error output, so the gate of a
+pipeline passed with nothing to fail on. It still reports what it read, and the report lists the inputs it
+could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
+same for a file of its inbox.
+
 Before applying a proposed Custodian policy:
 
 ```bash

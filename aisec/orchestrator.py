@@ -193,7 +193,7 @@ class Orchestrator:
             summary["accepted_as_code"] = len(accepted_as_code)
         failing = [c for c in collector_health(self.config, self.kb) if c["failing"]] if self.config.collect else []
         summary["collectors_failing"] = [c["name"] for c in failing]      # what they cover is not in this report
-        report = self.reporting.markdown(ranked, drift, proposals, run_id, collectors=failing)
+        report = self.reporting.markdown(ranked, drift, proposals, run_id, collectors=failing, unread=errors)
         self.out.mkdir(parents=True, exist_ok=True)
         report_path = self.out / f"report-run{run_id}.md"
         report_path.write_text(report)

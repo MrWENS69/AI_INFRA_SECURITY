@@ -28,6 +28,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec run -i` exited 0 when an input could not be read: a scanner output that is not there (the scanner
+  step failed, or wrote somewhere else), an empty file, a file that is no scanner output, a folder. It
+  printed "ingest errors" and went on with nothing, so `aisec run -i scan.json --fail-on high`, the gate of a
+  pipeline, passed. It now exits 2 ("N input(s) could not be read: not everything was looked at") after
+  reporting what it read; the gate keeps its own exit code, 1, when it fails. The report lists the inputs that
+  could not be read, in the always-on mode too. The GitHub Action says "could not look at everything" instead
+  of the message of findings when the audit exits 2. (#369)
 - A path that does not exist was reported as a project with nothing to report by the scanners that read local
   files: `aisec scan workflows`, `aisec scan agents`, `aisec scan docs`, `aisec scan model` and
   `aisec scan mcp` printed "0 ...: 0 finding(s)" and exited 0, and the `scan-mcp`, `scan-docs`,
