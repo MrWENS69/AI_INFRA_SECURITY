@@ -47,7 +47,8 @@ def test_every_workflow_that_pins_a_tool_is_known_to_the_script():
                      "KYVERNO_INSTALL_SHA256",     # install.yaml is not in Kyverno's checksums.txt
                      # the kyverno-legacy job stays on the last Kyverno that runs kyverno.io policies (#321)
                      "KYVERNO_LEGACY_VERSION", "KYVERNO_LEGACY_SHA256", "KYVERNO_LEGACY_INSTALL_SHA256",
-                     "GATEKEEPER_VERSION", "GATEKEEPER_SHA256"}     # a manifest of its repository, no checksum file
+                     "GATEKEEPER_VERSION", "GATEKEEPER_SHA256",     # a manifest of its repository, no checksum file
+                     "NUCLEI_TEMPLATE_SHA256"}      # one template file at a commit of nuclei-templates (#323)
     for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         path = f".github/workflows/{workflow.name}"
         for var in re.findall(r'^  ([A-Z0-9_]+_(?:VERSION|SHA256)): "', workflow.read_text(), re.M):

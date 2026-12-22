@@ -68,4 +68,4 @@ def test_sast_collector(tmp_path, monkeypatch):
     from aisec import ingest
 
     assert seen == {"path": str(tmp_path), "profile": "php", "registry": ["p/php"]}
-    assert len(ingest.load_file(produced[0])) == 19
+    assert len(ingest.load_file(produced[0])) == len(json.loads((FIX / "semgrep-php.json").read_text())["results"]) == 25

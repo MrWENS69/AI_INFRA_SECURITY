@@ -10,6 +10,11 @@ uv run pytest -q                                # must stay green; labs and opti
 uvx ruff@0.17.8 check aisec tests --select E,F,W --ignore E501,E741
 ```
 
+A test that only runs when a tool, a lab or a variable is there must run somewhere. In the CI's full run a test
+skipped for a reason that `tests/conftest.py` does not declare fails the job: wire the tool or the variable into
+a job, or add the reason to `SKIPPED_IN_THE_FULL_RUN` with the job that runs the test instead (or why none can).
+`tests/test_ci_gates.py` checks that every `AISEC_*` variable the tests read is set by a workflow.
+
 Add a dependency with `uv add <pkg>` (`--dev`, `--optional <extra>`) and commit `uv.lock` with `pyproject.toml`.
 The labs that the tests use when they are running (mock AWS, a Kubernetes API server, a weak Linux host, local
 models) are described in `docs/GETTING-STARTED.md` with the environment variables that enable their tests.
