@@ -567,14 +567,18 @@ def analyse_tool(server: str, tool: dict, other_tools: set[str], guard=None) -> 
 
 
 def load_tools(path: str | Path) -> list[dict]:
-    """A saved tools/list result: {"tools": [...]}, a JSON-RPC response, or a bare list."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    """A saved tools/list result: {"tools": [...]}, a JSON-RPC response, or a bare list. NothingThere for a file
+    that is not there, is not JSON, or holds no tools list: a JSON object without one was read as a server with
+    no tool, "0 tool(s): 0 finding(s)" (#388)."""
+    from aisec.core.targets import NothingThere, read_json
+
+    data = read_json(path)
     if isinstance(data, dict) and isinstance(data.get("result"), dict):
         data = data["result"]
     if isinstance(data, dict):
-        data = data.get("tools", [])
+        data = data.get("tools")
     if not isinstance(data, list):
-        raise ValueError(f"{path}: no tools list found")
+        raise NothingThere(f"{path} is not a saved tools/list result (no tools list in it)")
     return [t for t in data if isinstance(t, dict) and t.get("name")]
 
 

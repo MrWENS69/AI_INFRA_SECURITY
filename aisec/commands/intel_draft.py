@@ -28,6 +28,10 @@ def cmd(args) -> int:
               file=sys.stderr)
         return 2
     kev_file = Path(args.kev_file) if args.kev_file else Path(args.dir) / "kev.json"
+    if args.kev_file:       # given on the command line: it has to be there (#388)
+        from aisec.core.targets import present
+
+        present([kev_file])
     entry = _kev_entry(kev_file, args.cve) if kev_file.is_file() else None
     if entry is None:
         print(f"{args.cve} not found in {kev_file} (run `aisec intel update`, or pass --kev-file)", file=sys.stderr)

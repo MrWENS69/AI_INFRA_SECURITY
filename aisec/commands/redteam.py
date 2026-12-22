@@ -8,6 +8,8 @@ from pathlib import Path
 from aisec.ai.guard import GUARDS
 from aisec.commands._common import _print_findings, _write_findings
 
+GUARD_QUEUE = "data/guard-review.jsonl"      # the default review queue of `aisec guard`
+
 
 def _nothing_to_test(why) -> int:
     """A fuzzing command that could not select or run anything: said on the error output, exit 2. Never 0 (nothing
@@ -345,6 +347,12 @@ def cmd_guard(args) -> int:
     from aisec.core.sanitize import terminal
     from aisec.redteam.guard_eval import evaluate
 
+    if args.queue != GUARD_QUEUE:
+        # a queue given on the command line has to be there; the default one that does not exist yet is "nothing
+        # recorded". A wrong path read as "0 entries, 0 to label" (#388)
+        from aisec.core.targets import present
+
+        present([args.queue])
     queue = ReviewQueue(args.queue)
     if args.action == "eval":
         guard = get_guard(args.guard)
@@ -576,7 +584,7 @@ def register(sub) -> None:
     gd.add_argument("action", choices=["eval", "review", "calibrate"],
                     help="eval: corpus + labelled real traffic; review: list / label queued inputs; "
                          "calibrate: classifier threshold with zero false positives on known benign inputs")
-    gd.add_argument("--queue", default="data/guard-review.jsonl", help="review queue (RecordingGuard output)")
+    gd.add_argument("--queue", default=GUARD_QUEUE, help="review queue (RecordingGuard output)")
     gd.add_argument("--label", nargs=2, metavar=("ID", "LABEL"), help="review: label an entry attack or benign")
     gd.add_argument("--by", default="human")
     gd.add_argument("--all", action="store_true", help="review: also show labelled entries")

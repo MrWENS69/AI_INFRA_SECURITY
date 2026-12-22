@@ -15,6 +15,15 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- Options that take a file ignored it, or read it as empty, when it was not what they read. `aisec scan mcp
+  --baseline` on a path that does not exist ran the scan and exited 0 without a word: the comparison that
+  reports a tool whose description changed since it was reviewed was not made. `aisec scan mcp --tools` on a
+  JSON object with no tools list printed "0 tool(s): 0 finding(s)", and `aisec mcp-gateway pin --tools`
+  "pinned 0 tool(s)". `aisec guard review --queue` on a path that does not exist printed "0 entries, 0 to
+  label". Each now says what is wrong with the file and exits 2; the default review queue that does not exist
+  yet stays "nothing recorded". `aisec recon aws --scp`, `aisec scan network --cloud-inventory` and `aisec
+  intel draft --kev-file` on a file that is not there: one line and exit 2 instead of a traceback or a
+  silent skip. (#388)
 - The findings still open from an input that a run did not read again were missing from its report, its
   findings file and its exports. With the Semgrep output not given at a second run, the 3 Semgrep findings
   stayed open in the knowledge base (#370), and the run printed "4 findings", wrote a report of 4 and a SARIF
