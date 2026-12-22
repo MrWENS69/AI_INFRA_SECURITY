@@ -227,3 +227,31 @@ def test_an_answer_that_is_not_a_document_is_not_a_host_up_to_date():
     findings, summary = wu.host_findings(_host("windows-server-2022"), msrc.MsrcClient(get=html))
     assert findings == [] and summary["looked_up"] is False and summary["failed"] is True
     assert "could not be read: JSONDecodeError" in summary["reason"]
+
+
+def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
+    """#402. Microsoft publishes no terms for this API: the client keeps to little and says what it is."""
+    from aisec.core import feeds
+
+    asked = []
+
+    class Answer:
+        status_code, headers = 200, {}
+        content = (MSRC / "updates.json").read_bytes()
+
+        def raise_for_status(self):
+            return None
+
+    def get(url, timeout=None, headers=None):
+        asked.append((url, headers))
+        return Answer()
+
+    monkeypatch.setattr(feeds.requests, "get", get)
+    index = msrc.MsrcClient().index()
+    assert [e["id"] for e in index] == ["2026-Dec", "Dec-2026", "2026-Nov"]
+    assert asked == [("https://api.msrc.microsoft.com/cvrf/v3.0/updates",
+                      {"Accept": "application/json", "User-Agent": "aisec-msrc"})]
+    # Microsoft's own notice is kept with what the fixtures hold of its documents
+    for name in ("2026-Dec", "2026-Nov", "Dec-2026"):
+        (note,) = json.loads((MSRC / f"{name}.json").read_text())["DocumentNotes"]
+        assert note["Title"] == "Legal Disclaimer" and 'provided "as is" without warranty of any kind' in note["Value"]

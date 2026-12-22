@@ -5,8 +5,8 @@
 
 A month is about 25 MB. The fixture keeps the Windows Server 2022 and 2025 products (and one product that is not an
 operating system, which the reader must leave aside), and for each KB article of those products the first two
-vulnerabilities it fixes, with the fields ``aisec.core.msrc`` reads. Nothing is rewritten: what is kept is as
-Microsoft published it.
+vulnerabilities it fixes, with the fields ``aisec.core.msrc`` reads, and the "Legal Disclaimer" note of the
+document. Nothing is rewritten: what is kept is as Microsoft published it.
 """
 from __future__ import annotations
 
@@ -40,7 +40,9 @@ def extract(doc: dict) -> dict:
 
         kept.append({"CVE": v["CVE"], "Title": v["Title"], "CWE": v.get("CWE") or [], "Threats": of_ours(v.get("Threats")),
                      "CVSSScoreSets": of_ours(v.get("CVSSScoreSets")), "Remediations": of_ours(v.get("Remediations"))})
-    return {"DocumentTitle": doc["DocumentTitle"], "DocumentTracking": doc["DocumentTracking"],
+    # Microsoft's own notice stays with what is kept of its document
+    notes = [n for n in doc.get("DocumentNotes") or [] if n.get("Title") == "Legal Disclaimer"]
+    return {"DocumentTitle": doc["DocumentTitle"], "DocumentTracking": doc["DocumentTracking"], "DocumentNotes": notes,
             "ProductTree": {"FullProductName": [*products, other]}, "Vulnerability": kept}
 
 

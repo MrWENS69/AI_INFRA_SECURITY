@@ -17,8 +17,9 @@ INTEL = FIXTURES / "intel"
 
 
 class FakeResponse:
-    def __init__(self, text="", status=200, links=None):
+    def __init__(self, text="", status=200, links=None, headers=None):
         self.text, self.status_code, self.links = text, status, links or {}
+        self.headers = headers or {}           # a real response always has them
 
     def json(self):
         return json.loads(self.text)
@@ -292,6 +293,13 @@ def test_a_download_is_tried_once_more_before_a_source_is_given_up(tmp_path, mon
     with pytest.raises(requests.Timeout):
         feeds.fetch("slow", 5)
     assert calls.count("slow") == 2 and pauses == [3.0] * 4
+
+    # a server that says when to come back is listened to, within a limit (#402)
+    del pauses[:]
+    for name, asked in (("asked-7", "7"), ("asked-600", "600"), ("asked-a-date", "Wed, 23 Dec 2026 07:28:00 GMT")):
+        answers[name] = [FakeResponse("", status=429, headers={"Retry-After": asked}), FakeResponse("ok")]
+        assert feeds.fetch(name, 5).text == "ok"
+    assert pauses == [7.0, feeds.RETRY_AFTER_MAX, 3.0]     # seconds as asked, capped; a date: the usual pause
 
     # CISA KEV goes through it: one failed request no longer stops the whole update
     from aisec.core.intel import update_kev

@@ -25,6 +25,15 @@
   "InitialReleaseDate": "2026-11-10T08:00:00",
   "CurrentReleaseDate": "2026-12-22T08:00:00"
  },
+ "DocumentNotes": [
+  {
+   "Title": "Legal Disclaimer",
+   "Audience": "Public",
+   "Type": 5,
+   "Ordinal": "1",
+   "Value": "The information provided in the Microsoft Knowledge Base is provided \"as is\" without warranty of any kind. Microsoft disclaims all warranties, either express or implied, including the warranties of merchantability and fitness for a particular purpose. In no event shall Microsoft Corporation or its suppliers be liable for any damages whatsoever including direct, indirect, incidental, consequential, loss of business profits or special damages, even if Microsoft Corporation or its suppliers have been advised of the possibility of such damages. Some states do not allow the exclusion or limitation of liability for consequential or incidental damages so the foregoing limitation may not apply."
+  }
+ ],
  "ProductTree": {
   "FullProductName": [
    {

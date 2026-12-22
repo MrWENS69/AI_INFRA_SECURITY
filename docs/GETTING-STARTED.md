@@ -2036,6 +2036,16 @@ What the build alone does not tell is said, not guessed:
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on
   mode reports.
 
+**What is asked of Microsoft.** No terms of use are published for this API where its repository points:
+the address it gives answers with the API's own definition, which has no terms and no key, and the API
+sends no request limit. The lookup keeps to little: the list of months once per lookup, and a month only
+the first time or when Microsoft has revised it (one request for a host that is up to date and already
+looked up once). It says what it is (`User-Agent: aisec-msrc`) and waits as long as a `Retry-After` asks,
+up to a minute. Each document carries Microsoft's notice that its information is provided "as is" without
+warranty: the findings repeat what Microsoft publishes, they do not replace its Security Update Guide.
+The scheduled `version-match` collector makes the same requests when one of its inventories is a Windows
+host.
+
 Microsoft rates a vulnerability Critical, Important, Moderate or Low: they are read as critical, high,
 medium and low. What the numbers of its documents mean (a remediation of type 2 is a KB article) is taken
 from Microsoft's own module for this API, and no other number is used.
