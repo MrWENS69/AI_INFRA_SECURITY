@@ -25,10 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     windows = inv.get("windows") or {}
     print("firewall:", [(p.get("profile"), p.get("enabled")) for p in windows.get("firewall") or []])
     print("remote desktop:", windows.get("remote_desktop"), "| not read:", inv.get("not_read"))
-    # names are not printed: an account's kind (its identifier's last number) and its three values are enough
-    print("accounts (last number of the identifier, enabled, password required, password ever set):",
-          [(str(u.get("sid")).rsplit("-", 1)[-1], u.get("enabled"), u.get("password_required"), bool(u.get("password_last_set")))
-           for u in windows.get("users") or []])
+    # the accounts are not printed here: what the rules read of them is in the evidence of their findings
+    print("accounts read:", len(windows.get("users") or []))
     findings = host.parse(inv)
     for f in findings:
         print(f"[{f.severity.label}] {f.rule_id}: {f.title}")
