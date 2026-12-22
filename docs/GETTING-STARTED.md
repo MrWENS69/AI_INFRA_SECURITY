@@ -156,7 +156,9 @@ then what says it.
 
 A collector that reached nothing is a failed run too, not a clean one. A site that does not answer gave an
 empty result with `recon-web` and with `scan-nuclei` (nuclei scans such a target without a word), and an
-empty result reads as "nothing to report": the findings of an earlier run would then be marked as resolved.
+empty result reads as "nothing to report": the report of the cycle shows nothing for that site, and when the
+cycle holds other findings of the same tool (another site of the collector, another collector of that tool),
+the findings of an earlier run for that site are marked as resolved.
 Both now ask the site one request first. When it gets no connection (an HTTP error page is an answer of the
 server), nothing is written and the run fails, with the site named: `aisec collect`, the report and the
 notification above show it. With several sites in one `scan-nuclei` collector, one that does not answer

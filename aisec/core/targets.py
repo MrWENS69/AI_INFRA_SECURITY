@@ -2,8 +2,9 @@
 
 A path that does not exist (a typo, a volume that is not mounted) and a folder with nothing in it at all (a mount
 point without its volume) were read as a project with nothing to report: "0 file(s)", exit code 0, and as a
-scheduled collector a clean run, after which the findings of an earlier run are marked as resolved (#367). A folder
-that has files and none of the kind looked for is a result: the scanners say how many they read.
+scheduled collector a clean run: the report of the cycle shows nothing for that project, and its earlier findings
+are marked as resolved when the cycle holds other findings of the same tool (#367). A folder that has files and
+none of the kind looked for is a result: the scanners say how many they read.
 """
 from __future__ import annotations
 

@@ -67,7 +67,8 @@ LISTING = re.compile(r"<title>\s*Index of /|<h1>\s*Index of /|Directory listing 
 
 class NotReached(RuntimeError):
     """The site did not answer: nothing was looked at. Not an empty inventory, which would read as a site with
-    nothing to report, and would let the findings of an earlier run be marked as resolved (#356)."""
+    nothing to report, and would let its earlier findings be marked as resolved when the cycle holds other
+    findings of the same tool (#356)."""
 
 
 def _fetch(session, url: str, verify: bool = False, timeout: int = 10,
