@@ -5,6 +5,12 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon gcp`: firewall policy rules with **secure tag targets** are decided instead of being left aside.
+  The tags of an instance are not read: Google is asked which rules apply to each exposed instance
+  (`instances.getEffectiveFirewalls`), and a tagged rule is applied to the instances it came back for. (#268)
+
 ## v0.4.5 - 2026-12-22 - SLES 12 and 16, extended support streams, eligible directory roles, peered networks
 
 Helm chart 0.3.5 (appVersion 0.4.5).

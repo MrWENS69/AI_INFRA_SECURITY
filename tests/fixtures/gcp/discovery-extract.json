@@ -45,6 +45,14 @@
    ],
    "response": "compute.InstanceAggregatedList"
   },
+  "compute.instances.getEffectiveFirewalls": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/zones/{zone}/instances/{instance}/getEffectiveFirewalls",
+   "query": [
+    "networkInterface"
+   ],
+   "response": "compute.InstancesGetEffectiveFirewallsResponse"
+  },
   "compute.networks.getEffectiveFirewalls": {
    "http": "GET",
    "path": "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls",
@@ -414,6 +422,24 @@
    },
    "kind": "string",
    "nextPageToken": "string"
+  },
+  "compute.InstancesGetEffectiveFirewallsResponse": {
+   "firewallPolicys": [
+    {
+     "$ref": "compute.InstancesGetEffectiveFirewallsResponseEffectiveFirewallPolicy"
+    }
+   ]
+  },
+  "compute.InstancesGetEffectiveFirewallsResponseEffectiveFirewallPolicy": {
+   "name": "string",
+   "priority": "integer",
+   "rules": [
+    {
+     "$ref": "compute.FirewallPolicyRule"
+    }
+   ],
+   "shortName": "string",
+   "type": "string"
   },
   "compute.InstancesScopedList": {
    "instances": [

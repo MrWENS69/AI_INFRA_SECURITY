@@ -747,10 +747,18 @@ ones.
 - A rule decides for "the internet" when its source is `0.0.0.0/0` (or the internet network type). A rule from
   named sources neither opens a port to everyone nor closes it for everyone: the deny rules on threat
   intelligence lists and on geolocations that the console adds to every policy are read that way.
+- **Rules with secure tag targets.** The tags bound to an instance are not read. Google is asked instead which
+  rules apply to it (`compute.instances.getEffectiveFirewalls` for an interface, permission
+  `compute.instances.getEffectiveFirewalls`): "Only rules that target the specific VM instance are returned".
+  A tagged rule that came back for the instance is applied to it; one that did not is not about it. Asked only
+  for the instances that have a public address, in a network where a rule has such targets: one request per
+  interface. When it is refused, the rule is left aside and listed, as before.
 - **Left aside and listed** (`gcp-firewall-policy-not-decided`), as if the rule did not exist: a rule that
-  targets secure tags (they are not read on the instances), one that combines the internet with other source
-  parameters, one with destination ranges, `apply_security_profile_group`. With several hierarchical policies
-  the order is the API's, which Google does not document as the order of evaluation, and that is said.
+  combines the internet with other source parameters, one with destination ranges,
+  `apply_security_profile_group`, a rule with secure tag targets whose instance could not be asked. With several
+  hierarchical policies the order is the API's, which Google does not document as the order of evaluation, and
+  that is said. What is left aside is listed for the instances that have a public address only: no rule
+  changes what the internet reaches on the others.
 - The region of an instance is the one of its subnetwork, as the instance gives it: it is not worked out from
   the name of its zone. An instance without it, or a region whose policies could not be read, keeps the policies
   read for the network, and that is said. A policy of a type the numbered steps do not place (`SYSTEM_GLOBAL`)
@@ -758,7 +766,7 @@ ones.
 
 What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
 on the resource for buckets and secrets (listed, not evaluated), the members of nested groups and of the groups
-that could not be read, principal access boundary policies, the secure tags of an instance, VPC Service Controls.
+that could not be read, principal access boundary policies, VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
 `tests/fixtures/gcp/discovery-extract.json` holds the methods and response schemas it uses, the tests check that

@@ -72,6 +72,8 @@ CALLS = {
         "GET", "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls"),
     "compute.regionNetworkFirewallPolicies.getEffectiveFirewalls": (
         "GET", "compute/v1/projects/{project}/regions/{region}/firewallPolicies/getEffectiveFirewalls"),
+    "compute.instances.getEffectiveFirewalls": (
+        "GET", "compute/v1/projects/{project}/zones/{zone}/instances/{instance}/getEffectiveFirewalls"),
     "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
     "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
     "storage.buckets.list": ("GET", "storage/v1/b"),
@@ -305,6 +307,32 @@ class GcpRecon:
                         "regional": regional})
         return out
 
+    def _tag_rules(self, instances: list[dict], settings: list[dict]) -> None:
+        """Which firewall policy rules with secure tag targets apply to an instance. The tags bound to an instance
+        are not read; instances.getEffectiveFirewalls is asked instead, for an interface: Google's reference says
+        of its rules "Only rules that target the specific VM instance are returned" when targets are specified.
+        Asked only for the instances that have a public address, in a network where a rule has such targets. Each
+        gets ``tag_rules``: [policy name, rule priority] of the rules with secure tag targets that came back."""
+        tagged = {s["network"] for s in settings
+                  for pol in [*s.get("policies", []), *(p for there in (s.get("regional") or {}).values()
+                                                         for p in there.get("policies") or [])]
+                  if any(r.get("target_secure_tags") for r in pol.get("rules", []))}
+        for inst in instances:
+            if not inst.get("public_nics") or not tagged & set(inst.get("networks") or []):
+                continue
+            rules: set[tuple[str, int]] = set()
+            for nic in inst["public_nics"]:
+                got = self._call("compute.instances.getEffectiveFirewalls",
+                                 {"project": self.project, "zone": inst["zone"], "instance": inst["name"]},
+                                 query={"networkInterface": nic})
+                if got is None:
+                    inst["tag_rules_not_read"] = True
+                    break
+                rules |= {(p.get("name", ""), r.get("priority", 0)) for p in got.get("firewallPolicys") or []
+                          for r in p.get("rules") or [] if r.get("targetSecureTags")}
+            if not inst.get("tag_rules_not_read"):
+                inst["tag_rules"] = [list(rule) for rule in sorted(rules)]
+
     def _instances(self) -> list[dict]:
         out = []
         for _scope, scoped in self._pages("compute.instances.aggregatedList", "items", {"project": self.project}):
@@ -322,6 +350,9 @@ class GcpRecon:
                             "private_ip": next((n["networkIP"] for n in nics if n.get("networkIP")), ""),
                             "public_ips": sorted({c["natIP"] for n in nics for c in n.get("accessConfigs") or []
                                                   if c.get("natIP")}),
+                            # the interfaces that have a public address, by name (nic0...)
+                            "public_nics": sorted({n.get("name", "") for n in nics if n.get("name") and any(
+                                c.get("natIP") for c in n.get("accessConfigs") or [])}),
                             "service_account": sa.get("email", ""), "scopes": list(sa.get("scopes") or []),
                             # kinds only, never the values
                             "metadata_secrets": sorted(k for k, rx in USER_DATA_SECRETS.items() if rx.search(text))})
@@ -434,6 +465,8 @@ class GcpRecon:
             [("project", f"projects/{self.project}")]
             + [(f"{a['type']} {a['id']}", f"{a['type']}s/{a['id']}") for a in ancestors])
         instances = self._instances()
+        settings = self._firewall_policies(instances)
+        self._tag_rules(instances, settings)
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
                "ancestors": ancestors, "deny_policies": deny,
@@ -441,7 +474,7 @@ class GcpRecon:
                "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
                + [f"deny policies of {label}" for label in deny_unread],
                "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
-               "firewalls": self._firewalls(), "firewall_policies": self._firewall_policies(instances),
+               "firewalls": self._firewalls(), "firewall_policies": settings,
                "instances": instances, "gke_clusters": self._clusters(),
                "buckets": self._buckets(), "secrets": self._secrets()}
         # the groups a binding or a deny rule names: their direct members

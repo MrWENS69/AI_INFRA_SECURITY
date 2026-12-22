@@ -121,6 +121,11 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         ("GET", re.compile(rf"/compute/v1/projects/{p}/regions/([^/]+)/firewallPolicies/getEffectiveFirewalls"),
          lambda m, q: ((s.get("regionalEffectiveFirewalls") or {}).get(m.group(1)) or {}).get(
              (q.get("network") or [""])[0].rsplit("/", 1)[-1], DENIED)),
+        # per instance: what "instanceEffectiveFirewalls" has for it (whatever the interface asked); an instance
+        # without an entry = the caller may not read its effective firewalls
+        ("GET", re.compile(rf"/compute/v1/projects/{p}/zones/[^/]+/instances/([^/]+)/getEffectiveFirewalls"),
+         lambda m, q: (s.get("instanceEffectiveFirewalls") or {}).get(m.group(1), DENIED)
+         if q.get("networkInterface") else None),
         ("GET", re.compile(rf"/compute/v1/projects/{p}/aggregated/instances"), instances),
         ("GET", re.compile(rf"/v1/projects/{p}/locations/-/clusters"), lambda m, q: {"clusters": s["clusters"]}),
         ("GET", re.compile(r"/storage/v1/b"), lambda m, q: {"kind": "storage#buckets", "items": s["buckets"]}),

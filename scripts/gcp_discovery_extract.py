@@ -39,7 +39,7 @@ METHODS = {
     "iam2": ["policies.listPolicies", "policies.get"],
     # networks.getEffectiveFirewalls: the hierarchical and the global network firewall policies of a network
     "compute": ["firewalls.list", "instances.aggregatedList", "networks.list", "networks.getEffectiveFirewalls",
-                "regionNetworkFirewallPolicies.getEffectiveFirewalls"],
+                "regionNetworkFirewallPolicies.getEffectiveFirewalls", "instances.getEffectiveFirewalls"],
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
@@ -64,6 +64,9 @@ SCHEMAS = {
                 "NetworksGetEffectiveFirewallsResponse": ["firewallPolicys"],
                 "NetworksGetEffectiveFirewallsResponseEffectiveFirewallPolicy": ["name", "shortName", "type",
                                                                                  "priority", "rules"],
+                "InstancesGetEffectiveFirewallsResponse": ["firewallPolicys"],
+                "InstancesGetEffectiveFirewallsResponseEffectiveFirewallPolicy": ["name", "shortName", "type",
+                                                                                  "priority", "rules"],
                 "RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponse": ["firewallPolicys"],
                 "RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponseEffectiveFirewallPolicy": [
                     "name", "displayName", "type", "priority", "rules"],
