@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.9 - 2026-12-22 - Two fixes for published versions, found by running the real tools: nuclei and older Kyverno
+
+Helm chart 0.3.9 (appVersion 0.4.9).
+
+Both fixes were found by running the real software where only recorded outputs had been used. A nuclei scan
+that found exactly one thing was not read, and its finding was lost. With a Kyverno CLI of 1.17 to 1.19, the
+legacy policy read as full of gaps since v0.4.7, or its report was not read at all. The CI now has what would
+have caught them: a fourth live cluster, on Kyverno 1.19 with the legacy `ClusterPolicy`, and the six tests
+that were skipped in every job (aisec's own Semgrep, Trivy and nuclei commands with the real tools, and the
+input guard's classifier with its model) run in one. A test skipped in the full run for a reason that is not
+declared now fails the job.
+
 ### Added
 
 - A kind cluster where Kyverno 1.19.2 runs, in the CI, next to the one on 1.20.0: what aisec says of a cluster
