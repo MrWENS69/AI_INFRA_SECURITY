@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.6 - 2026-12-22 - host packages of Amazon Linux, Oracle Linux, Fedora and SUSE Micro, delegated Graph permissions
+
+Helm chart 0.3.6 (appVersion 0.4.6).
+
+Host packages are now looked up for the distributions OSV does not have: Amazon Linux 2 and 2023, Oracle Linux 7
+to 10 and Fedora, from the security advisories of their own repositories, and for SUSE Linux Micro 6 and SUSE
+Linux Enterprise Micro 5. A repository that is no longer fed is reported instead of reading as "nothing
+pending", and a Red Hat host says by itself whether it is held on an extended support stream. Two wrong
+proposals found on real package sets are fixed: the version named for a fix was not always the highest one, and
+a host could be told to update a package it already has. On the cloud side, GCP firewall rules with secure tag
+targets are decided, and Azure applications that may act on Microsoft Graph on behalf of every user are
+reported. Every lookup was checked on real package sets read from the vendors' public images.
+
 ### Added
 
 - `aisec recon gcp`: firewall policy rules with **secure tag targets** are decided instead of being left aside.
@@ -50,9 +63,9 @@ minor version may change Python import paths, never the command line without a n
   It was chosen with a key on the first four numbers of a version, which sees two distribution builds
   (`...el9_9.1` and `...el9_9.2`, `-r16` and `-r21`) as equal and kept the first one met: 2 of 44 packages on
   the rpm fixtures and 1 of 3 on the Alpine one were proposed a lower fix (busybox `1.36.1-r16` while `-r21`
-  exists). Versions are now compared the way the package manager compares them: rpm and dpkg (checked against the tools themselves) and apk (from Alpine's
-  specification, in agreement with the comparisons of apk-tools' own test data). The findings themselves were
-  not affected. (#283)
+  exists). Versions are now compared the way the package manager compares them: rpm and dpkg (checked against
+  the tools themselves) and apk (from Alpine's specification, in agreement with the comparisons of apk-tools'
+  own test data). The findings themselves were not affected. (#283)
 - A host was told to update a package it already has when the epoch of its source package was not known.
   rpm records the source rpm of an installed binary without an epoch; it was taken from a binary of the same
   version, and counted as 0 when there was none (`lvm2`, of which a minimal system only has `device-mapper`,
