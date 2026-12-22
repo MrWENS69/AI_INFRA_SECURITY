@@ -22,17 +22,20 @@ import time
 from pathlib import Path
 
 FORMAT = "kubehound-paths"
-# KubeHound's DSL: every path from a starting point to a critical asset, each element as a property map
+# Each element of a path as its label and properties. JanusGraph's element ids are a type of its own that the
+# Python driver cannot read, so they are left out: a vertex is known by its properties (name, namespace...).
+ELEMENT = "project('label', 'properties').by(label()).by(valueMap())"
+# KubeHound's DSL: every path from a starting point to a critical asset
 QUERIES = {
-    "endpoints": "kh.endpoints().criticalPaths().by(elementMap()).limit({limit})",
-    "containers": "kh.containers().criticalPaths().by(elementMap()).limit({limit})",
-    "identities": "kh.identities().criticalPaths().by(elementMap()).limit({limit})",
+    "endpoints": "kh.endpoints().criticalPaths().by({element}).limit({limit})",
+    "containers": "kh.containers().criticalPaths().by({element}).limit({limit})",
+    "identities": "kh.identities().criticalPaths().by({element}).limit({limit})",
 }
 COUNTS = {"vertices": "kh.V().groupCount().by(label)", "edges": "kh.E().groupCount().by(label)"}
 
 
 def plain(value):
-    """Gremlin results as JSON: enum keys (T.id, T.label, Direction.IN / OUT) become their names, a Path its list."""
+    """Gremlin results as JSON: enum keys (T.id, T.label) become their names, a Path its list of elements."""
     if hasattr(value, "objects"):   # gremlin_python.structure.graph.Path
         return [plain(v) for v in value.objects]
     if isinstance(value, dict):
@@ -44,33 +47,49 @@ def plain(value):
     return str(value)
 
 
-def export(url: str, source: str, limit: int, wait: int) -> dict:
+def _serializers() -> list:
+    """The driver's default wire format first, then GraphSON 3, which keeps an unknown type as a plain map."""
+    from gremlin_python.driver import serializer
+
+    return [None, serializer.GraphSONSerializersV3d0()]
+
+
+def _ask(url: str, source: str, query: str, wait: int):
+    """The result of one query, with the first wire format that can read it."""
     from gremlin_python.driver.client import Client
 
-    client, last = None, None
+    last = None
     deadline = time.time() + wait
-    while time.time() < deadline:   # the Gremlin server takes a while to accept connections
-        try:
-            client = Client(url, source)
-            client.submit("kh.V().limit(1).count()").all().result()
-            break
-        except Exception as e:  # noqa: BLE001 - connection refused, handshake, server still loading
-            last, client = e, None
-            time.sleep(5)
-    if client is None:
-        raise SystemExit(f"no answer from {url}: {last}")
-    try:
-        out = {"format": FORMAT, "tool": "kubehound", "queries": {}, "paths": [], "counts": {}}
-        for name, query in COUNTS.items():
-            out["counts"][name] = plain(client.submit(query).all().result())
-        for name, template in QUERIES.items():
-            query = template.format(limit=limit)
-            found = [plain(p) for p in client.submit(query).all().result()]
-            out["queries"][name] = {"query": query, "paths": len(found)}
-            out["paths"] += [{"from": name, "elements": p} for p in found]
-        return out
-    finally:
-        client.close()
+    while True:
+        for wire in _serializers():
+            client = None
+            try:
+                client = Client(url, source, **({"message_serializer": wire} if wire else {}))
+                return plain(client.submit(query).all().result())
+            except Exception as e:  # noqa: BLE001 - not ready yet, or a type this wire format cannot read
+                last = e
+            finally:
+                if client is not None:
+                    try:
+                        client.close()
+                    except Exception:  # noqa: BLE001 - a connection that failed half-way
+                        pass
+        if time.time() >= deadline:
+            raise SystemExit(f"{query}: no usable answer from {url}: {type(last).__name__}: {last}")
+        time.sleep(5)   # the Gremlin server takes a while to accept connections
+
+
+def export(url: str, source: str, limit: int, wait: int) -> dict:
+    _ask(url, source, "kh.V().limit(1).count()", wait)   # wait until the server answers
+    out = {"format": FORMAT, "tool": "kubehound", "queries": {}, "paths": [], "counts": {}}
+    for name, query in COUNTS.items():
+        out["counts"][name] = _ask(url, source, query, 30)
+    for name, template in QUERIES.items():
+        query = template.format(limit=limit, element=ELEMENT)
+        found = _ask(url, source, query, 30)
+        out["queries"][name] = {"query": query, "paths": len(found)}
+        out["paths"] += [{"from": name, "elements": p} for p in found]
+    return out
 
 
 def main() -> int:
