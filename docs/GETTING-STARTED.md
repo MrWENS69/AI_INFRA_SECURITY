@@ -110,6 +110,18 @@ pipeline passed with nothing to fail on. It still reports what it read, and the 
 could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
 same for a file of its inbox.
 
+What a run marks as **resolved** is told per input. An input is a scanner output given with `-i`, a file of
+the inbox or the output of a scheduled collector, and it is known by its file name (a collector's output by
+the collector's name). A finding of an earlier run is marked as resolved when the input it came from is read
+again and does not report it any more: so a scan that comes back with nothing resolves what it reported
+before, and an input that was not read resolves nothing (it could not be read, its collector failed, it was
+not given). Give a scanner output the same name at every run (`scans/trivy.json`): that is what lets aisec
+follow it. A file given under a new name each time is still compared per tool, as every input was before:
+what the previous run of that tool held and this one does not is resolved. What is **new**, which the gate
+fails on, is told per tool against the previous run of that tool, and a scan that came back with nothing
+counts as such a run. One exception, per input again: what an input reports again since the last time it was
+read is not new, even when the run in between did not read it (its collector had failed): it never went away.
+
 Before applying a proposed Custodian policy:
 
 ```bash
@@ -164,9 +176,8 @@ then what says it.
 
 A collector that reached nothing is a failed run too, not a clean one. A site that does not answer gave an
 empty result with `recon-web` and with `scan-nuclei` (nuclei scans such a target without a word), and an
-empty result reads as "nothing to report": the report of the cycle shows nothing for that site, and when the
-cycle holds other findings of the same tool (another site of the collector, another collector of that tool),
-the findings of an earlier run for that site are marked as resolved.
+empty result reads as "nothing to report": the report of the cycle shows nothing for that site, and the
+findings of an earlier run for that site are marked as resolved.
 Both now ask the site one request first. When it gets no connection (an HTTP error page is an answer of the
 server), nothing is written and the run fails, with the site named: `aisec collect`, the report and the
 notification above show it. With several sites in one `scan-nuclei` collector, one that does not answer

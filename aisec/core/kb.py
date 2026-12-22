@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at REAL NOT NULL,
     finished_at REAL,
     sources TEXT,
-    summary TEXT
+    summary TEXT,
+    origins TEXT                         -- the inputs read by the run, with or without findings (JSON list)
 );
 CREATE TABLE IF NOT EXISTS findings (
     fingerprint TEXT PRIMARY KEY,
@@ -32,7 +33,9 @@ CREATE TABLE IF NOT EXISTS findings (
     score INTEGER, priority TEXT, reasons TEXT
 );
 CREATE TABLE IF NOT EXISTS run_findings (
-    run_id INTEGER, fingerprint TEXT, PRIMARY KEY (run_id, fingerprint)
+    run_id INTEGER, fingerprint TEXT,
+    origin TEXT,                         -- the input the finding came from in that run
+    PRIMARY KEY (run_id, fingerprint)
 );
 CREATE TABLE IF NOT EXISTS proposals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,6 +60,15 @@ class KnowledgeBase:
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Columns added since a knowledge base was created (CREATE TABLE IF NOT EXISTS leaves an older table as it
+        is). The rows already there keep NULL in them, which is read as "recorded before"."""
+        for table, column in (("runs", "origins"), ("run_findings", "origin")):
+            if column not in {row["name"] for row in self.db.execute(f"PRAGMA table_info({table})")}:
+                with self.tx() as db:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
 
     def close(self) -> None:
         self.db.close()
@@ -67,11 +79,48 @@ class KnowledgeBase:
             yield self.db
 
     # ---- runs -------------------------------------------------------------
-    def start_run(self, sources: Iterable[str]) -> int:
+    def start_run(self, sources: Iterable[str], origins: Iterable[str] | None = None) -> int:
+        """``origins``: the inputs the run read, with or without findings (see ``aisec.core.drift``). None for a
+        run that does not say them."""
         with self.tx() as db:
-            cur = db.execute("INSERT INTO runs (started_at, sources) VALUES (?, ?)",
-                             (time.time(), json.dumps(sorted(set(sources)))))
+            cur = db.execute("INSERT INTO runs (started_at, sources, origins) VALUES (?, ?, ?)",
+                             (time.time(), json.dumps(sorted(set(sources))),
+                              None if origins is None else json.dumps(sorted(set(origins)))))
             return int(cur.lastrowid)
+
+    def set_run_sources(self, run_id: int, sources: Iterable[str]) -> None:
+        """The tools a run covers, once known: the ones of its findings and the ones of the inputs it read."""
+        with self.tx() as db:
+            db.execute("UPDATE runs SET sources = ? WHERE id = ?", (json.dumps(sorted(set(sources))), run_id))
+
+    def run_origins(self, run_id: int) -> set[str] | None:
+        """The inputs a run read; None for a run recorded before they were kept."""
+        row = self.db.execute("SELECT origins FROM runs WHERE id = ?", (run_id,)).fetchone()
+        return None if row is None or row["origins"] is None else set(json.loads(row["origins"]))
+
+    def previous_run_of_origin(self, run_id: int, origin: str) -> int | None:
+        """The last finished run before ``run_id`` that read this input."""
+        rows = self.db.execute("SELECT id, origins FROM runs WHERE id < ? AND finished_at IS NOT NULL "
+                               "AND origins IS NOT NULL ORDER BY id DESC", (run_id,)).fetchall()
+        return next((int(row["id"]) for row in rows if origin in json.loads(row["origins"])), None)
+
+    def tools_of(self, fingerprints: Iterable[str]) -> set[str]:
+        """The tools of these findings (the part of their source before a colon)."""
+        wanted = sorted(set(fingerprints))
+        tools: set[str] = set()
+        for start in range(0, len(wanted), 500):
+            part = wanted[start:start + 500]
+            rows = self.db.execute(f"SELECT DISTINCT source FROM findings WHERE fingerprint IN ({','.join('?' * len(part))})", part)
+            tools |= {str(row["source"] or "").split(":")[0] for row in rows}
+        return tools
+
+    def origin_fingerprints(self, run_id: int, origin: str | None) -> set[str]:
+        """The findings a run got from one input; ``None``: the ones recorded without an input."""
+        if origin is None:
+            rows = self.db.execute("SELECT fingerprint FROM run_findings WHERE run_id = ? AND origin IS NULL", (run_id,))
+        else:
+            rows = self.db.execute("SELECT fingerprint FROM run_findings WHERE run_id = ? AND origin = ?", (run_id, origin))
+        return {row["fingerprint"] for row in rows}
 
     def finish_run(self, run_id: int, summary: dict) -> None:
         with self.tx() as db:
@@ -90,7 +139,9 @@ class KnowledgeBase:
         return None
 
     # ---- findings ---------------------------------------------------------
-    def record_findings(self, run_id: int, findings: list[Finding]) -> None:
+    def record_findings(self, run_id: int, findings: list[Finding], origins: dict[str, str] | None = None) -> None:
+        """``origins``: fingerprint -> the input the finding came from in this run."""
+        origins = origins or {}
         with self.tx() as db:
             for f in findings:
                 fp = f.fingerprint
@@ -104,7 +155,8 @@ class KnowledgeBase:
                            status = CASE WHEN findings.status = 'accepted-risk' THEN 'accepted-risk' ELSE 'open' END""",
                     (fp, f.source, f.rule_id, f.title, int(f.severity), f.resource, f.location, f.category,
                      json.dumps(f.to_dict()), run_id, run_id))
-                db.execute("INSERT OR IGNORE INTO run_findings (run_id, fingerprint) VALUES (?, ?)", (run_id, fp))
+                db.execute("INSERT OR IGNORE INTO run_findings (run_id, fingerprint, origin) VALUES (?, ?, ?)",
+                           (run_id, fp, origins.get(fp)))
 
     def mark_resolved(self, fingerprints: Iterable[str]) -> None:
         with self.tx() as db:

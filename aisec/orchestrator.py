@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -87,6 +88,16 @@ class CycleResult:
     proposals: list[Proposal]
 
 
+_STAMP = re.compile(r"-\d{9,}$")
+
+
+def origin(path: Path) -> str:
+    """The name an input is known by from one run to the next: its file name, without the time a scheduled
+    collector puts at the end of it (``site-a-1797966453.json`` is ``site-a.json``). Inputs are matched by that
+    name: a file renamed between two runs is another input, and resolves nothing."""
+    return _STAMP.sub("", path.stem) + path.suffix
+
+
 class Orchestrator:
     def __init__(self, config: Config, kb: KnowledgeBase | None = None, notifier: NotifyAgent | None = None,
                  fuzz_runner: Callable[[Config], list[Finding]] | None = None):
@@ -106,10 +117,15 @@ class Orchestrator:
         findings: list[Finding] = []
         errors: list[str] = []
         self.inventories = []
+        self.origins_read: set[str] = set()           # the inputs that were read, with or without findings
+        self.origin_of: dict[str, str] = {}           # fingerprint -> the input it came from (the first that has it)
         for path in paths:
             try:
                 batch = ingest.load_file(path, crown_jewels=self.config.crown_jewels)
                 findings.extend(batch)
+                self.origins_read.add(origin(path))
+                for f in batch:
+                    self.origin_of.setdefault(f.fingerprint, origin(path))
                 if path.is_file() and path.suffix == ".json":  # inventories: kept for what needs more than findings
                     data = ingest.read_json_any(path)
                     if isinstance(data, dict) and data.get("format") == attack_path.FORMAT:
@@ -141,10 +157,10 @@ class Orchestrator:
         if self.config.vex:  # reloaded each cycle: a statement added or removed applies right away
             vex_result = vex.apply(findings, vex.load_documents(self.config.vex), self.triage.intel.is_kev)
 
-        run_id = self.kb.start_run(sources)
+        run_id = self.kb.start_run(sources, self.origins_read)
         self.kb.log(run_id, "orchestrator", "ingest", {"files": [str(p) for p in paths], "findings": len(findings),
                                                        "on_attack_paths": chained, "errors": errors})
-        self.kb.record_findings(run_id, findings)
+        self.kb.record_findings(run_id, findings, self.origin_of)
 
         accepted = self.kb.accepted_risks()
         if vex_result:
