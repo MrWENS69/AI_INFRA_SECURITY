@@ -55,6 +55,9 @@ CALLS = {
     "PublicIPAddresses_ListAll": (SUB + "Microsoft.Network/publicIPAddresses", "2025-03-01"),
     "NetworkSecurityGroups_ListAll": (SUB + "Microsoft.Network/networkSecurityGroups", "2025-03-01"),
     "VirtualNetworks_ListAll": (SUB + "Microsoft.Network/virtualNetworks", "2025-03-01"),
+    # where the private endpoints of this subscription sit: a storage account or a key vault closed to public
+    # networks still answers the virtual network one of its private endpoints is in
+    "PrivateEndpoints_ListBySubscription": (SUB + "Microsoft.Network/privateEndpoints", "2025-03-01"),
     "ManagedClusters_List": (SUB + "Microsoft.ContainerService/managedClusters", "2026-10-01"),
     "StorageAccounts_List": (SUB + "Microsoft.Storage/storageAccounts", "2026-09-01"),
     "BlobContainers_List": (
@@ -214,7 +217,7 @@ class AzureRecon:
         subnet = next((_key((c.get("subnet") or {}).get("id", "")) for c in configs if c.get("subnet")), "")
         return {
             "name": n.get("name", ""), "nsg": _key((p.get("networkSecurityGroup") or {}).get("id", "")),
-            "subnet_nsg": subnets.get(subnet, ""),
+            "subnet": subnet, "subnet_nsg": subnets.get(subnet, ""),
             "private_ip": next((c["privateIPAddress"] for c in configs if c.get("privateIPAddress")), ""),
             # an address that is attached but not allocated yet still counts: it will answer once it is
             "public_ip": address.get("ip") or ("unallocated" if address else ""), "public_ip_sku": address.get("sku", ""),
@@ -280,7 +283,34 @@ class AzureRecon:
                         "node_resource_group": p.get("nodeResourceGroup", "")})
         return out
 
-    def _storage(self) -> list[dict]:
+    def _private_endpoints(self) -> dict[str, str] | None:
+        """The subnet of each private endpoint of the subscription, by the endpoint's id. None when they cannot be
+        listed: what a closed resource lets in is then not fully known."""
+        before = len(self.errors)
+        found = {_key(e.get("id", "")): _key(((e.get("properties") or {}).get("subnet") or {}).get("id", ""))
+                 for e in self._list("PrivateEndpoints_ListBySubscription")}
+        return None if len(self.errors) > before else found
+
+    @staticmethod
+    def _lets_in(properties: dict, endpoints: dict[str, str] | None) -> dict:
+        """Who a storage account or a key vault lets in when it is closed to public networks: the subnets of its
+        virtual network rules (the rule of a subnet that was deleted, or that is not in place yet, does not count),
+        its address ranges, and its approved private endpoints with their subnet when the endpoint is in this
+        subscription."""
+        acls = properties.get("networkAcls") or {}
+        approved = [_key(((c.get("properties") or {}).get("privateEndpoint") or {}).get("id", ""))
+                    for c in properties.get("privateEndpointConnections") or []
+                    if str((((c.get("properties") or {}).get("privateLinkServiceConnectionState") or {}).get("status")
+                            or "")).lower() == "approved"]
+        return {
+            "default_action": acls.get("defaultAction", ""), "bypass": acls.get("bypass") or "",
+            "allowed_subnets": sorted(_key(r.get("id", "")) for r in acls.get("virtualNetworkRules") or []
+                                      if r.get("id") and str(r.get("state") or "Succeeded").lower() == "succeeded"),
+            "allowed_addresses": sorted(r["value"] for r in acls.get("ipRules") or [] if r.get("value")),
+            "private_endpoints": [{"id": e, "subnet": (endpoints or {}).get(e, "")} for e in sorted(approved)],
+            **({"private_endpoints_not_read": True} if endpoints is None else {})}
+
+    def _storage(self, endpoints: dict[str, str] | None = None) -> list[dict]:
         out = []
         for a in self._list("StorageAccounts_List"):
             p = a.get("properties") or {}
@@ -290,18 +320,18 @@ class AzureRecon:
                         "allow_blob_public_access": p.get("allowBlobPublicAccess"),
                         "shared_key": p.get("allowSharedKeyAccess") is not False,   # null is equivalent to true
                         "public_network_access": p.get("publicNetworkAccess", ""),
-                        "default_action": (p.get("networkAcls") or {}).get("defaultAction", ""),
+                        **self._lets_in(p, endpoints),
                         "https_only": p.get("supportsHttpsTrafficOnly"),
                         "containers": [{"name": c.get("name", ""),
                                         "public_access": (c.get("properties") or {}).get("publicAccess") or "None"}
                                        for c in containers]})
         return out
 
-    def _vaults(self) -> list[dict]:
+    def _vaults(self, endpoints: dict[str, str] | None = None) -> list[dict]:
         return [{"id": _key(v.get("id", "")), "name": v.get("name", ""),
                  "rbac": bool((v.get("properties") or {}).get("enableRbacAuthorization")),
                  "public_network_access": (v.get("properties") or {}).get("publicNetworkAccess", ""),
-                 "default_action": ((v.get("properties") or {}).get("networkAcls") or {}).get("defaultAction", ""),
+                 **self._lets_in(v.get("properties") or {}, endpoints),
                  "access_policies": [{"object_id": p.get("objectId", ""),
                                       "secrets": list((p.get("permissions") or {}).get("secrets") or []),
                                       "keys": list((p.get("permissions") or {}).get("keys") or [])}
@@ -328,11 +358,13 @@ class AzureRecon:
                         "conditional": bool((a.get("properties") or {}).get("condition"))}
                        for a in self._list("RoleAssignments_ListForSubscription")]
         nsgs, subnets, nics = self._network()
+        endpoints = self._private_endpoints()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
                "role_assignments": assignments, "role_definitions": self._roles(assignments),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets),
-               "aks_clusters": self._clusters(), "storage_accounts": self._storage(), "key_vaults": self._vaults(),
+               "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
+               "key_vaults": self._vaults(endpoints),
                **self._directory(assignments), "errors": self.errors}
         for e in self.errors:
             log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])

@@ -266,6 +266,54 @@
     ]
    }
   },
+  "PrivateEndpoints_ListBySubscription": {
+   "api_version": "2025-03-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.Network/privateEndpoints",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "manualPrivateLinkServiceConnections": [
+        {
+         "name": "string",
+         "properties": {
+          "groupIds": [
+           "string"
+          ],
+          "privateLinkServiceConnectionState": {
+           "status": "string"
+          },
+          "privateLinkServiceId": "string"
+         }
+        }
+       ],
+       "privateLinkServiceConnections": [
+        {
+         "name": "string",
+         "properties": {
+          "groupIds": [
+           "string"
+          ],
+          "privateLinkServiceConnectionState": {
+           "status": "string"
+          },
+          "privateLinkServiceId": "string"
+         }
+        }
+       ],
+       "subnet": {
+        "id": "string"
+       }
+      }
+     }
+    ]
+   }
+  },
   "PublicIPAddresses_ListAll": {
    "api_version": "2025-03-01",
    "http": "GET",
@@ -388,8 +436,35 @@
        "allowSharedKeyAccess": "boolean",
        "minimumTlsVersion": "string",
        "networkAcls": {
-        "defaultAction": "string"
+        "bypass": "string",
+        "defaultAction": "string",
+        "ipRules": [
+         {
+          "action": "string",
+          "value": "string"
+         }
+        ],
+        "virtualNetworkRules": [
+         {
+          "action": "string",
+          "id": "string",
+          "state": "string"
+         }
+        ]
        },
+       "privateEndpointConnections": [
+        {
+         "id": "string",
+         "properties": {
+          "privateEndpoint": {
+           "id": "string"
+          },
+          "privateLinkServiceConnectionState": {
+           "status": "string"
+          }
+         }
+        }
+       ],
        "publicNetworkAccess": "string",
        "supportsHttpsTrafficOnly": "boolean"
       }
@@ -450,8 +525,32 @@
        ],
        "enableRbacAuthorization": "boolean",
        "networkAcls": {
-        "defaultAction": "string"
+        "bypass": "string",
+        "defaultAction": "string",
+        "ipRules": [
+         {
+          "value": "string"
+         }
+        ],
+        "virtualNetworkRules": [
+         {
+          "id": "string"
+         }
+        ]
        },
+       "privateEndpointConnections": [
+        {
+         "id": "string",
+         "properties": {
+          "privateEndpoint": {
+           "id": "string"
+          },
+          "privateLinkServiceConnectionState": {
+           "status": "string"
+          }
+         }
+        }
+       ],
        "publicNetworkAccess": "string",
        "tenantId": "string",
        "vaultUri": "string"

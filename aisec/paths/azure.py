@@ -13,19 +13,24 @@ ports out of the allow rules that come after it, splitting a range it covers in 
 
 Resource firewalls: a storage account or a key vault closed to public networks (public network access disabled,
 or a firewall that denies by default) is still a target, at a higher cost: the credential has to be used from a
-network it allows. Which networks those are (IP rules, virtual network rules, private endpoints, the trusted
-services exception) is not read.
+network it lets in, and the move says which ones (subnets of its virtual network rules, address ranges, approved
+private endpoints). A machine that is in one of them, and carries an identity with access, reaches the resource
+at the cost of an open one: its subnet is named by a virtual network rule, or a private endpoint of the resource
+is in its virtual network. A resource that lets no network in is not a target. Not followed: peered virtual
+networks and on-premises links towards a private endpoint, the trusted services exception, and address ranges
+(Microsoft: they have no effect on requests from the region of the resource, so they do not let a machine of
+the subscription in).
 
 Microsoft Entra ID, when the inventory has it (read through Microsoft Graph): an application's client secret
 older than 90 days is a way in, as an old access key is; the owners of an application, and the Application
 Administrators, can add a secret to it and sign in as it; a Global Administrator can elevate access to assign
 roles on every subscription, and a Privileged Role Administrator can make itself one. Principals are then named.
 A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
-as an AWS console user without MFA is; Conditional Access, which may still ask for one at sign-in, is not read.
+as an AWS console user without MFA is, unless Conditional Access closes its sign-in (conditional_access.py).
 The members of the groups the graph names (nested groups flattened) hold what the group holds.
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
-Conditional Access, the users the graph does not name, the groups a principal is in when no role names them, directory roles
+the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
 scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, load balancers
 and application gateways in front of a scale set, Azure Firewall and other network appliances.
 """
@@ -298,6 +303,65 @@ def closed(resource: dict) -> str:
     return ""
 
 
+def _disabled(resource: dict) -> bool:
+    return str(resource.get("public_network_access") or "").lower() == "disabled"
+
+
+def lets_in(resource: dict) -> str | None:
+    """What a closed resource lets in, for a sentence ("1 subnet, 2 address ranges"); "" when it lets no network in
+    at all; None when the inventory does not say (written before the rules were read). With public network access
+    disabled, the virtual network rules and the address ranges do not apply: private endpoints only."""
+    if "allowed_subnets" not in resource:
+        return None
+    counts = [(0 if _disabled(resource) else len(resource["allowed_subnets"]), "subnet"),
+              (0 if _disabled(resource) else len(resource.get("allowed_addresses") or []), "address range"),
+              (len(resource.get("private_endpoints") or []), "private endpoint")]
+    return ", ".join(f"{n} {what}{'s' if n > 1 else ''}" for n, what in counts if n)
+
+
+def inside(resource: dict, machine: dict) -> str:
+    """How a machine is in a network a closed resource lets in, or '': one of its subnets is named by a virtual
+    network rule, or an approved private endpoint of the resource is in its virtual network."""
+    subnets = {n.get("subnet") for n in machine.get("nics", []) if n.get("subnet")}
+    if not subnets or "allowed_subnets" not in resource:
+        return ""
+    named = sorted(subnets & set(resource["allowed_subnets"]))
+    if named and not _disabled(resource):
+        return f"its subnet {_name(named[0])} is let in by a virtual network rule"
+    networks = {subnet.rsplit("/subnets/", 1)[0] for subnet in subnets}
+    for endpoint in resource.get("private_endpoints") or []:
+        network = (endpoint.get("subnet") or "").rsplit("/subnets/", 1)[0]
+        if network and network in networks:
+            return f"private endpoint {_name(endpoint['id'])} is in its virtual network {_name(network)}"
+    return ""
+
+
+def _account_access(s: Subscription, oid: str, who: str, account: dict) -> tuple[str, str] | None:
+    """(what a principal does to the data of a storage account, how to stop it), or None."""
+    role = s.can(oid, LIST_KEYS, account["id"]) if account.get("shared_key") else None
+    if role:
+        return (f"lists the account keys: full access to the data ({role})",
+                f"Disable Shared Key authorization on {account['name']} (allowSharedKeyAccess false)")
+    role = s.can(oid, READ_BLOBS, account["id"], data=True)
+    return (f"reads the blobs ({role})", f"Scope {role} of {who} to the containers it needs") if role else None
+
+
+def _vault_access(s: Subscription, oid: str, who: str, kv: dict) -> tuple[str, str] | None:
+    """(how a principal reads the secrets of a key vault, how to stop it), or None."""
+    if kv.get("rbac"):
+        role = s.can(oid, READ_SECRET, kv["id"], data=True)
+        return (f"reads the secrets ({role})", f"Scope {role} of {who} to the secrets it needs") if role else None
+    if any(p["object_id"] == oid and {x.lower() for x in p.get("secrets", [])} & {"get", "all"}
+           for p in kv.get("access_policies", [])):
+        return ("reads the secrets (vault access policy)",
+                f"Remove the secret permissions of {who} from the access policy of {kv['name']}")
+    role = s.can(oid, VAULT_WRITE, kv["id"])
+    if role:
+        return (f"gives itself an access policy and reads the secrets ({VAULT_WRITE} from {role}; the vault uses "
+                "access policies)", f"Switch {kv['name']} to Azure RBAC authorization (enableRbacAuthorization)")
+    return None
+
+
 def _public_containers(account: dict) -> list[str]:
     if account.get("allow_blob_public_access") is not True:   # "the default interpretation is false"
         return []
@@ -417,45 +481,36 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
             if role and target in g.nodes and f"mi:vmss/{ss['name']}".lower() != node:
                 g.add_edge(node, target, f"Run Command on an instance of {ss['name']}: a script as root / System "
                            f"({role})", 1, f"Scope {role} of {who} to the machines it operates")
-        for account in inv.get("storage_accounts", []):
-            wall = closed(account)
-            inside = f"; {wall}, so the credential has to be used from an allowed network" if wall else ""
-            role = s.can(oid, LIST_KEYS, account["id"]) if account.get("shared_key") else None
-            if role:
-                g.add_edge(node, f"bucket:{account['name']}", f"lists the account keys: full access to the data ({role})"
-                           + inside, 1 + 2 * bool(wall),
-                           f"Disable Shared Key authorization on {account['name']} (allowSharedKeyAccess false)")
+        for resource, target, token, access in (
+                [(a, f"bucket:{a['name']}", "credential", _account_access(s, oid, who, a)) for a in inv.get("storage_accounts", [])]
+                + [(kv, f"secret:kv/{kv['name']}", "token", _vault_access(s, oid, who, kv)) for kv in inv.get("key_vaults", [])]):
+            if not access:
                 continue
-            role = s.can(oid, READ_BLOBS, account["id"], data=True)
-            if role:
-                g.add_edge(node, f"bucket:{account['name']}", f"reads the blobs ({role}){inside}", 1 + 2 * bool(wall),
-                           f"Scope {role} of {who} to the containers it needs")
-        for kv in inv.get("key_vaults", []):
-            target = f"secret:kv/{kv['name']}"
-            wall = closed(kv)
-            inside = f"; {wall}, so the token has to be used from an allowed network" if wall else ""
-            cost = 1 + 2 * bool(wall)
-            if kv.get("rbac"):
-                role = s.can(oid, READ_SECRET, kv["id"], data=True)
-                if role:
-                    g.add_edge(node, target, f"reads the secrets ({role}){inside}", cost,
-                               f"Scope {role} of {who} to the secrets it needs")
-                continue
-            policy = next((p for p in kv.get("access_policies", []) if p["object_id"] == oid
-                           and {x.lower() for x in p.get("secrets", [])} & {"get", "all"}), None)
-            role = s.can(oid, VAULT_WRITE, kv["id"])
-            if policy:
-                g.add_edge(node, target, f"reads the secrets (vault access policy){inside}", cost,
-                           f"Remove the secret permissions of {who} from the access policy of {kv['name']}")
-            elif role:
-                g.add_edge(node, target, f"gives itself an access policy and reads the secrets ({VAULT_WRITE} from "
-                           f"{role}; the vault uses access policies){inside}", cost,
-                           f"Switch {kv['name']} to Azure RBAC authorization (enableRbacAuthorization)")
+            wall, let = closed(resource), lets_in(resource)
+            if wall and let == "":
+                continue      # closed to every network: nothing gets to its data, whatever the roles say
+            inside_note = f"; {wall}, so the {token} has to be used from an allowed network" + (f" ({let})" if let else "")
+            g.add_edge(node, target, access[0] + (inside_note if wall else ""), 1 + 2 * bool(wall), access[1])
         for c in inv.get("aks_clusters", []):
             role = None if c.get("local_accounts_disabled") else s.can(oid, AKS_ADMIN, c["id"])
             if role:
                 g.add_edge(node, admins[c["name"]], f"downloads the cluster-admin credentials of {c['name']} ({role})", 1,
                            f"Disable local accounts on {c['name']} (disableLocalAccounts) and remove {role} of {who}")
+    # a machine that is in a network a closed resource lets in, and carries an identity with access to it: the token
+    # is used where it is taken. The cost of an open resource (2 for the token, 1 for the access)
+    principal = {node: oid for oid, (node, _kind, _who) in s.nodes.items()}
+    for nid, _label, vm in _machines(inv):
+        held = ([f"mi:{'vmss' if nid.startswith('vmss:') else 'vm'}/{vm['name']}".lower()] if vm.get("system_identity") else []) + \
+            [f"mi:{_group(i)}/{_name(i)}".lower() for i in vm.get("user_identities", [])]
+        for resource, target, access_of in (
+                [(a, f"bucket:{a['name']}", _account_access) for a in inv.get("storage_accounts", [])]
+                + [(kv, f"secret:kv/{kv['name']}", _vault_access) for kv in inv.get("key_vaults", [])]):
+            how = inside(resource, vm) if closed(resource) else ""
+            for mi in held if how else []:
+                access = access_of(s, principal[mi], g.nodes[mi]["label"], resource) if mi in principal and mi in g.nodes else None
+                if access:
+                    g.add_edge(nid, target, f"token of {g.nodes[mi]['label']} from the instance metadata service, used "
+                               f"where it is taken: {how} ({access[0]})", 3, access[1])
     return g
 
 
