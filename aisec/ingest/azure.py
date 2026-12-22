@@ -267,18 +267,23 @@ def parse(inv: dict) -> list[Finding]:
         held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"]
                        for h in holders for a in s.assignments.get(h, [])})
         directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] in holders})
-        if held or directory:
+        # the directory roles it is eligible for and activates with a request to Microsoft Graph, without a second
+        # factor (only where Azure Resource Manager alone is closed to its password)
+        activated = sorted({i["role"] for i in s.password_activations.get(oid, [])})
+        if held or directory or activated:
             wide = "Owner" in held or bool(directory)
             via = sorted(name_ for gid, name_ in through.items() if s.assignments.get(gid) or any(
                 r["principal_id"] == gid for r in entra.get("directory_roles", [])))
-            holds = f"User {name} holds {', '.join(directory + held)}" + (
+            holds = (f"User {name} holds {', '.join(directory + held)}" if held or directory else f"User {name}") + (
                 f" (through group {', '.join(via)})" if via else "")
+            if activated:
+                holds += f"{', ' if held or directory else ' '}is eligible for {', '.join(activated)}"
             report = ("The authentication methods report says this account has no strong method registered that the "
                       "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
                                                   if user.get("mfa_registered") else ""))
             if verdict and verdict.closed and graph and not graph.closed:
                 # closed on Azure Resource Manager only: what the account does through Microsoft Graph is still there
-                add("azure-user-no-mfa", Severity.HIGH if directory else Severity.MEDIUM,
+                add("azure-user-no-mfa", Severity.HIGH if directory or activated else Severity.MEDIUM,
                     f"{holds} and has no multifactor method it may use; Conditional Access closes its sign-in to "
                     "Azure Resource Manager only",
                     f"{report}. {', '.join(verdict.by)} "
@@ -290,6 +295,9 @@ def parse(inv: dict) -> list[Finding]:
                     "manages are within reach, and a role that manages Conditional Access changes that policy. The "
                     "data of storage accounts and key vaults is read with a token for another resource, which "
                     f"Microsoft does not list under that policy. For Microsoft Graph: {graph.why}."
+                    + (f" Activating {', '.join(activated)}, which the account is eligible for, is a request to "
+                       "Microsoft Graph too, and activation asks for no second factor: the password is enough for it."
+                       if activated else "")
                     + (f" Not decided: {graph.note()}." if graph.undecided else ""), f"user {name}",
                     "Require multifactor authentication for all resources with Conditional Access, not for Azure "
                     "management alone, and give the account a phishing-resistant method.")

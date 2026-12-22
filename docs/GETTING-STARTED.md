@@ -1135,12 +1135,21 @@ option.) The rule, and what it rests on in Microsoft's documentation:
     for another resource, which is in neither of Microsoft's lists: the policy is not said to cover it, so
     those moves are kept on that second node, and the finding says so.
 
-  The finding is then high when the account holds a directory role and medium otherwise (aisec's choice), and
-  its title says "closes its sign-in to Azure Resource Manager only". The policy is recognized by the
-  application it names, whose id is read in Microsoft's documentation sources; of a policy, only "Azure
-  management alone: yes" is kept, no application id. With another application next to it, an exclusion or a
-  filter, it is a selection like any other: not decided. Not followed from that session: the eligible roles of
-  the account.
+  - **the directory roles it is eligible for** (Privileged Identity Management) are activated with a request
+    to Microsoft Graph too (`POST /roleManagement/directory/roleAssignmentScheduleRequests`, action
+    `selfActivate`), so that session activates them when activation asks for no second factor: one more node,
+    "with its eligible directory roles activated", with what those roles do through Microsoft Graph. A role
+    whose activation asks for multifactor authentication is not activated (the account has none), nor one
+    that needs an approval. An authentication context at activation is not evaluated, and rules that were not
+    read are not guessed: both are listed, not followed. **The Azure roles it is eligible for are never
+    followed from that session**: activating one is a request to Azure Resource Manager
+    (`PUT .../providers/Microsoft.Authorization/roleAssignmentScheduleRequests/...`).
+
+  The finding is then high when the account holds a directory role, or activates one this way, and medium
+  otherwise (aisec's choice), and its title says "closes its sign-in to Azure Resource Manager only". The
+  policy is recognized by the application it names, whose id is read in Microsoft's documentation sources; of
+  a policy, only "Azure management alone: yes" is kept, no application id. With another application next to
+  it, an exclusion or a filter, it is a selection like any other: not decided.
 - **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
   applications (other than Azure management alone) or with applications left out, on a location that is not
   decided, with a device filter, whose

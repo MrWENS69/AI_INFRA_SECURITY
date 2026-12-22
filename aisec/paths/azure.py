@@ -201,6 +201,7 @@ class Subscription:
         through Azure Resource Manager (``no_arm``)."""
         self.sign_ins: dict[str, tuple[SignIn | None, SignIn | None]] = {}
         self.no_arm: set[str] = set()
+        self.password_activations: dict[str, list[dict]] = {}    # user object id -> directory roles it activates so
         for oid, user in sorted((self.entra.get("users") or {}).items()):
             if oid not in self.nodes or not user.get("enabled", True) or user.get("mfa_capable") is not False:
                 continue
@@ -219,6 +220,40 @@ class Subscription:
                 self._principal(held + PASSWORD, node + PASSWORD, kind, label)
                 self.assignments[held + PASSWORD] = list(self.assignments.get(held, []))
                 self.no_arm.add(held + PASSWORD)
+            self._password_activations(oid)
+
+    def _password_activations(self, oid: str) -> None:
+        """The eligible directory roles a password-only session activates. Activating a directory role is a request
+        to Microsoft Graph (``POST /roleManagement/directory/roleAssignmentScheduleRequests``, action
+        ``selfActivate``), which that session reaches; activating an Azure role is one to Azure Resource Manager
+        (``PUT .../providers/Microsoft.Authorization/roleAssignmentScheduleRequests/...``), which it does not: an
+        eligible Azure role is never followed from it.
+
+        What activation asks for decides. Microsoft: "You can require users who are eligible for a role to prove
+        who they are by using the multifactor authentication feature in Microsoft Entra ID before they can
+        activate": the account has no second factor, so such a role is not activated. With an authentication
+        context, a Conditional Access policy decides, or multifactor authentication is required when no policy
+        targets the context: not evaluated, so not followed, and said. Rules that were not read: the same."""
+        mine = [item for item in self.activations.get(oid, []) if item.get("directory")]
+        alone = []
+        for item in mine:
+            asked = item.get("activation")
+            what = f"{item['role']} on {item['where']}"
+            if asked is None:
+                self.eligible_aside.append(f"{what}: what activation asks for was not read, so it is not followed "
+                                           f"from the password-only session of {self.nodes[oid][2]}")
+            elif asked.get("context"):
+                self.eligible_aside.append(f"{what}: activation asks for an authentication context, which is not "
+                                           f"evaluated, so it is not followed from the password-only session of "
+                                           f"{self.nodes[oid][2]}")
+            elif "MultiFactorAuthentication" not in (asked.get("asks") or []):
+                alone.append(item)
+        if alone:
+            node, kind, label = self.nodes[oid]
+            self.password_activations[oid] = alone
+            self._principal(oid + ELIGIBLE + PASSWORD, node + ELIGIBLE + PASSWORD, kind,
+                            f"{label}, signed in with its password alone, with its eligible directory roles activated")
+            self.no_arm.add(oid + ELIGIBLE + PASSWORD)
 
     def real(self, object_id: str) -> str:
         """The object id behind a node of this graph (a node of activated roles or of a password-only session is
@@ -873,6 +908,7 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
     held = [(s.node(role["principal_id"]), role) for role in entra.get("directory_roles", [])]
     held += [(s.node(oid + ELIGIBLE), item) for oid, items in sorted(s.activations.items())
              for item in items if item.get("directory")]
+    _password_activation_moves(s, g, targets)
     for src, role in held:
         scope = str(role.get("scope") or "/")
         if not src:
@@ -911,6 +947,48 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                        "Access (a request to Microsoft Graph), changes the policy that asks for more on Azure "
                        "management, then signs in to Azure Resource Manager with the password", 2,
                        f"Require multifactor authentication for all resources for {who}, not for Azure management alone")
+
+
+def _password_activation_moves(s: Subscription, g: AttackGraph, targets: dict[str, str]) -> None:
+    """From a password-only session: activating the eligible directory roles it can (a request to Microsoft Graph),
+    then what those roles do through Microsoft Graph. Nothing that goes through Azure Resource Manager: elevating
+    access is such a request, so a Global Administrator activated this way first changes the Conditional Access
+    policy that stops it there."""
+    entra = s.entra
+    for oid, items in sorted(s.password_activations.items()):
+        src, dst, user = s.node(oid + PASSWORD), s.node(oid + ELIGIBLE + PASSWORD), s.node(oid)
+        who = s.nodes[oid][2]
+        before = len(g.edges)
+        for role in items:
+            scope = str(role.get("scope") or "/")
+            if scope == "/" and role.get("template_id") in POLICY_ADMINS:
+                g.add_edge(dst, user, f"{POLICY_ADMINS[role['template_id']]}: changes, through Microsoft Graph, the "
+                           "Conditional Access policy that asks for more on Azure management, then signs in to Azure "
+                           "Resource Manager with the password", 1,
+                           f"Require multifactor authentication for all resources for {who}, not for Azure management alone")
+            elif scope == "/" and role.get("template_id") == ROLE_ADMIN:
+                g.add_edge(dst, user, "Privileged Role Administrator: assigns itself a role that manages Conditional "
+                           "Access (a request to Microsoft Graph), changes the policy that asks for more on Azure "
+                           "management, then signs in to Azure Resource Manager with the password", 2,
+                           f"Require multifactor authentication for all resources for {who}, not for Azure management alone")
+            elif role.get("template_id") in APP_ADMINS:
+                scoped = scope.strip("/")
+                for app in [a for a in targets if scope == "/" or scoped == a or scoped in
+                            {x["id"] for x in entra.get("applications", []) if s.service_principal(x) == a}]:
+                    if s.node(app) not in (dst, user):
+                        g.add_edge(dst, s.node(app), f"{role.get('role')}: adds a credential to application "
+                                   f"{targets[app]} and signs in as it", 1,
+                                   f"Remove the eligibility of {who} for {role.get('role')}, or scope it to the "
+                                   "applications it manages")
+        if len(g.edges) == before:
+            g.nodes.pop(dst, None)      # the roles it activates give that session no move of the graph
+            continue
+        roles = "; ".join(sorted({f"{i['role']} on {i['where']} ({activation_asks(i)})" for i in items}))
+        names = ", ".join(sorted({i["role"] for i in items}))
+        g.add_edge(src, dst, f"activates its eligible directory role with a request to Microsoft Graph, which its "
+                   f"password signs in to: {roles}", 1,
+                   f"Require multifactor authentication or an approval to activate {names}, and require multifactor "
+                   f"authentication for all resources for {who}, not for Azure management alone")
 
 
 def activation_asks(item: dict) -> str:

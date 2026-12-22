@@ -51,6 +51,15 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon azure`: from the password-only session of an account that Conditional Access stops on Azure
+  management alone, the directory roles the account is eligible for. Activating one is a request to Microsoft
+  Graph, which that session reaches: when activation asks for no second factor (and no approval), it is one
+  more move, then what the role does through Microsoft Graph (a credential added to an application, the
+  Conditional Access policy changed). A role whose activation asks for multifactor authentication is not
+  activated; an authentication context, or rules that were not read, are listed and not followed. The Azure
+  roles the account is eligible for are never followed from that session: they are activated through Azure
+  Resource Manager. The account's finding says it and is high. Both requests are read in Microsoft's
+  documentation. (#349)
 - Azure attack paths: a Conditional Access policy on Azure management alone ("Windows Azure Service Management
   API") is now decided, per audience of the sign-in, instead of being listed as not decided. For an account
   without a second factor, with the registration of security information protected too, the password does not
