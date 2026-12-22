@@ -1627,8 +1627,11 @@ uv run aisec run -i out/kubehound-paths.json -i out/k8s.json    # with aisec's o
 - The exporter keeps the shortest path of each (start, critical asset) pair: the paths multiply fast.
 - Pods, containers, service accounts, Services and nodes are named as aisec names them, so a KubeHound finding on
   a pod that is also on one of aisec's attack paths is tagged with it in the same run. On the kind lab cluster
-  the two tools agree step by step on the container escapes of the privileged system pods and on the mounted
-  service-account tokens (`tests/test_ingest_kubehound.py`).
+  the two tools find the same path on their own: the storefront Service, its pod, the service account's token,
+  `exec` into the privileged debug pod, the node (`tests/test_ingest_kubehound.py`). A path of aisec that ends on
+  a secret, or goes through a pod that is not running, has no KubeHound counterpart.
+- A built-in identity that simply holds its default role (`system:masters` is `cluster-admin`, a `kube-system`
+  controller has its controller role) is left out; other paths from a `kube-system` identity are LOW.
 - KubeHound's `exposure` of an endpoint says how it found it (container port, node IP, Service), not that the
   internet reaches it: its findings are never marked public, and stay HIGH (MEDIUM when the start is an
   identity). Whether a Service is reachable from outside is what `aisec recon k8s` works out.

@@ -1,7 +1,7 @@
 {
  "format": "aisec-inventory",
  "cloud": "kubernetes",
- "cluster": "127.0.0.1:38457",
+ "cluster": "127.0.0.1:46355",
  "namespaces": [
   {
    "name": "aisec",
@@ -166,13 +166,13 @@
  "pods": [
   {
    "namespace": "aisec",
-   "name": "aisec-now-8lxxt",
+   "name": "aisec-now-r2z29",
    "labels": {
     "app.kubernetes.io/instance": "aisec",
     "app.kubernetes.io/name": "aisec",
-    "batch.kubernetes.io/controller-uid": "e24faece-a81f-4e83-a6b1-f70d2d08599a",
+    "batch.kubernetes.io/controller-uid": "150e2c00-0617-45c3-a546-da9de47d759e",
     "batch.kubernetes.io/job-name": "aisec-now",
-    "controller-uid": "e24faece-a81f-4e83-a6b1-f70d2d08599a",
+    "controller-uid": "150e2c00-0617-45c3-a546-da9de47d759e",
     "job-name": "aisec-now"
    },
    "service_account": "aisec",
@@ -213,7 +213,7 @@
   },
   {
    "namespace": "kube-system",
-   "name": "calico-kube-controllers-79d7bcf7fd-458tz",
+   "name": "calico-kube-controllers-79d7bcf7fd-rxdx7",
    "labels": {
     "k8s-app": "calico-kube-controllers",
     "pod-template-hash": "79d7bcf7fd"
@@ -235,7 +235,7 @@
   },
   {
    "namespace": "kube-system",
-   "name": "calico-node-kwpmt",
+   "name": "calico-node-zc9s2",
    "labels": {
     "controller-revision-hash": "7849f444d6",
     "k8s-app": "calico-node",
@@ -260,7 +260,7 @@
   },
   {
    "namespace": "kube-system",
-   "name": "coredns-559f6c778d-nd756",
+   "name": "coredns-559f6c778d-25jsn",
    "labels": {
     "k8s-app": "kube-dns",
     "pod-template-hash": "559f6c778d"
@@ -288,7 +288,7 @@
   },
   {
    "namespace": "kube-system",
-   "name": "coredns-559f6c778d-wb64k",
+   "name": "coredns-559f6c778d-djdlw",
    "labels": {
     "k8s-app": "kube-dns",
     "pod-template-hash": "559f6c778d"
@@ -388,7 +388,7 @@
   },
   {
    "namespace": "kube-system",
-   "name": "kube-proxy-lw6f4",
+   "name": "kube-proxy-rqvv7",
    "labels": {
     "controller-revision-hash": "6f6bf99bf5",
     "k8s-app": "kube-proxy",
@@ -435,7 +435,7 @@
   },
   {
    "namespace": "local-path-storage",
-   "name": "local-path-provisioner-75f7fc7dc5-ccmzg",
+   "name": "local-path-provisioner-75f7fc7dc5-4qn7f",
    "labels": {
     "app": "local-path-provisioner",
     "pod-template-hash": "75f7fc7dc5"
@@ -533,7 +533,7 @@
    },
    "service_account": "default",
    "automount": null,
-   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "node": "aisec-control-plane",
    "privileged": false,
    "host_path": false,
    "host_pid": false,
@@ -554,7 +554,7 @@
    },
    "service_account": "default",
    "automount": null,
-   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "node": "aisec-control-plane",
    "privileged": true,
    "host_path": true,
    "host_pid": false,
@@ -575,7 +575,7 @@
    },
    "service_account": "reports",
    "automount": null,
-   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "node": "aisec-control-plane",
    "privileged": false,
    "host_path": false,
    "host_pid": false,
@@ -596,7 +596,7 @@
    },
    "service_account": "storefront",
    "automount": null,
-   "node": "ip-172-31-0-10.eu-west-1.compute.internal",
+   "node": "aisec-control-plane",
    "privileged": false,
    "host_path": false,
    "host_pid": false,

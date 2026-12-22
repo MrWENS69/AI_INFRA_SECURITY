@@ -101,7 +101,7 @@ def test_one_finding_per_product_version_with_every_place(tmp_path):
     (tmp_path / "doc.json").write_text(json.dumps(doc, default=str))
     assert {f.resource for f in ingest.load_file(tmp_path / "doc.json")} == set(found)   # read back by aisec run -i
     # only package names and versions left the machine
-    assert sorted(set(session.sent)) == sorted(looked) and not any("example.com" in p or "192.0.2" in p for p in session.sent)
+    assert sorted(set(session.sent)) == sorted(looked) and all(p.startswith("pkg:") for p in session.sent)
 
 
 def test_exploited_in_the_wild_comes_first():

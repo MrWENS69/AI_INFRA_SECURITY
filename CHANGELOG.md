@@ -48,9 +48,10 @@ minor version may change Python import paths, never the command line without a n
   critical assets (it has no file export) and writes them as JSON, read by `aisec run -i`. One finding per
   starting point with its shortest path, each step with KubeHound's attack name and ATT&CK technique. Vertices
   are named as aisec's Kubernetes graph names them, so findings of both tools on the same pod or service account
-  meet in a run; on the kind lab cluster the two agree on container escapes and token moves. The kind job of the
-  CI runs KubeHound 1.6.7 (binary checked with SHA-256) on the lab cluster and keeps the export as an artifact;
-  the parser was written from it. In that job the `shop` pods of the lab scenario now really run. (#125)
+  meet in a run; on the kind lab cluster both find, on their own, the path from the storefront Service to the node
+  through the privileged debug pod. The kind job of the CI runs KubeHound 1.6.7 (binary checked with SHA-256) on
+  the lab cluster and keeps the export as an artifact; the parser was written from it. In that job the `shop`
+  pods of the lab scenario now really run. (#125)
 - Host packages by version: `aisec recon host` now lists the installed packages (dpkg, apk: source package and
   version, nothing else), and `aisec research versions` looks each one up in OSV under the distribution's own
   ecosystem (Debian, Ubuntu, Alpine), so a backported fix counts as fixed. One finding per package with a high or

@@ -10,6 +10,7 @@ between them (ENDPOINT_EXPLOIT, IDENTITY_ASSUME, POD_EXEC, CE_PRIV_MOUNT, TOKEN_
     aisec run -i out/kubehound-paths.json
 
 One finding per starting point: its shortest path to a critical asset, and how many critical assets it reaches.
+A built-in identity that simply holds its default role (``system:masters`` is ``cluster-admin``) is left out.
 Vertices are named as aisec names them (``shop/storefront``), so a finding on a pod or a service account that is
 also on one of aisec's own attack paths is tagged with it in the same run. The parser was written from an export
 of the kind lab cluster (tests/fixtures/kubehound/).
@@ -93,11 +94,29 @@ def mapped(elements: list[dict]) -> list[str]:
 
 
 def confirms(elements: list[dict], path: list[str]) -> bool:
-    """Does this KubeHound path go through the nodes of an aisec attack path, in the same order? (the internet and
-    admin nodes of aisec's graph have no KubeHound vertex and are left out)"""
-    wanted = [n for n in path if n.split(":", 1)[0] in ("pod", "sa", "k8s-svc", "node")]
+    """Does this KubeHound path go through every node of an aisec attack path, in the same order? Only a path made
+    of services, pods, service accounts and the node can be confirmed (the internet aside): KubeHound has no
+    vertex for a secret or for aisec's admin node, so a path that ends there is not."""
+    wanted = [n for n in path if n != "internet"]
+    if len(wanted) < 2 or any(n.split(":", 1)[0] not in ("pod", "sa", "k8s-svc", "node") for n in wanted):
+        return False
     seen = iter(mapped(elements))
-    return len(wanted) >= 2 and all(any(n == m for m in seen) for n in wanted)
+    return all(any(n == m for m in seen) for n in wanted)
+
+
+def _built_in(name: str, namespace: str = "") -> bool:
+    return name.startswith(("system:", "kubeadm:")) or namespace == "kube-system" or name == "kube-apiserver-kubelet-client"
+
+
+def _expected(elements: list[dict]) -> bool:
+    """A built-in identity that holds its own default role (system:masters is cluster-admin, a kube-system
+    controller has its controller role): true on every cluster, and nothing to fix."""
+    start, end = _props(elements[0]), _props(elements[-1])
+    name = str(start.get("name") or "")
+    binding = str(end.get("roleBinding") or end.get("name") or "")
+    return (elements[0].get("label") == "Identity" and len(elements) == 3
+            and _built_in(name, str(start.get("namespace") or ""))
+            and (_built_in(binding) or (name, binding) == ("system:masters", "cluster-admin")))
 
 
 def _start_key(vertex: dict) -> tuple:
@@ -113,7 +132,9 @@ def parse(data: dict) -> list[Finding]:
             by_start.setdefault(_start_key(elements[0]), []).append(elements)
     out: list[Finding] = []
     for key in sorted(by_start):
-        paths = sorted(by_start[key], key=len)
+        paths = sorted((p for p in by_start[key] if not _expected(p)), key=len)
+        if not paths:
+            continue
         elements = paths[0]
         start, end = elements[0], elements[-1]
         sp = _props(start)
@@ -125,9 +146,12 @@ def parse(data: dict) -> list[Finding]:
             steps.append(f"{i // 2 + 1}. {describe(elements[i])} -> {describe(elements[i + 2])}: {edge.get('label', '')}"
                          + (f" (ATT&CK {technique})" if technique else ""))
         targets = sorted({describe(p[-1]) for p in paths})
-        # an endpoint or a container is a foothold (a request, code execution); an identity has to be held already.
-        # Whether the internet reaches the start is not something this export says: nothing is marked public here.
-        severity = Severity.MEDIUM if start.get("label") == "Identity" else Severity.HIGH
+        # an endpoint or a container is a foothold (a request, code execution); an identity has to be held already,
+        # and a built-in one (a kube-system controller) is the cluster's own. Whether the internet reaches the
+        # start is not something this export says: nothing is marked public here.
+        severity = Severity.HIGH
+        if start.get("label") == "Identity":
+            severity = Severity.LOW if _built_in(str(sp.get("name") or ""), str(sp.get("namespace") or "")) else Severity.MEDIUM
         cluster = str(sp.get("cluster") or "")
         ids = mapped(elements)
         out.append(Finding(
