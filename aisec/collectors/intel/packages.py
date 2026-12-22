@@ -37,6 +37,9 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from aisec.collectors.intel import updateinfo
+from aisec.collectors.intel.updateinfo import Repositories
+from aisec.core import package_versions
 from aisec.core.advisories import component_finding, mark_kev
 from aisec.core.models import Finding, Severity
 from aisec.core.osv import OsvClient, osv_severity
@@ -108,7 +111,10 @@ def repositories(os_: dict | None) -> list[str]:
 UNRATED = {"openSUSE", "SUSE"}
 # why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
 NOT_COVERED = {
-    **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
+    **dict.fromkeys(("centos", "fedora"), "OSV has no advisories for this distribution"),
+    **dict.fromkeys(("amzn", "ol"), "OSV has no advisories for this distribution; the advisories of its own "
+                                    "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10, "
+                                    "with aisec research versions"),
     "rhel": "of Red Hat Enterprise Linux, releases 8, 9 and 10 are looked up: this one was not checked on a real "
             "package set",
     "sles": "of SUSE Linux Enterprise Server, 12 SP5, 15 with a service pack and 16 are looked up: this release "
@@ -276,12 +282,146 @@ def _advisory(detail: dict, ecos: tuple[str, ...], name: str, also: frozenset[st
             "links": [f"https://osv.dev/vulnerability/{detail['id']}"]}
 
 
-def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> tuple[list[Finding], dict | None]:
+def _report(host: str, eco: str, packages: int, per_package: dict[tuple[str, str], tuple[list[dict], int]],
+            with_advisories: int, skipped: int, kev: set[str] | None, source: str = "osv",
+            note: str = "", manager: str = "") -> tuple[list[Finding], dict]:
+    """The findings and the summary of a host, from the advisories found for each source package:
+    (name, version) -> (the advisories examined, how many there were). ``note``: what is said of where they came
+    from, in each finding. ``manager``: the host's package manager (rpm, dpkg): the version proposed for a package
+    is the highest of its fixes as that package manager orders versions."""
+    newest = (lambda fixes: package_versions.highest(fixes, manager)) if manager in package_versions.COMPARE else None
+    findings: list[Finding] = []
+    no_fix: list[tuple[str, str, int]] = []
+    routine: list[dict] = []   # packages with a fix to install whose worst vulnerability is below high
+    extended = 0               # fixes that are published for the extended support of the release only
+    for (name, version), (found, total) in sorted(per_package.items()):
+        advisories = mark_kev(found, kev)
+        # a security notice (USN, DSA) repeats the per-CVE entries of the same package: count each CVE once
+        per_cve = {c for a in advisories if _PER_CVE.match(a["id"]) for c in a["cves"]}
+        advisories = [a for a in advisories if _PER_CVE.match(a["id"]) or not a["cves"] or not set(a["cves"]) <= per_cve]
+        act = [a for a in advisories if a["fixed"] or a["kev"]]
+        waiting = [a for a in advisories if not a["fixed"] and not a["kev"]]
+        if waiting:
+            no_fix.append((name, version, len(waiting)))
+        if not act:
+            continue
+        f = component_finding(name, version, f"host {host}", act, source, ["host-package", eco], RULE, public=False,
+                              resource=f"host {host} {name}@{version}", context="this host", newest=newest)
+        late = sum(1 for a in act if a["extended"])     # fixes filed for the extended support of the service pack only
+        extended += late
+        if f.severity < Severity.HIGH and "kev" not in f.tags:
+            routine.append({"name": name, "version": version, "advisories": len(act), "cves": f.cves,
+                            "severity": f.severity, **({"extended": late} if late else {}),
+                            "fixed": (re.search(r"Update \S+ to (\S+) or later", f.remediation) or [None, ""])[1]})
+            continue
+        if late:
+            f.description += f" {late} of the fixes {_LATE}"
+        if eco.startswith("Red Hat:"):
+            f.description += " " + _stream(eco)
+        if waiting:
+            f.description += f" {len(waiting)} more ha{'s' if len(waiting) == 1 else 've'} no fix in {eco} yet."
+        if total > len(found):
+            f.description += f" Only the {len(found)} most recent of {total} advisories of this package were examined."
+        f.description += note
+        f.raw = {**f.raw, "ecosystem": eco, "package": name, "version": version}
+        findings.append(f)
+    if routine:
+        total = sum(r["advisories"] for r in routine)
+        shown = ", ".join(f"{r['name']} {r['version']}" + (f" -> {r['fixed']}" if r["fixed"] else "") for r in routine[:12])
+        findings.append(Finding(
+            source=source, rule_id=RULE_UPDATES,
+            title=f"Host {host}: {len(routine)} more package{'s' if len(routine) > 1 else ''} with a security fix to "
+                  f"install ({total} vulnerabilit{'y' if total == 1 else 'ies'}, "
+                  + ("not rated by the distribution in OSV)" if eco.split(":")[0] in UNRATED else "none above medium)"),
+            severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
+            category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
+                                        + (", ..." if len(routine) > 12 else "") + "."
+                                        + (f" {late_routine} of the fixes {_LATE}" if (late_routine := sum(
+                                            r.get("extended", 0) for r in routine)) else "")
+                                        + (" " + _stream(eco) if eco.startswith("Red Hat:") else "") + note,
+            remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
+                        "--security / zypper patch), and turn unattended security upgrades on so they do not pile up.",
+            cves=sorted({c for r in routine for c in r["cves"]})[:100], fix_available=True,
+            tags=["host-package", eco],
+            raw={"ecosystem": eco, "packages": [{k: (v.label if k == "severity" else v) for k, v in r.items()
+                                                 if k != "cves"} for r in routine]}))
+    if no_fix:
+        total = sum(n for _, _, n in no_fix)
+        worst = sorted(no_fix, key=lambda x: -x[2])[:10]
+        findings.append(Finding(
+            source=source, rule_id=RULE_NO_FIX,
+            title=f"Host {host}: {total} known vulnerabilit{'y' if total == 1 else 'ies'} in {len(no_fix)} installed "
+                  f"package{'s' if len(no_fix) > 1 else ''} with no fix yet in {eco}",
+            severity=Severity.LOW, resource=f"host {host}", location=f"host {host}", category="sca",
+            description=f"The distribution has published no fixed version for these in {eco}; nothing can be "
+                        "installed today. Most: " + ", ".join(f"{n} {v} ({c})" for n, v, c in worst) + ".",
+            remediation="Keep applying security updates as they are published; for a package that matters here "
+                        "(exposed service, parser of untrusted input), check the distribution's tracker for a "
+                        "mitigation or remove the package.",
+            fix_available=False, tags=["host-package", eco, "no-fix"],
+            raw={"ecosystem": eco, "packages": [{"name": n, "version": v, "advisories": c} for n, v, c in sorted(no_fix)]}))
+    return findings, {"host": host, "ecosystem": eco, "packages": packages, "with_advisories": with_advisories,
+                      "to_update": len(routine) + len([f for f in findings if f.rule_id == RULE]),
+                      "no_fix": len(no_fix), "not_examined": skipped,
+                      **({"extended_support_only": extended} if extended else {})}
+
+
+def _from_repository(inv: dict, repos: Repositories, kev: set[str] | None) -> tuple[list[Finding], dict]:
+    """The same, for a distribution whose advisories are read from its own repository: an installed package older
+    than the one an advisory ships has that fix to install. What has no fix yet is not in that source."""
+    os_, host = inv.get("os") or {}, inv.get("host", "host")
+    eco = updateinfo.label(os_) or ""
+    sources = [tuple(p) for p in (inv.get("packages") or {}).get("sources") or [] if len(p) == 2]
+    built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
+    before = len(repos.errors)
+    listed = repos.advisories(os_, {n for n, _ in sources} | {b for made in built.values() for b, _ in made})
+    unread = list(dict.fromkeys(repos.errors[before:]))        # what this lookup could not read
+    if listed is None:
+        return [], {"host": host, "ecosystem": None, "packages": len(sources),
+                    "reason": f"the advisories of {eco} could not be read from its repository"
+                              + (f" ({'; '.join(unread)})" if unread else "")}
+    per_package: dict[tuple[str, str], tuple[list[dict], int]] = {}
+    streams = 0     # installed packages built for a module stream: which stream is enabled is not in a package list
+    for name, version in sources:
+        found: dict[str, dict] = {}
+        if updateinfo.modular(version) or any(updateinfo.modular(v) for _, v in built.get(name, [])):
+            streams += 1
+            continue
+        # the installed binary packages with the binary packages an advisory ships, the source with the sources
+        for key, installed in [((name, True), version), *(((b, False), v) for b, v in built.get(name, []))]:
+            if updateinfo.modular(installed):
+                continue
+            have = package_versions.evr(installed)
+            for entry in listed.get(key, []):
+                if package_versions.rpm_newer(entry["evr"], have) and (
+                        entry["id"] not in found or package_versions.rpm_newer(entry["evr"], found[entry["id"]]["evr"])):
+                    found[entry["id"]] = entry
+        if found:
+            per_package[(name, version)] = ([
+                {"id": e["id"], "severity": e["severity"] or Severity.MEDIUM,
+                 "title": (e["title"] or "no description")[:140] + (
+                     "" if e["severity"] else " (not rated by the distribution: counted as medium)"),
+                 "score": None, "cves": e["cves"], "cwes": [], "kev": False, "epss": None,
+                 "fixed": package_versions.shown(e["evr"]), "unfixed": False, "extended": False, "links": []}
+                for e in sorted(found.values(), key=lambda e: e["id"], reverse=True)], len(found))
+    findings, summary = _report(
+        host, eco, len(sources), per_package, len(per_package), 0, kev, "updateinfo",
+        " Read from the security advisories of the distribution's own repository and compared on this machine; a "
+        "vulnerability that has no fix yet is not in that source.", manager="rpm")
+    return findings, {**summary, **({"module_streams_not_compared": streams} if streams else {}),
+                      **({"repositories_not_read": unread} if unread else {})}
+
+
+def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None,
+                  repos: Repositories | None = None) -> tuple[list[Finding], dict | None]:
     """(findings, summary) for the packages of a host inventory; (no findings, None) when there is nothing to
-    look up (no package list, or a distribution OSV has no ecosystem for here)."""
+    look up (no package list, or a distribution OSV has no ecosystem for here). ``repos``: where the advisories of
+    the distributions OSV does not have are read from, their own repositories; without it those are not looked up."""
     sources = [tuple(p) for p in (inv.get("packages") or {}).get("sources") or [] if len(p) == 2]
     eco = ecosystem(inv.get("os"))
     host = inv.get("host", "host")
+    if sources and not eco and repos is not None and updateinfo.label(inv.get("os")):
+        return _from_repository(inv, repos, kev)
     if not sources or not eco:
         why = NOT_COVERED.get(str((inv.get("os") or {}).get("id") or "").lower(), "distribution not covered")
         if (inv.get("os") or {}).get("stream") and ecosystem({**inv["os"], "stream": ""}):
@@ -314,78 +454,9 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     with ThreadPoolExecutor(max_workers=8) as pool:   # one small GET per advisory, cached on disk
         details = dict(zip(every, pool.map(client.vuln, every)))
 
-    findings: list[Finding] = []
-    no_fix: list[tuple[str, str, int]] = []
-    routine: list[dict] = []   # packages with a fix to install whose worst vulnerability is below high
-    extended = 0               # fixes that are published for the extended support of the release only
+    per_package = {}
     for (name, version), ids in sorted(wanted.items()):
         also = frozenset(b for b, _ in built.get(name, []))
-        advisories = mark_kev([_advisory(details[i], ecos, name, also) for i in ids], kev)
-        # a security notice (USN, DSA) repeats the per-CVE entries of the same package: count each CVE once
-        per_cve = {c for a in advisories if _PER_CVE.match(a["id"]) for c in a["cves"]}
-        advisories = [a for a in advisories if _PER_CVE.match(a["id"]) or not a["cves"] or not set(a["cves"]) <= per_cve]
-        act = [a for a in advisories if a["fixed"] or a["kev"]]
-        waiting = [a for a in advisories if not a["fixed"] and not a["kev"]]
-        if waiting:
-            no_fix.append((name, version, len(waiting)))
-        if not act:
-            continue
-        f = component_finding(name, version, f"host {host}", act, "osv", ["host-package", eco], RULE, public=False,
-                              resource=f"host {host} {name}@{version}", context="this host")
-        late = sum(1 for a in act if a["extended"])     # fixes filed for the extended support of the service pack only
-        extended += late
-        if f.severity < Severity.HIGH and "kev" not in f.tags:
-            routine.append({"name": name, "version": version, "advisories": len(act), "cves": f.cves,
-                            "severity": f.severity, **({"extended": late} if late else {}),
-                            "fixed": (re.search(r"Update \S+ to (\S+) or later", f.remediation) or [None, ""])[1]})
-            continue
-        if late:
-            f.description += f" {late} of the fixes {_LATE}"
-        if eco.startswith("Red Hat:"):
-            f.description += " " + _stream(eco)
-        if waiting:
-            f.description += f" {len(waiting)} more ha{'s' if len(waiting) == 1 else 've'} no fix in {eco} yet."
-        if len(hits[(name, version)]) > len(ids):
-            f.description += (f" Only the {len(ids)} most recent of {len(set(hits[(name, version)]))} advisories of "
-                              "this package were examined.")
-        f.raw = {**f.raw, "ecosystem": eco, "package": name, "version": version}
-        findings.append(f)
-    if routine:
-        total = sum(r["advisories"] for r in routine)
-        shown = ", ".join(f"{r['name']} {r['version']}" + (f" -> {r['fixed']}" if r["fixed"] else "") for r in routine[:12])
-        findings.append(Finding(
-            source="osv", rule_id=RULE_UPDATES,
-            title=f"Host {host}: {len(routine)} more package{'s' if len(routine) > 1 else ''} with a security fix to "
-                  f"install ({total} vulnerabilit{'y' if total == 1 else 'ies'}, "
-                  + ("not rated by the distribution in OSV)" if eco.split(":")[0] in UNRATED else "none above medium)"),
-            severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
-            category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
-                                        + (", ..." if len(routine) > 12 else "") + "."
-                                        + (f" {late_routine} of the fixes {_LATE}" if (late_routine := sum(
-                                            r.get("extended", 0) for r in routine)) else "")
-                                        + (" " + _stream(eco) if eco.startswith("Red Hat:") else ""),
-            remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
-                        "--security / zypper patch), and turn unattended security upgrades on so they do not pile up.",
-            cves=sorted({c for r in routine for c in r["cves"]})[:100], fix_available=True,
-            tags=["host-package", eco],
-            raw={"ecosystem": eco, "packages": [{k: (v.label if k == "severity" else v) for k, v in r.items()
-                                                 if k != "cves"} for r in routine]}))
-    if no_fix:
-        total = sum(n for _, _, n in no_fix)
-        worst = sorted(no_fix, key=lambda x: -x[2])[:10]
-        findings.append(Finding(
-            source="osv", rule_id=RULE_NO_FIX,
-            title=f"Host {host}: {total} known vulnerabilit{'y' if total == 1 else 'ies'} in {len(no_fix)} installed "
-                  f"package{'s' if len(no_fix) > 1 else ''} with no fix yet in {eco}",
-            severity=Severity.LOW, resource=f"host {host}", location=f"host {host}", category="sca",
-            description=f"The distribution has published no fixed version for these in {eco}; nothing can be "
-                        "installed today. Most: " + ", ".join(f"{n} {v} ({c})" for n, v, c in worst) + ".",
-            remediation="Keep applying security updates as they are published; for a package that matters here "
-                        "(exposed service, parser of untrusted input), check the distribution's tracker for a "
-                        "mitigation or remove the package.",
-            fix_available=False, tags=["host-package", eco, "no-fix"],
-            raw={"ecosystem": eco, "packages": [{"name": n, "version": v, "advisories": c} for n, v, c in sorted(no_fix)]}))
-    return findings, {"host": host, "ecosystem": eco, "packages": len(sources), "with_advisories": len(hits),
-                      "to_update": len(routine) + len([f for f in findings if f.rule_id == RULE]),
-                      "no_fix": len(no_fix), "not_examined": skipped,
-                      **({"extended_support_only": extended} if extended else {})}
+        per_package[(name, version)] = ([_advisory(details[i], ecos, name, also) for i in ids], len(hits[(name, version)]))
+    return _report(host, eco, len(sources), per_package, len(hits), skipped, kev,
+                   manager=str((inv.get("packages") or {}).get("manager") or ""))

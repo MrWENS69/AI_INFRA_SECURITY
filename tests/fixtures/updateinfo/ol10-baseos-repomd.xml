@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">eb7eb95f0bc6ef4940cbb3c1c128941905d3845e038cf1514d56ecf25c8f7318</checksum>
+  <location href="repodata/ol10-baseos-updateinfo.xml.gz" />
+  <size>2226</size>
+ </data>
+</repomd>

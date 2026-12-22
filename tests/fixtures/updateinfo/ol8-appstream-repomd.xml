@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo">
+ <data type="updateinfo">
+  <checksum type="sha256">4b2c4ac806a5a5db434eef65624cf4b6cca8c30756164a3fe172a595a8ddc37c</checksum>
+  <location href="repodata/ol8-appstream-updateinfo.xml.gz" />
+  <size>4637</size>
+ </data>
+</repomd>

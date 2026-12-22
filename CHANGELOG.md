@@ -10,6 +10,22 @@ minor version may change Python import paths, never the command line without a n
 - `aisec recon gcp`: firewall policy rules with **secure tag targets** are decided instead of being left aside.
   The tags of an instance are not read: Google is asked which rules apply to each exposed instance
   (`instances.getEffectiveFirewalls`), and a tagged rule is applied to the instances it came back for. (#268)
+- `aisec research versions`: host packages of **Amazon Linux 2023 and Oracle Linux 8, 9 and 10**, which OSV does
+  not have. Their own security advisories are read from their public repositories (`repodata/updateinfo.xml`,
+  SHA-256 checked against the repository index), kept in the cache and compared with the installed packages on
+  this machine: nothing about the host is sent. Packages of a module stream are not compared (which stream is
+  enabled is not in a package list) and are counted. On real images: Amazon Linux 2023 of October 2024, 30 of 78
+  source packages with a fix, the current image none; Oracle Linux 8.6, 53 of 137, 8.10 none. (#278)
+
+### Fixed
+
+- The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.
+  It was chosen with a key on the first four numbers of a version, which sees two distribution builds
+  (`...el9_9.1` and `...el9_9.2`, `-r16` and `-r21`) as equal and kept the first one met: 2 of 44 packages on
+  the rpm fixtures and 1 of 3 on the Alpine one were proposed a lower fix (busybox `1.36.1-r16` while `-r21`
+  exists). Versions are now compared the way the package manager compares them: rpm and dpkg (checked against the tools themselves) and apk (from Alpine's
+  specification, in agreement with the comparisons of apk-tools' own test data). The findings themselves were
+  not affected. (#283)
 
 ## v0.4.5 - 2026-12-22 - SLES 12 and 16, extended support streams, eligible directory roles, peered networks
 

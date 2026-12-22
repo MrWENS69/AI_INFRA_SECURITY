@@ -1,0 +1,7 @@
+bash	0:5.2.26-6.el10	bash-5.2.26-6.el10.src.rpm
+glibc	0:2.39-147.0.1.el10_3.3	glibc-2.39-147.0.1.el10_3.3.src.rpm
+glibc-common	0:2.39-147.0.1.el10_3.3	glibc-2.39-147.0.1.el10_3.3.src.rpm
+glibc-langpack-en	0:2.39-147.0.1.el10_3.3	glibc-2.39-147.0.1.el10_3.3.src.rpm
+openssl-libs	1:3.5.10-1.0.1.el10_3	openssl-3.5.10-1.0.1.el10_3.src.rpm
+oraclelinux-release	10:10.3-1.0.4.el10	oraclelinux-release-10.3-1.0.4.el10.src.rpm
+sqlite-libs	0:3.46.1-7.el10_3	sqlite-3.46.1-7.el10_3.src.rpm

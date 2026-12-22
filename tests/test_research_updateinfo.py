@@ -1,0 +1,263 @@
+"""Host packages of Amazon Linux and Oracle Linux: the security advisories of their own repositories.
+
+Fixtures: a part of the real package lists of public images (read with rpm itself) and the real advisories of the
+public repositories that ship those packages, cut down by scripts/updateinfo_fixture.py."""
+import gzip
+import hashlib
+from pathlib import Path
+
+from aisec.collectors.host import linux
+from aisec.collectors.intel import packages, updateinfo, versions
+from aisec.collectors.intel.updateinfo import AMAZON_2023, Repositories
+from aisec.core import package_versions
+from aisec.core.models import Severity
+
+FIX = Path(__file__).resolve().parent / "fixtures"
+AL_BASE = "https://cdn.amazonlinux.com/al2023/core/guids/" + "0" * 64 + "/x86_64/"
+OL = "https://yum.oracle.com/repo/OracleLinux/OL{}/{}/x86_64/"
+AMAZON = {"id": "amzn", "version": "2023", "name": "Amazon Linux 2023"}
+NOTE = ("Read from the security advisories of the distribution's own repository and compared on this machine; a "
+        "vulnerability that has no fix yet is not in that source.")
+
+
+class _Resp:
+    def __init__(self, body):
+        self.status_code, self.content = (200 if body is not None else 404), body or b""
+
+
+class Published:
+    """The public repositories, as files: what is not there answers 404. Keeps every URL asked."""
+
+    def __init__(self):
+        self.files, self.asked = {AMAZON_2023: (AL_BASE + "\n").encode()}, []
+        self.add(AL_BASE, "al2023-core")
+        for major in ("8", "9", "10"):
+            self.add(OL.format(major, "baseos/latest"), f"ol{major}-baseos")
+            self.add(OL.format(major, "appstream"), f"ol{major}-appstream")
+
+    def add(self, base, name):
+        self.files[base + "repodata/repomd.xml"] = (FIX / "updateinfo" / f"{name}-repomd.xml").read_bytes()
+        self.files[base + f"repodata/{name}-updateinfo.xml.gz"] = (FIX / "updateinfo" / f"{name}-updateinfo.xml.gz").read_bytes()
+
+    def get(self, url, timeout=None):
+        self.asked.append(url)
+        return _Resp(self.files.get(url))
+
+
+def _host(os_, name, extra=""):
+    return {"format": "aisec-host-inventory", "host": "web-1", "os": os_,
+            "packages": linux.parse_packages("", "", (FIX / "host" / f"{name}-rpm_packages.txt").read_text() + extra)}
+
+
+def _look(os_, name, session=None, extra="", **kw):
+    session = session or Published()
+    repos = Repositories(session=session, **kw)
+    found, summary = packages.host_findings(_host(os_, name, extra), None, repos=repos)
+    return found, summary, session, repos
+
+
+def _proposed(found):
+    """source package -> the version its finding proposes."""
+    out = {p["name"]: p["fixed"] for f in found if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
+    return out | {f.raw["package"]: f.remediation.split(" to ")[1].split(" or later")[0]
+                  for f in found if f.rule_id == "host-package-vulnerable"}
+
+
+def test_amazon_linux_2023_packages_are_compared_with_the_advisories_of_its_repository():
+    # the image of October 2024: fourteen source packages of it
+    found, summary, session, repos = _look(AMAZON, "amzn-2023")
+    assert summary == {"host": "web-1", "ecosystem": "Amazon Linux 2023", "packages": 14, "with_advisories": 10,
+                       "to_update": 10, "no_fix": 0, "not_examined": 0} and repos.errors == []
+    by_package = {f.raw["package"]: f for f in found if f.rule_id == "host-package-vulnerable"}
+    assert sorted(by_package) == ["curl", "expat", "glibc", "gnupg2", "krb5", "libcap", "libxml2", "openssl", "sqlite"]
+    openssl = by_package["openssl"]
+    assert openssl.title == "openssl 1:3.0.8-1.amzn2023.0.16: 11 known vulnerabilities (7 high, 3 medium, 1 low)"
+    assert openssl.severity == Severity.HIGH and openssl.source == "updateinfo" and openssl.fix_available
+    assert openssl.remediation == "Update openssl to 1:3.5.8-1.amzn2023.0.5 or later."       # the epoch is kept
+    assert openssl.tags == ["host-package", "Amazon Linux 2023"] and len(openssl.cves) == 66
+    assert all(c.startswith("CVE-") for c in openssl.cves) and "ALAS2023-" in openssl.description
+    assert openssl.description.endswith(NOTE) and openssl.resource == "host web-1 openssl@1:3.0.8-1.amzn2023.0.16"
+    # two builds of the same version: .0.22 is above .0.6, as rpm orders them
+    assert by_package["libxml2"].remediation == "Update libxml2 to 2.10.4-1.amzn2023.0.22 or later."
+    routine = [f for f in found if f.rule_id == "host-packages-updates"]
+    assert len(routine) == 1 and [p["name"] for p in routine[0].raw["packages"]] == ["ca-certificates"]
+    assert routine[0].severity == Severity.MEDIUM and routine[0].description.endswith(NOTE)
+    assert not [f for f in found if f.rule_id == "host-packages-no-fix"]      # that source only has what is fixed
+    # the same request for everyone: the mirror list, the index, the advisories. Nothing about the host leaves
+    assert session.asked == [AMAZON_2023, AL_BASE + "repodata/repomd.xml", AL_BASE + "repodata/al2023-core-updateinfo.xml.gz"]
+    assert session.asked == repos.requests
+
+    # the current image: nothing to install, and it is at or above every version proposed to the older one
+    current = _host(AMAZON, "amzn-2023-current")
+    assert packages.host_findings(current, None, repos=Repositories(session=Published())) == ([], {
+        "host": "web-1", "ecosystem": "Amazon Linux 2023", "packages": 14, "with_advisories": 0, "to_update": 0,
+        "no_fix": 0, "not_examined": 0})
+    installed = dict(map(tuple, current["packages"]["sources"]))
+    proposed = _proposed(found)
+    assert len(proposed) == 10
+    for name, fix in proposed.items():
+        assert package_versions.rpm_compare(installed[name], fix) >= 0, (name, installed[name], fix)
+
+
+def test_oracle_linux_packages_are_compared_with_the_advisories_of_its_two_repositories():
+    found, summary, session, repos = _look({"id": "ol", "version": "8.6"}, "ol-8.6")
+    assert summary == {"host": "web-1", "ecosystem": "Oracle Linux 8", "packages": 13, "with_advisories": 10,
+                       "to_update": 10, "no_fix": 0, "not_examined": 0} and repos.errors == []
+    assert session.asked == [OL.format("8", "baseos/latest") + "repodata/repomd.xml",
+                             OL.format("8", "baseos/latest") + "repodata/ol8-baseos-updateinfo.xml.gz",
+                             OL.format("8", "appstream") + "repodata/repomd.xml",
+                             OL.format("8", "appstream") + "repodata/ol8-appstream-updateinfo.xml.gz"]
+    proposed = _proposed(found)
+    assert proposed == {"acl": "2.4.0-1.el8_10", "bind": "32:9.11.36-18.el8_10", "brotli": "1.0.6-5.el8_10",
+                        "ca-certificates": "2026.2.92_v9.0.319-81.3.el8_10", "curl": "7.61.1-34.el8_10.21",
+                        "glibc": "2.28-251.0.5.el8_10.55.1", "libxml2": "2.9.7-21.el8_10.11",
+                        "openssl": "1:1.1.1k-19.el8_10", "sqlite": "3.26.0-28.el8_10", "zlib": "1.2.11-19.el8_6"}
+    by_package = {f.raw["package"]: f for f in found if f.rule_id == "host-package-vulnerable"}
+    # Oracle's own rating: Critical, Important, Moderate, Low
+    assert by_package["ca-certificates"].severity == Severity.CRITICAL and by_package["bind"].severity == Severity.HIGH
+    assert by_package["bind"].title == "bind 32:9.11.36-3.el8: 16 known vulnerabilities (13 high, 3 medium)"
+    assert "ELSA-" in by_package["bind"].description and by_package["bind"].tags == ["host-package", "Oracle Linux 8"]
+    # only bind-export-libs is installed: the binary is compared with the binaries an advisory ships
+    assert _host({"id": "ol", "version": "8.6"}, "ol-8.6")["packages"]["binaries"]["bind"] == [["bind-export-libs", "32:9.11.36-3.el8"]]
+
+    # the image of release 8.10: nothing to install, and at or above every version proposed to 8.6
+    current = _host({"id": "ol", "version": "8.10"}, "ol-8.10")
+    now, summary = packages.host_findings(current, None, repos=Repositories(session=Published()))
+    assert now == [] and summary["with_advisories"] == 0 and summary["ecosystem"] == "Oracle Linux 8"
+    installed = dict(map(tuple, current["packages"]["sources"]))
+    for name, fix in proposed.items():
+        assert package_versions.rpm_compare(installed[name], fix) >= 0, (name, installed[name], fix)
+
+    # releases 9 and 10: the images as published, a few days behind their repository
+    found, summary, session, _ = _look({"id": "ol", "version": "9.9"}, "ol-9.9")
+    assert summary["ecosystem"] == "Oracle Linux 9" and summary["packages"] == 6 and summary["to_update"] == 2
+    assert _proposed(found) == {"sqlite": "3.34.1-13.el9_9", "gnutls": "3.8.10-10.el9_9"}
+    assert session.asked[0] == OL.format("9", "baseos/latest") + "repodata/repomd.xml" and len(session.asked) == 4
+    found, summary, _, _ = _look({"id": "ol", "version": "10.3"}, "ol-10.3")
+    assert summary["ecosystem"] == "Oracle Linux 10" and _proposed(found) == {"sqlite": "3.46.1-8.el10_3"}
+
+
+def test_packages_of_a_module_stream_are_never_compared(monkeypatch):
+    # Oracle's appstream advisories ship python-six 1.12.0-9.module+el8.3.0+... for a module stream. The host has the
+    # package of the distribution itself (1.11.0-8.el8), which no advisory replaces: DNF, "Packages from inactive
+    # streams are filtered out."
+    assert updateinfo.modular("9.module+el8.3.0+7824+e0098946") and not updateinfo.modular("8.el8")
+    shipped = gzip.decompress((FIX / "updateinfo" / "ol8-appstream-updateinfo.xml.gz").read_bytes()).decode()
+    assert '<package name="python-six" version="1.12.0" release="9.module+el8.3.0+7824+e0098946" epoch="0" arch="src" />' in shipped
+    assert ["python-six", "1.11.0-8.el8"] in _host({"id": "ol", "version": "8.10"}, "ol-8.10")["packages"]["sources"]
+    found, summary, _, _ = _look({"id": "ol", "version": "8.10"}, "ol-8.10")
+    assert found == [] and "module_streams_not_compared" not in summary
+    # without the rule, that advisory would be proposed to a host it does not apply to
+    monkeypatch.setattr(updateinfo, "modular", lambda release: False)
+    wrong, _, _, _ = _look({"id": "ol", "version": "8.10"}, "ol-8.10")
+    assert _proposed(wrong) == {"python-six": "1.12.0-9.module+el8.3.0+7824+e0098946"}
+    monkeypatch.undo()
+
+    # an installed package that was built for a module stream (a line written for this test, in the shape rpm gives):
+    # which stream is enabled is not in a package list, so it is counted and not compared
+    line = "nodejs\t1:10.24.0-1.module+el8.3.0+9671+154373c8\tnodejs-10.24.0-1.module+el8.3.0+9671+154373c8.src.rpm\n"
+    found, summary, _, _ = _look({"id": "ol", "version": "8.10"}, "ol-8.10", extra=line)
+    assert found == [] and summary["packages"] == 14 and summary["module_streams_not_compared"] == 1
+
+    # a collection that names its module is left out as a whole, whatever the release of its packages says
+    advisories = b"""<updates><update type="security"><id>ELSA-0000-0001</id><title>nodejs:20 security update</title>
+<severity>Important</severity><references><reference id="CVE-2099-0001" type="cve"/></references><pkglist>
+<collection short="a"><module name="nodejs" stream="20" version="1" context="x" arch="x86_64"/>
+<package name="zlib" version="9.9" release="1.el8" epoch="0" arch="x86_64"/></collection>
+<collection short="b"><package name="zlib" version="1.2.11" release="26.el8" epoch="0" arch="x86_64"/></collection>
+</pkglist></update>
+<update type="bugfix"><id>ELBA-0000-0002</id><title>zlib bug fix update</title><pkglist><collection short="b">
+<package name="zlib" version="1.2.12" release="1.el8" epoch="0" arch="x86_64"/></collection></pkglist></update></updates>"""
+    session = Published()
+    base = OL.format("8", "baseos/latest")
+    session.files[base + "repodata/ol8-baseos-updateinfo.xml.gz"] = gzip.compress(advisories, mtime=0)
+    session.files[base + "repodata/repomd.xml"] = (
+        '<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="updateinfo"><checksum type="sha256">'
+        + hashlib.sha256(session.files[base + "repodata/ol8-baseos-updateinfo.xml.gz"]).hexdigest()
+        + '</checksum><location href="repodata/ol8-baseos-updateinfo.xml.gz"/></data></repomd>').encode()
+    listed = Repositories(session=session).advisories({"id": "ol", "version": "8.10"}, {"zlib"})
+    # the module's 9.9 and the bug fix update are not there: the security update of the plain collection is
+    assert [(e["id"], e["evr"], e["severity"], e["cves"]) for e in listed[("zlib", False)]] == [
+        ("ELSA-0000-0001", (0, "1.2.11", "26.el8"), Severity.HIGH, ["CVE-2099-0001"])]
+
+
+def test_advisories_that_do_not_have_their_checksum_are_refused():
+    session = Published()
+    genuine = session.files[AL_BASE + "repodata/al2023-core-updateinfo.xml.gz"]
+    session.files[AL_BASE + "repodata/al2023-core-updateinfo.xml.gz"] = gzip.compress(
+        gzip.decompress(genuine).replace(b"3.5.8", b"9.9.9"), mtime=0)
+    found, summary, _, repos = _look(AMAZON, "amzn-2023", session=session)
+    assert found == [] and summary == {
+        "host": "web-1", "ecosystem": None, "packages": 14,
+        "reason": "the advisories of Amazon Linux 2023 could not be read from its repository (cdn.amazonlinux.com: the "
+                  "updateinfo does not have the checksum its repository gives for it: not read)"}
+    # an index that gives no SHA-256, a repository that does not answer: said, nothing is guessed
+    session = Published()
+    session.files[AL_BASE + "repodata/repomd.xml"] = b'<repomd xmlns="http://linux.duke.edu/metadata/repo"></repomd>'
+    assert "names no updateinfo with a SHA-256" in _look(AMAZON, "amzn-2023", session=session)[1]["reason"]
+    session = Published()
+    del session.files[AL_BASE + "repodata/repomd.xml"]
+    found, summary, _, _ = _look(AMAZON, "amzn-2023", session=session)
+    assert found == [] and summary["reason"].endswith("(cdn.amazonlinux.com answered 404)")
+
+
+def test_a_mirror_list_is_only_followed_on_the_host_it_came_from():
+    for elsewhere in ("https://mirror.example.com/al2023/x86_64/", "http://cdn.amazonlinux.com/al2023/x86_64/"):
+        session = Published()
+        session.files[AMAZON_2023] = elsewhere.encode()
+        found, summary, _, repos = _look(AMAZON, "amzn-2023", session=session)
+        assert session.asked == [AMAZON_2023], elsewhere                    # nothing is asked anywhere else
+        assert found == [] and summary["ecosystem"] is None
+        assert summary["reason"].endswith("(the mirror list of Amazon Linux 2023 points to another host: not followed)")
+
+
+def test_one_repository_of_two_that_cannot_be_read_is_said():
+    session = Published()
+    del session.files[OL.format("8", "appstream") + "repodata/repomd.xml"]
+    found, summary, _, _ = _look({"id": "ol", "version": "8.6"}, "ol-8.6", session=session)
+    assert summary["to_update"] == 10 and summary["repositories_not_read"] == ["yum.oracle.com answered 404"]
+    found, summary, _, _ = _look({"id": "ol", "version": "8.6"}, "ol-8.6")
+    assert "repositories_not_read" not in summary
+
+
+def test_the_advisories_are_kept_and_read_once(tmp_path):
+    first, summary, session, repos = _look(AMAZON, "amzn-2023", cache_dir=tmp_path)
+    kept = list(tmp_path.iterdir())
+    assert len(kept) == 1 and kept[0].name == hashlib.sha256(kept[0].read_bytes()).hexdigest() + ".gz"
+    # a second host of the same release: nothing more is asked
+    again, _ = packages.host_findings(_host(AMAZON, "amzn-2023-current"), None, repos=repos)
+    assert again == [] and len(session.asked) == 3
+    # another run: the index says which file is current, and the copy that has that checksum is used
+    second, _, session, _ = _look(AMAZON, "amzn-2023", cache_dir=tmp_path)
+    assert session.asked == [AMAZON_2023, AL_BASE + "repodata/repomd.xml"]
+    assert [f.title for f in second] == [f.title for f in first]
+    # a damaged copy is not trusted: the file is downloaded again
+    kept[0].write_bytes(b"damaged")
+    third, _, session, repos = _look(AMAZON, "amzn-2023", cache_dir=tmp_path)
+    assert len(session.asked) == 3 and repos.errors == [] and [f.title for f in third] == [f.title for f in first]
+    assert kept[0].name == hashlib.sha256(kept[0].read_bytes()).hexdigest() + ".gz"
+
+
+def test_releases_whose_repositories_are_not_read_say_so():
+    assert updateinfo.label(AMAZON) == "Amazon Linux 2023" and updateinfo.label({"id": "ol", "version": "9.9"}) == "Oracle Linux 9"
+    for os_ in ({"id": "amzn", "version": "2"}, {"id": "ol", "version": "7.9"}, {"id": "centos", "version": "9"},
+                {"id": "fedora", "version": "42"}, {"id": "rhel", "version": "9.4"}, None):
+        assert updateinfo.label(os_) is None, os_
+    session = Published()
+    found, summary = packages.host_findings(_host({"id": "amzn", "version": "2"}, "amzn-2023"), None,
+                                            repos=Repositories(session=session))
+    assert found == [] and session.asked == [] and summary["ecosystem"] is None
+    assert summary["reason"].startswith("OSV has no advisories for this distribution; the advisories of its own "
+                                        "repository are read for Amazon Linux 2023 and Oracle Linux 8, 9 and 10")
+    # without the repositories (a caller that only has OSV): not looked up, and the reason says where it is
+    found, summary = packages.host_findings(_host(AMAZON, "amzn-2023"), None)
+    assert found == [] and summary["ecosystem"] is None and "aisec research versions" in summary["reason"]
+
+
+def test_research_versions_reads_the_repositories_for_such_hosts():
+    report = versions.correlate([_host(AMAZON, "amzn-2023"), _host({"id": "ol", "version": "8.10"}, "ol-8.10")],
+                                None, repos=Repositories(session=Published()))
+    assert [(h["ecosystem"], h["to_update"]) for h in report["hosts"]] == [("Amazon Linux 2023", 10), ("Oracle Linux 8", 0)]
+    rules = [f["rule_id"] for f in report["findings"]]
+    assert rules.count("host-package-vulnerable") == 9 and rules.count("host-packages-updates") == 1
+    assert all(f["source"] == "updateinfo" for f in report["findings"])
