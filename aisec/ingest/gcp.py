@@ -138,7 +138,8 @@ def parse(inv: dict) -> list[Finding]:
         add("gcp-condition-not-evaluated", Severity.LOW,
             f"{len(p.unevaluated)} role binding(s) with an IAM condition were not evaluated",
             f"Left out of the attack paths, because the condition depends on the request or the resource: {shown}"
-            + ("; ..." if len(p.unevaluated) > 8 else "") + ". Only conditions that bound the time are decided.",
+            + ("; ..." if len(p.unevaluated) > 8 else "") + ". Decided: conditions that bound the time, and "
+            "conditions on a resource's name, type or service for the buckets and the secrets of the project.",
             f"project {project}", "Review these bindings by hand: a condition narrows a grant, it does not remove it.")
 
     if p.deny_unevaluated:

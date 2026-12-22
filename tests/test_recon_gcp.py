@@ -153,10 +153,15 @@ def test_inventory_keeps_names_and_flags_never_values(run):
     # role definitions: only the permissions the graph reads
     assert inv["roles"]["roles/editor"] == ["compute.instances.create", "iam.serviceAccountKeys.create"]
     assert inv["roles"]["roles/viewer"] == [] and all(set(perms) <= WATCHED for perms in inv["roles"].values())
-    assert [b for b in inv["bindings"] if b["conditional"]] == [
-        {"role": "roles/owner", "members": ["user:contractor@example.com"], "conditional": True,
-         "condition": {"title": "until-2027", "expression": 'request.time < timestamp("2027-01-01T00:00:00Z")',
-                       "state": "active"}}]
+    conditional = [b for b in inv["bindings"] if b["conditional"]]
+    assert conditional[0] == {
+        "role": "roles/owner", "members": ["user:contractor@example.com"], "conditional": True,
+        "condition": {"title": "until-2027", "expression": 'request.time < timestamp("2027-01-01T00:00:00Z")',
+                      "state": "active"}}
+    # a condition on the resource is kept as written: the graph decides it per bucket and per secret
+    assert [(b["role"], b["condition"]["title"], b["condition"]["state"]) for b in conditional[1:]] == [
+        ("roles/storage.objectViewer", "assets-only", "not-evaluated"),
+        ("roles/secretmanager.secretAccessor", "billing-secrets", "not-evaluated")]
     cluster = inv["gke_clusters"][0]
     assert cluster["public"] and cluster["authorized_networks"] == {"enabled": False, "cidrs": []}
     assert [(p["name"], p["service_account"], p["metadata_mode"]) for p in cluster["node_pools"]] == [
@@ -548,4 +553,103 @@ def test_levels_that_cannot_be_read_are_said(tmp_path, capsys):
     finally:
         server.shutdown()
     assert alone["ancestors"] == [] and alone["deny_policies"] == [] and alone["not_read"] == [] and alone["errors"] == []
+
+
+# ---------------------------------------------------------------- conditions on the resource (#240)
+from aisec.paths import gcp_conditions as cel  # noqa: E402
+
+ENGINEERING = "group:engineering@example.com"
+ASSETS, DATA = "bucket:example-project-public-assets", "bucket:example-project-data"
+BILLING, DB = "secret:billing-api-key", "secret:db-password"   # the inventory keeps the short name; the number is the project's
+
+
+def test_a_condition_on_the_resource_is_decided_for_a_family_of_names():
+    objects = cel.Family("bucket", "site-assets")
+    versions = cel.Family("secret", "projects/123456789012/secrets/billing-api-key")
+
+    def decide(expression, family=objects):
+        tree = cel.parse(expression)
+        return cel.evaluate(tree, family) if tree else None
+
+    # Google's own example: the objects of one bucket
+    google = "resource.type == 'storage.googleapis.com/Object' && resource.name.startsWith('projects/_/buckets/site-assets/')"
+    assert decide(google) == cel.ALL and decide(google, cel.Family("bucket", "other")) == cel.NONE
+    # a prefix without its final slash also holds for every bucket whose name begins the same way
+    loose = "resource.name.startsWith('projects/_/buckets/site-assets')"
+    assert decide(loose, cel.Family("bucket", "site-assets-private")) == cel.ALL
+    # a longer prefix, or one exact name: a part of the objects
+    assert decide("resource.name.startsWith('projects/_/buckets/site-assets/objects/exports/')") == cel.SOME
+    assert decide('resource.name == "projects/_/buckets/site-assets/objects/a.csv"') == cel.SOME
+    assert decide('resource.name != "projects/_/buckets/secret-bucket-123"') == cel.ALL         # Google's example
+    assert decide("resource.name.endsWith('.csv')") == cel.SOME and decide("resource.name.endsWith('.csv')", versions) == cel.UNDECIDED
+    # the type and the service of what is read: an object, a secret version
+    assert decide('resource.type == "storage.googleapis.com/Bucket"') == cel.NONE
+    assert decide("resource.service == 'secretmanager.googleapis.com'", versions) == cel.ALL
+    # Google's pattern that leaves every other kind of resource alone
+    other_kinds = ("(resource.type != 'storage.googleapis.com/Bucket' && resource.type != 'storage.googleapis.com/Object') "
+                   "|| resource.name.startsWith('projects/_/buckets/example-bucket')")
+    assert decide(other_kinds) == cel.NONE and decide(other_kinds, versions) == cel.ALL
+    assert decide(other_kinds, cel.Family("bucket", "example-bucket")) == cel.ALL
+    # a secret is named with the project number: Google, "You can't substitute the project ID for the project number"
+    assert decide('resource.name.startsWith("projects/123456789012/secrets/billing-")', versions) == cel.ALL
+    assert decide('resource.name.startsWith("projects/example-project/secrets/billing-")', versions) == cel.NONE
+    assert decide("resource.name == 'projects/123456789012/secrets/billing-api-key/versions/latest'", versions) == cel.SOME
+    # what is not read here is never decided, unless the rest already says no
+    hours = "request.time.getHours('Europe/Paris') >= 9"
+    assert decide(f"{hours} && resource.type == 'storage.googleapis.com/Object'") == cel.UNDECIDED
+    assert decide(f"{hours} && resource.type == 'storage.googleapis.com/Bucket'") == cel.NONE
+    assert decide(f"{hours} || resource.type == 'storage.googleapis.com/Object'") == cel.ALL
+    assert decide("resource.name.extract('/objects/{name}') == 'a'") == cel.UNDECIDED
+    # two partial conditions may not hold together; the rest of a combination is not known
+    both = "resource.name.startsWith('projects/_/buckets/site-assets/objects/a/') && resource.name.endsWith('.csv')"
+    assert decide(both) == cel.UNDECIDED and decide(f"!({both})") == cel.UNDECIDED
+    assert decide("!(resource.name.startsWith('projects/_/buckets/site-assets/objects/tmp/'))") == cel.SOME
+    assert decide("!(resource.type == 'storage.googleapis.com/Object')") == cel.NONE
+    # not an expression: not parsed at all
+    assert cel.parse("resource.type == 'x' &&") is None and cel.parse("") is None and cel.parse("(resource.type == 'x'") is None
+    assert cel.Family("secret", "billing-api-key").prefix == "" and decide("resource.type == 'x'", cel.Family("secret", "k")) == cel.UNDECIDED
+
+
+def test_a_binding_with_a_condition_on_the_resource_is_a_move_for_the_resources_it_names(inv):
+    p = Project(inv)
+    # both bindings of the engineering group are decided: neither is in the list of what was left out
+    assert p.conditional == 1 and [u["title"] for u in p.unevaluated] == ["office-hours"]
+    edges = _edges(build_graph(inv))
+    assert edges[(ENGINEERING, ASSETS)].technique == \
+        'reads the objects (roles/storage.objectViewer with condition "assets-only" on the project)'
+    assert (ENGINEERING, DATA) not in edges                      # the condition names the other bucket
+    assert edges[(ENGINEERING, BILLING)].technique == \
+        'reads the secret (roles/secretmanager.secretAccessor with condition "billing-secrets" on the project)'
+    assert (ENGINEERING, DB) not in edges
+    # a grant without condition is preferred to say why: the node pool account reads both buckets as before
+    nodes = "gsa:" + sa("gke-nodes")
+    assert edges[(nodes, DATA)].technique == "reads the objects (roles/storage.objectViewer on the project)"
+    # a part of the objects only: the move exists and says so
+    part = copy.deepcopy(inv)
+    binding = next(b for b in part["bindings"] if b.get("condition", {}).get("title") == "assets-only")
+    binding["condition"]["expression"] = "resource.name.startsWith('projects/_/buckets/example-project-data/objects/exports/')"
+    partial = _edges(build_graph(part))[(ENGINEERING, DATA)]
+    assert partial.technique == ('reads the objects (roles/storage.objectViewer with condition "assets-only", which holds '
+                                 "for a part of them only, on the project)")
+    assert (ENGINEERING, ASSETS) not in _edges(build_graph(part))
+    # the same condition set on the bucket itself
+    own = copy.deepcopy(part)
+    own["bindings"].remove(next(b for b in own["bindings"] if b.get("condition", {}).get("title") == "assets-only"))
+    next(b for b in own["buckets"] if b["name"] == "example-project-data")["bindings"].append(binding)
+    assert "on the bucket" in _edges(build_graph(own))[(ENGINEERING, DATA)].technique and Project(own).conditional == 1
+    # what is not decided stays out of the graph and in the list, as before
+    hours = copy.deepcopy(inv)
+    next(b for b in hours["bindings"] if b.get("condition", {}).get("title") == "assets-only")["condition"]["expression"] = \
+        "request.time.getHours('Europe/Paris') >= 9 && resource.type == 'storage.googleapis.com/Object'"
+    q = Project(hours)
+    assert q.conditional == 2 and "assets-only" in [u["title"] for u in q.unevaluated]
+    assert (ENGINEERING, ASSETS) not in _edges(build_graph(hours)) and (ENGINEERING, BILLING) in _edges(build_graph(hours))
+    # a role that also gives something on other kinds of resources: decided for the buckets, and still listed
+    wide = copy.deepcopy(inv)
+    wide["roles"]["roles/storage.objectViewer"] = ["storage.objects.get", "iam.serviceAccounts.getAccessToken"]
+    w = Project(wide)
+    assert "assets-only" in [u["title"] for u in w.unevaluated] and (ENGINEERING, ASSETS) in _edges(build_graph(wide))
+    assert not any(src == ENGINEERING and dst.startswith("gsa:") for src, dst in _edges(build_graph(wide)))
+    listed = next(f for f in gcp_findings.parse(hours) if f.rule_id == "gcp-condition-not-evaluated")
+    assert "assets-only" in listed.description and "a resource's name, type or service" in listed.description
 

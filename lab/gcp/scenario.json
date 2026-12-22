@@ -64,6 +64,26 @@
     "members": [
      "serviceAccount:reports@example-project.iam.gserviceaccount.com"
     ]
+   },
+   {
+    "role": "roles/storage.objectViewer",
+    "members": [
+     "group:engineering@example.com"
+    ],
+    "condition": {
+     "title": "assets-only",
+     "expression": "resource.type == 'storage.googleapis.com/Object' && resource.name.startsWith('projects/_/buckets/example-project-public-assets/')"
+    }
+   },
+   {
+    "role": "roles/secretmanager.secretAccessor",
+    "members": [
+     "group:engineering@example.com"
+    ],
+    "condition": {
+     "title": "billing-secrets",
+     "expression": "resource.name.startsWith(\"projects/123456789012/secrets/billing-\")"
+    }
    }
   ]
  },

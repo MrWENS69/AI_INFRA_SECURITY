@@ -666,8 +666,19 @@ note: deny rule not applied (the paths are shown as if it did not exist): no-ser
   service account of this project / folder / organization" and everyone are matched; the three permission groups
   Google documents (`SERVICE/RESOURCE.*`, `SERVICE/*.VERB`, `SERVICE/*.*`) too.
 - **IAM conditions**: one that only bounds the time (`request.time < timestamp("...")`, alone or joined by `&&`)
-  is decided when the inventory is read, so an expired grant is not a move. Any other condition is left out and
-  listed.
+  is decided when the inventory is read, so an expired grant is not a move.
+- **Conditions on the resource** (`resource.name.startsWith(...)`, `resource.name == / !=`, `resource.type`,
+  `resource.service`, joined by `&&`, `||`, `!` and parentheses) are decided for each bucket and each secret of
+  the project. The objects of a bucket are not listed, so the question is asked of all the names that begin
+  with `projects/_/buckets/BUCKET/objects/` (for a secret, `projects/PROJECT_NUMBER/secrets/ID/versions/`: the
+  number, as Google requires). The condition holds for all of them (the binding counts), for none (it gives
+  nothing there), or for a part of them: a longer prefix, one exact name. The move then exists and says "which
+  holds for a part of them only". A prefix written without its final slash also holds for every bucket whose
+  name begins the same way: Google warns that such a condition "matches a bucket as well as the objects in
+  that bucket", and it is decided as written.
+- Left out and listed (`gcp-condition-not-evaluated`), as before: a condition that uses anything else (the time
+  of day, tags, `extract`), two partial conditions joined by `&&` (they may not hold together), and what a
+  binding with a condition gives on other kinds of resources (a service account, the project).
 - **Said, not guessed**: a level the identity may not read is listed (`not_read`, and the finding
   `gcp-policy-not-read`): the paths are then computed without it. A deny rule with a condition on resource tags,
   or whose exceptions name a group, is not applied and listed (`gcp-deny-rule-not-applied`): the paths stay an
@@ -697,8 +708,8 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
-What it does not see, so a clean result is not a proof: IAM conditions other than a time bound (listed, not
-evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
+What it does not see, so a clean result is not a proof: IAM conditions other than a time bound or a comparison
+on the resource for buckets and secrets (listed, not evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
 VPC Service Controls.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).

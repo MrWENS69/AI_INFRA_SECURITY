@@ -28,7 +28,7 @@ def cmd_recon_aws(args) -> int:
 
 def cmd_recon_gcp(args) -> int:
     from aisec.collectors.cloud.gcp import GcpRecon
-    from aisec.paths.gcp import NOT_EVALUATED, Project
+    from aisec.paths.gcp import Project
 
     recon = GcpRecon(project=args.project, endpoint=args.endpoint)
     if not recon.endpoint and not recon.token:
@@ -54,8 +54,8 @@ def cmd_recon_gcp(args) -> int:
         print(f"note: {p.expired} binding(s) with a time bound that has passed (or not begun) are not moves")
     if p.conditional:
         # named from the bindings of the project and of the levels above; those set on one resource are counted only
-        wide = [b.get("condition") or {} for b in [*inv["bindings"], *(b for a in above for b in a["bindings"] or [])]]
-        named = sorted({c.get("title") or str(c.get("expression", ""))[:60] for c in wide if c.get("state") == NOT_EVALUATED})
+        named = sorted({u.get("title") or str(u.get("expression", ""))[:60] for u in p.unevaluated
+                        if u.get("on", "").split(" ")[0] not in ("bucket", "secret", "sa")})
         print(f"note: {p.conditional} binding(s) with an IAM condition are not evaluated (left out of the graph)"
               + (": " + "; ".join(named[:6]) if named else ""))
     for node, perm, policy in p.blocked():

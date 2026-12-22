@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec recon gcp`: **IAM conditions on a resource's name, type or service** are decided for each bucket and
+  each secret, instead of being left out. A binding counts for the resources its condition holds for; when it
+  holds for a part of their objects only (a longer prefix, one exact name) the move says so; a prefix without
+  its final slash also covers every bucket whose name begins the same way, as Google warns. What is still not
+  decided (the time of day, tags, `extract`, other kinds of resources) is listed as before. (#240)
 - `aisec recon azure`: **which networks a closed storage account or key vault lets in**. The subnets of its
   virtual network rules, its address ranges and its approved private endpoints (with the subnet each sits in:
   `PrivateEndpoints_ListBySubscription`) are read. A machine that is inside and carries an identity with access
