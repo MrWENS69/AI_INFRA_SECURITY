@@ -11,6 +11,8 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 RECORDED = json.loads((FIX / "correlate" / "osv-distro-recorded.json").read_text())
 DPKG = (FIX / "host" / "ubuntu-24.04-dpkg_packages.txt").read_text()
 APK = (FIX / "host" / "alpine-3.19.1-apk_packages.txt").read_text()   # from the Alpine 3.19.1 mini root filesystem
+# `rpm -qa` on the Rocky Linux 9.3 minimal container image (its rpm database read with rpm itself), a part of it
+RPM = (FIX / "host" / "rocky-9.3-rpm_packages.txt").read_text()
 
 
 class _Resp:
@@ -43,12 +45,15 @@ class Recorded:
         return _Resp(RECORDED["vulns"][url.rsplit("/", 1)[-1]])
 
 
-def _host(os_, dpkg="", apk=""):
-    return {"format": "aisec-host-inventory", "host": "web-1", "os": os_, "packages": linux.parse_packages(dpkg, apk)}
+def _host(os_, dpkg="", apk="", rpm=""):
+    return {"format": "aisec-host-inventory", "host": "web-1", "os": os_,
+            "packages": linux.parse_packages(dpkg, apk, rpm)}
 
 
 UBUNTU = {"id": "ubuntu", "version": "24.04", "name": "Ubuntu 24.04.5 LTS"}
 ALPINE = {"id": "alpine", "version": "3.19.1", "name": "Alpine Linux v3.19"}
+ROCKY = {"id": "rocky", "version": "9.3", "name": "Rocky Linux 9.3 (Blue Onyx)"}
+ALMA = {"id": "almalinux", "version": "9.3", "name": "AlmaLinux 9.3 (Shamrock Pampas Cat)"}
 
 
 def test_package_lists_are_source_names_and_versions():
@@ -64,7 +69,7 @@ def test_package_lists_are_source_names_and_versions():
     assert packages.ecosystem(UBUNTU) == "Ubuntu:24.04:LTS" and packages.ecosystem(ALPINE) == "Alpine:v3.19"
     assert packages.ecosystem({"id": "ubuntu", "version": "24.10"}) == "Ubuntu:24.10"
     assert packages.ecosystem({"id": "debian", "version": "12"}) == "Debian:12"
-    assert packages.ecosystem({"id": "rocky", "version": "9.3"}) is None and packages.ecosystem(None) is None
+    assert packages.ecosystem({"id": "rhel", "version": "9.3"}) is None and packages.ecosystem(None) is None
 
 
 def test_ubuntu_host_what_to_update_and_what_has_no_fix():
@@ -116,9 +121,9 @@ def test_alpine_host_and_distributions_not_covered():
     fixed = [f for f in found if f.rule_id in ("host-package-vulnerable", "host-packages-updates")]
     assert all("Alpine:v3.19" in f.tags for f in fixed)
     # a distribution OSV has no ecosystem for here: said, not guessed
-    rocky = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "rocky", "version": "9.3"},
-             "packages": {"manager": "dpkg", "sources": [["openssl", "1:3.0.7-16.el9_2"]]}}
-    assert packages.host_findings(rocky, OsvClient(session=Recorded())) == (
+    rhel = {"format": "aisec-host-inventory", "host": "db-1", "os": {"id": "rhel", "version": "9.3"},
+            "packages": {"manager": "rpm", "sources": [["openssl", "1:3.0.7-16.el9_2"]]}}
+    assert packages.host_findings(rhel, OsvClient(session=Recorded())) == (
         [], {"host": "db-1", "ecosystem": None, "packages": 1, "reason": "distribution not covered"})
     assert packages.host_findings({"format": "aisec-host-inventory", "host": "x", "os": UBUNTU}, OsvClient(session=Recorded())) == ([], None)
 
@@ -150,3 +155,89 @@ def test_research_versions_includes_host_packages(tmp_path, capsys, monkeypatch)
     assert doc["hosts"][0]["to_update"] == 4
     assert {f.rule_id for f in ingest.load_file(out)} == {"host-package-vulnerable", "host-packages-updates", "host-packages-no-fix"}
     assert main(["research", "versions", str(inv), "--intel", str(tmp_path / "none"), "--fail-on", "high"]) == 1
+
+
+# ---------------------------------------------------------------- rpm: Rocky Linux and AlmaLinux
+def test_rpm_packages_by_source_with_the_epoch_and_the_binaries_built_from_it():
+    assert "rpm_packages" in linux.COMMANDS and "%{SOURCERPM}" in linux.COMMANDS["rpm_packages"]
+    sources, binaries = linux.parse_rpm(RPM)
+    assert sources == [["acl", "2.3.1-3.el9"], ["bash", "5.1.8-6.el9_1"],
+                       ["ca-certificates", "2023.2.60_v7.0.306-90.1.el9_2"], ["chkconfig", "1.24-1.el9"],
+                       ["curl", "7.76.1-26.el9_3.2.0.1"], ["gmp", "1:6.2.0-13.el9"], ["krb5", "1.21.1-1.el9"],
+                       ["openssl", "1:3.0.7-24.el9"], ["shadow-utils", "2:4.9-8.el9"], ["sqlite", "3.34.1-6.el9_1"],
+                       ["zlib", "1.2.11-40.el9"]]          # an epoch of 0 is not written; others are part of the version
+    assert binaries["openssl"] == [["openssl", "1:3.0.7-24.el9"], ["openssl-libs", "1:3.0.7-24.el9"]]
+    assert binaries["chkconfig"] == [["alternatives", "1.24-1.el9"]] and binaries["krb5"] == [["krb5-libs", "1.21.1-1.el9"]]
+    # the signing keys rpm lists as packages are not packages; a subpackage with its own version keeps it
+    keys = "gpg-pubkey\t0:350d275d-6279464b\t(none)\n"
+    perl = ("perl-interpreter\t4:5.32.1-481.el9\tperl-5.32.1-481.el9.src.rpm\n"
+            "perl-Errno\t0:1.30-481.el9\tperl-5.32.1-481.el9.src.rpm\n")
+    sources, binaries = linux.parse_rpm(keys + perl + "not a package line\n")
+    assert sources == [["perl", "4:5.32.1-481.el9"]]
+    assert binaries == {"perl": [["perl-Errno", "1.30-481.el9"], ["perl-interpreter", "4:5.32.1-481.el9"]]}
+    assert linux.parse_packages("", "", RPM)["manager"] == "rpm" and linux.parse_packages("", "", keys) is None
+    assert linux.parse_packages(DPKG, "", RPM)["manager"] == "dpkg"   # a Debian host that also has rpm installed
+
+
+def test_rpm_distributions_that_are_covered_and_those_that_are_not():
+    assert packages.ecosystem(ROCKY) == "Rocky Linux:9" and packages.ecosystem(ALMA) == "AlmaLinux:9"
+    assert packages.ecosystem({"id": "rocky", "version": "8.10"}) == "Rocky Linux:8"
+    for other in ("rhel", "centos", "fedora", "amzn", "ol", "sles", "opensuse-leap"):
+        assert packages.ecosystem({"id": other, "version": "9.3"}) is None, other
+    session = Recorded()
+    findings, summary = packages.host_findings(_host({"id": "rhel", "version": "9.3"}, rpm=RPM), OsvClient(session=session))
+    assert findings == [] and session.queries == []        # nothing is asked for a distribution that is not covered
+    assert summary == {"host": "web-1", "ecosystem": None, "packages": 11, "reason": "distribution not covered"}
+
+
+def test_rocky_linux_packages_under_their_source_and_binary_names():
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(ROCKY, rpm=RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "Rocky Linux:9", "packages": 11, "with_advisories": 7,
+                       "to_update": 7, "no_fix": 0, "not_examined": 0}
+    asked = {(q["package"]["name"], q["version"]) for q in session.queries}
+    assert {q["package"]["ecosystem"] for q in session.queries} == {"Rocky Linux:9"}
+    # the source package and the binaries built from it, with the epoch: without it every older advisory matches
+    assert {("openssl", "1:3.0.7-24.el9"), ("openssl-libs", "1:3.0.7-24.el9"), ("krb5", "1.21.1-1.el9"),
+            ("krb5-libs", "1.21.1-1.el9"), ("chkconfig", "1.24-1.el9"), ("alternatives", "1.24-1.el9")} <= asked
+    assert len(asked) == len(session.queries) == 17        # 11 sources and 6 binaries with another name, each once
+    by_package = {f.raw.get("package"): f for f in findings if f.rule_id == packages.RULE}
+    assert set(by_package) == {"acl", "ca-certificates", "curl", "krb5", "openssl", "sqlite"}
+    openssl = by_package["openssl"]
+    assert openssl.title == "openssl 1:3.0.7-24.el9: 12 known vulnerabilities (6 high, 5 medium, 1 low)"
+    assert openssl.remediation.startswith("Update openssl to 1:3.5.10-1.el9_9 or later")   # the epoch is kept
+    assert openssl.severity == Severity.HIGH and "CVE-2024-6119" in openssl.cves and openssl.fix_available
+    # krb5: six advisories under the source name and one that Rocky Linux only files under the binary, krb5-libs
+    assert by_package["krb5"].title.startswith("krb5 1.21.1-1.el9: 7 known vulnerabilities")
+    assert by_package["curl"].remediation.startswith("Update curl to 7.76.1-44.el9_9.1 or later")   # no "0:"
+    # the distribution's rating, the first word of its advisory ("Critical: ca-certificates security update")
+    assert by_package["ca-certificates"].severity == Severity.CRITICAL
+    rollup = next(f for f in findings if f.rule_id == packages.RULE_UPDATES)
+    assert rollup.title == "Host web-1: 1 more package with a security fix to install (1 vulnerability, none above medium)"
+    assert "shadow-utils 2:4.9-8.el9" in rollup.description and "dnf upgrade --security" in rollup.remediation
+    sent = json.dumps(session.queries)
+    assert "web-1" not in sent and "Blue Onyx" not in sent    # names and versions only
+
+
+def test_almalinux_files_its_advisories_under_the_binary_packages():
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(ALMA, rpm=RPM), OsvClient(session=session))
+    assert summary["ecosystem"] == "AlmaLinux:9" and summary["with_advisories"] == 7
+    by_package = {f.raw.get("package"): f for f in findings if f.rule_id == packages.RULE}
+    # krb5 is a source package only: nothing answers under that name, everything under krb5-libs
+    assert "krb5\t1.21.1-1.el9" not in RECORDED["ecosystems"]["AlmaLinux:9"]
+    assert len(RECORDED["ecosystems"]["AlmaLinux:9"]["krb5-libs\t1.21.1-1.el9"]) == 7
+    assert by_package["krb5"].title.startswith("krb5 1.21.1-1.el9: 7 known vulnerabilities")
+    assert by_package["krb5"].remediation.startswith("Update krb5 to 1.21.1-")   # the fix, read from the binary's entry
+    assert all(f.source == "osv" and "AlmaLinux:9" in f.tags for f in findings)
+
+
+def test_a_rocky_host_in_research_versions(tmp_path, monkeypatch):
+    monkeypatch.setattr(versions, "OsvClient", lambda cache_dir=None: OsvClient(session=Recorded()))
+    inv = tmp_path / "host.json"
+    inv.write_text(json.dumps(_host(ROCKY, rpm=RPM)))
+    doc = versions.run([inv])
+    assert doc["hosts"] == [{"host": "web-1", "ecosystem": "Rocky Linux:9", "packages": 11, "with_advisories": 7,
+                             "to_update": 7, "no_fix": 0, "not_examined": 0}]
+    assert sum(1 for f in doc["findings"] if f["rule_id"] == packages.RULE) == 6
+

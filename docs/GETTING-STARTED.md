@@ -930,9 +930,10 @@ uv run aisec run -i out/versions.json
   images to a full version, or scan them (`aisec scan image`).
 - Only package names and versions are sent, never an address or a resource name. Answers are cached (`--cache`).
 
-**Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk) as source package
-and version; passed to `aisec research versions`, each one is looked up under the distribution's own ecosystem in
-OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`), so a backported fix counts as fixed.
+**Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
+package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
+ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`), so a backported
+fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -943,10 +944,19 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   in CISA KEV (rule `host-package-vulnerable`); one finding for the other packages with a fix to install
   (`host-packages-updates`, with the version to reach); one for what the distribution has not fixed yet, as a
   count (`host-packages-no-fix`, low: nothing can be installed today).
-- Severity is the distribution's own (Ubuntu's priority, Debian's urgency), CVSS when it gives none: a 9.1 for
-  curl in general is often "low" for the distribution's package.
+- Severity is the distribution's own (Ubuntu's priority, Debian's urgency, Red Hat's rating that Rocky Linux and
+  AlmaLinux repeat in each advisory), CVSS when it gives none: a 9.1 for curl in general is often "low" for the
+  distribution's package.
 - For a package with more than 150 advisories (the kernel) the most recent 150 are read, and the finding says so.
-- rpm-based distributions are not covered yet, nor is anything installed outside the package manager.
+- **Rocky Linux and AlmaLinux**: `rpm -qa` gives each package with its epoch and the source rpm it was built
+  from. Rocky Linux files most advisories under the source package, AlmaLinux under the binary packages, and
+  Rocky Linux has some under a binary name only: each source is asked under its own name and under its
+  binaries' names, and the answers are counted once per source. The epoch is part of the version
+  (`1:3.0.7-24.el9`); without it every older advisory would match. On the Rocky Linux 9.3 minimal container
+  image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
+- Not covered, and said so in the output instead of guessed: Red Hat Enterprise Linux itself (its advisories are
+  split by product and repository), CentOS Stream, Fedora, Amazon Linux, Oracle Linux, SUSE; and anything
+  installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control

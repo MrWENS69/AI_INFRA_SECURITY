@@ -1,8 +1,13 @@
 """Known vulnerabilities of the packages installed on a host (part of ``aisec research versions``).
 
 ``aisec recon host`` lists the installed packages as source package and version. Each one is looked up in OSV.dev
-under the distribution's own ecosystem (``Debian:12``, ``Ubuntu:24.04:LTS``, ``Alpine:v3.19``): the answers are the
-distribution's security tracker for that exact version, so a backported fix counts as fixed.
+under the distribution's own ecosystem (``Debian:12``, ``Ubuntu:24.04:LTS``, ``Alpine:v3.19``, ``Rocky Linux:9``,
+``AlmaLinux:9``): the answers are the distribution's security tracker for that exact version, so a backported fix
+counts as fixed.
+
+rpm distributions: Rocky Linux files most advisories under the source package and AlmaLinux under the binary
+packages, so each source is asked under its own name and under the names of the binaries built from it, with the
+epoch in the version (``1:3.0.7-24.el9``): without it every older advisory would match.
 
 What comes out, to stay readable on a real host (hundreds of packages, most of their advisories without a fix):
 
@@ -11,10 +16,11 @@ What comes out, to stay readable on a real host (hundreds of packages, most of t
 - one finding for the other packages with a fix to install;
 - one finding for the vulnerabilities the distribution has not fixed yet, as a count.
 
-Severity is the distribution's own (Ubuntu's priority, Debian's urgency), CVSS when it gives none.
+Severity is the distribution's own (Ubuntu's priority, Debian's urgency, Red Hat's rating repeated by Rocky Linux
+and AlmaLinux), CVSS when it gives none.
 
-Only package names and versions are sent. Not covered: rpm-based distributions (names and versions there need
-their own handling), and packages installed outside the package manager.
+Only package names and versions are sent. Not covered, and reported as not looked up: Red Hat Enterprise Linux
+itself, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE; packages installed outside the package manager.
 """
 from __future__ import annotations
 
@@ -43,7 +49,17 @@ def ecosystem(os_: dict | None) -> str | None:
         return f"Ubuntu:{major}.{minor[:2]}" + (":LTS" if lts else "")
     if name == "alpine" and major.isdigit() and minor.split(".")[0].isdigit():
         return f"Alpine:v{major}.{minor.split('.')[0]}"
+    if name in RPM_ECOSYSTEMS and major.isdigit():
+        return f"{RPM_ECOSYSTEMS[name]}:{major}"
     return None
+
+
+# rpm distributions whose advisories were checked against a real package set. Red Hat Enterprise Linux itself
+# (its OSV ecosystem is split by product and repository), CentOS Stream, Fedora, Amazon Linux, Oracle Linux and
+# SUSE are not here: their package list is reported as not looked up, not guessed.
+RPM_ECOSYSTEMS = {"rocky": "Rocky Linux", "almalinux": "AlmaLinux"}
+# Red Hat's rating, which these distributions repeat as the first word of an advisory's summary
+RATING = {"low": Severity.LOW, "moderate": Severity.MEDIUM, "important": Severity.HIGH, "critical": Severity.CRITICAL}
 
 
 # what the distribution itself says of a vulnerability in its package: Ubuntu's priority, Debian's urgency.
@@ -64,6 +80,9 @@ def _cves(advisory_id: str, detail: dict | None = None) -> list[str]:
 
 
 def _severity(detail: dict, eco: str, name: str) -> Severity:
+    rating = str(detail.get("summary") or "").partition(":")[0].strip().lower()
+    if eco.split(":")[0] in RPM_ECOSYSTEMS.values() and rating in RATING:
+        return RATING[rating]
     for s in detail.get("severity") or []:
         if s.get("type") == "Ubuntu" and str(s.get("score", "")).lower() in PRIORITY:
             return PRIORITY[str(s["score"]).lower()]
@@ -80,24 +99,26 @@ def _recent(advisory_id: str) -> tuple:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
-def _fixed(detail: dict, eco: str, name: str) -> str:
-    """The version that fixes the advisory in this release, or "" when the distribution has no fix yet."""
-    for a in detail.get("affected") or []:
+def _fixed(detail: dict, eco: str, name: str, also: frozenset[str] = frozenset()) -> str:
+    """The version that fixes the advisory in this release, or "" when the distribution has no fix yet. ``also``:
+    the binary packages built from the source package, for the distributions whose advisories name those."""
+    entries = sorted(detail.get("affected") or [], key=lambda a: (a.get("package") or {}).get("name") != name)
+    for a in entries:
         pkg = a.get("package") or {}
-        if pkg.get("name") != name or pkg.get("ecosystem") != eco:
+        if (pkg.get("name") != name and pkg.get("name") not in also) or pkg.get("ecosystem") != eco:
             continue
         for r in a.get("ranges") or []:
             for event in r.get("events") or []:
                 if event.get("fixed"):
-                    return str(event["fixed"])
+                    return str(event["fixed"]).removeprefix("0:")   # rpm: an epoch of 0 is not written
     return ""
 
 
-def _advisory(detail: dict, eco: str, name: str) -> dict:
+def _advisory(detail: dict, eco: str, name: str, also: frozenset[str] = frozenset()) -> dict:
     severity = _severity(detail, eco, name)
     text = " ".join((detail.get("summary") or detail.get("details") or "").split())
     text = "no description yet" if not text or text.startswith("[Unknown") else text
-    fixed = _fixed(detail, eco, name)
+    fixed = _fixed(detail, eco, name, also)
     return {"id": detail["id"], "title": text[:140], "severity": severity, "score": None, "cves": _cves(detail["id"], detail),
             "cwes": [], "kev": False, "epss": None, "fixed": fixed, "unfixed": not fixed,
             "links": [f"https://osv.dev/vulnerability/{detail['id']}"]}
@@ -112,7 +133,16 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     if not sources or not eco:
         return [], ({"host": host, "ecosystem": None, "packages": len(sources), "reason": "distribution not covered"}
                     if sources else None)
-    hits = client.querybatch_packages(eco, sources)
+    # rpm: an advisory names the source package (Rocky Linux, mostly) or the binary ones (AlmaLinux), so both
+    # are asked and what the binaries of a source return is counted with that source
+    built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
+    asked = list(dict.fromkeys(sources + [b for name, _ in sources for b in built.get(name, [])]))
+    answers = client.querybatch_packages(eco, asked)
+    hits: dict[tuple[str, str], list[str]] = {}
+    for src in sources:
+        ids = [i for pkg in [src, *built.get(src[0], [])] for i in answers.get(pkg, [])]
+        if ids:
+            hits[src] = list(dict.fromkeys(ids))
     wanted: dict[tuple[str, str], list[str]] = {}
     skipped = 0
     for pkg, ids in hits.items():
@@ -129,7 +159,8 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     no_fix: list[tuple[str, str, int]] = []
     routine: list[dict] = []   # packages with a fix to install whose worst vulnerability is below high
     for (name, version), ids in sorted(wanted.items()):
-        advisories = mark_kev([_advisory(details[i], eco, name) for i in ids], kev)
+        also = frozenset(b for b, _ in built.get(name, []))
+        advisories = mark_kev([_advisory(details[i], eco, name, also) for i in ids], kev)
         # a security notice (USN, DSA) repeats the per-CVE entries of the same package: count each CVE once
         per_cve = {c for a in advisories if _PER_CVE.match(a["id"]) for c in a["cves"]}
         advisories = [a for a in advisories if _PER_CVE.match(a["id"]) or not a["cves"] or not set(a["cves"]) <= per_cve]
@@ -163,8 +194,8 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
             severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
             category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
                                         + (", ..." if len(routine) > 12 else "") + ".",
-            remediation="Install the pending security updates (apt-get upgrade / apk upgrade), and turn unattended "
-                        "security upgrades on so they do not pile up.",
+            remediation="Install the pending security updates (apt-get upgrade / apk upgrade / dnf upgrade "
+                        "--security), and turn unattended security upgrades on so they do not pile up.",
             cves=sorted({c for r in routine for c in r["cves"]})[:100], fix_available=True,
             tags=["host-package", eco],
             raw={"ecosystem": eco, "packages": [{k: (v.label if k == "severity" else v) for k, v in r.items()

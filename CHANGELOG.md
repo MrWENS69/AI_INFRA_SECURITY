@@ -29,6 +29,13 @@ minor version may change Python import paths, never the command line without a n
   conditions (`gcp-condition-not-evaluated`), deny rules with a tag condition or a group exception
   (`gcp-deny-rule-not-applied`). The six new calls are in the Discovery extract (Resource Manager v3, IAM v2) and
   in the lab; the semantics follow Google's IAM documentation. (#218)
+- Host packages of **Rocky Linux and AlmaLinux**: `aisec recon host` lists rpm packages (name, epoch and
+  version, source rpm) and `aisec research versions` looks them up in OSV under `Rocky Linux:<n>` /
+  `AlmaLinux:<n>`, each source under its own name and under the names of its binaries (Rocky Linux files
+  advisories mostly by source, AlmaLinux by binary), with the distribution's rating as severity and the fixed
+  version to install. Verified live on the package set of the Rocky Linux 9.3 minimal container image (read with
+  rpm itself; 38 of 97 source packages with a fix to install); tests replay the recorded answers. Red Hat
+  Enterprise Linux, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE are reported as not covered. (#223)
 
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 

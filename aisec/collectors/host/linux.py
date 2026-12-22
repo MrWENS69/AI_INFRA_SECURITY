@@ -98,9 +98,11 @@ COMMANDS = {
                          "{{json (index (split $e \"=\") 0)}}{{end}}]}' 2>/dev/null",
     "docker_images": "docker images --digests --no-trunc --format '{{json .}}' 2>/dev/null",
     # installed packages as source package and version: what the distributions' security trackers are keyed by.
-    # Names and versions only (from the apk database, the name, version and origin lines: not the maintainers).
+    # Names and versions only (from the apk database, the name, version and origin lines: not the maintainers;
+    # from rpm, the name, the version and the source rpm each package was built from).
     "dpkg_packages": "dpkg-query -W -f='${db:Status-Abbrev}\\t${source:Package}\\t${source:Version}\\n' 2>/dev/null",
     "apk_packages": "grep -E '^(P|V|o):|^$' /lib/apk/db/installed 2>/dev/null",
+    "rpm_packages": "rpm -qa --qf '%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\n' 2>/dev/null",
 }
 _SAFE_PATH = re.compile(r"^/[A-Za-z0-9._/@+-]{1,255}$")
 
@@ -180,11 +182,45 @@ def parse_apk(text: str) -> list[list[str]]:
     return [list(p) for p in sorted(found)]
 
 
-def parse_packages(dpkg: str, apk: str) -> dict | None:
+def _evr(epoch: str, version_release: str) -> str:
+    """epoch:version-release as rpm compares it, without the epoch when it is 0."""
+    return version_release if epoch in ("", "0", "(none)") else f"{epoch}:{version_release}"
+
+
+def parse_rpm(text: str) -> tuple[list[list[str]], dict[str, list[list[str]]]]:
+    """([source package, version] once per source, {source package: [[binary package, version], ...]}) from
+    ``rpm -qa`` (name, epoch:version-release, source rpm). The source's version and release are those of its
+    source rpm (a subpackage may carry its own), with the epoch of the binaries built at that version.
+    Entries without a source rpm (the imported signing keys, ``gpg-pubkey``) are not packages."""
+    built: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3 or ":" not in parts[1]:
+            continue
+        name, (epoch, _, vr), srpm = parts[0].strip(), parts[1].strip().partition(":"), parts[2].strip()
+        stem = re.sub(r"\.(?:no)?src\.rpm$", "", srpm)
+        if not name or not vr or stem == srpm or stem.count("-") < 2:
+            continue
+        source, version, release = stem.rsplit("-", 2)
+        built.setdefault((source, f"{version}-{release}"), []).append((name, epoch, vr))
+    sources, binaries = [], {}
+    for (source, vr), made in sorted(built.items()):
+        same = [epoch for name, epoch, bvr in sorted(made, key=lambda m: m[0] != source) if bvr == vr]
+        version = _evr(same[0] if same else "0", vr)
+        if [source, version] not in sources:
+            sources.append([source, version])
+        binaries.setdefault(source, [])
+        binaries[source] += sorted([name, _evr(epoch, bvr)] for name, epoch, bvr in made)
+    return sources, binaries
+
+
+def parse_packages(dpkg: str, apk: str, rpm: str = "") -> dict | None:
     for manager, sources in (("dpkg", parse_dpkg(dpkg)), ("apk", parse_apk(apk))):
         if sources:
             return {"manager": manager, "sources": sources}
-    return None
+    sources, binaries = parse_rpm(rpm)
+    # advisories of rpm distributions name the source package or the binary ones, depending on the distribution
+    return {"manager": "rpm", "sources": sources, "binaries": binaries} if sources else None
 
 
 def _version_key(v: str) -> tuple:
@@ -539,7 +575,7 @@ class HostRecon:
                         "cron": sorted({t.strip() for t in raw["backup_cron"].splitlines() if t.strip()})},
             "podman": parse_podman(raw["podman_containers"], raw["podman_images"], raw["podman_rootless"]),
             "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
-            "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"]),
+            "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"], raw.get("rpm_packages", "")),
         }
 
 
