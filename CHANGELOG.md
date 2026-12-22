@@ -54,6 +54,11 @@ minor version may change Python import paths, never the command line without a n
   and `azure-entra-not-read`. Paths and fields come from Graph's public metadata
   (`tests/fixtures/azure/graph-extract.json`, rechecked weekly); the lab serves Graph too. Without Graph the
   graph is what it was. (#219)
+- `aisec research versions --nvd` reads the versions a service states itself: the SSH banner kept by `aisec recon
+  net` (OpenSSH, looked up with the CPE form of the NVD's dictionary: version 9.6, update p1) and the `Server` /
+  `X-Powered-By` headers kept by `aisec recon web` (nginx, Apache httpd, PHP). A banner that names a
+  distribution is not looked up (its fixes are backported) and the output says to look the host's packages up
+  instead; a finding that comes from a banner says so and is tagged `banner`. (#230)
 
 ### Changed
 

@@ -368,6 +368,9 @@ def cmd_research_versions(args) -> int:
         if f in products or Severity.parse(f["severity"]) >= Severity.HIGH or "kev" in f.get("tags", []):
             print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
     for reason, what in (("floating tag", "whose image tag is not an exact version (it follows the latest patch release)"),
+                         ("distribution build", "built by a distribution, which backports fixes (look the host's "
+                                                "packages up instead: aisec recon host)"),
+                         ("the banner", "whose banner does not give the whole version"),
                          ("in the NVD only", "known to the NVD only (add --nvd)"),
                          ("no known package", "with a version but no known package in OSV")):
         some = [u for u in unknown if str(u.get("reason", "no known package")).startswith(reason)]

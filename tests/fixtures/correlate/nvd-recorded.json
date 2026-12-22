@@ -1,5 +1,5 @@
 {
- "_about": "Answers of the NVD API 2.0 (cves by cpeName) recorded on 2026-12-22, trimmed to the fields aisec reads and to the product asked. nginx 1.18.0 and Memcached 1.6.9: the whole answer. Apache httpd 2.4.49: four CVEs of the hundred, two exploited path traversals and two filed against every version without a bound. The NVD's source identifiers (contact addresses of the reporting organisations) are removed.",
+ "_about": "Answers of the NVD API 2.0 (cves by cpeName) recorded on 2026-12-22, trimmed to the fields aisec reads and to the product asked. nginx 1.18.0 and Memcached 1.6.9: the whole answer. Apache httpd 2.4.49: four CVEs of the hundred, two exploited path traversals and two filed against every version without a bound. The NVD's source identifiers (contact addresses of the reporting organisations) are removed. OpenSSH 9.6p1: six CVEs of the 32, four with a version range and two filed against every version without a bound.",
  "cpe": {
   "cpe:2.3:a:apache:http_server:2.4.49:*:*:*:*:*:*:*": [
    {
@@ -819,6 +819,338 @@
        }
       ],
       "type": "Secondary"
+     }
+    ]
+   }
+  ],
+  "cpe:2.3:a:openbsd:openssh:9.6:p1:*:*:*:*:*:*": [
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "1102FFF5-77B1-400E-93F8-AC6CFE2CC93C",
+          "versionEndExcluding": "4.4",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "F45F69D6-7E32-4483-9EFC-63697CDDD22C",
+          "versionEndIncluding": "9.8",
+          "versionStartIncluding": "8.6",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:4.4:-:*:*:*:*:*:*",
+          "matchCriteriaId": "4C37CBBB-A4AA-40D0-9609-0620FDC12BA8",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:8.5:p1:*:*:*:*:*:*",
+          "matchCriteriaId": "7945F60B-460E-4CA6-9EB4-BEE663386D50",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:8.6:-:*:*:*:*:*:*",
+          "matchCriteriaId": "CB66ECE1-715A-4074-9355-E3512F7BCDBB",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "A security regression (CVE-2006-5051) was discovered in OpenSSH's server (sshd). There is a race condition which can lead sshd to handle some signals in an unsafe manner. An unauthenticated, remote attacker may be able t"
+     }
+    ],
+    "id": "CVE-2024-6387",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 8.1,
+        "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2024-07-01T13:15:06.467",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-364"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "AD9E4318-20E3-420F-8EF5-7C05C3386586",
+          "versionEndIncluding": "9.8",
+          "versionStartIncluding": "6.9",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:6.8:p1:*:*:*:*:*:*",
+          "matchCriteriaId": "50836FA3-8116-4D58-B73E-B4830FB3A551",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:9.9:-:*:*:*:*:*:*",
+          "matchCriteriaId": "E2B53BBB-6916-478C-A896-77C7F7E7D5DE",
+          "vulnerable": true
+         },
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:9.9:p1:*:*:*:*:*:*",
+          "matchCriteriaId": "F7A2B794-BA83-4A01-BD2E-541F18CB9E37",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "A vulnerability was found in OpenSSH when the VerifyHostKeyDNS option is enabled. A machine-in-the-middle attack can be performed by a malicious machine impersonating a legit server. This issue occurs due to how OpenSSH "
+     }
+    ],
+    "id": "CVE-2025-26465",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 6.8,
+        "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2025-02-18T19:15:29.230",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-390"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "F40F50BC-86AA-4D7F-88A5-A244CD7606F3",
+          "versionEndExcluding": "10.3",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "In OpenSSH before 10.3, a file downloaded by scp may be installed setuid or setgid, an outcome contrary to some users' expectations, if the download is performed as root with -O (legacy scp protocol) and without -p (pres"
+     }
+    ],
+    "id": "CVE-2026-35385",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 8.1,
+        "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2026-04-02T17:16:27.450",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-281"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "947E3B1E-F0DF-47BC-87D8-358B55B164AD",
+          "versionEndExcluding": "10.4",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "ssh in OpenSSH before 10.4 can have a use-after-free when a server changes its host key during a key re-exchange. (This outcome occurs only on the client side.)"
+     }
+    ],
+    "id": "CVE-2026-60002",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 9.4,
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2026-07-08T01:16:29.430",
+    "vulnStatus": "Analyzed",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-416"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "C6D7D468-C829-4A4E-8865-E62D8EC5E274",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "OpenSSH through 10.0, when common types of DRAM are used, might allow row hammer attacks (for authentication bypass) because the integer value of authenticated in mm_answer_authpassword does not resist flips of a single "
+     }
+    ],
+    "id": "CVE-2023-51767",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 7.0,
+        "vectorString": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2023-12-24T07:15:07.410",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "NVD-CWE-Other"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "criteria": "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "C6D7D468-C829-4A4E-8865-E62D8EC5E274",
+          "vulnerable": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "OpenSSH, when using OPIE (One-Time Passwords in Everything) for PAM, allows remote attackers to determine the existence of certain user accounts, which displays a different response if the user account exists and is conf"
+     }
+    ],
+    "id": "CVE-2007-2768",
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "cvssData": {
+        "baseScore": 4.3,
+        "vectorString": "AV:N/AC:M/Au:N/C:P/I:N/A:N",
+        "version": "2.0"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2007-05-21T20:30:00.000",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-200"
+       }
+      ]
      }
     ]
    }

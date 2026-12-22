@@ -979,9 +979,15 @@ uv run aisec run -i out/versions.json
   day; the NVD allows 5 requests per 30 seconds without a key, so calls are spaced (set `NVD_API_KEY` to go
   faster). Scores are the NVD's CVSS base scores: the worst case for the software in general, not for your
   configuration. A CVE filed against every version of a product without a bound is left out and counted in the
-  finding. A version that comes from a distribution package (an nginx installed with apt) is not looked up this
-  way, because distributions backport fixes: the host package lookup above is the source for those. Without
-  `--nvd` these products are listed as "known to the NVD only".
+  finding. Without `--nvd` these products are listed as "known to the NVD only".
+- With `--nvd`, the versions a service states itself are read too: the banner of an SSH server kept by `aisec
+  recon net` (`SSH-2.0-OpenSSH_9.6p1`), and the `Server` and `X-Powered-By` headers kept by `aisec recon web`
+  (`nginx/1.18.0`, `Apache/2.4.49 (Unix)`, `PHP/8.0.1`). A distribution backports fixes without changing that
+  version, so a banner that names one (`OpenSSH_9.6p1 Ubuntu-3ubuntu13.5`, `nginx/1.18.0 (Ubuntu)`) is not
+  looked up: it is listed as a distribution build, and `aisec recon host` followed by `aisec research versions`
+  is the source for that host. A banner that names no distribution is looked up, and the finding (tag `banner`)
+  says the version comes from a banner: the Red Hat family and Alpine do not mark their builds, so confirm on
+  the host before acting.
 - An image tag is a version only when it is exact: `traefik:v2.10` follows the latest 2.10.x, so it is listed as
   a floating tag and not looked up (looking it up as 2.10.0 would report what later patch releases fixed). Pin
   images to a full version, or scan them (`aisec scan image`).
