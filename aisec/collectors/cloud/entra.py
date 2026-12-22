@@ -52,9 +52,10 @@ REQUESTS = {
     "conditional_access": ("identity/conditionalAccess/policies", ("id", "displayName", "state", "conditions",
                                                                    "grantControls")),
     "security_defaults": ("policies/identitySecurityDefaultsEnforcementPolicy", ("id", "isEnabled")),
+    "named_locations": ("identity/conditionalAccess/namedLocations", ("id",)),
 }
 # requests sent without any OData query option: the fields are read from the whole answer
-PLAIN = {"registration", "group_members", "conditional_access", "security_defaults"}
+PLAIN = {"registration", "group_members", "conditional_access", "security_defaults", "named_locations"}
 # what is read inside a policy (the nested fields of the metadata extract; a test compares them)
 POLICY_FIELDS = {
     "conditions": ("applications", "authenticationFlows", "clientAppTypes", "clientApplications", "devices",
@@ -358,6 +359,34 @@ class EntraRecon:
                       "terms_of_use": bool(grant.get("termsOfUse")),
                       "custom": bool(grant.get("customAuthenticationFactors"))} if grant else None}
 
+    def _locations(self, live: list[dict]) -> dict:
+        """The named locations the enforced or report-only policies name, as what each is: address ranges (how
+        many, whether one of them is the whole internet, whether the location is marked trusted) or countries (how
+        many, and how the country is looked up). The addresses and the countries themselves are not kept."""
+        named = {i for p in live for i in ((p.get("locations") or {}).get("include") or [])
+                 + ((p.get("locations") or {}).get("exclude") or [])} - {"All", "AllTrusted"}
+        if not named:
+            return {}
+        listed = self._get("named_locations")
+        if listed is None:
+            return {"locations_not_read": True}
+        out = {}
+        for item in listed:
+            if item.get("id") not in named:
+                continue
+            kind = str(item.get("@odata.type") or "")
+            if kind.endswith(".ipNamedLocation"):
+                ranges = [str(r.get("cidrAddress") or "") for r in item.get("ipRanges") or []]
+                out[item["id"]] = {"kind": "ip", "trusted": item.get("isTrusted") is True, "ranges": len(ranges),
+                                   "everything": any(r.endswith("/0") for r in ranges)}
+            elif kind.endswith(".countryNamedLocation"):
+                out[item["id"]] = {"kind": "country", "lookup": item.get("countryLookupMethod") or "",
+                                   "countries": len(item.get("countriesAndRegions") or []),
+                                   "unknown": item.get("includeUnknownCountriesAndRegions") is True}
+            else:
+                out[item["id"]] = {"kind": "other"}
+        return {"locations": out}
+
     def _conditional_access(self, users: dict, groups: dict, roles: list[dict], workloads: set[str]) -> dict | None:
         """The policies, and what deciding them for the named users needs: which of those users are in the groups a
         policy names, and which hold the directory roles it names (themselves, at a narrower scope, or through a
@@ -424,4 +453,5 @@ class EntraRecon:
                                  "through_groups": sorted(through - direct), **({"partial": True} if partial else {})}
         defaults = self._get("security_defaults")
         return {"policies": policies, "groups": in_groups, "roles": holders,
-                "security_defaults": defaults[0].get("isEnabled") if defaults else None}
+                "security_defaults": defaults[0].get("isEnabled") if defaults else None,
+                **self._locations(live)}

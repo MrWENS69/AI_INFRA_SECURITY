@@ -1989,7 +1989,8 @@
        "All"
       ],
       "excludeLocations": [
-       "AllTrusted"
+       "AllTrusted",
+       "11111111-0000-0000-0000-000000000001"
       ]
      },
      "devices": null,
@@ -2163,7 +2164,14 @@
      "servicePrincipalRiskLevels": [],
      "insiderRiskLevels": null,
      "platforms": null,
-     "locations": null,
+     "locations": {
+      "includeLocations": [
+       "All"
+      ],
+      "excludeLocations": [
+       "11111111-0000-0000-0000-000000000002"
+      ]
+     },
      "devices": null,
      "clientApplications": null,
      "authenticationFlows": null,
@@ -2254,7 +2262,62 @@
      "resourceDisplayName": "Microsoft Graph"
     }
    ]
-  }
+  },
+  "named_locations": [
+   {
+    "@odata.type": "#microsoft.graph.ipNamedLocation",
+    "id": "11111111-0000-0000-0000-000000000001",
+    "displayName": "Head office",
+    "isTrusted": false,
+    "ipRanges": [
+     {
+      "@odata.type": "#microsoft.graph.iPv4CidrRange",
+      "cidrAddress": "203.0.113.0/24"
+     },
+     {
+      "@odata.type": "#microsoft.graph.iPv6CidrRange",
+      "cidrAddress": "2001:db8:10::/48"
+     }
+    ]
+   },
+   {
+    "@odata.type": "#microsoft.graph.countryNamedLocation",
+    "id": "11111111-0000-0000-0000-000000000002",
+    "displayName": "Countries we work from",
+    "countriesAndRegions": [
+     "FR",
+     "DE"
+    ],
+    "includeUnknownCountriesAndRegions": false,
+    "countryLookupMethod": "clientIpAddress"
+   },
+   {
+    "@odata.type": "#microsoft.graph.countryNamedLocation",
+    "id": "11111111-0000-0000-0000-000000000003",
+    "displayName": "On-call phones",
+    "countriesAndRegions": [
+     "FR"
+    ],
+    "includeUnknownCountriesAndRegions": false,
+    "countryLookupMethod": "authenticatorAppGps"
+   },
+   {
+    "@odata.type": "#microsoft.graph.ipNamedLocation",
+    "id": "11111111-0000-0000-0000-000000000004",
+    "displayName": "Anywhere",
+    "isTrusted": false,
+    "ipRanges": [
+     {
+      "@odata.type": "#microsoft.graph.iPv4CidrRange",
+      "cidrAddress": "0.0.0.0/0"
+     },
+     {
+      "@odata.type": "#microsoft.graph.iPv6CidrRange",
+      "cidrAddress": "::/0"
+     }
+    ]
+   }
+  ]
  },
  "PrivateEndpoints_ListBySubscription": [
   {

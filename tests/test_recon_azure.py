@@ -96,7 +96,12 @@ def _graph_check(answer: dict, spec: dict, where: str) -> None:
     if not spec["query"]:   # no $select on this request: whole objects, whose every field is one of the type
         for item in answer["value"] if spec["list"] else [answer]:
             fields = set(item) - {"@odata.type"}      # the annotation that says what a directory object is
-            assert set(spec["select"]) <= fields <= set(spec["properties"]), f"{where}: {sorted(fields - set(spec['properties']))}"
+            derived = spec.get("derived") or {}       # the kinds an item may be, each with the fields read of it
+            more = set(derived.get(item.get("@odata.type"), {}))
+            assert not derived or item.get("@odata.type") in derived, f"{where}: {item.get('@odata.type')}"
+            assert set(spec["select"]) <= fields <= set(spec["properties"]) | more, f"{where}: {sorted(fields - set(spec['properties']) - more)}"
+            for inner in [x for f in more for x in (item.get(f) if isinstance(item.get(f), list) else []) if isinstance(x, dict)]:
+                assert set(inner) - {"@odata.type"} <= set(derived[inner["@odata.type"]]), f"{where}: {sorted(inner)}"
             # a complex type is an object, an enumeration a string
             assert all(isinstance(item[f], kinds.get(spec["select"][f], (dict, str))) for f in spec["select"]), where
             for dotted, allowed in spec["nested"].items():      # conditions.users of a policy, and so on
@@ -550,7 +555,8 @@ def test_graph_requests_are_the_ones_of_microsofts_metadata(lab, run):
                                                                          [*spec["select"], *(x for n in spec["nested"].values() for x in n)]}
     report = "/v1.0/reports/authenticationMethods/userRegistrationDetails/"
     # the requests sent without any query option: the report, a group's members, the policies, security defaults
-    plain = ("/transitiveMembers", "/identity/conditionalAccess/policies", "/policies/identitySecurityDefaultsEnforcementPolicy")
+    plain = ("/transitiveMembers", "/identity/conditionalAccess/policies", "/policies/identitySecurityDefaultsEnforcementPolicy",
+             "/identity/conditionalAccess/namedLocations")
     assert lab.graph and all(set(query) <= {"$select", "$top", "$filter", "$skiptoken"} and query.get("$select")
                              for path, query in lab.graph if not path.startswith(report) and not path.endswith(plain))
     asked_plainly = [query for path, query in lab.graph if path.endswith(plain[1:])]
@@ -864,6 +870,8 @@ def test_members_that_cannot_be_read_or_only_in_part(tmp_path):
 from aisec.paths import conditional_access as ca  # noqa: E402
 
 NIGHT_OID, BREAK_GLASS = NIGHT[5:], "aaaaaaaa-0000-0000-0000-0000000000b9"
+# the lab's named locations: address ranges, countries by IP address, a country by GPS, ranges as wide as the internet
+OFFICE, COUNTRIES, PHONES, ANYWHERE = (f"11111111-0000-0000-0000-00000000000{n}" for n in "1234")
 MFA_ALL, REGISTRATION, LEGACY, DEVICE_ADMINS, RISKY = range(5)       # the lab's five policies, in order
 
 
@@ -890,7 +898,8 @@ def test_policies_are_kept_as_what_they_ask_of_whom(inv):
                   "exclude_roles": [], "include_guests": False, "exclude_guests": True},
         "applications": {"all": False, "selected": 0, "excluded": 0, "filtered": False,
                          "user_actions": ["urn:user:registersecurityinfo"]},
-        "client_apps": ["all"], "locations": {"include": ["All"], "exclude": ["AllTrusted"]}, "platforms": None,
+        # the trusted locations and a named one (the head office) are left out
+        "client_apps": ["all"], "locations": {"include": ["All"], "exclude": [OFFICE, "AllTrusted"]}, "platforms": None,
         "other_conditions": [],
         "grant": {"operator": "OR", "controls": [], "strength": {"name": "Multifactor authentication", "satisfies": "mfa"},
                   "terms_of_use": False, "custom": False}}
@@ -1011,7 +1020,7 @@ def test_conditions_the_attacker_chooses_and_conditions_that_are_not_read(inv):
     assert reach(locations={"include": ["All"], "exclude": ["AllTrusted"]}) == (True, "", True)
     assert reach(locations={"include": ["AllTrusted"], "exclude": []}) == (False, "", False)
     assert reach(locations={"include": ["All"], "exclude": ["11111111-0000-0000-0000-000000000001"]})[:2] == \
-        (None, "it leaves named locations out, which are not read")
+        (None, "it leaves out named locations, which are not read")
     assert reach(locations={"include": ["11111111-0000-0000-0000-000000000001"], "exclude": []})[0] is None
     assert reach(other_conditions=["devices"])[:2] == (None, "it sets a condition that is not evaluated (devices)")
     assert reach(other_conditions=["userRiskLevels", "devices"]) == (False, "", False)
@@ -1557,4 +1566,90 @@ def test_graph_permissions_that_cannot_be_read(tmp_path, capsys, monkeypatch):
     got, printed, _ = collect(lambda graph: None)
     assert got["entra"]["graph_permissions_truncated"] is True and "(read in part)" in printed
     assert "only in part" in next(f for f in azure_findings.parse(got) if f.rule_id == "azure-graph-permissions-not-read").title
+
+
+# ---------------------------------------------------------------- named locations (#259)
+def test_named_locations_are_read_as_what_they_are_not_their_addresses(lab, run):
+    _, inv, _ = run
+    access = inv["entra"]["conditional_access"]
+    # the two a policy names, of the four the tenant has: how many ranges or countries, never which
+    assert access["locations"] == {
+        OFFICE: {"kind": "ip", "trusted": False, "ranges": 2, "everything": False},
+        COUNTRIES: {"kind": "country", "lookup": "clientIpAddress", "countries": 2, "unknown": False}}
+    text = json.dumps(inv)
+    assert "203.0.113.0/24" not in text and "2001:db8:10" not in text and "Head office" not in text and '"FR"' not in text
+    asked = [query for path, query in lab.graph if path.endswith("/identity/conditionalAccess/namedLocations")]
+    assert asked and all(set(query) <= {"$skiptoken"} for query in asked) and any(q.get("$skiptoken") for q in asked)
+    assert GRAPH["named_locations"]["derived"]["#microsoft.graph.ipNamedLocation"] == {
+        "ipRanges": "Collection(graph.ipRange)", "isTrusted": "Edm.Boolean"}
+
+
+KNOWN = {OFFICE: {"kind": "ip", "trusted": False, "ranges": 2, "everything": False},
+         COUNTRIES: {"kind": "country", "lookup": "clientIpAddress", "countries": 2, "unknown": False},
+         PHONES: {"kind": "country", "lookup": "authenticatorAppGps", "countries": 1, "unknown": False},
+         ANYWHERE: {"kind": "ip", "trusted": False, "ranges": 2, "everything": True}}
+
+
+def test_address_ranges_keep_the_attacker_out_and_a_country_does_not():
+    def reach(include, exclude, known=KNOWN):
+        return ca.reaches({"client_apps": ["all"], "platforms": None, "other_conditions": [],
+                           "locations": {"include": include, "exclude": exclude}}, known)
+    # left out of a policy that applies everywhere else
+    assert reach(["All"], [OFFICE]) == reach(["All"], ["AllTrusted", OFFICE]) == (True, "", True)   # they are outside it
+    assert reach(["All"], [COUNTRIES]) == (False, "", False)             # they sign in from one of those countries
+    assert reach(["All"], [OFFICE, COUNTRIES]) == reach(["All"], [PHONES, COUNTRIES]) == (False, "", False)
+    assert reach(["All"], [PHONES]) == (None, "it leaves out a country decided by GPS, which is not evaluated", False)
+    assert reach(["All"], [ANYWHERE]) == (None, "it leaves out address ranges as wide as the internet", False)
+    assert reach(["All"], ["11111111-0000-0000-0000-0000000000ff"])[:2] == (None, "it leaves out named locations, which are not read")
+    # a policy that applies in some places only
+    assert reach([OFFICE], []) == reach(["AllTrusted", OFFICE], []) == (False, "", False)    # they are elsewhere
+    assert reach([COUNTRIES], []) == reach([OFFICE, COUNTRIES], []) == (False, "", False)    # they pick another country
+    assert reach([PHONES], [])[:2] == (None, "it applies to a country decided by GPS, which is not evaluated")
+    assert reach([ANYWHERE], [])[:2] == (None, "it applies to address ranges as wide as the internet")
+    # an inventory written before the locations were read, or a kind that is neither
+    assert reach(["All"], [OFFICE], None)[:2] == (None, "it leaves out named locations, which are not read")
+    assert reach([OFFICE], [], {})[:2] == (None, "it applies to named locations, which are not read")
+    assert ca.place({"kind": "other"}) == ca.place({"kind": "country", "lookup": "unknownFutureValue"}) == ca.UNREAD
+
+
+def test_a_sign_in_decided_with_named_locations(inv):
+    _policy(inv, REGISTRATION, state="enabled")       # in the lab it leaves the trusted locations and the head office out
+    closed = ca.sign_in(inv["entra"], BUILD_OID)
+    assert closed.closed and closed.outside_trusted_only and closed.undecided == []
+    assert (INTERNET, BUILD_USER) not in _edges(build_graph(inv))
+    # multifactor authentication for everyone, except from the countries the organization works from: a proxy
+    # in one of them is enough, so the policy does not ask the attacker for anything
+    abroad = copy.deepcopy(inv)
+    _policy(abroad, MFA_ALL, locations={"include": ["All"], "exclude": [COUNTRIES]})
+    opened = ca.sign_in(abroad["entra"], BUILD_OID)
+    assert not opened.closed and opened.why.startswith("registering a method is protected (CA002") and opened.undecided == []
+    assert (INTERNET, BUILD_USER) in _edges(build_graph(abroad))
+    # a country decided by GPS: named, not decided, and it closes nothing
+    gps = copy.deepcopy(inv)
+    gps["entra"]["conditional_access"]["locations"][PHONES] = KNOWN[PHONES]
+    _policy(gps, MFA_ALL, locations={"include": ["All"], "exclude": [PHONES]})
+    verdict = ca.sign_in(gps["entra"], BUILD_OID)
+    assert not verdict.closed and verdict.undecided == [
+        ("CA001: Require multifactor authentication for all users", "it leaves out a country decided by GPS, which is not evaluated")]
+    assert "azure-conditional-access-not-decided" in {f.rule_id for f in azure_findings.parse(gps)}
+
+
+def test_named_locations_that_cannot_be_read(tmp_path):
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    scenario["graph"]["named_locations"] = None
+    next(p for p in scenario["graph"]["conditional_access"] if p["displayName"].startswith("CA002"))["state"] = "enabled"
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    access = got["entra"]["conditional_access"]
+    assert access["locations_not_read"] is True and "locations" not in access
+    assert {"call": "graph.named_locations", "status": 403, "reason": "Authorization_RequestDenied"} in got["errors"]
+    # the policy that names a location is then not decided: it closes nothing, and the way in stays
+    verdict = ca.sign_in(got["entra"], BUILD_OID)
+    assert not verdict.closed and ("CA002: Securing security info registration",
+                                   "it leaves out named locations, which are not read") in verdict.undecided
+    assert (INTERNET, BUILD_USER) in _edges(build_graph(got))
 

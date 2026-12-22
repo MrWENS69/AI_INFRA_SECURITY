@@ -19,6 +19,11 @@ minor version may change Python import paths, never the command line without a n
   minor release and without a repository, unlike releases 8 and 9: every minor release is asked, the ones after
   the host's own included. Checked on two real package sets (UBI 10.0: 43 of 120 source packages with a fix,
   at the versions the current image has; the current UBI 10 image: one fix pending). (#262)
+- `aisec recon azure`: **Conditional Access policies on named locations** are decided instead of being listed as
+  not decided. A location made of address ranges is one the attacker is outside of; a country looked up by IP
+  address is one they choose, so a policy that leaves it out closes nothing. Only what a location is is kept
+  (how many ranges or countries), never its addresses or its name. A country looked up by GPS stays named and
+  not decided. (#259)
 
 ## v0.4.3 - 2026-12-22 - GCP firewall policies and group members, Azure application gateways
 

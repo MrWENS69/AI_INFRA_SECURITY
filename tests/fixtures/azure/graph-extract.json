@@ -158,6 +158,40 @@
     "id": "Edm.String"
    }
   },
+  "named_locations": {
+   "derived": {
+    "#microsoft.graph.countryNamedLocation": {
+     "countriesAndRegions": "Collection(Edm.String)",
+     "countryLookupMethod": "graph.countryLookupMethodType",
+     "includeUnknownCountriesAndRegions": "Edm.Boolean"
+    },
+    "#microsoft.graph.iPv4CidrRange": {
+     "cidrAddress": "Edm.String"
+    },
+    "#microsoft.graph.iPv6CidrRange": {
+     "cidrAddress": "Edm.String"
+    },
+    "#microsoft.graph.ipNamedLocation": {
+     "ipRanges": "Collection(graph.ipRange)",
+     "isTrusted": "Edm.Boolean"
+    }
+   },
+   "entity": "microsoft.graph.namedLocation",
+   "list": true,
+   "nested": {},
+   "path": "identity/conditionalAccess/namedLocations",
+   "properties": {
+    "createdDateTime": "Edm.DateTimeOffset",
+    "deletedDateTime": "Edm.DateTimeOffset",
+    "displayName": "Edm.String",
+    "id": "Edm.String",
+    "modifiedDateTime": "Edm.DateTimeOffset"
+   },
+   "query": false,
+   "select": {
+    "id": "Edm.String"
+   }
+  },
   "registration": {
    "entity": "microsoft.graph.userRegistrationDetails",
    "list": false,

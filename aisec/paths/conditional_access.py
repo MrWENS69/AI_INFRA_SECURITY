@@ -18,9 +18,19 @@ What Microsoft documents, and the rule built on it:
 
 A policy only counts when the attacker cannot step around its conditions: it must apply to every client app and
 every device platform (the platform is what the client says it is), from every location or from every location
-but the trusted ones, and must not depend on a risk level. Policies on selected applications, on named locations,
-with a device filter, or whose grant is an approved app, a custom control or a strength that gives no multifactor
-claim are not decided. Checked against Microsoft's published contract and documentation, not on a live tenant.
+but the trusted ones, and must not depend on a risk level. Policies on selected applications, with a device
+filter, or whose grant is an approved app, a custom control or a strength that gives no multifactor claim are not
+decided. Checked against Microsoft's published contract and documentation, not on a live tenant.
+
+Named locations (``place``). Microsoft: "A user's location is determined using their public IP address or the GPS
+coordinates provided by the Microsoft Authenticator app", and behind a proxy "the IP address Microsoft Entra ID
+uses while evaluating a policy is the IP address of the proxy". From there, and this is our reading:
+
+- a location made of address ranges: whoever signs in from the internet is outside it, as with the trusted
+  locations. A policy that leaves it out applies to them; a policy that applies there only does not;
+- a location made of countries, looked up by IP address: they choose it (a proxy in that country is enough). A
+  policy that leaves a country out, or applies to some countries only, is stepped around;
+- a country looked up by GPS, a location as wide as the internet, a location that was not read: not decided.
 """
 from __future__ import annotations
 
@@ -36,7 +46,7 @@ MODERN = {"browser", "mobileAppsAndDesktopClients"}
 class SignIn:
     closed: bool                       # a password alone does not sign this account in from the internet
     by: list[str] = field(default_factory=list)     # the policies that close it
-    outside_trusted_only: bool = False              # ... which leave the trusted locations out
+    outside_trusted_only: bool = False              # ... which leave trusted locations or named address ranges out
     why: str = ""                                   # when it is open: why the password is enough
     undecided: list[tuple[str, str]] = field(default_factory=list)   # (policy, what is not read or not decided)
 
@@ -105,9 +115,27 @@ def covers(policy: dict, uid: str, user: dict, access: dict) -> tuple[bool | Non
     return (True, "") if included else (None, why_in)
 
 
-def reaches(policy: dict) -> tuple[bool | None, str, bool]:
+RANGES, WORLD, COUNTRY, GPS, UNREAD = "ranges", "world", "country", "gps", "unread"
+_NOT_DECIDED = {GPS: "a country decided by GPS, which is not evaluated", WORLD: "address ranges as wide as the internet",
+                UNREAD: "named locations, which are not read"}
+
+
+def place(location: dict | None) -> str:
+    """What a named location is for whoever signs in from the internet: address ranges they are outside of
+    (RANGES), a country they choose (COUNTRY), or something that is not decided (GPS, WORLD, UNREAD)."""
+    if not location:
+        return UNREAD
+    if location.get("kind") == "ip":
+        return WORLD if location.get("everything") else RANGES
+    if location.get("kind") == "country":
+        return {"clientIpAddress": COUNTRY, "authenticatorAppGps": GPS}.get(location.get("lookup"), UNREAD)
+    return UNREAD
+
+
+def reaches(policy: dict, locations: dict | None = None) -> tuple[bool | None, str, bool]:
     """(does the policy apply to a sign-in from the internet whatever the attacker chooses?, what is not decided,
-    does it leave the trusted locations out?). False as soon as one condition can be stepped around."""
+    does it leave trusted locations or named address ranges out?). False as soon as one condition can be stepped
+    around. ``locations``: the named locations of the inventory, by id."""
     undecided = ""
     clients = set(policy.get("client_apps") or [])
     if clients and "all" not in clients:
@@ -123,15 +151,20 @@ def reaches(policy: dict) -> tuple[bool | None, str, bool]:
     if other:
         undecided = undecided or f"it sets a condition that is not evaluated ({', '.join(other)})"
     where, trusted = policy.get("locations"), False
-    if where:
-        if where["include"] == ["AllTrusted"]:
-            return False, "", False                      # from the trusted locations only
-        if "All" not in where["include"]:
-            undecided = undecided or "it applies to named locations, which are not read"
-        elif where["exclude"] == ["AllTrusted"]:
-            trusted = True
-        elif where["exclude"]:
-            undecided = undecided or "it leaves named locations out, which are not read"
+    if where and "All" not in where["include"]:          # from some places only
+        kinds = {place((locations or {}).get(i)) for i in where["include"] if i != "AllTrusted"}
+        if kinds <= {RANGES, COUNTRY}:
+            return False, "", False                      # trusted or named ranges, a chosen country: they are elsewhere
+        undecided = undecided or f"it applies to {_NOT_DECIDED[sorted(kinds - {RANGES, COUNTRY})[0]]}"
+    elif where:
+        for i in where["exclude"]:
+            kind = RANGES if i == "AllTrusted" else place((locations or {}).get(i))
+            if kind == COUNTRY:
+                return False, "", False                  # they sign in from that country
+            if kind == RANGES:
+                trusted = True
+            else:
+                undecided = undecided or f"it leaves out {_NOT_DECIDED[kind]}"
     return (None, undecided, trusted) if undecided else (True, "", trusted)
 
 
@@ -181,7 +214,7 @@ def sign_in(entra: dict, uid: str) -> SignIn | None:
         applies, missing = covers(policy, uid, user, access)
         if applies is False:
             continue
-        everywhere, unread, trusted = reaches(policy)
+        everywhere, unread, trusted = reaches(policy, access.get("locations"))
         if everywhere is False:
             continue
         notes = [n for n in (missing, unread) if n]

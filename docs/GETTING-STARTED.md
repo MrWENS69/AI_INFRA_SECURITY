@@ -872,7 +872,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   `azure-entra-not-read` when Graph could not be read: the graph is then built as before, with principals shown
   by object id.
 - Not read: the users the graph does not name, the groups a principal is in when no role or policy names them,
-  eligible (PIM) assignments, named locations, the delegated permissions of an application, and its
+  eligible (PIM) assignments, the delegated permissions of an application, and its
   application permissions on other APIs than Microsoft Graph.
 
 **Conditional Access.** Read only when a named user has no second factor, to answer one question: is that
@@ -893,11 +893,23 @@ option.) The rule, and what it rests on in Microsoft's documentation:
 - A policy only counts when its conditions cannot be stepped around: every client app, every device platform
   (Microsoft: the platform comes from the user agent and "isn't verified"), every location or every location but
   the trusted ones (the finding then says "from outside the trusted locations"), no risk level.
+- **Named locations** are read when a policy names one (`identity/conditionalAccess/namedLocations`, the same
+  `Policy.Read.All`). Of each, only what it is is kept, never its addresses, its countries or its name: address
+  ranges (how many, whether one is as wide as the internet) or countries (how many, looked up by IP address or
+  by GPS). Microsoft: "A user's location is determined using their public IP address or the GPS coordinates
+  provided by the Microsoft Authenticator app", and behind a proxy "the IP address Microsoft Entra ID uses while
+  evaluating a policy is the IP address of the proxy". From there, and this is aisec's reading:
+  - address ranges: whoever signs in from the internet is outside them. A policy that leaves such a location
+    out applies to them, as with the trusted locations; a policy that applies there only does not;
+  - countries looked up by IP address: the attacker chooses the country (a proxy in it is enough). A policy that
+    leaves a country out, or applies to some countries only, is stepped around and closes nothing;
+  - a country looked up by GPS, address ranges as wide as the internet, a location that could not be read: not
+    decided, and named.
 - **Not decided, and named instead of guessed** (`azure-conditional-access-not-decided`): a policy on selected
-  applications or with applications left out, on named locations, with a device filter, whose grant is an
-  approved application, a custom control or a strength that gives no multifactor claim, that names guests while
-  the account is one, or that names a directory role the account holds through a group. A policy that is not
-  decided closes nothing: the account stays a way in.
+  applications or with applications left out, on a location that is not decided, with a device filter, whose
+  grant is an approved application, a custom control or a strength that gives no multifactor claim, that names
+  guests while the account is one, or that names a directory role the account holds through a group. A policy
+  that is not decided closes nothing: the account stays a way in.
 - To decide "is this account in the group / does it hold the role a policy names", the members of those groups
   and the holders of those roles are read (up to 40 of each); only the users the graph already names are kept.
   Of the accounts a policy lists, likewise: an emergency account that the graph does not name is not copied.
