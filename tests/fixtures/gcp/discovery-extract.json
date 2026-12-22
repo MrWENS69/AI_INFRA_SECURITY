@@ -26,6 +26,24 @@
    ],
    "response": "compute.InstanceAggregatedList"
   },
+  "compute.networks.getEffectiveFirewalls": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls",
+   "query": [],
+   "response": "compute.NetworksGetEffectiveFirewallsResponse"
+  },
+  "compute.networks.list": {
+   "http": "GET",
+   "path": "compute/v1/projects/{project}/global/networks",
+   "query": [
+    "filter",
+    "maxResults",
+    "orderBy",
+    "pageToken",
+    "returnPartialSuccess"
+   ],
+   "response": "compute.NetworkList"
+  },
   "container.projects.locations.clusters.list": {
    "http": "GET",
    "path": "v1/projects/{projectsId}/locations/{locationsId}/clusters",
@@ -235,6 +253,73 @@
    "kind": "string",
    "nextPageToken": "string"
   },
+  "compute.FirewallPolicyRule": {
+   "action": "string",
+   "direction": "string",
+   "disabled": "boolean",
+   "kind": "string",
+   "match": {
+    "$ref": "compute.FirewallPolicyRuleMatcher"
+   },
+   "priority": "integer",
+   "ruleName": "string",
+   "targetResources": [
+    "string"
+   ],
+   "targetSecureTags": [
+    {
+     "$ref": "compute.FirewallPolicyRuleSecureTag"
+    }
+   ],
+   "targetServiceAccounts": [
+    "string"
+   ]
+  },
+  "compute.FirewallPolicyRuleMatcher": {
+   "destIpRanges": [
+    "string"
+   ],
+   "layer4Configs": [
+    {
+     "$ref": "compute.FirewallPolicyRuleMatcherLayer4Config"
+    }
+   ],
+   "srcAddressGroups": [
+    "string"
+   ],
+   "srcFqdns": [
+    "string"
+   ],
+   "srcIpRanges": [
+    "string"
+   ],
+   "srcNetworkContext": "string",
+   "srcNetworkType": "string",
+   "srcNetworks": [
+    "string"
+   ],
+   "srcRegionCodes": [
+    "string"
+   ],
+   "srcSecureTags": [
+    {
+     "$ref": "compute.FirewallPolicyRuleSecureTag"
+    }
+   ],
+   "srcThreatIntelligences": [
+    "string"
+   ]
+  },
+  "compute.FirewallPolicyRuleMatcherLayer4Config": {
+   "ipProtocol": "string",
+   "ports": [
+    "string"
+   ]
+  },
+  "compute.FirewallPolicyRuleSecureTag": {
+   "name": "string",
+   "state": "string"
+  },
   "compute.Instance": {
    "id": "string",
    "kind": "string",
@@ -289,6 +374,13 @@
    ],
    "kind": "string"
   },
+  "compute.Network": {
+   "id": "string",
+   "kind": "string",
+   "name": "string",
+   "networkFirewallPolicyEnforcementOrder": "string",
+   "selfLink": "string"
+  },
   "compute.NetworkInterface": {
    "accessConfigs": [
     {
@@ -304,6 +396,34 @@
    "network": "string",
    "networkIP": "string",
    "subnetwork": "string"
+  },
+  "compute.NetworkList": {
+   "id": "string",
+   "items": [
+    {
+     "$ref": "compute.Network"
+    }
+   ],
+   "kind": "string",
+   "nextPageToken": "string"
+  },
+  "compute.NetworksGetEffectiveFirewallsResponse": {
+   "firewallPolicys": [
+    {
+     "$ref": "compute.NetworksGetEffectiveFirewallsResponseEffectiveFirewallPolicy"
+    }
+   ]
+  },
+  "compute.NetworksGetEffectiveFirewallsResponseEffectiveFirewallPolicy": {
+   "name": "string",
+   "priority": "integer",
+   "rules": [
+    {
+     "$ref": "compute.FirewallPolicyRule"
+    }
+   ],
+   "shortName": "string",
+   "type": "string"
   },
   "compute.ServiceAccount": {
    "email": "string",

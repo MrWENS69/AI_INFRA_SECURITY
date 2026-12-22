@@ -59,6 +59,10 @@ CALLS = {
     "iam.projects.roles.get": ("GET", "v1/projects/{projectsId}/roles/{rolesId}"),
     "iam.organizations.roles.get": ("GET", "v1/organizations/{organizationsId}/roles/{rolesId}"),
     "compute.firewalls.list": ("GET", "compute/v1/projects/{project}/global/firewalls"),
+    # the hierarchical and the global network firewall policies that apply to each network of the project
+    "compute.networks.list": ("GET", "compute/v1/projects/{project}/global/networks"),
+    "compute.networks.getEffectiveFirewalls": (
+        "GET", "compute/v1/projects/{project}/global/networks/{network}/getEffectiveFirewalls"),
     "compute.instances.aggregatedList": ("GET", "compute/v1/projects/{project}/aggregated/instances"),
     "container.projects.locations.clusters.list": ("GET", "v1/projects/{projectsId}/locations/{locationsId}/clusters"),
     "storage.buckets.list": ("GET", "storage/v1/b"),
@@ -212,6 +216,40 @@ class GcpRecon:
                  "allowed": ports(f.get("allowed")), "denied": ports(f.get("denied"))}
                 for f in self._pages("compute.firewalls.list", "items", {"project": self.project})]
 
+    def _firewall_policies(self) -> list[dict]:
+        """Per network of the project: its enforcement order and the firewall policies that apply to it, as
+        networks.getEffectiveFirewalls gives them (hierarchical policies of the organization and the folders,
+        global network policies; not the regional ones). Of a rule: its action, what it matches and whom it
+        targets, and the names of the source parameters that are not address ranges."""
+        other = ("srcAddressGroups", "srcFqdns", "srcRegionCodes", "srcThreatIntelligences", "srcSecureTags", "srcNetworks")
+
+        def rule(r: dict) -> dict:
+            match = r.get("match") or {}
+            return {"name": r.get("ruleName", ""), "priority": r.get("priority", 0), "action": r.get("action", ""),
+                    "direction": r.get("direction") or "INGRESS", "disabled": bool(r.get("disabled")),
+                    "source_ranges": list(match.get("srcIpRanges") or []),
+                    "source_type": match.get("srcNetworkType") or match.get("srcNetworkContext") or "",
+                    "other_sources": [name for name in other if match.get(name)],
+                    "destination_ranges": bool(match.get("destIpRanges")),
+                    "layer4": [{"protocol": str(l4.get("ipProtocol", "")).lower(), "ports": list(l4.get("ports") or [])}
+                               for l4 in match.get("layer4Configs") or []],
+                    "target_networks": [_last(n) for n in r.get("targetResources") or []],
+                    "target_service_accounts": list(r.get("targetServiceAccounts") or []),
+                    "target_secure_tags": len(r.get("targetSecureTags") or [])}
+
+        out = []
+        for network in self._pages("compute.networks.list", "items", {"project": self.project}):
+            name = network.get("name", "")
+            got = self._call("compute.networks.getEffectiveFirewalls", {"project": self.project, "network": name})
+            out.append({"network": name,
+                        "order": network.get("networkFirewallPolicyEnforcementOrder") or "AFTER_CLASSIC_FIREWALL",
+                        **({"not_read": True} if got is None else {}),
+                        "policies": [{"name": p.get("name", ""), "short_name": p.get("shortName", ""),
+                                      "type": p.get("type", ""), "priority": p.get("priority"),
+                                      "rules": [rule(r) for r in p.get("rules") or []]}
+                                     for p in (got or {}).get("firewallPolicys") or []]})
+        return out
+
     def _instances(self) -> list[dict]:
         out = []
         for _scope, scoped in self._pages("compute.instances.aggregatedList", "items", {"project": self.project}):
@@ -343,7 +381,8 @@ class GcpRecon:
                "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
                + [f"deny policies of {label}" for label in deny_unread],
                "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
-               "firewalls": self._firewalls(), "instances": self._instances(), "gke_clusters": self._clusters(),
+               "firewalls": self._firewalls(), "firewall_policies": self._firewall_policies(),
+               "instances": self._instances(), "gke_clusters": self._clusters(),
                "buckets": self._buckets(), "secrets": self._secrets()}
         bound = {b["role"] for b in inv["bindings"]} | {b["role"] for a in ancestors for b in a["bindings"] or []}
         for kind in ("service_accounts", "buckets", "secrets"):

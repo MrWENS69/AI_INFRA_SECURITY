@@ -356,6 +356,7 @@ def _applies(rule: dict, inst: dict) -> bool:
 
 
 ALL_PORTS = (0, 65535)
+PROTOCOLS = ("tcp", "udp", "sctp")
 
 
 def _spans(entry: dict) -> list[tuple[int, int]]:
@@ -375,24 +376,132 @@ def _show(lo: int, hi: int) -> str:
     return "all" if (lo, hi) == ALL_PORTS else (str(lo) if lo == hi else f"{lo}-{hi}")
 
 
-def open_ports(inv: dict, inst: dict) -> list[tuple[str, str]]:
-    """(port, firewall rule) the internet reaches on the instance: enabled ingress rules from 0.0.0.0/0 that apply
-    to it. A deny rule from the internet with a higher or equal priority (lower or equal number) takes its ports
-    out of what the rule allows, splitting a range it covers in part."""
-    rules = [r for r in inv.get("firewalls", [])
-             if r.get("direction", "INGRESS") == "INGRESS" and not r.get("disabled")
-             and OPEN_CIDRS & set(r.get("source_ranges", [])) and _applies(r, inst)]
+def _vpc_allowed(inv: dict, inst: dict) -> list[tuple[tuple[int, int], str, str]]:
+    """(port range, protocol, firewall rule) the VPC firewall rules let in from the internet: enabled ingress rules
+    from 0.0.0.0/0 that apply to the instance. A deny rule from the internet with a higher or equal priority (lower
+    or equal number) takes its ports out of what the rule allows, splitting a range it covers in part."""
+    rules = _vpc_rules(inv, inst)
     out = []
     for rule in sorted(rules, key=lambda r: (r.get("priority", 1000), r.get("name", ""))):
         for allow in rule.get("allowed", []):
             protocol = allow.get("protocol", "")
-            if protocol not in ("all", "tcp", "udp", "sctp"):
+            if protocol not in ("all", *PROTOCOLS):
                 continue
             denied = [span for r in rules if r.get("priority", 1000) <= rule.get("priority", 1000)
                       for d in r.get("denied", []) if d.get("protocol") in ("all", protocol) for span in _spans(d)]
             for span in _spans(allow):
-                out += [(_show(*piece), rule.get("name", "")) for piece in subtract(span, denied)]
+                out += [(piece, protocol, rule.get("name", "")) for piece in subtract(span, denied)]
     return out
+
+
+def _vpc_rules(inv: dict, inst: dict) -> list[dict]:
+    return [r for r in inv.get("firewalls", [])
+            if r.get("direction", "INGRESS") == "INGRESS" and not r.get("disabled")
+            and OPEN_CIDRS & set(r.get("source_ranges", [])) and _applies(r, inst)]
+
+
+def _common(span: tuple[int, int], spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    return [(max(span[0], lo), min(span[1], hi)) for lo, hi in spans if max(span[0], lo) <= min(span[1], hi)]
+
+
+def _policy_rule(rule: dict, inst: dict, network: str) -> bool | str:
+    """Does a firewall policy rule decide for the internet on this instance? False when it is not about it; a
+    sentence when that cannot be said from the inventory (the rule is then left aside and listed)."""
+    if rule.get("direction", "INGRESS") != "INGRESS" or rule.get("disabled"):
+        return False
+    if rule.get("target_networks") and network not in rule["target_networks"]:
+        return False
+    if rule.get("target_service_accounts") and inst.get("service_account", "") not in rule["target_service_accounts"]:
+        return False
+    ranges = set(rule.get("source_ranges") or [])
+    if not (OPEN_CIDRS & ranges or (not ranges and rule.get("source_type") == "INTERNET")):
+        return False      # from named sources: it neither opens a port to everyone nor closes it for everyone
+    if rule.get("target_secure_tags"):
+        return "it targets secure tags, which are not read on the instances"
+    if rule.get("other_sources"):
+        return f"it combines the internet with other source parameters ({', '.join(rule['other_sources'])})"
+    if rule.get("destination_ranges"):
+        return "it names destination ranges"
+    if rule.get("action") not in ("allow", "deny", "goto_next"):
+        return f"its action is {rule.get('action') or 'not given'}"
+    return True if rule.get("layer4") else "it names no protocol"
+
+
+def _layers(inv: dict, inst: dict) -> tuple[list[tuple[tuple[int, int], str]], list[str]] | None:
+    """(what the internet reaches, what was left aside) once the firewall policies of the instance's network are
+    taken into account, or None when there is none to apply. Google's order: the hierarchical policies, then the
+    VPC firewall rules and the global network firewall policies (the VPC rules first unless the network says
+    BEFORE_CLASSIC_FIREWALL), then the implied deny. In a policy the first rule that matches decides: allow, deny,
+    or goto_next, which hands the traffic to the next step, as no match does."""
+    networks = inst.get("networks") or []
+    setting = next((s for s in inv.get("firewall_policies") or [] if s.get("network") in networks), None)
+    if not setting or not setting.get("policies"):
+        return None
+    if len(networks) > 1:
+        return [(span, name) for span, _protocol, name in _vpc_allowed(inv, inst)], [
+            f"instance {inst.get('name', '')} is in several networks: their firewall policies are not applied to it"]
+    network, notes = networks[0], []
+    policies = setting["policies"]
+    first = [pol for pol in policies if pol.get("type") in ("HIERARCHY", "SYSTEM")]
+    after = sorted((pol for pol in policies if pol.get("type") == "NETWORK"), key=lambda pol: pol.get("priority") or 0)
+    notes += [f"firewall policy {pol.get('short_name') or pol.get('name', '')} of network {network} has a type that "
+              "is not read: left aside" for pol in policies if pol.get("type") not in ("HIERARCHY", "SYSTEM", "NETWORK")]
+    if sum(1 for pol in first if pol.get("type") == "HIERARCHY") > 1:
+        notes.append(f"several hierarchical firewall policies apply to network {network}: they are taken in the order "
+                     "the API returned them, which Google does not document as the order of evaluation")
+    steps = [*first, *([None, *after] if setting.get("order") != "BEFORE_CLASSIC_FIREWALL" else [*after, None])]
+    vpc, matched = _vpc_allowed(inv, inst), _vpc_rules(inv, inst)
+    found: list[tuple[tuple[int, int], str]] = []
+    for protocol in PROTOCOLS:
+        entering = [ALL_PORTS]
+        for policy in steps:
+            if policy is None:      # the VPC firewall rules: what they allow, and what none of them matches goes on
+                found += [(piece, name) for span, label, name in vpc if label in ("all", protocol)
+                          for piece in _common(span, entering)]
+                taken = [span for r in matched for e in [*r.get("allowed", []), *r.get("denied", [])]
+                         if e.get("protocol") in ("all", protocol) for span in _spans(e)]
+                entering = [piece for e in entering for piece in subtract(e, taken)]
+                continue
+            label = policy.get("short_name") or policy.get("name", "")
+            onward: list[tuple[int, int]] = []
+            for rule in sorted(policy.get("rules", []), key=lambda r: r.get("priority", 0)):
+                decides = _policy_rule(rule, inst, network)
+                spans = [span for l4 in rule.get("layer4") or [] if l4.get("protocol") in ("all", protocol)
+                         for span in ([ALL_PORTS] if l4.get("protocol") == "all" else _spans(l4))]
+                hit = [piece for span in spans for piece in _common(span, entering)]
+                if decides is False or not hit:
+                    continue
+                name = f"rule {rule.get('name') or rule.get('priority')} of firewall policy {label}"
+                if decides is not True:
+                    notes.append(f"{name} was left aside: {decides}")
+                    continue
+                entering = [piece for e in entering for piece in subtract(e, hit)]
+                if rule["action"] == "allow":
+                    found += [(piece, name) for piece in hit]
+                elif rule["action"] == "goto_next":
+                    onward += hit
+            entering += onward      # no match in a policy is an implied goto_next
+    return found, list(dict.fromkeys(notes))
+
+
+def open_ports(inv: dict, inst: dict) -> list[tuple[str, str]]:
+    """(port, firewall rule) the internet reaches on the instance. Without firewall policies: what the VPC firewall
+    rules let in (``_vpc_allowed``). With them (``firewall_policies`` of the inventory): Google's order of
+    evaluation (``_layers``)."""
+    layered = _layers(inv, inst)
+    if layered is None:
+        return [(_show(*span), name) for span, _protocol, name in _vpc_allowed(inv, inst)]
+    return [(_show(*span), name) for span, name in sorted(set(layered[0]))]
+
+
+def firewall_policy_notes(inv: dict) -> list[str]:
+    """What was left aside when the firewall policies were applied, and what could not be read."""
+    notes = [f"the effective firewalls of network {s.get('network', '')} could not be read: its firewall policies "
+             "are not applied" for s in inv.get("firewall_policies") or [] if s.get("not_read")]
+    for inst in inv.get("instances", []):
+        layered = _layers(inv, inst)
+        notes += layered[1] if layered else []
+    return list(dict.fromkeys(notes))
 
 
 def _token_moves(g: AttackGraph, p: Project, src: str, email: str, scopes: list[str], how: str, cost: int,

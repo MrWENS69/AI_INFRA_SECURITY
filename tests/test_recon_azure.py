@@ -363,7 +363,7 @@ def test_a_refused_operation_is_reported_not_fatal(tmp_path, capsys):
     finally:
         server.shutdown()
     assert inv["errors"] == [{"call": "Vaults_ListBySubscription", "status": 403, "reason": "AuthorizationFailed"}]
-    assert inv["key_vaults"] == [] and len(inv["vms"]) == 4
+    assert inv["key_vaults"] == [] and len(inv["vms"]) == 5
     import aisec.collectors.cloud.azure as module
     old, module.access_token = module.access_token, lambda: ""
     try:
@@ -1266,4 +1266,110 @@ def test_floating_ip_any_port_and_the_pools_of_a_scale_set(inv):
     assert way_in.technique == ("exposed service (port 8080 open to the internet: allow-api behind load balancer lb-jobs "
                                 "(203.0.113.70:50000-50119)) on at least one instance")
     assert api["lb_pools"] == [] and inv["scale_sets"][0]["lb_nat_pools"] == []       # read from the model of the scale set
+
+
+# ---------------------------------------------------------------- application gateways (#249)
+from aisec.paths.azure import published  # noqa: E402
+
+SHOP = "vm:vm-shop"
+AGW = f"{NET}/applicationgateways/agw-shop"
+
+
+def _vm(inv, name):
+    return next(v for v in inv["vms"] if v["name"] == name)
+
+
+def test_application_gateways_are_read_with_what_their_public_listeners_publish(lab, run):
+    _, inv, _ = run
+    # only the routes of a listener on a public frontend are kept: the private listener leads nowhere from outside
+    assert inv["application_gateways"] == [{
+        "id": AGW, "name": "agw-shop", "subnet": f"{NET}/virtualnetworks/vnet-prod/subnets/snet-agw",
+        "subnet_nsg": f"{NET}/networksecuritygroups/nsg-snet-agw", "waf": False,
+        "routes": [{"listener": "shop-https", "frontend": "203.0.113.80", "port": 443, "protocol": "Https",
+                    "pool": f"{AGW}/backendaddresspools/pool-shop", "addresses": ["10.10.2.12"], "backend_port": 8080}]}]
+    assert "shop.example.com" not in json.dumps(inv)                       # the host name of a listener is not kept
+    assert ("GET", f"/subscriptions/{SUB}/providers/Microsoft.Network/applicationGateways", "2025-03-01") in lab.seen
+    assert _vm(inv, "vm-shop")["nics"][0]["agw_pools"] == [] and inv["scale_sets"][0]["agw_pools"] == []
+
+
+def test_a_machine_behind_a_public_listener_is_a_way_in_to_its_web_application(inv):
+    shop = _vm(inv, "vm-shop")
+    assert open_ports(inv, shop) == []                                      # no public address, no load balancer
+    assert published(inv, shop) == [{"gateway": "agw-shop", "frontend": "203.0.113.80", "port": 443,
+                                     "rule": "allow-clients-https", "backend_port": 8080, "waf": False}]
+    way_in = _edges(build_graph(inv))[(INTERNET, SHOP)]
+    assert way_in.cost == 1 and way_in.technique == (
+        "web application published by application gateway agw-shop (203.0.113.80:443 to port 8080 "
+        "(allow-clients-https)): the gateway opens its own connection to the machine, so this application is what is "
+        "reached, not its other ports; whether the machine's security groups let the gateway's subnet in is not checked")
+    assert way_in.fix == ("Restrict the clients of agw-shop with the security group of its subnet, and put a web "
+                          "application firewall policy on it")
+    # the batch machine is in the pool of the private listener only: nothing from the internet
+    assert published(inv, _vm(inv, "vm-batch")) == [] and (INTERNET, "vm:vm-batch") not in _edges(build_graph(inv))
+    # what filters the clients is the security group of the gateway's subnet, on the listener port
+    closed_ = copy.deepcopy(inv)
+    closed_["nsgs"][f"{NET}/networksecuritygroups/nsg-snet-agw"]["rules"][0]["sources"] = ["198.51.100.0/24"]
+    assert published(closed_, _vm(closed_, "vm-shop")) == [] and (INTERNET, SHOP) not in _edges(build_graph(closed_))
+    other_port = copy.deepcopy(inv)
+    other_port["nsgs"][f"{NET}/networksecuritygroups/nsg-snet-agw"]["rules"][0]["ports"] = ["8080"]   # the backend port
+    assert published(other_port, _vm(other_port, "vm-shop")) == []
+    # no security group on the gateway's subnet: Microsoft presents it as optional, the listener answers
+    bare = copy.deepcopy(inv)
+    bare["application_gateways"][0]["subnet_nsg"] = ""
+    assert published(bare, _vm(bare, "vm-shop"))[0]["rule"] == "no security group on the gateway's subnet"
+    # the machine's own security groups do not decide: one that lets nothing in from the internet changes nothing
+    own = copy.deepcopy(inv)
+    _vm(own, "vm-shop")["nics"][0]["nsg"] = f"{NET}/networksecuritygroups/nsg-nic-queue"
+    assert published(own, _vm(own, "vm-shop")) and (INTERNET, SHOP) in _edges(build_graph(own))
+    # a web application firewall on the gateway is said
+    waf = copy.deepcopy(inv)
+    waf["application_gateways"][0]["waf"] = True
+    assert ", behind its web application firewall" in _edges(build_graph(waf))[(INTERNET, SHOP)].technique
+    # an inventory written before application gateways were read
+    old = copy.deepcopy(inv)
+    del old["application_gateways"]
+    assert (INTERNET, SHOP) not in _edges(build_graph(old))
+
+
+def test_pool_membership_by_interface_by_scale_set_model_and_path_based_rules(inv):
+    pool = f"{AGW}/backendaddresspools/pool-shop"
+    # a pool that names the interface instead of its address
+    by_nic = copy.deepcopy(inv)
+    by_nic["application_gateways"][0]["routes"][0]["addresses"] = []
+    assert published(by_nic, _vm(by_nic, "vm-shop")) == []
+    _vm(by_nic, "vm-shop")["nics"][0]["agw_pools"] = [pool]
+    assert published(by_nic, _vm(by_nic, "vm-shop"))[0]["backend_port"] == 8080
+    # a scale set whose model names the pool: one way in, when the instances have no public address of their own
+    scaled = copy.deepcopy(inv)
+    api = scaled["scale_sets"][0]
+    api["agw_pools"] = [pool]
+    assert published(scaled, api)[0]["gateway"] == "agw-shop"
+    assert _edges(build_graph(scaled))[(INTERNET, VMSS)].technique.startswith("exposed service")      # it is exposed itself
+    for nic in api["nics"]:
+        nic["public_ip"] = ""
+    assert _edges(build_graph(scaled))[(INTERNET, VMSS)].technique.startswith("web application published by application gateway agw-shop")
+    # a path-based rule: the default pool of its map and the pool of each path rule
+    scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
+    gw = scenario["ApplicationGateways_ListAll"][0]
+    gid = gw["id"]
+    gw["properties"]["backendAddressPools"].append({"id": f"{gid}/backendAddressPools/pool-api", "name": "pool-api",
+                                                    "properties": {"backendAddresses": [{"ipAddress": "10.10.2.9"}]}})
+    gw["properties"]["urlPathMaps"] = [{"id": f"{gid}/urlPathMaps/shop-paths", "properties": {
+        "defaultBackendAddressPool": {"id": f"{gid}/backendAddressPools/pool-shop"},
+        "defaultBackendHttpSettings": {"id": f"{gid}/backendHttpSettingsCollection/http-8080"},
+        "pathRules": [{"properties": {"backendAddressPool": {"id": f"{gid}/backendAddressPools/pool-api"},
+                                      "backendHttpSettings": {"id": f"{gid}/backendHttpSettingsCollection/http-8080"}}}]}}]
+    rule = gw["properties"]["requestRoutingRules"][0]["properties"]
+    rule.update(ruleType="PathBasedRouting", urlPathMap={"id": f"{gid}/urlPathMaps/shop-paths"})
+    del rule["backendAddressPool"], rule["backendHttpSettings"]
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = AzureRecon(SUB, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    assert got["errors"] == []
+    assert [(r["pool"].rsplit("/", 1)[1], r["addresses"]) for r in got["application_gateways"][0]["routes"]] == [
+        ("pool-shop", ["10.10.2.12"]), ("pool-api", ["10.10.2.9"])]
+    assert published(got, _vm(got, "vm-queue"))[0]["backend_port"] == 8080
 

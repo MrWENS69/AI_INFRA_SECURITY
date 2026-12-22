@@ -48,7 +48,9 @@ INTERFACE = {"id": 1, "name": 1, "properties": {
                                                     "subnet": {"id": 1}, "applicationSecurityGroups": [{"id": 1}],
                                                     # what a load balancer sends to this interface
                                                     "loadBalancerBackendAddressPools": [{"id": 1}],
-                                                    "loadBalancerInboundNatRules": [{"id": 1}]}}]}}
+                                                    "loadBalancerInboundNatRules": [{"id": 1}],
+                                                    # the application gateway backend pools it is in
+                                                    "applicationGatewayBackendAddressPools": [{"id": 1}]}}]}}
 ADDRESS = {"id": 1, "name": 1, "sku": {"name": 1}, "properties": {"ipAddress": 1, "publicIPAllocationMethod": 1}}
 COMPUTE = ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json"
 # the firewall of a storage account: who is let in when its default action is Deny
@@ -82,7 +84,8 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
         "properties": {"provisioningState": 1, "orchestrationMode": 1, "virtualMachineProfile": {"networkProfile": {
             # the backend pools and the inbound NAT pools the instances of the scale set are in
             "networkInterfaceConfigurations": [{"name": 1, "properties": {"ipConfigurations": [{"name": 1, "properties": {
-                "loadBalancerBackendAddressPools": [{"id": 1}], "loadBalancerInboundNatPools": [{"id": 1}]}}]}}]}}}}),
+                "loadBalancerBackendAddressPools": [{"id": 1}], "loadBalancerInboundNatPools": [{"id": 1}],
+                "applicationGatewayBackendAddressPools": [{"id": 1}]}}]}}]}}}}),
     "NetworkInterfaces_ListAll": (NETWORK + "networkInterface.json", INTERFACE),
     "PublicIPAddresses_ListAll": (NETWORK + "publicIpAddress.json", ADDRESS),
     # the interfaces and addresses of the instances of a scale set: their own documents, on API version 2018-10-01
@@ -106,6 +109,23 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
             "inboundNatPools": [{"id": 1, "name": 1, "properties": {
                 "frontendIPConfiguration": {"id": 1}, "protocol": 1, "frontendPortRangeStart": 1,
                 "frontendPortRangeEnd": 1, "backendPort": 1, "enableFloatingIP": 1}}]}}),
+    # application gateways: which listener of a public frontend leads to which backend pool, on which port
+    "ApplicationGateways_ListAll": (NETWORK + "applicationGateway.json", {
+        "id": 1, "name": 1, "properties": {
+            "gatewayIPConfigurations": [{"properties": {"subnet": {"id": 1}}}],
+            "frontendIPConfigurations": [{"id": 1, "name": 1, "properties": {"publicIPAddress": {"id": 1}}}],
+            "frontendPorts": [{"id": 1, "properties": {"port": 1}}],
+            "httpListeners": [{"id": 1, "name": 1, "properties": {
+                "frontendIPConfiguration": {"id": 1}, "frontendPort": {"id": 1}, "protocol": 1, "hostName": 1}}],
+            "requestRoutingRules": [{"id": 1, "name": 1, "properties": {
+                "ruleType": 1, "httpListener": {"id": 1}, "backendAddressPool": {"id": 1},
+                "backendHttpSettings": {"id": 1}, "urlPathMap": {"id": 1}}}],
+            "urlPathMaps": [{"id": 1, "properties": {
+                "defaultBackendAddressPool": {"id": 1}, "defaultBackendHttpSettings": {"id": 1},
+                "pathRules": [{"properties": {"backendAddressPool": {"id": 1}, "backendHttpSettings": {"id": 1}}}]}}],
+            "backendAddressPools": [{"id": 1, "name": 1, "properties": {"backendAddresses": [{"ipAddress": 1, "fqdn": 1}]}}],
+            "backendHttpSettingsCollection": [{"id": 1, "properties": {"port": 1, "protocol": 1}}],
+            "webApplicationFirewallConfiguration": {"enabled": 1}, "firewallPolicy": {"id": 1}}}),
     "PrivateEndpoints_ListBySubscription": (NETWORK + "privateEndpoint.json", {
         "id": 1, "name": 1, "properties": {"subnet": {"id": 1}, "privateLinkServiceConnections": LINK,
                                            "manualPrivateLinkServiceConnections": LINK}}),

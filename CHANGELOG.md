@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon gcp`: **hierarchical and network firewall policies**. The firewall policies that apply to each
+  network are read (`compute.networks.getEffectiveFirewalls`) and what the internet reaches follows Google's
+  order of evaluation: hierarchical policies, VPC rules and global network policies (in the network's
+  enforcement order), implied deny. A hierarchical deny removes the way in a VPC rule gave; a hierarchical allow
+  adds one. Rules that cannot be decided from the inventory (secure tags, combined source parameters) are left
+  aside and listed (`gcp-firewall-policy-not-decided`). (#246)
+- `aisec recon azure`: **application gateways**. A machine behind a listener on a public frontend is a way in
+  to its web application: the move names the gateway, the listener port and the backend port, and says when a
+  web application firewall is in front. What filters the clients is the security group of the gateway's subnet,
+  not the machine's own: the gateway opens its own connection to the backend. (#249)
+
 ## v0.4.2 - 2026-12-22 - Conditional Access, cloud firewalls and load balancers, GCP conditions, RHEL and SUSE packages
 
 Helm chart 0.3.2 (appVersion 0.4.2).

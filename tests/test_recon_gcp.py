@@ -83,8 +83,9 @@ def test_the_calls_are_the_ones_google_publishes():
     published = {name: (m["http"], m["path"]) for name, m in CONTRACT["methods"].items()}
     assert CALLS == published
     # reads only: list, get, getIamPolicy, getAncestry (some of those are POST in the Discovery documents)
-    assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList", "getAncestry", "listPolicies")
-               for name in CALLS)
+    assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList", "getAncestry", "listPolicies",
+                                          "getEffectiveFirewalls") for name in CALLS)
+    assert CALLS["compute.networks.getEffectiveFirewalls"][0] == "GET"
     assert {n for n, (verb, _) in CALLS.items() if verb == "POST"} == {
         "crm.projects.getIamPolicy", "iam.projects.serviceAccounts.getIamPolicy", "crm.projects.getAncestry",
         "crm3.folders.getIamPolicy", "crm3.organizations.getIamPolicy"}
@@ -653,3 +654,134 @@ def test_a_binding_with_a_condition_on_the_resource_is_a_move_for_the_resources_
     listed = next(f for f in gcp_findings.parse(hours) if f.rule_id == "gcp-condition-not-evaluated")
     assert "assets-only" in listed.description and "a resource's name, type or service" in listed.description
 
+
+# ---------------------------------------------------------------- hierarchical and network firewall policies (#246)
+from aisec.paths.gcp import firewall_policy_notes  # noqa: E402
+
+
+def _policy_rule(priority, action, ports=None, ranges=("0.0.0.0/0",), protocol="tcp", **more):
+    return {"name": "", "priority": priority, "action": action, "direction": "INGRESS", "disabled": False,
+            "source_ranges": list(ranges), "source_type": "", "other_sources": [], "destination_ranges": False,
+            "layer4": [{"protocol": protocol, "ports": list(ports or [])}], "target_networks": [],
+            "target_service_accounts": [], "target_secure_tags": 0, **more}
+
+
+def _with(inv, *policies, order="AFTER_CLASSIC_FIREWALL"):
+    out = copy.deepcopy(inv)
+    out["firewall_policies"] = [{"network": "default", "order": order, "policies": [
+        {"name": str(n), "short_name": name, "type": kind, "priority": n, "rules": list(rules)}
+        for n, (name, kind, rules) in enumerate(policies, 1)]}]
+    return out
+
+
+def test_the_firewall_policies_of_a_network_are_read(lab, run):
+    _, inv, _ = run
+    setting = inv["firewall_policies"]
+    assert [(s["network"], s["order"]) for s in setting] == [("default", "AFTER_CLASSIC_FIREWALL")]
+    policy = setting[0]["policies"][0]
+    assert (policy["short_name"], policy["type"]) == ("org-baseline", "HIERARCHY") and len(policy["rules"]) == 5
+    assert policy["rules"][0] == _policy_rule(100, "deny", ["23"], name="no-telnet")
+    # the rules the console adds to a policy: other source parameters than address ranges are named, not kept
+    assert policy["rules"][2]["other_sources"] == ["srcThreatIntelligences"] and policy["rules"][2]["source_ranges"] == []
+    assert "iplist-tor-exit-nodes" not in json.dumps(inv)
+    asked = [path for _verb, path in lab.seen if "/global/networks" in path]
+    assert "/compute/v1/projects/example-project/global/networks/default/getEffectiveFirewalls" in asked
+    # the lab's policy closes a port no rule opens and hands the rest on: what the internet reaches is unchanged
+    assert open_ports(inv, _web(inv)) == WEB_PORTS and firewall_policy_notes(inv) == []
+
+
+WEB_PORTS = [("22", "allow-web-admin"), ("8080", "allow-web-admin")]      # what the VPC rules give web-1 (3389 is denied)
+
+
+def _web(inv):
+    return next(i for i in inv["instances"] if i["name"] == "web-1")
+
+
+def test_a_hierarchical_policy_decides_before_the_vpc_rules(inv):
+    def ports(*policies, **kw):
+        changed = _with(inv, *policies, **kw)
+        return sorted(open_ports(changed, _web(changed)))
+
+    assert ports(("org", "HIERARCHY", [])) == WEB_PORTS                             # no rule: an implied goto_next
+    # a deny from the internet removes what a VPC rule allows
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"])])) == WEB_PORTS[:1]
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8000-9999"])])) == WEB_PORTS[:1]
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", protocol="all")])) == []
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], protocol="udp")])) == WEB_PORTS   # another protocol
+    # an allow adds a port no VPC rule gives, and the VPC deny below cannot take it back (3389 is denied by deny-rdp)
+    opened = ports(("org", "HIERARCHY", [_policy_rule(100, "allow", ["443", "3389"], name="edge")]))
+    assert opened == sorted([*WEB_PORTS, ("443", "rule edge of firewall policy org"), ("3389", "rule edge of firewall policy org")])
+    # the first rule that matches decides: goto_next hands the port to the VPC rules, past the deny below it
+    handed = [_policy_rule(100, "goto_next", ["8080"]), _policy_rule(200, "deny", protocol="all")]
+    assert ports(("org", "HIERARCHY", handed)) == WEB_PORTS[1:]
+    # a deny from named addresses closes nothing for everyone; a disabled rule, an egress rule, another network
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], ranges=["198.51.100.0/24"])])) == WEB_PORTS
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], disabled=True)])) == WEB_PORTS
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], direction="EGRESS")])) == WEB_PORTS
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], target_networks=["other"])])) == WEB_PORTS
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], target_networks=["default"])])) == WEB_PORTS[:1]
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], target_service_accounts=["x@example.com"])])) == WEB_PORTS
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"], ranges=[], source_type="INTERNET")])) == WEB_PORTS[:1]
+    # two policies, organization then folder: the first that decides
+    assert ports(("org", "HIERARCHY", [_policy_rule(100, "deny", ["8080"])]),
+                 ("folder", "HIERARCHY", [_policy_rule(100, "allow", ["8080"])])) == WEB_PORTS[:1]
+    # the attack path follows: no way in to the batch instance once its only port is closed above
+    closed = _with(inv, ("org", "HIERARCHY", [_policy_rule(100, "deny", ["9000"])]))
+    batch = next(i for i in closed["instances"] if i["name"] == "batch-1")
+    assert open_ports(inv, batch) == [("9000", "allow-batch")] and open_ports(closed, batch) == []
+    node = f"instance:{batch['zone']}/batch-1"
+    assert (INTERNET, node) in _edges(build_graph(inv)) and (INTERNET, node) not in _edges(build_graph(closed))
+
+
+def test_network_policies_come_after_the_vpc_rules_unless_the_network_says_otherwise(inv):
+    net = ("vpc-policy", "NETWORK", [_policy_rule(100, "allow", ["8443"], name="api"), _policy_rule(200, "deny", ["8080", "3389"]),
+                                     _policy_rule(300, "allow", ["3389"], name="rdp")])
+    api = ("8443", "rule api of firewall policy vpc-policy")
+    # default order: a port a VPC rule matched (allowed, or denied like 3389) never reaches the network policy
+    changed = _with(inv, net)
+    assert sorted(open_ports(changed, _web(changed))) == sorted([*WEB_PORTS, api])
+    # BEFORE_CLASSIC_FIREWALL: the network policy decides first; 8080 and 3389 are closed before the VPC rules
+    changed = _with(inv, net, order="BEFORE_CLASSIC_FIREWALL")
+    assert sorted(open_ports(changed, _web(changed))) == sorted([WEB_PORTS[0], api])
+    # hierarchical policies always come first, whatever the order
+    changed = _with(inv, net, ("org", "HIERARCHY", [_policy_rule(100, "deny", ["8443"])]))
+    assert sorted(open_ports(changed, _web(changed))) == WEB_PORTS
+
+
+def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
+    tagged = _with(inv, ("org", "HIERARCHY", [
+        _policy_rule(100, "deny", ["8080"], target_secure_tags=1, name="tagged"),
+        _policy_rule(200, "deny", ["22"], other_sources=["srcRegionCodes"]),
+        _policy_rule(300, "apply_security_profile_group", ["8080"]),
+        _policy_rule(400, "deny", ["80"], target_secure_tags=1)]))          # 80: no rule opens it, it still is listed
+    # as if these rules did not exist: the ports stay as the VPC rules say
+    assert open_ports(tagged, _web(tagged)) == WEB_PORTS
+    notes = firewall_policy_notes(tagged)
+    assert "rule tagged of firewall policy org was left aside: it targets secure tags, which are not read on the instances" in notes
+    assert any("it combines the internet with other source parameters (srcRegionCodes)" in n for n in notes)
+    assert any("its action is apply_security_profile_group" in n for n in notes) and len(notes) == 4
+    finding = next(f for f in gcp_findings.parse(tagged) if f.rule_id == "gcp-firewall-policy-not-decided")
+    assert finding.severity == Severity.LOW and "rule tagged of firewall policy org" in finding.description
+    assert "Regional network firewall policies" in finding.description
+    assert "gcp-firewall-policy-not-decided" not in {f.rule_id for f in gcp_findings.parse(inv)}
+    # two hierarchical policies: their order is the API's, and that is said
+    two = _with(inv, ("org", "HIERARCHY", []), ("folder", "HIERARCHY", []))
+    assert any("in the order the API returned them" in n for n in firewall_policy_notes(two))
+    # a network whose effective firewalls cannot be read: the VPC rules alone, and it is said
+    scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    scenario["effectiveFirewalls"] = {}
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = GcpRecon("example-project", endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    assert got["firewall_policies"] == [{"network": "default", "order": "AFTER_CLASSIC_FIREWALL", "not_read": True, "policies": []}]
+    assert {"call": "compute.networks.getEffectiveFirewalls", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
+    assert open_ports(got, _web(got)) == WEB_PORTS
+    assert firewall_policy_notes(got) == ["the effective firewalls of network default could not be read: its firewall "
+                                          "policies are not applied"]
+    # an inventory written before firewall policies were read
+    old = copy.deepcopy(inv)
+    del old["firewall_policies"]
+    assert open_ports(old, _web(old)) == WEB_PORTS

@@ -28,7 +28,7 @@ def cmd_recon_aws(args) -> int:
 
 def cmd_recon_gcp(args) -> int:
     from aisec.collectors.cloud.gcp import GcpRecon
-    from aisec.paths.gcp import Project
+    from aisec.paths.gcp import Project, firewall_policy_notes
 
     recon = GcpRecon(project=args.project, endpoint=args.endpoint)
     if not recon.endpoint and not recon.token:
@@ -62,6 +62,11 @@ def cmd_recon_gcp(args) -> int:
         print(f"deny policy {policy} takes {perm} from {node.partition(':')[2]}: the moves it would allow are not in the graph")
     for rule in p.deny_unevaluated:
         print(f"note: deny rule not applied (the paths are shown as if it did not exist): {rule}")
+    policies = sum(len(s.get("policies") or []) for s in inv.get("firewall_policies") or [])
+    if policies:
+        print(f"firewall policies: {policies} applied to the networks of the project, before or after the VPC rules")
+    for note in firewall_policy_notes(inv):
+        print(f"note: {note}")
     for e in inv["errors"]:
         print(f"warning: {e['call']} answered {e['status']} {e['reason']}".rstrip() + ": that part is missing",
               file=sys.stderr)

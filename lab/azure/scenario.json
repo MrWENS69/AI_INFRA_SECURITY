@@ -596,6 +596,24 @@
      ]
     }
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachines/vm-shop",
+   "name": "vm-shop",
+   "location": "westeurope",
+   "properties": {
+    "provisioningState": "Succeeded",
+    "osProfile": {
+     "computerName": "vm-shop"
+    },
+    "networkProfile": {
+     "networkInterfaces": [
+      {
+       "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkInterfaces/nic-shop"
+      }
+     ]
+    }
+   }
   }
  ],
  "NetworkInterfaces_ListAll": [
@@ -700,6 +718,26 @@
      }
     ]
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkInterfaces/nic-shop",
+   "name": "nic-shop",
+   "properties": {
+    "virtualMachine": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Compute/virtualMachines/vm-shop"
+    },
+    "ipConfigurations": [
+     {
+      "name": "ipconfig1",
+      "properties": {
+       "privateIPAddress": "10.10.2.12",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-internal"
+       }
+      }
+     }
+    ]
+   }
   }
  ],
  "PublicIPAddresses_ListAll": [
@@ -733,6 +771,17 @@
    },
    "properties": {
     "ipAddress": "203.0.113.70",
+    "publicIPAllocationMethod": "Static"
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/publicIPAddresses/pip-agw",
+   "name": "pip-agw",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "ipAddress": "203.0.113.80",
     "publicIPAllocationMethod": "Static"
    }
   }
@@ -1043,6 +1092,76 @@
      }
     ]
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-agw",
+   "name": "nsg-snet-agw",
+   "properties": {
+    "securityRules": [
+     {
+      "name": "allow-clients-https",
+      "properties": {
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "sourceAddressPrefix": "Internet",
+       "destinationAddressPrefix": "10.10.9.0/24",
+       "destinationPortRange": "443"
+      }
+     },
+     {
+      "name": "allow-gateway-manager",
+      "properties": {
+       "priority": 110,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "sourceAddressPrefix": "GatewayManager",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "65200-65535"
+      }
+     }
+    ],
+    "defaultSecurityRules": [
+     {
+      "name": "AllowVnetInBound",
+      "properties": {
+       "priority": 65000,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "*",
+       "sourceAddressPrefix": "VirtualNetwork",
+       "destinationAddressPrefix": "VirtualNetwork",
+       "destinationPortRange": "*"
+      }
+     },
+     {
+      "name": "AllowAzureLoadBalancerInBound",
+      "properties": {
+       "priority": 65001,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "*",
+       "sourceAddressPrefix": "AzureLoadBalancer",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "*"
+      }
+     },
+     {
+      "name": "DenyAllInBound",
+      "properties": {
+       "priority": 65500,
+       "direction": "Inbound",
+       "access": "Deny",
+       "protocol": "*",
+       "sourceAddressPrefix": "*",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "*"
+      }
+     }
+    ]
+   }
   }
  ],
  "VirtualNetworks_ListAll": [
@@ -1075,6 +1194,16 @@
        "addressPrefix": "10.10.3.0/24",
        "networkSecurityGroup": {
         "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-api"
+       }
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-agw",
+      "name": "snet-agw",
+      "properties": {
+       "addressPrefix": "10.10.9.0/24",
+       "networkSecurityGroup": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-agw"
        }
       }
      }
@@ -2192,6 +2321,153 @@
     ],
     "inboundNatRules": [],
     "inboundNatPools": []
+   }
+  }
+ ],
+ "ApplicationGateways_ListAll": [
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop",
+   "name": "agw-shop",
+   "properties": {
+    "gatewayIPConfigurations": [
+     {
+      "properties": {
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod/subnets/snet-agw"
+       }
+      }
+     }
+    ],
+    "frontendIPConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendIPConfigurations/fe-public",
+      "name": "fe-public",
+      "properties": {
+       "publicIPAddress": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/publicIPAddresses/pip-agw"
+       }
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendIPConfigurations/fe-private",
+      "name": "fe-private",
+      "properties": {}
+     }
+    ],
+    "frontendPorts": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendPorts/port-443",
+      "properties": {
+       "port": 443
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendPorts/port-8081",
+      "properties": {
+       "port": 8081
+      }
+     }
+    ],
+    "httpListeners": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/httpListeners/shop-https",
+      "name": "shop-https",
+      "properties": {
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendIPConfigurations/fe-public"
+       },
+       "frontendPort": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendPorts/port-443"
+       },
+       "protocol": "Https",
+       "hostName": "shop.example.com"
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/httpListeners/admin-internal",
+      "name": "admin-internal",
+      "properties": {
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendIPConfigurations/fe-private"
+       },
+       "frontendPort": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/frontendPorts/port-8081"
+       },
+       "protocol": "Http"
+      }
+     }
+    ],
+    "requestRoutingRules": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/requestRoutingRules/shop",
+      "name": "shop",
+      "properties": {
+       "ruleType": "Basic",
+       "httpListener": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/httpListeners/shop-https"
+       },
+       "backendAddressPool": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendAddressPools/pool-shop"
+       },
+       "backendHttpSettings": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendHttpSettingsCollection/http-8080"
+       }
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/requestRoutingRules/admin",
+      "name": "admin",
+      "properties": {
+       "ruleType": "Basic",
+       "httpListener": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/httpListeners/admin-internal"
+       },
+       "backendAddressPool": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendAddressPools/pool-admin"
+       },
+       "backendHttpSettings": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendHttpSettingsCollection/http-8080"
+       }
+      }
+     }
+    ],
+    "urlPathMaps": [],
+    "backendAddressPools": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendAddressPools/pool-shop",
+      "name": "pool-shop",
+      "properties": {
+       "backendAddresses": [
+        {
+         "ipAddress": "10.10.2.12"
+        }
+       ]
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendAddressPools/pool-admin",
+      "name": "pool-admin",
+      "properties": {
+       "backendAddresses": [
+        {
+         "ipAddress": "10.10.2.4"
+        }
+       ]
+      }
+     }
+    ],
+    "backendHttpSettingsCollection": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/applicationGateways/agw-shop/backendHttpSettingsCollection/http-8080",
+      "properties": {
+       "port": 8080,
+       "protocol": "Http"
+      }
+     }
+    ],
+    "webApplicationFirewallConfiguration": {
+     "enabled": false
+    }
    }
   }
  ]

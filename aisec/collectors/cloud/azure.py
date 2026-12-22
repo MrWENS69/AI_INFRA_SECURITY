@@ -60,6 +60,8 @@ CALLS = {
     "PrivateEndpoints_ListBySubscription": (SUB + "Microsoft.Network/privateEndpoints", "2025-03-01"),
     # public load balancers: a machine without a public address of its own is reached through their rules
     "LoadBalancers_ListAll": (SUB + "Microsoft.Network/loadBalancers", "2025-03-01"),
+    # application gateways: the web applications their public listeners publish
+    "ApplicationGateways_ListAll": (SUB + "Microsoft.Network/applicationGateways", "2025-03-01"),
     "ManagedClusters_List": (SUB + "Microsoft.ContainerService/managedClusters", "2026-10-01"),
     "StorageAccounts_List": (SUB + "Microsoft.Storage/storageAccounts", "2026-09-01"),
     "BlobContainers_List": (
@@ -180,9 +182,9 @@ class AzureRecon:
                                       for c in creds]})
         return out
 
-    def _network(self) -> tuple[dict, dict, dict, list[dict]]:
-        """Security groups by id, the security group of each subnet, each network interface, and the public load
-        balancers."""
+    def _network(self) -> tuple[dict, dict, dict, list[dict], list[dict]]:
+        """Security groups by id, the security group of each subnet, each network interface, the public load
+        balancers and the application gateways with a public frontend."""
         def rule(r: dict) -> dict:
             p = r.get("properties") or {}
             return {"name": r.get("name", ""), "priority": p.get("priority", 65500), "direction": p.get("direction", ""),
@@ -208,7 +210,7 @@ class AzureRecon:
                                           "sku": (p.get("sku") or {}).get("name", "")}
                   for p in self._list("PublicIPAddresses_ListAll")}
         nics = {_key(n.get("id", "")): self._nic(n, public, subnets) for n in self._list("NetworkInterfaces_ListAll")}
-        return nsgs, subnets, nics, self._load_balancers(public)
+        return nsgs, subnets, nics, self._load_balancers(public), self._app_gateways(public, subnets)
 
     @staticmethod
     def _nic(n: dict, public: dict, subnets: dict) -> dict:
@@ -228,7 +230,60 @@ class AzureRecon:
             "asgs": sorted({_key(g.get("id", "")) for c in configs for g in c.get("applicationSecurityGroups") or []}),
             # the load balancer backend pools it is in, and the inbound NAT rules that point at it
             "lb_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerBackendAddressPools") or []}),
-            "lb_nat_rules": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerInboundNatRules") or []})}
+            "lb_nat_rules": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerInboundNatRules") or []}),
+            # the application gateway backend pools it is in
+            "agw_pools": sorted({_key(x.get("id", "")) for c in configs
+                                 for x in c.get("applicationGatewayBackendAddressPools") or []})}
+
+    def _app_gateways(self, public: dict, subnets: dict) -> list[dict]:
+        """The application gateways that have a public frontend: for each request routing rule of a listener on
+        it, the frontend address and port, the backend pool it leads to (with the addresses the pool lists) and
+        the port the gateway uses towards the backend. The subnet of the gateway and its security group, which is
+        what filters the clients."""
+        out = []
+        for gw in self._list("ApplicationGateways_ListAll"):
+            p = gw.get("properties") or {}
+
+            def ref(entry: dict, field: str) -> str:
+                return _key(((entry.get("properties") or {}).get(field) or {}).get("id", ""))
+
+            fronts = {}
+            for f in p.get("frontendIPConfigurations") or []:
+                address = ref(f, "publicIPAddress")
+                if address:
+                    fronts[_key(f.get("id", ""))] = (public.get(address) or {}).get("ip") or "unallocated"
+            ports = {_key(x.get("id", "")): (x.get("properties") or {}).get("port") for x in p.get("frontendPorts") or []}
+            settings = {_key(x.get("id", "")): x.get("properties") or {} for x in p.get("backendHttpSettingsCollection") or []}
+            pools = {_key(x.get("id", "")): sorted(a["ipAddress"] for a in (x.get("properties") or {}).get("backendAddresses") or []
+                                                   if a.get("ipAddress")) for x in p.get("backendAddressPools") or []}
+            maps = {_key(x.get("id", "")): x.get("properties") or {} for x in p.get("urlPathMaps") or []}
+            listeners = {_key(x.get("id", "")): x for x in p.get("httpListeners") or [] if ref(x, "frontendIPConfiguration") in fronts}
+            routes = []
+            for rule in p.get("requestRoutingRules") or []:
+                listener = listeners.get(ref(rule, "httpListener"))
+                if not listener:
+                    continue
+                # a basic rule names its pool; a path-based rule names a map: its default pool and one per path rule
+                targets = [(ref(rule, "backendAddressPool"), ref(rule, "backendHttpSettings"))]
+                paths = maps.get(ref(rule, "urlPathMap")) or {}
+                targets += [(_key((paths.get("defaultBackendAddressPool") or {}).get("id", "")),
+                             _key((paths.get("defaultBackendHttpSettings") or {}).get("id", "")))] if paths else []
+                targets += [(ref(r, "backendAddressPool"), ref(r, "backendHttpSettings")) for r in paths.get("pathRules") or []]
+                for pool, setting in dict.fromkeys(t for t in targets if t[0] in pools):
+                    routes.append({"listener": listener.get("name", ""), "frontend": fronts[ref(listener, "frontendIPConfiguration")],
+                                   "port": ports.get(ref(listener, "frontendPort")),
+                                   "protocol": (listener.get("properties") or {}).get("protocol", ""),
+                                   "pool": pool, "addresses": pools[pool],
+                                   "backend_port": (settings.get(setting) or {}).get("port")})
+            subnet = next((_key((((c.get("properties") or {}).get("subnet")) or {}).get("id", ""))
+                           for c in p.get("gatewayIPConfigurations") or []), "")
+            if routes:
+                out.append({"id": _key(gw.get("id", "")), "name": gw.get("name", ""), "subnet": subnet,
+                            "subnet_nsg": subnets.get(subnet, ""),
+                            "waf": bool((p.get("webApplicationFirewallConfiguration") or {}).get("enabled")
+                                        or (p.get("firewallPolicy") or {}).get("id")),
+                            "routes": routes})
+        return out
 
     def _load_balancers(self, public: dict) -> list[dict]:
         """The rules of the load balancers that have a public frontend: where each one sends traffic, and on which
@@ -284,6 +339,8 @@ class AzureRecon:
             out.append({"id": _key(ss.get("id", "")), "name": ss.get("name", ""),
                         "lb_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerBackendAddressPools") or []}),
                         "lb_nat_pools": sorted({_key(x.get("id", "")) for c in configs for x in c.get("loadBalancerInboundNatPools") or []}),
+                        "agw_pools": sorted({_key(x.get("id", "")) for c in configs
+                                             for x in c.get("applicationGatewayBackendAddressPools") or []}),
                         "orchestration": "Uniform" if uniform else "Flexible",
                         "capacity": (ss.get("sku") or {}).get("capacity", 0),
                         "system_identity": identity.get("principalId", "") if "SystemAssigned" in kinds else "",
@@ -399,12 +456,13 @@ class AzureRecon:
                         "scope": (a.get("properties") or {}).get("scope", ""),
                         "conditional": bool((a.get("properties") or {}).get("condition"))}
                        for a in self._list("RoleAssignments_ListForSubscription")]
-        nsgs, subnets, nics, balancers = self._network()
+        nsgs, subnets, nics, balancers, gateways = self._network()
         endpoints = self._private_endpoints()
         inv = {"format": FORMAT, "cloud": "azure", "subscription": self.subscription,
                "role_assignments": assignments, "role_definitions": self._roles(assignments),
                "identities": self._identities(), "nsgs": nsgs, "vms": self._vms(nics),
                "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
+               "application_gateways": gateways,
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
                "key_vaults": self._vaults(endpoints),
                **self._directory(assignments), "errors": self.errors}

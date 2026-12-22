@@ -31,9 +31,9 @@ The members of the groups the graph names (nested groups flattened) hold what th
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
 the Conditional Access policies that are not decided, the users the graph does not name, the groups a principal is in when no role names them, directory roles
-scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, application
-gateways, Front Door, Azure Firewall and other network appliances in front of a machine (public load balancers
-are followed: open_ports).
+scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, Front Door, Azure
+Firewall and other network appliances in front of a machine (public load balancers and application gateways are
+followed: open_ports, published).
 """
 from __future__ import annotations
 
@@ -329,6 +329,34 @@ def open_ports(inv: dict, vm: dict) -> list[tuple[str, str]]:
     return sorted({(_port(lo, hi), rule) for (lo, hi), rule in found})
 
 
+def published(inv: dict, vm: dict) -> list[dict]:
+    """The web applications of the machine that an application gateway publishes to the internet: a listener on a
+    public frontend, a rule towards a backend pool the machine is in (by its interface, by its address, or by the
+    model of its scale set), and the security group of the GATEWAY's subnet letting the internet reach the
+    listener port (Microsoft presents that group as optional: without one, an internet-facing gateway routes
+    client requests from the internet). The gateway opens its own connection to the backend, which "sees the IP
+    address of the application gateway": the machine's own security groups are not what filters the clients, and
+    only the application on the backend port is reached."""
+    nsgs = inv.get("nsgs") or {}
+    pools = set(vm.get("agw_pools") or []) | {pool for nic in vm.get("nics", []) for pool in nic.get("agw_pools") or []}
+    addresses = {nic.get("private_ip") for nic in vm.get("nics", []) if nic.get("private_ip")}
+    out = []
+    for gw in inv.get("application_gateways") or []:
+        group = nsgs.get(gw.get("subnet_nsg") or "")
+        let_in = allowed_from_internet(group) if group else None
+        for route in gw.get("routes", []):
+            port = route.get("port")
+            if route["pool"] not in pools and not addresses & set(route.get("addresses") or []):
+                continue
+            if port is None or (let_in is not None and not any(lo <= port <= hi for (lo, hi), _ in let_in)):
+                continue
+            rule = "no security group on the gateway's subnet" if let_in is None else next(
+                name for (lo, hi), name in let_in if lo <= port <= hi)
+            out.append({"gateway": gw["name"], "frontend": route["frontend"], "port": port, "rule": rule,
+                        "backend_port": route.get("backend_port"), "waf": bool(gw.get("waf"))})
+    return out
+
+
 def closed(resource: dict) -> str:
     """How a storage account or a key vault is closed to public networks, or '' when it answers every network:
     public network access disabled (private endpoints only), or a firewall whose default action is Deny (the
@@ -457,6 +485,17 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
                        + (" on at least one instance" if scale_set else ""), 1,
                        f"Restrict the source of {rules} or remove the public address"
                        f"{'es of the instances' if scale_set else ''} of {vm['name']}")
+        apps = [] if ports else published(inv, vm)      # a machine that is exposed itself is already a way in
+        if apps:
+            shown = "; ".join(sorted({f"{a['frontend']}:{a['port']} to port {a['backend_port']} ({a['rule']})" for a in apps}))
+            names = ", ".join(sorted({a["gateway"] for a in apps}))
+            g.add_edge(INTERNET, nid, f"web application published by application gateway {names} ({shown})"
+                       + (", behind its web application firewall" if all(a["waf"] for a in apps) else "")
+                       + ": the gateway opens its own connection to the machine, so this application is what is "
+                       "reached, not its other ports; whether the machine's security groups let the gateway's subnet "
+                       "in is not checked", 1,
+                       f"Restrict the clients of {names} with the security group of its subnet"
+                       + ("" if all(a["waf"] for a in apps) else ", and put a web application firewall policy on it"))
         held = ([f"mi:{'vmss' if scale_set else 'vm'}/{vm['name']}".lower()] if vm.get("system_identity") else []) + \
             [f"mi:{_group(i)}/{_name(i)}".lower() for i in vm.get("user_identities", [])]
         for mi in held:
