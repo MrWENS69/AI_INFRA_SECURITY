@@ -22,6 +22,14 @@ minor version may change Python import paths, never the command line without a n
   protected on their account: the output tells that `create pods -> node` is an upper bound in those
   namespaces. Before, nothing mentioned them. The Helm chart's role reads them. (#315)
 
+### Changed
+
+- `aisec recon gcp`: several hierarchical firewall policies are evaluated in Google's order, the organization's
+  first and then the folders top down, where they were taken in the order the API returned them (with a note
+  that Google does not document that order). The policy associated to each node above the project is listed,
+  and tied to the effective policy by its short name, which both give. When the associations may not be read
+  or a policy cannot be tied to one node, the order stays the API's and the output says why. (#277)
+
 ### Fixed
 
 - `aisec paths --validate` (labs only): the server-side dry run of an escape pod, made as a service account, did

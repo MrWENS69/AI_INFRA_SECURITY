@@ -837,10 +837,16 @@ ones.
   interface. When it is refused, the rule is left aside and listed, as before.
 - **Left aside and listed** (`gcp-firewall-policy-not-decided`), as if the rule did not exist: a rule that
   combines the internet with other source parameters, one with destination ranges,
-  `apply_security_profile_group`, a rule with secure tag targets whose instance could not be asked. With several
-  hierarchical policies the order is the API's, which Google does not document as the order of evaluation, and
-  that is said. What is left aside is listed for the instances that have a public address only: no rule
-  changes what the internet reaches on the others.
+  `apply_security_profile_group`, a rule with secure tag targets whose instance could not be asked. What is left
+  aside is listed for the instances that have a public address only: no rule changes what the internet reaches
+  on the others.
+- **Several hierarchical policies** are evaluated in the order of their nodes, as Google states it: the
+  organization's first, then the folders from the top down to the one that holds the project. The API does not
+  return them in a documented order, so each policy is tied to its node: the firewall policy associated to each
+  folder and to the organization is listed (`firewallPolicies.listAssociations`, asked only in that case), and an
+  effective policy and an association both give the policy's short name, "unique in the organization". When a
+  node may not be asked (it takes a right on the organization or the folder that a reader of the project often
+  lacks), or when a policy cannot be tied to one node, the order stays the API's and the output says why.
 - The region of an instance is the one of its subnetwork, as the instance gives it: it is not worked out from
   the name of its zone. An instance without it, or a region whose policies could not be read, keeps the policies
   read for the network, and that is said. A policy of a type the numbered steps do not place (`SYSTEM_GLOBAL`)

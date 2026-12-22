@@ -451,6 +451,32 @@ def _policy_rule(rule: dict, inst: dict, network: str, policy: str = "") -> bool
     return True if rule.get("layer4") else "it names no protocol"
 
 
+def _by_node(inv: dict, hierarchical: list[dict]) -> tuple[list[dict], str]:
+    """(the hierarchical firewall policies in Google's order of evaluation, "") or ([], why they cannot be ordered).
+    Google: the policy of the organization first, then the "folder ancestors, from the top-level folder down to the
+    folder that contains the target resource's project". A policy is tied to its node by its short name, which an
+    effective policy and an association both give, and which "should be unique in the organization"."""
+    nodes = list(reversed(inv.get("ancestors") or []))      # the inventory has them nearest first
+    rank: dict[str, int] = {}
+    for i, node in enumerate(nodes):
+        names = node.get("firewall_policies")
+        if names is None:
+            return [], f"the firewall policy associated to {node.get('type', '')} {node.get('id', '')} was not read"
+        for name in names:
+            if name in rank:
+                return [], f"firewall policy {name} is associated to several nodes above the project"
+            rank[name] = i
+    for pol in hierarchical:
+        name = pol.get("short_name") or ""
+        if not name:
+            return [], f"hierarchical firewall policy {pol.get('name', '')} has no short name"
+        if name not in rank:
+            return [], f"firewall policy {name} is associated to none of the nodes read above the project"
+    if len({pol["short_name"] for pol in hierarchical}) < len(hierarchical):
+        return [], "two hierarchical firewall policies have the same short name"
+    return sorted(hierarchical, key=lambda pol: rank[pol["short_name"]]), ""
+
+
 def _layers(inv: dict, inst: dict) -> tuple[list[tuple[tuple[int, int], str]], list[str]] | None:
     """(what the internet reaches, what was left aside) once the firewall policies of the instance's network are
     taken into account, or None when there is none to apply. Google's numbered order of evaluation: the
@@ -488,9 +514,15 @@ def _layers(inv: dict, inst: dict) -> tuple[list[tuple[tuple[int, int], str]], l
     notes += [f"firewall policy {pol.get('short_name') or pol.get('name', '')} of network {network} has a type "
               f"Google's order of evaluation does not place ({pol.get('type') or 'none'}): left aside"
               for pol in policies if pol.get("type") not in placed]
-    if sum(1 for pol in first if pol.get("type") == "HIERARCHY") > 1:
-        notes.append(f"several hierarchical firewall policies apply to network {network}: they are taken in the order "
-                     "the API returned them, which Google does not document as the order of evaluation")
+    hierarchical = [pol for pol in first if pol.get("type") == "HIERARCHY"]
+    if len(hierarchical) > 1:
+        ordered, why = _by_node(inv, hierarchical)
+        if ordered:      # in place: the system policies keep where the API put them
+            turn = iter(ordered)
+            first = [next(turn) if pol.get("type") == "HIERARCHY" else pol for pol in first]
+        else:
+            notes.append(f"several hierarchical firewall policies apply to network {network}: they are taken in the "
+                         f"order the API returned them, which Google does not document as the order of evaluation ({why})")
     steps = [*first, *([None, *after] if setting.get("order") != "BEFORE_CLASSIC_FIREWALL" else [*after, None])]
     vpc, matched = _vpc_allowed(inv, inst), _vpc_rules(inv, inst)
     found: list[tuple[tuple[int, int], str]] = []

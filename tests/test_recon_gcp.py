@@ -84,7 +84,7 @@ def test_the_calls_are_the_ones_google_publishes():
     assert CALLS == published
     # reads only: list, get, getIamPolicy, getAncestry (some of those are POST in the Discovery documents)
     assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList", "getAncestry", "listPolicies",
-                                          "getEffectiveFirewalls", "lookup") for name in CALLS)
+                                          "getEffectiveFirewalls", "lookup", "listAssociations") for name in CALLS)
     assert CALLS["cloudidentity.groups.lookup"][0] == CALLS["cloudidentity.groups.memberships.list"][0] == "GET"
     assert CALLS["compute.networks.getEffectiveFirewalls"][0] == "GET"
     assert {n for n, (verb, _) in CALLS.items() if verb == "POST"} == {
@@ -684,7 +684,9 @@ def test_the_firewall_policies_of_a_network_are_read(lab, run):
     _, inv, _ = run
     setting = inv["firewall_policies"]
     assert [(s["network"], s["order"]) for s in setting] == [("default", "AFTER_CLASSIC_FIREWALL")]
-    policy = setting[0]["policies"][0]
+    # two hierarchical policies, in the order the API returned them: the folder's, then the organization's
+    assert [(p["short_name"], p["type"]) for p in setting[0]["policies"]] == [("folder-shop", "HIERARCHY"), ("org-baseline", "HIERARCHY")]
+    policy = setting[0]["policies"][1]
     assert (policy["short_name"], policy["type"]) == ("org-baseline", "HIERARCHY") and len(policy["rules"]) == 5
     assert policy["rules"][0] == _policy_rule(100, "deny", ["23"], name="no-telnet")
     # the rules the console adds to a policy: other source parameters than address ranges are named, not kept
@@ -787,7 +789,7 @@ def test_what_cannot_be_decided_is_left_aside_and_listed(inv, tmp_path):
     setting = got["firewall_policies"][0]
     assert {k: v for k, v in setting.items() if k != "regional"} == {
         "network": "default", "order": "AFTER_CLASSIC_FIREWALL", "not_read": True, "policies": []}
-    assert [pol["type"] for pol in setting["regional"]["europe-west1"]["policies"]] == ["HIERARCHY", "NETWORK_REGIONAL"]
+    assert [pol["type"] for pol in setting["regional"]["europe-west1"]["policies"]] == ["HIERARCHY", "HIERARCHY", "NETWORK_REGIONAL"]
     assert {"call": "compute.networks.getEffectiveFirewalls", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
     assert open_ports(got, _web(got)) == WEB_PORTS
     assert firewall_policy_notes(got) == ["the effective firewalls of network default could not be read: its firewall "
@@ -912,8 +914,9 @@ def test_the_regional_policies_are_read_for_the_regions_that_have_instances(lab,
     assert list(setting["regional"]) == [REGION]
     there = setting["regional"][REGION]["policies"]
     # Google: the regional method gives the regional policies, and the global and hierarchical ones again
-    assert [(p["short_name"], p["type"]) for p in there] == [("org-baseline", "HIERARCHY"), ("regional-web", "NETWORK_REGIONAL")]
-    assert there[1]["rules"] == [_policy_rule(100, "deny", ["8080"], name="deny-alt-http"),
+    assert [(p["short_name"], p["type"]) for p in there] == [
+        ("folder-shop", "HIERARCHY"), ("org-baseline", "HIERARCHY"), ("regional-web", "NETWORK_REGIONAL")]
+    assert there[2]["rules"] == [_policy_rule(100, "deny", ["8080"], name="deny-alt-http"),
                                  _policy_rule(200, "deny", ["9090"], name="deny-metrics-on-batch", target_secure_tags=1)]
     asked = [(verb, path) for verb, path in lab.seen if "/regions/" in path]
     assert asked and set(asked) == {("GET", f"/compute/v1/projects/example-project/regions/{REGION}/firewallPolicies/getEffectiveFirewalls")}
@@ -1052,3 +1055,80 @@ def test_tagged_rules_that_could_not_be_read_stay_left_aside():
         server.shutdown()
     assert asked == [] and all("tag_rules" not in i for i in got["instances"])
 
+
+
+# ---------------------------------------------------------------- several hierarchical policies: the order of their nodes (#277)
+def test_several_hierarchical_policies_are_evaluated_organization_first(lab, run, inv):
+    recon, _, _ = run
+    # asked for each node above the project, written as gcloud writes it; nearest first in the inventory
+    assert ("compute.firewallPolicies.listAssociations", "compute/v1/locations/global/firewallPolicies/listAssociations") in recon.requests
+    assert [(a["type"], a["firewall_policies"]) for a in inv["ancestors"]] == [("folder", ["folder-shop"]), ("organization", ["org-baseline"])]
+    asked = [path for verb, path in lab.seen if path.endswith("/firewallPolicies/listAssociations")]
+    assert len(asked) >= 2
+
+    def reached(changed) -> set[str]:
+        return {port for port, _ in open_ports(changed, _web(changed))}
+
+    # the API gives the folder's policy first. It allows 8080, the organization's denies it: the organization decides
+    allow, deny = [_policy_rule(100, "allow", ["8080"])], [_policy_rule(100, "deny", ["8080"])]
+    changed = _with(inv, ("folder-shop", "HIERARCHY", allow), ("org-baseline", "HIERARCHY", deny))
+    assert "8080" not in reached(changed) and firewall_policy_notes(changed) == []
+    # and the other way round: an organization that allows is not taken back by the folder below it
+    changed = _with(inv, ("folder-shop", "HIERARCHY", deny), ("org-baseline", "HIERARCHY", allow))
+    assert "8080" in reached(changed) and firewall_policy_notes(changed) == []
+
+    def note(changed) -> str:
+        notes = firewall_policy_notes(changed)
+        assert len(notes) == 1 and notes[0].startswith(
+            "several hierarchical firewall policies apply to network default: they are taken in the order the API returned "
+            "them, which Google does not document as the order of evaluation ("), notes
+        return notes[0].split("(", 1)[1].rstrip(")")
+
+    # when the nodes cannot be told: the order of the API, and why
+    changed = _with(inv, ("folder-shop", "HIERARCHY", allow), ("org-baseline", "HIERARCHY", deny))
+    refused = copy.deepcopy(changed)
+    refused["ancestors"][1]["firewall_policies"] = None
+    assert "8080" in reached(refused) and note(refused) == "the firewall policy associated to organization 500000000001 was not read"
+    before = copy.deepcopy(changed)             # an inventory written before the associations were read
+    for a in before["ancestors"]:
+        del a["firewall_policies"]
+    assert "8080" in reached(before) and "was not read" in note(before)
+    twice = copy.deepcopy(changed)
+    twice["ancestors"][0]["firewall_policies"] = ["folder-shop", "org-baseline"]
+    assert note(twice) == "firewall policy org-baseline is associated to several nodes above the project"
+    elsewhere = _with(inv, ("another-folder", "HIERARCHY", allow), ("org-baseline", "HIERARCHY", deny))
+    assert note(elsewhere) == "firewall policy another-folder is associated to none of the nodes read above the project"
+    unnamed = _with(inv, ("", "HIERARCHY", allow), ("org-baseline", "HIERARCHY", deny))
+    assert note(unnamed) == "hierarchical firewall policy 1 has no short name"
+    # one hierarchical policy: nothing to order, nothing said
+    assert firewall_policy_notes(_with(inv, ("org-baseline", "HIERARCHY", deny))) == []
+
+
+def test_associations_are_asked_only_when_the_order_matters_and_a_refusal_is_said():
+    def collect(change):
+        scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+        change(scenario)
+        server = LAB["serve"](0, scenario=scenario)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            recon = GcpRecon(P, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW)
+            return recon, recon.collect()
+        finally:
+            server.shutdown()
+
+    def one_policy(scenario):       # the organization's policy alone, everywhere
+        for got in [scenario["effectiveFirewalls"]["default"], *scenario["instanceEffectiveFirewalls"].values(),
+                    *(g for nets in scenario["regionalEffectiveFirewalls"].values() for g in nets.values())]:
+            got["firewallPolicys"] = [p for p in got["firewallPolicys"] if "folder-shop" not in (p.get("shortName"), p.get("displayName"))]
+
+    recon, got = collect(one_policy)
+    assert not any(method == "compute.firewallPolicies.listAssociations" for method, _ in recon.requests)
+    assert all("firewall_policies" not in a for a in got["ancestors"]) and firewall_policy_notes(got) == []
+
+    def no_access_on_the_organization(scenario):
+        del scenario["firewallPolicyAssociations"]["organizations/500000000001"]
+
+    recon, got = collect(no_access_on_the_organization)
+    assert [a["firewall_policies"] for a in got["ancestors"]] == [["folder-shop"], None]
+    assert {"call": "compute.firewallPolicies.listAssociations", "status": 403, "reason": "PERMISSION_DENIED"} in got["errors"]
+    assert any("the firewall policy associated to organization 500000000001 was not read" in n for n in firewall_policy_notes(got))
