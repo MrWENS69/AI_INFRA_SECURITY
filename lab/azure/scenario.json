@@ -1207,7 +1207,72 @@
        }
       }
      }
+    ],
+    "virtualNetworkPeerings": [
+     {
+      "name": "prod-to-tools",
+      "properties": {
+       "remoteVirtualNetwork": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-tools"
+       },
+       "peeringState": "Connected",
+       "allowVirtualNetworkAccess": true
+      }
+     }
     ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-tools",
+   "name": "vnet-tools",
+   "properties": {
+    "subnets": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-tools/subnets/snet-tools",
+      "name": "snet-tools",
+      "properties": {
+       "addressPrefix": "10.20.1.0/24"
+      }
+     }
+    ],
+    "virtualNetworkPeerings": [
+     {
+      "name": "tools-to-prod",
+      "properties": {
+       "remoteVirtualNetwork": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod"
+       },
+       "peeringState": "Connected",
+       "allowVirtualNetworkAccess": true
+      }
+     },
+     {
+      "name": "tools-to-lab",
+      "properties": {
+       "remoteVirtualNetwork": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-lab"
+       },
+       "peeringState": "Initiated",
+       "allowVirtualNetworkAccess": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-lab",
+   "name": "vnet-lab",
+   "properties": {
+    "subnets": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Network/virtualNetworks/vnet-lab/subnets/snet-lab",
+      "name": "snet-lab",
+      "properties": {
+       "addressPrefix": "10.30.1.0/24"
+      }
+     }
+    ],
+    "virtualNetworkPeerings": []
    }
   }
  ],

@@ -64,6 +64,11 @@ def ecosystem(os_: dict | None) -> str | None:
     if name == "opensuse-leap" and major.isdigit() and minor.isdigit():
         return f"openSUSE:Leap {major}.{minor}"
     if name == "rhel" and major in RHEL_RELEASES | RHEL_PER_MINOR:
+        held = _held(os_)
+        if held:        # a host declared on an extended support stream: that stream of its own minor release
+            return f"Red Hat:{held}:{major}.{minor}" if minor.isdigit() else None
+        if (os_ or {}).get("stream"):
+            return None
         return f"Red Hat:enterprise_linux:{major}"            # a label: asked per repository or per minor release
     if name == "sles" and major == "15" and minor.isdigit() and int(minor) >= 1:
         return f"SUSE:Linux Enterprise 15 SP{minor}"          # a label: asked per module
@@ -81,6 +86,10 @@ def repositories(os_: dict | None) -> list[str]:
     label = ecosystem(os_)
     if not label:
         return []
+    if label.startswith("Red Hat:enterprise_linux_eus:"):      # release 10, held on a minor release: one name
+        return [label]
+    if label.startswith("Red Hat:rhel_"):                      # releases 8 and 9, held on a minor release
+        return [f"{label}::{repo}" for repo in RHEL_REPOSITORIES]
     if label.startswith("Red Hat:") and label.rsplit(":", 1)[1] in RHEL_PER_MINOR:
         return [f"{label}.{minor}" for minor in RHEL_MINORS]
     if label.startswith("Red Hat:"):
@@ -137,8 +146,32 @@ RHEL_STREAM = ("Red Hat's advisories are read for the standard stream of the rel
                "host held on an Extended Update Support minor release gets other package versions.")
 
 
+# an extended support stream a host is held on, as it is declared (the stream of its os in the host inventory, or
+# --stream) -> the name OSV's export of Red Hat's advisories files it under. Releases 8 and 9 per repository
+# (Red Hat:rhel_eus:9.4::baseos), release 10 as one name (Red Hat:enterprise_linux_eus:10.0). A package list does
+# not say a host is held: without a declaration the standard stream is read.
+RHEL_STREAMS = {"eus": "rhel_eus", "e4s": "rhel_e4s", "aus": "rhel_aus", "tus": "rhel_tus",
+                "eus-long-life": "rhel_eus_long_life"}
+RHEL10_STREAMS = {"eus": "enterprise_linux_eus"}
+RHEL_HELD = ("Red Hat's advisories are read for the extended support stream declared for this host ({stream}, "
+             "release {release}): the fixes of the standard stream are not proposed, since a host held on a minor "
+             "release does not get them.")
+
+
+def _held(os_: dict | None) -> str | None:
+    """The name of the extended stream a Red Hat host is declared on, for its release. None without one, or when
+    the stream declared is not one the release has."""
+    stream = str((os_ or {}).get("stream") or "").lower()
+    major = str((os_ or {}).get("version") or "").partition(".")[0]
+    return (RHEL10_STREAMS if major in RHEL_PER_MINOR else RHEL_STREAMS).get(stream) if stream else None
+
+
 def _stream(eco: str) -> str:
-    """What was assumed of a Red Hat host, said in its findings."""
+    """What was assumed of a Red Hat host, or declared for it, said in its findings."""
+    kind, _, release = eco.removeprefix("Red Hat:").partition(":")
+    if kind != "enterprise_linux":
+        declared = next(key for names in (RHEL10_STREAMS, RHEL_STREAMS) for key, name in names.items() if name == kind)
+        return RHEL_HELD.format(stream=declared, release=release)
     return RHEL_STREAM.format(parts="minor release" if eco.rsplit(":", 1)[1] in RHEL_PER_MINOR else "repository")
 # SUSE Linux Enterprise 15: one ecosystem per module of a service pack (SUSE:Linux Enterprise Module for
 # Basesystem 15 SP6), by source package, without a severity. The names are the ones of OSV's export of SUSE's
@@ -251,6 +284,9 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     host = inv.get("host", "host")
     if not sources or not eco:
         why = NOT_COVERED.get(str((inv.get("os") or {}).get("id") or "").lower(), "distribution not covered")
+        if (inv.get("os") or {}).get("stream") and ecosystem({**inv["os"], "stream": ""}):
+            why = (f"the stream declared for this host ({inv['os']['stream']}) is not one Red Hat's advisories are "
+                   "filed under for this release, or the release has no minor number")
         return [], ({"host": host, "ecosystem": None, "packages": len(sources), "reason": why} if sources else None)
     # rpm: an advisory names the source package (Rocky Linux, mostly) or the binary ones (AlmaLinux), so both
     # are asked and what the binaries of a source return is counted with that source

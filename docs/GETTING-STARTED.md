@@ -998,8 +998,8 @@ activation only.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
 evaluated), deny assignments, eligible membership of a group, the Conditional Access policies that are not decided
-(named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a private endpoint, peered virtual networks and
-on-premises links.
+(named in the output), Front Door and Azure Firewall in front of a machine, AKS IMDS restriction, and, towards a
+private endpoint, on-premises links and networks peered through a third one.
 
 **Public load balancers.** A machine or a scale set without a public address of its own is reached through the
 rules of a public load balancer (`LoadBalancers_ListAll`; a load balancer with private frontends only is
@@ -1034,8 +1034,14 @@ machine's own security groups never see the internet, and only one application i
 - The move: "web application published by application gateway agw-shop (203.0.113.80:443 to port 8080 ...)",
   with "behind its web application firewall" when the gateway has one. It is added for a machine that is not
   already exposed by itself.
-- Not checked, and said in the move: whether the machine's security groups let the gateway's subnet in
-  (Microsoft's pages say nothing of the backend's security groups).
+- **The machine's own security groups** are read for the gateway, not for the internet: the gateway's
+  connections come from its subnet ("the application gateway routes the request to the backend server by using
+  its instance private IP addresses"). Microsoft's order applies, the group of the subnet then the one of the
+  interface, the first rule that matches deciding; without one, the default rule lets the virtual network in.
+  A deny rule that matches the whole subnet of the gateway first means the application is not published. That
+  last step is aisec's reading of the order: Microsoft's pages do not say the backend must let the gateway in.
+  A rule about a part of that subnet only is not decided (the gateway's own addresses are not read), and the
+  move then says the backend's groups are not checked.
 
 **Resource firewalls.** A storage account or a key vault closed to public networks (public network access
 disabled, or a firewall that denies by default) is read with what it lets in: the subnets of its virtual
@@ -1059,8 +1065,14 @@ endpoints with the subnet each one sits in (`PrivateEndpoints_ListBySubscription
   the keys are obtained from anywhere, and used from inside.
 - When the private endpoints cannot be listed, the resource still says it has approved endpoints but not where:
   nobody is put inside by guesswork.
-- Not followed: peered virtual networks and on-premises links (Microsoft lists both as able to reach a private
-  endpoint), the trusted services exception, resource instance rules. That a private endpoint is reached
+- **Peered virtual networks.** Microsoft lists "Regionally peered virtual networks" and "Globally peered virtual
+  networks" among the places a private endpoint is reached from. The peerings of each virtual network are read
+  with the networks themselves: a machine counts as inside when its network has a peering with the endpoint's
+  network that is `Connected` ("The peering isn't successfully established until the peering status for both
+  virtual network peerings is Connected", which each side then shows) and allows access to it. One hop only:
+  "Peerings by themselves aren't transitive". The move names the peering.
+- Not followed: on-premises links (Microsoft lists them as able to reach a private endpoint), the trusted
+  services exception, resource instance rules. That a private endpoint is reached
   whatever the firewall rules say is stated by Microsoft for key vaults ("allows only connections through
   private endpoints"); the storage pages do not say it in so many words.
 
@@ -1274,6 +1286,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
   minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
   image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **A Red Hat host held on an extended support stream** gets other fixes than the standard stream, filed apart
+  (`Red Hat:rhel_eus:9.4::baseos`, `rhel_e4s`, `rhel_aus`, `rhel_tus`, `rhel_eus_long_life` for releases 8 and
+  9; `Red Hat:enterprise_linux_eus:10.0` for release 10; names from OSV's export). A package list does not say a
+  host is held, so it is a declaration: `aisec research versions --stream eus`, or `"stream": "eus"` in the
+  `os` of a host inventory. The stream of the host's own minor release is then asked **instead of** the
+  standard one, and every finding says so. A stream the release does not have is reported, and nothing is
+  asked in its place. Checked on the packages of Red Hat's UBI 9.4 image (137 source packages): 24 have a fix
+  in the extended stream of 9.4, at `el9_4` builds; on the standard stream the same list gives 48, at builds of
+  later minor releases a held host does not get.
 - **Red Hat Enterprise Linux 10**: filed per minor release and without a repository
   (`Red Hat:enterprise_linux:10.2`; names from OSV's export, which has 10.0 to 10.3 today). The standard stream
   of a host is every minor release, the ones after its own included, since it moves forward to get their fixes:
@@ -1302,9 +1323,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   support. The earlier service packs of 12 were not read and are not looked up.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
   has no advisories for them: its API answers "invalid ecosystem"); SLES 12 before SP5, SLES for SAP, SLED, SLE
-  Micro and Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an
-  extended support stream (its fixes are filed apart, and a package list does not say the host is on one); and
-  anything installed outside the package manager.
+  Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything installed
+  outside the package manager. `aisec recon host` does not read whether a Red Hat host is held on a minor
+  release: without the declaration above, the standard stream is assumed and said.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control

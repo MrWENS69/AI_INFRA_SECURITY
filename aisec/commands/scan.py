@@ -356,7 +356,7 @@ def cmd_research_gaps(args) -> int:
 def cmd_research_versions(args) -> int:
     from aisec.collectors.intel import versions
 
-    doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache, nvd=args.nvd)
+    doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache, nvd=args.nvd, stream=args.stream or "")
     found, looked_up, unknown = doc["findings"], doc["looked_up"], doc["not_looked_up"]
     kev = sum("kev" in f.get("tags", []) for f in found)
     products = [f for f in found if "version-correlation" in f.get("tags", [])]
@@ -581,6 +581,9 @@ def register(sub) -> None:
     rv.add_argument("--nvd", action="store_true",
                     help="also look up server software without an OSV package (nginx, Redis, PostgreSQL...) in the NVD "
                          "by CPE name; slower: 5 requests per 30 s without NVD_API_KEY")
+    rv.add_argument("--stream", choices=["eus", "e4s", "aus", "tus", "eus-long-life"],
+                    help="the Red Hat hosts are held on this extended support stream of their minor release: its "
+                         "advisories are read instead of the standard stream's (a package list does not say it)")
     rv.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")
     rv.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 at or above this severity")
     rv.set_defaults(fn=cmd_research_versions)

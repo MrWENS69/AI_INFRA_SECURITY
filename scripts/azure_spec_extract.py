@@ -106,8 +106,11 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
     "NetworkSecurityGroups_ListAll": (NETWORK + "networkSecurityGroup.json", {
         "id": 1, "name": 1, "properties": {"securityRules": [RULE], "defaultSecurityRules": [RULE]}}),
     "VirtualNetworks_ListAll": (NETWORK + "virtualNetwork.json", {
-        "id": 1, "name": 1, "properties": {"subnets": [{"id": 1, "name": 1, "properties": {
-            "addressPrefix": 1, "networkSecurityGroup": {"id": 1}}}]}}),
+        "id": 1, "name": 1, "properties": {
+            "subnets": [{"id": 1, "name": 1, "properties": {"addressPrefix": 1, "networkSecurityGroup": {"id": 1}}}],
+            # the peerings of the network: with which one, in what state, and whether access is allowed
+            "virtualNetworkPeerings": [{"name": 1, "properties": {
+                "remoteVirtualNetwork": {"id": 1}, "peeringState": 1, "allowVirtualNetworkAccess": 1}}]}}),
     # public load balancers: what their rules send to which backend pool or interface, on which port
     "LoadBalancers_ListAll": (NETWORK + "loadBalancer.json", {
         "id": 1, "name": 1, "sku": {"name": 1}, "properties": {
