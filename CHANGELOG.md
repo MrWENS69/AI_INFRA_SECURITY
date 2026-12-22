@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.10 - 2026-12-22 - A PyRIT campaign that could not run is no longer a pass; PyRIT, TruffleHog and Kubescape run for real in the CI
+
+Helm chart 0.3.10 (appVersion 0.4.10).
+
+`aisec fuzz pyrit` printed "0 findings" and exited 0 when no attack could be run, for instance with no attacker
+model listening: nothing had been tried, and it read as a target that resisted. Each such attack is now reported
+as not tested and the command exits 2. It was found by running real PyRIT campaigns, which no test did: the
+CI now runs them against the lab agents with a scripted attacker in place of a model, and runs
+`aisec scan secrets` and `aisec scan kubescape` with the real TruffleHog and Kubescape. With these, each scanner
+that aisec runs (Semgrep, Trivy, nuclei, ZAP, TruffleHog, Kubescape, Kyverno, Cloud Custodian, garak, promptfoo
+and PyRIT) is run for real by a CI job, at a pinned version. What needs a local model or a cloud account is not.
+
 ### Fixed
 
 - `aisec fuzz pyrit`: an attack that could not be run was counted as resisted. With no attacker model listening,
