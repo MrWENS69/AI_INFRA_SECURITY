@@ -1334,6 +1334,11 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything installed
   outside the package manager. `aisec recon host` does not read whether a Red Hat host is held on a minor
   release: without the declaration above, the standard stream is assumed and said.
+- **The version proposed** for a package is the highest of its fixes, compared the way its package manager
+  compares versions: rpm's and dpkg's comparisons are checked against `rpm` and `dpkg --compare-versions`
+  themselves, and Alpine's is written from its specification of a version (apk-package(5)) and agrees with the
+  738 comparisons of apk-tools' own test data (it is not run against `apk` here). `aisec recon host` does not read whether a Red Hat host is held on a minor
+  release: without the declaration above, the standard stream is assumed and said.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control

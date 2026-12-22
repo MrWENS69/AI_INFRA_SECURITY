@@ -11,6 +11,16 @@ minor version may change Python import paths, never the command line without a n
   The tags of an instance are not read: Google is asked which rules apply to each exposed instance
   (`instances.getEffectiveFirewalls`), and a tagged rule is applied to the instances it came back for. (#268)
 
+### Fixed
+
+- The version proposed for a host package ("Update libxml2 to ... or later") is now the highest of its fixes.
+  It was chosen with a key on the first four numbers of a version, which sees two distribution builds
+  (`...el9_9.1` and `...el9_9.2`, `-r16` and `-r21`) as equal and kept the first one met: 2 of 44 packages on
+  the rpm fixtures and 1 of 3 on the Alpine one were proposed a lower fix (busybox `1.36.1-r16` while `-r21`
+  exists). Versions are now compared the way the package manager compares them: rpm and dpkg (checked against the tools themselves) and apk (from Alpine's
+  specification, in agreement with the comparisons of apk-tools' own test data). The findings themselves were
+  not affected. (#283)
+
 ## v0.4.5 - 2026-12-22 - SLES 12 and 16, extended support streams, eligible directory roles, peered networks
 
 Helm chart 0.3.5 (appVersion 0.4.5).

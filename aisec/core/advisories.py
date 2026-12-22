@@ -7,6 +7,7 @@ An advisory here is a dict: ``id``, ``title``, ``severity``, ``score``, ``cves``
 from __future__ import annotations
 
 import re
+from typing import Callable
 
 from aisec.core.models import Finding, Severity
 from aisec.core.osv import OsvClient, osv_findings
@@ -33,8 +34,11 @@ def osv_advisories(purl: str, client: OsvClient) -> list[dict]:
 
 
 def component_finding(what: str, version: str, where: str, advisories: list[dict], source: str, tags: list[str],
-                      rule: str, public: bool = True, resource: str | None = None, context: str = "this site") -> Finding:
-    """One finding per vulnerable component: the worst severity, every CVE, the version that fixes them all."""
+                      rule: str, public: bool = True, resource: str | None = None, context: str = "this site",
+                      newest: Callable[[list[str]], str] | None = None) -> Finding:
+    """One finding per vulnerable component: the worst severity, every CVE, the version that fixes them all.
+    ``newest``: how the highest of several fixed versions is chosen, for versions a package manager orders in its
+    own way (``aisec.core.package_versions``)."""
     # exploited in the wild first: a component with a CISA KEV vulnerability is critical
     advisories = sorted(advisories, key=lambda a: (not a["kev"], -int(a["severity"]), -(a["score"] or 0)))
     kev = [a["id"] for a in advisories if a["kev"]]
@@ -44,7 +48,7 @@ def component_finding(what: str, version: str, where: str, advisories: list[dict
     counts = ", ".join(f"{n} {label}" for label, n in (
         (s.label, sum(a["severity"] == s for a in advisories)) for s in sorted(Severity, reverse=True)) if n)
     shown = "; ".join(f"{a['id']} ({a['severity'].label}): {a['title']}" for a in advisories[:8])
-    target = max(fixed, key=version_key) if fixed else ""
+    target = (newest(fixed) if newest else max(fixed, key=version_key)) if fixed else ""
     return Finding(
         source=source, rule_id=rule,
         title=f"{what} {version}: {len(advisories)} known vulnerabilit{'y' if len(advisories) == 1 else 'ies'} "

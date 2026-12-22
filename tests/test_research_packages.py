@@ -4,6 +4,7 @@ from pathlib import Path
 
 from aisec.collectors.host import linux
 from aisec.collectors.intel import packages, versions
+from aisec.core import advisories, package_versions
 from aisec.core.models import Severity
 from aisec.core.osv import OsvClient
 
@@ -515,4 +516,48 @@ def test_the_stream_option_applies_to_red_hat_hosts_that_do_not_say_theirs(tmp_p
     from aisec.cli import build_parser
     args = build_parser().parse_args(["research", "versions", "inv.json", "--stream", "eus"])
     assert args.stream == "eus"
+
+
+# ---------------------------------------------------------------- the version proposed is the highest fix (#283)
+def _proposals(monkeypatch, os_, **lists):
+    """(package, the fixes it had to choose from, the version the finding proposes) for a host."""
+    seen = []
+    build = advisories.component_finding
+
+    def spy(what, version, where, found, *args, **kwargs):
+        finding = build(what, version, where, found, *args, **kwargs)
+        seen.append((what, [a["fixed"] for a in found if a["fixed"]], finding.remediation))
+        return finding
+    monkeypatch.setattr(packages, "component_finding", spy)
+    inv = _host(os_, **lists)
+    packages.host_findings(inv, OsvClient(session=Recorded()))
+    return inv["packages"]["manager"], seen
+
+
+def test_the_version_proposed_for_a_package_is_its_highest_fix(monkeypatch):
+    hosts = [(RHEL, {"rpm": RHEL_RPM}), (RHEL10, {"rpm": RHEL10_RPM}), (HELD, {"rpm": RHEL94_RPM}), (ROCKY, {"rpm": RPM}),
+             (ALMA, {"rpm": RPM}), (SLES, {"rpm": SLES_RPM}), (SLES16, {"rpm": SLES16_RPM}), (SLES12, {"rpm": SLES12_RPM}),
+             (LEAP, {"rpm": LEAP_RPM}), (UBUNTU, {"dpkg": DPKG}), (ALPINE, {"apk": APK})]
+    chosen_among_several = {}
+    for os_, lists in hosts:
+        manager, seen = _proposals(monkeypatch, os_, **lists)
+        assert seen, os_
+        for what, fixes, remediation in seen:
+            highest = package_versions.highest(fixes, manager)
+            assert f"Update {what} to {highest} or later" in remediation, (os_, what, fixes)
+            # no other fix of the package is above the one proposed
+            assert all(package_versions.COMPARE[manager](highest, other) >= 0 for other in fixes), (os_, what)
+            if len(set(fixes)) > 1:
+                chosen_among_several[(os_["id"], os_["version"], what)] = highest
+    assert len(chosen_among_several) >= 40
+    # the three where a key on the first four numbers kept the first fix it met
+    assert chosen_among_several[("rhel", "9.3", "libxml2")] == "2.9.13-18.el9_9.2"
+    assert chosen_among_several[("rhel", "9.4", "krb5")] == "1.21.1-2.el9_4.2"
+    assert chosen_among_several[("alpine", "3.19.1", "busybox")] == "1.36.1-r21"
+    assert chosen_among_several[("alpine", "3.19.1", "openssl")] == "3.1.8-r1"
+    # the summary of routine updates names the same version
+    found, _ = packages.host_findings(_host(ALPINE, apk=APK), OsvClient(session=Recorded()))
+    named = {p["name"]: p["fixed"] for f in found if f.rule_id == "host-packages-updates" for p in f.raw["packages"]}
+    named |= {f.raw["package"]: f.remediation.split(" to ")[1].split(" or later")[0] for f in found if f.rule_id == "host-package-vulnerable"}
+    assert named["busybox"] == "1.36.1-r21" and named["musl"] == "1.2.4_git20230717-r6"
 
