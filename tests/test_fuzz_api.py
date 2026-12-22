@@ -64,3 +64,89 @@ def test_out_of_scope_base_url_refused():
     from aisec.core.scope import ScopeError
     with pytest.raises(ScopeError):
         ApiFuzzer("https://api.example.com", ops)
+
+
+# ---------------------------------------------------------------- requests that got no answer (#340)
+def _closed_port() -> int:
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_a_run_in_which_no_request_got_an_answer_tested_nothing():
+    """Measured before the fix against a port where nothing listens: "269 requests, 0 findings", exit 0."""
+    base, ops = load_spec(SPEC)
+    fuzzer = ApiFuzzer(base, ops, send=lambda *a: Response(0, "ConnectionError: connection\nrefused", "", 0.0))
+    (f,) = fuzzer.run()
+    assert fuzzer.attempts > 100 and fuzzer.unanswered == fuzzer.attempts
+    assert fuzzer.not_tested() == (f"none of the {fuzzer.attempts} requests got an answer from http://127.0.0.1:8082: "
+                                   "ConnectionError: connection refused")
+    assert f.rule_id == "not-tested:api-fuzz" and f.severity.label == "info" and f.tags == ["not-tested"] and not f.validated
+    assert "says nothing about it" in f.description
+    # a specification with nothing to send is the same: nothing was tried
+    empty = ApiFuzzer(base, [], send=in_process(VulnApi(False)))
+    assert [x.rule_id for x in empty.run()] == ["not-tested:api-fuzz"]
+    assert empty.not_tested() == "the specification has no operation to send a request to"
+
+
+def test_requests_without_an_answer_are_counted_and_the_rest_stands():
+    api, calls = in_process(VulnApi(False)), {"n": 0}
+
+    def flaky(op, query, path_params, body):        # every fifth request gets no answer
+        calls["n"] += 1
+        return Response(0, "ReadTimeout", "", 0.0) if calls["n"] % 5 == 0 else api(op, query, path_params, body)
+
+    base, ops = load_spec(SPEC)
+    fuzzer = ApiFuzzer(base, ops, send=flaky)
+    findings = fuzzer.run()
+    assert 0 < fuzzer.unanswered < fuzzer.attempts and fuzzer.not_tested() == "" and fuzzer.first_error == "ReadTimeout"
+    assert findings and not any("not-tested" in f.tags for f in findings)
+    # and a run where every request was answered says nothing of the kind
+    clean, found = fuzz(hardened=True)
+    assert clean.unanswered == 0 and clean.not_tested() == "" and found == []
+
+
+def test_the_command_does_not_pass_when_nothing_answers(tmp_path, capsys):
+    from aisec.cli import main
+
+    out = tmp_path / "f.json"
+    got = main(["fuzz", "api", "--spec", str(SPEC), "--base-url", f"http://127.0.0.1:{_closed_port()}", "--fail-on-vuln",
+                "--out", str(out)])
+    printed = capsys.readouterr()
+    assert got == 2, printed          # was 0
+    assert ", 0 findings, " in printed.out and "request(s) got no answer" in printed.out
+    assert printed.err.startswith("nothing was tested: none of the ") and "requests got an answer from http://127.0.0.1:" in printed.err
+    assert [f["rule_id"] for f in json.loads(out.read_text())["findings"]] == ["not-tested:api-fuzz"]
+
+
+def test_a_configured_api_campaign_that_reaches_nothing_says_so(caplog):
+    from aisec.redteam import runner
+
+    config = {"kind": "api", "name": "down", "spec": str(SPEC), "base_url": f"http://127.0.0.1:{_closed_port()}"}
+    with caplog.at_level("WARNING"):
+        findings = runner.run_api_campaign(config, [], False)
+    assert [f.rule_id for f in findings] == ["not-tested:api-fuzz"]
+    assert "api campaign down tested nothing: none of the " in caplog.text
+
+
+def test_the_command_over_real_http_against_the_lab_api(tmp_path, capsys):
+    """The control for the test above: with the lab API answering, the exit codes mean what they say."""
+    import threading
+
+    from aisec.cli import main
+    from aisec.redteam.lab.vuln_api import serve
+
+    codes = {}
+    for hardened in (False, True):
+        server = serve("127.0.0.1", 0, hardened)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            codes[hardened] = main(["fuzz", "api", "--spec", str(SPEC), "--fail-on-vuln",
+                                    "--base-url", f"http://127.0.0.1:{server.server_address[1]}"])
+        finally:
+            server.shutdown()
+        printed = capsys.readouterr()
+        assert "got no answer" not in printed.out and printed.err == ""
+    assert codes == {False: 1, True: 0}

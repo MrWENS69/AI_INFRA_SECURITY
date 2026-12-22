@@ -271,8 +271,9 @@ Exit codes of the `aisec fuzz` commands, the same for all of them: **0** every a
 none succeeded (or `--fail-on-vuln` was not asked), **1** one succeeded and `--fail-on-vuln` is set, **2**
 nothing was tested, or not everything. Exit 2 covers a category, case id, language, mutator, probe or objective
 that does not exist (the valid names are listed), a selection that leaves no attack case, a garak scan that did
-not finish and a PyRIT attack that could not be run. A gate written as "must exit 0" is then red when nothing
-was tried, which it should be.
+not finish, a PyRIT attack that could not be run, and an API fuzzing run in which no request got an answer
+(`aisec fuzz api` also says how many requests got none when only some did). A gate written as "must exit 0" is
+then red when nothing was tried, which it should be.
 
 ## 11. Real model as lab target (Ollama) and platform self-test
 

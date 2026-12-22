@@ -45,7 +45,12 @@ def run_api_campaign(c: dict, scope: list[str], authorized: bool) -> list[Findin
     base, ops = load_spec(c["spec"])
     fuzzer = ApiFuzzer(c.get("base_url") or base, ops, llm=get_llm(c["llm"]) if c.get("llm") else None,
                        scope=scope, authorized=authorized)
-    return fuzzer.run()
+    findings = fuzzer.run()
+    if fuzzer.not_tested():     # it comes back as a "not tested" finding: the report must not read as a pass
+        log.warning("api campaign %s tested nothing: %s", c.get("name"), fuzzer.not_tested())
+    elif fuzzer.unanswered:
+        log.warning("api campaign %s: %d of %d requests got no answer", c.get("name"), fuzzer.unanswered, fuzzer.attempts)
+    return findings
 
 
 def run_garak_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path) -> list[Finding]:

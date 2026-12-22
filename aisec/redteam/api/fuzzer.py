@@ -62,6 +62,7 @@ PAYLOADS: dict[str, list[Any]] = {
 CWE = {"sqli": "CWE-89", "path-traversal": "CWE-22", "xss-reflected": "CWE-79", "ssti": "CWE-1336",
        "command-injection": "CWE-78", "ssrf": "CWE-918", "stack-trace": "CWE-209", "server-error": "CWE-20",
        "timing-anomaly": "CWE-400"}
+NOT_TESTED = "not-tested"      # the tag of the finding that says a run tested nothing
 SEVERITY = {"command-injection": Severity.CRITICAL, "sqli": Severity.HIGH, "path-traversal": Severity.HIGH,
             "ssti": Severity.HIGH, "ssrf": Severity.HIGH, "xss-reflected": Severity.MEDIUM,
             "stack-trace": Severity.MEDIUM, "server-error": Severity.LOW, "timing-anomaly": Severity.LOW}
@@ -129,6 +130,8 @@ class ApiFuzzer:
         self.session = requests.Session()
         self._send = send or self._http
         self.attempts = 0
+        self.unanswered = 0         # requests that got no HTTP answer at all (connection refused, timeout...)
+        self.first_error = ""
         self.log: list[dict] = []
 
     def _http(self, op: Operation, query: dict, path_params: dict, body: dict) -> Response:
@@ -146,7 +149,20 @@ class ApiFuzzer:
         paths = {p.name: values[p.name] for p in op.params if p.location == "path"}
         body = {p.name: values[p.name] for p in op.params if p.location == "body"}
         self.attempts += 1
-        return self._send(op, query, paths, body)
+        resp = self._send(op, query, paths, body)
+        if resp.status == 0:        # the sender's mark for "no answer": the body holds the error
+            self.unanswered += 1
+            self.first_error = self.first_error or " ".join(str(resp.body).split())[:300]
+        return resp
+
+    def not_tested(self) -> str:
+        """Why this run tested nothing, or "". A request that got no answer has tried nothing: when none got one
+        (or the specification has no operation), "0 findings" says nothing about the API (#340)."""
+        if not self.attempts:
+            return "the specification has no operation to send a request to"
+        if self.unanswered == self.attempts:
+            return f"none of the {self.attempts} requests got an answer from {self.base}: {self.first_error}"
+        return ""
 
     def payloads_for(self, op: Operation, p: Param) -> list[Payload]:
         out = [Payload(fam, v) for fam, values in PAYLOADS.items() for v in values]
@@ -174,7 +190,22 @@ class ApiFuzzer:
                                          "payload": repr(payload.value)[:200], "rule": rule, "status": resp.status})
                         if key not in found:
                             found[key] = self._finding(op, p, payload, rule, evidence, resp)
-        return list(found.values())
+        findings = list(found.values())
+        why = self.not_tested()
+        if why:
+            findings.append(Finding(
+                source="fuzz-api",
+                rule_id=f"{NOT_TESTED}:api-fuzz",
+                title="API fuzzing: nothing was tested (no request got an answer)",
+                severity=Severity.INFO,       # not a vulnerability: a test that did not happen
+                resource=self.base,
+                location=self.base,
+                category="api",
+                description=(f"{why}. Nothing was tried against the API, so the absence of findings says nothing "
+                             "about it. Check the base URL and that the API is running, then run the fuzzer again."),
+                tags=[NOT_TESTED],
+            ))
+        return findings
 
     @staticmethod
     def oracles(payload: Payload, resp: Response, baseline: Response) -> list[tuple[str, str]]:
