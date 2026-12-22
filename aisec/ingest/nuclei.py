@@ -12,9 +12,16 @@ from typing import Any
 from aisec.core.models import Finding, Severity
 
 
+def _result(r: Any) -> bool:
+    return isinstance(r, dict) and "template-id" in r and "matched-at" in r and "info" in r
+
+
 def detect(data: Any) -> bool:
-    return isinstance(data, list) and bool(data) and isinstance(data[0], dict) and \
-        "template-id" in data[0] and "matched-at" in data[0] and "info" in data[0]
+    """A list of results, or one result: a file with a single line is read as one JSON object, and a scan that
+    finds one thing writes exactly that."""
+    if isinstance(data, dict):
+        return _result(data)
+    return isinstance(data, list) and bool(data) and _result(data[0])
 
 
 def _list(value) -> list[str]:
@@ -23,9 +30,9 @@ def _list(value) -> list[str]:
     return [str(v) for v in (value if isinstance(value, list) else [value])]
 
 
-def parse(data: list[dict]) -> list[Finding]:
+def parse(data: list[dict] | dict) -> list[Finding]:
     groups: dict[tuple[str, str], dict] = {}
-    for r in data:
+    for r in [data] if isinstance(data, dict) else data:
         key = (r.get("template-id", ""), r.get("matched-at", ""))
         g = groups.setdefault(key, {"result": r, "matchers": []})
         if r.get("matcher-name"):

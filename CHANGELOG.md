@@ -17,6 +17,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- A nuclei scan that finds exactly one thing was not read: nuclei writes one result per line, a file with one
+  line is read as one JSON object, and the parser only recognised a list. The file was refused ("unrecognized
+  scanner output format") and its finding lost. Seen with the real nuclei 3.11.1 on a site with a single
+  exposure; two results or more were read correctly. (#324)
 - `aisec fuzz k8s` and `aisec recon k8s` with a Kyverno CLI of 1.17 to 1.19, found by running the two policy
   files of this repository with six CLIs (1.15.2, 1.16.4, 1.17.2, 1.18.2, 1.19.2, 1.20.0). Three defects: the
   1.19 CLI prints a deprecation warning before its report when it is given a `ClusterPolicy`, and the report was
