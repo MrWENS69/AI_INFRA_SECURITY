@@ -18,6 +18,14 @@ minor version may change Python import paths, never the command line without a n
   modules, and Red Hat, whose repositories need an entitlement. Nothing is read from the version number.
   (#352)
 
+### Changed
+
+- The comparison of a module package with the advisories of its own stream is checked on two more real images,
+  read as the first one was (the package database of Oracle's own images, with rpm, no container run): a module
+  whose stream is not a number (go-toolset:ol8, Oracle Linux 8.9) and release 9 (nodejs:18, Oracle Linux 9.3,
+  where the same repository ships four newer streams and the release's own nodejs outside any module). The
+  fix proposed is a build of the package's own stream in both; nothing had to be changed. (#351)
+
 ## v0.4.13 - 2026-12-22 - A target that does not answer, or a tool that gives no verdict, is not a pass
 
 Helm chart 0.3.13 (appVersion 0.4.13).

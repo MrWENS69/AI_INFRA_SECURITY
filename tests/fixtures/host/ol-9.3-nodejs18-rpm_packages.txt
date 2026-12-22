@@ -1,0 +1,5 @@
+nodejs	1:18.18.2-2.module+el9.2.0+21194+c0bbf6cf	nodejs-18.18.2-2.module+el9.2.0+21194+c0bbf6cf.src.rpm
+nodejs-docs	1:18.18.2-2.module+el9.2.0+21194+c0bbf6cf	nodejs-18.18.2-2.module+el9.2.0+21194+c0bbf6cf.src.rpm
+nodejs-full-i18n	1:18.18.2-2.module+el9.2.0+21194+c0bbf6cf	nodejs-18.18.2-2.module+el9.2.0+21194+c0bbf6cf.src.rpm
+nodejs-nodemon	0:3.0.1-1.module+el9.2.0+21169+1d24b6cc	nodejs-nodemon-3.0.1-1.module+el9.2.0+21169+1d24b6cc.src.rpm
+npm	1:9.8.1-1.18.18.2.2.module+el9.2.0+21194+c0bbf6cf	nodejs-18.18.2-2.module+el9.2.0+21194+c0bbf6cf.src.rpm
