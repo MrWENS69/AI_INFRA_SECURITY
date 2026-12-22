@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.11 - 2026-12-22 - Nothing tried is not a pass: garak scans that did not finish, and selections that select nothing
+
+Helm chart 0.3.11 (appVersion 0.4.11).
+
+Two more ways in which a fuzzing command could exit 0 without having tried anything, after the one fixed for
+PyRIT in v0.4.10. With no target listening, `aisec fuzz garak` printed "0 findings" and passed: garak had
+stopped, and its exit code was ignored. With a typo in a category name, `aisec fuzz llm` and
+`aisec fuzz promptfoo` selected no attack case, ran nothing and passed, against the vulnerable lab agent too.
+Both were measured with the real tools before and after. The `fuzz` commands now share three exit codes: 0 every
+selected attack ran and none succeeded, 1 one succeeded and `--fail-on-vuln` is set, 2 nothing was tested, or
+not everything.
+
 ### Fixed
 
 - A category that does not exist selected nothing, and the fuzzers passed with nothing tested. With a typo in
