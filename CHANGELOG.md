@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec intel update`: a download that fails with a connection error, a timeout or a status 429, 500, 502,
+  503 or 504 is tried once more after three seconds, CISA KEV and EPSS included (one failed request to
+  either stopped the whole update). Any other status is an answer and is not retried. Since #382 a source
+  that could not be downloaded fails the update and the daily run: a passing network error is no longer
+  enough for that. Measured with a local server that fails its first request. (#384)
+
 ### Fixed
 
 - `aisec intel update` exited 0 when a source could not be downloaded, and printed "GitHub advisories: 0 read"

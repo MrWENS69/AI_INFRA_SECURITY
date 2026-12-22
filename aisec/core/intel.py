@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
-import requests
+from aisec.core.feeds import fetch
 
 log = logging.getLogger(__name__)
 
@@ -86,8 +86,7 @@ class ThreatIntel:
 
 
 def update_kev(cache_dir: str | Path, timeout: float = 60) -> int:
-    resp = requests.get(KEV_URL, timeout=timeout)
-    resp.raise_for_status()
+    resp = fetch(KEV_URL, timeout)       # one more try on a passing error: without KEV the update stops (#384)
     path = Path(cache_dir) / "kev.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(resp.text)
@@ -102,8 +101,7 @@ def update_epss(cache_dir: str | Path, cves: Iterable[str], timeout: float = 60)
     todo = sorted({c for c in cves if c.startswith("CVE-")})
     for i in range(0, len(todo), 100):
         batch = todo[i:i + 100]
-        resp = requests.get(EPSS_URL, params={"cve": ",".join(batch)}, timeout=timeout)
-        resp.raise_for_status()
+        resp = fetch(EPSS_URL, timeout, params={"cve": ",".join(batch)})
         for row in resp.json().get("data", []):
             scores[row["cve"]] = float(row["epss"])
     path.write_text(json.dumps(scores, indent=1, sort_keys=True))

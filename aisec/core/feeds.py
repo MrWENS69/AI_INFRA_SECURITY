@@ -95,10 +95,30 @@ def merge_exploits(metasploit: dict, exploitdb: dict, nuclei: dict) -> dict[str,
     return dict(sorted(merged.items()))
 
 
-def _get(url: str, timeout: float, **kw) -> requests.Response:
-    resp = requests.get(url, timeout=timeout, **kw)
-    resp.raise_for_status()
-    return resp
+RETRIES = 1                                 # one more try before a source is reported as not updated (#384)
+RETRY_PAUSE = 3.0                           # seconds between the two
+TRANSIENT = {429, 500, 502, 503, 504}       # statuses worth another try; any other (404, 403...) is an answer
+
+
+def fetch(url: str, timeout: float, **kw) -> requests.Response:
+    """GET with one more try after a connection error, a timeout or a transient status. Since #382 a source that
+    could not be downloaded fails the update: a passing network error must not be enough for that."""
+    for attempt in range(RETRIES + 1):
+        last = attempt == RETRIES
+        try:
+            resp = requests.get(url, timeout=timeout, **kw)
+        except (requests.ConnectionError, requests.Timeout):
+            if last:
+                raise
+        else:
+            if last or resp.status_code not in TRANSIENT:
+                resp.raise_for_status()
+                return resp
+        time.sleep(RETRY_PAUSE)
+    raise AssertionError("unreachable")     # the last attempt returns or raises
+
+
+_get = fetch
 
 
 def update_exploits(cache_dir: str | Path, timeout: float = 120) -> dict[str, int]:

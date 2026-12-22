@@ -246,8 +246,7 @@ def test_update_intel_marks_the_advisories_and_the_cve_records_it_could_not_fetc
     routes[EPSS_URL] = lambda params: FakeResponse(json.dumps({"data": []}))
     routes[feeds.NVD_URL] = lambda params: FakeResponse("", status=503)
     routes[feeds.GHSA_URL] = FakeResponse("", status=503)
-    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))
-    monkeypatch.setattr("aisec.core.intel.requests.get", fake_get(routes))
+    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))      # KEV and EPSS go through the same function
     monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
     kb = KnowledgeBase(tmp_path / "kb.db")
     kb.record_findings(kb.start_run(["test"]), [Finding(source="osv", rule_id="CVE-2023-1111", title="x",
@@ -259,3 +258,51 @@ def test_update_intel_marks_the_advisories_and_the_cve_records_it_could_not_fetc
     missed: list = []
     assert feeds.update_nvd(tmp_path / "intel", ["CVE-2024-9999"], api_key="", sleep=lambda s: None, failed=missed) == 0
     assert missed == ["CVE-2024-9999"]
+
+
+def test_a_download_is_tried_once_more_before_a_source_is_given_up(tmp_path, monkeypatch):
+    """#384. Measured with a local server whose first answer to each source is a 503: the three exploit sources
+    were "not updated", and since #382 that fails the update."""
+    calls: list = []
+    answers = {"flaky": [FakeResponse("", status=503), FakeResponse("ok")],
+               "down": [FakeResponse("", status=503), FakeResponse("", status=502)],
+               "gone": [FakeResponse("", status=404)],
+               "reset": [requests.ConnectionError("reset by peer"), FakeResponse("ok")],
+               "slow": [requests.Timeout("timed out"), requests.Timeout("timed out")]}
+
+    def get(url, timeout=None, **kw):
+        calls.append(url)
+        answer = answers[url].pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(feeds.requests, "get", get)
+    pauses: list = []
+    monkeypatch.setattr(feeds.time, "sleep", pauses.append)
+    monkeypatch.setattr(feeds, "RETRY_PAUSE", 3.0)
+    assert feeds.fetch("flaky", 5).text == "ok" and calls == ["flaky", "flaky"] and pauses == [3.0]
+    with pytest.raises(requests.HTTPError, match="502"):
+        feeds.fetch("down", 5)                             # failed twice: given up, as before
+    assert calls.count("down") == 2
+    with pytest.raises(requests.HTTPError, match="404"):
+        feeds.fetch("gone", 5)                             # an answer: not tried again
+    assert calls.count("gone") == 1
+    assert feeds.fetch("reset", 5).text == "ok" and calls.count("reset") == 2
+    with pytest.raises(requests.Timeout):
+        feeds.fetch("slow", 5)
+    assert calls.count("slow") == 2 and pauses == [3.0] * 4
+
+    # CISA KEV goes through it: one failed request no longer stops the whole update
+    from aisec.core.intel import update_kev
+
+    answers[KEV_URL] = [FakeResponse("", status=503),
+                        FakeResponse(json.dumps({"vulnerabilities": [{"cveID": "CVE-2021-44228"}]}))]
+    assert update_kev(tmp_path) == 1 and calls.count(KEV_URL) == 2
+    # an exploit source that answers at the second request is updated; one that fails twice is still reported
+    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": 2}
+    flaky = {url: [FakeResponse("", status=503), page] for url, page in exploit_routes().items()}
+    flaky[feeds.NUCLEI_CVES_URL] = [FakeResponse("", status=503), FakeResponse("", status=503)]
+    monkeypatch.setattr(feeds.requests, "get", lambda url, timeout=None, **kw: flaky[url].pop(0))
+    assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": -1}

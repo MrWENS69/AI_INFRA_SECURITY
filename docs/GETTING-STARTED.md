@@ -1803,6 +1803,8 @@ places it lists, not only the first.
 
 Without a key, the NVD allows 5 requests per 30 seconds: `--nvd` fetches at most 200 new CVEs per run. Set
 `NVD_API_KEY` (free) to go faster, and `GITHUB_TOKEN` for the GitHub advisories (60 requests per hour without).
+A download that fails with a connection error, a timeout or a status 429, 500, 502, 503 or 504 is tried
+once more after three seconds; any other status is an answer and is not retried.
 A source that fails keeps its previous cache; the others still update. The command then names the sources
 it could not download (exploit sources, GitHub advisories, CVE records of the NVD, MITRE ATLAS), on its
 output and in its `--summary`, and exits 2: "no change for open findings" does not cover what they hold.

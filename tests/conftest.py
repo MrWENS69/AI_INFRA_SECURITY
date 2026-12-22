@@ -21,6 +21,12 @@ def all_inputs() -> list[Path]:
     return [FIXTURES / name for name in SCANNER_FIXTURES]
 
 
+@pytest.fixture(autouse=True)
+def no_pause_between_feed_retries(monkeypatch):
+    """A feed download is tried once more after a pause (#384): the tests that fail a source do not wait for it."""
+    monkeypatch.setattr("aisec.core.feeds.RETRY_PAUSE", 0)
+
+
 # ---------------------------------------------------------------- tests that run nowhere (#323)
 # In the full run of the CI (AISEC_CI_FULL=1: the "Tests, policies and rules" job with its tools and labs), a test
 # may be skipped for one of these reasons only: another job runs it, or no job can and the reason is written
