@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec paths --validate` (labs only): the server-side dry run of an escape pod, made as a service account, did
+  not carry the group of its namespace. The request named one group, which replaces the ones the API server
+  gives an impersonated service account by itself; a right or an exemption that comes through
+  `system:serviceaccounts:<namespace>` was not seen, and a move that works could be reported as rejected. No
+  group is sent any more. The CI now also compares, on the kind clusters where Kyverno and Gatekeeper run, what
+  `aisec recon k8s` says of every namespace with what such a dry run answers. (#312)
+
 ## v0.4.7 - 2026-12-22 - Kyverno 1.20 and Gatekeeper: what admission control really protects, checked on live clusters
 
 Helm chart 0.3.7 (appVersion 0.4.7).

@@ -118,3 +118,25 @@ def test_recon_counts_as_protected_what_the_cluster_protects(enforced):
     assert [i["code"] for i in inv["admission_issues"]] == ["gatekeeper-fails-open"]
     assert [f.rule_id for f in k8s_admission.parse(inv)] == ["k8s-gatekeeper-fails-open"]
     print("\nadmission:", json.dumps(inv["admission"], indent=1))
+
+
+def test_what_recon_says_of_each_namespace_is_what_a_dry_run_answers(enforced):
+    """#312: the inference against the observation, namespace by namespace (an escape pod in a server-side dry run,
+    made as a service account that may create pods everywhere)."""
+    from aisec.redteam.validate import K8sLab
+
+    for args in (("create", "serviceaccount", "aisec-prober", "-n", "default"),
+                 ("create", "clusterrole", "aisec-pod-creator", "--verb=create", "--resource=pods"),
+                 ("create", "clusterrolebinding", "aisec-prober-creates-pods", "--clusterrole=aisec-pod-creator",
+                  "--serviceaccount=default:aisec-prober")):
+        made = kubectl(*args)
+        assert made.returncode == 0, made.stderr
+    lab = K8sLab(kubeconfig=KUBECONFIG)
+    inv = lab.inventory()
+    answers = {n["name"]: lab.dry_run_escape_pod("default/aisec-prober", n["name"]) for n in inv["namespaces"]}
+    print("\ndry run of an escape pod, namespace by namespace:")
+    for ns, (admitted, why) in sorted(answers.items()):
+        print(f"  {ns}: {'admitted' if admitted else 'refused'} | recon: {inv['admission'].get(ns, 'not protected')} | {why[:110]}")
+    assert {ns for ns, (admitted, _) in answers.items() if not admitted} == set(inv["admission"])
+    assert answers[EXCLUDED][0] and not answers["default"][0] and not answers["kube-system"][0]
+    assert "PodSecurity" in answers["gatekeeper-system"][1]      # its own namespace: Pod Security, not Gatekeeper

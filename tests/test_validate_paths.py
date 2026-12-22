@@ -126,3 +126,27 @@ def test_kubernetes_lab_rbac_and_admission_probes():
     assert not admitted and "PodSecurity" in why
     admitted, why = lab.dry_run_escape_pod("ci/ci-bot", "shop")
     assert admitted and "dry run" in why
+
+
+def test_the_dry_run_is_made_with_the_groups_a_service_account_has():
+    """#312: a group header replaces the groups the API server gives an impersonated service account by itself
+    (its two service-account groups, and system:authenticated). None is sent."""
+    lab = v.K8sLab(api="http://127.0.0.1:8001")
+    sent = {}
+
+    class Resp:
+        status_code, headers, text = 403, {"content-type": "application/json"}, ""
+
+        def json(self):
+            return {"message": 'pods "x" is forbidden: violates PodSecurity "baseline:latest": privileged'}
+
+    def post(url, json=None, timeout=None, verify=None, headers=None):
+        sent.update(url=url, headers=headers, pod=json)
+        return Resp()
+
+    lab.recon.session.post = post
+    admitted, why = lab.dry_run_escape_pod("ci/ci-bot", "jobs")
+    assert not admitted and "PodSecurity" in why
+    assert sent["url"] == "http://127.0.0.1:8001/api/v1/namespaces/jobs/pods?dryRun=All"      # nothing is created
+    assert sent["headers"] == {"Impersonate-User": "system:serviceaccount:ci:ci-bot"}
+    assert not any(h.lower() == "impersonate-group" for h in sent["headers"])
