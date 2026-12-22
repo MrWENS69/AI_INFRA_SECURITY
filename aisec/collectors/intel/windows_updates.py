@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import re
 
+import requests
+
 from aisec.core.advisories import component_finding, mark_kev
 from aisec.core.models import Finding, Severity
 from aisec.core.msrc import MsrcClient
@@ -98,7 +100,14 @@ def host_findings(inv: dict, client: MsrcClient | None, kev: set[str] | None = N
     if client is None:
         return [], {"host": host, "windows": True, "looked_up": False,
                     "reason": "Microsoft's security updates were not asked for"}
-    result = missing(os_, client)
+    try:
+        result = missing(os_, client)
+    except (requests.RequestException, ValueError) as exc:
+        # Microsoft's API did not answer, or not with a document: the host is not looked up, and that is said. The
+        # other inventories of the same lookup are not lost with it, and nothing reads as "no update missing" (#404)
+        return [], {"host": host, "windows": True, "looked_up": False, "failed": True,
+                    "reason": "Microsoft's security updates could not be read: "
+                              f"{type(exc).__name__}: {' '.join(str(exc).split())[:200]}"}
     summary = {"host": host, "windows": True, **{k: v for k, v in result.items() if k not in ("missing", "undecided")},
                "missing": len(result.get("missing") or []), "undecided": len(result.get("undecided") or [])}
     if not result["looked_up"]:

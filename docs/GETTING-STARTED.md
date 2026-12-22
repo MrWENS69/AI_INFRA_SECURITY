@@ -2031,7 +2031,10 @@ What the build alone does not tell is said, not guessed:
   the second is reported in a separate finding as not decided;
 - a host that matches no product of the documents is reported as not looked up. Windows Server is matched
   ("Windows Server 2022", and its Server Core installation); a client Windows is not yet;
-- the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at.
+- the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
+- when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
+  command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on
+  mode reports.
 
 Microsoft rates a vulnerability Critical, Important, Moderate or Low: they are read as critical, high,
 medium and low. What the numbers of its documents mean (a remediation of type 2 is a KB article) is taken

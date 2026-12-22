@@ -304,5 +304,8 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     files = inventories_of(spec, ctx)
     doc = run(files, intel_dir=ctx.intel_dir, cache_dir=spec.get("cache") or Path(ctx.out).parent / "cache",
               nvd=bool(spec.get("nvd")))
+    failed = [f"{h['host']}: {h.get('reason')}" for h in doc.get("hosts") or [] if h.get("failed")]
+    if failed:      # the run is not a clean one: the always-on mode reports the collector (#343, #404)
+        raise RuntimeError("not looked up: " + "; ".join(failed[:3]))
     ctx.out.write_text(json.dumps(doc, default=str))
     return ctx.out
