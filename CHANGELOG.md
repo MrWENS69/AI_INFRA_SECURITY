@@ -15,6 +15,11 @@ minor version may change Python import paths, never the command line without a n
   user who is eligible for Global Administrator and activates it without an approval is one step from the role,
   then from every subscription; the same for the other directory roles the graph reads. With an approval, no
   move. The two requests are in the Graph extract, which now describes a nested expansion. (#269)
+- `aisec research versions --stream eus` (or `e4s`, `aus`, `tus`, `eus-long-life`; also `"stream"` in a host
+  inventory): a Red Hat host held on an **extended support stream** is looked up in that stream of its own minor
+  release instead of the standard one. On the packages of Red Hat's UBI 9.4 image, the extended stream has a fix
+  for 24 source packages at `el9_4` builds; the standard stream proposes 48, at builds such a host does not
+  get. (#266)
 
 ## v0.4.4 - 2026-12-22 - Graph application permissions, named locations, eligible roles, GCP regional firewall policies, RHEL 10
 

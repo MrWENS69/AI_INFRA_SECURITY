@@ -228,9 +228,10 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
 
 
 def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
-              nvd: NvdClient | None = None) -> dict:
+              nvd: NvdClient | None = None, stream: str = "") -> dict:
     """The findings document: one finding per vulnerable product version, with what was and was not looked up.
-    With an NVD client, server software that has no OSV package is looked up by CPE name."""
+    With an NVD client, server software that has no OSV package is looked up by CPE name. ``stream``: the extended
+    support stream the Red Hat hosts are held on, for the inventories that do not say it themselves."""
     looked_up, unknown = components(inventories)
     findings: list[Finding] = []
     by_cpe = []
@@ -261,6 +262,9 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
     for inv in inventories:   # the packages of each host inventory, under its distribution's own ecosystem
         for part in [inv, *(inv.get("parts") or [])]:
             if part.get("format") == "aisec-host-inventory":
+                os_ = part.get("os") or {}
+                if stream and str(os_.get("id") or "").lower() == "rhel" and not os_.get("stream"):
+                    part = {**part, "os": {**os_, "stream": stream}}
                 found, summary = host_findings(part, osv, kev)
                 findings += found
                 hosts += [summary] if summary else []
@@ -272,7 +276,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
 
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,
-        osv: OsvClient | None = None, nvd: bool = False) -> dict:
+        osv: OsvClient | None = None, nvd: bool = False, stream: str = "") -> dict:
     inventories = []
     for p in paths:
         try:
@@ -284,7 +288,7 @@ def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir:
     client = osv or OsvClient(cache_dir=Path(cache_dir) / "osv" if cache_dir else None)
     kev = set(ThreatIntel.load(intel_dir).kev) if intel_dir else None
     nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
-    return correlate(inventories, client, kev, nvd_client)
+    return correlate(inventories, client, kev, nvd_client, stream)
 
 
 @register("version-match", keys={"inventories_from", "inventories", "cache", "nvd"})

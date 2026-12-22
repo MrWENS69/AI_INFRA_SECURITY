@@ -456,3 +456,63 @@ def test_sles_12_sp5_is_asked_per_product_and_says_what_needs_long_term_support(
     assert all(packages._extended(f"SUSE:{name.format(sp='12 SP5')}") for name in packages.SLES12_EXTENDED)
     assert not any(packages._extended(f"SUSE:{name.format(sp='12 SP5')}") for name in packages.SLES12_PRODUCTS)
 
+
+# ---------------------------------------------------------------- a host held on an extended support stream (#266)
+# a part of the packages of Red Hat's UBI 9.4 image, as rpm lists them: what a host held on 9.4 has
+RHEL94_RPM = (FIX / "host" / "rhel-9.4-rpm_packages.txt").read_text()
+HELD, NOT_HELD = {"id": "rhel", "version": "9.4", "stream": "eus"}, {"id": "rhel", "version": "9.4"}
+
+
+def test_a_red_hat_host_declared_on_an_extended_stream_is_asked_that_stream():
+    assert packages.ecosystem(HELD) == "Red Hat:rhel_eus:9.4"
+    asked = packages.repositories(HELD)
+    assert asked[:2] == ["Red Hat:rhel_eus:9.4::baseos", "Red Hat:rhel_eus:9.4::appstream"] and len(asked) == 12
+    assert packages.repositories({**HELD, "stream": "E4S"})[0] == "Red Hat:rhel_e4s:9.4::baseos"       # case does not matter
+    # release 10 files its extended stream as one name, and has no other
+    assert packages.repositories({"id": "rhel", "version": "10.0", "stream": "eus"}) == ["Red Hat:enterprise_linux_eus:10.0"]
+    session = Recorded()
+    findings, summary = packages.host_findings(_host(HELD, rpm=RHEL94_RPM), OsvClient(session=session))
+    assert summary == {"host": "web-1", "ecosystem": "Red Hat:rhel_eus:9.4", "packages": 8, "with_advisories": 6,
+                       "to_update": 6, "no_fix": 0, "not_examined": 0}
+    assert {q["package"]["ecosystem"] for q in session.queries} == set(asked)          # the standard stream is not asked
+    held = {f.raw["package"]: f for f in findings if f.rule_id == packages.RULE}
+    assert held["openssl"].title == "openssl 1:3.0.7-28.el9_4: 3 known vulnerabilities (1 critical, 2 medium)"
+    # the versions proposed are builds of the host's own minor release
+    assert held["openssl"].remediation.startswith("Update openssl to 1:3.0.7-29.el9_4.2 or later")
+    assert all(".el9_4" in f.remediation.split(" or later")[0] for f in held.values())
+    assert all("extended support stream declared for this host (eus, release 9.4)" in f.description
+               and "standard stream are not proposed" in f.description for f in findings)
+    # the same packages on the standard stream: more advisories, and versions of later minor releases
+    findings, summary = packages.host_findings(_host(NOT_HELD, rpm=RHEL94_RPM), OsvClient(session=Recorded()))
+    standard = {f.raw["package"]: f for f in findings if f.rule_id == packages.RULE}
+    assert summary["ecosystem"] == "Red Hat:enterprise_linux:9" and set(standard) == set(held)
+    assert standard["openssl"].title == "openssl 1:3.0.7-28.el9_4: 12 known vulnerabilities (2 critical, 5 high, 5 medium)"
+    assert not any(".el9_4" in f.remediation.split(" or later")[0] for f in standard.values())
+
+
+def test_a_stream_that_the_release_does_not_have_is_said_not_guessed():
+    for os_ in ({"id": "rhel", "version": "10.0", "stream": "e4s"},       # release 10 has one extended stream
+                {"id": "rhel", "version": "9", "stream": "eus"},          # no minor release to hold on
+                {"id": "rhel", "version": "9.4", "stream": "lts"}):       # not a stream of Red Hat's
+        assert packages.ecosystem(os_) is None and packages.repositories(os_) == []
+        session = Recorded()
+        findings, summary = packages.host_findings(_host(os_, rpm=RHEL94_RPM), OsvClient(session=session))
+        assert findings == [] and session.queries == [] and summary["ecosystem"] is None      # the standard stream is not asked instead
+        assert summary["reason"].startswith(f"the stream declared for this host ({os_['stream']}) is not one")
+    # a stream on a distribution that has none is ignored: the declaration is about Red Hat hosts
+    assert packages.ecosystem({**ROCKY, "stream": "eus"}) == "Rocky Linux:9"
+
+
+def test_the_stream_option_applies_to_red_hat_hosts_that_do_not_say_theirs(tmp_path):
+    held = _host({"id": "rhel", "version": "9.4"}, rpm=RHEL94_RPM)
+    said = _host({"id": "rhel", "version": "9.4", "stream": "e4s"}, rpm=RHEL94_RPM)
+    other = _host(UBUNTU, dpkg=DPKG)
+    doc = versions.correlate([held, said, other], OsvClient(session=Recorded()), stream="eus")
+    assert [h["ecosystem"] for h in doc["hosts"]] == ["Red Hat:rhel_eus:9.4", "Red Hat:rhel_e4s:9.4", "Ubuntu:24.04:LTS"]
+    # without the option nothing changes
+    doc = versions.correlate([held], OsvClient(session=Recorded()))
+    assert [h["ecosystem"] for h in doc["hosts"]] == ["Red Hat:enterprise_linux:9"]
+    from aisec.cli import build_parser
+    args = build_parser().parse_args(["research", "versions", "inv.json", "--stream", "eus"])
+    assert args.stream == "eus"
+

@@ -253,6 +253,34 @@
     "RHSA-2026:80511",
     "RHSA-2026:92907"
    ],
+   "expat\t2.5.0-2.el9_4.1": [
+    "RHSA-2024:9541",
+    "RHSA-2025:22175",
+    "RHSA-2025:3531",
+    "RHSA-2025:7444",
+    "RHSA-2026:100679",
+    "RHSA-2026:115016",
+    "RHSA-2026:23230",
+    "RHSA-2026:64812",
+    "RHSA-2026:72663",
+    "RHSA-2026:88247",
+    "RHSA-2026:98478"
+   ],
+   "glibc\t2.34-100.el9_4.4": [
+    "RHSA-2025:12748",
+    "RHSA-2025:4244",
+    "RHSA-2025:8655",
+    "RHSA-2025:9877",
+    "RHSA-2026:110819",
+    "RHSA-2026:115930",
+    "RHSA-2026:20597",
+    "RHSA-2026:2786",
+    "RHSA-2026:33226",
+    "RHSA-2026:42952",
+    "RHSA-2026:79281",
+    "RHSA-2026:95618",
+    "RHSA-2026:98512"
+   ],
    "krb5\t1.21.1-1.el9": [
     "RHSA-2024:6166",
     "RHSA-2024:9331",
@@ -263,8 +291,26 @@
     "RHSA-2026:97456",
     "RHSA-2026:99715"
    ],
+   "krb5\t1.21.1-2.el9_4": [
+    "RHSA-2024:9331",
+    "RHSA-2024:9474",
+    "RHSA-2025:7067",
+    "RHSA-2025:9430",
+    "RHSA-2026:19357",
+    "RHSA-2026:97456",
+    "RHSA-2026:99715"
+   ],
    "krb5-libs\t1.21.1-1.el9": [
     "RHSA-2024:6166",
+    "RHSA-2024:9331",
+    "RHSA-2024:9474",
+    "RHSA-2025:7067",
+    "RHSA-2025:9430",
+    "RHSA-2026:19357",
+    "RHSA-2026:97456",
+    "RHSA-2026:99715"
+   ],
+   "krb5-libs\t1.21.1-2.el9_4": [
     "RHSA-2024:9331",
     "RHSA-2024:9474",
     "RHSA-2025:7067",
@@ -301,6 +347,20 @@
     "RHSA-2026:71585",
     "RHSA-2026:98468"
    ],
+   "libxml2\t2.9.13-6.el9_4": [
+    "RHSA-2025:10699",
+    "RHSA-2025:12447",
+    "RHSA-2025:13428",
+    "RHSA-2025:1350",
+    "RHSA-2025:22376",
+    "RHSA-2025:2679",
+    "RHSA-2026:117416",
+    "RHSA-2026:28254",
+    "RHSA-2026:39317",
+    "RHSA-2026:61247",
+    "RHSA-2026:71585",
+    "RHSA-2026:98468"
+   ],
    "openssl\t1:3.0.7-25.el9_3": [
     "RHBA-2025:20537",
     "RHSA-2024:2447",
@@ -317,10 +377,38 @@
     "RHSA-2026:77396",
     "RHSA-2026:98484"
    ],
+   "openssl\t1:3.0.7-28.el9_4": [
+    "RHBA-2025:20537",
+    "RHSA-2024:9333",
+    "RHSA-2025:1330",
+    "RHSA-2025:21255",
+    "RHSA-2026:111466",
+    "RHSA-2026:1473",
+    "RHSA-2026:19218",
+    "RHSA-2026:22312",
+    "RHSA-2026:25239",
+    "RHSA-2026:67165",
+    "RHSA-2026:77396",
+    "RHSA-2026:98484"
+   ],
    "openssl-libs\t1:3.0.7-25.el9_3": [
     "RHBA-2025:20537",
     "RHSA-2024:2447",
     "RHSA-2024:6783",
+    "RHSA-2024:9333",
+    "RHSA-2025:1330",
+    "RHSA-2025:21255",
+    "RHSA-2026:111466",
+    "RHSA-2026:1473",
+    "RHSA-2026:19218",
+    "RHSA-2026:22312",
+    "RHSA-2026:25239",
+    "RHSA-2026:67165",
+    "RHSA-2026:77396",
+    "RHSA-2026:98484"
+   ],
+   "openssl-libs\t1:3.0.7-28.el9_4": [
+    "RHBA-2025:20537",
     "RHSA-2024:9333",
     "RHSA-2025:1330",
     "RHSA-2025:21255",
@@ -354,6 +442,52 @@
    "xz-libs\t5.2.5-8.el9_0": [
     "RHSA-2026:89749",
     "RHSA-2026:98486"
+   ]
+  },
+  "Red Hat:rhel_eus:9.4::appstream": {
+   "sqlite\t3.34.1-7.el9_3": [
+    "RHSA-2025:12036"
+   ]
+  },
+  "Red Hat:rhel_eus:9.4::baseos": {
+   "expat\t2.5.0-2.el9_4.1": [
+    "RHSA-2024:11200",
+    "RHSA-2025:22033"
+   ],
+   "glibc\t2.34-100.el9_4.4": [
+    "RHSA-2025:4243",
+    "RHSA-2025:9336"
+   ],
+   "krb5\t1.21.1-2.el9_4": [
+    "RHSA-2024:9547",
+    "RHSA-2025:13664"
+   ],
+   "krb5-libs\t1.21.1-2.el9_4": [
+    "RHSA-2024:9547",
+    "RHSA-2025:13664"
+   ],
+   "libxml2\t2.9.13-6.el9_4": [
+    "RHSA-2025:11580",
+    "RHSA-2025:13312",
+    "RHSA-2025:13677",
+    "RHSA-2025:22163",
+    "RHSA-2025:2678"
+   ],
+   "openssl\t1:3.0.7-28.el9_4": [
+    "RHSA-2025:21562",
+    "RHSA-2025:3666",
+    "RHSA-2026:1519"
+   ],
+   "openssl-libs\t1:3.0.7-28.el9_4": [
+    "RHSA-2025:21562",
+    "RHSA-2025:3666",
+    "RHSA-2026:1519"
+   ],
+   "sqlite\t3.34.1-7.el9_3": [
+    "RHSA-2025:12036"
+   ],
+   "sqlite-libs\t3.34.1-7.el9_3": [
+    "RHSA-2025:12036"
    ]
   },
   "Rocky Linux:9": {
@@ -3422,6 +3556,41 @@
     "CVE-2024-13176"
    ]
   },
+  "RHSA-2024:11200": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-2.el9_4.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2024:11200",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2024-50602"
+   ]
+  },
   "RHSA-2024:2447": {
    "affected": [
     {
@@ -3874,6 +4043,96 @@
     "CVE-2024-3596"
    ]
   },
+  "RHSA-2024:9541": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-3.el9_5.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2024:9541",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2024-50602"
+   ]
+  },
+  "RHSA-2024:9547": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "krb5",
+      "purl": "pkg:rpm/redhat/krb5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.1-2.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "krb5-libs",
+      "purl": "pkg:rpm/redhat/krb5-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.1-2.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2024:9547",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: krb5 security update",
+   "upstream": [
+    "CVE-2024-3596"
+   ]
+  },
   "RHSA-2025:10699": {
    "affected": [
     {
@@ -3898,6 +4157,43 @@
     }
    ],
    "id": "RHSA-2025:10699",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: libxml2 security update",
+   "upstream": [
+    "CVE-2025-49794",
+    "CVE-2025-49796",
+    "CVE-2025-6021"
+   ]
+  },
+  "RHSA-2025:11580": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "libxml2",
+      "purl": "pkg:rpm/redhat/libxml2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.9.13-10.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:11580",
    "severity": [
     {
      "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
@@ -3986,6 +4282,81 @@
     "CVE-2025-6965"
    ]
   },
+  "RHSA-2025:12036": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::appstream",
+      "name": "sqlite",
+      "purl": "pkg:rpm/redhat/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.34.1-7.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "sqlite",
+      "purl": "pkg:rpm/redhat/sqlite"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.34.1-7.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "sqlite-libs",
+      "purl": "pkg:rpm/redhat/sqlite-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:3.34.1-7.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:12036",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:L/I:H/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: sqlite security update",
+   "upstream": [
+    "CVE-2025-6965"
+   ]
+  },
   "RHSA-2025:12447": {
    "affected": [
     {
@@ -4019,6 +4390,41 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2025-7425"
+   ]
+  },
+  "RHSA-2025:12748": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-168.el9_6.23"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:12748",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-8058"
    ]
   },
   "RHSA-2025:1330": {
@@ -4074,6 +4480,41 @@
    "summary": "Red Hat Security Advisory: openssl security update",
    "upstream": [
     "CVE-2024-12797"
+   ]
+  },
+  "RHSA-2025:13312": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "libxml2",
+      "purl": "pkg:rpm/redhat/libxml2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.9.13-11.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:13312",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: libxml2 security update",
+   "upstream": [
+    "CVE-2025-7425"
    ]
   },
   "RHSA-2025:13428": {
@@ -4145,6 +4586,97 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2022-49043"
+   ]
+  },
+  "RHSA-2025:13664": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "krb5",
+      "purl": "pkg:rpm/redhat/krb5"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.1-2.el9_4.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "krb5-libs",
+      "purl": "pkg:rpm/redhat/krb5-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:1.21.1-2.el9_4.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:13664",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: krb5 security update",
+   "upstream": [
+    "CVE-2025-3576"
+   ]
+  },
+  "RHSA-2025:13677": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "libxml2",
+      "purl": "pkg:rpm/redhat/libxml2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.9.13-12.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:13677",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: libxml2 security update",
+   "upstream": [
+    "CVE-2025-32414",
+    "CVE-2025-32415"
    ]
   },
   "RHSA-2025:20936": {
@@ -4367,6 +4899,167 @@
     "CVE-2025-9230"
    ]
   },
+  "RHSA-2025:21562": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:21562",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2025-9230"
+   ]
+  },
+  "RHSA-2025:22033": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-2.el9_4.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:22033",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2024-8176",
+    "CVE-2025-59375"
+   ]
+  },
+  "RHSA-2025:22163": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "libxml2",
+      "purl": "pkg:rpm/redhat/libxml2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.9.13-13.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:22163",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: libxml2 security update",
+   "upstream": [
+    "CVE-2025-9714"
+   ]
+  },
+  "RHSA-2025:22175": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-5.el9_7.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:22175",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2025-59375"
+   ]
+  },
   "RHSA-2025:22376": {
    "affected": [
     {
@@ -4400,6 +5093,43 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2025-9714"
+   ]
+  },
+  "RHSA-2025:2678": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "libxml2",
+      "purl": "pkg:rpm/redhat/libxml2"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.9.13-9.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:2678",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: libxml2 security update",
+   "upstream": [
+    "CVE-2022-49043",
+    "CVE-2024-56171",
+    "CVE-2025-24928"
    ]
   },
   "RHSA-2025:2679": {
@@ -4436,6 +5166,166 @@
    "upstream": [
     "CVE-2024-56171",
     "CVE-2025-24928"
+   ]
+  },
+  "RHSA-2025:3531": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-3.el9_5.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:3531",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2024-8176"
+   ]
+  },
+  "RHSA-2025:3666": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:3666",
+   "severity": [
+    {
+     "score": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2024-5535"
+   ]
+  },
+  "RHSA-2025:4243": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-100.el9_4.10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:4243",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-0395"
+   ]
+  },
+  "RHSA-2025:4244": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-125.el9_5.8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:4244",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-0395"
    ]
   },
   "RHSA-2025:7067": {
@@ -4528,6 +5418,111 @@
     "CVE-2024-12133"
    ]
   },
+  "RHSA-2025:7444": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-5.el9_6"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:7444",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2024-8176"
+   ]
+  },
+  "RHSA-2025:8655": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-168.el9_6.19"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:8655",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-4802"
+   ]
+  },
+  "RHSA-2025:9336": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-100.el9_4.12"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:9336",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-4802"
+   ]
+  },
   "RHSA-2025:9430": {
    "affected": [
     {
@@ -4581,6 +5576,79 @@
    "summary": "Red Hat Security Advisory: krb5 security update",
    "upstream": [
     "CVE-2025-3576"
+   ]
+  },
+  "RHSA-2025:9877": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-168.el9_6.20"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2025:9877",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-5702"
+   ]
+  },
+  "RHSA-2026:100679": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-9.el9_9.8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:100679",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-113351",
+    "CVE-2026-115506",
+    "CVE-2026-117610",
+    "CVE-2026-118370"
    ]
   },
   "RHSA-2026:100681": {
@@ -4912,6 +5980,42 @@
     "CVE-2026-119591"
    ]
   },
+  "RHSA-2026:110819": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-290.el9_9.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:110819",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2026-136270",
+    "CVE-2026-84243"
+   ]
+  },
   "RHSA-2026:111466": {
    "affected": [
     {
@@ -5080,6 +6184,77 @@
    "upstream": [
     "CVE-2026-128241",
     "CVE-2026-137992"
+   ]
+  },
+  "RHSA-2026:115016": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-9.el9_9.11"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:115016",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-128241",
+    "CVE-2026-137992"
+   ]
+  },
+  "RHSA-2026:115930": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-290.el9_9.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:115930",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2026-146838"
    ]
   },
   "RHSA-2026:117416": {
@@ -5464,6 +6639,62 @@
     "CVE-2026-22796"
    ]
   },
+  "RHSA-2026:1519": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl",
+      "purl": "pkg:rpm/redhat/openssl"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "Red Hat:rhel_eus:9.4::baseos",
+      "name": "openssl-libs",
+      "purl": "pkg:rpm/redhat/openssl-libs"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "1:3.0.7-29.el9_4.2"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:1519",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: openssl security update",
+   "upstream": [
+    "CVE-2025-15467",
+    "CVE-2025-69419"
+   ]
+  },
   "RHSA-2026:1825": {
    "affected": [
     {
@@ -5722,6 +6953,43 @@
     "CVE-2026-40356"
    ]
   },
+  "RHSA-2026:20597": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-270.el9_8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:20597",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2026-4046",
+    "CVE-2026-4437",
+    "CVE-2026-4438"
+   ]
+  },
   "RHSA-2026:20613": {
    "affected": [
     {
@@ -5915,6 +7183,41 @@
     "CVE-2026-45186"
    ]
   },
+  "RHSA-2026:23230": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-6.el9_8.1"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:23230",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-45186"
+   ]
+  },
   "RHSA-2026:25237": {
    "affected": [
     {
@@ -6053,6 +7356,43 @@
     "CVE-2026-9076"
    ]
   },
+  "RHSA-2026:2786": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-231.el9_7.10"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:2786",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2025-15281",
+    "CVE-2026-0861",
+    "CVE-2026-0915"
+   ]
+  },
   "RHSA-2026:28253": {
    "affected": [
     {
@@ -6121,6 +7461,41 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2024-34459"
+   ]
+  },
+  "RHSA-2026:33226": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-272.el9_8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:33226",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-5450"
    ]
   },
   "RHSA-2026:3477": {
@@ -6192,6 +7567,43 @@
    "summary": "Red Hat Security Advisory: libxml2 security update",
    "upstream": [
     "CVE-2025-6170"
+   ]
+  },
+  "RHSA-2026:42952": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-274.el9_8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:42952",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2026-5435",
+    "CVE-2026-5928",
+    "CVE-2026-6238"
    ]
   },
   "RHSA-2026:55432": {
@@ -6607,6 +8019,42 @@
     "CVE-2026-56132"
    ]
   },
+  "RHSA-2026:64812": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-6.el9_8.3"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:64812",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-50219",
+    "CVE-2026-56132"
+   ]
+  },
   "RHSA-2026:67154": {
    "affected": [
     {
@@ -6890,6 +8338,42 @@
     "CVE-2026-86144"
    ]
   },
+  "RHSA-2026:72663": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-6.el9_8.5"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:72663",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-66046",
+    "CVE-2026-93990"
+   ]
+  },
   "RHSA-2026:74001": {
    "affected": [
     {
@@ -7036,6 +8520,46 @@
     "CVE-2026-84782"
    ]
   },
+  "RHSA-2026:79281": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-283.el9_8"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:79281",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-18374",
+    "CVE-2026-19542",
+    "CVE-2026-6368",
+    "CVE-2026-6791",
+    "CVE-2026-77117",
+    "CVE-2026-80489"
+   ]
+  },
   "RHSA-2026:80511": {
    "affected": [
     {
@@ -7149,6 +8673,42 @@
     "CVE-2026-6253",
     "CVE-2026-6429",
     "CVE-2026-7168"
+   ]
+  },
+  "RHSA-2026:88247": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-6.el9_8.7"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:88247",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-102633",
+    "CVE-2026-77214"
    ]
   },
   "RHSA-2026:88248": {
@@ -7317,6 +8877,44 @@
     "CVE-2026-8932"
    ]
   },
+  "RHSA-2026:95618": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-284.el9_8.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:95618",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security update",
+   "upstream": [
+    "CVE-2026-8674",
+    "CVE-2026-86805",
+    "CVE-2026-89092",
+    "CVE-2026-95818"
+   ]
+  },
   "RHSA-2026:96092": {
    "affected": [
     {
@@ -7450,6 +9048,44 @@
     "CVE-2026-86144"
    ]
   },
+  "RHSA-2026:98478": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "expat",
+      "purl": "pkg:rpm/redhat/expat"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.5.0-9.el9_9.4"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:98478",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:L",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: expat security update",
+   "upstream": [
+    "CVE-2026-102633",
+    "CVE-2026-66046",
+    "CVE-2026-77214",
+    "CVE-2026-93990"
+   ]
+  },
   "RHSA-2026:98484": {
    "affected": [
     {
@@ -7569,6 +9205,43 @@
    "summary": "Red Hat Security Advisory: xz security update",
    "upstream": [
     "CVE-2026-34743"
+   ]
+  },
+  "RHSA-2026:98512": {
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "Red Hat:enterprise_linux:9::baseos",
+      "name": "glibc",
+      "purl": "pkg:rpm/redhat/glibc"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0:2.34-290.el9_9"
+        }
+       ],
+       "type": "ECOSYSTEM"
+      }
+     ]
+    }
+   ],
+   "id": "RHSA-2026:98512",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+     "type": "CVSS_V3"
+    }
+   ],
+   "summary": "Red Hat Security Advisory: glibc security, bug fix, and enhancement update",
+   "upstream": [
+    "CVE-2026-86805",
+    "CVE-2026-89092",
+    "CVE-2026-95818"
    ]
   },
   "RHSA-2026:98582": {

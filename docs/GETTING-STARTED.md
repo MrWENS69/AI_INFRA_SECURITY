@@ -1274,6 +1274,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   (`Red Hat:rhel_eus:9.4::...`) gets other versions. Checked on three real package sets: Red Hat's UBI 9.3
   minimal image (34 of 88 source packages with a fix; for curl the version proposed is the one the current
   image has), and the current UBI 9 and UBI 8 images (nothing pending).
+- **A Red Hat host held on an extended support stream** gets other fixes than the standard stream, filed apart
+  (`Red Hat:rhel_eus:9.4::baseos`, `rhel_e4s`, `rhel_aus`, `rhel_tus`, `rhel_eus_long_life` for releases 8 and
+  9; `Red Hat:enterprise_linux_eus:10.0` for release 10; names from OSV's export). A package list does not say a
+  host is held, so it is a declaration: `aisec research versions --stream eus`, or `"stream": "eus"` in the
+  `os` of a host inventory. The stream of the host's own minor release is then asked **instead of** the
+  standard one, and every finding says so. A stream the release does not have is reported, and nothing is
+  asked in its place. Checked on the packages of Red Hat's UBI 9.4 image (137 source packages): 24 have a fix
+  in the extended stream of 9.4, at `el9_4` builds; on the standard stream the same list gives 48, at builds of
+  later minor releases a held host does not get.
 - **Red Hat Enterprise Linux 10**: filed per minor release and without a repository
   (`Red Hat:enterprise_linux:10.2`; names from OSV's export, which has 10.0 to 10.3 today). The standard stream
   of a host is every minor release, the ones after its own included, since it moves forward to get their fixes:
@@ -1302,9 +1311,9 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   support. The earlier service packs of 12 were not read and are not looked up.
 - Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
   has no advisories for them: its API answers "invalid ecosystem"); SLES 12 before SP5, SLES for SAP, SLED, SLE
-  Micro and Tumbleweed (filed under other names: not checked on a real package set); a Red Hat host held on an
-  extended support stream (its fixes are filed apart, and a package list does not say the host is on one); and
-  anything installed outside the package manager.
+  Micro and Tumbleweed (filed under other names: not checked on a real package set); and anything installed
+  outside the package manager. `aisec recon host` does not read whether a Red Hat host is held on a minor
+  release: without the declaration above, the standard stream is assumed and said.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control
