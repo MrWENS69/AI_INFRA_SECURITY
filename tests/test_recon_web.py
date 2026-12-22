@@ -4,6 +4,7 @@ import json
 import os
 
 import pytest
+from conftest import closed_port
 
 from aisec.collectors.web.recon import WebRecon
 from aisec.ingest import web
@@ -275,27 +276,25 @@ def test_a_site_that_does_not_answer_is_not_an_empty_inventory():
 
 
 def test_recon_web_command_and_collector_on_a_site_that_does_not_answer(tmp_path, monkeypatch, capsys):
-    import socket
 
     from aisec import collect
     from aisec.cli import main
     from aisec.core.kb import KnowledgeBase
     from aisec.orchestrator import Config
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        dead = f"http://127.0.0.1:{s.getsockname()[1]}/"
-    out = tmp_path / "web.json"
-    assert main(["recon", "web", "--url", dead, "--out", str(out)]) == 2
-    printed = capsys.readouterr()
-    assert f"not looked at: {dead} did not answer: ConnectionError" in printed.err
-    assert "nothing was looked at: no site answered" in printed.err and "0 finding(s)" not in printed.out
-    assert not out.exists()               # nothing to feed to `aisec run -i`
+    with closed_port() as port:
+        dead = f"http://127.0.0.1:{port}/"
+        out = tmp_path / "web.json"
+        assert main(["recon", "web", "--url", dead, "--out", str(out)]) == 2
+        printed = capsys.readouterr()
+        assert f"not looked at: {dead} did not answer: ConnectionError" in printed.err
+        assert "nothing was looked at: no site answered" in printed.err and "0 finding(s)" not in printed.out
+        assert not out.exists()               # nothing to feed to `aisec run -i`
 
-    # as a scheduled collector: a failed run, which `aisec collect` and the report of the cycle show (#343)
-    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
-                 intel_dir=str(tmp_path / "intel"), collect=[{"kind": "recon-web", "name": "site", "urls": [dead]}])
-    kb = KnowledgeBase(cfg.kb_path)
-    assert collect.run_collectors(cfg, kb) == []
-    (state,) = collect.health(cfg, kb)
-    assert state["failing"] and "did not answer: ConnectionError" in state["error"] and state["last_ok"] is None
+        # as a scheduled collector: a failed run, which `aisec collect` and the report of the cycle show (#343)
+        cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                     intel_dir=str(tmp_path / "intel"), collect=[{"kind": "recon-web", "name": "site", "urls": [dead]}])
+        kb = KnowledgeBase(cfg.kb_path)
+        assert collect.run_collectors(cfg, kb) == []
+        (state,) = collect.health(cfg, kb)
+        assert state["failing"] and "did not answer: ConnectionError" in state["error"] and state["last_ok"] is None

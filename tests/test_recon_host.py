@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from conftest import closed_port
 
 from aisec import ingest
 from aisec.collectors.host.linux import (
@@ -498,14 +499,11 @@ def test_a_host_that_does_not_answer_is_said_in_a_line(tmp_path, monkeypatch, ca
 def test_the_real_ssh_client_on_a_port_where_nothing_listens(tmp_path, capsys):
     """Measured with OpenSSH 9.6: ssh exits 255, which the runner turns into an error. As a scheduled collector
     that is a failed run; the command said it with a traceback and exit code 1."""
-    import socket
 
     from aisec.cli import main
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    with pytest.raises(ConnectionError, match=f"ssh to 127.0.0.1:{port} failed"):
-        SshRunner(f"ssh://lab@127.0.0.1:{port}").run("uname -r")
-    assert main(["recon", "host", "--target", f"ssh://lab@127.0.0.1:{port}", "--out", str(tmp_path / "h.json")]) == 2
-    assert f"nothing was read: ssh to 127.0.0.1:{port} failed" in capsys.readouterr().err
+    with closed_port() as port:
+        with pytest.raises(ConnectionError, match=f"ssh to 127.0.0.1:{port} failed"):
+            SshRunner(f"ssh://lab@127.0.0.1:{port}").run("uname -r")
+        assert main(["recon", "host", "--target", f"ssh://lab@127.0.0.1:{port}", "--out", str(tmp_path / "h.json")]) == 2
+        assert f"nothing was read: ssh to 127.0.0.1:{port} failed" in capsys.readouterr().err

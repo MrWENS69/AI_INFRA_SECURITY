@@ -1,4 +1,6 @@
+import contextlib
 import os
+import socket
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,16 @@ SCANNER_FIXTURES = ["checkov.sarif", "prowler-legacy.json", "prowler-ocsf.json",
 def all_inputs() -> list[Path]:
     """Outputs of the classic scanners (LLM red-team reports have their own tests)."""
     return [FIXTURES / name for name in SCANNER_FIXTURES]
+
+
+@contextlib.contextmanager
+def closed_port():
+    """A local port where nothing listens, for as long as the block lasts. The socket stays bound and does not
+    listen: a connection to the port is refused, and no server started meanwhile can be given it. A test that
+    read a free port and released it before using it had its port given to the lab target it started (#385)."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        yield s.getsockname()[1]
 
 
 @pytest.fixture(autouse=True)

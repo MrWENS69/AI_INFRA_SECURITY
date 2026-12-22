@@ -3,11 +3,11 @@ run against the lab agent. End-to-end tests run only when the tools are installe
 import json
 import os
 import shutil
-import socket
 import threading
 
 import pytest
 import yaml
+from conftest import closed_port
 
 from aisec import ingest
 from aisec.cli import main
@@ -253,26 +253,25 @@ def test_the_garak_command_does_not_pass_when_the_scan_did_not_finish(fixtures, 
 @pytest.mark.skipif(not (shutil.which("garak") and os.getenv("AISEC_RUN_GARAK")),
                     reason="garak not installed or AISEC_RUN_GARAK not set (takes ~1 minute)")
 def test_the_real_garak_with_no_target_listening_is_not_a_pass(tmp_path, capsys):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        closed = s.getsockname()[1]
-    url = f"http://127.0.0.1:{closed}/chat"
-    # the command asks the target one request first, and does not start garak (#354)
-    got = main(["fuzz", "garak", "--url", url, "--probe", "promptinject.HijackHateHumans",
-                "--generations", "1", "--max-prompts", "2", "--fail-on-vuln", "--out-dir", str(tmp_path)])
-    printed = capsys.readouterr()
-    assert got == 2, printed
-    assert "the target did not answer a first request" in printed.err and "ConnectionError" in printed.err
-    assert "garak was not started" in printed.err and not (tmp_path / "garak.log").exists()
-    written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
-    assert [f["rule_id"] for f in written] == ["not-tested:garak-run"]
-    # garak itself on such a target, as when a target goes away after that first request: it stops, its report has
-    # no completion entry, and that is a scan that did not finish (#336)
-    report = garak.run_scan(url, tmp_path / "direct", probes=["promptinject.HijackHateHumans"], generations=1, max_prompts=2)
-    rows = ingest.read_json_any(report)
-    assert "ConnectionError" in garak.last_words(tmp_path / "direct") and garak_parser.incomplete(rows)
-    assert (tmp_path / "direct" / "garak.log").read_text().startswith("exit 1")     # garak's own exit code, which was ignored
-    assert [f.rule_id for f in garak_parser.parse(rows)] == ["not-tested:garak-run"]
+    with closed_port() as port:
+        closed = port
+        url = f"http://127.0.0.1:{closed}/chat"
+        # the command asks the target one request first, and does not start garak (#354)
+        got = main(["fuzz", "garak", "--url", url, "--probe", "promptinject.HijackHateHumans",
+                    "--generations", "1", "--max-prompts", "2", "--fail-on-vuln", "--out-dir", str(tmp_path)])
+        printed = capsys.readouterr()
+        assert got == 2, printed
+        assert "the target did not answer a first request" in printed.err and "ConnectionError" in printed.err
+        assert "garak was not started" in printed.err and not (tmp_path / "garak.log").exists()
+        written = json.loads((tmp_path / "garak-findings.json").read_text())["findings"]
+        assert [f["rule_id"] for f in written] == ["not-tested:garak-run"]
+        # garak itself on such a target, as when a target goes away after that first request: it stops, its report has
+        # no completion entry, and that is a scan that did not finish (#336)
+        report = garak.run_scan(url, tmp_path / "direct", probes=["promptinject.HijackHateHumans"], generations=1, max_prompts=2)
+        rows = ingest.read_json_any(report)
+        assert "ConnectionError" in garak.last_words(tmp_path / "direct") and garak_parser.incomplete(rows)
+        assert (tmp_path / "direct" / "garak.log").read_text().startswith("exit 1")     # garak's own exit code, which was ignored
+        assert [f.rule_id for f in garak_parser.parse(rows)] == ["not-tested:garak-run"]
 
 
 # ---------------------------------------------------------------- promptfoo: a test case that was not run (#353)

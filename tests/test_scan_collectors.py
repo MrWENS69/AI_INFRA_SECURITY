@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import closed_port
 
 from aisec import collect
 from aisec.core.kb import KnowledgeBase
@@ -81,44 +82,42 @@ def test_sast_collector(tmp_path, monkeypatch):
 def test_nuclei_is_not_run_on_a_target_that_does_not_answer(tmp_path, monkeypatch, capsys):
     """Measured with nuclei 3.11.1 before the fix, on a port where nothing listens: "0 finding(s)", exit 0, an empty
     output file. The same as a site with nothing to report."""
-    import socket
 
     from aisec.cli import main
     from aisec.collectors.web import nuclei as scan_nuclei
     from aisec.collectors.web.recon import NotReached
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        dead = f"http://127.0.0.1:{s.getsockname()[1]}/"
-    nuclei, log = _fake_nuclei(tmp_path)
-    assert list(scan_nuclei.not_reached([dead])) == [dead] and "ConnectionError" in scan_nuclei.not_reached([dead])[dead]
-    with pytest.raises(NotReached, match="did not answer: ConnectionError"):
-        scan_nuclei.scan([dead], tmp_path / "out.jsonl", [], False, nuclei=str(nuclei))
-    assert not log.exists() or log.read_text() == ""          # nuclei was not started
+    with closed_port() as port:
+        dead = f"http://127.0.0.1:{port}/"
+        nuclei, log = _fake_nuclei(tmp_path)
+        assert list(scan_nuclei.not_reached([dead])) == [dead] and "ConnectionError" in scan_nuclei.not_reached([dead])[dead]
+        with pytest.raises(NotReached, match="did not answer: ConnectionError"):
+            scan_nuclei.scan([dead], tmp_path / "out.jsonl", [], False, nuclei=str(nuclei))
+        assert not log.exists() or log.read_text() == ""          # nuclei was not started
 
-    # the command: says which target, scans nothing, exits 2
-    monkeypatch.setenv("PATH", f"{nuclei.parent}:{os.environ.get('PATH', '')}")
-    assert main(["scan", "nuclei", "--url", dead, "--out", str(tmp_path / "cli.jsonl")]) == 2
-    printed = capsys.readouterr()
-    assert f"not scanned: {dead} did not answer" in printed.err and "nothing was scanned: no target answered" in printed.err
-    assert "0 finding(s)" not in printed.out and not (tmp_path / "cli.jsonl").exists()
+        # the command: says which target, scans nothing, exits 2
+        monkeypatch.setenv("PATH", f"{nuclei.parent}:{os.environ.get('PATH', '')}")
+        assert main(["scan", "nuclei", "--url", dead, "--out", str(tmp_path / "cli.jsonl")]) == 2
+        printed = capsys.readouterr()
+        assert f"not scanned: {dead} did not answer" in printed.err and "nothing was scanned: no target answered" in printed.err
+        assert "0 finding(s)" not in printed.out and not (tmp_path / "cli.jsonl").exists()
 
-    # one target of two does not answer: the other is scanned, and the exit code says not everything was
-    monkeypatch.setattr(scan_nuclei, "unreachable", lambda url, timeout=10: "ConnectionError: refused" if url == dead else "")
-    assert main(["scan", "nuclei", "--url", dead, "--url", "http://127.0.0.1:8080/", "--out", str(tmp_path / "two.jsonl")]) == 2
-    printed = capsys.readouterr()
-    assert f"not scanned: {dead}" in printed.err and "finding(s) ->" in printed.out
-    scanned = json.loads(log.read_text().splitlines()[-1])["args"]
-    assert "http://127.0.0.1:8080/" in scanned and dead not in scanned
+        # one target of two does not answer: the other is scanned, and the exit code says not everything was
+        monkeypatch.setattr(scan_nuclei, "unreachable", lambda url, timeout=10: "ConnectionError: refused" if url == dead else "")
+        assert main(["scan", "nuclei", "--url", dead, "--url", "http://127.0.0.1:8080/", "--out", str(tmp_path / "two.jsonl")]) == 2
+        printed = capsys.readouterr()
+        assert f"not scanned: {dead}" in printed.err and "finding(s) ->" in printed.out
+        scanned = json.loads(log.read_text().splitlines()[-1])["args"]
+        assert "http://127.0.0.1:8080/" in scanned and dead not in scanned
 
-    # as a scheduled collector, one target that does not answer fails the run: a partial output would let the
-    # findings of that target, from an earlier run, be marked as resolved
-    cfg = _cfg(tmp_path, [{"kind": "scan-nuclei", "name": "sites", "urls": ["http://127.0.0.1:8080/", dead],
-                           "nuclei": str(nuclei), "templates": str(tmp_path / "templates")}])
-    kb = KnowledgeBase(cfg.kb_path)
-    assert collect.run_collectors(cfg, kb) == []
-    (state,) = collect.health(cfg, kb)
-    assert state["failing"] and f"{dead} did not answer" in state["error"]
+        # as a scheduled collector, one target that does not answer fails the run: a partial output would let the
+        # findings of that target, from an earlier run, be marked as resolved
+        cfg = _cfg(tmp_path, [{"kind": "scan-nuclei", "name": "sites", "urls": ["http://127.0.0.1:8080/", dead],
+                               "nuclei": str(nuclei), "templates": str(tmp_path / "templates")}])
+        kb = KnowledgeBase(cfg.kb_path)
+        assert collect.run_collectors(cfg, kb) == []
+        (state,) = collect.health(cfg, kb)
+        assert state["failing"] and f"{dead} did not answer" in state["error"]
 
 
 # ---------------------------------------------------------------- a Semgrep scan of no file (#359)
