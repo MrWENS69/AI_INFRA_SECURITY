@@ -118,10 +118,17 @@ def cmd_collect(args) -> int:
 
 def cmd_ingest(args) -> int:
     from aisec import ingest
+    from aisec.core.targets import present
 
+    present(args.files)      # a file that is not there: said in a line, exit 2 (#374)
     rows = []
     for path in args.files:
-        for f in ingest.load_file(path):
+        try:
+            batch = ingest.load_file(path)
+        except ingest.UnknownFormatError as exc:
+            print(f"nothing was read: {path}: {exc}", file=sys.stderr)
+            return 2
+        for f in batch:
             rows.append(f.to_dict())
     if args.json:
         _print_json({"format": "aisec-findings", "findings": rows})

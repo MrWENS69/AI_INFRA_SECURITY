@@ -451,8 +451,9 @@ def cmd_research_versions(args) -> int:
 def cmd_research_sbom(args) -> int:
     from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
     from aisec.core.models import findings_document
+    from aisec.core.targets import read_json
 
-    purls = sbom_purls(json.loads(Path(args.sbom).read_text()))
+    purls = sbom_purls(read_json(args.sbom))
     findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
     by_sev: dict[str, int] = {}
     for f in findings:

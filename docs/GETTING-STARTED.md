@@ -202,6 +202,15 @@ the kind looked for stays a result: the output says how many were read. A remote
 cannot be read (`--url`, `urls`, `fetch_remote`) is the same case: exit 2 for the command, which still writes
 what it read of the others, and a failed run for the `scan-mcp` collector.
 
+The commands and collectors that look up what an inventory shows follow the same rule. An inventory that
+cannot be read (not there, not JSON) was skipped in silence: `aisec research versions` said "0 product
+version(s) looked up" and `aisec research gaps` "0 match(es) with the inventories", both with exit code 0.
+They now say "nothing was looked at" and exit 2, as `aisec paths`, `aisec research sbom`, `aisec export
+bloodhound` and `aisec ingest` do instead of a traceback. The `version-match` and `kev-match` collectors
+fail when they have nothing to look up: no output yet of any collector named in `inventories_from`, or an
+`inventories` file that cannot be read. A collector named there that has no output yet is left out when
+another has one: it is reported as failing by itself.
+
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
 ## 6. LLM for the agents (optional)

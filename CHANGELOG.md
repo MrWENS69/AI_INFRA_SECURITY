@@ -28,6 +28,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- An inventory that cannot be read was skipped in silence by the commands that look up what it shows:
+  `aisec research versions` printed "0 product version(s) looked up in OSV: 0 with known vulnerabilities" and
+  `aisec research gaps` "0 match(es) with the inventories", both with exit code 0, for an inventory that does
+  not exist. They now say "nothing was looked at" and exit 2. The `version-match` and `kev-match` collectors,
+  which use the same loaders, fail when they have nothing to look up (no output yet of the collectors they
+  read from, or an inventory file that cannot be read) instead of a clean run. `aisec paths`, `aisec research
+  sbom`, `aisec export bloodhound` and `aisec ingest` on a file that is not there say it in a line and exit 2
+  instead of a traceback. Each measured before and after. (#374)
 - What a run marks as resolved was told per tool, which was wrong in both directions. A tool whose scan came
   back with nothing never had its findings resolved: a run with no finding of a tool was compared with
   nothing, so they stayed open for ever, and a finding that came back after it was not counted as new. And

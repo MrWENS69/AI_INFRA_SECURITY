@@ -92,3 +92,71 @@ def test_a_remote_mcp_server_that_does_not_answer_is_not_a_clean_scan(tmp_path, 
     assert collect.run_collectors(cfg, kb) == []
     (state,) = collect.health(cfg, kb)
     assert state["failing"] and state["error"].startswith("127.0.0.1: ConnectionError")
+
+
+# ---------------------------------------------------------------- an inventory that cannot be read (#374)
+def test_an_inventory_that_cannot_be_read_is_not_skipped(tmp_path):
+    """Both loaders of the research commands dropped such a file (``except (OSError, ValueError): continue``)."""
+    from aisec.collectors.intel import gaps, versions
+    from aisec.core.targets import read_inventories, read_json
+
+    good = tmp_path / "host.json"
+    good.write_text(json.dumps({"format": "aisec-host-inventory", "host": "web-1", "packages": {}}))
+    (tmp_path / "broken.json").write_text("{ not json")
+    (tmp_path / "list.json").write_text("[1, 2]")
+    assert read_inventories([good]) == [{"format": "aisec-host-inventory", "host": "web-1", "packages": {}}]
+    assert read_json(tmp_path / "list.json") == [1, 2]
+    for path, why in ((tmp_path / "missing.json", "cannot be read"), (tmp_path / "broken.json", "is not JSON"),
+                      (tmp_path / "list.json", "is not an inventory")):
+        with pytest.raises(NothingThere, match=why):
+            read_inventories([good, path])
+        with pytest.raises(NothingThere, match=why):
+            gaps.load_inventories([path])
+        with pytest.raises(NothingThere, match=why):
+            versions.run([path])
+
+
+@pytest.mark.parametrize("command", [
+    ["research", "versions", "MISSING"], ["research", "gaps", "--inventory", "MISSING"], ["paths", "MISSING"],
+    ["research", "sbom", "MISSING"], ["export", "bloodhound", "MISSING"], ["ingest", "MISSING"]])
+def test_the_commands_that_read_an_inventory_say_when_it_is_not_there(tmp_path, capsys, command):
+    """Measured before: ``aisec research versions`` printed "0 product version(s) looked up in OSV: 0 with known
+    vulnerabilities" and exited 0, ``aisec research gaps`` "0 match(es) with the inventories" and 0; the four others
+    ended in a traceback with exit code 1."""
+    missing = tmp_path / "missing.json"
+    assert main([arg.replace("MISSING", str(missing)) for arg in command]) == 2
+    printed = capsys.readouterr()
+    assert printed.err.startswith(f"nothing was looked at: {missing} ") and "Traceback" not in printed.err
+    assert "0 product version(s)" not in printed.out and "0 match(es)" not in printed.out
+    assert list(tmp_path.iterdir()) == []                  # nothing was written
+
+
+def test_ingest_says_when_a_file_is_no_scanner_output(tmp_path, capsys):
+    other = tmp_path / "other.json"
+    other.write_text("{}")
+    assert main(["ingest", str(other)]) == 2
+    assert capsys.readouterr().err.strip() == f"nothing was read: {other}: unrecognized scanner output format"
+
+
+@pytest.mark.parametrize("kind", ["version-match", "kev-match"])
+def test_a_collector_with_nothing_to_look_up_fails(tmp_path, kind):
+    """They dropped the collectors of ``inventories_from`` that had no output: with none at all, the run looked
+    nothing up and was a clean one."""
+    def config(spec):
+        return Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                      intel_dir=str(tmp_path / "intel"), collect=[{"kind": kind, "name": "lookup", **spec}])
+
+    kb = KnowledgeBase(str(tmp_path / "kb.db"))
+    # the inventory collector it reads from never ran
+    cfg = config({"inventories_from": ["hosts"]})
+    assert collect.run_collectors(cfg, kb) == []
+    (state,) = collect.health(cfg, kb)
+    assert state["failing"] and state["error"] == "nothing to look up: no output yet of hosts"
+    # an inventory file of its configuration that is not there
+    cfg = config({"inventories": [str(tmp_path / "missing.json")]})
+    assert collect.run_collectors(cfg, kb, force=True) == []
+    assert "cannot be read" in collect.health(cfg, kb)[0]["error"]
+    # nothing configured at all
+    cfg = config({})
+    assert collect.run_collectors(cfg, kb, force=True) == []
+    assert "no inventories_from and no inventories" in collect.health(cfg, kb)[0]["error"]
