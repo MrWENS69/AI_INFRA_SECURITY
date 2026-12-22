@@ -15,8 +15,8 @@ minor version may change Python import paths, never the command line without a n
   not read". Only attached or not, valid or not, and the two services are kept. (#297)
 - `aisec recon k8s`: Kyverno policies that reject and are set to `failurePolicy: Ignore` are a finding,
   `k8s-kyverno-fails-open` (MEDIUM), as Gatekeeper's webhook is since v0.4.7: when Kyverno does not answer, the
-  API server admits what they reject. The failure policy is read from the cluster's webhook configuration, which
-  also names the policies behind each webhook. The namespaces stay counted as protected. (#314)
+  API server admits what they reject. Which policies are concerned is read on each policy, and confirmed by a
+  webhook of Kyverno with `failurePolicy: Ignore` in the cluster. The namespaces stay counted as protected. (#314)
 
 ### Fixed
 

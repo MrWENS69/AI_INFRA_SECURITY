@@ -295,7 +295,9 @@ def test_a_policy_that_rejects_and_fails_open_is_reported(deny):
             print(f"  {name} | failurePolicy {failure} | {path}")
         inv = K8sRecon(kubeconfig=KUBECONFIG).collect()
         opened = [i for i in inv["admission_issues"] if i["code"] == "kyverno-fails-open"]
-        assert opened == [{"code": "kyverno-fails-open", "webhook": "vpol.validate.kyverno.svc-ignore", "enforced": ["aisec-fail-open"]}], (
+        # both webhooks name every policy in their path: which one fails open is read on the policy itself
+        assert all("aisec-fail-open" in path and "disallow-privileged" in path for name, _, path in seen if name.startswith("vpol.")), seen
+        assert opened == [{"code": "kyverno-fails-open", "webhooks": ["vpol.validate.kyverno.svc-ignore"], "enforced": ["aisec-fail-open"]}], (
             opened, inv["kyverno_webhooks"])
         assert [f.rule_id for f in k8s_admission.parse(inv)] == ["k8s-kyverno-fails-open"]
         assert "default" in inv["admission"]       # the namespaces stay counted as protected

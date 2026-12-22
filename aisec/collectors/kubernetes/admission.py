@@ -275,6 +275,16 @@ def kyverno_left_out(inv: dict) -> tuple[dict[str, str], list[str]]:
     return out, notes
 
 
+def fails_open(policy: dict) -> bool:
+    """Is the policy set to be skipped when Kyverno does not answer? A ValidatingPolicy says it with
+    ``spec.failurePolicy``; a kyverno.io policy with ``spec.webhookConfiguration.failurePolicy`` (or the deprecated
+    ``spec.failurePolicy``). "Allowed values are Ignore or Fail. Defaults to Fail." (Kyverno's CRDs)"""
+    spec = policy.get("spec") or {}
+    if policy.get("kind") in VALIDATING_KINDS:
+        return spec.get("failurePolicy") == "Ignore"
+    return ((spec.get("webhookConfiguration") or {}).get("failurePolicy") or spec.get("failurePolicy")) == "Ignore"
+
+
 def _name(policy: dict) -> str:
     meta = policy.get("metadata") or {}
     return f"{meta['namespace']}/{meta.get('name', '')}" if meta.get("namespace") else meta.get("name", "")
@@ -306,18 +316,14 @@ def issues(inv: dict) -> list[dict]:
                     "enforced": sorted(_name(p) for p in policies if enforced_rules([p]))})
     elif policies and not enforced_rules(policies):
         out.append({"code": "kyverno-audit-only", "policies": sorted(_name(p) for p in policies)})
-    # policies that reject behind a webhook the API server ignores when Kyverno does not answer (a policy's
-    # failurePolicy: "Allowed values are Ignore or Fail. Defaults to Fail."). Kyverno writes the names of the
-    # ValidatingPolicies a webhook serves in its path
-    enforced = enforced_rules(policies)
-    for w in inv.get("kyverno_webhooks") or []:
-        if not w.get("pods") or str(w.get("failure_policy")) != "Ignore":
-            continue
-        served = [s for s in str(w.get("path") or "").split("/") if s]
-        names_policies = served[:1] in (["vpol"], ["nvpol"])     # the webhook of kyverno.io policies does not
-        named = sorted(set(served[1:]) & enforced) if names_policies else []
-        if named or (enforced and not names_policies):
-            out.append({"code": "kyverno-fails-open", "webhook": w.get("name", ""), "enforced": named})
+    # policies that reject and are set to fail open: when Kyverno does not answer, the API server admits what they
+    # reject. Read on each policy (the cluster's webhooks do not say which policies they serve), and confirmed by a
+    # webhook of Kyverno with failurePolicy Ignore that pods are sent to
+    open_ = sorted(_name(p) for p in policies if fails_open(p) and enforced_rules([p]))
+    ignoring = sorted(w.get("name", "") for w in inv.get("kyverno_webhooks") or []
+                      if w.get("pods") and str(w.get("failure_policy")) == "Ignore")
+    if open_ and (ignoring or inv.get("kyverno_webhooks") is None):
+        out.append({"code": "kyverno-fails-open", "webhooks": ignoring, "enforced": open_})
     constraints = inv.get("gatekeeper_constraints") or []
     deny = sorted(f"{c.get('kind', '')}/{c.get('name', '')}" for c in constraints if c.get("enforcement_action") == "deny")
     if constraints and not inv.get("gatekeeper_webhook"):
