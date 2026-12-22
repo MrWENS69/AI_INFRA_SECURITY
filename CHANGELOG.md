@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.4.8 - 2026-12-22 - Ubuntu Pro read on the host, admission policies that fail open or are not evaluated, GCP policy order
+
+Helm chart 0.3.8 (appVersion 0.4.8).
+
+Four places where the tool said "not read" or took an order it could not justify now have an answer. An Ubuntu
+host says whether Ubuntu Pro is attached, and the fixes published for it are either ordinary fixes to install or
+come with what is missing. Kyverno policies that reject and are set to fail open are reported, as Gatekeeper's
+webhook already was, and Kubernetes' own admission policies, whose rules aisec does not evaluate, are named with
+the namespaces they apply to instead of being ignored. Several hierarchical firewall policies of a GCP network
+are evaluated in Google's order, organization first, each tied to its node by its short name. The validation of
+paths on the labs makes its dry run with the groups a service account really has, and the CI now compares, on
+live clusters where Kyverno and Gatekeeper run, what `aisec recon k8s` says of every namespace with what the
+cluster answers.
+
 ### Added
 
 - `aisec recon host` reads whether an Ubuntu host has **Ubuntu Pro** attached, from Canonical's own client (two
