@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec recon azure`: **what a group holds, its members hold**. The members of the groups the graph names are
+  read through Microsoft Graph (`groups/{id}/transitiveMembers`, nested groups flattened, asked without query
+  options, up to 500 members per group); each member reaches the group at cost 0, member users are named and
+  looked up in the authentication methods report, and `azure-user-no-mfa` counts the roles held through groups.
+  A group that cannot be read, or only in part, is listed (`azure-group-members-not-read`). (#237)
+- Host packages of **openSUSE Leap** (`openSUSE:Leap <version>` in OSV, advisories by source package). The
+  distribution gives no severity there, so the packages with a fix to install come as one finding that says so.
+  Checked live on the current Leap 15.6 image and on packages of its release repository. A distribution that is
+  not looked up now says why: Amazon Linux, Oracle Linux, CentOS and Fedora have no advisories in OSV; Red Hat
+  Enterprise Linux and SUSE Linux Enterprise file theirs by repository or module. (#241)
+
 ## v0.4.1 - 2026-12-22 - NVD lookups, Microsoft Entra ID, Azure scale sets, GCP inheritance, rpm packages
 
 Helm chart 0.3.1 (appVersion 0.4.1).

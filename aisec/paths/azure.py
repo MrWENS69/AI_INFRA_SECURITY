@@ -22,9 +22,10 @@ Administrators, can add a secret to it and sign in as it; a Global Administrator
 roles on every subscription, and a Privileged Role Administrator can make itself one. Principals are then named.
 A user the graph names who has no multifactor method it may use (the authentication methods report) is a way in,
 as an AWS console user without MFA is; Conditional Access, which may still ask for one at sign-in, is not read.
+The members of the groups the graph names (nested groups flattened) hold what the group holds.
 
 Left out rather than guessed: role assignments with a condition, deny assignments, eligible (PIM) assignments,
-Conditional Access, the users the graph does not name, group membership, directory roles
+Conditional Access, the users the graph does not name, the groups a principal is in when no role names them, directory roles
 scoped to an administrative unit, permissions an application holds on Microsoft Graph itself, load balancers
 and application gateways in front of a scale set, Azure Firewall and other network appliances.
 """
@@ -141,6 +142,10 @@ class Subscription:
             if sp.get("client_keys") or sp.get("owners") or any(a.get("app_id") == sp.get("app_id")
                                                                  for a in self.entra.get("applications", [])):
                 self._directory_principal(sp["id"], "ServicePrincipal")
+        for group in (self.entra.get("groups") or {}).values():
+            for member in group.get("members", []):
+                if member["kind"] != "group":   # nested groups are flattened: their members are listed themselves
+                    self._directory_principal(member["id"], "User" if member["kind"] == "user" else "ServicePrincipal")
         for kv in inv.get("key_vaults", []):
             for policy in kv.get("access_policies", []):
                 self._principal(policy["object_id"], f"sp:{policy['object_id']}", "service-principal",
@@ -480,6 +485,15 @@ def _entra_moves(s: Subscription, g: AttackGraph) -> None:
                 g.add_edge(src, node, f"owner of application {name}: adds a client secret to it and signs in as it", 1,
                            f"Remove {s.nodes[owner][2]} from the owners of {name}, or keep its roles to what an "
                            "owner may hold")
+    for oid, group in sorted((entra.get("groups") or {}).items()):
+        dst = s.node(oid)
+        name = group.get("name") or oid
+        for member in group.get("members", []) if dst else []:
+            src = s.node(member["id"])
+            if src and src != dst and member["kind"] != "group":
+                g.add_edge(src, dst, f"member of group {name}: what the group holds, each member holds", 0,
+                           f"Remove {s.nodes[member['id']][2]} from group {name}, or give the group only what every "
+                           "member may hold")
     for oid, user in sorted((entra.get("users") or {}).items()):
         node = s.node(oid)
         # an enabled account whose registered methods give it no second factor it may use: the password is all

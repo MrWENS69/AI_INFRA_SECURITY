@@ -763,6 +763,7 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
 | owner -> application | an owner of the application or of its service principal can add a client secret to it and sign in as it |
 | Application Administrator, Cloud Application Administrator -> application | the same, for every application of the tenant, or for the one the assignment is scoped to |
 | internet -> user | an enabled account the graph names (it holds a role, owns an application) that has no multifactor method it may use, by the authentication methods report: the password is all (cost 2, as an AWS console user without MFA). Conditional Access, which may still ask for a second factor at sign-in, is not read, and the move says so |
+| member -> group | the members of a group the graph names (it holds a role, owns an application), nested groups flattened: what the group holds, each member holds (cost 0) |
 | Global Administrator -> subscription owner | it can elevate its access: User Access Administrator at the root scope, so it assigns roles on every subscription |
 | Privileged Role Administrator -> subscription owner | it manages role assignments in the directory, so it can make itself Global Administrator first (cost 2) |
 
@@ -777,13 +778,20 @@ Microsoft Entra ID: 3 applications of the tenant, 8 service principals kept of 1
   inventory says so (`azure-sign-in-methods-not-read`) and no user is a way in: nothing is assumed.
 - Of a client secret or a certificate only its dates are kept. Its value cannot be read back from Graph, and
   neither its three-character hint nor the name it was given is asked for.
+- The members of each group the graph names (`groups/{id}/transitiveMembers`, permission
+  `GroupMember.ReadBasic.All`; `Member.Read.Hidden` for a group with hidden membership): their id and whether
+  they are a user, a group or a service principal, up to 500 per group. Member users are then named and looked
+  up in the authentication methods report like the others. A group that cannot be read, or only in part, is
+  listed (`azure-group-members-not-read`) and nobody is put in it by guesswork. Microsoft documents that the
+  members list of Graph v1.0 can leave service principals out: a service principal that holds its roles through
+  a group may be missing.
 - Findings: `azure-app-client-secret-old` (high when the application holds a role),
   `azure-directory-role-on-application` (a workload with a directory-wide role), `azure-user-no-mfa` (a user who
   holds a role and has no second factor it may use), and `azure-entra-not-read` when Graph could not be read:
   the graph is then built as before, with principals shown by object id.
-- Not read: Conditional Access, the users the graph does not name, group membership, roles scoped to an
-  administrative unit, eligible (PIM) assignments, and the permissions an application holds on Microsoft Graph
-  itself.
+- Not read: Conditional Access, the users the graph does not name, the groups a principal is in when no role
+  names them, roles scoped to an administrative unit, eligible (PIM) assignments, and the permissions an
+  application holds on Microsoft Graph itself.
 
 **Scale sets.** In Uniform orchestration the instances are not virtual machines of their own: the scale set is
 one node (`scale set vmss-api (2 instances)`), with the interfaces and the public addresses of its instances
@@ -822,8 +830,8 @@ uv run aisec paths out/azure.json out/k8s.json
 - The cluster-admin credentials lead to the same cluster admin node as the Kubernetes paths.
 
 What it does not see, so a clean result is not a proof: role assignments with a condition (counted, not
-evaluated), deny assignments, eligible (PIM) assignments, Conditional Access and group membership in Microsoft
-Entra ID, load balancers and
+evaluated), deny assignments, eligible (PIM) assignments, Conditional Access in Microsoft Entra ID, load
+balancers and
 application gateways in front of a scale set (an instance without a public address of its own has no way in
 here), Azure Firewall, AKS IMDS restriction. Of a resource firewall only "closed or not" is read: which networks
 it allows (IP rules, virtual network rules, private endpoints, the trusted services exception) is not.
@@ -1002,8 +1010,8 @@ uv run aisec run -i out/versions.json
 
 **Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
 package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
-ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`), so a backported
-fix counts as fixed.
+ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`, `openSUSE:Leap
+15.6`), so a backported fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -1024,8 +1032,15 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   binaries' names, and the answers are counted once per source. The epoch is part of the version
   (`1:3.0.7-24.el9`); without it every older advisory would match. On the Rocky Linux 9.3 minimal container
   image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
-- Not covered, and said so in the output instead of guessed: Red Hat Enterprise Linux itself (its advisories are
-  split by product and repository), CentOS Stream, Fedora, Amazon Linux, Oracle Linux, SUSE; and anything
+- **openSUSE Leap**: advisories are filed under the source package, and OSV has no severity for them: the
+  packages with a fix to install come as one finding that says "not rated by the distribution in OSV" (a
+  vulnerability in CISA KEV still gets its own). Checked on two real sets: the current Leap 15.6 image (119
+  source packages, nothing pending) and packages of the 15.6 release repository, for which the fixed versions
+  proposed are the ones the current image has.
+- Not covered, and the output says why instead of guessing: Amazon Linux, Oracle Linux, CentOS and Fedora (OSV
+  has no advisories for them: its API answers "invalid ecosystem"); Red Hat Enterprise Linux (its advisories
+  are split by product and repository, which the package list does not give); SUSE Linux Enterprise and
+  Tumbleweed (filed per module or for a rolling release: not checked on a real package set yet); and anything
   installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan

@@ -136,12 +136,20 @@ def parse(inv: dict) -> list[Finding]:
         if not user.get("enabled", True) or user.get("mfa_capable") is not False:
             continue
         name = user.get("name") or oid
-        held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"] for a in s.assignments.get(oid, [])})
-        directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] == oid})
+        # what the account holds itself, and through the groups it is a member of
+        through = {gid: g.get("name") or gid for gid, g in (entra.get("groups") or {}).items()
+                   if any(m["id"] == oid for m in g.get("members", []))}
+        holders = [oid, *through]
+        held = sorted({s.roles.get(a["role_id"], {}).get("name") or a["role_id"]
+                       for h in holders for a in s.assignments.get(h, [])})
+        directory = sorted({r["role"] for r in entra.get("directory_roles", []) if r["principal_id"] in holders})
         if held or directory:
             wide = "Owner" in held or bool(directory)
+            via = sorted(name_ for gid, name_ in through.items() if s.assignments.get(gid) or any(
+                r["principal_id"] == gid for r in entra.get("directory_roles", [])))
             add("azure-user-no-mfa", Severity.HIGH if wide else Severity.MEDIUM,
-                f"User {name} holds {', '.join(directory + held)} and has no multifactor method it may use",
+                f"User {name} holds {', '.join(directory + held)}"
+                + (f" (through group {', '.join(via)})" if via else "") + " and has no multifactor method it may use",
                 "The authentication methods report says this account has no strong method registered that the "
                 "tenant's policy allows" + (" (one is registered, but the policy does not allow it)"
                                             if user.get("mfa_registered") else "")
@@ -149,6 +157,16 @@ def parse(inv: dict) -> list[Finding]:
                 "multifactor authentication, which is not read here.", f"user {name}",
                 "Register a phishing-resistant method for the account and require multifactor authentication for "
                 "privileged roles with Conditional Access.")
+    unread = sorted(g.get("name") or gid for gid, g in ((entra or {}).get("groups") or {}).items()
+                    if g.get("members_not_read") or g.get("members_truncated"))
+    if unread:
+        add("azure-group-members-not-read", Severity.LOW,
+            f"The members of {len(unread)} group(s) that hold roles were not read, or only in part",
+            f"Groups: {', '.join(unread[:10])}" + ("..." if len(unread) > 10 else "") + ". Whoever is in them holds "
+            "their roles, and is missing from the attack paths (a group read in part is one with more than 500 "
+            "members).", f"subscription {s.id}",
+            "Grant GroupMember.ReadBasic.All (and Member.Read.Hidden for groups with hidden membership) to the "
+            "identity that runs the inventory, and review large groups that hold roles by hand.")
     if (entra or {}).get("sign_in_not_read"):
         add("azure-sign-in-methods-not-read", Severity.LOW, "Users' sign-in methods were not read",
             f"{entra['sign_in_not_read']}. Whether the users who hold roles have a second factor is therefore not "

@@ -2,8 +2,8 @@
 
 ``aisec recon host`` lists the installed packages as source package and version. Each one is looked up in OSV.dev
 under the distribution's own ecosystem (``Debian:12``, ``Ubuntu:24.04:LTS``, ``Alpine:v3.19``, ``Rocky Linux:9``,
-``AlmaLinux:9``): the answers are the distribution's security tracker for that exact version, so a backported fix
-counts as fixed.
+``AlmaLinux:9``, ``openSUSE:Leap 15.6``): the answers are the distribution's security tracker for that exact
+version, so a backported fix counts as fixed.
 
 rpm distributions: Rocky Linux files most advisories under the source package and AlmaLinux under the binary
 packages, so each source is asked under its own name and under the names of the binaries built from it, with the
@@ -19,8 +19,13 @@ What comes out, to stay readable on a real host (hundreds of packages, most of t
 Severity is the distribution's own (Ubuntu's priority, Debian's urgency, Red Hat's rating repeated by Rocky Linux
 and AlmaLinux), CVSS when it gives none.
 
-Only package names and versions are sent. Not covered, and reported as not looked up: Red Hat Enterprise Linux
-itself, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE; packages installed outside the package manager.
+openSUSE Leap files its advisories under the source package and gives them no severity in OSV: its findings
+default to medium and say so.
+
+Only package names and versions are sent. Not covered, and reported as not looked up with the reason
+(``NOT_COVERED``): Amazon Linux, Oracle Linux, CentOS and Fedora (OSV has no advisories for them), Red Hat
+Enterprise Linux and SUSE Linux Enterprise (advisories split by repository or module); packages installed
+outside the package manager.
 """
 from __future__ import annotations
 
@@ -51,7 +56,22 @@ def ecosystem(os_: dict | None) -> str | None:
         return f"Alpine:v{major}.{minor.split('.')[0]}"
     if name in RPM_ECOSYSTEMS and major.isdigit():
         return f"{RPM_ECOSYSTEMS[name]}:{major}"
+    if name == "opensuse-leap" and major.isdigit() and minor.isdigit():
+        return f"openSUSE:Leap {major}.{minor}"
     return None
+
+
+# distributions whose advisories carry no severity in OSV (no rating, no CVSS): their findings default to medium,
+# and the summary says the severity is not known instead of "none above medium"
+UNRATED = {"openSUSE"}
+# why a distribution's packages are not looked up, by the ID of its os-release (checked against api.osv.dev)
+NOT_COVERED = {
+    **dict.fromkeys(("amzn", "ol", "centos", "fedora"), "OSV has no advisories for this distribution"),
+    "rhel": "Red Hat's advisories in OSV are split by product and repository, which the package list does not give",
+    **dict.fromkeys(("sles", "sled", "sle-micro", "opensuse-tumbleweed"),
+                    "SUSE's advisories in OSV are filed per module or for a rolling release: not checked on a real "
+                    "package set yet"),
+}
 
 
 # rpm distributions whose advisories were checked against a real package set. Red Hat Enterprise Linux itself
@@ -131,8 +151,8 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
     eco = ecosystem(inv.get("os"))
     host = inv.get("host", "host")
     if not sources or not eco:
-        return [], ({"host": host, "ecosystem": None, "packages": len(sources), "reason": "distribution not covered"}
-                    if sources else None)
+        why = NOT_COVERED.get(str((inv.get("os") or {}).get("id") or "").lower(), "distribution not covered")
+        return [], ({"host": host, "ecosystem": None, "packages": len(sources), "reason": why} if sources else None)
     # rpm: an advisory names the source package (Rocky Linux, mostly) or the binary ones (AlmaLinux), so both
     # are asked and what the binaries of a source return is counted with that source
     built = {src: [tuple(b) for b in made] for src, made in ((inv.get("packages") or {}).get("binaries") or {}).items()}
@@ -190,7 +210,8 @@ def host_findings(inv: dict, client: OsvClient, kev: set[str] | None = None) -> 
         findings.append(Finding(
             source="osv", rule_id=RULE_UPDATES,
             title=f"Host {host}: {len(routine)} more package{'s' if len(routine) > 1 else ''} with a security fix to "
-                  f"install ({total} vulnerabilit{'y' if total == 1 else 'ies'}, none above medium)",
+                  f"install ({total} vulnerabilit{'y' if total == 1 else 'ies'}, "
+                  + ("not rated by the distribution in OSV)" if eco.split(":")[0] in UNRATED else "none above medium)"),
             severity=max(r["severity"] for r in routine), resource=f"host {host}", location=f"host {host}",
             category="sca", description=f"A fixed version is published in {eco} for each of these: {shown}"
                                         + (", ..." if len(routine) > 12 else "") + ".",
