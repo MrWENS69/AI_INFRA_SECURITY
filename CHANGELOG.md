@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- `aisec fuzz garak` did not end on a target that answers errors: garak's REST generator retries a 5xx and a
+  429 without end, so against a server that answers HTTP 500 to every request the scan was still running after
+  150 seconds, and would have been until aisec's own limit of two hours, which then ended in a traceback.
+  aisec now sends the target one request before garak starts, and does not start it when that request gets no
+  connection or a status that is not an answer: "nothing was tested", a `not-tested` finding, exit 2, at once.
+  A scan that reaches the time limit is stopped and reported as not finished. When the target does not answer
+  a first request, `aisec fuzz garak` and `aisec fuzz promptfoo` also write their findings file, with that
+  finding. Measured with garak 0.18.0 before and after. (#354)
 - `aisec fuzz promptfoo` reported test cases that were not run as a vulnerability, or as a pass. Against an
   address where nothing answers, promptfoo retried each case for over a minute and aisec turned its errors
   into a medium finding ("8/8 tests failed", exit 1). Against a server that answers HTTP 500 to every request,

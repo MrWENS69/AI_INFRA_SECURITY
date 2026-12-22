@@ -281,6 +281,14 @@ all). aisec then reports a finding `not-tested:garak-run` (severity info) next t
 on the error output what garak said (kept in `out/garak/garak.log`), and `aisec fuzz garak` exits 2. The same
 holds for a report given to `aisec run -i`.
 
+Before garak starts, aisec sends the target one request of the scan's shape. garak's REST generator retries a
+5xx and a 429 without end, waiting up to 70 seconds between attempts (its source: no limit on the number of
+tries), so a scan of a target that answers errors only stopped at aisec's own time limit, two hours later.
+When that first request gets no connection, or a status that is not an answer (the list is below, for
+`aisec fuzz llm`), garak is not started: the command says so, writes the `not-tested:garak-run` finding and
+exits 2. A target that starts failing in the middle of a scan is still retried by garak; when the time limit
+is reached, aisec stops it and reports the scan as not finished (it used to end in a traceback).
+
 A promptfoo test case that was not run is neither a vulnerability nor a pass. Two cases, both seen with
 promptfoo 0.128.0. When the request fails (no connection), promptfoo retries it four times with a growing wait,
 over a minute per case, and the result is an error with no grading. When the target answers an HTTP error

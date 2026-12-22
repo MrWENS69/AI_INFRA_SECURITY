@@ -58,10 +58,16 @@ def run_api_campaign(c: dict, scope: list[str], authorized: bool) -> list[Findin
 
 
 def run_garak_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path) -> list[Finding]:
+    from aisec.core.scope import check_target
     from aisec.ingest import garak as parser
     from aisec.ingest import read_json_any
     from aisec.redteam.integrations import garak
 
+    check_target(c["url"], scope, authorized)
+    silent = garak.no_answer(c["url"], c.get("body_template"))
+    if silent:      # garak would retry such a target without end, until the time limit of the scan
+        log.warning("garak campaign %s tested nothing: the target did not answer a first request: %s", c.get("name"), silent)
+        return [parser.not_started(c["url"], f"the target did not answer a first request ({silent})")]
     report = garak.run_scan(c["url"], out_dir / f"garak-{c.get('name', 'scan')}", probes=c.get("probes"),
                             body_template=c.get("body_template"), reply_field=c.get("reply_field", "reply"),
                             generations=int(c.get("generations", 1)), scope=scope, authorized=authorized)
