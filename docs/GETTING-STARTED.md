@@ -630,9 +630,9 @@ uv run aisec recon gcp --project <project id> --out out/gcp.json --paths
 uv run aisec run -i out/gcp.json                       # paths and single-step findings in the report
 ```
 
-Read-only: every call is a `list`, a `get` or a `getIamPolicy` (Viewer and Security Reviewer are enough). The
-inventory keeps names, flags and counts: a service-account key is its age, a secret is its name, instance
-metadata is read only to name the kind of credential found in it.
+Read-only: every call is a `list`, a `get`, a `getIamPolicy` or `getAncestry` (Viewer and Security Reviewer are
+enough for the project). The inventory keeps names, flags and counts: a service-account key is its age, a secret
+is its name, instance metadata is read only to name the kind of credential found in it.
 
 | Move | When |
 |---|---|
@@ -647,10 +647,41 @@ Permissions are read from the role definitions (`roles.get`, custom roles of the
 follows what a role really grants. When a definition cannot be read, a short table of what Google's role
 reference states is used instead, and nothing is guessed for a role outside it.
 
+**What applies from above.** A project is not alone: its folders and its organization grant roles it inherits,
+and deny policies can be attached at every level.
+
+```
+hierarchy: folder 400000000001, organization 500000000001; 2 of 2 inherited allow policies read, 2 deny policy(ies)
+note: 1 binding(s) with a time bound that has passed (or not begun) are not moves
+note: 1 binding(s) with an IAM condition are not evaluated (left out of the graph): office-hours
+deny policy reports-no-keys takes iam.serviceAccountKeys.create from reports@example-project.iam.gserviceaccount.com: the moves it would allow are not in the graph
+note: deny rule not applied (the paths are shown as if it did not exist): no-service-account-keys (organization 500000000001): its exceptions name a group or a pool, whose members are not known
+```
+
+- **Inherited roles**: the allow policies of the folders and the organization are read (`getAncestry`, then
+  `getIamPolicy` on each) and their bindings count as the project's own: Owner on the folder is the same path to
+  project owner, and the move says where the role comes from. Custom roles of the organization are read too.
+- **Deny policies** attached to the project, a folder or the organization: a permission a rule names is taken
+  from the principals it names, whatever role grants it, and the move disappears. Service accounts, users, "every
+  service account of this project / folder / organization" and everyone are matched; the three permission groups
+  Google documents (`SERVICE/RESOURCE.*`, `SERVICE/*.VERB`, `SERVICE/*.*`) too.
+- **IAM conditions**: one that only bounds the time (`request.time < timestamp("...")`, alone or joined by `&&`)
+  is decided when the inventory is read, so an expired grant is not a move. Any other condition is left out and
+  listed.
+- **Said, not guessed**: a level the identity may not read is listed (`not_read`, and the finding
+  `gcp-policy-not-read`): the paths are then computed without it. A deny rule with a condition on resource tags,
+  or whose exceptions name a group, is not applied and listed (`gcp-deny-rule-not-applied`): the paths stay an
+  upper bound. A principal denied only as a member of a group is not known to be denied.
+
+Reading above the project needs the permissions `resourcemanager.folders.getIamPolicy` and
+`resourcemanager.organizations.getIamPolicy` on those levels, and `iam.denypolicies.list` / `iam.denypolicies.get`
+(the Deny Reviewer role, `roles/iam.denyReviewer`) where deny policies are attached.
+
 Single-step findings come with the inventory (source `recon-gcp`): firewall rules open to the internet on
-administration or database ports, user-managed keys, service accounts with a basic role, public buckets,
-instances running as the default service account with every API in scope, credentials in instance metadata, a
-GKE control plane open to every address, node pools without the GKE metadata server or on the default account.
+administration or database ports, user-managed keys, service accounts with a basic role (inherited ones
+included), public buckets, instances running as the default service account with every API in scope,
+credentials in instance metadata, a GKE control plane open to every address, node pools without the GKE metadata
+server or on the default account, and what could not be read or evaluated.
 
 **GKE**: pass the cluster inventory too, as for EKS.
 
@@ -666,8 +697,8 @@ uv run aisec paths out/gcp.json out/k8s.json
   on the node reads the node's token; so does a pod on a node pool that does not run the GKE metadata server
   (`workloadMetadataConfig.mode` other than `GKE_METADATA`), and a `hostNetwork` pod on any pool.
 
-What it does not see, so a clean result is not a proof: bindings with an IAM condition (counted, not evaluated),
-deny policies, roles inherited from the folder or the organization, hierarchical and network firewall policies,
+What it does not see, so a clean result is not a proof: IAM conditions other than a time bound (listed, not
+evaluated), group membership, principal access boundary policies, hierarchical and network firewall policies,
 VPC Service Controls. Overlapping port ranges between an allow and a deny rule are not split.
 
 How it is tested: the collector is written against the REST contract Google publishes (API Discovery documents).
@@ -885,14 +916,24 @@ uv run aisec run -i out/versions.json
   Kubernetes and what usually runs in a cluster, code hosting, identity, databases, common web applications.
   Each one names the package OSV files it under, checked against the live API. A product outside the table is
   not guessed: it is listed as not looked up, so the coverage is visible.
+- `--nvd` adds the server software that has no package in OSV, looked up in the NVD by CPE name: nginx, Apache
+  httpd, HAProxy, Redis, Memcached, PostgreSQL, MariaDB, MySQL, MongoDB, BusyBox, Python and PHP, from the tag of
+  their official image (`nginx:1.18.0`, `postgres:13.2-alpine`). One request per product version, cached for a
+  day; the NVD allows 5 requests per 30 seconds without a key, so calls are spaced (set `NVD_API_KEY` to go
+  faster). Scores are the NVD's CVSS base scores: the worst case for the software in general, not for your
+  configuration. A CVE filed against every version of a product without a bound is left out and counted in the
+  finding. A version that comes from a distribution package (an nginx installed with apt) is not looked up this
+  way, because distributions backport fixes: the host package lookup above is the source for those. Without
+  `--nvd` these products are listed as "known to the NVD only".
 - An image tag is a version only when it is exact: `traefik:v2.10` follows the latest 2.10.x, so it is listed as
   a floating tag and not looked up (looking it up as 2.10.0 would report what later patch releases fixed). Pin
   images to a full version, or scan them (`aisec scan image`).
 - Only package names and versions are sent, never an address or a resource name. Answers are cached (`--cache`).
 
-**Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk) as source package
-and version; passed to `aisec research versions`, each one is looked up under the distribution's own ecosystem in
-OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`), so a backported fix counts as fixed.
+**Packages installed on a host.** `aisec recon host` lists the installed packages (dpkg, apk, rpm) as source
+package and version; passed to `aisec research versions`, each one is looked up under the distribution's own
+ecosystem in OSV (`Debian:12`, `Ubuntu:24.04:LTS`, `Alpine:v3.19`, `Rocky Linux:9`, `AlmaLinux:9`), so a backported
+fix counts as fixed.
 
 ```
 host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or exploited in the wild, 87 with vulnerabilities that have no fix yet
@@ -903,10 +944,19 @@ host web-1 (Ubuntu:24.04:LTS): 486 source packages, 61 with a fix to install or 
   in CISA KEV (rule `host-package-vulnerable`); one finding for the other packages with a fix to install
   (`host-packages-updates`, with the version to reach); one for what the distribution has not fixed yet, as a
   count (`host-packages-no-fix`, low: nothing can be installed today).
-- Severity is the distribution's own (Ubuntu's priority, Debian's urgency), CVSS when it gives none: a 9.1 for
-  curl in general is often "low" for the distribution's package.
+- Severity is the distribution's own (Ubuntu's priority, Debian's urgency, Red Hat's rating that Rocky Linux and
+  AlmaLinux repeat in each advisory), CVSS when it gives none: a 9.1 for curl in general is often "low" for the
+  distribution's package.
 - For a package with more than 150 advisories (the kernel) the most recent 150 are read, and the finding says so.
-- rpm-based distributions are not covered yet, nor is anything installed outside the package manager.
+- **Rocky Linux and AlmaLinux**: `rpm -qa` gives each package with its epoch and the source rpm it was built
+  from. Rocky Linux files most advisories under the source package, AlmaLinux under the binary packages, and
+  Rocky Linux has some under a binary name only: each source is asked under its own name and under its
+  binaries' names, and the answers are counted once per source. The epoch is part of the version
+  (`1:3.0.7-24.el9`); without it every older advisory would match. On the Rocky Linux 9.3 minimal container
+  image (2023): 97 source packages, 38 with a security fix to install, in a few seconds.
+- Not covered, and said so in the output instead of guessed: Red Hat Enterprise Linux itself (its advisories are
+  split by product and repository), CentOS Stream, Fedora, Amazon Linux, Oracle Linux, SUSE; and anything
+  installed outside the package manager.
 
 Not covered here, on purpose: the packages inside container images and language dependencies (`aisec scan
 image`, the `sbom` collector), WordPress plugins and themes (`aisec recon web --advisories`), and managed control
@@ -1673,6 +1723,31 @@ uv run aisec run -i out/kubehound-paths.json -i out/k8s.json    # with aisec's o
   internet reaches it: its findings are never marked public, and stay HIGH (MEDIUM when the start is an
   identity). Whether a Service is reachable from outside is what `aisec recon k8s` works out.
 - KubeHound only looks at running pods.
+
+The same export can be laid over aisec's own graph of the cluster:
+
+```bash
+uv run aisec paths out/k8s.json --kubehound out/kubehound-paths.json
+uv run aisec export bloodhound out/k8s.json --kubehound out/kubehound-paths.json --out out/bloodhound.json
+```
+
+```
+KubeHound: 12 of these moves found by KubeHound too, 2 move(s) only KubeHound found added, 0 outside the nodes both tools know
+  + service account kube-system/bootstrap-signer -> service account kube-system/attachdetach-controller: KubeHound: PERMISSION_DISCOVER, TOKEN_BRUTEFORCE (ATT&CK T1069, T1528)
+
+[CRITICAL] internet -> cluster node (container escape) (5 steps, cost 5) - every move inside the cluster also found by KubeHound
+  service account shop/storefront -> pod shop/debug: kubectl exec into the pod  [KubeHound: PERMISSION_DISCOVER, POD_EXEC]
+```
+
+- Only between nodes both tools know (pods with their containers, service accounts, Services, the node): a
+  permission set or a volume is a step inside a move, and no node is made up.
+- A move of aisec that KubeHound found too keeps its technique and its fix and is marked with what KubeHound
+  calls it; a path whose every move inside the cluster is so marked is said so (KubeHound has no internet, so
+  the first step is aisec's).
+- A move only KubeHound found becomes an edge that says so (`found_by: kubehound` in the BloodHound payload), at a
+  fixed cost of 2 because KubeHound gives none, with a link to its reference. It counts in the paths like any
+  other move, so it can open a path aisec did not have.
+- Without `--kubehound` nothing changes.
 
 Written from a real export: the kind job of the CI runs KubeHound 1.6.7 on the lab cluster and keeps the export as
 the artifact `kubehound-paths`; `tests/fixtures/kubehound/` holds one of them.

@@ -41,11 +41,35 @@
    "query": [],
    "response": "crm.Project"
   },
+  "crm.projects.getAncestry": {
+   "http": "POST",
+   "path": "v1/projects/{projectId}:getAncestry",
+   "query": [],
+   "response": "crm.GetAncestryResponse"
+  },
   "crm.projects.getIamPolicy": {
    "http": "POST",
    "path": "v1/projects/{resource}:getIamPolicy",
    "query": [],
    "response": "crm.Policy"
+  },
+  "crm3.folders.getIamPolicy": {
+   "http": "POST",
+   "path": "v3/folders/{foldersId}:getIamPolicy",
+   "query": [],
+   "response": "crm3.Policy"
+  },
+  "crm3.organizations.getIamPolicy": {
+   "http": "POST",
+   "path": "v3/organizations/{organizationsId}:getIamPolicy",
+   "query": [],
+   "response": "crm3.Policy"
+  },
+  "iam.organizations.roles.get": {
+   "http": "GET",
+   "path": "v1/organizations/{organizationsId}/roles/{rolesId}",
+   "query": [],
+   "response": "iam.Role"
   },
   "iam.projects.roles.get": {
    "http": "GET",
@@ -83,6 +107,21 @@
    "path": "v1/roles/{rolesId}",
    "query": [],
    "response": "iam.Role"
+  },
+  "iam2.policies.get": {
+   "http": "GET",
+   "path": "v2/policies/{policiesId}/{policiesId1}/{policiesId2}",
+   "query": [],
+   "response": "iam2.GoogleIamV2Policy"
+  },
+  "iam2.policies.listPolicies": {
+   "http": "GET",
+   "path": "v2/policies/{policiesId}/{policiesId1}",
+   "query": [
+    "pageSize",
+    "pageToken"
+   ],
+   "response": "iam2.GoogleIamV2ListPoliciesResponse"
   },
   "secretmanager.projects.secrets.getIamPolicy": {
    "http": "GET",
@@ -131,7 +170,9 @@
   "compute": "20261210",
   "container": "20261210",
   "crm": "20261210",
+  "crm3": "20261210",
   "iam": "20261214",
+  "iam2": "20261214",
   "secretmanager": "20261211",
   "storage": "20261215"
  },
@@ -388,6 +429,11 @@
   "container.WorkloadMetadataConfig": {
    "mode": "string"
   },
+  "crm.Ancestor": {
+   "resourceId": {
+    "$ref": "crm.ResourceId"
+   }
+  },
   "crm.Binding": {
    "condition": {
     "$ref": "crm.Expr"
@@ -402,6 +448,13 @@
    "expression": "string",
    "location": "string",
    "title": "string"
+  },
+  "crm.GetAncestryResponse": {
+   "ancestor": [
+    {
+     "$ref": "crm.Ancestor"
+    }
+   ]
   },
   "crm.Policy": {
    "auditConfigs": [
@@ -420,6 +473,37 @@
    "name": "string",
    "projectId": "string",
    "projectNumber": "string"
+  },
+  "crm.ResourceId": {
+   "id": "string",
+   "type": "string"
+  },
+  "crm3.Binding": {
+   "condition": {
+    "$ref": "crm3.Expr"
+   },
+   "members": [
+    "string"
+   ],
+   "role": "string"
+  },
+  "crm3.Expr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
+  },
+  "crm3.Policy": {
+   "auditConfigs": [
+    "object"
+   ],
+   "bindings": [
+    {
+     "$ref": "crm3.Binding"
+    }
+   ],
+   "etag": "string",
+   "version": "integer"
   },
   "iam.Binding": {
    "condition": {
@@ -500,6 +584,61 @@
    "publicKeyData": "string",
    "validAfterTime": "string",
    "validBeforeTime": "string"
+  },
+  "iam2.GoogleIamV2DenyRule": {
+   "denialCondition": {
+    "$ref": "iam2.GoogleTypeExpr"
+   },
+   "deniedPermissions": [
+    "string"
+   ],
+   "deniedPrincipals": [
+    "string"
+   ],
+   "exceptionPermissions": [
+    "string"
+   ],
+   "exceptionPrincipals": [
+    "string"
+   ]
+  },
+  "iam2.GoogleIamV2ListPoliciesResponse": {
+   "nextPageToken": "string",
+   "policies": [
+    {
+     "$ref": "iam2.GoogleIamV2Policy"
+    }
+   ]
+  },
+  "iam2.GoogleIamV2Policy": {
+   "annotations": {
+    "*": "string"
+   },
+   "createTime": "string",
+   "deleteTime": "string",
+   "displayName": "string",
+   "etag": "string",
+   "kind": "string",
+   "name": "string",
+   "rules": [
+    {
+     "$ref": "iam2.GoogleIamV2PolicyRule"
+    }
+   ],
+   "uid": "string",
+   "updateTime": "string"
+  },
+  "iam2.GoogleIamV2PolicyRule": {
+   "denyRule": {
+    "$ref": "iam2.GoogleIamV2DenyRule"
+   },
+   "description": "string"
+  },
+  "iam2.GoogleTypeExpr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
   },
   "secretmanager.Binding": {
    "condition": {
@@ -589,5 +728,5 @@
    "version": "integer"
   }
  },
- "source": "Google API Discovery documents, https://<api>.googleapis.com/$discovery/rest?version=v1"
+ "source": "Google API Discovery documents, https://<api>.googleapis.com/$discovery/rest?version=<v> (v1, and v3 of Resource Manager as crm3, v2 of IAM as iam2)"
 }

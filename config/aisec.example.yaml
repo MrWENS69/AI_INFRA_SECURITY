@@ -147,6 +147,7 @@ collect:
   #   every_hours: 24
   # - kind: version-match       # every product version the inventories show -> OSV advisories (KEV first)
   #   inventories_from: [recon-k8s, recon-host]
+  #   nvd: true                 # + nginx, Redis, PostgreSQL... by CPE name in the NVD (slower; NVD_API_KEY helps)
   #   every_hours: 24
   # - kind: mcp-gateway-log     # decisions of aisec mcp-gateway (withheld tools, injected results)
   #   path: out/mcp-gateway.jsonl

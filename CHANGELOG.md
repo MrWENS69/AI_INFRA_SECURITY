@@ -5,6 +5,38 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec research versions --nvd` (and `nvd: true` on the `version-match` collector): server software that has no
+  package in OSV is looked up in the NVD by CPE name, from the tag of its official image: nginx, Apache httpd,
+  HAProxy, Redis, Memcached, PostgreSQL, MariaDB, MySQL, MongoDB, BusyBox, Python and PHP (each CPE checked
+  against the NVD API with an old version). One finding per product version with the fixed version when the NVD
+  gives one; requests are spaced for the NVD's rate limit and cached for a day; a CVE filed against every version
+  without a bound is left out and counted. Without the flag these products are listed as known to the NVD only.
+  Tests replay NVD answers recorded on 2026-12-22. (#224)
+- `aisec paths --kubehound <export>` and `aisec export bloodhound --kubehound <export>`: KubeHound's moves laid
+  over aisec's graph of the same cluster, between the nodes both tools know. A move both found keeps aisec's
+  technique and fix and is marked with KubeHound's attack names; a path whose every move inside the cluster
+  KubeHound found too is said so (and tagged `confirmed-by-kubehound` as a finding); a move only KubeHound found
+  becomes an edge that says where it comes from. On the kind lab cluster: 12 moves confirmed, 2 added, and the
+  path from the storefront Service to the node confirmed end to end. Nothing changes without the option. (#225)
+- `aisec recon gcp` reads what applies to the project from above: the allow policies of its folders and its
+  organization (their bindings count as the project's own, and the move says where the role comes from), custom
+  roles of the organization, and the deny policies attached to the project, a folder or the organization (a
+  permission a rule names is taken from the principals it names, whatever grants it). IAM conditions that only
+  bound the time are decided when the inventory is read, so an expired grant is not a move. What cannot be read
+  or decided is listed instead of guessed: levels the identity may not read (`gcp-policy-not-read`), other
+  conditions (`gcp-condition-not-evaluated`), deny rules with a tag condition or a group exception
+  (`gcp-deny-rule-not-applied`). The six new calls are in the Discovery extract (Resource Manager v3, IAM v2) and
+  in the lab; the semantics follow Google's IAM documentation. (#218)
+- Host packages of **Rocky Linux and AlmaLinux**: `aisec recon host` lists rpm packages (name, epoch and
+  version, source rpm) and `aisec research versions` looks them up in OSV under `Rocky Linux:<n>` /
+  `AlmaLinux:<n>`, each source under its own name and under the names of its binaries (Rocky Linux files
+  advisories mostly by source, AlmaLinux by binary), with the distribution's rating as severity and the fixed
+  version to install. Verified live on the package set of the Rocky Linux 9.3 minimal container image (read with
+  rpm itself; 38 of 97 source packages with a fix to install); tests replay the recorded answers. Red Hat
+  Enterprise Linux, CentOS Stream, Fedora, Amazon Linux, Oracle Linux and SUSE are reported as not covered. (#223)
+
 ## v0.4.0 - 2026-12-22 - the universal scan, GCP and Azure attack graphs, KubeHound
 
 Helm chart 0.3.0 (appVersion 0.4.0).

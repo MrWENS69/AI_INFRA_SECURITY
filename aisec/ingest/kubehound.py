@@ -18,27 +18,17 @@ of the kind lab cluster (tests/fixtures/kubehound/).
 from __future__ import annotations
 
 from aisec.core.models import Finding, Severity
+from aisec.paths.kubehound import FORMAT, REFERENCE, SERVICE, mapped
+from aisec.paths.kubehound import props as _props
 
-FORMAT = "kubehound-paths"
-REFERENCE = "https://kubehound.io/reference/attacks/{}/"
 # EndpointExposureType in KubeHound's source (pkg/kubehound/models/shared/constants.go). On the kind lab every
 # Kubernetes Service comes out as 3, a ClusterIP one included, and container ports as 1 or 2: the value says how
 # KubeHound found the endpoint, not that the internet reaches it. aisec's own graph decides that.
 EXPOSURE = {0: "none", 1: "container port", 2: "node IP", 3: "service", 4: "public"}
-SERVICE = 3
 
 
 def detect(data) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
-
-
-def _one(value):
-    """A property value: the exporter writes plain values, the graph itself stores lists of one."""
-    return value[0] if isinstance(value, list) and len(value) == 1 else value
-
-
-def _props(element: dict) -> dict:
-    return {k: _one(v) for k, v in (element.get("properties") or {}).items()}
 
 
 def describe(vertex: dict) -> str:
@@ -64,33 +54,6 @@ def describe(vertex: dict) -> str:
     if label == "Volume":
         return f"volume {name} ({p.get('type')}{' ' + str(p['sourcePath']) if p.get('sourcePath') else ''}) of {ns}"
     return f"{label.lower()} {where}"
-
-
-def node_id(vertex: dict) -> str | None:
-    """The node of aisec's Kubernetes graph this vertex is, when there is one."""
-    p, label = _props(vertex), vertex.get("label", "")
-    ns, name = p.get("namespace") or "", p.get("name") or ""
-    if label == "Pod":
-        return f"pod:{ns}/{name}"
-    if label == "Container":
-        return f"pod:{ns}/{p.get('pod')}"
-    if label == "Identity" and p.get("type") == "ServiceAccount":
-        return f"sa:{ns}/{name}"
-    if label == "Endpoint" and p.get("serviceEndpoint") and p.get("exposure", 0) >= SERVICE:
-        return f"k8s-svc:{ns}/{p['serviceEndpoint']}"   # below that, serviceEndpoint is a port name, not a Service
-    if label == "Node":
-        return "node:cluster"
-    return None
-
-
-def mapped(elements: list[dict]) -> list[str]:
-    """The path as aisec graph nodes, in order, without repeats (a pod and its container are one node)."""
-    out: list[str] = []
-    for vertex in elements[0::2]:
-        nid = node_id(vertex)
-        if nid and (not out or out[-1] != nid):
-            out.append(nid)
-    return out
 
 
 def confirms(elements: list[dict], path: list[str]) -> bool:

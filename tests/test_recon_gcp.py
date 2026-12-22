@@ -15,7 +15,19 @@ from aisec.collectors.cloud.gcp import CALLS, GcpRecon
 from aisec.core.models import Severity
 from aisec.ingest import gcp as gcp_findings
 from aisec.paths import ADMIN, INTERNET, K8S_ADMIN, build_graph, combine, inventory_findings
-from aisec.paths.gcp import KNOWN_ROLES, WATCHED, Project, open_ports
+from aisec.paths.gcp import (
+    ACTIVE,
+    CREATE_KEY,
+    EXPIRED,
+    KNOWN_ROLES,
+    NOT_EVALUATED,
+    NOT_STARTED,
+    WATCHED,
+    Project,
+    condition_state,
+    deny_form,
+    open_ports,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
@@ -70,10 +82,12 @@ def _edges(g):
 def test_the_calls_are_the_ones_google_publishes():
     published = {name: (m["http"], m["path"]) for name, m in CONTRACT["methods"].items()}
     assert CALLS == published
-    # reads only: list, get, getIamPolicy (two of those are POST in the Discovery documents)
-    assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList") for name in CALLS)
-    assert {n for n, (verb, _) in CALLS.items() if verb == "POST"} == {"crm.projects.getIamPolicy",
-                                                                     "iam.projects.serviceAccounts.getIamPolicy"}
+    # reads only: list, get, getIamPolicy, getAncestry (some of those are POST in the Discovery documents)
+    assert all(name.rsplit(".", 1)[1] in ("list", "get", "getIamPolicy", "aggregatedList", "getAncestry", "listPolicies")
+               for name in CALLS)
+    assert {n for n, (verb, _) in CALLS.items() if verb == "POST"} == {
+        "crm.projects.getIamPolicy", "iam.projects.serviceAccounts.getIamPolicy", "crm.projects.getAncestry",
+        "crm3.folders.getIamPolicy", "crm3.organizations.getIamPolicy"}
 
 
 def _check(value, kind, where):
@@ -112,10 +126,12 @@ def test_the_lab_answers_in_googles_shapes(run):
 
 def test_only_reads_reach_the_api(lab, run):
     for verb, path in lab.seen:
-        assert verb == "GET" or (verb == "POST" and path.endswith(":getIamPolicy")), (verb, path)
+        assert verb == "GET" or (verb == "POST" and path.endswith((":getIamPolicy", ":getAncestry"))), (verb, path)
     templates = [re.compile("/" + re.sub(r"\{[^}]+\}", "[^/]+", re.escape(path).replace(r"\{", "{").replace(r"\}", "}")) + "$")
                  for _, path in CALLS.values()]
-    assert all(any(t.match(path) for t in templates) for _, path in lab.seen)
+    assert all(any(t.match(path) for t in templates) for _, path in lab.raw)
+    # a deny policy's attachment point is one path segment: its slashes are sent as %2F, as Google asks
+    assert ("GET", "/v2/policies/cloudresourcemanager.googleapis.com%2Fprojects%2Fexample-project/denypolicies") in lab.raw
     port = lab.server_address[1]
     for verb in ("PUT", "PATCH", "DELETE", "POST"):   # the lab itself changes nothing
         r = requests.request(verb, f"http://127.0.0.1:{port}/compute/v1/projects/{P}/global/firewalls", timeout=5)
@@ -138,7 +154,9 @@ def test_inventory_keeps_names_and_flags_never_values(run):
     assert inv["roles"]["roles/editor"] == ["compute.instances.create", "iam.serviceAccountKeys.create"]
     assert inv["roles"]["roles/viewer"] == [] and all(set(perms) <= WATCHED for perms in inv["roles"].values())
     assert [b for b in inv["bindings"] if b["conditional"]] == [
-        {"role": "roles/owner", "members": ["user:contractor@example.com"], "conditional": True}]
+        {"role": "roles/owner", "members": ["user:contractor@example.com"], "conditional": True,
+         "condition": {"title": "until-2027", "expression": 'request.time < timestamp("2027-01-01T00:00:00Z")',
+                       "state": "active"}}]
     cluster = inv["gke_clusters"][0]
     assert cluster["public"] and cluster["authorized_networks"] == {"enabled": False, "cidrs": []}
     assert [(p["name"], p["service_account"], p["metadata_mode"]) for p in cluster["node_pools"]] == [
@@ -176,7 +194,9 @@ def test_attack_paths_of_the_lab_project(inv):
 
 def test_what_is_left_out_is_left_out(inv):
     p = Project(inv)
-    assert p.conditional == 1 and "user:contractor@example.com" not in p.nodes   # IAM conditions are not evaluated
+    # a time bound that still holds is a grant; the office-hours condition of the organization is not evaluated
+    assert p.conditional == 1 and [u["title"] for u in p.unevaluated] == ["office-hours"]
+    assert "user:contractor@example.com" in p.nodes and "group:oncall@example.com" not in p.nodes
     assert not any("cloudservices" in node for node in p.grants)                # Google-managed service agent
     agent = "service-123456789012@" + "compute-system.iam.gserviceaccount.com"   # a Google-managed service agent
     assert p.principal(f"serviceAccount:{agent}") is None
@@ -268,7 +288,11 @@ def test_single_step_findings(inv):
         found.setdefault(f.rule_id, []).append(f)
     assert set(found) == {"gcp-firewall-open-to-internet", "gcp-sa-user-managed-key", "gcp-sa-basic-role",
                           "gcp-bucket-public", "gcp-instance-default-sa-full-scope", "gcp-instance-metadata-secrets",
-                          "gcp-gke-control-plane-open", "gcp-gke-node-metadata-exposed", "gcp-gke-default-node-sa"}
+                          "gcp-gke-control-plane-open", "gcp-gke-node-metadata-exposed", "gcp-gke-default-node-sa",
+                          "gcp-condition-not-evaluated", "gcp-deny-rule-not-applied"}
+    assert "roles/editor on organization 500000000001: office-hours" in found["gcp-condition-not-evaluated"][0].description
+    assert "no-service-account-keys (organization 500000000001)" in found["gcp-deny-rule-not-applied"][0].description
+    assert "gcp-policy-not-read" not in found   # every level was read
     assert all(f.source == "recon-gcp" and f.cloud == "gcp" and f.location == P and f.remediation for fs in found.values() for f in fs)
     assert [f.resource for f in found["gcp-firewall-open-to-internet"]] == ["firewall allow-web-admin"]   # not 9000, not the disabled rule
     assert "22 (SSH), 3389 (RDP)" in found["gcp-firewall-open-to-internet"][0].title
@@ -296,7 +320,14 @@ def test_cli_writes_the_inventory_and_ingest_reads_it(lab, tmp_path, capsys):
     code = main(["recon", "gcp", "--project", P, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--paths"])
     printed = capsys.readouterr().out
-    assert code == 0 and "7 service accounts" in printed and "1 binding(s) with an IAM condition" in printed
+    assert code == 0 and "7 service accounts" in printed
+    assert "1 binding(s) with an IAM condition are not evaluated (left out of the graph): office-hours" in printed
+    assert "hierarchy: folder 400000000001, organization 500000000001; 2 of 2 inherited allow policies read, " \
+           "2 deny policy(ies)" in printed
+    assert "1 binding(s) with a time bound that has passed" in printed
+    assert f"deny policy reports-no-keys takes iam.serviceAccountKeys.create from {sa('reports')}" in printed
+    assert "deny rule not applied (the paths are shown as if it did not exist): no-service-account-keys " \
+           "(organization 500000000001): its exceptions name a group or a pool" in printed
     assert "project owner (example-project)" in printed
     findings = ingest.load_file(out)
     assert {f.source for f in findings} == {"attack-path", "recon-gcp"}
@@ -344,3 +375,167 @@ def test_the_token_is_sent_as_a_bearer_and_never_stored(lab, monkeypatch):
     assert access_token() == fake
     inv = GcpRecon(P, endpoint=f"http://127.0.0.1:{lab.server_address[1]}", token=fake, session=Spy(), now=NOW).collect()
     assert sent == {"Authorization": f"Bearer {fake}"} and fake not in json.dumps(inv)
+
+
+# ---------------------------------------------------------------- what applies from above (#218)
+FOLDER, ORG = "folder 400000000001", "organization 500000000001"
+
+
+def test_roles_set_on_the_folder_and_the_organization_are_the_projects_too(inv):
+    assert [(a["type"], a["id"], len(a["bindings"])) for a in inv["ancestors"]] == [
+        ("folder", "400000000001", 2), ("organization", "500000000001", 3)] and inv["not_read"] == []
+    assert inv["roles"]["organizations/500000000001/roles/keyRotator"] == [CREATE_KEY]   # a custom role of the organization
+    edges = _edges(build_graph(inv))
+    owner = edges[("group:platform-admins@example.com", ADMIN)]
+    assert owner.technique == "project owner (roles/owner, inherited from folder 400000000001)" and owner.cost == 0
+    assert owner.fix.endswith("on folder 400000000001")
+    security = edges[("group:security@example.com", ADMIN)]
+    assert "from roles/iam.securityAdmin, inherited from organization 500000000001" in security.technique
+    assert security.fix == "Remove roles/iam.securityAdmin of group security@example.com on organization 500000000001"
+
+    # the same Owner binding, on the project or on the folder: the same path to project owner
+    on_project = build_graph(inv).shortest(ADMIN)
+    moved = copy.deepcopy(inv)
+    binding = next(b for b in moved["bindings"] if b["role"] == "roles/owner" and not b["conditional"])
+    moved["bindings"].remove(binding)
+    assert build_graph(moved).shortest(ADMIN) is None   # without the binding nobody reachable owns the project
+    moved["ancestors"][0]["bindings"].append(binding)
+    on_folder = build_graph(moved).shortest(ADMIN)
+    assert on_folder.nodes == on_project.nodes == [INTERNET, f"gsa:{sa('deployer')}", ADMIN]
+    assert on_folder.cost == on_project.cost and "inherited from folder 400000000001" in on_folder.edges[-1].technique
+    basic = {f.resource: f.title for f in gcp_findings.parse(moved) if f.rule_id == "gcp-sa-basic-role"}
+    assert basic[f"service account {sa('deployer')}"].endswith("holds roles/owner on the project (inherited from folder 400000000001)")
+    # the resource's own binding is named first, then the project's, then the nearest level above
+    p = Project(inv)
+    assert p.why(f"gsa:{DEFAULT_SA}", CREATE_KEY)[1:] == (True, "the project")
+    assert p.why("group:security@example.com", CREATE_KEY) == (
+        "organizations/500000000001/roles/keyRotator", True, ORG)
+
+
+def test_a_deny_policy_takes_the_permission_whatever_grants_it(inv):
+    assert [(d["name"], d["attached_to"], len(d["rules"])) for d in inv["deny_policies"]] == [
+        ("reports-no-keys", "project", 1), ("no-service-account-keys", ORG, 2)]
+    assert deny_form(CREATE_KEY) == "iam.googleapis.com/serviceAccountKeys.create"
+    assert deny_form("resourcemanager.projects.setIamPolicy") == "cloudresourcemanager.googleapis.com/projects.setIamPolicy"
+    reports, app = f"gsa:{sa('reports')}", f"gsa:{sa('app')}"
+    p = Project(inv)
+    # reports holds Service Account Key Admin on the project: the deny policy removes the key-creation move
+    assert "roles/iam.serviceAccountKeyAdmin" in {role for _, role, _ in p.grants[reports]}
+    assert p.why(reports, CREATE_KEY) is None and p.denies(reports, CREATE_KEY) == "reports-no-keys"
+    assert (reports, CREATE_KEY, "reports-no-keys") in p.denied
+    assert Project(inv).blocked() == [(reports, CREATE_KEY, "reports-no-keys")]
+    assert (reports, app) not in _edges(build_graph(inv))
+    without = copy.deepcopy(inv)
+    without["deny_policies"] = []
+    key = _edges(build_graph(without))[(reports, app)]
+    assert "create a key" in key.technique and "roles/iam.serviceAccountKeyAdmin on the project" in key.technique
+    # another principal with the same permission is not denied by that rule
+    assert p.why(f"gsa:{DEFAULT_SA}", CREATE_KEY) and "create a key" in _edges(build_graph(inv))[(f"gsa:{DEFAULT_SA}", app)].technique
+
+    # rules that cannot be decided from the inventory are not applied, and said so
+    assert p.deny_unevaluated == [
+        f"no-service-account-keys ({ORG}): its exceptions name a group or a pool, whose members are not known",
+        f"no-service-account-keys ({ORG}): it has a condition on resource tags"]
+
+    def deny(principals, permissions, exceptions=(), exception_permissions=()):
+        other = copy.deepcopy(inv)
+        other["deny_policies"] = [{"name": "t", "attached_to": "project", "rules": [{
+            "denied_principals": list(principals), "exception_principals": list(exceptions),
+            "denied_permissions": list(permissions), "exception_permissions": list(exception_permissions),
+            "condition": ""}]}]
+        return Project(other)
+
+    everyone, default = "principalSet://goog/public:all", f"gsa:{DEFAULT_SA}"
+    one = "principal://iam.googleapis.com/projects/-/serviceAccounts/" + DEFAULT_SA
+    # the three permission groups Google documents, and nothing looser
+    for group in ("iam.googleapis.com/serviceAccountKeys.*", "iam.googleapis.com/*.create", "iam.googleapis.com/*.*"):
+        assert deny([everyone], [group]).why(default, CREATE_KEY) is None, group
+    for other in ("iam.googleapis.com/serviceAccounts.*", "iam.googleapis.com/*.delete", "storage.googleapis.com/*.*",
+                  "iam.googleapis.com/serviceAccountKeys.creat*", "*"):
+        assert deny([everyone], [other]).why(default, CREATE_KEY), other
+    # principals: one service account, every service account of the project or of a level above it, a user
+    assert deny([one], ["iam.googleapis.com/*.*"]).why(default, CREATE_KEY) is None
+    sas = "principalSet://cloudresourcemanager.googleapis.com/{}/type/ServiceAccount"
+    assert deny([sas.format("projects/123456789012")], ["iam.googleapis.com/*.*"]).why(default, CREATE_KEY) is None
+    assert deny([sas.format("folders/400000000001")], ["iam.googleapis.com/*.*"]).why(default, CREATE_KEY) is None
+    assert deny([sas.format("folders/499999999999")], ["iam.googleapis.com/*.*"]).why(default, CREATE_KEY)
+    assert deny(["principal://goog/subject/wens@example.com"], ["cloudresourcemanager.googleapis.com/*.*"]).why(
+        "user:wens@example.com", "resourcemanager.projects.setIamPolicy") is None
+    # a group is denied as the group a binding names; whether another principal is a member is not known
+    group = "principalSet://goog/group/security@example.com"
+    assert deny([group], ["iam.googleapis.com/*.*"]).why("group:security@example.com", CREATE_KEY) is None
+    assert deny([group], ["iam.googleapis.com/*.*"]).why(default, CREATE_KEY)
+    # exceptions: a principal, a permission
+    assert deny([everyone], ["iam.googleapis.com/*.*"], exceptions=[one]).why(default, CREATE_KEY)
+    assert deny([everyone], ["iam.googleapis.com/*.*"],
+                exception_permissions=["iam.googleapis.com/serviceAccountKeys.create"]).why(default, CREATE_KEY)
+
+
+def test_conditions_that_only_bound_the_time_are_decided():
+    def at(expression):
+        return condition_state(expression, NOW)
+
+    assert at('request.time < timestamp("2027-01-01T00:00:00Z")') == ACTIVE
+    assert at("request.time < timestamp('2025-06-30T00:00:00.000Z')") == EXPIRED     # the form Google's guide shows
+    assert at("request.time > timestamp('2027-03-01T00:00:00+01:00')") == NOT_STARTED
+    assert at("request.time >= timestamp('2026-12-01T00:00:00Z') && request.time <= timestamp('2026-12-31T00:00:00Z')") == ACTIVE
+    assert at("request.time > timestamp('2026-01-01T00:00:00Z') && request.time < timestamp('2026-06-01T00:00:00Z')") == EXPIRED
+    for other in ("request.time.getHours('Europe/Paris') >= 9", "resource.name.startsWith('projects/_/buckets/x')",
+                  "request.time < timestamp('2027-01-01T00:00:00Z') || true", "request.time < timestamp('tomorrow')",
+                  "request.time < timestamp('2027-01-01T00:00:00')", ""):
+        assert at(other) == NOT_EVALUATED, other
+
+
+def test_an_expired_grant_is_not_a_move_and_an_unknown_condition_is_listed(inv):
+    p = Project(inv)
+    assert p.expired == 1 and "user:former-contractor@example.com" not in p.nodes      # until mid-2025: over
+    assert "user:contractor@example.com" in p.grants                                    # until 2027: still a grant
+    assert p.unevaluated == [{"role": "roles/editor", "title": "office-hours", "on": ORG,
+                              "expression": "request.time.getHours('Europe/Paris') >= 9 && "
+                                            "request.time.getHours('Europe/Paris') <= 18"}]
+    edges = _edges(build_graph(inv))
+    assert ("user:contractor@example.com", ADMIN) in edges and ("user:former-contractor@example.com", ADMIN) not in edges
+    # the same inventory read after the bound has passed: decided when it was collected, so collect again
+    later = copy.deepcopy(inv)
+    next(b for b in later["bindings"] if b["conditional"])["condition"]["state"] = EXPIRED
+    assert ("user:contractor@example.com", ADMIN) not in _edges(build_graph(later))
+    # an inventory written before conditions were read: left out, as before
+    old = copy.deepcopy(inv)
+    del next(b for b in old["bindings"] if b["conditional"])["condition"]
+    assert "user:contractor@example.com" not in Project(old).grants and Project(old).conditional == 2
+
+
+def test_levels_that_cannot_be_read_are_said(tmp_path, capsys):
+    scenario = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    del scenario["ancestorPolicies"]["organizations/500000000001"]     # no access on the organization
+    scenario["denyUnreadable"] = ["organizations/500000000001"]
+    server = LAB["serve"](0, scenario=scenario)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        recon = GcpRecon(P, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW)
+        got = recon.collect()
+    finally:
+        server.shutdown()
+    assert got["not_read"] == ["allow policy of organization 500000000001", "deny policies of organization 500000000001"]
+    assert got["ancestors"][1]["bindings"] is None and len(got["ancestors"][0]["bindings"]) == 2   # the folder was read
+    assert [d["name"] for d in got["deny_policies"]] == ["reports-no-keys"]
+    assert {(e["call"], e["status"], e["reason"]) for e in got["errors"]} == {
+        ("crm3.organizations.getIamPolicy", 403, "PERMISSION_DENIED"), ("iam2.policies.listPolicies", 403, "PERMISSION_DENIED")}
+    g = build_graph(got)   # still a graph, without what the organization grants
+    assert ("group:security@example.com", ADMIN) not in _edges(g) and ("group:platform-admins@example.com", ADMIN) in _edges(g)
+    finding = next(f for f in gcp_findings.parse(got) if f.rule_id == "gcp-policy-not-read")
+    assert finding.severity == Severity.LOW and "allow policy of organization 500000000001" in finding.description
+    assert "2 IAM policies above project example-project could not be read" == finding.title
+    # a project with nothing above it: one call, nothing to report
+    flat = json.loads((ROOT / "lab" / "gcp" / "scenario.json").read_text())
+    for key in ("ancestry", "ancestorPolicies", "denyPolicies"):
+        del flat[key]
+    flat["projectPolicy"]["bindings"] = [b for b in flat["projectPolicy"]["bindings"] if "condition" not in b]
+    server = LAB["serve"](0, scenario=flat)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        alone = GcpRecon(P, endpoint=f"http://127.0.0.1:{server.server_address[1]}", now=NOW).collect()
+    finally:
+        server.shutdown()
+    assert alone["ancestors"] == [] and alone["deny_policies"] == [] and alone["not_read"] == [] and alone["errors"] == []
+

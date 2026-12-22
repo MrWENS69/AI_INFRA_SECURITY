@@ -61,7 +61,8 @@ def cmd_export_bloodhound(args) -> int:
     from aisec.exports import bloodhound
 
     inventories = [json.loads(Path(f).read_text()) for f in args.inventories]
-    payload = bloodhound.export(inventories, args.crown_jewel or ())
+    kubehound = json.loads(Path(args.kubehound).read_text()) if args.kubehound else None
+    payload = bloodhound.export(inventories, args.crown_jewel or (), kubehound)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(payload, indent=1))
     g = payload["graph"]
@@ -164,6 +165,8 @@ def register(sub) -> None:
     exb = exs.add_parser("bloodhound", help="attack paths as a BloodHound OpenGraph payload (explore them in BloodHound CE)")
     exb.add_argument("inventories", nargs="+", help="aisec inventories (recon aws / k8s); AWS + Kubernetes give the EKS graph")
     exb.add_argument("--out", default="out/aisec.opengraph.json")
+    exb.add_argument("--kubehound", metavar="FILE",
+                     help="KubeHound's paths of the same cluster: its moves as edges or as a confirmation of aisec's")
     exb.add_argument("--crown-jewel", action="append", metavar="GLOB",
                      help="asset that matters most (name / ARN glob, or namespace:<glob>); repeatable")
     exb.set_defaults(fn=cmd_export_bloodhound)

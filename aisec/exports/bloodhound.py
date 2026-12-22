@@ -85,6 +85,10 @@ def to_opengraph(graph: AttackGraph) -> dict:
             props["choke_score"] = chokes[e.fix]
         if e.residual:
             props["after_fix"] = f"{e.residual[0]} (cost {e.residual[1]})"
+        if e.origin:
+            props["found_by"] = e.origin          # a move only another tool found (KubeHound)
+        if e.confirmed:
+            props["also_found_by"] = e.confirmed  # aisec's move, found by another tool too
         edges.append({"kind": edge_kind(e.technique),
                       "start": {"match_by": "id", "value": node_id(e.src)},
                       "end": {"match_by": "id", "value": node_id(e.dst)},
@@ -92,7 +96,9 @@ def to_opengraph(graph: AttackGraph) -> dict:
     return {"metadata": {"source_kind": SOURCE_KIND}, "graph": {"nodes": nodes, "edges": edges}}
 
 
-def export(inventories: list[dict], crown_jewels: list[str] | tuple[str, ...] = ()) -> dict:
-    """One payload for one or several inventories (AWS and Kubernetes together give the EKS graph)."""
+def export(inventories: list[dict], crown_jewels: list[str] | tuple[str, ...] = (),
+           kubehound: dict | None = None) -> dict:
+    """One payload for one or several inventories (AWS and Kubernetes together give the EKS graph); with
+    KubeHound's paths of the cluster, its moves are edges too (``found_by``) or confirm aisec's (``also_found_by``)."""
     inv = inventories[0] if len(inventories) == 1 else combine(inventories)
-    return to_opengraph(build_graph(inv, crown_jewels))
+    return to_opengraph(build_graph(inv, crown_jewels, kubehound))

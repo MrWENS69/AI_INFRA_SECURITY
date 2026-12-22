@@ -17,6 +17,7 @@ from aisec.paths.gcp import (
     READ_OBJECTS,
     STALE_KEY_DAYS,
     Project,
+    applies,
     is_default_compute_sa,
 )
 from aisec.paths.graph import INTERNET, OPEN_CIDRS
@@ -86,17 +87,21 @@ def parse(inv: dict) -> list[Finding]:
                 "secret, a repository): it does not expire by itself and a leak is enough to act as the account.",
                 f"service account {email}", "Delete the keys and use an attached service account or workload "
                 "identity federation; enforce the constraint iam.disableServiceAccountKeyCreation.")
-        anyone = sorted({b["role"] for b in sa.get("bindings", []) if not b.get("conditional")
+        anyone = sorted({b["role"] for b in sa.get("bindings", []) if applies(b)
                          and set(b.get("members", [])) & set(PUBLIC_MEMBERS)})
         if anyone:
             add("gcp-sa-public-binding", Severity.CRITICAL, f"Anyone can use service account {email}",
                 f"Its IAM policy grants {', '.join(anyone)} to allUsers or allAuthenticatedUsers.",
                 f"service account {email}", "Remove allUsers / allAuthenticatedUsers from the policy of the "
                 "service account.", public=True)
-        basic = sorted({b["role"] for b in gcp.get("bindings", []) if b.get("role") in BASIC_ROLES
-                        and not b.get("conditional") and f"serviceAccount:{email}" in b.get("members", [])})
+        above = [(b, f"{a['type']} {a['id']}") for a in gcp.get("ancestors") or [] for b in a.get("bindings") or []]
+        held = [(b["role"], level) for b, level in [(b, "") for b in gcp.get("bindings", [])] + above
+                if b.get("role") in BASIC_ROLES and applies(b) and f"serviceAccount:{email}" in b.get("members", [])]
+        basic = sorted({role for role, _ in held})
+        inherited = sorted({level for _, level in held if level})
         if basic and not sa.get("disabled"):
-            add("gcp-sa-basic-role", Severity.HIGH, f"Service account {email} holds {', '.join(basic)} on the project",
+            add("gcp-sa-basic-role", Severity.HIGH, f"Service account {email} holds {', '.join(basic)} on the project"
+                + (f" (inherited from {', '.join(inherited)})" if inherited else ""),
                 ("It is the Compute Engine default service account, which every instance and GKE node runs as "
                  "unless another one is chosen. " if sa.get("default") else "")
                 + "A basic role covers nearly every service: whoever gets a token of this account controls "
@@ -106,7 +111,7 @@ def parse(inv: dict) -> list[Finding]:
                    if sa.get("default") else "."))
 
     for b in gcp.get("buckets", []):
-        roles = sorted({x["role"] for x in b.get("bindings", []) if not x.get("conditional")
+        roles = sorted({x["role"] for x in b.get("bindings", []) if applies(x)
                         and set(x.get("members", [])) & set(PUBLIC_MEMBERS)})
         if roles:
             readable = p.can(INTERNET, READ_OBJECTS, ("bucket", b["name"]))
@@ -115,6 +120,34 @@ def parse(inv: dict) -> list[Finding]:
                 f"Its IAM policy grants {', '.join(roles)} to allUsers or allAuthenticatedUsers.",
                 f"bucket {b['name']}", "Remove the public members and enforce public access prevention on the "
                 "bucket (or on the organization).", category="data", public=True)
+
+    if gcp.get("not_read"):
+        add("gcp-policy-not-read", Severity.LOW,
+            f"{len(gcp['not_read'])} IAM polic{'ies' if len(gcp['not_read']) > 1 else 'y'} above project {project} "
+            "could not be read",
+            "Not read: " + "; ".join(gcp["not_read"]) + ". Roles granted on a folder or the organization apply to "
+            "the project, and deny policies attached there remove permissions in it: the attack paths of this "
+            "project are computed without them, so a path may be missing and a path may be shown that a deny "
+            "policy blocks.", f"project {project}",
+            "Run the inventory with an identity that may read them (resourcemanager.folders.getIamPolicy / "
+            "resourcemanager.organizations.getIamPolicy on those levels; the Deny Reviewer role for deny policies), "
+            "or confirm these levels by hand.")
+    if p.unevaluated:
+        shown = "; ".join(f"{u['role']} on {u['on'] or 'the project'}: {u['title'] or u['expression'][:80]}"
+                          for u in p.unevaluated[:8])
+        add("gcp-condition-not-evaluated", Severity.LOW,
+            f"{len(p.unevaluated)} role binding(s) with an IAM condition were not evaluated",
+            f"Left out of the attack paths, because the condition depends on the request or the resource: {shown}"
+            + ("; ..." if len(p.unevaluated) > 8 else "") + ". Only conditions that bound the time are decided.",
+            f"project {project}", "Review these bindings by hand: a condition narrows a grant, it does not remove it.")
+
+    if p.deny_unevaluated:
+        add("gcp-deny-rule-not-applied", Severity.LOW,
+            f"{len(p.deny_unevaluated)} deny rule(s) were not applied to the attack paths",
+            "Not decided from the inventory: " + "; ".join(p.deny_unevaluated[:8])
+            + ("; ..." if len(p.deny_unevaluated) > 8 else "") + ". The paths are shown as if these rules did "
+            "not exist, so one of them may be blocked.", f"project {project}",
+            "Check by hand whether one of these rules covers a principal on a path.")
 
     for inst in gcp.get("instances", []):
         email = inst.get("service_account", "")

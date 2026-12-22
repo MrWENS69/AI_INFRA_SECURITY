@@ -356,16 +356,19 @@ def cmd_research_gaps(args) -> int:
 def cmd_research_versions(args) -> int:
     from aisec.collectors.intel import versions
 
-    doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache)
+    doc = versions.run(args.inventory, intel_dir=args.intel, cache_dir=args.cache, nvd=args.nvd)
     found, looked_up, unknown = doc["findings"], doc["looked_up"], doc["not_looked_up"]
     kev = sum("kev" in f.get("tags", []) for f in found)
     products = [f for f in found if "version-correlation" in f.get("tags", [])]
-    print(f"{len(looked_up)} product version(s) looked up in OSV: {len(products)} with known vulnerabilities"
+    by_cpe = sum(1 for c in looked_up if c.get("cpe"))
+    where = "OSV" + (f" ({len(looked_up) - by_cpe}) and the NVD ({by_cpe})" if by_cpe else "")
+    print(f"{len(looked_up)} product version(s) looked up in {where}: {len(products)} with known vulnerabilities"
           + (f"; {kev} finding(s) with a vulnerability exploited in the wild (CISA KEV)" if kev else ""))
     for f in sorted(found, key=lambda f: -Severity.parse(f["severity"])):
         if f in products or Severity.parse(f["severity"]) >= Severity.HIGH or "kev" in f.get("tags", []):
             print(f"  [{str(f['severity']).upper()}] {f['title']}  ({f['location']})")
     for reason, what in (("floating tag", "whose image tag is not an exact version (it follows the latest patch release)"),
+                         ("in the NVD only", "known to the NVD only (add --nvd)"),
                          ("no known package", "with a version but no known package in OSV")):
         some = [u for u in unknown if str(u.get("reason", "no known package")).startswith(reason)]
         if some:
@@ -570,6 +573,9 @@ def register(sub) -> None:
     rv.add_argument("inventory", nargs="+", help="inventory files (recon k8s / host / web / net), any mix")
     rv.add_argument("--intel", default="data/intel", help="intel cache with the CISA KEV catalog (aisec intel update)")
     rv.add_argument("--cache", default="data", help="advisory cache directory (an osv/ folder is created in it)")
+    rv.add_argument("--nvd", action="store_true",
+                    help="also look up server software without an OSV package (nginx, Redis, PostgreSQL...) in the NVD "
+                         "by CPE name; slower: 5 requests per 30 s without NVD_API_KEY")
     rv.add_argument("--out", help="aisec findings JSON (feed it to aisec run -i)")
     rv.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 at or above this severity")
     rv.set_defaults(fn=cmd_research_versions)

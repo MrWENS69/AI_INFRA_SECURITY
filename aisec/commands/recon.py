@@ -28,7 +28,7 @@ def cmd_recon_aws(args) -> int:
 
 def cmd_recon_gcp(args) -> int:
     from aisec.collectors.cloud.gcp import GcpRecon
-    from aisec.paths.gcp import Project
+    from aisec.paths.gcp import NOT_EVALUATED, Project
 
     recon = GcpRecon(project=args.project, endpoint=args.endpoint)
     if not recon.endpoint and not recon.token:
@@ -41,9 +41,27 @@ def cmd_recon_gcp(args) -> int:
           f"{len(inv['bindings'])} project bindings, {len(inv['firewalls'])} firewall rules, "
           f"{len(inv['gke_clusters'])} GKE clusters, {len(inv['buckets'])} buckets, {len(inv['secrets'])} secrets "
           f"(names only) -> {args.out}")
-    skipped = Project(inv).conditional
-    if skipped:
-        print(f"note: {skipped} binding(s) with an IAM condition are not evaluated (left out of the graph)")
+    above = inv.get("ancestors") or []
+    if above or inv.get("deny_policies"):
+        read = sum(1 for a in above if a["bindings"] is not None)
+        print(f"hierarchy: {', '.join(a['type'] + ' ' + a['id'] for a in above) or 'no folder or organization'}; "
+              f"{read} of {len(above)} inherited allow policies read, {len(inv.get('deny_policies') or [])} deny "
+              "policy(ies)")
+    for level in inv.get("not_read") or []:
+        print(f"note: {level} could not be read: what it grants or denies in this project is not in the graph")
+    p = Project(inv)
+    if p.expired:
+        print(f"note: {p.expired} binding(s) with a time bound that has passed (or not begun) are not moves")
+    if p.conditional:
+        # named from the bindings of the project and of the levels above; those set on one resource are counted only
+        wide = [b.get("condition") or {} for b in [*inv["bindings"], *(b for a in above for b in a["bindings"] or [])]]
+        named = sorted({c.get("title") or str(c.get("expression", ""))[:60] for c in wide if c.get("state") == NOT_EVALUATED})
+        print(f"note: {p.conditional} binding(s) with an IAM condition are not evaluated (left out of the graph)"
+              + (": " + "; ".join(named[:6]) if named else ""))
+    for node, perm, policy in p.blocked():
+        print(f"deny policy {policy} takes {perm} from {node.partition(':')[2]}: the moves it would allow are not in the graph")
+    for rule in p.deny_unevaluated:
+        print(f"note: deny rule not applied (the paths are shown as if it did not exist): {rule}")
     for e in inv["errors"]:
         print(f"warning: {e['call']} answered {e['status']} {e['reason']}".rstrip() + ": that part is missing",
               file=sys.stderr)
@@ -212,14 +230,19 @@ def cmd_paths(args) -> int:
     invs = [json.loads(Path(f).read_text()) for f in files]
     inv = combine(invs) if len(invs) > 1 else invs[0]
     jewels = getattr(args, "crown_jewel", None) or ()
+    kubehound = json.loads(Path(args.kubehound).read_text()) if getattr(args, "kubehound", None) else None
     if args.mermaid:
         from aisec.paths import inventory_findings, mermaid
 
-        print(mermaid(inventory_findings(inv, jewels), max_paths=50))
+        print(mermaid(inventory_findings(inv, jewels, kubehound), max_paths=50))
         return 0
     if getattr(args, "validate", False):
         return _validate_paths(args, inv, tuple(jewels))
-    g = build_graph(inv, jewels)
+    try:
+        g = build_graph(inv, jewels, kubehound)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     crown = g.crown_jewels()
     if jewels and not crown:
         print(f"warning: no node matches --crown-jewel {' '.join(jewels)}")
@@ -240,13 +263,22 @@ def cmd_paths(args) -> int:
     paths = [p for p in g.paths() if args.all or len(p.edges) >= 2 or p.target in crown]
     print(f"{len(g.nodes)} nodes, {len(g.edges)} attacker moves, {len(paths)} attack path(s)"
           + (f", {len(crown)} crown jewel(s)" if crown else ""))
+    seen = g.overlays.get("kubehound")
+    if seen:
+        from aisec.paths import confirmed_by
+
+        print(f"KubeHound: {len(seen['confirmed'])} of these moves found by KubeHound too, {len(seen['added'])} move(s) "
+              f"only KubeHound found added, {seen['outside']} outside the nodes both tools know")
+        for src, dst in seen["added"]:
+            print(f"  + {labels[src]} -> {labels[dst]}: {next(e.technique for e in g.edges if (e.src, e.dst) == (src, dst))}")
     for p in paths:
         jewel = p.target in crown
         critical = g.nodes[p.target]["kind"] in ("admin", "node") or jewel
         print(f"\n[{'CRITICAL' if critical else 'HIGH'}] internet -> {'crown jewel ' if jewel else ''}"
-              f"{labels[p.target]} ({len(p.edges)} steps, cost {p.cost})")
+              f"{labels[p.target]} ({len(p.edges)} steps, cost {p.cost})"
+              + (" - every move inside the cluster also found by KubeHound" if seen and confirmed_by(p) else ""))
         for e in p.edges:
-            print(f"  {labels[e.src]} -> {labels[e.dst]}: {e.technique}")
+            print(f"  {labels[e.src]} -> {labels[e.dst]}: {e.technique}" + (f"  [{e.confirmed}]" if e.confirmed else ""))
             if e.fix:
                 print(f"      fix: {e.fix}")
     return 0
@@ -376,6 +408,9 @@ def register(sub) -> None:
     pa.add_argument("--kubeconfig", help="with --validate: kubeconfig of the lab API server")
     pa.add_argument("--api", help="with --validate: lab API server URL (kubectl proxy)")
     pa.add_argument("--out", help="with --validate: write the fresh inventory and the results here")
+    pa.add_argument("--kubehound", metavar="FILE",
+                    help="KubeHound's paths of the same cluster (scripts/kubehound_export.py): marks the moves it found "
+                         "too and adds the ones only it found")
     pa.add_argument("--crown-jewel", action="append", metavar="GLOB",
                     help="asset that matters most: name / ARN glob, or namespace:<glob> (Kubernetes); its paths come "
                          "first and get their own choke points; repeatable")
