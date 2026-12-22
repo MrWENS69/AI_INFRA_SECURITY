@@ -1868,6 +1868,10 @@ uv run aisec run -i scans/                             # e.g. "team history on p
                                                        #       4 accepted as risk (4 decisions) (-6)"
 ```
 
+The fingerprint of a finding is in the `findings-run<N>.json` file of its run. `aisec risk accept` and
+`aisec risk reopen` on a fingerprint that is not in the knowledge base say so, change nothing, write no
+event in the audit trail and exit 2: with a typo, they used to answer "accepted-risk" all the same.
+
 Accepted risks can also live in the repository, reviewed like any other change, instead of a status set by hand
 in the knowledge base:
 

@@ -178,7 +178,12 @@ def cmd_approvals(args) -> int:
         else:
             print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
         return 0 if not result["executed"] or result["status"] == "applied-verified" else 1
-    kb.decide(args.id, approve=args.action == "approve", who=args.by)
+    try:
+        kb.decide(args.id, approve=args.action == "approve", who=args.by)
+    except KeyError:
+        print(f"no proposal {args.id} in the knowledge base {args.kb}: nothing was changed (`aisec approvals list`)",
+              file=sys.stderr)
+        return 2
     print(f"proposal {args.id} {args.action}d by {args.by}")
     return 0
 
@@ -228,7 +233,12 @@ def cmd_risk(args) -> int:
 
     kb = KnowledgeBase(args.kb)
     status = {"accept": "accepted-risk", "reopen": "open"}[args.action]
-    kb.set_status(args.fingerprint, status)
+    if not kb.set_status(args.fingerprint, status):
+        # no finding has that fingerprint (a typo, another knowledge base): saying "accepted" would leave the alerts
+        # going on for a risk the person believes is set aside, and write an event for a finding that is not there
+        print(f"no finding {args.fingerprint} in the knowledge base {args.kb}: nothing was changed (the fingerprints "
+              "of a run are in its findings-run<N>.json file)", file=sys.stderr)
+        return 2
     kb.log(None, "human", f"risk-{args.action}", {"fingerprint": args.fingerprint, "by": args.by, "reason": args.reason})
     print(f"{args.fingerprint} -> {status}")
     return 0
