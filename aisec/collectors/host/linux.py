@@ -655,7 +655,13 @@ class HostRecon:
         return self.runner.run(COMMANDS[key])[1]
 
     def collect(self) -> dict:
-        raw = {k: self._out(k) for k in COMMANDS}
+        # Any Linux host answers at least one of these two. A host that answers neither (not a Linux host, a shell
+        # that runs no command) was not read: it is not an inventory with nothing in it, and it is not sent the rest.
+        raw = {k: self._out(k) for k in ("os", "kernel")}
+        if not any(text.strip() for text in raw.values()):
+            raise ConnectionError(f"{self.name} answered neither `{COMMANDS['os']}` nor `{COMMANDS['kernel']}`: "
+                                  "it is not a Linux host, or its shell runs no command")
+        raw.update({k: self._out(k) for k in COMMANDS if k not in raw})
         nginx = parse_nginx(raw["nginx_conf"]) if raw["nginx_conf"].strip() else []
         certs = {}
         for path in sorted({c for s in nginx for c in s["certificates"]}):

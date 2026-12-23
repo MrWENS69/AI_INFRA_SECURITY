@@ -216,8 +216,11 @@ The same holds for the three other collectors that go to a target. `zap-baseline
 request too, and ZAP is not started on a site that does not answer. `sast` reads, in Semgrep's own report,
 the list of the files it scanned: when it is empty (an empty folder, which is what a volume that is not
 mounted looks like, or no file of the profile's languages), the run fails and nothing is written, where it
-gave "0 finding(s)". `recon-host` fails when the host does not answer over ssh. On the command line,
-`aisec scan zap`, `aisec sast` and `aisec recon host` say it in one line and exit 2.
+gave "0 finding(s)". `recon-host` fails when the host does not answer over ssh, when a command never
+returns, and when the host answers neither `cat /etc/os-release` nor `uname -r`: it is then not a Linux host,
+or its shell runs no command, and it is not sent the rest. Before, such a host gave an inventory of nothing
+and one finding, "No scheduled backup found", about a host of which nothing had been read. On the command
+line, `aisec scan zap`, `aisec sast` and `aisec recon host` say it in one line and exit 2.
 
 And for the scanners that read local files (`scan-mcp`, `scan-docs`, `scan-workflows`, `scan-model`, and the
 commands `aisec scan mcp|docs|workflows|model|agents`, `aisec audit ai`, `aisec export aibom`): a path that

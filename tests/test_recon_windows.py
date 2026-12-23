@@ -411,6 +411,8 @@ if command == "echo %OS% $env:OS":
     # cmd.exe on the real hosts; `sh -c` on a Linux machine
     sys.stdout.write("%OS% :OS\\n" if kind == "linux" else "Windows_NT $env:OS\\r\\n")
     sys.exit(0)
+if kind == "linux" and command == "uname -r":      # a Linux host answers at least this; the rest it leaves empty
+    sys.stdout.write("6.8.0-45-generic\\n")
 if command.startswith("powershell.exe "):
     with open(os.environ["FAKE_STDIN"], "wb") as kept:
         kept.write(sys.stdin.buffer.read())

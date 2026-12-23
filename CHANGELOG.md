@@ -18,6 +18,14 @@ minor version may change Python import paths, never the command line without a n
   inventory and `-File -` does not, and the inventory read over SSH is compared with the one read on the host
   itself. Not run for real: a host whose default shell was changed, a domain account. (#410)
 
+### Fixed
+
+- **A host that answers no command is not an inventory with nothing in it.** `aisec recon host` run against a
+  host that answers every fixed command with an error (not a Linux host, a restricted shell) printed
+  "1 finding(s)", "No scheduled backup found", and exited 0. A host that answers neither `cat /etc/os-release`
+  nor `uname -r` was not read: one line, exit 2, no inventory written, and it is not sent the other commands.
+  A command the host never answers ended in a traceback: it is a host that was not read too. (#442, #410)
+
 ### Changed
 
 - `Formula/ai-infra-sec.rb` is the formula of v0.5.2, the file attached to that release. The contributor guide
