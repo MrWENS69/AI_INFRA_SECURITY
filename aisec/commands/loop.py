@@ -88,7 +88,8 @@ def cmd_doctor(args) -> int:
     print("aisec doctor - what works here, and how to enable the rest")
     checks = run_checks(args.config)
     print(render(checks))
-    return 1 if missing_required(checks) else 0      # a collector of this configuration cannot run (#343)
+    # a collector of this configuration cannot run (#343), or a module of aisec does not load here (#460)
+    return 1 if missing_required(checks) else 0
 
 
 def cmd_collect(args) -> int:

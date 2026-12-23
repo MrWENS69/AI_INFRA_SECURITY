@@ -86,7 +86,7 @@ def test_a_tool_that_a_configured_collector_needs_is_required(tmp_path, monkeypa
     assert len(missing_required(checks)) == 2 and "fails at every cycle" in needed[0].detail
     text = render(checks)
     assert "  !!  collectors    kubescape for collector cluster-posture (scan-kubescape)" in text
-    assert text.endswith("2 item(s) marked !! are needed by this configuration and missing.")
+    assert text.endswith("2 item(s) marked !! are needed here and missing.")
     assert main(["doctor", "--config", str(config)]) == 1
     capsys.readouterr()
     # with the programs there, nothing is missing and the command passes
@@ -98,3 +98,40 @@ def test_a_tool_that_a_configured_collector_needs_is_required(tmp_path, monkeypa
     assert "!!" not in render(checks) and main(["doctor", "--config", str(config)]) == 0
     # a configuration without such a collector asks for nothing
     assert not any(c.required for c in run_checks(str(tmp_path / "absent.yaml"), env={"HOME": str(tmp_path)}))
+
+
+# ---------------------------------------------------------------- every module of aisec loads (#460)
+def test_doctor_says_when_a_module_of_aisec_does_not_load(monkeypatch, capsys):
+    """#460. `aisec research versions` ended in a traceback on every installed aisec: one module imported a package
+    that only the development environment had. The release, the image and Homebrew ran `aisec doctor` on the
+    installed command, and doctor did not load that module. It now loads every module, and a module that does not
+    load is a required item: exit code 1."""
+    from aisec import doctor
+    from aisec.cli import main
+
+    loaded, broken = doctor.modules_that_do_not_load()
+    assert broken == [] and loaded > 150                    # here every module loads, and the check looks at them all
+    first = doctor.run_checks()[0]
+    assert (first.area, first.name, first.ok, first.detail) == ("core", "aisec modules", True, f"all {loaded} load")
+    assert main(["doctor"]) == 0
+    capsys.readouterr()
+
+    real = doctor.importlib.import_module
+
+    def without_a_package(name, *args, **kwargs):
+        if name == "aisec.collectors.intel.updateinfo":
+            raise ModuleNotFoundError("No module named 'defusedxml'")
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(doctor.importlib, "import_module", without_a_package)
+    loaded_now, broken = doctor.modules_that_do_not_load()
+    assert broken == [("aisec.collectors.intel.updateinfo", "ModuleNotFoundError: No module named 'defusedxml'")]
+    assert loaded_now == loaded - 1
+    check = doctor.run_checks()[0]
+    assert check.ok is False and check.required is True
+    assert check.detail == ("1 do not load: aisec.collectors.intel.updateinfo "
+                            "(ModuleNotFoundError: No module named 'defusedxml')")
+    assert main(["doctor"]) == 1
+    printed = capsys.readouterr().out
+    assert "  !!  core          aisec modules" in printed and "reinstall it with its dependencies" in printed
+    assert printed.rstrip().endswith("1 item(s) marked !! are needed here and missing.")

@@ -15,6 +15,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **`aisec research versions` no longer ends in a traceback on an installed aisec.** Since v0.4.6 the lookup
+  imported `defusedxml`, which was a development dependency only: on the wheel of a release, the Homebrew
+  formula and the container image, the command failed with `ModuleNotFoundError`, whatever the inventory. It is
+  now a run-time dependency. `aisec doctor` loads every module of aisec and exits 1 when one does not load, so the
+  checks the release, the image and Homebrew already run on the installed command see such a defect; and a test
+  fails when a module imports, when it is loaded, a package that is not a run-time dependency. Found by `namcap`,
+  Arch Linux's package linter. (#460)
 - **A download cut by a connection reset is tried again.** The 34 downloads of the CI, the Kubernetes lab script
   and the image definition had `curl --retry 3`, which tries again after a timeout or an HTTP 5xx, not after a
   connection that is reset: a CI job was lost that way in seven seconds. They now carry `--retry-all-errors`,
