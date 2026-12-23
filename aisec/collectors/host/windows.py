@@ -27,7 +27,7 @@ from pathlib import Path
 FORMAT = "aisec-host-inventory"
 RAW_FORMAT = "aisec-windows-raw/1"
 PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall", "shares",
-         "listening", "remote_desktop", "winrm")
+         "listening", "remote_desktop", "remote_desktop_settings", "winrm")
 
 
 def script() -> str:
@@ -121,6 +121,16 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                        for row in _rows(raw.get("shares"))],
             # the registry value as the host has it: what each number means is Microsoft's to say, not guessed here
             "remote_desktop": {"fDenyTSConnections": desktop.get("fDenyTSConnections")},
+            # Win32_TSGeneralSetting, one entry per listener ("RDP-Tcp"): the effective values, as the numbers the
+            # class gives, and who sets each (0 the host, 1 a Group Policy, 2 the default, as Microsoft documents)
+            "remote_desktop_settings": [
+                {"terminal": row.get("TerminalName"),
+                 "user_authentication_required": row.get("UserAuthenticationRequired"),
+                 "security_layer": row.get("SecurityLayer"), "min_encryption_level": row.get("MinEncryptionLevel"),
+                 "set_by": {"user_authentication_required": row.get("PolicySourceUserAuthenticationRequired"),
+                            "security_layer": row.get("PolicySourceSecurityLayer"),
+                            "min_encryption_level": row.get("PolicySourceMinEncryptionLevel")}}
+                for row in _rows(raw.get("remote_desktop_settings"))],
             "winrm": {"status": winrm.get("Status"), "start_type": winrm.get("StartType")},
         },
         "not_read": not_read,

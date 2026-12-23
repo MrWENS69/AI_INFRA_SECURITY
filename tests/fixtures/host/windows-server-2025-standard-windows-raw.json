@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": false,
- "collected_at": "2026-12-22T22:55:23Z",
+ "collected_at": "2026-12-23T00:10:22Z",
  "version": {
   "value": [
    {
@@ -252,9 +252,9 @@
     "Name": "labuser",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-22T22:54:59Z",
-    "PasswordExpires": "2027-02-02T22:54:59Z",
-    "LastLogon": "2026-12-22T22:54:59Z",
+    "PasswordLastSet": "2026-12-23T00:10:00Z",
+    "PasswordExpires": "2027-02-03T00:10:00Z",
+    "LastLogon": "2026-12-23T00:10:01Z",
     "SID": "S-1-5-21-0-0-0-1003"
    },
    {
@@ -279,9 +279,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-22T22:53:38Z",
-    "PasswordExpires": "2027-02-02T22:53:38Z",
-    "LastLogon": "2026-12-22T22:54:34Z",
+    "PasswordLastSet": "2026-12-23T00:08:39Z",
+    "PasswordExpires": "2027-02-03T00:08:39Z",
+    "LastLogon": "2026-12-23T00:09:28Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -357,17 +357,17 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3856
+    "OwningProcess": 3972
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3856
+    "OwningProcess": 3972
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3952
+    "OwningProcess": 3736
    },
    {
     "LocalAddress": "::",
@@ -377,12 +377,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1116
+    "OwningProcess": 1076
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1116
+    "OwningProcess": 1076
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -397,62 +397,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3036
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1104
+    "OwningProcess": 2012
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1104
+    "OwningProcess": 2012
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1332
+    "OwningProcess": 1288
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1332
+    "OwningProcess": 1288
    },
    {
     "LocalAddress": "::",
@@ -476,6 +476,20 @@
   "value": [
    {
     "fDenyTSConnections": 0
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop_settings": {
+  "value": [
+   {
+    "TerminalName": "RDP-Tcp",
+    "UserAuthenticationRequired": 1,
+    "SecurityLayer": 2,
+    "MinEncryptionLevel": 3,
+    "PolicySourceUserAuthenticationRequired": 0,
+    "PolicySourceSecurityLayer": 0,
+    "PolicySourceMinEncryptionLevel": 0
    }
   ],
   "ok": true

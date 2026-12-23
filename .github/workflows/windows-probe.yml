@@ -12,6 +12,8 @@ on:
   pull_request:
     paths:
       - "scripts/windows_probe.ps1"
+      - "scripts/windows_rules_check.py"
+      - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
       - "aisec/collectors/intel/windows_updates.py"
@@ -39,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: [windows-2022, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +49,12 @@ jobs:
       - name: Run the probe with Windows PowerShell (read-only)
         shell: powershell
         run: ./scripts/windows_probe.ps1 -Out probe-${{ matrix.os }}.json
+      - name: How Remote Desktop authenticates and encrypts on this host, as the class gives it (#411)
+        shell: powershell
+        run: |
+          Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting |
+            Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel, PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel |
+            ConvertTo-Json -Compress
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -146,6 +154,7 @@ jobs:
               else { Write-Output "$($part.Name): NOT READ: $($part.Value.error)" }
             }
           }
+          Write-Output "remote_desktop_settings: $($raw.remote_desktop_settings | ConvertTo-Json -Depth 4 -Compress)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -175,6 +184,27 @@ jobs:
           New-LocalUser -Name "aisec-pw" -Password $secret -Description "aisec #408, this job only" | Out-Null
           Get-NetFirewallProfile | Select-Object Name, Enabled | Format-Table -AutoSize
           Get-LocalUser | Select-Object Name, Enabled, PasswordRequired, PasswordLastSet | Format-Table -AutoSize
+      - name: Set Remote Desktop weak with the methods Microsoft documents, and read back what the class says (#411)
+        shell: powershell
+        # Microsoft's page of the class numbers the security layer 1, 2, 3 and the page of the method that sets it
+        # 0, 1, 2. This step showed which the property returns: after SetSecurityLayer(0) it reads 0. Each value is
+        # still printed before and after, so that a change in Windows is seen here.
+        run: |
+          $ns = "root/cimv2/TerminalServices"
+          $show = { Get-CimInstance -Namespace $ns -ClassName Win32_TSGeneralSetting | Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel, PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel | ConvertTo-Json -Compress }
+          "before: $(& $show)"
+          foreach ($call in @(
+              @{ method = "SetUserAuthenticationRequired"; arguments = @{ UserAuthenticationRequired = [uint32]0 } },
+              @{ method = "SetSecurityLayer"; arguments = @{ SecurityLayer = [uint32]0 } },
+              @{ method = "SetEncryptionLevel"; arguments = @{ MinEncryptionLevel = [uint32]1 } })) {
+            try {
+              $result = Get-CimInstance -Namespace $ns -ClassName Win32_TSGeneralSetting | Invoke-CimMethod -MethodName $call.method -Arguments $call.arguments
+              "$($call.method)($(@($call.arguments.Values)[0])) returned $($result.ReturnValue); now: $(& $show)"
+            } catch { "$($call.method) FAILED: $($_.Exception.GetType().Name): $($_.Exception.Message)" }
+          }
+          New-Item -ItemType Directory -Path out | Out-Null
+          cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-misconfigured.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -183,16 +213,19 @@ jobs:
         run: |
           uv sync --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Path out | Out-Null
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()
         shell: powershell
         run: |
           Set-NetFirewallProfile -Profile Public -Enabled True
+          $rdp = Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting
+          $rdp | Invoke-CimMethod -MethodName SetUserAuthenticationRequired -Arguments @{ UserAuthenticationRequired = [uint32]1 } | Out-Null
+          $rdp | Invoke-CimMethod -MethodName SetEncryptionLevel -Arguments @{ MinEncryptionLevel = [uint32]3 } | Out-Null
+          $rdp | Invoke-CimMethod -MethodName SetSecurityLayer -Arguments @{ SecurityLayer = [uint32]2 } | Out-Null
           Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Disable-LocalUser
           Remove-LocalUser -Name "aisec-nopw", "aisec-pw" -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

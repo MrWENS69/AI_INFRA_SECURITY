@@ -1,0 +1,516 @@
+{
+ "format": "aisec-windows-raw/1",
+ "powershell": "5.1.26100.34029",
+ "administrator": true,
+ "collected_at": "2026-12-23T00:10:04Z",
+ "version": {
+  "value": [
+   {
+    "ProductName": "Windows Server 2025 Datacenter",
+    "DisplayVersion": "24H2",
+    "CurrentBuild": "26100",
+    "UBR": 34034,
+    "EditionID": "ServerDatacenter",
+    "InstallationType": "Server"
+   }
+  ],
+  "ok": true
+ },
+ "system": {
+  "value": [
+   {
+    "OsName": "Microsoft Windows Server 2025 Datacenter",
+    "OsVersion": "10.0.26100",
+    "OsArchitecture": "64-bit",
+    "CsPartOfDomain": false,
+    "OsProductType": "Server",
+    "CsDomainRole": "StandaloneServer"
+   }
+  ],
+  "ok": true
+ },
+ "updates": {
+  "value": [
+   {
+    "HotFixID": "KB5137282",
+    "Description": "Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5143580",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5134634",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   }
+  ],
+  "ok": true
+ },
+ "software": {
+  "value": [
+   {
+    "DisplayName": "7-Zip 26.06 (x64)",
+    "DisplayVersion": "26.06",
+    "Publisher": "Igor Pavlov"
+   },
+   {
+    "DisplayName": "Miniconda3 py314_26.10.0-0 (Python 3.14.10 64-bit)",
+    "DisplayVersion": "py314_26.10.0-0",
+    "Publisher": "Anaconda, Inc."
+   },
+   {
+    "DisplayName": "Mozilla Firefox (x64 en-US)",
+    "DisplayVersion": "162.0",
+    "Publisher": "Mozilla"
+   },
+   {
+    "DisplayName": "Mozilla Maintenance Service",
+    "DisplayVersion": "162.0",
+    "Publisher": "Mozilla"
+   },
+   {
+    "DisplayName": "OpenSSL 3.6.5 (64-bit)",
+    "DisplayVersion": "3.6.5",
+    "Publisher": "OpenSSL Win64 Installer Team"
+   },
+   {
+    "DisplayName": "PostgreSQL 17 ",
+    "DisplayVersion": "17.12-4",
+    "Publisher": "PostgreSQL Global Development Group"
+   },
+   {
+    "DisplayName": "R for Windows 4.6.2",
+    "DisplayVersion": "4.6.2",
+    "Publisher": "R Core Team"
+   },
+   {
+    "DisplayName": "Rtools 4.5 (6768-6492)",
+    "DisplayVersion": "4.5.6768",
+    "Publisher": "The R Foundation"
+   }
+  ],
+  "ok": true
+ },
+ "services": {
+  "value": [
+   {
+    "Name": "Dhcp",
+    "DisplayName": "DHCP Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "Dnscache",
+    "DisplayName": "DNS Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "EventLog",
+    "DisplayName": "Windows Event Log",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "LanmanServer",
+    "DisplayName": "Server",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k smbsvcs"
+   },
+   {
+    "Name": "LanmanWorkstation",
+    "DisplayName": "Workstation",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "LSM",
+    "DisplayName": "Local Session Manager",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k DcomLaunch -p"
+   },
+   {
+    "Name": "mpssvc",
+    "DisplayName": "Windows Defender Firewall",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetworkFirewall -p"
+   },
+   {
+    "Name": "NetSetupSvc",
+    "DisplayName": "Network Setup Service",
+    "State": "Running",
+    "StartMode": "Manual",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k netsvcs -p"
+   },
+   {
+    "Name": "RemoteRegistry",
+    "DisplayName": "Remote Registry",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k localService -p"
+   },
+   {
+    "Name": "Schedule",
+    "DisplayName": "Task Scheduler",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   },
+   {
+    "Name": "Spooler",
+    "DisplayName": "Print Spooler",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\spoolsv.exe"
+   },
+   {
+    "Name": "sshd",
+    "DisplayName": "OpenSSH SSH Server",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\OpenSSH\\sshd.exe"
+   },
+   {
+    "Name": "TermService",
+    "DisplayName": "Remote Desktop Services",
+    "State": "Running",
+    "StartMode": "Manual",
+    "StartName": "NT Authority\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k termsvcs"
+   },
+   {
+    "Name": "W32Time",
+    "DisplayName": "Windows Time",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalService"
+   },
+   {
+    "Name": "WinDefend",
+    "DisplayName": "Microsoft Defender Antivirus Service",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe\""
+   },
+   {
+    "Name": "WinRM",
+    "DisplayName": "Windows Remote Management (WS-Management)",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "wuauserv",
+    "DisplayName": "Windows Update",
+    "State": "Running",
+    "StartMode": "Manual",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   }
+  ],
+  "ok": true
+ },
+ "administrators": {
+  "value": [
+   {
+    "Name": "WIN-LAB\\labadmin",
+    "ObjectClass": "User",
+    "PrincipalSource": "Local",
+    "SID": "S-1-5-21-0-0-0-500"
+   }
+  ],
+  "ok": true
+ },
+ "users": {
+  "value": [
+   {
+    "Name": "nopw-user",
+    "Enabled": true,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-1003"
+   },
+   {
+    "Name": "pw-user",
+    "Enabled": true,
+    "PasswordRequired": false,
+    "PasswordLastSet": "2026-12-23T00:10:01Z",
+    "PasswordExpires": "2027-02-03T00:10:01Z",
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-1004"
+   },
+   {
+    "Name": "DefaultAccount",
+    "Enabled": false,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-503"
+   },
+   {
+    "Name": "Guest",
+    "Enabled": true,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-501"
+   },
+   {
+    "Name": "labadmin",
+    "Enabled": true,
+    "PasswordRequired": true,
+    "PasswordLastSet": "2026-12-23T00:08:48Z",
+    "PasswordExpires": "2027-02-03T00:08:48Z",
+    "LastLogon": "2026-12-23T00:09:32Z",
+    "SID": "S-1-5-21-0-0-0-500"
+   },
+   {
+    "Name": "WDAGUtilityAccount",
+    "Enabled": false,
+    "PasswordRequired": true,
+    "PasswordLastSet": "2026-12-09T20:59:45Z",
+    "PasswordExpires": "2027-01-20T20:59:45Z",
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-504"
+   }
+  ],
+  "ok": true
+ },
+ "firewall": {
+  "value": [
+   {
+    "Name": "Domain",
+    "Enabled": "True",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   },
+   {
+    "Name": "Private",
+    "Enabled": "True",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   },
+   {
+    "Name": "Public",
+    "Enabled": "False",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   }
+  ],
+  "ok": true
+ },
+ "shares": {
+  "value": [
+   {
+    "Name": "ADMIN$",
+    "Path": "C:\\Windows",
+    "Description": "Remote Admin",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "C$",
+    "Path": "C:\\",
+    "Description": "Default share",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "D$",
+    "Path": "D:\\",
+    "Description": "Default share",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "IPC$",
+    "Path": "",
+    "Description": "Remote IPC",
+    "Special": true,
+    "ShareType": "InterprocessCommunication"
+   }
+  ],
+  "ok": true
+ },
+ "listening": {
+  "value": [
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 22,
+    "OwningProcess": 3896
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 22,
+    "OwningProcess": 3896
+   },
+   {
+    "LocalAddress": "192.0.2.10",
+    "LocalPort": 53,
+    "OwningProcess": 3936
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 80,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 135,
+    "OwningProcess": 1096
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 135,
+    "OwningProcess": 1096
+   },
+   {
+    "LocalAddress": "192.0.2.10",
+    "LocalPort": 139,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 445,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 1801,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 1801,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2103,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2103,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2105,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2105,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2107,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2107,
+    "OwningProcess": 3904
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2179,
+    "OwningProcess": 1112
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2179,
+    "OwningProcess": 1112
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 3389,
+    "OwningProcess": 1332
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 3389,
+    "OwningProcess": 1332
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 5985,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 5986,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 47001,
+    "OwningProcess": 4
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop": {
+  "value": [
+   {
+    "fDenyTSConnections": 0
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop_settings": {
+  "value": [
+   {
+    "TerminalName": "RDP-Tcp",
+    "UserAuthenticationRequired": 0,
+    "SecurityLayer": 0,
+    "MinEncryptionLevel": 1,
+    "PolicySourceUserAuthenticationRequired": 0,
+    "PolicySourceSecurityLayer": 0,
+    "PolicySourceMinEncryptionLevel": 0
+   }
+  ],
+  "ok": true
+ },
+ "winrm": {
+  "value": [
+   {
+    "Name": "WinRM",
+    "Status": "Running",
+    "StartType": "Automatic"
+   }
+  ],
+  "ok": true
+ }
+}

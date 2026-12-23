@@ -50,6 +50,9 @@ $probe = [ordered]@{
     remote_desktop = Probe "registry: Terminal Server" {
         Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" }
     winrm          = Probe "Get-Service WinRM" { Get-Service -Name WinRM }
+    # how Remote Desktop authenticates and encrypts, and whether a Group Policy sets it (#411)
+    rdp_settings   = Probe "Win32_TSGeneralSetting (root/cimv2/TerminalServices)" {
+        Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting }
 }
 
 # depth 3: the properties of each object and one level below; deeper values are written as their text

@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.10248",
  "administrator": true,
- "collected_at": "2026-12-22T22:55:35Z",
+ "collected_at": "2026-12-23T00:10:20Z",
  "version": {
   "value": [
    {
@@ -147,28 +147,12 @@
     "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
    },
    {
-    "Name": "LSM",
-    "DisplayName": "Local Session Manager",
-    "State": "Running",
-    "StartMode": "Auto",
-    "StartName": "LocalSystem",
-    "PathName": "C:\\Windows\\system32\\svchost.exe -k DcomLaunch -p"
-   },
-   {
     "Name": "mpssvc",
     "DisplayName": "Windows Defender Firewall",
     "State": "Running",
     "StartMode": "Auto",
     "StartName": "NT Authority\\LocalService",
     "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetworkFirewall -p"
-   },
-   {
-    "Name": "NetSetupSvc",
-    "DisplayName": "Network Setup Service",
-    "State": "Running",
-    "StartMode": "Manual",
-    "StartName": "LocalSystem",
-    "PathName": "C:\\Windows\\System32\\svchost.exe -k netsvcs -p"
    },
    {
     "Name": "RemoteRegistry",
@@ -287,9 +271,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-22T22:47:12Z",
+    "PasswordLastSet": "2026-12-23T00:03:26Z",
     "PasswordExpires": null,
-    "LastLogon": "2026-12-22T22:48:12Z",
+    "LastLogon": "2026-12-23T00:04:23Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -365,12 +349,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1152
+    "OwningProcess": 1176
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1152
+    "OwningProcess": 1176
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -385,27 +369,27 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 980
+    "OwningProcess": 668
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 980
+    "OwningProcess": 668
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 3376
+    "OwningProcess": 3064
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 3376
+    "OwningProcess": 3064
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 5040,
-    "OwningProcess": 8252
+    "OwningProcess": 10832
    },
    {
     "LocalAddress": "::",
@@ -429,6 +413,20 @@
   "value": [
    {
     "fDenyTSConnections": 0
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop_settings": {
+  "value": [
+   {
+    "TerminalName": "RDP-Tcp",
+    "UserAuthenticationRequired": 1,
+    "SecurityLayer": 2,
+    "MinEncryptionLevel": 2,
+    "PolicySourceUserAuthenticationRequired": 0,
+    "PolicySourceSecurityLayer": 0,
+    "PolicySourceMinEncryptionLevel": 0
    }
   ],
   "ok": true
