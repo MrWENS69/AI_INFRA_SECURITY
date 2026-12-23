@@ -12,4 +12,4 @@ Packages, from the bottom layer up (a package only imports the ones listed befor
 The top-level modules (``cli``, ``orchestrator``, ``collect``, ``audit``, ``demo``, ``doctor``) wire them together.
 """
 
-__version__ = "0.5.2"
+__version__ = "0.5.3"

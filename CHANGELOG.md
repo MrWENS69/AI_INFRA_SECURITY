@@ -13,6 +13,15 @@ minor version may change Python import paths, never the command line without a n
   applied could be "rolled back": nothing was sent to the cluster, yet the fix was set to `rolled-back` and the
   audit trail said a rollback had happened. Any state but an applied one is now refused, and the state and the
   trail are left as they are. (#445)
+## v0.5.3 - 2026-12-23 - A remote Windows host
+
+Helm chart 0.3.19 (appVersion 0.5.3).
+
+`aisec recon host` reads a Windows host from another machine, over SSH, the way it reads a Linux one: same
+scope guard, nothing written on the host, no credential stored. The method was taken from Microsoft's
+documentation and settled on real machines (Windows Server 2022, 2025 and Windows 11, under both shells
+OpenSSH may start). A host that answers no command, or never returns from one, is now a host that was not
+read, where it gave an inventory of nothing and exit code 0.
 
 ### Added
 
