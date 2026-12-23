@@ -2217,6 +2217,8 @@ documents of that value; the severities are aisec's own.
 | `host-windows-defender-realtime-off` (medium) | Defender is the antivirus that runs (`AMRunningMode` Normal) and `RealTimeProtectionEnabled` is False | "We recommend that you enable Windows Defender to use real-time protection" |
 | `host-windows-defender-signatures-out-of-date` (low) | Defender's own `DefenderSignaturesOutOfDate` is True | Microsoft's flag, with the age it gives: no threshold of aisec's |
 | `host-windows-defender-exclusion-wide` (medium) | `ExclusionPath` holds a whole drive, or a folder a group any account is in can write | "You can specify a folder to exclude all the files under the folder" |
+| `host-windows-task-program-writable` (high as SYSTEM, medium otherwise) | the program of a scheduled task that runs as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level can be written by a group any account is in | the same right as for a service; the arguments of a task are never read |
+| `host-windows-task-program-missing` | the program of such a task is not there and such a group can create it | the same right, on its folder |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,

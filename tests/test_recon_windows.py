@@ -1263,3 +1263,104 @@ def test_each_state_of_defender_is_told_apart():
     read_only = dict(write, rights=1179817, rights_text="ReadAndExecute, Synchronize")
     assert _defender(changed(folder([read_only]))) == [("realtime-off", "medium", "Microsoft Defender")]
     assert _defender(changed(folder([write, dict(write, type="Deny")]))) == [("realtime-off", "medium", "Microsoft Defender")]
+
+
+# ------------------------------------------------------ scheduled tasks that run with high rights (#474)
+def _task_findings(inv: dict) -> list:
+    return sorted((f.rule_id, f.severity.label, f.location) for f in host.parse(inv) if re.search("task-program|windows-task", f.rule_id))
+
+
+def test_the_tasks_of_githubs_own_machines_and_who_may_write_their_programs():
+    """Read on the three real machines: the tasks that run as SYSTEM or with the highest run level, their program
+    resolved (an environment variable expanded, quotes removed), and nobody but administrators able to replace one.
+    The fixtures keep the tasks whose program is outside the Windows folder and a few under it."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        tasks = {t["name"]: t for t in inv["windows"]["tasks"]}
+        assert all(t["resolved"] and (t["sid"] in ("S-1-5-18", "S-1-5-19", "S-1-5-20") or t["run_level"] == "Highest") for t in tasks.values())
+        # GitHub's own agent, as SYSTEM and as the account of the image (renamed in the fixture), both with the highest level
+        assert (tasks["primer"]["user"], tasks["primer"]["sid"], tasks["primer"]["program"]) == (
+            "SYSTEM", "S-1-5-18", "C:\\ProgramData\\GitHub\\Primer\\primer.exe")
+        agent = tasks["HostedComputeAgent"]
+        assert (agent["user"], agent["sid"], agent["run_level"]) == ("labadmin", "S-1-5-21-0-0-0-500", "Highest")
+        # a quoted program is read without its quotes
+        updater = next(t for t in tasks.values() if "GoogleUpdater" in t["path"])
+        assert updater["execute"].startswith('"C:\\Program Files (x86)\\Google\\') and not updater["program"].startswith('"')
+        # no argument of any task is in the inventory
+        assert all(set(t) == {"path", "name", "user", "sid", "group", "run_level", "execute", "program", "resolved"} for t in tasks.values())
+        known = {e["path"].lower(): e for e in inv["windows"]["task_paths"]}
+        program = known["c:\\programdata\\github\\primer\\primer.exe"]
+        assert program["exists"] and host_windows.who_may_write(program) == ([], False)
+        # its folder lets Users create files, the program itself cannot be replaced: not a finding of this rule
+        assert host_windows.who_may_write(known["c:\\programdata\\github\\primer"]) == (["Users"], False)
+        assert _task_findings(inv) == []
+
+
+def test_a_task_whose_program_can_be_replaced_is_a_way_up():
+    def changed(change) -> dict:
+        inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+        change(inv["windows"])
+        return inv
+
+    write = {"sid": "S-1-5-11", "type": "Allow", "rights": 1245631, "rights_text": "Modify, Synchronize", "inherited": True,
+             "inheritance": "None", "propagation": "None"}
+
+    def entry(w, path):
+        return next(e for e in w["task_paths"] if e["path"].lower() == path.lower())
+
+    # the program of a task that runs as SYSTEM can be written by a group any account is in: high
+    as_system = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe")["rules"].append(write))
+    assert _task_findings(as_system) == [("host-windows-task-program-writable", "high", "task \\primer")]
+    finding = next(f for f in host.parse(as_system) if f.rule_id == "host-windows-task-program-writable")
+    assert finding.title == "The program of the scheduled task \\primer can be replaced by Authenticated Users"
+    assert "It runs as SYSTEM, with the highest run level." in finding.description
+    assert finding.evidence == "C:\\ProgramData\\GitHub\\Primer\\primer.exe: Authenticated Users may write"
+    # ... of a task that runs as an account with the highest run level: medium
+    as_admin = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent")["rules"].append(write))
+    assert _task_findings(as_admin) == [("host-windows-task-program-writable", "medium", "task \\HostedComputeAgent")]
+    # a deny rule beside the allow rule: not decided, and said
+    denied = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe")["rules"].extend([write, dict(write, type="Deny")]))
+    assert _task_findings(denied) == [("not-tested:windows-task-paths", "info", "")]
+    assert "a rule denies writing" in next(f.description for f in host.parse(denied) if f.rule_id == "not-tested:windows-task-paths")
+
+    # the program is not there and its folder lets such a group create it
+    def gone(w):
+        entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe").update(exists=False, rules=[])
+    missing = changed(gone)
+    assert _task_findings(missing) == [("host-windows-task-program-missing", "high", "task \\primer")]
+    assert "not found; its folder: Users may create files" in next(f.evidence for f in host.parse(missing) if "missing" in f.rule_id)
+    # a real one: on each machine a task of Windows names a program that does not exist, in a folder nobody but
+    # administrators can create in. Nothing to report.
+    real = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    absent = [e["path"] for e in real["windows"]["task_paths"] if not e["exists"]]
+    assert absent == ["C:\\Windows\\system32\\MusNotification.exe"] and _task_findings(real) == []
+
+    # a program given as a name with no folder that is not in System32, rights that were not read: not decided
+    def unresolved(w):
+        w["tasks"][0].update(execute="helper.exe", program="helper.exe", resolved=False)
+    blind = next(f for f in host.parse(changed(unresolved)) if f.rule_id == "not-tested:windows-task-paths")
+    assert "its program, helper.exe, is a name with no folder that is not in System32" in blind.description
+    unread = next(f for f in host.parse(changed(lambda w: w["task_paths"].clear())) if f.rule_id == "not-tested:windows-task-paths")
+    assert "scheduled task(s) this rule could not decide" in unread.description and "were not read" in unread.description
+
+
+def test_tasks_that_were_not_read_are_said():
+    # an account that is not an administrator sees fewer tasks, on a real Windows Server 2025: what it sees is read
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["tasks"] and "tasks" not in {e["what"] for e in standard["not_read"]}
+    assert {t["user"] for t in standard["windows"]["tasks"]} == {"SYSTEM"} and _task_findings(standard) == []
+    # an inventory written before the tasks were read; the part that failed; the rights that failed alone
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["tasks"]
+    assert _task_findings(old) == [("not-tested:windows-tasks", "info", "")]
+    raw = _raw("windows-server-2025")
+    raw["tasks"] = {"ok": False, "error": "CimException: Access is denied."}
+    raw["task_paths"] = {"ok": False, "error": "RuntimeException: the scheduled tasks were not read"}
+    failed = windows.parse(raw, "lab", 1)
+    assert _task_findings(failed) == [("not-tested:windows-tasks", "info", "")]
+    assert "(CimException: Access is denied.)" in next(f.description for f in host.parse(failed) if f.rule_id == "not-tested:windows-tasks")
+    raw = _raw("windows-server-2025")
+    raw["task_paths"] = {"ok": False, "error": "UnauthorizedAccessException: denied"}
+    rights = windows.parse(raw, "lab", 1)
+    assert _task_findings(rights) == [("not-tested:windows-task-paths", "info", "")]
+    assert "was not read (UnauthorizedAccessException: denied)" in next(f.description for f in host.parse(rights) if "task-paths" in f.rule_id)

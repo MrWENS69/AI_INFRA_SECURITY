@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: scheduled tasks that run with high rights.** The inventory reads the enabled tasks that run
+  as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level, the program of each action, and who
+  may write it and its folders, as it does for services. A finding when a group any account is in can replace
+  the program, or create it where it is missing. The arguments of a task, which can hold a secret, are never
+  read. (#474)
 - **Windows hosts: Microsoft Defender.** The inventory reads whether Defender is the antivirus that runs, its
   real-time protection, Microsoft's own flag for signatures out of date, and what is excluded from scanning with
   who may write each excluded folder. Three rules: real-time protection off, signatures out of date, and an

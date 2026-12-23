@@ -84,6 +84,9 @@ documents of that value; the three real machines of the CI and a machine set wro
   Normal; in passive mode it stands beside another one), signatures out of date by Microsoft's own flag, and an
   exclusion that covers a drive or a folder any account can write. A host where Defender does not answer is not
   looked at, never "a host with no antivirus".
+* scheduled tasks that run as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level (#474), whose
+  program the groups any account is in can replace: the same reading as the services. Their arguments are not
+  read. An account that is not an administrator sees fewer tasks (27 of 37 on a real Windows Server 2025).
 
 Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
 ``not-tested`` finding.
@@ -106,12 +109,14 @@ NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "l
           "service_paths": "who may write the programs of the services",
           "shares": "the shares", "smb_server": "how the SMB server is set",
           "settings": "the hardening settings of the registry",
-          "defender_status": "the state of Microsoft Defender"}
+          "defender_status": "the state of Microsoft Defender",
+          "tasks": "the scheduled tasks that run with high rights"}
 # parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
 WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
          "winrm_settings": "what the WinRM service accepts",
          "defender_preferences": "what Microsoft Defender excludes from scanning",
-         "defender_exclusions": "who may write the folders Microsoft Defender excludes"}
+         "defender_exclusions": "who may write the folders Microsoft Defender excludes",
+         "task_paths": "who may write the programs of the scheduled tasks"}
 # the firewall profile a network of that category is on (Get-NetConnectionProfile, NetworkCategory)
 CATEGORY = {"Public": "Public", "Private": "Private", "DomainAuthenticated": "Domain"}
 NAMED = {135: "RPCEPMap"}       # a word Windows uses in a rule in place of a port number
@@ -194,6 +199,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         _elevation(windows, add)
         _autologon(windows, add)
     _defender(windows, add, not_tested, unread)
+    _tasks(windows, add, not_tested, unread)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -874,3 +880,57 @@ def _defender(windows: dict, add: Callable, not_tested: Callable, unread: dict) 
                 "create files in it: what is put there is never scanned. Remove the exclusion, or restrict the "
                 "folder to the account of the program that needs it.",
                 f"Defender exclusion {path}", category="host", evidence=f"ExclusionPath: {path}; {_names(groups)} may write")
+
+
+# --------------------------------------------------------- scheduled tasks that run with high rights (#474)
+def _tasks(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    """Tasks whose program an account without rights can replace, read as the programs of the services are."""
+    tasks, paths = windows.get("tasks"), windows.get("task_paths")
+    if tasks is None:
+        if "tasks" not in unread:
+            not_tested("tasks", "the scheduled tasks that run with high rights are not in the inventory (one written "
+                       "before aisec read them): the rule on them did not run.")
+        return
+    if paths is None:
+        not_tested("task_paths", "who may write the programs of the scheduled tasks was not read"
+                   + (f" ({unread['task_paths']})" if "task_paths" in unread else "") + ": the rule on them did not run.")
+        return
+    known = {str(entry.get("path") or "").lower(): entry for entry in paths}
+    blind: list[str] = []
+    for task in tasks:
+        name = f"{task.get('path') or ''}{task.get('name') or ''}"
+        program = str(task.get("program") or "")
+        who = str(task.get("user") or task.get("group") or "an account that was not read")
+        system = str(task.get("sid")) == "S-1-5-18"
+        severity = Severity.HIGH if system else Severity.MEDIUM
+        runs = f"It runs as {who}" + (", with the highest run level" if str(task.get("run_level")) == "Highest" else "") + "."
+        if not task.get("resolved"):
+            blind.append(f"{name} (its program, {task.get('execute')}, is a name with no folder that is not in System32)")
+            continue
+        entry = known.get(program.lower())
+        if entry is None or entry.get("error"):
+            blind.append(f"{name} (the rights on {program} were not read" + (f": {entry.get('error')}" if entry else "") + ")")
+        elif not entry.get("exists"):
+            folder = known.get(ntpath.dirname(program).lower())
+            groups, denied = who_may_write(folder if folder and folder.get("exists") else None)
+            if groups and not denied:
+                add("host-windows-task-program-missing", severity,
+                    f"The program of the scheduled task {name} does not exist and {_names(groups)} can create it",
+                    f"{program} is not on the host, and its folder lets {_names(groups)} create files: the file put "
+                    f"there is what the task runs. {runs} Remove the task or restrict the folder.",
+                    f"task {name}", category="host", evidence=f"{program}: not found; its folder: {_names(groups)} may create files")
+        else:
+            groups, denied = who_may_write(entry)
+            if denied:
+                blind.append(f"{name} (a rule denies writing {program} to one of these groups: allow and deny rules are "
+                             "not weighed against each other)")
+            elif groups:
+                add("host-windows-task-program-writable", severity,
+                    f"The program of the scheduled task {name} can be replaced by {_names(groups)}",
+                    f"{program} can be written by {_names(groups)}, the group(s) any account of the host is in: such "
+                    f"an account can put its own program in its place, which the task then runs. {runs} Restrict the "
+                    "rights on the file and on its folder to administrators and the account of the task.",
+                    f"task {name}", category="host", evidence=f"{program}: {_names(groups)} may write")
+    if blind:
+        not_tested("task_paths", f"{len(blind)} scheduled task(s) this rule could not decide: " + "; ".join(blind[:8])
+                   + ("; ..." if len(blind) > 8 else "") + ".")
