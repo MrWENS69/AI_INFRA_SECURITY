@@ -8,25 +8,39 @@
 #   contents, which is what deleting a branch needs, and nothing else. The name of the branch reaches the shell
 #   through an environment variable.
 # A pull request closed by mistake can be reopened: GitHub offers "Restore branch" on its page.
+#
+# It can also be started for one pull request, by its number (#508). GitHub deletes the branch of a pull request a
+# person merges, not of one merged with the token of a workflow, and what that token does starts no workflow: the
+# branch of the packaging pull request the release's workflow merges stayed behind. That workflow starts this one
+# for the pull request it merged. Nothing is taken from whoever starts it but a number: the pull request is read
+# from the API, and its branch is deleted only when the pull request is closed, comes from a branch of this
+# repository that is not the default one, and that branch has not moved since.
 name: Branch cleanup
 
 on:
   pull_request:
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The number of a closed pull request of this repository whose branch was left behind
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: branch-cleanup-${{ github.event.pull_request.number }}
+  group: branch-cleanup-${{ github.event.pull_request.number || inputs.number }}
   cancel-in-progress: false
 
 jobs:
   delete:
-    name: Delete the branch of a pull request closed without being merged
+    name: Delete the branch of a closed pull request
     if: >-
-      github.event.pull_request.merged == false
+      github.event_name == 'workflow_dispatch'
+      || (github.event.pull_request.merged == false
       && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.head.ref != github.event.repository.default_branch
+      && github.event.pull_request.head.ref != github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -36,13 +50,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          NUMBER: ${{ inputs.number }}
           REPOSITORY: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
         run: |
+          head=""
+          if [ -n "$NUMBER" ]; then
+            # started for one pull request: what it is is read from the API, not taken from who started this
+            case "$NUMBER" in *[!0-9]*) echo "not the number of a pull request: nothing deleted"; exit 1;; esac
+            pull=$(gh api "repos/$REPOSITORY/pulls/$NUMBER")
+            state=$(jq -r '.state' <<<"$pull")
+            from=$(jq -r '.head.repo.full_name // ""' <<<"$pull")
+            default=$(jq -r '.base.repo.default_branch' <<<"$pull")
+            BRANCH=$(jq -r '.head.ref' <<<"$pull")
+            head=$(jq -r '.head.sha' <<<"$pull")
+            if [ "$state" != "closed" ]; then
+              echo "pull request #$NUMBER is not closed: nothing deleted"; exit 1
+            fi
+            if [ "$from" != "$REPOSITORY" ] || [ "$BRANCH" = "$default" ]; then
+              echo "the branch of pull request #$NUMBER is not one this workflow deletes: nothing deleted"; exit 1
+            fi
+          fi
           # the name as an address: each character encoded, the slashes of the name kept
           ref=$(jq -rn --arg b "$BRANCH" '$b | @uri | gsub("%2F"; "/")')
-          if ! gh api "repos/$REPOSITORY/git/ref/heads/$ref" --silent 2>/dev/null; then
+          if ! tip=$(gh api "repos/$REPOSITORY/git/ref/heads/$ref" --jq '.object.sha' 2>/dev/null); then
             echo "the branch is gone already"; exit 0
+          fi
+          if [ -n "$NUMBER" ] && [ "$tip" != "$head" ]; then
+            echo "the branch has moved since pull request #$NUMBER was closed: kept"; exit 1
           fi
           open=$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$OWNER:$BRANCH" --jq length)
           if [ "$open" != "0" ]; then

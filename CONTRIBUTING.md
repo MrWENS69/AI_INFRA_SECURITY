@@ -65,9 +65,13 @@ Where to post what:
 The unit tests of the Windows rules run on Linux, on recorded answers of real machines, for every pull request.
 What a system finds on `main` after a merge is fixed forward.
 
-The branch of a pull request does not stay behind: GitHub deletes it when the pull request is merged, and
+The branch of a pull request does not stay behind: GitHub deletes it when a person merges the pull request, and
 `.github/workflows/branch-cleanup.yml` deletes it when the pull request is closed without being merged (a branch
-of this repository only; "Restore branch" on the page of the pull request brings it back).
+of this repository only; "Restore branch" on the page of the pull request brings it back). GitHub does not delete
+the branch of a pull request merged with the token of a workflow: the workflow that merges the packaging pull
+request of a release starts `branch-cleanup.yml` for it. That workflow can be started by hand too, with the number
+of a closed pull request whose branch was left behind (Actions, "Branch cleanup", "Run workflow"): it deletes the
+branch only if the pull request is closed, comes from this repository, and the branch has not moved since.
 
 A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
 (an approving review, and the checks). Only Dependabot's own updates are approved by a workflow, and

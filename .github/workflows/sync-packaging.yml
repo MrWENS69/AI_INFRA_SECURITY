@@ -8,7 +8,8 @@
 #   never the App's. The conditions are in scripts/approve_sync_pr.py: a branch of this repository, the one commit
 #   this run created, the formula and the PKGBUILD byte for byte those of the release downloaded again, the changelog
 #   with its one line, nothing else changed, and every check of that commit finished and passed. One that does not
-#   hold: nothing is approved, the job fails with the reason, and the pull request waits for a person.
+#   hold: nothing is approved, the job fails with the reason, and the pull request waits for a person. Once it is
+#   merged the job starts the Homebrew workflow on main and the deletion of the pull request's branch (#508).
 # The release workflow starts this one once a version is published; it can also be started by hand for a version.
 name: Packaging files of a release
 
@@ -117,4 +118,10 @@ jobs:
       - name: Install the formula on macOS too, on main
         # a merge made with the token of a workflow starts no workflow, and a pull request has no macOS job (#493)
         run: gh workflow run homebrew.yml --repo "$GITHUB_REPOSITORY" --ref main
-
+      - name: Delete the branch of that pull request
+        # GitHub deletes the branch of a pull request a person merges, not of one merged with the token of a
+        # workflow (#508). The workflow that deletes branches is the one place where that is done: it is started
+        # for this pull request, and reads it again from the API.
+        env:
+          NUMBER: ${{ needs.open.outputs.number }}
+        run: gh workflow run branch-cleanup.yml --repo "$GITHUB_REPOSITORY" --ref main -f number="$NUMBER"
