@@ -15,7 +15,7 @@ def cmd_run(args) -> int:
     from aisec.redteam.runner import run_configured
 
     cfg = Config.load(args.config)
-    for key in ("kb_path", "out_dir", "fail_on", "llm_provider"):
+    for key in ("kb_path", "out_dir", "fail_on", "llm_provider", "report_lang"):
         if getattr(args, key, None):
             setattr(cfg, key, getattr(args, key))
     if args.notify:
@@ -342,6 +342,8 @@ def register(sub) -> None:
     r.add_argument("--out", dest="out_dir")
     r.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if NEW findings reach this severity")
     r.add_argument("--llm", dest="llm_provider", choices=["none", "ollama", "anthropic"])
+    r.add_argument("--report-lang", dest="report_lang", choices=["en", "fr"],
+                   help="language of the reports (default: en). The text of the findings stays in English")
     r.add_argument("--notify", action="store_true", help="send Slack messages (SLACK_WEBHOOK_* env vars)")
     r.add_argument("--github-summary", help="append the report to this file (use $GITHUB_STEP_SUMMARY)")
     r.add_argument("--vex", action="append", default=[], help="OpenVEX document or folder (repeatable)")

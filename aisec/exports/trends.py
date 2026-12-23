@@ -64,7 +64,10 @@ def _column(x: float, y: float, w: float, h: float, round_top: bool) -> str:
             f'Q{x + w:.1f},{y:.1f} {x + w:.1f},{y + r:.1f}V{y + h:.1f}Z')
 
 
-def svg(trends: dict) -> str:
+def svg(trends: dict, w=None) -> str:
+    from aisec.exports.i18n import Words
+
+    w = w or Words()
     points = trends["points"]
     width, height = 760, 240
     left, right, top, bottom = 44, 96, 16, 34
@@ -75,9 +78,10 @@ def svg(trends: dict) -> str:
     bar = min(24.0, band * 0.6)
     gap = 2.0
     out = [f'<svg class="trend" viewBox="0 0 {width} {height}" role="img" aria-labelledby="trend-title trend-desc" '
-           f'xmlns="http://www.w3.org/2000/svg"><title id="trend-title">Findings seen per run, by severity</title>'
-           f'<desc id="trend-desc">Stacked columns for the last {len(points)} runs; the same numbers are in the table '
-           f'below.</desc>']
+           f'xmlns="http://www.w3.org/2000/svg"><title id="trend-title">'
+           + escape(w("Findings seen per run, by severity")) + '</title><desc id="trend-desc">'
+           + escape(w("Stacked columns for the last {count} runs; the same numbers are in the table below.",
+                      count=len(points))) + "</desc>"]
     for t in _ticks(ymax):
         y = top + plot_h - plot_h * t / ymax
         out.append(f'<line class="grid" x1="{left}" x2="{left + plot_w}" y1="{y:.1f}" y2="{y:.1f}"/>'
@@ -92,36 +96,45 @@ def svg(trends: dict) -> str:
             y -= h
             is_top = s == drawn[-1]
             seg_y, seg_h = (y, h) if is_top else (y + gap, max(h - gap, 1.0))   # 2px surface gap between segments
-            label = f"Run {p['run']} ({p['date']}): {p[s]} {s}"
+            label = w("Run {run} ({date}): {count} {level}", run=p["run"], date=p["date"], count=p[s],
+                      level=w.severity(s))
             out.append(f'<path class="seg {s}" d="{_column(x, seg_y, bar, seg_h, is_top)}">'
                        f'<title>{escape(label)}</title></path>')
             if i == len(points) - 1 and h >= 12:                    # direct labels on the last column
-                out.append(f'<text class="direct" x="{x + bar + 6:.1f}" y="{y + h / 2 + 4:.1f}">{s}</text>')
+                out.append(f'<text class="direct" x="{x + bar + 6:.1f}" y="{y + h / 2 + 4:.1f}">'
+                           f"{escape(w.severity(s))}</text>")
         out.append(f'<text class="tick" x="{x + bar / 2:.1f}" y="{top + plot_h + 16}" text-anchor="middle">'
                    f'#{p["run"]}</text>')
-    out.append(f'<text class="tick" x="{left + plot_w / 2:.1f}" y="{height - 4}" text-anchor="middle">run</text></svg>')
+    out.append(f'<text class="tick" x="{left + plot_w / 2:.1f}" y="{height - 4}" text-anchor="middle">'
+               f'{escape(w("run"))}</text></svg>')
     return "".join(out)
 
 
-def html_section(trends: dict) -> str:
-    """The trends section, or "" when there is less than two runs to compare."""
+def html_section(trends: dict, w=None) -> str:
+    """The body of the trends section, or "" when there is less than two runs to compare. ``w`` gives the words of
+    the report in its language (``aisec.exports.i18n.Words``)."""
+    from aisec.exports.i18n import Words
+
+    w = w or Words()
     points = trends.get("points") or []
     if len(points) < 2:
         return ""
     legend = "".join(f'<span class="key"><svg width="12" height="12" aria-hidden="true"><rect class="seg {s}" '
-                     f'width="12" height="12" rx="2"/></svg>{s}</span>' for s in SEVERITIES)
+                     f'width="12" height="12" rx="2"/></svg>{escape(w.severity(s))}</span>' for s in SEVERITIES)
     rows = "".join(
         f"<tr><td>#{p['run']}</td><td>{p['date']}</td>" + "".join(f'<td class="n">{p[s]}</td>' for s in SEVERITIES)
         + f'<td class="n">{"" if p["new"] is None else p["new"]}</td>'
           f'<td class="n">{"" if p["resolved"] is None else p["resolved"]}</td></tr>' for p in points)
     mttr = "".join(f'<tr><td>{escape(str(k))}</td><td class="n">{v["resolved"]}</td><td class="n">{v["median_days"]}'
                    f"</td></tr>" for k, v in trends.get("mttr", {}).items())
-    return ("<h2>Trends</h2>" + f'<div class="legend">{legend}</div>' + svg(trends)
-            + "<details><summary>Table</summary><table><tr><th>Run</th><th>Date</th>"
-            + "".join(f"<th>{s.title()}</th>" for s in SEVERITIES) + "<th>New</th><th>Resolved</th></tr>" + rows
-            + "</table></details>"
-            + (("<p><b>Time to resolve</b> (first run that saw it to the run where it was gone)</p><table><tr>"
-                "<th>Priority</th><th>Resolved</th><th>Median days</th></tr>" + mttr + "</table>") if mttr else ""))
+    return (f'<div class="legend">{legend}</div>' + svg(trends, w)
+            + f"<details><summary>{w('Table')}</summary><div class=\"scroll\"><table><tr><th>{w('Run')}</th>"
+            + f"<th>{w('Date')}</th>" + "".join(f'<th class="n">{escape(w.severity(s).capitalize())}</th>' for s in SEVERITIES)
+            + f'<th class="n">{w("New")}</th><th class="n">{w("Resolved")}</th></tr>' + rows + "</table></div></details>"
+            + ((f"<h3>{w('Time to resolve')}</h3><p class=\"muted\">"
+                + w("From the first run that saw a finding to the run where it was gone.")
+                + f"</p><div class=\"scroll\"><table><tr><th>{w('Priority')}</th><th class=\"n\">{w('Resolved')}</th>"
+                + f"<th class=\"n\">{w('Median days')}</th></tr>" + mttr + "</table></div>") if mttr else ""))
 
 
 TREND_CSS = """.trend{width:100%;height:auto;max-width:760px;display:block;margin:.5em 0}

@@ -73,6 +73,7 @@ uv run aisec run -i tests/fixtures/prowler-ocsf.json -i tests/fixtures/trivy.jso
                  -i tests/fixtures/semgrep.json -i out/fuzz-llm.json -i out/fuzz-api.json
 cat out/latest-report.md                                        # prioritized report with fixes
 xdg-open out/latest-report.html                                 # the same, one self-contained HTML file
+#   (add --report-lang fr for both reports in French; see "The report" below)
 #   (from the second run on, with trends: findings per run by severity, new / resolved, time to resolve)
 ls out/proposals/auto out/proposals/pending                     # generated policies
 
@@ -85,6 +86,28 @@ uv run aisec approvals list
 uv run aisec approvals show 3
 uv run aisec approvals approve 3 --by wens
 ```
+
+### The report
+
+`aisec run` writes the same report twice: `out/latest-report.md` (also what `--github-summary` appends to a job
+summary) and `out/latest-report.html`, one file that opens offline and in a mail client. The HTML one starts
+with what a reader looks for first: the findings per severity level, the priorities, what changed since the
+last run and the fixes that wait for an approval; then one block per section (what the run did not cover,
+trends, attack paths, the findings to act on now with their fix, the others, what waits for approval). It
+follows the light or dark setting of the reader and prints.
+
+It holds no script, no image, no font, no link and no address: nothing is fetched, and nothing a scanner wrote
+can become markup. `aisec fuzz self` checks it with hostile findings.
+
+**In French**: `--report-lang fr` (or `AISEC_REPORT_LANG=fr`, or `report_lang: fr` in the configuration file).
+What the report itself says is translated: its title, its sections, the severity levels, the headings and
+labels. The text of a finding (its title, its description, the reasons for its priority, its fix) is written
+in English by the rules and the scanners and is shown as it is: a French report says so under its title. The
+levels a machine reads stay the English words (the JSON summary, SARIF). English is the default.
+
+Another language is one file: `aisec/data/report_<lang>.json`, which maps each English sentence of the report
+to its translation, and its code in `LANGUAGES` (`aisec/exports/i18n.py`). A test fails when a sentence of the
+report has no translation, or a translation no sentence.
 
 ## 4. Use it on real scans
 

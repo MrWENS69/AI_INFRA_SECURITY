@@ -13,7 +13,8 @@ maintainer go in a git-ignored file (`CLAUDE.local.md`), never here.
    - Node tools (promptfoo) are pinned: `npx promptfoo@<version>`
    - commit `uv.lock` with every `pyproject.toml` change; CI uses `uv sync --locked`.
    - when converting old instructions or scripts, translate them to uv.
-2. **Everything in the repository is in English.**
+2. **Everything in the repository is in English.** One exception: the language files of the report
+   (`aisec/data/report_<lang>.json`), which hold its translations and nothing else.
 3. **Tickets = GitHub Issues** of this repository.
    - Before starting work, read the open issues (`gh api "repos/{owner}/{repo}/issues?state=open"`): maintainers
      leave tickets there. Work on them in priority order, and comment on a ticket when it is blocked.
