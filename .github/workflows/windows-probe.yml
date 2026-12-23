@@ -171,6 +171,12 @@ jobs:
           foreach ($part in "share_access", "share_paths", "smb_server", "winrm_settings", "winrm_listeners") {
             "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)"
           }
+          # the firewall in effect (#468)
+          foreach ($part in "firewall_active", "networks") { "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)" }
+          $rules = @($raw.firewall_rules.value)
+          "firewall_rules: ok=$($raw.firewall_rules.ok) error=$($raw.firewall_rules.error) rules=$($rules.Count) by action: $(($rules | Group-Object action | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ') with a service: $(@($rules | Where-Object { $_.service -and $_.service -ne 'Any' }).Count)"
+          $rules | Where-Object { @($_.local_port) -contains "3389" -or @($_.local_port) -contains "445" -or @($_.local_port) -contains "5985" -or @($_.local_port) -contains "5986" } |
+            ForEach-Object { "  $($_ | ConvertTo-Json -Depth 4 -Compress)" }
           $entries = @($raw.service_paths.value)
           "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$($entries.Count) files=$(@($entries | Where-Object { $_.kind -eq 'file' }).Count) missing=$(@($entries | Where-Object { -not $_.exists }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           foreach ($entry in ($entries | Where-Object { @($_.rules).Count -gt 0 } | Select-Object -First 60)) {

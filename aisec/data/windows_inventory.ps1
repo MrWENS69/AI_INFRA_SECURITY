@@ -82,6 +82,39 @@ $inventory = [ordered]@{
             @{ Name = "Enabled"; Expression = { Text $_.Enabled } },
             @{ Name = "DefaultInboundAction"; Expression = { Text $_.DefaultInboundAction } },
             @{ Name = "DefaultOutboundAction"; Expression = { Text $_.DefaultOutboundAction } } }
+    # The firewall in effect (#468): the active store is the sum of every policy that applies, a Group Policy
+    # included; without a store the commands read the local one, which decides nothing by itself.
+    firewall_active = Read-Part {
+        Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,
+            @{ Name = "Enabled"; Expression = { Text $_.Enabled } },
+            @{ Name = "DefaultInboundAction"; Expression = { Text $_.DefaultInboundAction } },
+            @{ Name = "AllowInboundRules"; Expression = { Text $_.AllowInboundRules } } }
+    # ... which profile each network of the host is on (the name of a network is not read: it can name a place)
+    networks      = Read-Part {
+        Get-NetConnectionProfile | Select-Object InterfaceAlias,
+            @{ Name = "NetworkCategory"; Expression = { Text $_.NetworkCategory } } }
+    # ... and the inbound rules that are enabled, those that allow and those that block. A rule and its filters
+    # share their InstanceID: four reads for all the rules, not one per rule.
+    firewall_rules = Read-Part {
+        $ports = @{}
+        foreach ($filter in (Get-NetFirewallPortFilter -PolicyStore ActiveStore)) { $ports[$filter.InstanceID] = $filter }
+        $addresses = @{}
+        foreach ($filter in (Get-NetFirewallAddressFilter -PolicyStore ActiveStore)) { $addresses[$filter.InstanceID] = $filter }
+        $programs = @{}
+        foreach ($filter in (Get-NetFirewallApplicationFilter -PolicyStore ActiveStore)) { $programs[$filter.InstanceID] = $filter }
+        $services = @{}
+        foreach ($filter in (Get-NetFirewallServiceFilter -PolicyStore ActiveStore)) { $services[$filter.InstanceID] = $filter }
+        foreach ($rule in (Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True)) {
+            $port = $ports[$rule.InstanceID]
+            $address = $addresses[$rule.InstanceID]
+            [ordered]@{
+                name = "$($rule.Name)"; group = "$($rule.DisplayGroup)"; action = Text $rule.Action
+                profile = Text $rule.Profile; store = Text $rule.PolicyStoreSourceType
+                protocol = "$($port.Protocol)"; local_port = @($port.LocalPort | ForEach-Object { "$_" })
+                remote_address = @($address.RemoteAddress | ForEach-Object { "$_" })
+                program = "$($programs[$rule.InstanceID].Program)"; service = "$($services[$rule.InstanceID].Service)" }
+        }
+    }
     shares        = Read-Part {
         Get-SmbShare | Select-Object Name, Path, Description, Special,
             @{ Name = "ShareType"; Expression = { Text $_.ShareType } } }
