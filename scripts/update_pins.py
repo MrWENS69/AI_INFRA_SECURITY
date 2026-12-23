@@ -92,7 +92,8 @@ TOOLS = [
         f: [Pin("UV_VERSION")] for f in (".github/workflows/security-pipeline.yml", ".github/workflows/kubernetes-deploy.yml",
                                          ".github/workflows/release.yml", ".github/workflows/scheduled-scan.yml",
                                          ".github/workflows/daily-intel.yml", ".github/workflows/docs.yml",
-                                         ".github/workflows/pinned-tools.yml", ".github/workflows/windows-probe.yml")},
+                                         ".github/workflows/pinned-tools.yml", ".github/workflows/windows-probe.yml",
+                                         ".github/workflows/homebrew.yml")},
         extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
         images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv"), ("infra/Dockerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
@@ -111,6 +112,7 @@ TOOLS = [
                 ("docs/GETTING-STARTED.md", r'(What PyRIT )([\d.]+)( asks of the attacker model)')]),
     Tool("moto", ("pypi", "moto"), {".github/workflows/security-pipeline.yml": [Pin("MOTO_VERSION")]}),
     Tool("c7n", ("pypi", "c7n"), {".github/workflows/security-pipeline.yml": [Pin("C7N_VERSION")]}),
+    Tool("twine", ("pypi", "twine"), {".github/workflows/release.yml": [Pin("TWINE_VERSION")]}),
     Tool("promptfoo", ("npm", "promptfoo"), {".github/workflows/security-pipeline.yml": [Pin("PROMPTFOO_VERSION")]}),
     Tool("snyk", ("npm", "snyk"), {".github/workflows/security-pipeline.yml": [Pin("SNYK_VERSION")]}),
 ]

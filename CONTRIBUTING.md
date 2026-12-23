@@ -75,12 +75,58 @@ change, announced in its own ticket.
 
 1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the
    `## vX.Y.Z - <date> - <title>` section at the top of `CHANGELOG.md`.
-2. Merge it. `.github/workflows/release.yml` builds the sdist and wheel, checks the installed command, attests the
-   build provenance, creates the annotated tag `vX.Y.Z` and the GitHub release with the changelog section as notes.
-   Every tag gets its release; the workflow does nothing when the tag already exists.
+2. Merge it. `.github/workflows/release.yml` builds the sdist and wheel, checks them as PyPI does and by running
+   the installed command, attests the build provenance, creates the annotated tag `vX.Y.Z` and the GitHub release
+   with the changelog section as notes. Every tag gets its release; the workflow does nothing when the tag
+   already exists.
 3. Check an artifact: `gh attestation verify <file> --repo MrWENS69/AI_INFRA_SECURITY`; each release also carries
-   the attestation's Sigstore bundle (`aisec-<version>.sigstore.json`) for offline checks
-   (`gh attestation verify <file> --bundle aisec-<version>.sigstore.json --repo MrWENS69/AI_INFRA_SECURITY`).
+   the attestation's Sigstore bundle (`ai_infra_sec-<version>.sigstore.json`) for offline checks
+   (`gh attestation verify <file> --bundle ai_infra_sec-<version>.sigstore.json --repo MrWENS69/AI_INFRA_SECURITY`).
+
+The distribution is named `ai-infra-sec` (the command and the Python package stay `aisec`): the files of a release
+are `ai_infra_sec-<version>-py3-none-any.whl` and `ai_infra_sec-<version>.tar.gz`. Releases up to v0.5.1 hold
+`aisec-<version>...`.
+
+### PyPI (set up once, by a maintainer)
+
+A release goes to PyPI through *trusted publishing*: PyPI trusts the identity of the release workflow, and no token
+is stored in the repository or anywhere else. Until it is set up, the job `Publish to PyPI` is skipped and a
+release is what it was.
+
+1. On pypi.org, signed in: *Publishing*, then add a **pending publisher** for a project that does not exist yet.
+   PyPI project name `ai-infra-sec`, owner `MrWENS69`, repository `AI_INFRA_SECURITY`, workflow `release.yml`,
+   environment `pypi`.
+2. In this repository, *Settings*, *Environments*: create the environment `pypi` (a required reviewer there makes
+   each publication wait for an approval; optional).
+3. *Settings*, *Secrets and variables*, *Actions*, *Variables*: add the repository variable `PYPI_PUBLISH` with the
+   value `true`.
+
+The next release is then published. PyPI keeps a version for good: a version that was published cannot be
+published again, even after it is deleted.
+
+Only once a version is on PyPI, add the install lines to `README.md` (`uv tool install ai-infra-sec`,
+`pipx install ai-infra-sec`): not before, they would not work.
+
+### Homebrew
+
+`scripts/homebrew_formula.py` writes the formula of a version: aisec in a virtual environment of its own, from
+the source archive of the release and from the source archive of each package it needs at run time, with the
+versions and the SHA-256 that `uv.lock` holds. The release workflow attaches the formula of each release to it
+(`ai-infra-sec.rb`). `.github/workflows/homebrew.yml` installs the formula of a commit with Homebrew itself, on
+macOS and on Linux, and runs the command.
+
+`Formula/ai-infra-sec.rb` in this repository is the formula of a past release, kept as the reference.
+
+To offer `brew install MrWENS69/tap/ai-infra-sec`, a maintainer creates the repository `MrWENS69/homebrew-tap` and
+puts the formula of the latest release in its `Formula` directory:
+
+```bash
+curl -fsSLo Formula/ai-infra-sec.rb \
+  https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/ai-infra-sec.rb
+```
+
+Since Homebrew 6, a tap that is not Homebrew's own must be trusted: installing by the full name, as above, trusts
+that formula only (Homebrew's "Tap Trust" page). Add the line to `README.md` once the tap exists.
 
 ## Rules
 

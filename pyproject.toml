@@ -1,11 +1,28 @@
 [project]
-name = "aisec"
+# The name of the distribution on PyPI. The command stays `aisec` and the Python package `aisec` (#429): `aisec`
+# differs from an existing PyPI project by a hyphen only.
+name = "ai-infra-sec"
 version = "0.5.1"
 description = "AI Cloud Security Platform: scan ingestion, autonomous agents and lab-only fuzzing (LLM, API, Kubernetes policies)"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+keywords = ["security", "cloud", "kubernetes", "llm", "prompt-injection", "sarif", "remediation", "attack-path"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+]
 dependencies = [
   "pyyaml>=6",
   "requests>=2.31",
@@ -27,6 +44,12 @@ aws = [
 mcp = [
     "mcp>=2.4,<3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/MrWENS69/AI_INFRA_SECURITY"
+Documentation = "https://mrwens69.github.io/AI_INFRA_SECURITY/"
+Changelog = "https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/CHANGELOG.md"
+Issues = "https://github.com/MrWENS69/AI_INFRA_SECURITY/issues"
 
 [project.scripts]
 aisec = "aisec.cli:main"

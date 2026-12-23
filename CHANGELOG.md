@@ -5,6 +5,24 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- The way to PyPI and to Homebrew, ready for the maintainer to turn on. The release workflow can publish the
+  sdist and the wheel to PyPI through trusted publishing (no token stored): the job is skipped until the
+  workflow is declared on pypi.org and the repository variable `PYPI_PUBLISH` is `true`. Before the build,
+  the relative links of the README are rewritten to the release on GitHub (PyPI does not resolve them), and
+  the two files are checked as PyPI checks them. A Homebrew formula is written for each release from
+  `uv.lock` and attached to it; a new workflow installs the formula of a commit with Homebrew itself, on
+  macOS and on Linux, and runs the command. `CONTRIBUTING.md` holds the steps. (#429)
+- `aisec --version`.
+
+### Changed
+
+- The distribution is named `ai-infra-sec` (it was `aisec`, one hyphen away from a project that exists on
+  PyPI). The command and the Python package stay `aisec`. The files of a release change name with it:
+  `ai_infra_sec-<version>-py3-none-any.whl`, `ai_infra_sec-<version>.tar.gz` and
+  `ai_infra_sec-<version>.sigstore.json`; a release also carries `ai-infra-sec.rb`. (#429)
+
 ### Fixed
 
 - `aisec approvals apply` no longer ends in a Python traceback when the fix does not exist, when the tool that

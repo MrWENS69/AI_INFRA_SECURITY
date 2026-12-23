@@ -639,11 +639,7 @@ def fetch_tools(url: str, headers: dict[str, str] | None = None, scope: tuple[st
             raise McpHttpError(f"{method}: no result")
         return msg["result"]
 
-    try:
-        from importlib.metadata import version
-        client_version = version("aisec")
-    except Exception:  # noqa: BLE001 - running from a source tree
-        client_version = "0"
+    from aisec import __version__ as client_version  # not the installed distribution: its name is not `aisec`
     init = call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                "clientInfo": {"name": "aisec", "version": client_version}}, 1)
     if init.get("protocolVersion"):
