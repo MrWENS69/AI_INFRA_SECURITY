@@ -224,3 +224,70 @@ def test_what_a_standard_account_reads_is_the_same_inventory_less_two_command_li
     assert all(s["account"] is None for s in inv["windows"]["services"] if s["name"] in blind)
     as_admin = windows.parse(json.loads((FIXTURES / "host" / "windows-server-2025-windows-raw.json").read_text()), "srv", 1)
     assert as_admin["administrator"] is True and all(s["command"] for s in as_admin["windows"]["services"])
+
+
+# ------------------------------------------------- how Remote Desktop authenticates and encrypts (#411)
+def test_the_real_machines_require_network_level_authentication_and_tls():
+    """What Win32_TSGeneralSetting returned on the three real machines as GitHub ships them: a user must be
+    authenticated before a session, the security layer is 2, the encryption level 3 on the servers and 2 on
+    Windows 11, each set on the host. No rule on these fires (the test above: Remote Desktop only)."""
+    for label, level in (("windows-server-2022", 3), ("windows-server-2025", 3), ("windows-11", 2)):
+        inv = windows.parse(_raw(label), "lab", 1)
+        assert inv["windows"]["remote_desktop_settings"] == [{
+            "terminal": "RDP-Tcp", "user_authentication_required": 1, "security_layer": 2, "min_encryption_level": level,
+            "set_by": {"user_authentication_required": 0, "security_layer": 0, "min_encryption_level": 0}}]
+        assert inv["not_read"] == []
+    # an account that is not an administrator reads them too (measured on a real Windows Server 2025)
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["administrator"] is False and standard["windows"]["remote_desktop_settings"][0]["security_layer"] == 2
+
+
+def test_a_real_machine_set_wrong_on_purpose_fires_every_rule():
+    """The fixture is the real output of a throwaway Windows Server 2025: the Public firewall profile off, Guest
+    enabled, two accounts made with New-LocalUser, and Remote Desktop set weak with the three methods Microsoft
+    documents. After SetSecurityLayer(0), "RDP Security Layer", the class reads 0: the page of the class, which
+    numbers the layers 1, 2, 3, is one off, and the machine is followed."""
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    assert inv["windows"]["remote_desktop_settings"][0] == {
+        "terminal": "RDP-Tcp", "user_authentication_required": 0, "security_layer": 0, "min_encryption_level": 1,
+        "set_by": {"user_authentication_required": 0, "security_layer": 0, "min_encryption_level": 0}}
+    found = _findings(inv)
+    assert sorted(found) == [
+        "host-windows-account-without-password", "host-windows-firewall-off", "host-windows-guest-enabled",
+        "host-windows-remote-desktop-enabled", "host-windows-remote-desktop-low-encryption",
+        "host-windows-remote-desktop-no-nla", "host-windows-remote-desktop-security-layer"]
+    assert all(f.severity.label == "medium" for f in found.values())
+    nla = found["host-windows-remote-desktop-no-nla"]
+    assert nla.title == "Remote Desktop does not require Network Level Authentication (RDP-Tcp)"
+    assert nla.evidence == "UserAuthenticationRequired: 0 (set on the host)" and nla.location == "port 3389"
+    assert "native RDP encryption" in found["host-windows-remote-desktop-security-layer"].description
+    assert "data sent from the server to the client is not encrypted" in found["host-windows-remote-desktop-low-encryption"].description
+    # the two accounts the job made: one never had a password, one has one and carries the flag all the same
+    account = found["host-windows-account-without-password"]
+    assert account.evidence == ("password_required: False for Guest, nopw-user, pw-user; password never set: Guest, nopw-user")
+
+
+def test_remote_desktop_settings_that_cannot_be_told_are_not_given_a_meaning():
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    listener = inv["windows"]["remote_desktop_settings"][0]
+    # a Group Policy that sets the value is named: the fix is not on the host
+    listener.update(user_authentication_required=0)
+    listener["set_by"]["user_authentication_required"] = 1
+    assert _findings(inv)["host-windows-remote-desktop-no-nla"].evidence == "UserAuthenticationRequired: 0 (set by a Group Policy)"
+    # the value the page of the class gives to a layer that does not exist in the method's numbering, and no value
+    listener.update(user_authentication_required=1, security_layer=4, min_encryption_level=None)
+    found = _findings(inv)
+    assert sorted(found) == ["host-windows-remote-desktop-enabled", "not-tested:windows-remote-desktop-settings"]
+    assert "RDP-Tcp: SecurityLayer is 4, MinEncryptionLevel is None" in found["not-tested:windows-remote-desktop-settings"].description
+    # the part could not be read, or the inventory was written before it was read: said, once
+    raw = _raw("windows-server-2025")
+    raw["remote_desktop_settings"] = {"ok": False, "error": "CimException: Invalid namespace"}
+    blind = _findings(windows.parse(raw, "lab", 1))["not-tested:windows-remote-desktop-settings"]
+    assert "could not be read on the host (CimException: Invalid namespace)" in blind.description
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["remote_desktop_settings"]
+    assert "one written before aisec read it" in _findings(old)["not-tested:windows-remote-desktop-settings"].description
+    # Remote Desktop does not listen: its settings are not a finding
+    quiet = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    quiet["listening"] = [s for s in quiet["listening"] if s["port"] != 3389]
+    assert not [rule for rule in _findings(quiet) if "remote-desktop" in rule]

@@ -1,0 +1,82 @@
+"""Reduce and clean the real outputs of aisec/data/windows_inventory.ps1 into test fixtures.
+
+    uv run python scripts/windows_fixtures.py <folder of the workflow's artifacts> tests/fixtures/host
+
+The outputs come from the "Windows probe" workflow, which runs the script on GitHub's Windows machines: three as
+they are shipped, one as an account that is not an administrator, one set wrong on purpose. Each artifact is
+unpacked in a folder of its name. Nothing of a machine stays in a fixture: its name, its accounts, the machine part
+of its identifiers and its addresses are replaced, and the lists are cut to a few entries. Values are not changed.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+SERVICES = {"Dhcp", "Dnscache", "EventLog", "LanmanServer", "LanmanWorkstation", "mpssvc", "Spooler", "TermService",
+            "WinRM", "W32Time", "wuauserv", "WinDefend", "sshd", "RemoteRegistry", "Schedule"}
+SYSTEM_ONLY = {"LSM", "NetSetupSvc"}     # their command line is not given to an account that is not an administrator
+BUILTIN = {"Administrator", "DefaultAccount", "Guest", "WDAGUtilityAccount"}
+MADE_BY_THE_JOB = {"aisec-std": "labuser", "aisec-nopw": "nopw-user", "aisec-pw": "pw-user"}
+IP_LIKE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+SOURCES = (  # (artifact, file, fixture, keep the two system services)
+    ("windows-inventory-windows-2022", "raw-windows-2022.json", "windows-server-2022", False),
+    ("windows-inventory-windows-2025", "raw-windows-2025.json", "windows-server-2025", False),
+    ("windows-inventory-windows-11-arm", "raw-windows-11-arm.json", "windows-11", False),
+    ("windows-standard-account-windows-2025", "raw.json", "windows-server-2025-standard", True),
+    ("windows-misconfigured", "raw-misconfigured.json", "windows-server-2025-misconfigured", True),
+)
+
+
+def identifier(value) -> str:
+    return re.sub(r"^S-1-5-21-\d+-\d+-\d+-", "S-1-5-21-0-0-0-", str(value))
+
+
+def account(name: str) -> str:
+    short = str(name).split("\\")[-1]
+    return short if short in BUILTIN else MADE_BY_THE_JOB.get(short, "labadmin")
+
+
+def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
+    machines = {str(a["Name"]).split("\\")[0] for a in raw["administrators"]["value"] if "\\" in str(a["Name"])}
+    for member in raw["administrators"]["value"]:
+        member["Name"], member["SID"] = "WIN-LAB\\" + account(member["Name"]), identifier(member["SID"])
+    for user in raw["users"]["value"]:
+        user["Name"], user["SID"] = account(user["Name"]), identifier(user["SID"])
+    kept = SERVICES | (SYSTEM_ONLY if system_services else set())
+    raw["services"]["value"] = [s for s in raw["services"]["value"] if s["Name"] in kept]
+    software = [s for s in raw["software"]["value"] if s.get("DisplayVersion")
+                and not IP_LIKE.match(str(s["DisplayVersion"])) and str(s["DisplayName"]).isascii()]
+    raw["software"]["value"] = software[:8]
+    seen, listening = set(), []
+    for row in raw["listening"]["value"]:
+        address = str(row["LocalAddress"])
+        if address not in ("0.0.0.0", "::", "127.0.0.1", "::1"):
+            address = "192.0.2.10" if "." in address else "2001:db8::10"
+        if (address, row["LocalPort"]) not in seen and row["LocalPort"] < 49152:
+            seen.add((address, row["LocalPort"]))
+            listening.append({"LocalAddress": address, "LocalPort": row["LocalPort"], "OwningProcess": row["OwningProcess"]})
+    raw["listening"]["value"] = sorted(listening, key=lambda r: (r["LocalPort"], r["LocalAddress"]))
+    return raw, machines
+
+
+def main(source: Path, target: Path) -> int:
+    for artifact, file, fixture, system_services in SOURCES:
+        path = source / artifact / file
+        if not path.is_file():
+            print(f"{fixture}: no {path}, left as it is")
+            continue
+        raw, machines = clean(json.loads(path.read_bytes().decode("utf-8-sig")), system_services)
+        text = json.dumps(raw, indent=1, ensure_ascii=True) + "\n"
+        left = [name for name in machines if name in text] + (["runner"] if "runner" in text.lower() else [])
+        if left:
+            print(f"{fixture}: something of the machine is still in the fixture: {left}", file=sys.stderr)
+            return 1
+        (target / f"{fixture}-windows-raw.json").write_text(text)
+        print(f"{fixture}: {len(text)} bytes,", {k: len(v['value']) for k, v in raw.items() if isinstance(v, dict) and 'value' in v})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1]), Path(sys.argv[2])))

@@ -13,6 +13,14 @@ documents of that value; the three real machines of the CI and a machine set wro
   (PowerShell's LocalUser.cs); the flag behind it, UF_PASSWD_NOTREQD: "No password is required"; and ``net user
   /passwordreq``: "Specifies whether a user account must have a password".
 
+* how Remote Desktop authenticates and encrypts (#411), from the class ``Win32_TSGeneralSetting``, which gives the
+  effective values and who sets each. ``UserAuthenticationRequired``: "If set to 1, which means enabled, [it]
+  requires user authentication at connection time to increase server protection against network attacks".
+  ``MinEncryptionLevel`` 1: "data sent from the server to the client is not encrypted". The security layer is
+  numbered 1, 2, 3 on the page of the class and 0, 1, 2 on the page of the method that sets it. A real machine
+  settled it: after ``SetSecurityLayer(0)``, "RDP Security Layer", the property reads 0; the three machines of the
+  CI read 2 as GitHub ships them. So 0 is the native RDP layer, 1 is negotiated and 2 is TLS.
+
 Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
 that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
@@ -26,7 +34,9 @@ from aisec.core.models import Severity
 
 RDP_PORT = 3389
 NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "listening": "the listening ports",
-          "remote_desktop": "the Remote Desktop setting"}
+          "remote_desktop": "the Remote Desktop setting",
+          "remote_desktop_settings": "how Remote Desktop authenticates and encrypts"}
+SET_BY = {0: "set on the host", 1: "set by a Group Policy", 2: "the default"}      # PolicySource..., as documented
 
 
 def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str], bool], sensitive: dict) -> None:
@@ -77,6 +87,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
             + "Remote Desktop is a common way in for password guessing: keep it to an administration network or a "
             "gateway, or turn it off where it is not used.",
             f"port {RDP_PORT}", category="network", public=True, evidence=f"fDenyTSConnections: {value}")
+        _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
 
     # the local accounts
     users = windows.get("users") or []
@@ -105,3 +116,55 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
             "whether a user account must have a password\") or disable the account.", category="identity",
             evidence="password_required: False for " + ", ".join(names[:10])
                      + (f"; password never set: {', '.join(never[:10])}" if never else ""))
+
+
+def _remote_desktop_settings(listeners: list[dict], add: Callable, not_tested: Callable, unread: bool) -> None:
+    """How each listener of Remote Desktop authenticates and encrypts. Called only when the port listens."""
+    if not listeners and not unread:
+        not_tested("remote_desktop_settings", "how Remote Desktop authenticates and encrypts is not in the inventory (one "
+                   "written before aisec read it): the rules on it did not run.")
+    for listener in listeners:
+        name = str(listener.get("terminal") or "RDP")
+        set_by = listener.get("set_by") or {}
+
+        def who(key: str) -> str:
+            return SET_BY.get(set_by.get(key), "it is not known who sets it")
+
+        odd = []
+        nla = listener.get("user_authentication_required")
+        if nla == 0:
+            add("host-windows-remote-desktop-no-nla", Severity.MEDIUM,
+                f"Remote Desktop does not require Network Level Authentication ({name})",
+                "A remote session is established before the user is authenticated. Microsoft, of the setting when it "
+                "is enabled: \"users must authenticate themselves before a remote session is established, reducing the "
+                "risk of unauthorized access\". The value is " + who("user_authentication_required") + ". Require it "
+                "(System Properties, Remote, or the method SetUserAuthenticationRequired of Win32_TSGeneralSetting).",
+                f"port {RDP_PORT}", category="network", public=True,
+                evidence=f"UserAuthenticationRequired: 0 ({who('user_authentication_required')})")
+        elif nla != 1:
+            odd.append(f"UserAuthenticationRequired is {nla!r}")
+        layer = listener.get("security_layer")
+        if layer == 0:
+            add("host-windows-remote-desktop-security-layer", Severity.MEDIUM,
+                f"Remote Desktop uses its native security layer, not TLS ({name})",
+                "The security layer is \"RDP Security Layer\": Microsoft describes it as \"native RDP encryption\", "
+                "and names TLS as the layer \"used for server authentication and for encrypting all data\". The value "
+                "is " + who("security_layer") + ". Set it to negotiate or to TLS.",
+                f"port {RDP_PORT}", category="network", public=True,
+                evidence=f"SecurityLayer: 0 ({who('security_layer')})")
+        elif layer not in (1, 2):
+            odd.append(f"SecurityLayer is {layer!r}")
+        level = listener.get("min_encryption_level")
+        if level == 1:
+            add("host-windows-remote-desktop-low-encryption", Severity.MEDIUM,
+                f"Remote Desktop accepts its lowest encryption level ({name})",
+                "The minimum encryption level is 1, \"Low\". Microsoft: \"Only data sent from the client to the "
+                "server is encrypted using 56-bit encryption. [...] data sent from the server to the client is not "
+                "encrypted.\" The value is " + who("min_encryption_level") + ". Set it to client compatible (2) or "
+                "high (3).", f"port {RDP_PORT}", category="network", public=True,
+                evidence=f"MinEncryptionLevel: 1 ({who('min_encryption_level')})")
+        elif level not in (2, 3, 4):
+            odd.append(f"MinEncryptionLevel is {level!r}")
+        if odd:     # a value Microsoft does not document, or none: not given a meaning
+            not_tested("remote_desktop_settings", f"{name}: " + ", ".join(odd) + ", which is not a value these rules "
+                       "know the meaning of: it was not decided.")

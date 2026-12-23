@@ -187,7 +187,8 @@ jobs:
       - name: Set Remote Desktop weak with the methods Microsoft documents, and read back what the class says (#411)
         shell: powershell
         # Microsoft's page of the class numbers the security layer 1, 2, 3 and the page of the method that sets it
-        # 0, 1, 2. Only the machine can say which the property returns: each value is printed before and after.
+        # 0, 1, 2. This step showed which the property returns: after SetSecurityLayer(0) it reads 0. Each value is
+        # still printed before and after, so that a change in Windows is seen here.
         run: |
           $ns = "root/cimv2/TerminalServices"
           $show = { Get-CimInstance -Namespace $ns -ClassName Win32_TSGeneralSetting | Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel, PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel | ConvertTo-Json -Compress }
@@ -214,14 +215,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()
         shell: powershell
         run: |
           Set-NetFirewallProfile -Profile Public -Enabled True
-          Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting | Invoke-CimMethod -MethodName SetUserAuthenticationRequired -Arguments @{ UserAuthenticationRequired = [uint32]1 } | Out-Null
+          $rdp = Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting
+          $rdp | Invoke-CimMethod -MethodName SetUserAuthenticationRequired -Arguments @{ UserAuthenticationRequired = [uint32]1 } | Out-Null
+          $rdp | Invoke-CimMethod -MethodName SetEncryptionLevel -Arguments @{ MinEncryptionLevel = [uint32]3 } | Out-Null
+          $rdp | Invoke-CimMethod -MethodName SetSecurityLayer -Arguments @{ SecurityLayer = [uint32]2 } | Out-Null
           Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Disable-LocalUser
           Remove-LocalUser -Name "aisec-nopw", "aisec-pw" -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

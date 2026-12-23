@@ -2020,26 +2020,35 @@ documents of that value; the severities are aisec's own.
 | `host-windows-remote-desktop-enabled` (low; medium when a firewall profile is off) | port 3389 listens on every address | "If the value of the fDenyTSConnections key is 0, then RDP is enabled" |
 | `host-windows-guest-enabled` (medium) | the account whose identifier ends in 501 is enabled | "it's a best practice to leave the Guest account disabled" |
 | `host-windows-account-without-password` (low; medium when no password was ever set) | an enabled local account is not required to have a password | `PasswordRequired`: "Indicates whether the user must have a password (true) or not (false)" |
+| `host-windows-remote-desktop-no-nla` (medium) | Remote Desktop listens and `UserAuthenticationRequired` is 0 | "If set to 1, which means enabled, [it] requires user authentication at connection time to increase server protection against network attacks" |
+| `host-windows-remote-desktop-security-layer` (medium) | Remote Desktop listens and its security layer is 0 | "RDP Security Layer [...] native RDP encryption"; TLS is the layer "used for server authentication" |
+| `host-windows-remote-desktop-low-encryption` (medium) | Remote Desktop listens and its minimum encryption level is 1 | "Low [...] data sent from the server to the client is not encrypted" |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,
 Windows 11), on which only Remote Desktop is reported, and one set wrong on purpose, on which every rule
-must fire.
+must fire. The test fixtures are the outputs of those machines, cleaned by `scripts/windows_fixtures.py`.
 
 What these rules do not see, so that a host with no finding is read for what it is:
 
 - **the rules of the firewall are not read.** A port that listens on every address may be filtered: the
   finding says so. For the same reason the "other ports listen publicly" rule of a Linux host is not
   applied: a Windows host always listens on every address for RPC and file sharing;
-- Remote Desktop can also be set by Group Policy, in a second registry key the inventory does not read:
-  the rule starts from the port that listens, which is what the host does;
+- how Remote Desktop authenticates and encrypts is read from the class Windows has for it
+  (`Win32_TSGeneralSetting`), which gives the effective value and says whether the host, a Group Policy or
+  the default sets it: the finding names which. An account that is not an administrator reads it too.
+  Microsoft numbers the security layer 1, 2, 3 on the page of the class and 0, 1, 2 on the page of the
+  method that sets it. A real machine settled it: set to "RDP Security Layer" with that method, the class
+  reads 0. A value outside the ones Microsoft documents is reported as not decided, not given a meaning;
+- whether Remote Desktop is enabled can also be set by Group Policy, in a registry key the inventory does
+  not read: that rule starts from the port that listens, which is what the host does;
 - an account that is not required to have a password may have one. On a real Windows Server 2025, an
   account made with `New-LocalUser` and a password still carries the flag: the finding is low unless no
   password was ever set;
 - a part the rules need and that could not be read (the firewall profiles, the accounts, the ports) gives
   a `not-tested` finding, never silence;
-- not looked at yet: Network Level Authentication of Remote Desktop, services (unquoted paths, programs
-  an account can write), shares, WinRM. Remote Windows hosts are the next step.
+- not looked at yet: services (unquoted paths, programs an account can write), shares, WinRM. Remote
+  Windows hosts are the next step.
 
 ### Windows hosts: the security updates that are missing
 

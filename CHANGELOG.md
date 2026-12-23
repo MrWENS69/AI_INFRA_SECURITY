@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- How Remote Desktop authenticates and encrypts on a Windows host: the inventory reads the class Windows
+  has for it (`Win32_TSGeneralSetting`), and three rules report, when Remote Desktop listens, that it does
+  not require Network Level Authentication, that it uses its native security layer and not TLS, or that it
+  accepts its lowest encryption level. Each finding says whether the host or a Group Policy sets the value.
+  Microsoft's two pages do not number the security layer the same way (1, 2, 3 for the class, 0, 1, 2 for
+  the method that sets it): a real machine settled it, and a value outside the documented ones is reported
+  as not decided. Checked in the CI on the three real machines (none fires) and on the one set wrong on
+  purpose with the documented methods (the three fire); an account that is not an administrator reads the
+  class too. (#411)
+
 ## v0.5.0 - 2026-12-23 - Windows hosts
 
 Helm chart 0.3.16 (appVersion 0.5.0).
