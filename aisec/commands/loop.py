@@ -210,7 +210,11 @@ def cmd_approvals(args) -> int:
         print(f"no proposal {args.id} in the knowledge base {args.kb}: nothing was changed (`aisec approvals list`)",
               file=sys.stderr)
         return 2
-    print(f"proposal {args.id} {args.action}d by {args.by}")
+    except ValueError as exc:
+        print(f"{exc}: nothing was changed. What undoes an applied fix is a rollback "
+              f"(`aisec approvals rollback {args.id}` for a Kubernetes fix)", file=sys.stderr)
+        return 2
+    print(f"proposal {args.id} {'approved' if args.action == 'approve' else 'rejected'} by {args.by}")
     return 0
 
 

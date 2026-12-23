@@ -46,6 +46,11 @@ minor version may change Python import paths, never the command line without a n
   downloads of pinned tools (workflows, the Kubernetes lab script, the image definition) retry three times.
   Seen on a pull request: a 504 while downloading a pinned binary. What is downloaded is still checked
   against its SHA-256. (#424)
+- `aisec approvals approve|reject` on a fix that was already applied no longer rewrites its state. Measured:
+  refusing a proposal in the state `applied-verified` printed "rejectd", exited 0 and marked it rejected, so
+  that the knowledge base said a fix which is in place was refused. Such a decision is now refused with exit
+  code 2 and changes nothing: what undoes an applied fix is a rollback. A proposal that waits, was approved,
+  was refused or was rolled back is decided as before. (#425)
 
 ## v0.5.0 - 2026-12-23 - Windows hosts
 
