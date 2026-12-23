@@ -22,6 +22,7 @@ systems, one folder per system:
 A folder holds ``<part>.txt`` for each fixed command and ``built.json`` for the commands built from their answers,
 as ``scripts/linux_fixtures.py`` records them.
 """
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -479,3 +480,40 @@ def test_of_a_cron_line_only_the_user_and_a_plain_path_leave_the_host(tmp_path):
     out = subprocess.run(["sh", "-c", f"awk -v f=/etc/crontabs/root {program} {own}"], capture_output=True, text=True,
                          check=True).stdout
     assert out == "/etc/crontabs/root|root|-\n/etc/crontabs/root|root|/usr/local/bin/nightly\n"
+
+
+# ---------------------------------------------------------------- the check the CI runs on real machines
+def _check(tmp_path, case: str, *args: str, capsys=None) -> tuple[int, str]:
+    spec = importlib.util.spec_from_file_location(
+        "linux_rules_check", Path(__file__).resolve().parents[1] / "scripts" / "linux_rules_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    inventory = tmp_path / "host.json"
+    inventory.write_text(json.dumps(_inventory(case)))
+    code = module.main([str(inventory), *args])
+    return code, capsys.readouterr().err if capsys else ""
+
+
+def test_the_check_of_the_ci_weighs_the_hardening_rules_and_nothing_else(tmp_path, capsys):
+    """scripts/linux_rules_check.py, on the services case: a rule that fired and was not named fails the check, a
+    rule that must fire and did not fails it, and --under asks that a folder explain every weak link."""
+    wrong = "ubuntu-container-services"
+    # on that machine the protected symbolic links are off and nothing installs updates: both are true, and named
+    both = ("--allow", "host-service-program-writable", "--allow", "host-service-unit-writable",
+            "--allow", "host-kernel-symlinks-unprotected", "--allow", "host-no-automatic-security-updates")
+    assert _check(tmp_path, wrong, *both, capsys=capsys) == (0, "")
+    code, err = _check(tmp_path, wrong, "--allow", "host-service-program-writable", capsys=capsys)
+    assert code == 1 and "fired and was not expected: host-service-unit-writable" in err
+    code, err = _check(tmp_path, wrong, *both, "--expect", "host-account-second-uid0", capsys=capsys)
+    assert code == 1 and "did not fire: host-account-second-uid0" in err
+    code, err = _check(tmp_path, wrong, *both, "--absent", "host-service-unit-writable", capsys=capsys)
+    assert code == 1 and "fired and must not: host-service-unit-writable" in err
+    # every weak link of these findings is under /opt/aisec-lab; one is not under /opt/aisec-lab/tool
+    assert _check(tmp_path, wrong, *both, "--under", "/opt/aisec-lab", capsys=capsys)[0] == 0
+    code, err = _check(tmp_path, wrong, *both, "--under", "/opt/aisec-lab/tool", capsys=capsys)
+    assert code == 1 and "a weak link that /opt/aisec-lab/tool does not explain: /opt/aisec-lab/owned/daemon is owned by nobody" in err
+    # a prefix is a folder, not the start of a name: /opt/aisec is not above /opt/aisec-lab
+    assert _check(tmp_path, wrong, *both, "--under", "/opt/aisec", capsys=capsys)[0] == 1
+    assert _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by nobody", capsys=capsys)[0] == 0
+    code, err = _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by root", "--forbid-text", "aisec-adm", capsys=capsys)
+    assert code == 1 and 'no finding whose evidence holds "is owned by root"' in err and '"aisec-adm" is in the inventory' in err

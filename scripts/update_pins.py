@@ -94,7 +94,7 @@ TOOLS = [
                                          ".github/workflows/daily-intel.yml", ".github/workflows/docs.yml",
                                          ".github/workflows/pinned-tools.yml", ".github/workflows/windows-probe.yml",
                                          ".github/workflows/homebrew.yml", ".github/workflows/arch.yml",
-                                         ".github/workflows/published.yml")},
+                                         ".github/workflows/published.yml", ".github/workflows/linux-probe.yml")},
         extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
         images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv"), ("infra/Dockerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
