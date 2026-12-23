@@ -15,7 +15,7 @@ def cmd_run(args) -> int:
     from aisec.redteam.runner import run_configured
 
     cfg = Config.load(args.config)
-    for key in ("kb_path", "out_dir", "fail_on", "llm_provider", "report_lang"):
+    for key in ("kb_path", "out_dir", "fail_on", "llm_provider"):
         if getattr(args, key, None):
             setattr(cfg, key, getattr(args, key))
     if args.notify:
@@ -139,6 +139,29 @@ def cmd_ingest(args) -> int:
         for r in rows:
             print(f"{r['severity']:<8} {r['source']:<10} {r['rule_id'][:45]:<45} {r['resource'][:60]}")
         print(f"{len(rows)} findings", file=sys.stderr)
+    return 0
+
+
+def cmd_dashboard(args) -> int:
+    from aisec.exports import dashboard
+
+    try:
+        httpd = dashboard.server(args.kb, args.host, args.port)
+    except FileNotFoundError as exc:
+        print(f"nothing to show: {exc}", file=sys.stderr)
+        return 2
+    except (ValueError, OSError) as exc:
+        print(f"the dashboard did not start: {exc}", file=sys.stderr)
+        return 2
+    host, port = httpd.server_address[:2]
+    print(f"aisec dashboard: http://{'[' + host + ']' if ':' in host else host}:{port}/ "
+          "(read only, this machine only; Ctrl+C to stop)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
     return 0
 
 
@@ -342,8 +365,6 @@ def register(sub) -> None:
     r.add_argument("--out", dest="out_dir")
     r.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if NEW findings reach this severity")
     r.add_argument("--llm", dest="llm_provider", choices=["none", "ollama", "anthropic"])
-    r.add_argument("--report-lang", dest="report_lang", choices=["en", "fr"],
-                   help="language of the reports (default: en). The text of the findings stays in English")
     r.add_argument("--notify", action="store_true", help="send Slack messages (SLACK_WEBHOOK_* env vars)")
     r.add_argument("--github-summary", help="append the report to this file (use $GITHUB_STEP_SUMMARY)")
     r.add_argument("--vex", action="append", default=[], help="OpenVEX document or folder (repeatable)")
@@ -365,6 +386,12 @@ def register(sub) -> None:
     i.add_argument("files", nargs="+")
     i.add_argument("--json", action="store_true")
     i.set_defaults(fn=cmd_ingest)
+
+    d = sub.add_parser("dashboard", help="a local web page to read the findings and the proposed fixes (read only)")
+    d.add_argument("--kb", default="data/aisec.db")
+    d.add_argument("--host", default="127.0.0.1", help="the machine itself only: 127.0.0.1, localhost or ::1")
+    d.add_argument("--port", type=int, default=8765)
+    d.set_defaults(fn=cmd_dashboard)
 
     a = sub.add_parser("approvals", help="human approval of destructive remediations")
     a.add_argument("action", choices=["list", "show", "approve", "reject", "apply", "rollback"],

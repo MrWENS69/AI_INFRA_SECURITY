@@ -75,14 +75,14 @@ jobs:
       - name: Install helm, kind, kubectl and kyverno (pinned, checksum verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfLo helm.tgz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o helm.tgz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
           echo "${HELM_SHA256}  helm.tgz" | sha256sum -c -
           tar -xzf helm.tgz linux-amd64/helm && mv linux-amd64/helm "$RUNNER_TEMP/bin/"
-          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
           echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
-          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
-          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
           echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
           tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
           chmod +x "$RUNNER_TEMP/bin/"*
@@ -106,7 +106,7 @@ jobs:
             podSubnet: 192.168.0.0/16      # Calico's default pool
           KIND
           kind create cluster --name aisec --config kind.yaml
-          curl -sSfLo calico.yaml "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o calico.yaml "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
           echo "${CALICO_SHA256}  calico.yaml" | sha256sum -c -
           kubectl apply -f calico.yaml > /dev/null
           kubectl -n kube-system rollout status daemonset/calico-node --timeout=300s
@@ -148,7 +148,7 @@ jobs:
         env:
           KUBECONFIG: ${{ runner.temp }}/kind.kubeconfig
         run: |
-          curl -sSfLo "$RUNNER_TEMP/bin/kubehound" "https://github.com/DataDog/KubeHound/releases/download/v${KUBEHOUND_VERSION}/kubehound-Linux-x86_64"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kubehound" "https://github.com/DataDog/KubeHound/releases/download/v${KUBEHOUND_VERSION}/kubehound-Linux-x86_64"
           echo "${KUBEHOUND_SHA256}  $RUNNER_TEMP/bin/kubehound" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kubehound"
           mkdir -p out "$RUNNER_TEMP/kh-dump"
@@ -188,11 +188,11 @@ jobs:
       - name: Install kind, kubectl and kyverno (pinned, checksum verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
           echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
-          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
-          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
           echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
           tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
           chmod +x "$RUNNER_TEMP/bin/"*
@@ -205,7 +205,7 @@ jobs:
       - name: kind cluster with Kyverno (the release's install manifest)
         run: |
           kind create cluster --name kyverno
-          curl -sSfLo "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/install.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/install.yaml"
           echo "${KYVERNO_INSTALL_SHA256}  $RUNNER_TEMP/kyverno-install.yaml" | sha256sum -c - || {
             echo "::error::install.yaml of Kyverno ${KYVERNO_VERSION} does not have the recorded SHA-256: KYVERNO_INSTALL_SHA256 moves by hand with KYVERNO_VERSION"; exit 1; }
           kubectl create -f "$RUNNER_TEMP/kyverno-install.yaml" > /dev/null
@@ -240,11 +240,11 @@ jobs:
       - name: Install kind, kubectl and the kyverno CLI of that release (pinned, checksum verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
           echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
-          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
-          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/kyverno-cli_v${KYVERNO_LEGACY_VERSION}_linux_x86_64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/kyverno-cli_v${KYVERNO_LEGACY_VERSION}_linux_x86_64.tar.gz"
           echo "${KYVERNO_LEGACY_SHA256}  kyverno.tgz" | sha256sum -c -
           tar -xzf kyverno.tgz kyverno && mv kyverno "$RUNNER_TEMP/bin/"
           chmod +x "$RUNNER_TEMP/bin/"*
@@ -257,7 +257,7 @@ jobs:
       - name: kind cluster with Kyverno 1.19 (the release's install manifest)
         run: |
           kind create cluster --name kyverno-legacy
-          curl -sSfLo "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/install.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/kyverno-install.yaml" "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_LEGACY_VERSION}/install.yaml"
           echo "${KYVERNO_LEGACY_INSTALL_SHA256}  $RUNNER_TEMP/kyverno-install.yaml" | sha256sum -c - || {
             echo "::error::install.yaml of Kyverno ${KYVERNO_LEGACY_VERSION} does not have the recorded SHA-256: KYVERNO_LEGACY_INSTALL_SHA256 moves by hand with KYVERNO_LEGACY_VERSION"; exit 1; }
           kubectl create -f "$RUNNER_TEMP/kyverno-install.yaml" > /dev/null
@@ -292,9 +292,9 @@ jobs:
       - name: Install kind and kubectl (pinned, checksum verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
           echo "${KIND_SHA256}  $RUNNER_TEMP/bin/kind" | sha256sum -c -
-          curl -sSfLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           echo "${KUBECTL_SHA256}  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/"*
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
@@ -306,13 +306,13 @@ jobs:
         run: |
           kind create cluster --name gatekeeper
           cd "$RUNNER_TEMP"
-          curl -sSfLo gatekeeper.yaml "https://raw.githubusercontent.com/open-policy-agent/gatekeeper/v${GATEKEEPER_VERSION}/deploy/gatekeeper.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o gatekeeper.yaml "https://raw.githubusercontent.com/open-policy-agent/gatekeeper/v${GATEKEEPER_VERSION}/deploy/gatekeeper.yaml"
           echo "${GATEKEEPER_SHA256}  gatekeeper.yaml" | sha256sum -c - || {
             echo "::error::deploy/gatekeeper.yaml of Gatekeeper ${GATEKEEPER_VERSION} does not have the recorded SHA-256: GATEKEEPER_SHA256 moves by hand with GATEKEEPER_VERSION"; exit 1; }
           library="https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/${GATEKEEPER_LIBRARY_COMMIT}/library/pod-security-policy"
-          curl -sSfLo privileged-containers.yaml "$library/privileged-containers/template.yaml"
-          curl -sSfLo host-filesystem.yaml "$library/host-filesystem/template.yaml"
-          curl -sSfLo host-namespaces.yaml "$library/host-namespaces/template.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o privileged-containers.yaml "$library/privileged-containers/template.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o host-filesystem.yaml "$library/host-filesystem/template.yaml"
+          curl -sSfL --retry 3 --retry-delay 5 -o host-namespaces.yaml "$library/host-namespaces/template.yaml"
           sha256sum -c - <<'SUMS'
           c907f613728ee803ab4a9f3cce484b4425ebb383bdf5be30e62ccc7785b0c493  privileged-containers.yaml
           c075ab6b5b1f71482705160e918cc19f94a92dd913af091d651d66c821e745f6  host-filesystem.yaml

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import shutil
 import time
@@ -54,7 +53,6 @@ class Config:
     fail_on: str | None = None          # fail the cycle when NEW findings reach this severity
     llm_provider: str | None = None     # none | ollama | anthropic (env AISEC_LLM otherwise)
     llm_model: str | None = None
-    report_lang: str | None = None      # en | fr: the language of the reports (env AISEC_REPORT_LANG otherwise; en)
     notify: bool = False
     catalog: str | None = None
     fuzz: list[dict] = field(default_factory=list)   # lab campaigns run every cycle (see config example)
@@ -110,7 +108,7 @@ class Orchestrator:
         self.inventories: list[dict] = []
         self.remediation = RemediationAgent(get_llm(config.llm_provider, config.llm_model),
                                             load_catalog(config.catalog) if config.catalog else None)
-        self.reporting = ReportingAgent(lang=config.report_lang or os.environ.get("AISEC_REPORT_LANG") or "en")
+        self.reporting = ReportingAgent()
         self.notifier = notifier or NotifyAgent()
         self.fuzz_runner = fuzz_runner
 

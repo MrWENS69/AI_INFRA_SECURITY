@@ -7,13 +7,16 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
-- A more polished HTML report, and the reports in French. The HTML report opens on the findings per
-  severity level, the priorities, what changed since the last run and the fixes that wait for an approval,
-  then shows each section as a block; it follows the light or dark setting of the reader and prints. It is
-  still one file with no script, no image, no link and no address, and what a scanner wrote is still shown
-  as text. `aisec run --report-lang fr` (or `AISEC_REPORT_LANG`, or `report_lang` in the configuration)
-  writes both reports in French: what the report itself says is translated, the text of the findings is
-  not, and the report says so. English stays the default and the Markdown report in English is unchanged.
+- `aisec dashboard`: a local web page to read what the knowledge base holds: the last run, the open findings
+  with the most urgent first, each finding with why it has its priority, the proposed fixes with their steps
+  and their policy, and the audit trail. Read only: it answers `GET` and opens the knowledge base so that it
+  cannot be written; approving and applying stay on the command line for now. It answers to this machine
+  only (no sign-in), serves no file, refuses a request whose `Host` is not this machine, and shows what a
+  scanner wrote as text. Standard library only, no new dependency. First of three steps. (#420)
+- A more polished HTML report. It opens on the findings per severity level, the priorities, what changed
+  since the last run and the fixes that wait for an approval, then shows each section as a block; it follows
+  the light or dark setting of the reader and prints. It is still one file with no script, no image, no
+  link and no address, and what a scanner wrote is still shown as text. The Markdown report is unchanged.
   (#419)
 - How Remote Desktop authenticates and encrypts on a Windows host: the inventory reads the class Windows
   has for it (`Win32_TSGeneralSetting`), and three rules report, when Remote Desktop listens, that it does
@@ -32,6 +35,17 @@ minor version may change Python import paths, never the command line without a n
   first: the root of the system drive lets Authenticated Users create folders, not files, and a folder made
   there gives them the right to change what it holds, which is how GitHub's own images have such a service.
   What is not decided is listed (a rule that denies, a command line an account was not given). (#412)
+
+### Fixed
+
+- The policy proposed for a fix was shown on one line in the HTML report: it could not be read, and what was
+  copied from the report was not the policy. A line break is a control character, and those are removed
+  from every value shown; a block of several lines is now escaped line by line and keeps its lines.
+  Measured on the report of v0.5.0. The Markdown report was not affected. (#422)
+- A passing error of a download server no longer fails a job of the CI or the build of the image: the 34
+  downloads of pinned tools (workflows, the Kubernetes lab script, the image definition) retry three times.
+  Seen on a pull request: a 504 while downloading a pinned binary. What is downloaded is still checked
+  against its SHA-256. (#424)
 
 ## v0.5.0 - 2026-12-23 - Windows hosts
 

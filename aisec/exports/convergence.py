@@ -104,29 +104,23 @@ def _keys_of(place: str) -> list[str]:
     return [place.rstrip("/")]
 
 
-def markdown(rows: list[dict], top: int = 15, w=None) -> list[str]:
-    """The report section: rows where at least two signals meet. ``w`` gives the words of the report in its
-    language (``aisec.exports.i18n.Words``)."""
-    from aisec.exports.i18n import Words
-
-    w = w or Words()
+def markdown(rows: list[dict], top: int = 15) -> list[str]:
+    """The report section: rows where at least two signals meet."""
     rows = [r for r in rows if len(r["signals"]) >= 2][:top]
     if not rows:
         return []
-    lines = ["", "## " + w("Where the risks meet"), "",
-             w("What runs a version with known vulnerabilities, with what the rest of this run says about the same "
-               "place. The more columns filled, the sooner."), "",
-             "| " + " | ".join((w("Where"), w("Runs"), w("Known vulnerabilities"), w("Exploited in the wild"),
-                                w("Exposed"), w("On an attack path to"))) + " |",
+    lines = ["", "## Where the risks meet", "",
+             "What runs a version with known vulnerabilities, with what the rest of this run says about the same "
+             "place. The more columns filled, the sooner.", "",
+             "| Where | Runs | Known vulnerabilities | Exploited in the wild | Exposed | On an attack path to |",
              "|---|---|---|---|---|---|"]
     for r in rows:
         lines.append("| {place} | {component} | {n} ({sev}) | {kev} | {exposed} | {paths} |".format(
-            place=_cell(r["place"]), component=_cell(r["component"]), n=r["advisories"] or w("yes"),
-            sev=w.severity(r["severity"]), kev=_cell(", ".join(r["exploited"][:3])) or "-",
-            exposed=_cell(r["exposed_why"]) if r["exposed"] else "-", paths=_cell("; ".join(r["paths"][:3])) or "-"))
+            place=_cell(r["place"]), component=_cell(r["component"]), n=r["advisories"] or "yes", sev=r["severity"],
+            kev=_cell(", ".join(r["exploited"][:3])) or "-", exposed=_cell(r["exposed_why"]) if r["exposed"] else "-",
+            paths=_cell("; ".join(r["paths"][:3])) or "-"))
     first = rows[0]
-    lines += ["", w("Start with **{component}** at {place}: {fix}", component=_cell(first["component"]),
-                    place=_cell(first["place"]), fix=_cell(first["fix"], 300))]
+    lines += ["", f"Start with **{_cell(first['component'])}** at {_cell(first['place'])}: {_cell(first['fix'], 300)}"]
     return lines
 
 

@@ -1,5 +1,5 @@
 """Reporting Agent: Markdown report (humans, GitHub step summary), HTML report (one self-contained file) and JSON
-summary (machines). Both reports are written in the language asked for (``aisec.exports.i18n``, #419)."""
+summary (machines)."""
 from __future__ import annotations
 
 from collections import Counter
@@ -10,7 +10,6 @@ from aisec.core.drift import DriftReport
 from aisec.core.models import Assessment, Finding, Proposal, Severity
 from aisec.core.sanitize import md_block_quote, md_code, md_fence, md_inline
 from aisec.exports import convergence
-from aisec.exports.i18n import Words
 from aisec.paths import mermaid
 
 # Finding fields come from scanners and may be attacker-controlled: always rendered through
@@ -24,9 +23,8 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 class ReportingAgent:
     name = "reporting"
 
-    def __init__(self, top: int = 25, lang: str | None = "en"):
+    def __init__(self, top: int = 25):
         self.top = top
-        self.words = Words(lang)
 
     def summary(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport, proposals: list[Proposal]) -> dict:
         sev = Counter(f.severity.label for f, _ in ranked)
@@ -54,130 +52,117 @@ class ReportingAgent:
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
                  proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None,
                  unread: list[str] | None = None, still_open: list[dict] | None = None) -> str:
-        w = self.words
         s = self.summary(ranked, drift, proposals)
         by_fp = {p.fingerprint: p for p in proposals}
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        sources = md_inline(", ".join(s["sources"])) or w("no sources")
         lines = [
-            "# " + (w("Security report - run {run}", run=run_id) if run_id else w("Security report")),
+            f"# Security report{f' - run {run_id}' if run_id else ''}",
             "",
-            "_" + w("Generated {date} from: {sources}", date=now, sources=sources) + "_",
+            f"_Generated {now} from: {md_inline(', '.join(s['sources'])) or 'no sources'}_",
             "",
-        ]
-        if w.note:
-            lines += [f"_{w.note}_", ""]
-        lines += [
-            "## " + w("Executive summary"),
+            "## Executive summary",
             "",
-            "| " + " | ".join(w.severity(k).capitalize() for k in SEVERITIES) + " | " + w("Total") + " |",
+            "| Critical | High | Medium | Low | Info | Total |",
             "|---:|---:|---:|---:|---:|---:|",
             "| {critical} | {high} | {medium} | {low} | {info} | {t} |".format(t=s["total"], **s["by_severity"]),
             "",
-            "- " + w("Priorities: **P0 {p0}**, P1 {p1}, P2 {p2}, P3 {p3}", p0=s["by_priority"]["P0"],
-                     p1=s["by_priority"]["P1"], p2=s["by_priority"]["P2"], p3=s["by_priority"]["P3"]),
+            f"- Priorities: **P0 {s['by_priority']['P0']}**, P1 {s['by_priority']['P1']}, "
+            f"P2 {s['by_priority']['P2']}, P3 {s['by_priority']['P3']}",
         ]
         if drift.is_baseline:
-            lines.append("- " + w("Drift: first run for these sources (baseline)."))
+            lines.append("- Drift: first run for these sources (baseline).")
         else:
-            lines.append("- " + w("Drift since run {run}: **{new} new**, {resolved} resolved, {persisting} persisting.",
-                                  run=drift.previous_run, new=len(drift.new), resolved=len(drift.resolved),
-                                  persisting=len(drift.persisting)))
-        lines.append("- " + w("Remediations: {auto} auto-approved (non-destructive), "
-                              "**{pending} waiting for human approval**.",
-                              auto=s["proposals"]["auto_approved"], pending=s["proposals"]["pending_approval"]))
-        lines += not_tested_section(collectors, w)
-        lines += not_read_section(unread, w)
-        lines += still_open_section(still_open, w)
+            lines.append(f"- Drift since run {drift.previous_run}: **{len(drift.new)} new**, "
+                         f"{len(drift.resolved)} resolved, {len(drift.persisting)} persisting.")
+        lines.append(f"- Remediations: {s['proposals']['auto_approved']} auto-approved (non-destructive), "
+                     f"**{s['proposals']['pending_approval']} waiting for human approval**.")
+        lines += not_tested_section(collectors)
+        lines += not_read_section(unread)
+        lines += still_open_section(still_open)
 
-        automatable = {True: w("yes (aisec approvals)"), False: w("no")}
-        fixes_header = ["| " + " | ".join((w("Fix"), w("Effect"), w("Automatable"))) + " |", "|---|---|---|"]
         chart = mermaid([f for f, _ in ranked])
         if chart:
-            lines += ["", "## " + w("Attack paths"), "",
-                      w("How an attacker on the internet chains these findings (cheapest path per target, `aisec paths`):"),
+            lines += ["", "## Attack paths", "",
+                      "How an attacker on the internet chains these findings (cheapest path per target, `aisec paths`):",
                       "", "```mermaid", chart, "```"]
             chokes = next((f.raw.get("choke_points") for f, _ in ranked if f.raw.get("choke_points")), None)
             if chokes:
-                lines += ["", w("**Fixes that help most** (computed on the whole graph, detours included):"), ""]
-                lines += fixes_header
+                lines += ["", "**Fixes that help most** (computed on the whole graph, detours included):", "",
+                          "| Fix | Effect | Automatable |", "|---|---|---|"]
                 for c in chokes:
-                    lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(_effect(c, w), 200)} | "
-                                 f"{automatable[bool(c['automatable'])]} |")
+                    effect = "; ".join(([f"cuts {', '.join(c['cut'])}"] if c["cut"] else []) +
+                                       ([f"costlier: {', '.join(c['costlier'])}"] if c["costlier"] else []))
+                    lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
+                                 f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
             crown = next((f.raw.get("crown_choke_points") for f, _ in ranked if f.raw.get("crown_choke_points")), None)
             if crown:
-                lines += ["", w("**Fixes that protect the crown jewels** (paths to them only):"), ""]
-                lines += fixes_header
+                lines += ["", "**Fixes that protect the crown jewels** (paths to them only):", "",
+                          "| Fix | Effect | Automatable |", "|---|---|---|"]
                 for c in crown:
-                    effect = (w("cuts {what}", what=", ".join(c["cut"])) if c["cut"]
-                              else w("costlier: {what}", what=", ".join(c["costlier"])))
+                    effect = f"cuts {', '.join(c['cut'])}" if c["cut"] else f"costlier: {', '.join(c['costlier'])}"
                     lines.append(f"| {md_inline(c['fix'], 160)} | {md_inline(effect, 200)} | "
-                                 f"{automatable[bool(c['automatable'])]} |")
+                                 f"{'yes (aisec approvals)' if c['automatable'] else 'no'} |")
 
-        lines += convergence.markdown(s["convergence"], w=w)
+        lines += convergence.markdown(s["convergence"])
 
         if s["ai_taxonomy"]:
-            lines += ["", "## " + w("AI risks"), "",
-                      w("AI findings by OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for Agentic Applications "
-                        "and MITRE ATLAS technique:"), ""]
+            lines += ["", "## AI risks", "",
+                      "AI findings by OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for Agentic Applications "
+                      "and MITRE ATLAS technique:", ""]
             for name, counts in s["ai_taxonomy"].items():
-                lines += [f"| {name} | {w('Findings')} |", "|---|---:|"] + [f"| {k} | {n} |" for k, n in counts.items()] + [""]
+                lines += [f"| {name} | Findings |", "|---|---:|"] + [f"| {k} | {n} |" for k, n in counts.items()] + [""]
 
         urgent = [(f, a) for f, a in ranked if a.priority in ("P0", "P1")][: self.top]
         if urgent:
-            lines += ["", "## " + w("Act now (P0 / P1)"), ""]
+            lines += ["", "## Act now (P0 / P1)", ""]
             for f, a in urgent:
                 p = by_fp.get(f.fingerprint)
                 new = " 🆕" if f.fingerprint in drift.new and not drift.is_baseline else ""
                 lines += [
                     f"### {a.priority} · {md_inline(f.title, 200)}{new}",
                     "",
-                    f"- **{w('Resource:')}** {md_code(f.resource, 300)}"
+                    f"- **Resource:** {md_code(f.resource, 300)}"
                     + (f" ({md_inline(f.location, 200)})" if f.location and f.location != f.resource else ""),
-                    f"- **{w('Source / rule:')}** {md_inline(f.source)} / {md_code(f.rule_id, 120)} · "
-                    + w("severity {level}", level=w.severity(f.severity.label))
-                    + " · " + w("risk score {score}/100", score=a.score),
-                    f"- **{w('Why this priority:')}** {'; '.join(a.reasons)}",
+                    f"- **Source / rule:** {md_inline(f.source)} / {md_code(f.rule_id, 120)} · severity {f.severity.label}"
+                    f" · risk score {a.score}/100",
+                    f"- **Why this priority:** {'; '.join(a.reasons)}",
                 ]
                 if f.description:
-                    lines.append(f"- **{w('Risk:')}** {md_inline(f.description, 600)}")
+                    lines.append(f"- **Risk:** {md_inline(f.description, 600)}")
                 if taxonomy.labels(f):
-                    lines.append(f"- **{w('AI risk:')}** {', '.join(taxonomy.labels(f))}")
+                    lines.append(f"- **AI risk:** {', '.join(taxonomy.labels(f))}")
                 if p:
-                    approval = w("requires approval (destructive)") if p.destructive else w("safe to apply")
-                    lines.append(f"- **{w('Fix:')}** {p.title} - {approval}")
+                    approval = "requires approval (destructive)" if p.destructive else "safe to apply"
+                    lines.append(f"- **Fix:** {p.title} - {approval}")
                     for step in p.steps:
                         lines.append(f"  - {step}")
                     if p.verify:
-                        lines.append(f"- **{w('Verify:')}** {p.verify}")
+                        lines.append(f"- **Verify:** {p.verify}")
                     if p.explanation:
-                        lines += ["", "_" + w("Explanation (LLM-generated, unverified):") + "_", "",
-                                  md_block_quote(p.explanation)]
+                        lines += ["", "_Explanation (LLM-generated, unverified):_", "", md_block_quote(p.explanation)]
                     if p.policy:
                         lang = "yaml" if p.policy_kind in ("custodian", "kyverno") else ""
-                        lines += ["", f"<details><summary>{w('Proposed policy')}</summary>", "", md_fence(p.policy, lang),
+                        lines += ["", "<details><summary>Proposed policy</summary>", "", md_fence(p.policy, lang),
                                   "", "</details>"]
                 lines.append("")
 
         rest = [(f, a) for f, a in ranked if a.priority not in ("P0", "P1")]
         if rest:
-            lines += ["## " + w("Other findings"), "",
-                      "| " + " | ".join((w("Priority"), w("Score"), w("Severity"), w("Title"), w("Resource"),
-                                         w("Source"))) + " |",
+            lines += ["## Other findings", "", "| Priority | Score | Severity | Title | Resource | Source |",
                       "|---|---:|---|---|---|---|"]
             for f, a in rest[: self.top * 4]:
-                lines.append(f"| {a.priority} | {a.score} | {w.severity(f.severity.label)} | {md_inline(f.title, 90)} | "
+                lines.append(f"| {a.priority} | {a.score} | {f.severity.label} | {md_inline(f.title, 90)} | "
                              f"{md_inline(f.resource, 60)} | {md_inline(f.source)} |")
             if len(rest) > self.top * 4:
-                lines.append("\n_" + w("{count} more in the JSON output.", count=len(rest) - self.top * 4) + "_")
+                lines.append(f"\n_{len(rest) - self.top * 4} more in the JSON output._")
             lines.append("")
 
         pending = [p for p in proposals if p.status == "pending-approval"]
         if pending:
-            lines += ["## " + w("Waiting for approval"), "",
-                      w("Destructive changes are never applied automatically. Review with `aisec approvals list`."), ""]
+            lines += ["## Waiting for approval", "",
+                      "Destructive changes are never applied automatically. Review with `aisec approvals list`.", ""]
             for p in pending[: self.top]:
-                lines.append(f"- {p.title} ({p.policy_kind or w('manual')})")
+                lines.append(f"- {p.title} ({p.policy_kind or 'manual'})")
             lines.append("")
         return "\n".join(lines)
 
@@ -185,27 +170,20 @@ class ReportingAgent:
         return html_report(self, ranked, drift, proposals, run_id, trends, **not_covered)
 
 
-def _effect(choke: dict, w: Words) -> str:
-    return "; ".join(([w("cuts {what}", what=", ".join(choke["cut"]))] if choke["cut"] else []) +
-                     ([w("costlier: {what}", what=", ".join(choke["costlier"]))] if choke["costlier"] else []))
-
-
-def not_tested_section(collectors: list[dict] | None, w: Words | None = None) -> list[str]:
+def not_tested_section(collectors: list[dict] | None) -> list[str]:
     """The scheduled collectors whose last run failed (entries of ``aisec.collect.health``): what they cover is
     missing from the report, and a report that only lists what was found would hide it (#343)."""
-    w = w or Words()
     failing = [c for c in collectors or [] if c.get("failing")]
     if not failing:
         return []
 
     def when(ts) -> str:
-        return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else w("never")
+        return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else "never"
 
-    lines = ["", "## " + w("Not tested: collectors that did not run"), "",
-             w("{count} scheduled collector(s) failed at their last run. What they cover is missing from this "
-               "report: no finding from them does not mean there is none.", count=len(failing)), "",
-             "| " + " | ".join((w("Collector"), w("Kind"), w("Failing since"), w("Failures in a row"),
-                                w("Last successful run"), w("Error"))) + " |",
+    lines = ["", "## Not tested: collectors that did not run", "",
+             f"{len(failing)} scheduled collector(s) failed at their last run. What they cover is missing from this "
+             "report: no finding from them does not mean there is none.", "",
+             "| Collector | Kind | Failing since | Failures in a row | Last successful run | Error |",
              "|---|---|---|---:|---|---|"]
     for c in failing:
         lines.append(f"| {md_inline(c.get('name'), 80)} | {md_inline(c.get('kind'), 40)} | {when(c.get('failing_since'))} | "
@@ -213,55 +191,49 @@ def not_tested_section(collectors: list[dict] | None, w: Words | None = None) ->
     return lines
 
 
-def not_read_section(unread: list[str] | None, w: Words | None = None) -> list[str]:
+def not_read_section(unread: list[str] | None) -> list[str]:
     """The inputs of the run that could not be read ("path: reason"): a scanner output that is not there, or that
     is not one. What they hold is missing from the report, which would otherwise read as a clean one (#369)."""
-    w = w or Words()
     if not unread:
         return []
-    lines = ["", "## " + w("Not read: inputs that could not be read"), "",
-             w("{count} input(s) of this run could not be read. What they hold is missing from this report: no "
-               "finding from them does not mean there is none.", count=len(unread)), ""]
+    lines = ["", "## Not read: inputs that could not be read", "",
+             f"{len(unread)} input(s) of this run could not be read. What they hold is missing from this report: no "
+             "finding from them does not mean there is none.", ""]
     return lines + [f"- {md_inline(entry, 400)}" for entry in unread]
 
 
-def _still_open_by_input(still_open: list[dict], w: Words | None = None) -> list[tuple[str, int, dict[str, int]]]:
+def _still_open_by_input(still_open: list[dict]) -> list[tuple[str, int, dict[str, int]]]:
     """(input, the run that last read it, findings per severity), the input with the most severe findings first."""
-    w = w or Words()
     groups: dict[tuple[str, int], dict[str, int]] = {}
     for f in still_open:
-        name = f.get("origin") or w("{source} (no input file)", source=str(f.get("source", "")).split(":")[0])
+        name = f.get("origin") or f"{str(f.get('source', '')).split(':')[0]} (no input file)"
         counts = groups.setdefault((name, int(f.get("last_run") or 0)), dict.fromkeys(SEVERITIES, 0))
         counts[Severity.parse(f.get("severity")).label] += 1
     return sorted(((name, run, counts) for (name, run), counts in groups.items()),
                   key=lambda g: ([-g[2][s] for s in SEVERITIES], g[0]))
 
 
-def still_open_section(still_open: list[dict] | None, w: Words | None = None) -> list[str]:
+def still_open_section(still_open: list[dict] | None) -> list[str]:
     """The findings that are still open and that this run did not read again (``KnowledgeBase.open_not_read``).
     Nothing says they are fixed, and they are not in the tables of this report, which list what the run read: a
     reader would take them for gone (#386)."""
-    w = w or Words()
     if not still_open:
         return []
-    groups = _still_open_by_input(still_open, w)
-    lines = ["", "## " + w("Still open: findings this run did not read again"), "",
-             w("{count} finding(s) are still open and come from {inputs} input(s) that this run did not "
-               "read. They are not counted above. Nothing says they are fixed: give the input again to know.",
-               count=len(still_open), inputs=len(groups)), "",
-             "| " + w("Input") + " | " + w("Last read in") + " | "
-             + " | ".join(w.severity(s).capitalize() for s in SEVERITIES) + " |",
+    groups = _still_open_by_input(still_open)
+    lines = ["", "## Still open: findings this run did not read again", "",
+             f"{len(still_open)} finding(s) are still open and come from {len(groups)} input(s) that this run did not "
+             "read. They are not counted above. Nothing says they are fixed: give the input again to know.", "",
+             "| Input | Last read in | " + " | ".join(s.title() for s in SEVERITIES) + " |",
              "|---|---|" + "---:|" * len(SEVERITIES)]
-    lines += [f"| {md_inline(name, 120)} | {w('run {run}', run=run)} | " + " | ".join(str(counts[s]) for s in SEVERITIES)
-              + " |" for name, run, counts in groups]
-    lines += ["", "| " + " | ".join((w("Severity"), w("Finding"), w("Resource"), w("Last read in"))) + " |",
-              "|---|---|---|---|"]
-    lines += [f"| {w.severity(Severity.parse(f.get('severity')).label)} | {md_inline(f.get('title', ''), 160)} | "
-              f"{md_inline(f.get('resource', ''), 120)} | {w('run {run}', run=f.get('last_run'))} |"
+    lines += [f"| {md_inline(name, 120)} | run {run} | " + " | ".join(str(counts[s]) for s in SEVERITIES) + " |"
+              for name, run, counts in groups]
+    lines += ["", "| Severity | Finding | Resource | Last read in |", "|---|---|---|---|"]
+    lines += [f"| {Severity.parse(f.get('severity')).label} | {md_inline(f.get('title', ''), 160)} | "
+              f"{md_inline(f.get('resource', ''), 120)} | run {f.get('last_run')} |"
               for f in still_open[:STILL_OPEN_LISTED]]
     if len(still_open) > STILL_OPEN_LISTED:
-        lines += ["", w("The {listed} most severe are listed; the findings file of the run holds all "
-                        "{count} (`not_read_again`).", listed=STILL_OPEN_LISTED, count=len(still_open))]
+        lines += ["", f"The {STILL_OPEN_LISTED} most severe are listed; the findings file of the run holds all "
+                      f"{len(still_open)} (`not_read_again`)."]
     return lines
 
 
@@ -279,7 +251,7 @@ background:var(--bg);color:var(--ink)}main{max-width:1120px;margin:0 auto;paddin
 header{margin:0 0 1.25em}.brand{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
 color:var(--muted)}h1{font-size:1.75em;line-height:1.2;margin:.15em 0 .25em}h2{font-size:1.25em;line-height:1.25;
 margin:0 0 .75em}h3{font-size:1.02em;line-height:1.35;margin:0 0 .5em}.muted{color:var(--muted)}
-.note{color:var(--muted);font-size:13px;margin:.25em 0 0}section,.tiles,.facts{margin:0 0 1.1em}
+section,.tiles,.facts{margin:0 0 1.1em}
 section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.1em 1.25em}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.75em}
 .tile{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:10px;
@@ -331,10 +303,23 @@ def _h(text) -> str:
     return html.escape(terminal(str(text if text is not None else "")), quote=True)
 
 
-def _badge(label: str, w: Words) -> str:
+def _pre(text) -> str:
+    """A block of several lines (a proposed policy): escaped line by line, so that its line breaks are kept. As one
+    value they would be removed with the other control characters, and a policy shown on one line cannot be read
+    nor copied."""
+    return "<pre>" + "\n".join(_h(line.replace("\t", "    ")) for line in str(text or "").splitlines()) + "</pre>"
+
+
+def _badge(label: str) -> str:
     """The badge of a severity: its color and, always, its name. The class is the level, never a text from a scanner."""
     level = label if label in SEVERITIES else "info"
-    return f'<span class="sev {level}">{_h(w.severity(label))}</span>'
+    return f'<span class="sev {level}">{_h(label)}</span>'
+
+
+def _effect(choke: dict) -> str:
+    """What a fix does to the attack paths: the ones it cuts, the ones it makes costlier."""
+    return "; ".join(([f"cuts {', '.join(choke['cut'])}"] if choke["cut"] else []) +
+                     ([f"costlier: {', '.join(choke['costlier'])}"] if choke["costlier"] else []))
 
 
 def _table(head: list[str], rows: list[str], numeric: tuple[int, ...] = ()) -> str:
@@ -343,42 +328,40 @@ def _table(head: list[str], rows: list[str], numeric: tuple[int, ...] = ()) -> s
 
 
 def _html_not_covered(collectors: list[dict] | None, unread: list[str] | None,
-                      still_open: list[dict] | None, w: Words | None = None) -> list[tuple[str, str, str]]:
+                      still_open: list[dict] | None) -> list[tuple[str, str, str]]:
     """What the report does not cover, as the Markdown report says it: collectors that failed (#343), inputs that
     could not be read (#369), findings still open that the run did not read again (#386). Each is a section
     (its anchor, its title, its body)."""
-    w = w or Words()
     out: list[tuple[str, str, str]] = []
     failing = [c for c in collectors or [] if c.get("failing")]
     if failing:
-        body = ("<p>" + w("{count} scheduled collector(s) failed at their last run. What they cover is missing from this "
-                          "report: no finding from them does not mean there is none.", count=len(failing))
-                + '</p><ul class="plain">'
+        body = (f"<p>{len(failing)} scheduled collector(s) failed at their last run. What they cover is missing from "
+                'this report: no finding from them does not mean there is none.</p><ul class="plain">'
                 + "".join(f"<li><b>{_h(c.get('name'))}</b> ({_h(c.get('kind'))}): {_h(c.get('error'))}</li>" for c in failing)
                 + "</ul>")
-        out.append(("not-tested", w("Not tested: collectors that did not run"), body))
+        out.append(("not-tested", "Not tested: collectors that did not run", body))
     if unread:
-        body = ("<p>" + w("{count} input(s) of this run could not be read. What they hold is missing from this report: no "
-                          "finding from them does not mean there is none.", count=len(unread))
-                + '</p><ul class="plain">' + "".join(f"<li>{_h(entry)}</li>" for entry in unread) + "</ul>")
-        out.append(("not-read", w("Not read: inputs that could not be read"), body))
+        body = (f"<p>{len(unread)} input(s) of this run could not be read. What they hold is missing from this report: "
+                'no finding from them does not mean there is none.</p><ul class="plain">'
+                + "".join(f"<li>{_h(entry)}</li>" for entry in unread) + "</ul>")
+        out.append(("not-read", "Not read: inputs that could not be read", body))
     if still_open:
-        groups = _still_open_by_input(still_open, w)
-        body = "<p>" + w("{count} finding(s) are still open and come from {inputs} input(s) that this run did not "
-                         "read. They are not counted above. Nothing says they are fixed: give the input again to know.",
-                         count=len(still_open), inputs=len(groups)) + "</p>"
-        body += _table([w("Input"), w("Last read in")] + [_h(w.severity(s).capitalize()) for s in SEVERITIES],
-                       [f"<tr><td>{_h(name)}</td><td>{w('run {run}', run=_h(run))}</td>"
+        groups = _still_open_by_input(still_open)
+        body = (f"<p>{len(still_open)} finding(s) are still open and come from {len(groups)} input(s) that this run "
+                "did not read. They are not counted above. Nothing says they are fixed: give the input again to "
+                "know.</p>")
+        body += _table(["Input", "Last read in"] + [s.capitalize() for s in SEVERITIES],
+                       [f"<tr><td>{_h(name)}</td><td>run {_h(run)}</td>"
                         + "".join(f'<td class="n">{counts[s]}</td>' for s in SEVERITIES) + "</tr>"
                         for name, run, counts in groups], numeric=tuple(range(2, 2 + len(SEVERITIES))))
-        body += _table([w("Severity"), w("Finding"), w("Resource"), w("Last read in")],
-                       [f"<tr><td>{_badge(Severity.parse(f.get('severity')).label, w)}</td><td>{_h(f.get('title'))}</td>"
-                        f"<td>{_h(f.get('resource'))}</td><td>{w('run {run}', run=_h(f.get('last_run')))}</td></tr>"
+        body += _table(["Severity", "Finding", "Resource", "Last read in"],
+                       [f"<tr><td>{_badge(Severity.parse(f.get('severity')).label)}</td><td>{_h(f.get('title'))}</td>"
+                        f"<td>{_h(f.get('resource'))}</td><td>run {_h(f.get('last_run'))}</td></tr>"
                         for f in still_open[:STILL_OPEN_LISTED]])
         if len(still_open) > STILL_OPEN_LISTED:
-            body += '<p class="muted">' + w("The {listed} most severe are listed; the findings file of the run holds "
-                                            "all {count}.", listed=STILL_OPEN_LISTED, count=len(still_open)) + "</p>"
-        out.append(("still-open", w("Still open: findings this run did not read again"), body))
+            body += (f'<p class="muted">The {STILL_OPEN_LISTED} most severe are listed; the findings file of the run '
+                     f"holds all {len(still_open)}.</p>")
+        out.append(("still-open", "Still open: findings this run did not read again", body))
     return out
 
 
@@ -397,19 +380,18 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
     from aisec import __version__
     from aisec.exports.trends import TREND_CSS, html_section
 
-    w = agent.words
     s = agent.summary(ranked, drift, proposals)
     by_fp = {p.fingerprint: p for p in proposals}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     sev = s["by_severity"]
-    title = w("Security report - run {run}", run=run_id) if run_id else w("Security report")
-    automatable = {True: w("yes (aisec approvals)"), False: w("no")}
-    sections: list[tuple[str, str, str]] = _html_not_covered(collectors, unread, still_open, w)
+    title = f"Security report - run {run_id}" if run_id else "Security report"
+    automatable = {True: "yes (aisec approvals)", False: "no"}
+    sections: list[tuple[str, str, str]] = _html_not_covered(collectors, unread, still_open)
 
     if trends:
-        body = html_section(trends, w)
+        body = html_section(trends)
         if body:
-            sections.append(("trends", w("Trends"), body))
+            sections.append(("trends", "Trends", body))
 
     paths = [f for f, _ in ranked if f.source == "attack-path"]
     if paths:
@@ -417,126 +399,123 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
         for f in paths[:20]:
             labels = f.raw.get("labels") or {}
             chain = " &rarr; ".join(_h(labels.get(n, n)) for n in f.raw.get("path", []))
-            body += (f"<li>{_badge(f.severity.label, w)} {chain} "
-                     f'<span class="muted">({w("cost {cost}", cost=_h(f.raw.get("cost", "?")))})</span></li>')
+            body += (f"<li>{_badge(f.severity.label)} {chain} "
+                     f'<span class="muted">(cost {_h(f.raw.get("cost", "?"))})</span></li>')
         body += "</ul>"
         crown = next((f.raw.get("crown_choke_points") for f in paths if f.raw.get("crown_choke_points")), None)
         if crown:
-            body += f"<h3>{w('Fixes that protect the crown jewels')}</h3>" + _table(
-                [w("Fix"), w("Cuts"), w("Automatable")],
+            body += "<h3>Fixes that protect the crown jewels</h3>" + _table(
+                ["Fix", "Cuts", "Automatable"],
                 [f"<tr><td>{_h(c['fix'])}</td><td>{_h(', '.join(c['cut']) or ', '.join(c['costlier']))}</td>"
                  f"<td>{automatable[bool(c['automatable'])]}</td></tr>" for c in crown])
         chokes = next((f.raw.get("choke_points") for f in paths if f.raw.get("choke_points")), None)
         if chokes:
-            body += f"<h3>{w('Fixes that help most')}</h3>" + _table(
-                [w("Fix"), w("Effect"), w("Automatable")],
-                [f"<tr><td>{_h(c['fix'])}</td><td>{_h(_effect(c, w))}</td>"
+            body += "<h3>Fixes that help most</h3>" + _table(
+                ["Fix", "Effect", "Automatable"],
+                [f"<tr><td>{_h(c['fix'])}</td><td>{_h(_effect(c))}</td>"
                  f"<td>{automatable[bool(c['automatable'])]}</td></tr>" for c in chokes])
-        sections.append(("paths", w("Attack paths"), body))
+        sections.append(("paths", "Attack paths", body))
 
     meet = s["convergence"][:15]
     if meet:
-        body = ('<p class="muted">' + w("What runs a version with known vulnerabilities, with what the rest of this "
-                                        "run says about the same place.") + "</p>")
+        body = ('<p class="muted">What runs a version with known vulnerabilities, with what the rest of this run says '
+                "about the same place.</p>")
         body += _table(
-            [w("Where"), w("Runs"), w("Known vulnerabilities"), w("Exploited in the wild"), w("Exposed"),
-             w("On an attack path to")],
+            ["Where", "Runs", "Known vulnerabilities", "Exploited in the wild", "Exposed", "On an attack path to"],
             [f"<tr><td>{_h(row['place'])}</td><td>{_h(row['component'])}</td>"
-             f"<td>{_h(row['advisories'] or w('yes'))} {_badge(str(row['severity']), w)}</td>"
+             f"<td>{_h(row['advisories'] or 'yes')} {_badge(str(row['severity']))}</td>"
              f"<td>{_h(', '.join(row['exploited'][:3])) or '-'}</td>"
              f"<td>{_h(row['exposed_why']) if row['exposed'] else '-'}</td>"
              f"<td>{_h('; '.join(row['paths'][:3])) or '-'}</td></tr>" for row in meet])
-        body += "<p>" + w("Start with <b>{component}</b> at {place}: {fix}", component=_h(meet[0]["component"]),
-                          place=_h(meet[0]["place"]), fix=_h(meet[0]["fix"])) + "</p>"
-        sections.append(("meet", w("Where the risks meet"), body))
+        body += (f"<p>Start with <b>{_h(meet[0]['component'])}</b> at {_h(meet[0]['place'])}: "
+                 f"{_h(meet[0]['fix'])}</p>")
+        sections.append(("meet", "Where the risks meet", body))
 
     if s["ai_taxonomy"]:
-        body = ('<p class="muted">' + w("AI findings by OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for "
-                                        "Agentic Applications and MITRE ATLAS technique.") + "</p>")
+        body = ('<p class="muted">AI findings by OWASP Top 10 for LLM Applications (2025), OWASP Top 10 for Agentic '
+                "Applications and MITRE ATLAS technique.</p>")
         for name, counts in s["ai_taxonomy"].items():
-            body += _table([_h(name), w("Findings")],
+            body += _table([_h(name), "Findings"],
                            [f'<tr><td>{_h(k)}</td><td class="n">{n}</td></tr>' for k, n in counts.items()], numeric=(1,))
-        sections.append(("ai", w("AI risks"), body))
+        sections.append(("ai", "AI risks", body))
 
     urgent = [(f, a) for f, a in ranked if a.priority in ("P0", "P1")][: agent.top]
     if urgent:
         body = ""
         for f, a in urgent:
             p = by_fp.get(f.fingerprint)
-            new = f' <span class="new">{w("new")}</span>' if f.fingerprint in drift.new and not drift.is_baseline else ""
+            new = ' <span class="new">new</span>' if f.fingerprint in drift.new and not drift.is_baseline else ""
             level = f.severity.label if f.severity.label in SEVERITIES else "info"
             body += (f'<article class="card {level}"><h3><span class="prio">{a.priority}</span> '
-                     f"{_badge(f.severity.label, w)} {_h(f.title)}{new}</h3><dl>"
-                     f"<dt>{w('Resource:')}</dt><dd><code>{_h(f.resource)}</code>"
+                     f"{_badge(f.severity.label)} {_h(f.title)}{new}</h3><dl>"
+                     f"<dt>Resource:</dt><dd><code>{_h(f.resource)}</code>"
                      + (f" ({_h(f.location)})" if f.location and f.location != f.resource else "") + "</dd>"
-                     f"<dt>{w('Source / rule:')}</dt><dd>{_h(f.source)} / <code>{_h(f.rule_id)}</code> &middot; "
-                     + w("risk score {score}/100", score=a.score) + "</dd>"
-                     f"<dt>{w('Why this priority:')}</dt><dd>{_h('; '.join(a.reasons))}</dd>")
+                     f"<dt>Source / rule:</dt><dd>{_h(f.source)} / <code>{_h(f.rule_id)}</code> &middot; "
+                     f"risk score {a.score}/100</dd>"
+                     f"<dt>Why this priority:</dt><dd>{_h('; '.join(a.reasons))}</dd>")
             if f.description:
-                body += f"<dt>{w('Risk:')}</dt><dd>{_h(f.description[:600])}</dd>"
+                body += f"<dt>Risk:</dt><dd>{_h(f.description[:600])}</dd>"
             if taxonomy.labels(f):
-                body += f"<dt>{w('AI risk:')}</dt><dd>{_h(', '.join(taxonomy.labels(f)))}</dd>"
+                body += f"<dt>AI risk:</dt><dd>{_h(', '.join(taxonomy.labels(f)))}</dd>"
             if p:
-                approval = w("requires approval (destructive)") if p.destructive else w("safe to apply")
-                body += (f"<dt>{w('Fix:')}</dt><dd>{_h(p.title)} - {approval}<ul>"
+                approval = "requires approval (destructive)" if p.destructive else "safe to apply"
+                body += (f"<dt>Fix:</dt><dd>{_h(p.title)} - {approval}<ul>"
                          + "".join(f"<li>{_h(step)}</li>" for step in p.steps) + "</ul></dd>")
                 if p.verify:
-                    body += f"<dt>{w('Verify:')}</dt><dd>{_h(p.verify)}</dd>"
+                    body += f"<dt>Verify:</dt><dd>{_h(p.verify)}</dd>"
             body += "</dl>"
             if p and p.policy:
-                body += f"<details><summary>{w('Proposed policy')}</summary><pre>{_h(p.policy)}</pre></details>"
+                body += f"<details><summary>Proposed policy</summary>{_pre(p.policy)}</details>"
             body += "</article>"
-        sections.append(("act", w("Act now (P0 / P1)"), body))
+        sections.append(("act", "Act now (P0 / P1)", body))
 
     rest = [(f, a) for f, a in ranked if a.priority not in ("P0", "P1")]
     if rest:
         body = _table(
-            [w("Priority"), w("Score"), w("Severity"), w("Title"), w("Resource"), w("Source")],
-            [f'<tr><td>{a.priority}</td><td class="n">{a.score}</td><td>{_badge(f.severity.label, w)}</td>'
+            ["Priority", "Score", "Severity", "Title", "Resource", "Source"],
+            [f'<tr><td>{a.priority}</td><td class="n">{a.score}</td><td>{_badge(f.severity.label)}</td>'
              f"<td>{_h(f.title)}</td><td><code>{_h(f.resource)}</code></td><td>{_h(f.source)}</td></tr>"
              for f, a in rest[: agent.top * 4]], numeric=(1,))
         if len(rest) > agent.top * 4:
-            body += '<p class="muted">' + w("{count} more in the JSON output.", count=len(rest) - agent.top * 4) + "</p>"
-        sections.append(("other", w("Other findings"), body))
+            body += f'<p class="muted">{len(rest) - agent.top * 4} more in the JSON output.</p>'
+        sections.append(("other", "Other findings", body))
 
     pending = [p for p in proposals if p.status == "pending-approval"]
     if pending:
-        body = ("<p>" + w("Destructive changes are never applied automatically. Review with "
-                          "<code>aisec approvals list</code>.") + '</p><ul class="plain">'
-                + "".join(f"<li>{_h(p.title)} ({_h(p.policy_kind or w('manual'))})</li>" for p in pending[: agent.top])
+        body = ("<p>Destructive changes are never applied automatically. Review with "
+                '<code>aisec approvals list</code>.</p><ul class="plain">'
+                + "".join(f"<li>{_h(p.title)} ({_h(p.policy_kind or 'manual')})</li>" for p in pending[: agent.top])
                 + "</ul>")
-        sections.append(("approval", w("Waiting for approval"), body))
+        sections.append(("approval", "Waiting for approval", body))
 
-    out = ["<!DOCTYPE html>", f'<html lang="{w.lang}"><head><meta charset="utf-8">',
+    out = ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            # no external resource at all: the report also renders in a mail client or offline
            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">",
            f"<title>aisec - {title}</title><style>{_CSS}{TREND_CSS}</style></head><body><main>",
            f'<header><p class="brand">aisec</p><h1>{title}</h1><p class="muted">'
-           + w("Generated {date} from: {sources}", date=now, sources=_h(", ".join(s["sources"])) or w("no sources"))
-           + "</p>" + (f'<p class="note">{w.note}</p>' if w.note else "") + "</header>",
+           f"Generated {now} from: {_h(', '.join(s['sources'])) or 'no sources'}</p></header>",
            # the findings of the run per level: the number in the ink of the text, the color as a mark with its name
-           f'<div class="tiles" role="group" aria-label="{_h(w("Executive summary"))}">'
+           '<div class="tiles" role="group" aria-label="Executive summary">'
            + "".join(f'<div class="tile {k}"><span class="num">{sev[k]}</span>'
-                     f'<span class="lab">{_h(w.severity(k).capitalize())}</span></div>' for k in SEVERITIES)
-           + f'<div class="tile total"><span class="num">{s["total"]}</span><span class="lab">{w("Total")}</span></div></div>',
-           '<div class="facts">'
-           f'<div class="fact"><h3>{w("Priorities")}</h3>'
+                     f'<span class="lab">{k.capitalize()}</span></div>' for k in SEVERITIES)
+           + f'<div class="tile total"><span class="num">{s["total"]}</span><span class="lab">Total</span></div></div>',
+           '<div class="facts"><div class="fact"><h3>Priorities</h3>'
            + _stats([(k, s["by_priority"][k]) for k in ("P0", "P1", "P2", "P3")], lead=0) + "</div>"
-           f'<div class="fact"><h3>{w("Drift")}</h3>'
-           + (f"<p>{w('First run for these sources (baseline).')}</p>" if drift.is_baseline else
-              _stats([(w("New"), len(drift.new)), (w("Resolved"), len(drift.resolved)),
-                      (w("Persisting"), len(drift.persisting))], lead=0)
-              + f"<p>{w('Since run {run}.', run=drift.previous_run)}</p>") + "</div>"
-           f'<div class="fact"><h3>{w("Remediations")}</h3>'
-           + _stats([(w("Waiting for approval"), s["proposals"]["pending_approval"]),
-                     (w("Auto-approved"), s["proposals"]["auto_approved"])]) + "</div></div>"]
+           '<div class="fact"><h3>Drift</h3>'
+           + ("<p>First run for these sources (baseline).</p>" if drift.is_baseline else
+              _stats([("New", len(drift.new)), ("Resolved", len(drift.resolved)),
+                      ("Persisting", len(drift.persisting))], lead=0)
+              + f"<p>Since run {drift.previous_run}.</p>") + "</div>"
+           '<div class="fact"><h3>Remediations</h3>'
+           + _stats([("Waiting for approval", s["proposals"]["pending_approval"]),
+                     ("Auto-approved", s["proposals"]["auto_approved"])]) + "</div></div>"]
     if sections:
         # what the report holds, at a glance. Not links: the report has no link and no address at all, which is what
         # the platform's self-test checks to tell that nothing a scanner wrote became markup
-        out.append(f'<p class="contents"><b>{w("Contents")}</b>'
+        out.append('<p class="contents"><b>Contents</b>'
                    + "".join(f"<span>{heading}</span>" for _, heading, _ in sections) + "</p>")
     out += [f'<section id="{anchor}"><h2>{heading}</h2>{body}</section>' for anchor, heading, body in sections]
-    out.append(f"<footer>{w('Written by aisec {version}. One file, readable offline.', version=_h(__version__))}</footer>"
+    out.append(f"<footer>Written by aisec {_h(__version__)}. One file, readable offline.</footer>"
                "</main></body></html>")
     return "\n".join(out)
