@@ -88,6 +88,43 @@ and neither are the scanners aisec drives (`aisec doctor` says which are on the 
 flake with the new lock and puts that lock in an issue labelled `dependencies`. nixpkgs comes from the channel
 server of NixOS (`channels.nixos.org`), which only moves to a revision that passed the channel's own tests.
 
+### On Arch Linux
+
+Each release carries a `PKGBUILD` (the file `PKGBUILD` of the release, and `packaging/arch/PKGBUILD` here for
+the last one). With it, `makepkg` builds the package `ai-infra-sec` from the source archive of the release,
+which it compares with its SHA-256, and `pacman` installs it; the command is `aisec`.
+
+```bash
+mkdir ai-infra-sec && cd ai-infra-sec
+curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/PKGBUILD   # from the release after v0.5.3
+makepkg --syncdeps --install        # as your user: makepkg refuses to run as root
+aisec doctor
+```
+
+As Arch asks of a Python application, the package uses Arch's own Python packages (`python-yaml`,
+`python-requests`), in Arch's versions, **not the ones the project is tested with** (`uv.lock`). The "Arch
+Linux package" workflow is what stands behind it: in the official Arch Linux image, `makepkg` builds the
+package from the source archive of the commit, `pacman` installs it, the command and a real `aisec run` are
+run, every requirement the installed distribution declares is checked against what Arch installed, and
+`namcap`, Arch's linter, reads the `PKGBUILD` and the package. Its log prints the versions of the day. The
+optional extras and the scanners aisec drives are not in the package.
+
+It is not on the AUR yet: publishing there is the maintainer's, with their own AUR account and SSH key, and
+nothing of that is stored in this repository. The steps, once per release:
+
+```bash
+# clone the package's repository from the AUR over SSH, at the address its "Submitting packages" page gives
+# (the user `aur` on aur.archlinux.org, the path ai-infra-sec.git): an empty repository the first time
+cd ai-infra-sec
+curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v<version>/PKGBUILD
+makepkg --printsrcinfo > .SRCINFO      # the AUR refuses a push without it; the workflow keeps one as an artifact
+makepkg --syncdeps --install && aisec --version      # build what you publish
+git add PKGBUILD .SRCINFO && git commit -m "ai-infra-sec <version>" && git push
+```
+
+The name was free when the package was written (2026-12-23: no `aisec`, `ai-infra-sec` or
+`python-ai-infra-sec` on the AUR, no `aisec` in Arch's repositories); the AUR gives it to the first push.
+
 ## 2. Check that everything works
 
 ```bash

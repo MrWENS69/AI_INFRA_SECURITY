@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **An Arch Linux package.** Each release carries a `PKGBUILD`, written from the source archive of the release and
+  its SHA-256 (`scripts/arch_pkgbuild.py`; the one of the last release is in `packaging/arch/`). The package
+  `ai-infra-sec` uses Arch's own Python packages, not those of `uv.lock`. In the CI, `makepkg` builds it in the
+  official Arch Linux image, `pacman` installs it, the command and a real run are run, the requirements of the
+  installed distribution are checked against what Arch installed, and `namcap` reads the result. Publishing on the
+  AUR stays the maintainer's: the docs give the steps, and no account or key is stored here. (#435)
 - **`nix run github:MrWENS69/AI_INFRA_SECURITY`.** The repository is a Nix flake: `nix run` builds aisec and runs
   it, `nix profile install` keeps the command. Python and the packages come from nixpkgs at the revision of
   `flake.lock`, not from `uv.lock`: the docs give the versions measured, next to the ones the project is tested
