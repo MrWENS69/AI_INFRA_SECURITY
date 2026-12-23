@@ -15,6 +15,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **The auto-merge of Dependabot only acts on Dependabot's own pull requests.** The workflow checked the actor of
+  the event, which a pull request from a fork can carry, and ran on `pull_request_target`; the repository's own
+  workflow linter rated both high. It now checks the author of the pull request and the repository, on
+  `pull_request`, as GitHub's documentation does, with the same intent (every Dependabot update, squash). A test
+  keeps both out of every workflow. `CONTRIBUTING.md` says where ideas, bugs and vulnerabilities go, and
+  `AGENTS.md` how an agent treats what other people send. (#461)
 - **`aisec research versions` no longer ends in a traceback on an installed aisec.** Since v0.4.6 the lookup
   imported `defusedxml`, which was a development dependency only: on the wheel of a release, the Homebrew
   formula and the container image, the command failed with `ModuleNotFoundError`, whatever the inventory. It is

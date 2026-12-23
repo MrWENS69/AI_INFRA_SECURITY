@@ -47,6 +47,17 @@ Every change starts from an issue (the forms ask what to remove before posting).
 5 to 10 tickets, one commit per ticket, and close them all (`Closes #n` for each): the full CI, labs included, runs
 once per batch instead of once per ticket. A blocking bug fix may go alone.
 
+Where to post what:
+
+- a bug, or a detection that is wrong or missing: an issue, with its form;
+- an idea for a feature, or a question: [Discussions](https://github.com/MrWENS69/AI_INFRA_SECURITY/discussions).
+  The maintainer turns an idea that is taken into an issue;
+- a vulnerability in aisec: privately, as [SECURITY.md](SECURITY.md) says, never in an issue or a discussion.
+
+A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
+(the review of a code owner, and the checks). Only Dependabot's own updates are approved by a workflow, and
+they still wait for the same rules.
+
 | Label | Values |
 |---|---|
 | `type:` | `feature`, `bug`, `chore`, `refactor` |
