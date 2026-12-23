@@ -71,6 +71,7 @@ revision first locked (nixpkgs 27.05pre, 2026-12-17):
 |---|---|---|
 | Python | 3.14.10 | 3.11 to 3.14 in the CI |
 | PyYAML | 6.0.4 | 6.0.5 |
+| defusedxml | 0.8.0rc2 | 0.7.1 |
 | requests | 2.34.2 | 2.34.2 |
 | urllib3 | 2.7.0 | 2.8.1 |
 | certifi | 2026.10.23 | 2026.11.20 |
@@ -79,8 +80,9 @@ revision first locked (nixpkgs 27.05pre, 2026-12-17):
 | zstandard | not installed: Python 3.14 reads zstd itself | 0.26.0, below Python 3.14 |
 
 These versions move with `flake.lock`; the last step of the "Nix flake" workflow prints the ones of each run.
-That workflow is what stands behind the flake: Nix checks it, builds it and runs a real `aisec run` on
-x86_64-linux, aarch64-linux and aarch64-darwin, the three systems the flake lists. An Intel Mac is not
+That workflow is what stands behind the flake: Nix checks it, builds it, runs a real `aisec run` and
+`aisec doctor`, which loads every module of aisec with these packages, on x86_64-linux, aarch64-linux and
+aarch64-darwin, the three systems the flake lists. An Intel Mac is not
 listed: no job builds it. The optional extras (`anthropic`, `aws`, `guard`, `mcp`, `rl`) are not in the flake,
 and neither are the scanners aisec drives (`aisec doctor` says which are on the PATH).
 
@@ -102,12 +104,20 @@ aisec doctor
 ```
 
 As Arch asks of a Python application, the package uses Arch's own Python packages (`python-yaml`,
-`python-requests`), in Arch's versions, **not the ones the project is tested with** (`uv.lock`). The "Arch
-Linux package" workflow is what stands behind it: in the official Arch Linux image, `makepkg` builds the
-package from the source archive of the commit, `pacman` installs it, the command and a real `aisec run` are
-run, every requirement the installed distribution declares is checked against what Arch installed, and
-`namcap`, Arch's linter, reads the `PKGBUILD` and the package. Its log prints the versions of the day. The
-optional extras and the scanners aisec drives are not in the package.
+`python-requests`, `python-defusedxml`), in Arch's versions, **not the ones the project is tested with**
+(`uv.lock`). On the first build (2026-12-23): Python 3.14.10, python-yaml 6.0.5, python-requests 2.34.2. The
+"Arch Linux package" workflow is what stands behind it: in the official Arch Linux image, `makepkg` builds the
+package from the source archive of the commit, `pacman` installs it, the command, `aisec doctor` and a real
+`aisec run` are run, every requirement the installed distribution declares is checked against what Arch
+installed, and `namcap`, Arch's linter, reads the `PKGBUILD` and the package. Its log prints the versions of
+the day.
+
+Three optional extras are offered as optional dependencies, because Arch's own repositories have their
+package: `python-boto3` (AWS recon and collectors), `python-anthropic` (Claude as the LLM of the agents) and
+`python-mcp` (the lab MCP server). The `guard` extra is not: `onnxruntime` and `tokenizers` have no package in
+the official repositories. `namcap` lists each optional module as "an uninstalled dependency": those are
+warnings, expected for packages aisec only uses when they are there. The scanners aisec drives are not in the
+package.
 
 It is not on the AUR yet: publishing there is the maintainer's, with their own AUR account and SSH key, and
 nothing of that is stored in this repository. The steps, once per release:
@@ -117,7 +127,7 @@ nothing of that is stored in this repository. The steps, once per release:
 # (the user `aur` on aur.archlinux.org, the path ai-infra-sec.git): an empty repository the first time
 cd ai-infra-sec
 curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v<version>/PKGBUILD
-makepkg --printsrcinfo > .SRCINFO      # the AUR refuses a push without it; the workflow keeps one as an artifact
+makepkg --printsrcinfo > .SRCINFO      # the AUR refuses a push without it
 makepkg --syncdeps --install && aisec --version      # build what you publish
 git add PKGBUILD .SRCINFO && git commit -m "ai-infra-sec <version>" && git push
 ```

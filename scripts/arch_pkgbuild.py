@@ -35,7 +35,14 @@ REPOSITORY = "MrWENS69/AI_INFRA_SECURITY"
 NAME = "ai-infra-sec"          # the name of the distribution on PyPI and of the Homebrew formula; the command is aisec
 PYTHON = "3.14"                # the Python of Arch Linux the package is written for; the CI job says which one it met
 # the Arch Linux package of each run-time dependency (their names are not derived: Arch has python-yaml for PyYAML)
-ARCH = {"pyyaml": "python-yaml", "requests": "python-requests", "zstandard": "python-zstandard"}
+ARCH = {"defusedxml": "python-defusedxml", "pyyaml": "python-yaml", "requests": "python-requests",
+        "zstandard": "python-zstandard"}
+# The optional extras of pyproject.toml that Arch's official repositories can satisfy, each name checked there
+# (2026-12-23). Not listed: `guard` (onnxruntime and tokenizers have no package there) and `rl` (gymnasium and
+# stable-baselines3 are on the AUR only).
+OPTIONAL = {"aws": ("python-boto3", "AWS recon and collectors"),
+            "anthropic": ("python-anthropic", "Claude as the LLM of the agents"),
+            "mcp": ("python-mcp", "the lab MCP server and the live tests of the gateway")}
 MAKE = ("python-build", "python-installer", "python-setuptools", "python-wheel")
 DESC = "Security findings from many scanners, ranked, with attack paths and fixes"
 
@@ -51,7 +58,14 @@ def depends(project: dict, python: str = PYTHON) -> list[str]:
     return out
 
 
-def pkgbuild(version: str, source: str, sha256: str, needs: list[str]) -> str:
+def optional(project: dict) -> list[str]:
+    """``package: what it is for`` for each optional extra Arch can satisfy. KeyError for an extra that pyproject.toml
+    no longer has: the list above is then out of date."""
+    return [f"{package}: {what}" for extra, (package, what) in sorted(OPTIONAL.items())
+            if project["optional-dependencies"][extra]]
+
+
+def pkgbuild(version: str, source: str, sha256: str, needs: list[str], extras: list[str] = ()) -> str:
     """The PKGBUILD: ``source`` is an address, or the name of an archive that lies next to the file."""
     quoted = lambda names: " ".join(f"'{name}'" for name in names)  # noqa: E731
     folder = f"ai_infra_sec-{version}"
@@ -68,6 +82,7 @@ def pkgbuild(version: str, source: str, sha256: str, needs: list[str]) -> str:
         "license=('Apache-2.0')",
         f"depends=({quoted(needs)})",
         f"makedepends=({quoted(MAKE)})",
+        *([f"optdepends=({quoted(extras)})"] if extras else []),
         "provides=('aisec')",
         f'source=("{source}")',
         f"sha256sums=('{sha256}')",
@@ -114,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyError as missing:
         print(f"no Arch Linux package is named for the dependency {missing}: add it to ARCH in this script", file=sys.stderr)
         return 1
-    text = pkgbuild(args.version, source, digest, needs)
+    text = pkgbuild(args.version, source, digest, needs, optional(project))
     if args.output:
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(text, encoding="utf-8")

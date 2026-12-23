@@ -74,6 +74,10 @@ jobs:
           nix run . -- run -i tests/fixtures/prowler-ocsf.json --kb out/kb.sqlite --out out/run
           test -s out/run/latest-report.md
           grep -c . out/run/latest-report.md
+      - name: Every module of aisec loads with the packages Nix gave it (#460)
+        run: |
+          nix run . -- doctor | sed -n '1,2p'
+          nix run . -- doctor > /dev/null
       - name: The packages Nix used (nixpkgs', not those of uv.lock)
         run: |
           built=$(nix build --no-link --print-out-paths .)

@@ -156,7 +156,8 @@ def test_the_flake_follows_pyproject_and_lists_only_the_systems_the_ci_builds():
     job = workflow["jobs"]["flake"]
     assert systems == {entry["system"] for entry in job["strategy"]["matrix"]["include"]} and len(systems) >= 2
     steps = " ".join(str(step.get("run") or "") for step in job["steps"])
-    for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i"):
+    for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i",
+                    "nix run . -- doctor > /dev/null"):
         assert command in steps
     # the lock file is Nix's: one input, pinned to a revision of the channel with its hash
     lock = json.loads((ROOT / "flake.lock").read_text(encoding="utf-8"))
@@ -175,14 +176,22 @@ def test_the_pkgbuild_is_written_from_pyproject_and_a_release(tmp_path, capsys):
     arch = _script("arch_pkgbuild")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     # Arch's own packages, by the names Arch gives them; zstandard only below the Python that reads zstd itself
-    assert arch.depends(project) == ["python", "python-yaml", "python-requests"]
-    assert arch.depends(project, "3.13") == ["python", "python-yaml", "python-requests", "python-zstandard"]
+    assert arch.depends(project) == ["python", "python-defusedxml", "python-yaml", "python-requests"]
+    assert arch.depends(project, "3.13") == ["python", "python-defusedxml", "python-yaml", "python-requests", "python-zstandard"]
+    # the optional extras Arch's own repositories can satisfy; an extra that pyproject.toml no longer has stops it
+    assert arch.optional(project) == ["python-anthropic: Claude as the LLM of the agents",
+                                      "python-boto3: AWS recon and collectors",
+                                      "python-mcp: the lab MCP server and the live tests of the gateway"]
+    with pytest.raises(KeyError):
+        arch.optional({"optional-dependencies": {"aws": ["boto3"]}})
     with pytest.raises(KeyError):
         arch.depends({"dependencies": [*project["dependencies"], "some-new-package>=1"]})
     text = arch.pkgbuild("1.2.3", "https://example.com/ai_infra_sec-1.2.3.tar.gz", "a" * 64, arch.depends(project))
     assert "pkgname=ai-infra-sec\npkgver=1.2.3\npkgrel=1\n" in text and "provides=('aisec')" in text
     assert "arch=('any')" in text and "license=('Apache-2.0')" in text
-    assert "depends=('python' 'python-yaml' 'python-requests')" in text
+    assert "depends=('python' 'python-defusedxml' 'python-yaml' 'python-requests')" in text and "optdepends" not in text
+    with_extras = arch.pkgbuild("1.2.3", "https://example.com/x.tar.gz", "a" * 64, arch.depends(project), arch.optional(project))
+    assert "optdepends=('python-anthropic: Claude as the LLM of the agents' 'python-boto3: " in with_extras
     assert "makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')" in text
     assert 'source=("https://example.com/ai_infra_sec-1.2.3.tar.gz")' in text and f"sha256sums=('{'a' * 64}')" in text
     # how Arch's guidelines build and install a Python application: no virtual environment, no pip
@@ -224,7 +233,7 @@ def test_the_pkgbuild_is_written_from_pyproject_and_a_release(tmp_path, capsys):
     assert re.search(r"(?m)^  ARCH_IMAGE: archlinux:base-devel-\d{8}\.0\.\d+@sha256:[0-9a-f]{64}$", workflow)
     assert 'docker run --rm -v "$PWD/arch-build:/work" -v "$PWD:/repo:ro" "$ARCH_IMAGE" bash /repo/scripts/arch_makepkg_check.sh' in workflow
     check = (ROOT / "scripts/arch_makepkg_check.sh").read_text(encoding="utf-8")
-    for step in ("makepkg --syncdeps --install --noconfirm", "aisec --version", "aisec run -i", "namcap PKGBUILD",
-                 "makepkg --printsrcinfo", "makepkg --verifysource", "useradd -m builder"):
+    for step in ("makepkg --syncdeps --install --noconfirm", "aisec --version", "aisec doctor > /dev/null", "aisec run -i",
+                 "namcap PKGBUILD", "makepkg --printsrcinfo", "makepkg --verifysource", "useradd -m builder"):
         assert step in check
     assert check.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in check

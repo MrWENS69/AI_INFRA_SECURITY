@@ -22,13 +22,15 @@ su builder -c "cd /work && makepkg --syncdeps --install --noconfirm"
 
 echo "== the package, and the versions of what Arch installed for it"
 pacman -Qi ai-infra-sec | sed -n '1,14p'
-pacman -Q python python-yaml python-requests
+pacman -Q python python-defusedxml python-yaml python-requests
 
-echo "== the command"
+echo "== the command, and every module of aisec loads with what Arch installed (#460)"
 version=$(sed -n 's/^pkgver=//p' /work/PKGBUILD)
 said=$(aisec --version)
 echo "$said"
 [ "$said" = "aisec $version" ]
+aisec doctor | sed -n '1,2p'
+aisec doctor > /dev/null
 
 echo "== every requirement the installed distribution declares is met by Arch's packages"
 python - <<'PYEOF'
@@ -69,11 +71,11 @@ if grep -q ' E: ' /work/namcap.txt; then
   exit 1
 fi
 
-echo "== the .SRCINFO the AUR wants next to the PKGBUILD"
-su builder -c "cd /work && makepkg --printsrcinfo" | tee /work/SRCINFO.txt
-
 echo "== the PKGBUILD kept in the repository: makepkg downloads its source and compares it with its SHA-256"
 mkdir /kept
 cp /repo/packaging/arch/PKGBUILD /kept/
 chown -R builder /kept
 su builder -c "cd /kept && makepkg --verifysource"
+
+echo "== the .SRCINFO the AUR wants next to that PKGBUILD"
+su builder -c "cd /kept && makepkg --printsrcinfo" | tee /work/SRCINFO.txt

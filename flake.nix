@@ -34,6 +34,7 @@
             # The run-time dependencies of pyproject.toml, in the versions nixpkgs has: not those of uv.lock, which
             # the project is tested with. From Python 3.14 the standard library reads zstd.
             dependencies = [
+              python.defusedxml
               python.pyyaml
               python.requests
             ]
