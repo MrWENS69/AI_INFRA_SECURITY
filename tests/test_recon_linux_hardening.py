@@ -184,3 +184,89 @@ def test_kernel_settings_that_were_not_read_give_no_finding():
     assert linux_hardening.parse_sysctl("kernel/randomize_va_space=\nfs/protected_symlinks=\n") is None    # no /proc
     assert linux_hardening.parse_systemd("") is None and linux_hardening.parse_systemd("yes\n") is True
     assert _kernel(None) == {}
+
+
+# ---------------------------------------------------------------- automatic security updates (#485)
+ON = {"apt-daily-upgrade.timer": "enabled", "dnf-automatic.timer": "not-found", "dnf-automatic-install.timer": "not-found"}
+
+
+def _updates(updates: dict, os_id: str = "ubuntu", systemd: bool | None = True) -> dict:
+    inv = {"format": host.FORMAT, "host": "h", "os": {"id": os_id}, "hardening": {"updates": updates, "systemd": systemd}}
+    return {f.rule_id: f for f in host.parse(inv)}
+
+
+def test_what_the_host_says_of_automatic_updates_is_read_as_it_is():
+    """The small virtual machine: apt with its periodic script turned off (an image made for containers), the
+    package not installed. systemd is not its init: the rule says it did not look, it does not guess."""
+    updates = _inventory("ubuntu-container")["hardening"]["updates"]
+    assert updates == {"apt": {"periodic": {"Enable": "0"}, "unattended_upgrades": False}, "dnf": None,
+                       "timers": {"apt-daily-upgrade.timer": "enabled", "dnf-automatic.timer": "not-found",
+                                  "dnf-automatic-install.timer": "not-found"}}
+    found = _findings("ubuntu-container")
+    assert "host-no-automatic-security-updates" not in found
+    (note,) = found["not-tested:linux-updates"]
+    assert note.severity.label == "info" and "systemd is not the init" in note.description
+
+
+def test_a_github_machine_as_shipped_installs_no_security_update_by_itself():
+    """What GitHub's Ubuntu machines answered to the probe, in the lines of the collector's command: the package
+    list is refreshed, the package unattended-upgrades is not installed, the timer is disabled. Nothing installs
+    updates there (these machines live for one job): the finding is expected on them, and it is true."""
+    parsed = linux_hardening.parse_updates('apt\nunattended-upgrades=un \napt-daily-upgrade.timer=disabled\n'
+                                           'dnf-automatic.timer=\ndnf-automatic-install.timer=\n')
+    assert parsed["timers"]["dnf-automatic.timer"] == "not-found"       # Ubuntu 22.04 says nothing of a unit it lacks
+    finding = _updates(parsed)["host-no-automatic-security-updates"]
+    assert finding.severity.label == "low" and finding.category == "vuln"
+    assert finding.evidence == ("the package unattended-upgrades is not installed; APT::Periodic::Unattended-Upgrade is "
+                                'not set, or is "0" (disabled); apt-daily-upgrade.timer is disabled')
+
+
+def test_apt_installs_by_itself_only_when_the_four_conditions_hold():
+    """Hand-written facts, one condition removed at a time: the package, the periodic script not turned off, the
+    setting that runs unattended-upgrade, and the timer that starts the script."""
+    good = {"apt": {"periodic": {"Unattended-Upgrade": "1"}, "unattended_upgrades": True}, "dnf": None, "timers": ON}
+    assert "host-no-automatic-security-updates" not in _updates(good) and "not-tested:linux-updates" not in _updates(good)
+    assert "host-no-automatic-security-updates" not in _updates(good, "debian")
+    for change, words in (({"unattended_upgrades": False}, "is not installed"),
+                          ({"periodic": {"Unattended-Upgrade": "0"}}, 'is "0" (disabled)'),
+                          ({"periodic": {}}, "is not set"),
+                          ({"periodic": {"Unattended-Upgrade": "1", "Enable": "0"}}, "daily script does nothing")):
+        finding = _updates({**good, "apt": {**good["apt"], **change}})["host-no-automatic-security-updates"]
+        assert words in finding.evidence and finding.evidence.count(";") == 0
+    off = {**good, "timers": {**ON, "apt-daily-upgrade.timer": "masked"}}
+    assert "apt-daily-upgrade.timer is masked" in _updates(off)["host-no-automatic-security-updates"].evidence
+
+
+def test_dnf_installs_by_itself_with_the_install_timer_or_with_apply_updates():
+    """Hand-written facts, from DNF Automatic's documentation: the install timer installs whatever the file says;
+    the plain timer follows the file, whose default is not to install."""
+    def dnf(automatic=True, apply_updates=None, plain="disabled", install="disabled"):
+        return {"apt": None, "dnf": {"automatic": automatic, "apply_updates": apply_updates},
+                "timers": {"apt-daily-upgrade.timer": "not-found", "dnf-automatic.timer": plain,
+                           "dnf-automatic-install.timer": install}}
+    rule = "host-no-automatic-security-updates"
+    assert "is not installed" in _updates(dnf(automatic=False), "almalinux")[rule].evidence
+    assert "neither" in _updates(dnf(), "rhel")[rule].evidence
+    assert "its default is False" in _updates(dnf(plain="enabled"), "rocky")[rule].evidence
+    assert "its default is False" in _updates(dnf(plain="enabled", apply_updates=False), "ol")[rule].evidence
+    assert rule not in _updates(dnf(plain="enabled", apply_updates=True), "almalinux")
+    assert rule not in _updates(dnf(install="enabled"), "centos")
+    parsed = linux_hardening.parse_updates("dnf\ndnf-automatic=dnf-automatic\napply_updates = yes\n"
+                                           "apt-daily-upgrade.timer=not-found\ndnf-automatic.timer=enabled\n"
+                                           "dnf-automatic-install.timer=disabled\n")
+    assert parsed["dnf"] == {"automatic": True, "apply_updates": True} and rule not in _updates(parsed, "almalinux")
+    # rpm answers in words for a package that is not there
+    assert linux_hardening.parse_updates("dnf\ndnf-automatic=package dnf-automatic is not installed\n"
+                                         "dnf-automatic.timer=not-found\n")["dnf"]["automatic"] is False
+
+
+def test_a_system_the_rule_does_not_know_is_said_as_not_looked_at():
+    facts = {"apt": None, "dnf": None, "timers": ON}
+    for os_id in ("alpine", "opensuse-leap", "arch", "fedora", ""):
+        found = _updates(facts, os_id)
+        assert "host-no-automatic-security-updates" not in found
+        assert "was not read" in found["not-tested:linux-updates"].description
+    # Fedora has dnf, and its own plugin for this since dnf 5: not the package the rule knows
+    assert "not-tested:linux-updates" in _updates({**facts, "dnf": {"automatic": False, "apply_updates": None}}, "fedora")
+    # a part that was not read says nothing at all
+    assert linux_hardening.parse_updates("") is None and _updates(None) == {}

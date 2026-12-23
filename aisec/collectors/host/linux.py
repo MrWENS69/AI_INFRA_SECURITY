@@ -10,7 +10,8 @@ What it reads (a fixed allowlist of commands, nothing written, no sudo):
 - intrusion prevention: CrowdSec / Fail2ban / the CrowdSec firewall bouncer, age of the CrowdSec hub index;
 - services: failed systemd units, application runtimes running as root;
 - installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``;
-- hardening (``linux_hardening``): accounts with the identifier 0 or no password, kernel protections.
+- hardening (``linux_hardening``): accounts with the identifier 0 or no password, kernel protections, whether
+  anything installs security updates by itself.
 
 The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
 into findings. Targets come from the config or the command line; credentials come from the SSH agent or an

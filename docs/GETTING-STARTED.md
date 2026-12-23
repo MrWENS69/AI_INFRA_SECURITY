@@ -2152,6 +2152,24 @@ and Arch Linux): a system as its distribution ships it is not an alarm.
   the kernel's own and are reported on any system.
 - In a container, these are the settings of the machine under it: a container has no kernel of its own.
 
+**Security updates that nothing installs** (`host-no-automatic-security-updates`, low). The inventory already says
+which security updates are pending; this says whether anything will ever install them:
+
+- **Debian and Ubuntu**: four things must hold, read from apt's own daily script: the package `unattended-upgrades`
+  is installed, `APT::Periodic::Enable` is not `"0"`, `APT::Periodic::Unattended-Upgrade` is set and not `"0"`,
+  and `apt-daily-upgrade.timer` is enabled. The finding names the ones that do not.
+- **Red Hat Enterprise Linux and its rebuilds** (AlmaLinux, Rocky Linux, CentOS, Oracle Linux): `dnf-automatic` is
+  installed, and either `dnf-automatic-install.timer` is enabled (it installs whatever the configuration says),
+  or `dnf-automatic.timer` is enabled with `apply_updates = yes` in `/etc/dnf/automatic.conf` (its default is
+  not to install).
+- **Low on purpose**: a host updated by other means (a configuration manager, an image rebuilt every week) is not
+  at fault. Accept the finding there.
+- **Said as not looked at** (`not-tested:linux-updates`, informational) rather than guessed: any other system
+  (openSUSE, Alpine, Arch, Fedora and its own plugin for dnf 5), and a host where systemd is not the init, where
+  the timers cannot be read.
+- A GitHub runner as shipped has the finding, and it is true there: the package is not installed and the timers
+  are disabled, on a machine that lives for one job.
+
 ### Windows hosts: the inventory
 
 On a Windows host, run aisec on the host itself:

@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Linux hosts: security updates that nothing installs automatically.** `aisec recon host` says whether pending
+  security updates will ever be installed without someone: on Debian and Ubuntu, the package
+  `unattended-upgrades`, the two periodic settings apt's daily script reads and the timer that starts it; on Red
+  Hat Enterprise Linux and its rebuilds, `dnf-automatic`, its timers and `apply_updates`. One low finding
+  (`host-no-automatic-security-updates`) names what is missing. Another system, and a host where systemd is not
+  the init, are said as not looked at (`not-tested:linux-updates`) rather than guessed. (#485)
 - **Linux hosts: kernel protections that are turned off.** `aisec recon host` reads five settings of `/proc/sys`
   and reports address space randomisation off or partial (`host-kernel-aslr-weakened`), unprotected symbolic and
   hard links (`host-kernel-symlinks-unprotected`, `host-kernel-hardlinks-unprotected`), the debug mode of

@@ -7,6 +7,7 @@ which is not the same as nothing to report. ``aisec.ingest.host_linux`` turns th
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 # name -> fixed command (run by the login shell of the SSH user, or by ``sh`` on this machine). Nothing here takes
@@ -29,6 +30,17 @@ COMMANDS = {
     # is systemd the init of this host? sd_booted(3): "Internally, this function checks whether the directory
     # /run/systemd/system/ exists. A simple check like this can also be implemented trivially in shell".
     "systemd": "test -d /run/systemd/system && echo yes || echo no",
+    # does anything install security updates by itself (#485)? For apt: the two periodic settings its daily script
+    # reads, and whether the package unattended-upgrades is installed. For dnf: whether dnf-automatic is installed
+    # and what its configuration says of apply_updates. Then the timers that start them.
+    "updates": "if command -v apt-config >/dev/null 2>&1; then echo apt; "
+               "apt-config dump 2>/dev/null | grep -E '^APT::Periodic::(Enable|Unattended-Upgrade) '; "
+               "printf 'unattended-upgrades=%s\\n' \"$(dpkg-query -W -f='${db:Status-Abbrev}' unattended-upgrades 2>/dev/null)\"; fi; "
+               "if command -v dnf >/dev/null 2>&1; then echo dnf; "
+               "printf 'dnf-automatic=%s\\n' \"$(rpm -q --qf '%{NAME}' dnf-automatic 2>/dev/null)\"; "
+               "grep -hsE '^[[:space:]]*apply_updates[[:space:]]*=' /etc/dnf/automatic.conf; fi; "
+               "for u in apt-daily-upgrade.timer dnf-automatic.timer dnf-automatic-install.timer; do "
+               "printf '%s=%s\\n' \"$u\" \"$(systemctl is-enabled \"$u\" 2>/dev/null | head -1)\"; done",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
@@ -68,6 +80,30 @@ def parse_systemd(text: str) -> bool | None:
     return {"yes": True, "no": False}.get(answer)
 
 
+def parse_updates(text: str) -> dict | None:
+    """What the host says of automatic updates: apt's part (None when the host has no apt), dnf's part (None when it
+    has no dnf), and the state of the three timers. None when the command was not answered."""
+    apt = dnf = None
+    timers: dict[str, str] = {}
+    for line in (raw.strip() for raw in text.splitlines()):
+        if line == "apt":
+            apt = {"periodic": {}, "unattended_upgrades": False}
+        elif line == "dnf":
+            dnf = {"automatic": False, "apply_updates": None}
+        elif apt is not None and (setting := re.fullmatch(r'APT::Periodic::([A-Za-z-]+) "([^"]*)";', line)):
+            apt["periodic"][setting[1]] = setting[2]
+        elif apt is not None and line.startswith("unattended-upgrades="):
+            apt["unattended_upgrades"] = line.partition("=")[2].startswith("ii")       # dpkg: installed, configured
+        elif dnf is not None and line.startswith("dnf-automatic="):
+            dnf["automatic"] = line.partition("=")[2] == "dnf-automatic"   # else rpm says the package is not installed
+        elif dnf is not None and (setting := re.fullmatch(r"apply_updates\s*=\s*(\S+)", line)):
+            # DNF Configuration Reference, boolean: "One of following options can be used: 1, 0, True, False, yes, no"
+            dnf["apply_updates"] = setting[1].lower() in ("1", "true", "yes")
+        elif timer := re.fullmatch(r"([a-z-]+\.timer)=(.*)", line):
+            timers[timer[1]] = timer[2].strip() or "not-found"      # an older systemctl says nothing of a unit it lacks
+    return {"apt": apt, "dnf": dnf, "timers": timers} if timers else None
+
+
 def collect(run: Callable[[str], str]) -> dict | None:
     """The hardening parts of a host, each as read or None. None for the whole when the host answered none of the
     commands: it was not asked in a way it understands, and the inventory then says nothing of its hardening."""
@@ -75,4 +111,4 @@ def collect(run: Callable[[str], str]) -> dict | None:
     if not any(text.strip() for text in raw.values()):
         return None
     return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
-            "systemd": parse_systemd(raw["systemd"])}
+            "systemd": parse_systemd(raw["systemd"]), "updates": parse_updates(raw["updates"])}

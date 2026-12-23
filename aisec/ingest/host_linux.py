@@ -21,6 +21,10 @@ NO_LOGIN = re.compile(r"(?:^|/)(nologin|false|sync|shutdown|halt)$")
 # default for that one, so 0 there is the distribution's choice.
 LINKS_ON_AS_SHIPPED = {"debian", "ubuntu"}
 PTRACE_ON_AS_SHIPPED = {"ubuntu"}
+# the systems whose way of installing updates by itself the rule knows (#485): apt with unattended-upgrades, and dnf
+# with dnf-automatic on Red Hat Enterprise Linux and its rebuilds
+APT_FAMILY = {"debian", "ubuntu"}
+DNF_FAMILY = {"rhel", "almalinux", "rocky", "centos", "ol"}
 
 
 def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
@@ -28,7 +32,9 @@ def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
     if not hardening:       # an inventory made before these parts, or a host that answered none of their commands
         return
     _accounts(hardening.get("accounts"), add)
-    _kernel(hardening.get("sysctl"), str((inv.get("os") or {}).get("id") or ""), add)
+    os_id = str((inv.get("os") or {}).get("id") or "")
+    _kernel(hardening.get("sysctl"), os_id, add)
+    _updates(hardening.get("updates"), hardening.get("systemd"), os_id, add, not_looked_at)
 
 
 def _accounts(accounts: dict | None, add: Callable) -> None:
@@ -102,3 +108,66 @@ def _kernel(sysctl: dict | None, os_id: str, add: Callable) -> None:
             "same account, so one compromised program reads the keys and passwords the others hold in memory (an SSH "
             "agent, a browser). Ubuntu ships it at 1 (/etc/sysctl.d/10-ptrace.conf). Set it back unless this host is "
             "one where people debug running programs.", where, category="host", evidence="kernel.yama.ptrace_scope = 0")
+
+
+def _updates(updates: dict | None, systemd: bool | None, os_id: str, add: Callable, not_looked_at: Callable) -> None:
+    """#485. Does anything install security updates by itself? A low finding: a host updated by other means (a
+    configuration manager, an image rebuilt every week) is not at fault, and the finding says what it looked at.
+
+    apt, from its own daily script (/usr/lib/apt/apt.systemd.daily): APT::Periodic::Enable ("default is yes");
+    'APT::Periodic::Unattended-Upgrade "0"; - Run the "unattended-upgrade" security upgrade script every n-days
+    (0=disabled) Requires the package "unattended-upgrades"'; the script is started by apt-daily-upgrade.timer.
+    DNF Automatic: "apply_updates boolean, default: False"; "The systemd timer unit dnf-automatic.timer will behave
+    as the configuration file specifies"; of the timers that override it, dnf-automatic-install "will download and
+    install them"."""
+    if updates is None:     # the part was not read
+        return
+    title = "Linux host: whether security updates install by themselves was not looked at"
+    family = ("apt" if os_id in APT_FAMILY and updates.get("apt") else
+              "dnf" if os_id in DNF_FAMILY and updates.get("dnf") else None)
+    if family is None:
+        not_looked_at("updates", title, "The rule knows unattended-upgrades on Debian and Ubuntu, and dnf-automatic on "
+                      f"Red Hat Enterprise Linux and its rebuilds. This host says it is \"{os_id or 'unknown'}\": how it "
+                      "installs updates by itself, if it does, was not read.")
+        return
+    if systemd is not True:
+        not_looked_at("updates", title, "systemd is not the init of this host (a container, or another init): the "
+                      "timers that start the updates cannot be read there.")
+        return
+    timers = updates.get("timers") or {}
+
+    def enabled(timer: str) -> bool:
+        return timers.get(timer) in ("enabled", "enabled-runtime")
+
+    missing: list[str] = []
+    if family == "apt":
+        periodic = updates["apt"].get("periodic") or {}
+        if not updates["apt"].get("unattended_upgrades"):
+            missing.append("the package unattended-upgrades is not installed")
+        if periodic.get("Enable") == "0":
+            missing.append('APT::Periodic::Enable is "0" (apt\'s daily script does nothing)')
+        if periodic.get("Unattended-Upgrade", "0") == "0":
+            missing.append('APT::Periodic::Unattended-Upgrade is not set, or is "0" (disabled)')
+        if not enabled("apt-daily-upgrade.timer"):
+            missing.append(f"apt-daily-upgrade.timer is {timers.get('apt-daily-upgrade.timer', 'not-found')}")
+        fix = ("Install unattended-upgrades, set APT::Periodic::Unattended-Upgrade \"1\" (dpkg-reconfigure "
+               "unattended-upgrades writes /etc/apt/apt.conf.d/20auto-upgrades) and enable apt-daily-upgrade.timer.")
+    else:
+        dnf = updates["dnf"]
+        if not dnf.get("automatic"):
+            missing.append("the package dnf-automatic is not installed")
+        elif enabled("dnf-automatic-install.timer"):
+            pass        # this timer installs, whatever the configuration file says
+        elif not enabled("dnf-automatic.timer"):
+            missing.append("neither dnf-automatic-install.timer nor dnf-automatic.timer is enabled")
+        elif dnf.get("apply_updates") is not True:
+            missing.append("dnf-automatic.timer is enabled, and apply_updates is not yes in /etc/dnf/automatic.conf "
+                           "(its default is False): updates are looked for, not installed")
+        fix = "Install dnf-automatic and enable dnf-automatic-install.timer (or set apply_updates = yes)."
+    if missing:
+        add("host-no-automatic-security-updates", Severity.LOW, "Nothing installs security updates automatically",
+            "On this host: " + "; ".join(missing) + ". A security update then waits for someone to install it. "
+            "If the host is updated by other means (a configuration manager, an image rebuilt on a schedule), "
+            "accept this finding. " + fix,
+            "/etc/apt/apt.conf.d" if family == "apt" else "/etc/dnf/automatic.conf", category="vuln",
+            evidence="; ".join(missing))
