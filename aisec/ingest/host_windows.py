@@ -67,8 +67,14 @@ documents of that value; the three real machines of the CI and a machine set wro
   the DefaultInboundAction parameter value" (Set-NetFirewallProfile, AllowInboundRules). And Public is how
   Windows classes a network, not what reaches the host: a filter outside it is not seen.
 
-Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
-that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
+* hardening settings of the registry, each read as present or absent. Most are absent on a real host, and the
+  rule then follows the default Microsoft documents. Credentials (#470): WDigest "defaults to 0 when the registry
+  entry is not present" since Windows 8.1 and Windows Server 2012 R2; the LAN Manager level of a server is "Send
+  NTLMv2 response only"; "Do not store LAN Manager hash value" and "Limit local account use of blank passwords"
+  are Enabled; LSASS runs as a protected process only where it was asked to (a Windows Server ships without it).
+
+Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
+``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
 every address for RPC and file sharing, behind its firewall.
 """
@@ -86,7 +92,8 @@ NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "l
           "remote_desktop": "the Remote Desktop setting",
           "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
           "service_paths": "who may write the programs of the services",
-          "shares": "the shares", "smb_server": "how the SMB server is set"}
+          "shares": "the shares", "smb_server": "how the SMB server is set",
+          "settings": "the hardening settings of the registry"}
 # parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
 WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
          "winrm_settings": "what the WinRM service accepts"}
@@ -167,6 +174,8 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
 
     _services(windows, add, not_tested, "service_paths" in unread)
+    if _settings_read(windows, not_tested, unread):
+        _credentials(windows, add)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -646,3 +655,75 @@ def _services(windows: dict, add: Callable, not_tested: Callable, unread: bool) 
 
 def _names(groups: list[str]) -> str:
     return " and ".join(groups)
+
+
+# ------------------------------------------------------------ hardening settings of the registry (#470, #471, #472)
+def setting(windows: dict, key: str) -> str | None:
+    """The value of a registry setting as text, None when it is absent (or was never read: a stored password)."""
+    entry = (windows.get("settings") or {}).get(key) or {}
+    return str(entry.get("value")) if entry.get("present") and entry.get("value") is not None else None
+
+
+def _said(windows: dict, key: str) -> str:
+    value = setting(windows, key)
+    return f"{key.split('.', 1)[1]}: {value if value is not None else 'absent'}"
+
+
+def _decided(windows: dict, key: str) -> bool:
+    """Whether the setting was read: one whose key could not be opened is not an absent one."""
+    return not ((windows.get("settings") or {}).get(key) or {}).get("error")
+
+
+def _settings_read(windows: dict, not_tested: Callable, unread: dict) -> bool:
+    """Whether the inventory holds the settings; what could not be read of them is said."""
+    settings = windows.get("settings")
+    if settings is None:
+        if "settings" not in unread:
+            not_tested("settings", "the hardening settings of the registry are not in the inventory (one written before "
+                       "aisec read them): the rules on them did not run.")
+        return False
+    failed = sorted({f"{key} ({entry.get('error')})" for key, entry in settings.items() if entry.get("error")})
+    if failed:
+        not_tested("settings", "registry keys that could not be read, so their settings were not decided: " + "; ".join(failed) + ".")
+    return True
+
+
+def _credentials(windows: dict, add: Callable) -> None:
+    """Settings that leave credentials easy to take once on the host (#470)."""
+    if setting(windows, "wdigest.UseLogonCredential") == "1":
+        add("host-windows-wdigest-cleartext", Severity.HIGH, "WDigest keeps the passwords of logged-on accounts in memory, in clear",
+            "UseLogonCredential is 1 under SecurityProviders\\WDigest. Microsoft: \"If the UseLogonCredential value is "
+            "set to 1, WDigest will store credentials in memory\"; it is off by default since Windows 8.1 and Windows "
+            "Server 2012 R2 (\"defaults to 0 when the registry entry is not present\"), so someone turned it on here. "
+            "Anyone who reads the memory of LSASS gets the passwords themselves, not their hashes. Set it to 0.",
+            "registry: WDigest", category="identity", evidence=_said(windows, "wdigest.UseLogonCredential"))
+    if _decided(windows, "lsa.RunAsPPL") and setting(windows, "lsa.RunAsPPL") in (None, "0"):
+        add("host-windows-lsa-protection-off", Severity.LOW, "LSASS does not run as a protected process",
+            "RunAsPPL is not set under Control\\Lsa: a process run by an administrator can read the memory of LSASS, "
+            "where the credentials of logged-on accounts are. Microsoft documents the value as 1 (kept in a UEFI "
+            "variable) or 2 (without one, \"only enforced on Windows 11 build 22H2 and later\"), and turns it on by "
+            "default only on new, enterprise-joined installations of Windows 11 22H2: a Windows Server ships "
+            "without it, as real ones show. It is a protection the host does not use, not a way in.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.RunAsPPL"))
+    if setting(windows, "lsa.NoLMHash") == "0":
+        add("host-windows-lm-hash-stored", Severity.MEDIUM, "The host stores the LM hash of passwords",
+            "NoLMHash is 0: at the next change of a password, its LAN Manager hash is stored beside the NT hash. "
+            "Microsoft's policy \"Do not store LAN Manager hash value on next password change\" is Enabled by "
+            "default on every system; an LM hash is broken in hours whatever the password. Set NoLMHash to 1 and "
+            "change the passwords set since.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.NoLMHash"))
+    level = setting(windows, "lsa.LmCompatibilityLevel")
+    if level is not None and level.isdigit() and int(level) < 3:
+        add("host-windows-ntlm-level-low", Severity.MEDIUM, "The host still answers with LM or NTLM (version 1)",
+            f"LmCompatibilityLevel is {level}. Microsoft's levels: 0 and 1 send LM and NTLM responses, 2 sends NTLM "
+            "only, and from 3 the host sends \"NTLMv2 response only\", which is the default of a server (the value "
+            "is absent on real machines). LM and NTLM version 1 responses are replayed and broken with public "
+            "tools. Remove the value or set it to 3 or more, 5 where every peer allows it.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.LmCompatibilityLevel"))
+    if setting(windows, "lsa.LimitBlankPasswordUse") == "0":
+        add("host-windows-blank-passwords-over-network", Severity.MEDIUM,
+            "An account with no password can be used over the network",
+            "LimitBlankPasswordUse is 0. Microsoft's policy \"Accounts: Limit local account use of blank passwords to "
+            "console logon only\" is Enabled by default: with it, an account that has no password cannot be used "
+            "through Remote Desktop, a share or a remote command. Here it can. Set the value to 1.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.LimitBlankPasswordUse"))

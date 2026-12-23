@@ -2204,6 +2204,11 @@ documents of that value; the severities are aisec's own.
 | `host-windows-smb-signing-not-required` (medium) | the SMB server has `RequireSecuritySignature` False | "SMB 2.02 and later signing is controlled solely by being required or not" |
 | `host-windows-winrm-unencrypted` (medium; high when Basic is accepted too) | the WinRM service runs and `AllowUnencrypted` is true | "The default is False"; "Allowing unencrypted traffic isn't considered secure" |
 | `host-windows-winrm-basic-auth` (low) | the WinRM service runs and accepts Basic authentication | "The default is False"; with Basic "the user name and password are sent in clear text" |
+| `host-windows-wdigest-cleartext` (high) | `UseLogonCredential` is 1 | "If the UseLogonCredential value is set to 1, WDigest will store credentials in memory"; off when absent since Windows 8.1 and Windows Server 2012 R2 |
+| `host-windows-lsa-protection-off` (low) | `RunAsPPL` is absent or 0 | LSA protection is asked for with 1 (kept in a UEFI variable) or 2; on by default only on new, enterprise-joined installations of Windows 11 22H2 |
+| `host-windows-lm-hash-stored` (medium) | `NoLMHash` is 0 | "Do not store LAN Manager hash value on next password change": Enabled by default |
+| `host-windows-ntlm-level-low` (medium) | `LmCompatibilityLevel` is set below 3 | from level 3 the host sends "NTLMv2 response only", the default of a server |
+| `host-windows-blank-passwords-over-network` (medium) | `LimitBlankPasswordUse` is 0 | "Limit local account use of blank passwords to console logon only": Enabled by default |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,

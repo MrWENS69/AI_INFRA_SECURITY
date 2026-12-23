@@ -90,13 +90,19 @@ def test_one_object_is_read_as_a_list_of_one():
     assert len(windows.parse(raw, "lab", 1)["windows"]["administrators"]) == 1
 
 
-def _findings(inv: dict, services: bool = False, sharing: bool = False) -> dict:
-    """The findings by rule. Those on the services (#412) and those on shares, the SMB server and WinRM (#451, #452,
-    #453) have their own tests: left out unless asked for, so that a test on the firewall or on Remote Desktop
-    reads as what it is about."""
+# the rules on hardening settings, Defender and scheduled tasks (#470 to #474)
+HARDENING = ("wdigest|lsa-protection|lm-hash|ntlm-level|blank-passwords|uac|elevation|always-install|autologon|defender"
+             "|task-program|windows-settings|windows-task")
+
+
+def _findings(inv: dict, services: bool = False, sharing: bool = False, hardening: bool = False) -> dict:
+    """The findings by rule. Those on the services (#412), those on shares, the SMB server and WinRM (#451, #452,
+    #453) and those on hardening settings, Defender and scheduled tasks (#470 to #474) have their own tests: left
+    out unless asked for, so that a test on the firewall or on Remote Desktop reads as what it is about."""
     return {f.rule_id: f for f in host.parse(inv)
             if (services or "service" not in f.rule_id)
-            and (sharing or not re.search("share|smb|winrm", f.rule_id))}
+            and (sharing or not re.search("share|smb|winrm", f.rule_id))
+            and (hardening or not re.search(HARDENING, f.rule_id))}
 
 
 @pytest.mark.parametrize("label", ["windows-server-2022", "windows-server-2025", "windows-11"])
@@ -233,7 +239,8 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "host srv-2022: 5 finding(s)" in printed
+    # 5 before the hardening settings were read; one more with them: LSASS is not a protected process (#470)
+    assert "host srv-2022: 6 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
     assert "[medium] Remote Desktop is enabled and listens on every address" in printed   # let in from any address
     assert "[low] The SMB server does not require signing" in printed     # shipped that way; no rule lets port 445 in
     assert "[low] WinRM accepts Basic authentication" in printed                   # how GitHub's image is set
@@ -1023,3 +1030,79 @@ def test_the_rules_set_on_purpose_on_a_real_machine_are_each_told_apart():
     w["firewall_rules"] = [r for r in w["firewall_rules"] if r["name"] != "aisec-all"]
     assert told(6380) == ("limited", ["192.0.2.10"]) and told(6382) == ("limited", ["peers that authenticate with IPsec"])
     assert told(9205) == ("none", None) and told(445) == ("none", None) and told(3389) == ("any-public", None)
+
+
+# ------------------------------------------------- hardening settings of the registry (#470, #471, #472)
+CREDENTIALS = "wdigest|lsa-protection|lm-hash|ntlm-level|blank-passwords"
+
+
+def _hardening(inv: dict, only: str = HARDENING) -> dict:
+    return {rule: f for rule, f in _findings(inv, hardening=True).items() if re.search(HARDENING, rule) and re.search(only, rule)}
+
+
+def _with(label: str, **values) -> dict:
+    """A real inventory with registry settings changed: ``lsa__NoLMHash="0"`` sets one, ``None`` removes it."""
+    inv = windows.parse(_raw(label), "lab", 1)
+    for key, value in values.items():
+        inv["windows"]["settings"][key.replace("__", ".")] = {"present": value is not None, "value": value, "error": None}
+    return inv
+
+
+def test_the_credential_settings_of_githubs_own_machines():
+    """Read on the three real machines: WDigest is not set, the LM hash is not stored, the LAN Manager level is not
+    set, blank passwords are limited to the console. LSASS is asked to run as a protected process on Windows 11
+    only: a Windows Server ships without it."""
+    for label, protected in (("windows-server-2022", None), ("windows-server-2025", None), ("windows-11", "2")):
+        inv = windows.parse(_raw(label), "lab", 1)
+        settings = inv["windows"]["settings"]
+        assert settings["wdigest.UseLogonCredential"] == {"present": False, "value": None, "error": None}
+        assert settings["lsa.NoLMHash"] == {"present": True, "value": "1", "error": None}
+        assert settings["lsa.LmCompatibilityLevel"]["present"] is False and settings["lsa.LimitBlankPasswordUse"]["value"] == "1"
+        assert host_windows.setting(inv["windows"], "lsa.RunAsPPL") == protected
+        found = _hardening(inv, CREDENTIALS)
+        assert sorted(found) == ([] if protected else ["host-windows-lsa-protection-off"])
+        if not protected:
+            lsa = found["host-windows-lsa-protection-off"]
+            assert lsa.severity.label == "low" and lsa.evidence == "RunAsPPL: absent" and lsa.category == "identity"
+            assert "a Windows Server ships without it, as real ones show" in lsa.description
+    # an account that is not an administrator reads the same values, on a real Windows Server 2025
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["settings"] == windows.parse(_raw("windows-server-2025"), "lab", 1)["windows"]["settings"]
+
+
+def test_each_credential_setting_set_wrong_is_told_with_microsofts_text():
+    found = _hardening(_with("windows-11", wdigest__UseLogonCredential="1", lsa__NoLMHash="0", lsa__LmCompatibilityLevel="1",
+                             lsa__LimitBlankPasswordUse="0", lsa__RunAsPPL="0"), CREDENTIALS)
+    assert {rule: f.severity.label for rule, f in found.items()} == {
+        "host-windows-wdigest-cleartext": "high", "host-windows-lsa-protection-off": "low",
+        "host-windows-lm-hash-stored": "medium", "host-windows-ntlm-level-low": "medium",
+        "host-windows-blank-passwords-over-network": "medium"}
+    wdigest = found["host-windows-wdigest-cleartext"]
+    assert "WDigest will store credentials in memory" in wdigest.description and wdigest.evidence == "UseLogonCredential: 1"
+    assert "LmCompatibilityLevel is 1" in found["host-windows-ntlm-level-low"].description
+    assert found["host-windows-lm-hash-stored"].evidence == "NoLMHash: 0"
+    # the documented defaults, set in so many words, are not findings; nor is LSA protection of either kind
+    for safe in (dict(wdigest__UseLogonCredential="0", lsa__LmCompatibilityLevel="3", lsa__RunAsPPL="1"),
+                 dict(lsa__LmCompatibilityLevel="5", lsa__RunAsPPL="2", lsa__NoLMHash="1", lsa__LimitBlankPasswordUse="1")):
+        assert _hardening(_with("windows-server-2025", **safe), CREDENTIALS) == {}
+
+
+def test_settings_that_were_not_read_are_said_and_decide_nothing():
+    # an inventory written before the settings were read
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["settings"]
+    blind = _hardening(old)["not-tested:windows-settings"]
+    assert blind.severity.label == "info" and "are not in the inventory (one written before aisec read them)" in blind.description
+    assert _hardening(old, CREDENTIALS) == {}
+    # the part failed on the host
+    raw = _raw("windows-server-2025")
+    raw["settings"] = {"ok": False, "error": "SecurityException: Requested registry access is not allowed."}
+    failed = _hardening(windows.parse(raw, "lab", 1))
+    assert "(SecurityException: Requested registry access is not allowed.)" in failed["not-tested:windows-settings"].description
+    assert "host-windows-lsa-protection-off" not in failed
+    # a key that could not be opened: its settings are not decided (not "absent"), the others are
+    partial = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    partial["windows"]["settings"]["lsa.RunAsPPL"] = {"present": False, "value": None, "error": "SecurityException: denied"}
+    found = _hardening(partial)
+    assert "lsa.RunAsPPL (SecurityException: denied)" in found["not-tested:windows-settings"].description
+    assert "host-windows-lsa-protection-off" not in found

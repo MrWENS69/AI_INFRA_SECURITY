@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: settings that leave credentials easy to steal.** The inventory reads registry settings, each
+  as present or absent, and five rules follow Microsoft's text: WDigest keeping passwords in memory in clear,
+  LSASS not run as a protected process, LM hashes stored, a LAN Manager level that still sends LM or NTLM
+  responses, and blank passwords usable over the network. An absent value is read as the default Microsoft
+  documents, so a host as shipped reports one thing at most: a Windows Server does not protect LSASS. (#470)
 - **Windows hosts: where the firewall lets a port in from.** The inventory reads the firewall in effect: its
   profiles, the category of each network, and the enabled inbound rules. The findings on Remote Desktop, WinRM,
   the SMB server and a sensitive port that listens no longer end with "not known: its rules are not read": they
