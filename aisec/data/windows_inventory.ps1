@@ -94,7 +94,8 @@ $inventory = [ordered]@{
         Get-NetConnectionProfile | Select-Object InterfaceAlias,
             @{ Name = "NetworkCategory"; Expression = { Text $_.NetworkCategory } } }
     # ... and the inbound rules that are enabled, those that allow and those that block. A rule and its filters
-    # share their InstanceID: four reads for all the rules, not one per rule.
+    # share their InstanceID: one read per kind of filter for all the rules, not one per rule. The package tells a
+    # rule made for one app from a rule with no limit at all; the authentication, a rule for IPsec peers only.
     firewall_rules = Read-Part {
         $ports = @{}
         foreach ($filter in (Get-NetFirewallPortFilter -PolicyStore ActiveStore)) { $ports[$filter.InstanceID] = $filter }
@@ -104,6 +105,8 @@ $inventory = [ordered]@{
         foreach ($filter in (Get-NetFirewallApplicationFilter -PolicyStore ActiveStore)) { $programs[$filter.InstanceID] = $filter }
         $services = @{}
         foreach ($filter in (Get-NetFirewallServiceFilter -PolicyStore ActiveStore)) { $services[$filter.InstanceID] = $filter }
+        $security = @{}
+        foreach ($filter in (Get-NetFirewallSecurityFilter -PolicyStore ActiveStore)) { $security[$filter.InstanceID] = $filter }
         foreach ($rule in (Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True)) {
             $port = $ports[$rule.InstanceID]
             $address = $addresses[$rule.InstanceID]
@@ -112,7 +115,9 @@ $inventory = [ordered]@{
                 profile = Text $rule.Profile; store = Text $rule.PolicyStoreSourceType
                 protocol = "$($port.Protocol)"; local_port = @($port.LocalPort | ForEach-Object { "$_" })
                 remote_address = @($address.RemoteAddress | ForEach-Object { "$_" })
-                program = "$($programs[$rule.InstanceID].Program)"; service = "$($services[$rule.InstanceID].Service)" }
+                program = "$($programs[$rule.InstanceID].Program)"; package = "$($programs[$rule.InstanceID].Package)"
+                service = "$($services[$rule.InstanceID].Service)"
+                authentication = Text $security[$rule.InstanceID].Authentication }
         }
     }
     shares        = Read-Part {

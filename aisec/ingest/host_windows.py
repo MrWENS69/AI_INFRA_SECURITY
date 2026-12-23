@@ -59,9 +59,13 @@ documents of that value; the three real machines of the CI and a machine set wro
   rules take precedence over any conflicting allow rules" (Windows Firewall rules). Read on real machines: the
   three profiles block inbound traffic by default, the network of the host is Public, Remote Desktop is let in
   from any address, WinRM over HTTP from the local subnet only on a Public network, and no rule lets file sharing
-  in. A port is judged on the rules that name it. A rule with no port, limited to a program, a service or an app
-  package, is counted and not weighed: "no rule names this port" is not "blocked". And Public is how Windows
-  classes a network, not what reaches the host: a filter outside it is not seen.
+  in. A port is judged on the rules that name it, and on a rule with no limit at all (no port, program, service
+  or app package), which lets every port in. A rule with no port, limited to a program, a service or an app
+  package (10 to 20 of the rules of a real host are made for one app), is counted and not weighed: "no rule
+  names this port" is not "blocked". A rule that requires authentication is for IPsec peers, not any address.
+  A profile can ignore its rules: "False: All inbound firewall rules are ignored. All inbound traffic will use
+  the DefaultInboundAction parameter value" (Set-NetFirewallProfile, AllowInboundRules). And Public is how
+  Windows classes a network, not what reaches the host: a filter outside it is not seen.
 
 Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
 that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
@@ -134,7 +138,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         if port in sensitive:
             name, severity = sensitive[port]
             verdict = let_in(windows, port, unread)
-            if reach(verdict) == "none" and severity.value > Severity.LOW.value:
+            if closed(verdict) and severity.value > Severity.LOW.value:
                 severity = Severity.LOW              # it listens everywhere and no rule of the firewall names it
             add("host-sensitive-port-public", severity, f"{name} listens on a public address (port {port})",
                 f"Port {port} is bound to all interfaces or a public address. {how_let_in(verdict, port)} Bind it "
@@ -149,7 +153,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         way = reach(verdict)
         # one level up when nothing filters it or any address on a Public network is let in; one level down when no
         # rule of the firewall names the port; as before when the rules in effect were not read
-        severity = Severity.MEDIUM if off or way in ("off", "any-public") else Severity.INFO if way == "none" else Severity.LOW
+        severity = Severity.MEDIUM if off or way in ("off", "any-public") else Severity.INFO if closed(verdict) else Severity.LOW
         add("host-windows-remote-desktop-enabled", severity,
             "Remote Desktop is enabled and listens on every address",
             f"Port {RDP_PORT} listens on every address of the host; {said}. "
@@ -279,8 +283,21 @@ def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
     return sorted(set(allowed)), denied
 
 
+IPSEC = "peers that authenticate with IPsec"
+
+
+def _no_limit(rule: dict) -> bool:
+    """A rule with no port, no program, no service and no app package: it is for every port. The package is what
+    tells it from a rule made for one app, so an inventory that does not hold it decides nothing here."""
+    return ("package" in rule and str(rule.get("protocol")) in ("TCP", "Any") and (rule.get("ports") or ["Any"]) == ["Any"]
+            and all(str(rule.get(key) or "Any") == "Any" for key in ("program", "service", "package")))
+
+
 def _names_port(rule: dict, port: int) -> bool:
-    """Whether an inbound TCP rule names that port: the number, a range that holds it, or Windows' word for it."""
+    """Whether an inbound rule is for that TCP port: its number, a range that holds it, Windows' word for it, or a
+    rule with no limit at all."""
+    if _no_limit(rule):
+        return True
     if str(rule.get("protocol")) != "TCP":
         return False
     for part in rule.get("ports") or []:
@@ -294,11 +311,12 @@ def let_in(windows: dict, port: int, unread: dict | None = None) -> dict:
     """Where Windows Firewall lets a TCP port in from, on each profile a network of the host is on.
 
     ``{"known": False, "why": ...}`` when the firewall in effect was not read or cannot be told. Otherwise the
-    profiles in use, each in one of: ``off`` (the firewall is disabled there), ``any`` (a rule that names the port
-    allows any address, or the profile allows by default), ``limited`` (allowed from the addresses given),
-    ``blocked`` (a rule blocks the port and another allows it: which wins depends on addresses this does not
-    compare) or ``none`` (no rule names it). ``unweighed`` counts the rules that allow with no port at all: each is
-    limited to a program, a service or an app package, and may let the port in for its own."""
+    profiles in use, each in one of: ``off`` (the firewall is disabled there), ``any`` (a rule for the port allows
+    any address, or the profile allows by default), ``limited`` (allowed from the addresses given, or from IPsec
+    peers), ``blocked`` (a rule blocks the port: which addresses another rule still lets in is not compared),
+    ``shut`` (the profile ignores its rules and blocks) or ``none`` (no rule names it). ``unweighed`` counts the
+    rules that allow with no port and a program, a service or an app package: each may let the port in for its
+    own."""
     unread = unread or {}
     for part in FIREWALL_PARTS:
         if windows.get(part) is None:
@@ -307,8 +325,8 @@ def let_in(windows: dict, port: int, unread: dict | None = None) -> dict:
     in_use = sorted({CATEGORY.get(str(network.get("category"))) or "" for network in windows["networks"]})
     if not in_use or "" in in_use:
         return {"known": False, "why": "no network of the host with a category Windows documents was read"}
-    verdict = {"known": True, "profiles": in_use, "off": [], "any": [], "limited": {}, "blocked": [], "none": [],
-               "rules": [], "unweighed": 0}
+    verdict = {"known": True, "profiles": in_use, "off": [], "any": [], "limited": {}, "blocked": [], "shut": [],
+               "none": [], "rules": [], "unweighed": 0}
     for profile in in_use:
         state = next((p for p in windows["firewall_active"] if str(p.get("profile")) == profile), None)
         if state is None or str(state.get("enabled")) not in ("True", "False") or \
@@ -320,16 +338,23 @@ def let_in(windows: dict, port: int, unread: dict | None = None) -> dict:
         allows = [r for r in named if str(r.get("action")) == "Allow"]
         verdict["unweighed"] = max(verdict["unweighed"], len([r for r in here if str(r.get("action")) == "Allow"
                                                               and str(r.get("protocol")) in ("TCP", "Any")
-                                                              and (r.get("ports") or ["Any"]) == ["Any"]]))
+                                                              and (r.get("ports") or ["Any"]) == ["Any"]
+                                                              and not _no_limit(r)]))
         verdict["rules"] += [str(r.get("name")) for r in named if str(r.get("name")) not in verdict["rules"]]
+        # a rule that requires authentication lets IPsec peers in, whatever its addresses say
+        open_to = [r for r in allows if str(r.get("authentication") or "NotRequired") == "NotRequired"]
         if str(state["enabled"]) == "False":
             verdict["off"].append(profile)
+        elif str(state.get("allow_inbound_rules")) == "False":
+            # "All inbound firewall rules are ignored. All inbound traffic will use the DefaultInboundAction"
+            verdict["any" if str(state["default_inbound"]) == "Allow" else "shut"].append(profile)
         elif [r for r in named if str(r.get("action")) == "Block"]:
             verdict["blocked"].append(profile)
-        elif str(state["default_inbound"]) == "Allow" or [r for r in allows if "Any" in (r.get("remote") or ["Any"])]:
+        elif str(state["default_inbound"]) == "Allow" or [r for r in open_to if "Any" in (r.get("remote") or ["Any"])]:
             verdict["any"].append(profile)
         elif allows:
-            verdict["limited"][profile] = sorted({str(a) for r in allows for a in r.get("remote") or []})
+            verdict["limited"][profile] = sorted({str(a) for r in open_to for a in r.get("remote") or []}
+                                                 | ({IPSEC} if len(open_to) < len(allows) else set()))
         else:
             verdict["none"].append(profile)
     return verdict
@@ -351,6 +376,9 @@ def how_let_in(verdict: dict, port: int) -> str:
     if verdict["blocked"]:
         said.append(f"On the {_names(verdict['blocked'])} profile, {use}, a rule of Windows Firewall blocks port {port}; "
                     "whether another rule lets some addresses in was not decided.")
+    if verdict["shut"]:
+        said.append(f"The {_names(verdict['shut'])} profile, {use}, ignores every inbound rule and blocks what comes "
+                    "in (AllowInboundRules is False): nothing is let in.")
     if verdict["none"]:
         said.append(f"No rule of Windows Firewall names port {port} on the {_names(verdict['none'])} profile, {use}, and "
                     f"the default there is to block ({verdict['unweighed']} rule(s) with no port, each limited to a "
@@ -361,14 +389,19 @@ def how_let_in(verdict: dict, port: int) -> str:
 
 
 def reach(verdict: dict) -> str:
-    """The widest way in over the profiles in use: unknown, off, any-public, any, blocked, limited or none."""
+    """The widest way in over the profiles in use: unknown, off, any-public, any, blocked, limited, none or shut."""
     if not verdict.get("known"):
         return "unknown"
     if verdict["off"]:
         return "off"
     if verdict["any"]:
         return "any-public" if "Public" in verdict["any"] else "any"
-    return "blocked" if verdict["blocked"] else "limited" if verdict["limited"] else "none"
+    return "blocked" if verdict["blocked"] else "limited" if verdict["limited"] else "none" if verdict["none"] else "shut"
+
+
+def closed(verdict: dict) -> bool:
+    """Nothing on the profiles in use lets the port in, as far as the rules that name it tell."""
+    return reach(verdict) in ("none", "shut")
 
 
 def network_group(sid) -> str | None:
@@ -466,7 +499,7 @@ def _smb_server(windows: dict, add: Callable, not_tested: Callable, unread: dict
     if signing is False:
         verdict = let_in(windows, SMB_PORT, unread)
         # one level down when no rule of the firewall names the port of file sharing: nothing reaches the server
-        add("host-windows-smb-signing-not-required", Severity.LOW if reach(verdict) == "none" else Severity.MEDIUM,
+        add("host-windows-smb-signing-not-required", Severity.LOW if closed(verdict) else Severity.MEDIUM,
             "The SMB server does not require signing",
             "The SMB server accepts sessions that are not signed (RequireSecuritySignature is False): someone "
             "placed between a client and this host can alter what they exchange, or relay a sign-in to it. It is "

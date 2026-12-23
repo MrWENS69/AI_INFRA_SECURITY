@@ -193,7 +193,7 @@ def test_the_script_is_shipped_ascii_and_only_reads():
                         # the firewall in effect: its profiles, the networks, the inbound rules and their filters (#468)
                         "Get-NetConnectionProfile", "Get-NetFirewallRule", "Get-NetFirewallPortFilter",
                         "Get-NetFirewallAddressFilter", "Get-NetFirewallApplicationFilter",
-                        "Get-NetFirewallServiceFilter", "ForEach-Object"}, commands
+                        "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object"}, commands
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
@@ -835,10 +835,11 @@ def test_the_firewall_of_githubs_own_machines_as_the_rules_in_effect_read_it():
                                          "allow_inbound_rules": "True"} for name in ("Domain", "Private", "Public")]
         assert [n["category"] for n in w["networks"]] == ["Public"]
         rdp = next(r for r in w["firewall_rules"] if r["name"] == "RemoteDesktop-UserMode-In-TCP")
-        assert rdp == {"name": "RemoteDesktop-UserMode-In-TCP", "group": "Remote Desktop", "action": "Allow",
-                       "profiles": ["Domain", "Private", "Public"], "protocol": "TCP", "ports": ["3389"],
-                       "remote": ["Any"], "program": "C:\\Windows\\system32\\svchost.exe", "service": "termservice",
-                       "store": "Local"}
+        assert {key: value for key, value in rdp.items() if key not in ("package", "authentication")} == {
+            "name": "RemoteDesktop-UserMode-In-TCP", "group": "Remote Desktop", "action": "Allow",
+            "profiles": ["Domain", "Private", "Public"], "protocol": "TCP", "ports": ["3389"],
+            "remote": ["Any"], "program": "C:\\Windows\\system32\\svchost.exe", "service": "termservice",
+            "store": "Local"}
         got = {port: host_windows.reach(host_windows.let_in(w, port)) for port in (3389, 5985, 5986, 445, 22)}
         assert got == {3389: "any-public", 5985: "limited", 5986: "any-public", 445: "none", 22: ssh}
         assert host_windows.let_in(w, 5985)["limited"] == {"Public": ["LocalSubnet"]}
@@ -887,6 +888,29 @@ def test_each_way_a_port_is_let_in_is_told_apart():
     def allows(w):
         w["firewall_active"][2]["default_inbound"] = "Allow"
     assert host_windows.reach(verdict(allows)) == "any-public"
+    # a rule with no port, no program, no service and no app package is for every port ...
+    everything = rule(name="all", protocol="Any", ports=["Any"], package="", remote=["192.0.2.20"])
+    opened = verdict(lambda w: w["firewall_rules"].append(everything), 445)
+    assert host_windows.reach(opened) == "limited" and opened["limited"] == {"Public": ["192.0.2.20"]} and opened["rules"] == ["all"]
+    assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append({**everything, "remote": ["Any"]}), 445)) == "any-public"
+    # ... one made for an app (its package), a program or a service is not, nor one whose package was not read
+    for limit in ({"package": "S-1-15-2-1"}, {"program": "C:\\Windows\\system32\\svchost.exe"}, {"service": "rpcss"}):
+        assert host_windows.reach(verdict(lambda w, limit=limit: w["firewall_rules"].append({**everything, **limit}), 445)) == "none"
+    unread = {key: value for key, value in everything.items() if key != "package"}
+    assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append(unread), 445)) == "none"
+    # a rule that requires authentication lets IPsec peers in, not any address
+    secure = verdict(lambda w: w["firewall_rules"].append(rule(authentication="Required")))
+    assert host_windows.reach(secure) == "limited" and secure["limited"] == {"Public": ["peers that authenticate with IPsec"]}
+    assert "in from peers that authenticate with IPsec only, on the Public profile" in host_windows.how_let_in(secure, 6379)
+    # a profile that ignores its rules: what its default says, for every port
+    def ignores(w):
+        w["firewall_active"][2]["allow_inbound_rules"] = "False"
+    shut = verdict(ignores, 3389)
+    assert host_windows.reach(shut) == "shut" and host_windows.closed(shut)
+    assert "ignores every inbound rule and blocks what comes in (AllowInboundRules is False)" in host_windows.how_let_in(shut, 3389)
+    def ignores_and_allows(w):
+        w["firewall_active"][2].update(allow_inbound_rules="False", default_inbound="Allow")
+    assert host_windows.reach(verdict(ignores_and_allows, 445)) == "any-public"
 
 
 def test_what_cannot_be_told_of_the_firewall_is_said_with_its_reason():

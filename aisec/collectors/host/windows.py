@@ -197,7 +197,8 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                  "profiles": [name.strip() for name in str(row.get("profile") or "").split(",") if name.strip()],
                  "protocol": row.get("protocol"), "ports": _texts(row.get("local_port")),
                  "remote": _texts(row.get("remote_address")), "program": row.get("program"),
-                 "service": row.get("service"), "store": row.get("store")}
+                 "package": row.get("package"), "service": row.get("service"),
+                 "authentication": row.get("authentication"), "store": row.get("store")}
                 for row in _rows(raw.get("firewall_rules"))] if _read(raw, "firewall_rules") else None,
             "shares": [{"name": row.get("Name"), "path": row.get("Path"), "description": row.get("Description"),
                         "special": row.get("Special"), "type": row.get("ShareType")}
