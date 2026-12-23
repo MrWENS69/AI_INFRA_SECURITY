@@ -61,6 +61,31 @@ jobs:
           Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting |
             Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel, PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel |
             ConvertTo-Json -Compress
+      - name: Shares, the SMB server and WinRM on this host, as the commands give them (#451, #452, #453)
+        shell: powershell
+        # Printed as text: the log of the job is where these are read before a rule is written.
+        run: |
+          $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($part in "share_access", "smb_server", "winrm_listeners", "winrm_service", "winrm_registry", "winrm_policy", "winrm_firewall") {
+            $p = $probe.$part
+            "== ${part}: ok=$($p.ok) count=$($p.count) error=$($p.error)"
+          }
+          "-- who may reach each share (Get-SmbShareAccess, enumerations as text)"
+          Get-SmbShare | ForEach-Object { Get-SmbShareAccess -Name $_.Name } | ForEach-Object {
+            "   $($_.Name) | $($_.AccountName) | $($_.AccessControlType) | $($_.AccessRight)" }
+          "-- the SMB server"
+          $smb = Get-SmbServerConfiguration
+          foreach ($name in "EnableSMB1Protocol", "EnableSMB2Protocol", "RequireSecuritySignature", "EnableSecuritySignature", "EncryptData", "RejectUnencryptedAccess", "NullSessionShares", "NullSessionPipes", "AuditSmb1Access", "RestrictNamedpipeAccessViaQuic") {
+            "   ${name}: [$($smb.$name)]" }
+          "-- WinRM listeners"
+          foreach ($listener in @($probe.winrm_listeners.value)) { "   $($listener | ConvertTo-Json -Compress)" }
+          "-- WinRM service"
+          "   $(@($probe.winrm_service.value)[0] | ConvertTo-Json -Compress)"
+          "-- WinRM in the registry"
+          $registry = @($probe.winrm_registry.value)[0]
+          if ($registry) { "   $(($registry | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)" }
+          "-- WinRM firewall rules"
+          foreach ($rule in @($probe.winrm_firewall.value)) { "   $($rule.Name) | enabled=$($rule.Enabled) | profile=$($rule.Profile) | action=$($rule.Action)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

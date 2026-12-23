@@ -53,6 +53,30 @@ $probe = [ordered]@{
     # how Remote Desktop authenticates and encrypts, and whether a Group Policy sets it (#411)
     rdp_settings   = Probe "Win32_TSGeneralSetting (root/cimv2/TerminalServices)" {
         Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting }
+    # who may reach each share, and how the SMB server is set (#451, #452)
+    share_access   = Probe "Get-SmbShareAccess, for each share" {
+        Get-SmbShare | ForEach-Object { Get-SmbShareAccess -Name $_.Name } }
+    smb_server     = Probe "Get-SmbServerConfiguration" { Get-SmbServerConfiguration }
+    # WinRM: its listeners and what the service accepts, read three ways (#453)
+    winrm_listeners = Probe "WSMan:\localhost\Listener, each listener with its settings" {
+        Get-ChildItem -Path WSMan:\localhost\Listener | ForEach-Object {
+            $settings = [ordered]@{ Name = $_.Name; Keys = "$($_.Keys)" }
+            Get-ChildItem -Path $_.PSPath | ForEach-Object { $settings[$_.Name] = "$($_.Value)" }
+            [pscustomobject]$settings } }
+    winrm_service  = Probe "WSMan:\localhost\Service and its Auth folder" {
+        $settings = [ordered]@{}
+        Get-ChildItem -Path WSMan:\localhost\Service | Where-Object { $_.Type -ne "Container" } |
+            ForEach-Object { $settings[$_.Name] = "$($_.Value)" }
+        Get-ChildItem -Path WSMan:\localhost\Service\Auth | ForEach-Object { $settings["Auth/$($_.Name)"] = "$($_.Value)" }
+        [pscustomobject]$settings }
+    winrm_registry = Probe "registry: WSMAN\Service" {
+        Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service" }
+    winrm_policy   = Probe "registry: Policies\Microsoft\Windows\WinRM\Service (a Group Policy sets it, when it is there)" {
+        Get-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WinRM\Service" }
+    winrm_firewall = Probe "Get-NetFirewallRule: the inbound rules of Windows Remote Management" {
+        Get-NetFirewallRule -Direction Inbound | Where-Object { $_.Name -like "WINRM-*" } |
+            Select-Object Name, DisplayName, @{ Name = "Enabled"; Expression = { "$($_.Enabled)" } },
+                @{ Name = "Profile"; Expression = { "$($_.Profile)" } }, @{ Name = "Action"; Expression = { "$($_.Action)" } } }
 }
 
 # depth 3: the properties of each object and one level below; deeper values are written as their text
