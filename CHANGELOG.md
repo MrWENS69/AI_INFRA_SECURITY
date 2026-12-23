@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **CI: an image pull is tried again when the registry does not answer.** A job failed on a change that touched
+  no code: the runner could not resolve the registry once while `docker run` pulled a pinned image. The jobs now
+  pull each image they did not build with `scripts/pull_image.sh` first (three tries, a pause between; the
+  reference is pulled as given, so a pin by digest stays), and a test refuses a workflow that runs such an image
+  without it, or that pulls with a bare `docker pull`. What aisec does when an image cannot be pulled does not
+  change: it reports the scan as not run. (#478)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.5.5. (#479)
 
 ## v0.5.5 - 2026-12-23 - Windows hosts: the firewall in effect, hardening settings, Defender and scheduled tasks
