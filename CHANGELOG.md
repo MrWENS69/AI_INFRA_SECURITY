@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.6 - 2026-12-23 - Linux hosts: accounts, kernel protections, automatic updates, and what root runs
+
+Helm chart 0.3.22 (appVersion 0.5.6).
+
+A Linux inventory now reads the hardening of the host itself, with twelve new rules: a second account with the
+identifier 0 and an account with no password, kernel protections that are turned off, security updates that
+nothing installs, and the services and cron files of root that another account can replace. Each rule stands on
+a manual page or on the kernel documentation, follows what each distribution ships, and was verified on real
+machines as shipped and set wrong on purpose. On the project's side: after a release, the formula and the
+PKGBUILD kept in the repository arrive in a pull request a workflow opens; a job that needs a macOS machine no
+longer runs for a pull request; and the branch of a pull request closed without being merged is deleted. (#498)
+
 ### Added
 
 - **Linux hosts: what cron runs as root, and that another account can replace.** `aisec recon host` looks at who
