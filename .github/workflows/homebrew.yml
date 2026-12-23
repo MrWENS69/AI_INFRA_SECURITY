@@ -1,6 +1,7 @@
 name: Homebrew formula
 
-# The Homebrew formula of the project, installed by Homebrew itself (#429): on macOS and on Linux, from the source
+# The Homebrew formula of the project, installed by Homebrew itself (#429): on Linux, and on macOS once on main (a
+# pull request does not wait for one of GitHub's macOS machines: #493), from the source
 # archive built from this commit, then the command is run. A formula nobody installed is not a working one.
 # The formula kept in the repository (the one of the last release) is checked too: its archive and each of its
 # packages are downloaded and compared with the SHA-256 it gives.
@@ -44,7 +45,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # On Linux for a pull request; on macOS too on main after the merge and when started by hand. A macOS
+        # machine of GitHub's can wait for hours, and a pull request then carries a check that never starts (#493).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest","ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

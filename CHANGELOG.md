@@ -43,6 +43,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **CI: a job that needs a macOS machine no longer runs for a pull request.** GitHub's macOS machines can wait for
+  hours, and a pull request then carried a check that never started. The flake, the formula and the published
+  packages are still built and installed on macOS: on `main` after the merge, on a schedule, and when the
+  workflow is started by hand. A pull request keeps the Linux and Windows machines of the same jobs. No job
+  passes without running, and a guard test refuses a job that would ask a pull request for a macOS machine. (#493)
 - **The sync scripts say why two remarks of the code scanning do not apply.** Semgrep flagged the SHA-1 that is
   git's own identifier of a file's content, and an address given to urllib whose scheme is checked just above.
   Each of the three lines now carries a marker naming the one rule, with the reason beside it; every other rule

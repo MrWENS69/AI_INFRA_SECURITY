@@ -1,6 +1,7 @@
 """What is published and how (#429): the name of the distribution on PyPI, the README PyPI shows, the Homebrew
 formula, and the job that publishes, which stores no token and does not run before the maintainer turns it on."""
 import importlib.util
+import json
 import re
 import tomllib
 from importlib.metadata import PackageNotFoundError, distribution
@@ -11,6 +12,15 @@ from conftest import ROOT
 
 import aisec
 from aisec.cli import main
+
+PER_EVENT = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+
+
+def machines(matrix) -> tuple[list, list]:
+    """The machines of a job whose list depends on the event (#493): (for a pull request, for any other event)."""
+    found = PER_EVENT.fullmatch(str(matrix).strip())
+    assert found, f"not a list per event: {matrix}"
+    return json.loads(found[1]), json.loads(found[2])
 
 
 def _script(name: str):
@@ -119,7 +129,8 @@ def test_publishing_to_pypi_stores_no_token_and_waits_for_the_maintainer():
     assert "formula/ai-infra-sec.rb" in text and "scripts/pypi_readme.py README.md" in text
     # the formula is installed by Homebrew itself, on macOS and on Linux
     brew = yaml.safe_load((ROOT / ".github/workflows/homebrew.yml").read_text(encoding="utf-8"))
-    assert brew["jobs"]["install"]["strategy"]["matrix"]["os"] == ["macos-latest", "ubuntu-latest"]
+    # on main and by hand; a pull request does not wait for a macOS machine (#493)
+    assert machines(brew["jobs"]["install"]["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest", "ubuntu-latest"])
     runs = " ".join(s.get("run", "") for s in brew["jobs"]["install"]["steps"])
     assert "brew install --build-from-source" in runs and "brew test" in runs and "brew fetch" in runs
 
@@ -154,7 +165,10 @@ def test_the_flake_follows_pyproject_and_lists_only_the_systems_the_ci_builds():
     systems = set(re.findall(r'"((?:x86_64|aarch64)-(?:linux|darwin))"', flake))
     workflow = yaml.safe_load((ROOT / ".github/workflows/nix.yml").read_text(encoding="utf-8"))
     job = workflow["jobs"]["flake"]
-    assert systems == {entry["system"] for entry in job["strategy"]["matrix"]["include"]} and len(systems) >= 2
+    for_a_pull_request, otherwise = machines(job["strategy"]["matrix"]["include"])
+    assert systems == {entry["system"] for entry in otherwise} and len(systems) >= 2
+    # a pull request builds every system but the ones on a macOS machine (#493)
+    assert for_a_pull_request == [entry for entry in otherwise if not entry["os"].startswith("macos")] and for_a_pull_request
     steps = " ".join(str(step.get("run") or "") for step in job["steps"])
     for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i",
                     "nix run . -- doctor > /dev/null"):
@@ -256,8 +270,10 @@ def test_the_install_lines_name_the_distribution_and_are_run_by_a_workflow():
         assert line in readme
     workflow = yaml.safe_load((ROOT / ".github/workflows/published.yml").read_text(encoding="utf-8"))
     pypi, tap = workflow["jobs"]["pypi"], workflow["jobs"]["tap"]
-    assert pypi["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest", "windows-latest"]
-    assert tap["strategy"]["matrix"]["os"] == ["macos-latest", "ubuntu-latest"]
+    # daily and by hand: every system; a pull request does not wait for a macOS machine (#493)
+    assert machines(pypi["strategy"]["matrix"]["os"]) == (["ubuntu-latest", "windows-latest"],
+                                                          ["ubuntu-latest", "macos-latest", "windows-latest"])
+    assert machines(tap["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest", "ubuntu-latest"])
     ran = " ".join(str(step.get("run") or "") for job in (pypi, tap) for step in job["steps"])
     for line in ("uv tool install ai-infra-sec", "pipx install ai-infra-sec", "uvx --from ai-infra-sec aisec --version",
                  "brew install MrWENS69/tap/ai-infra-sec", "aisec doctor > /dev/null"):

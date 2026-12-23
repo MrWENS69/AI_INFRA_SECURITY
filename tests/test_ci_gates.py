@@ -209,6 +209,34 @@ def test_the_token_of_the_sync_app_is_made_in_two_jobs_and_only_opens_a_pull_req
     assert '"author"' not in script and '"committer"' not in script
 
 
+def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():
+    """#493. GitHub's macOS machines can wait for hours: a job that needs one must not run for a pull request, which
+    would carry a check that never starts. Such a job says so itself: its list of machines is an expression that
+    gives a pull request a list without macOS, or the job does not run for that event. It is never turned into a job
+    that passes without running: `runs-on` is the machine the matrix names."""
+    per_event = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+    seen = 0
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        triggers = workflow.get(True) or workflow.get("on") or {}
+        for name, job in (workflow.get("jobs") or {}).items():
+            asked = yaml.safe_dump({"runs-on": job.get("runs-on"), "strategy": job.get("strategy")}, width=10_000)
+            if "macos" not in asked.lower():
+                continue
+            seen += 1
+            where = f"{path.name}, job {name}"
+            if "pull_request" not in triggers or "github.event_name != 'pull_request'" in str(job.get("if") or ""):
+                continue
+            lists = per_event.findall(asked.replace("\\\n", "").replace('\\"', '"'))
+            assert lists, f"{where}: asks for a macOS machine whatever the event"
+            for for_a_pull_request, otherwise in lists:
+                assert "macos" not in for_a_pull_request.lower(), f"{where}: a pull request would wait for a macOS machine"
+                assert "macos" in otherwise.lower(), where
+            assert "macos" not in per_event.sub("", asked.replace("\\\n", "").replace('\\"', '"')).lower(), where
+            assert str(job.get("runs-on")).strip() in ("${{ matrix.os }}",), f"{where}: the machine is the one the matrix names"
+    assert seen == 4        # nix (1), homebrew (1), published (2): the jobs that build or install on macOS
+
+
 def test_no_workflow_runs_on_pull_request_target_or_decides_on_the_actor():
     """#461. The repository is public and has forks. `pull_request_target` runs with the rights of the repository
     on a pull request anyone can open, and `github.actor` is whoever caused the event, not the author of the pull
