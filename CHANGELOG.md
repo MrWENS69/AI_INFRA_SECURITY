@@ -5,8 +5,29 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.0 - 2026-12-23 - Windows hosts
+
+Helm chart 0.3.16 (appVersion 0.5.0).
+
+aisec reads Windows hosts. `aisec recon host --local` writes the inventory of the Windows host it runs on,
+`aisec research versions` tells the security updates it is missing from its build and from what Microsoft
+publishes, for Windows Server and for client Windows 10 and 11, and the first rules report a firewall profile
+that is off, Remote Desktop listening on every address, the Guest account and accounts that are not required
+to have a password. Each part was written from what real machines returned and runs on real machines in the
+CI: Windows Server 2022 and 2025, Windows 11, and one set wrong on purpose. What cannot be told is said, not
+guessed: a host that may follow the hotpatch updates, a system Microsoft's documents do not hold, a part
+that could not be read. No command or option changes.
+
 ### Added
 
+- `aisec recon host --local` on a Windows host writes its inventory: the system and its full build
+  (`CurrentBuild.UBR`), the installed software, the services with their account and command line, the local
+  administrators and users, the firewall profiles, the shares, the listening ports, remote desktop and WinRM.
+  One read-only script, run with Windows PowerShell 5.1, written from what a probe returned on real Windows
+  Server 2022 and 2025 machines, and run for real on both in the CI. The updates `Get-HotFix` lists are kept
+  and marked as not complete, as Microsoft documents; what the account could not read is listed. The rules
+  of a Linux host, which reported "no host firewall" on a Windows inventory, are not applied to it: it has
+  its own (below). (#397)
 - `aisec research versions` tells the security updates a Windows Server host is missing, from its build. It
   reads what Microsoft publishes for machines (the API of its Security Response Center, one document per
   month) and compares the build of the host (`CurrentBuild.UBR`) with the build that has the fix of each
@@ -14,22 +35,22 @@ minor version may change Python import paths, never the command line without a n
   wild marked, and the update to install. Checked on two real hosts, whose build is the fixed build of the
   newest update Microsoft lists, and run against the real API: one update behind gives the one
   vulnerability of that update. A host that may follow the hotpatch updates is reported as not decided, and
-  one that matches no product (a client Windows) as not looked up. Before, a Windows inventory was passed
+  one that matches no product as not looked up. Before, a Windows inventory was passed
   over by the lookup without a word. When Microsoft's API cannot be read, the host is reported as not
   looked up with the error, the other inventories are still looked up, and the command exits 2: it is never
   read as a host with nothing missing. (#398, #404)
-- The first rules on a Windows inventory, in place of the single "no rule looks at it yet" finding: a
-  firewall profile that is off, Remote Desktop listening on every address, the Guest account enabled, an
-  enabled account that is not required to have a password, and the sensitive ports a Linux host is already
-  told about. Each follows what Microsoft documents of the value it reads, and says what it cannot see
-  (the firewall's rules are not read). Checked in the CI on three real machines as GitHub ships them and
-  on one set wrong on purpose, where every rule must fire. (#408)
 - The missing security updates of a client Windows (10 and 11), told like those of a server. Its product
   in Microsoft's documents comes from what the host says: its name, its version and its architecture
   ("Windows 11 Version 25H2 for ARM64-based Systems"). Checked on a real Windows 11 machine, whose build
   is the fixed build of the newest update Microsoft lists for it; the CI now runs the inventory and the
   lookup on it. That machine also showed that the registry of a Windows 11 names it "Windows 10
   Enterprise": the inventory takes the name `Get-ComputerInfo` gives. (#401)
+- The first rules on a Windows inventory, in place of the single "no rule looks at it yet" finding: a
+  firewall profile that is off, Remote Desktop listening on every address, the Guest account enabled, an
+  enabled account that is not required to have a password, and the sensitive ports a Linux host is already
+  told about. Each follows what Microsoft documents of the value it reads, and says what it cannot see
+  (the firewall's rules are not read). Checked in the CI on three real machines as GitHub ships them and
+  on one set wrong on purpose, where every rule must fire. (#408)
 - What an account that is not an administrator reads on a Windows host, measured on real Windows Server
   2022 and 2025 machines and documented: the same inventory, less the command line and the account of two
   system services. (#400)
@@ -43,14 +64,6 @@ minor version may change Python import paths, never the command line without a n
   says what it is and asks for a month only when Microsoft has revised it: no terms of use are published
   for that API, what was read is on the ticket. (#402)
 
-- `aisec recon host --local` on a Windows host writes its inventory: the system and its full build
-  (`CurrentBuild.UBR`), the installed software, the services with their account and command line, the local
-  administrators and users, the firewall profiles, the shares, the listening ports, remote desktop and WinRM.
-  One read-only script, run with Windows PowerShell 5.1, written from what a probe returned on real Windows
-  Server 2022 and 2025 machines, and run for real on both in the CI. The updates `Get-HotFix` lists are kept
-  and marked as not complete, as Microsoft documents; what the account could not read is listed. No rule
-  reads a Windows inventory yet: the command says so in one finding, and the rules of a Linux host, which
-  reported "no host firewall" on it, are not applied. First part of the Windows hosts. (#397)
 
 ## v0.4.15 - 2026-12-22 - What a run did not read again is still in its report and its exports
 
