@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.20348.6016",
  "administrator": true,
- "collected_at": "2026-12-23T10:18:59Z",
+ "collected_at": "2026-12-23T14:27:47Z",
  "version": {
   "value": [
    {
@@ -216,7 +216,7 @@
     "State": "Running",
     "StartMode": "Auto",
     "StartName": "LocalSystem",
-    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe\""
+    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe\""
    },
    {
     "Name": "WinRM",
@@ -229,8 +229,8 @@
    {
     "Name": "wuauserv",
     "DisplayName": "Windows Update",
-    "State": "Running",
-    "StartMode": "Manual",
+    "State": "Stopped",
+    "StartMode": "Disabled",
     "StartName": "LocalSystem",
     "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
    }
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T10:16:23Z",
-    "PasswordExpires": "2027-02-03T10:16:23Z",
-    "LastLogon": "2026-12-23T10:17:24Z",
+    "PasswordLastSet": "2026-12-23T14:23:15Z",
+    "PasswordExpires": "2027-02-03T14:23:15Z",
+    "LastLogon": "2026-12-23T14:24:16Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -323,6 +323,303 @@
     "Enabled": "True",
     "DefaultInboundAction": "NotConfigured",
     "DefaultOutboundAction": "NotConfigured"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_active": {
+  "value": [
+   {
+    "Name": "Domain",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Private",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Public",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   }
+  ],
+  "ok": true
+ },
+ "networks": {
+  "value": [
+   {
+    "InterfaceAlias": "Ethernet 3",
+    "NetworkCategory": "Public"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_rules": {
+  "value": [
+   {
+    "name": "RemoteDesktop-Shadow-In-TCP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\RdpSa.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-TCP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-UDP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "UDP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "RPCEPMap"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V Management Clients",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP-PUBLIC",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "LocalSubnet"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{1149BF8A-81AE-4FEB-9302-4398EE867558}",
+    "group": "Your account",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-2434737943-167758768-3180539153-984336765-1107280622-3591121930-2677285773",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{3668A91C-DF3B-49E3-AB55-C6AD302F199C}",
+    "group": "Work or school account",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-1910091885-1573563583-1104941280-2418270861-3411158377-2822700936-2990310272",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{BD0FEE88-B896-43CF-8018-0C4A88226197}",
+    "group": "Start",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-515815643-2845804217-1874292103-218650560-777617685-4287762684-137415000",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{DD93DEA3-CBA9-4275-BE40-4952A0A984EC}",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-1310292540-1029022339-4008023048-2190398717-53961996-4257829345-603366646",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{F1F650CE-462B-4753-ABF6-DC429397ADEF}",
+    "group": "None",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5986"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    }
   ],
   "ok": true
@@ -470,7 +767,7 @@
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3664
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
@@ -480,12 +777,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 632
+    "OwningProcess": 708
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 632
+    "OwningProcess": 708
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -500,52 +797,52 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3692
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1844
+    "OwningProcess": 1792
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1844
+    "OwningProcess": 1792
    },
    {
     "LocalAddress": "0.0.0.0",
@@ -842,7 +1139,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0",
     "kind": "folder",
     "exists": true,
     "error": null,
@@ -868,7 +1165,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe",
     "kind": "file",
     "exists": true,
     "error": null,

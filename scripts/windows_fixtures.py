@@ -29,7 +29,12 @@ SOURCES = (  # (artifact, file, fixture, keep the two system services)
     ("windows-inventory-windows-11-arm", "raw-windows-11-arm.json", "windows-11", False),
     ("windows-standard-account-windows-2025", "raw.json", "windows-server-2025-standard", True),
     ("windows-misconfigured", "raw-misconfigured.json", "windows-server-2025-misconfigured", True),
+    ("windows-firewall", "raw-firewall.json", "windows-server-2025-firewall", False),
 )
+
+
+def _texts(value) -> list[str]:
+    return [str(item) for item in value] if isinstance(value, list) else [str(value)] if value not in (None, "") else []
 
 
 def identifier(value) -> str:
@@ -59,6 +64,21 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
                 entry["account"] = "WIN-LAB\\" + account(entry["account"])
             if entry.get("sid"):
                 entry["sid"] = identifier(entry["sid"])
+    # the firewall rules (#468): the ones on the ports the rules of aisec look at, and a few with no port; a program
+    # under a user's profile keeps its file name only
+    if isinstance(raw.get("firewall_rules"), dict) and raw["firewall_rules"].get("ok"):
+        wanted = {"3389", "5985", "5986", "445", "22", "135", "RPCEPMap"}
+        rules = raw["firewall_rules"]["value"]
+        # ... and the rule Windows ships for one app on every profile: with no port, no program and no service, it is
+        # the one a real Windows Server 2025 showed to read like a rule with no limit when its app is not read
+        on_ports = [r for r in rules if wanted & set(_texts(r.get("local_port"))) or str(r.get("name")).startswith("aisec-")
+                    or r.get("group") == "Desktop App Web Viewer"]
+        no_port = [r for r in rules if _texts(r.get("local_port")) == ["Any"] and r.get("protocol") in ("TCP", "Any")
+                   and r not in on_ports][:4]
+        for rule in on_ports + no_port:
+            if "\\users\\" in str(rule.get("program")).lower():
+                rule["program"] = str(rule["program"]).rsplit("\\", 1)[-1]
+        raw["firewall_rules"]["value"] = sorted(on_ports + no_port, key=lambda r: str(r.get("name")))
     software = [s for s in raw["software"]["value"] if s.get("DisplayVersion")
                 and not IP_LIKE.match(str(s["DisplayVersion"])) and str(s["DisplayName"]).isascii()]
     raw["software"]["value"] = software[:8]

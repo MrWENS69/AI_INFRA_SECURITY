@@ -53,6 +53,20 @@ documents of that value; the three real machines of the CI and a machine set wro
   runs ("Cannot find path" otherwise, and the service is not started by the question); GitHub's own images accept
   Basic. The listeners are recorded, and the firewall is not judged: its rules are not read.
 
+* where the firewall lets a port in from (#468). The rules are read from the active store, "the currently active
+  policy, which is the sum of all policy stores that apply to the computer"; without a store the commands read
+  the local one. "Explicitly defined allow rules take precedence over the default block setting. Explicit block
+  rules take precedence over any conflicting allow rules" (Windows Firewall rules). Read on real machines: the
+  three profiles block inbound traffic by default, the network of the host is Public, Remote Desktop is let in
+  from any address, WinRM over HTTP from the local subnet only on a Public network, and no rule lets file sharing
+  in. A port is judged on the rules that name it, and on a rule with no limit at all (no port, program, service
+  or app), which lets every port in. A rule with no port, limited to a program, a service or an app (10 to 20
+  of the rules of a real host are made for one app, and say so in two different places from one version of
+  Windows to the next), is counted and not weighed: "no rule names this port" is not "blocked". A rule that requires authentication is for IPsec peers, not any address.
+  A profile can ignore its rules: "False: All inbound firewall rules are ignored. All inbound traffic will use
+  the DefaultInboundAction parameter value" (Set-NetFirewallProfile, AllowInboundRules). And Public is how
+  Windows classes a network, not what reaches the host: a filter outside it is not seen.
+
 Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
 that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
@@ -67,6 +81,7 @@ from typing import Callable
 from aisec.core.models import Severity
 
 RDP_PORT = 3389
+SMB_PORT = 445
 NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "listening": "the listening ports",
           "remote_desktop": "the Remote Desktop setting",
           "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
@@ -75,6 +90,10 @@ NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "l
 # parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
 WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
          "winrm_settings": "what the WinRM service accepts"}
+# the firewall profile a network of that category is on (Get-NetConnectionProfile, NetworkCategory)
+CATEGORY = {"Public": "Public", "Private": "Private", "DomainAuthenticated": "Domain"}
+NAMED = {135: "RPCEPMap"}       # a word Windows uses in a rule in place of a port number
+FIREWALL_PARTS = ("firewall_active", "networks", "firewall_rules")
 SET_BY = {0: "set on the host", 1: "set by a Group Policy", 2: "the default"}      # PolicySource..., as documented
 # the groups any account of the host is in (Microsoft's "Security identifiers"); the script keeps the rights of these only
 BROAD = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-4": "Interactive"}
@@ -96,7 +115,9 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
                              "not run, which is not a host with nothing to report.")
 
     # the firewall profiles
-    profiles = windows.get("firewall") or []
+    # the profiles in effect when they were read (#468), the local store otherwise: on real machines they agree,
+    # and a Group Policy only shows in the first
+    profiles = windows.get("firewall_active") or windows.get("firewall") or []
     off = [str(p.get("profile")) for p in profiles if str(p.get("enabled")) == "False"]
     undecided = [f"{p.get('profile')} ({p.get('enabled')})" for p in profiles if str(p.get("enabled")) not in ("True", "False")]
     if off:
@@ -116,23 +137,33 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
     for port in open_ports:
         if port in sensitive:
             name, severity = sensitive[port]
+            verdict = let_in(windows, port, unread)
+            if closed(verdict) and severity.value > Severity.LOW.value:
+                severity = Severity.LOW              # it listens everywhere and no rule of the firewall names it
             add("host-sensitive-port-public", severity, f"{name} listens on a public address (port {port})",
-                f"Port {port} is bound to all interfaces or a public address. Bind it to 127.0.0.1 or a private "
-                "network, or check that Windows Firewall does not let it in: its rules are not read by the inventory.",
-                f"port {port}", public=True)
+                f"Port {port} is bound to all interfaces or a public address. {how_let_in(verdict, port)} Bind it "
+                "to 127.0.0.1 or a private network, or keep it behind the firewall.",
+                f"port {port}", public=True, evidence=f"firewall: {reach(verdict)}")
     if RDP_PORT in open_ports:
         value = (windows.get("remote_desktop") or {}).get("fDenyTSConnections")
         said = {0: "the registry says Remote Desktop is enabled (fDenyTSConnections is 0)",
                 1: "the registry says Remote Desktop is disabled (fDenyTSConnections is 1), yet the port listens: a "
                    "Group Policy can set it elsewhere"}.get(value, "the registry value fDenyTSConnections was not read")
-        add("host-windows-remote-desktop-enabled", Severity.MEDIUM if off else Severity.LOW,
+        verdict = let_in(windows, RDP_PORT, unread)
+        way = reach(verdict)
+        # one level up when nothing filters it or any address on a Public network is let in; one level down when no
+        # rule of the firewall names the port; as before when the rules in effect were not read
+        severity = Severity.MEDIUM if off or way in ("off", "any-public") else Severity.INFO if closed(verdict) else Severity.LOW
+        add("host-windows-remote-desktop-enabled", severity,
             "Remote Desktop is enabled and listens on every address",
             f"Port {RDP_PORT} listens on every address of the host; {said}. "
-            + ("A firewall profile is off: nothing on the host filters it when that profile is active. " if off else
-               "Whether Windows Firewall lets it in from outside is not known: its rules are not read. ")
+            + ("A firewall profile is off: nothing on the host filters it when that profile is active. "
+               if off and not verdict.get("known") else how_let_in(verdict, RDP_PORT) + " ")
             + "Remote Desktop is a common way in for password guessing: keep it to an administration network or a "
             "gateway, or turn it off where it is not used.",
-            f"port {RDP_PORT}", category="network", public=True, evidence=f"fDenyTSConnections: {value}")
+            f"port {RDP_PORT}", category="network", public=True,
+            evidence=f"fDenyTSConnections: {value}; firewall: {way}"
+                     + (f" (rule {', '.join(verdict['rules'][:3])})" if verdict.get("rules") else ""))
         _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
 
     _services(windows, add, not_tested, "service_paths" in unread)
@@ -252,6 +283,133 @@ def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
     return sorted(set(allowed)), denied
 
 
+IPSEC = "peers that authenticate with IPsec"
+
+
+# What says a rule is made for one app. Read on real machines: the package of its application filter on Windows
+# Server 2022, its own PackageFamilyName on Windows Server 2025 and Windows 11, where that package reads empty.
+FOR_ONE_APP = ("package", "package_family", "app_id")
+
+
+def _no_limit(rule: dict) -> bool:
+    """A rule with no port, no program, no service and made for no app: it is for every port. An inventory that
+    does not hold what tells a rule made for one app decides nothing here."""
+    return (all(key in rule for key in FOR_ONE_APP) and str(rule.get("protocol")) in ("TCP", "Any")
+            and (rule.get("ports") or ["Any"]) == ["Any"]
+            and all(str(rule.get(key) or "Any") == "Any" for key in ("program", "service", *FOR_ONE_APP)))
+
+
+def _names_port(rule: dict, port: int) -> bool:
+    """Whether an inbound rule is for that TCP port: its number, a range that holds it, Windows' word for it, or a
+    rule with no limit at all."""
+    if _no_limit(rule):
+        return True
+    if str(rule.get("protocol")) != "TCP":
+        return False
+    for part in rule.get("ports") or []:
+        low, _, high = str(part).partition("-")
+        if part == str(port) or part == NAMED.get(port) or (low.isdigit() and high.isdigit() and int(low) <= port <= int(high)):
+            return True
+    return False
+
+
+def let_in(windows: dict, port: int, unread: dict | None = None) -> dict:
+    """Where Windows Firewall lets a TCP port in from, on each profile a network of the host is on.
+
+    ``{"known": False, "why": ...}`` when the firewall in effect was not read or cannot be told. Otherwise the
+    profiles in use, each in one of: ``off`` (the firewall is disabled there), ``any`` (a rule for the port allows
+    any address, or the profile allows by default), ``limited`` (allowed from the addresses given, or from IPsec
+    peers), ``blocked`` (a rule blocks the port: which addresses another rule still lets in is not compared),
+    ``shut`` (the profile ignores its rules and blocks) or ``none`` (no rule names it). ``unweighed`` counts the
+    rules that allow with no port and a program, a service or an app package: each may let the port in for its
+    own."""
+    unread = unread or {}
+    for part in FIREWALL_PARTS:
+        if windows.get(part) is None:
+            return {"known": False, "why": f"its rules in effect were not read ({unread[part]})" if part in unread else
+                    "its rules are not in the inventory (one written before aisec read them)"}
+    in_use = sorted({CATEGORY.get(str(network.get("category"))) or "" for network in windows["networks"]})
+    if not in_use or "" in in_use:
+        return {"known": False, "why": "no network of the host with a category Windows documents was read"}
+    verdict = {"known": True, "profiles": in_use, "off": [], "any": [], "limited": {}, "blocked": [], "shut": [],
+               "none": [], "rules": [], "unweighed": 0}
+    for profile in in_use:
+        state = next((p for p in windows["firewall_active"] if str(p.get("profile")) == profile), None)
+        if state is None or str(state.get("enabled")) not in ("True", "False") or \
+                str(state.get("default_inbound")) not in ("Block", "Allow"):
+            return {"known": False, "why": f"the {profile} profile in effect says neither on nor off, or neither block "
+                                           "nor allow"}
+        here = [r for r in windows["firewall_rules"] if profile in (r.get("profiles") or []) or "Any" in (r.get("profiles") or [])]
+        named = [r for r in here if _names_port(r, port)]
+        allows = [r for r in named if str(r.get("action")) == "Allow"]
+        verdict["unweighed"] = max(verdict["unweighed"], len([r for r in here if str(r.get("action")) == "Allow"
+                                                              and str(r.get("protocol")) in ("TCP", "Any")
+                                                              and (r.get("ports") or ["Any"]) == ["Any"]
+                                                              and not _no_limit(r)]))
+        verdict["rules"] += [str(r.get("name")) for r in named if str(r.get("name")) not in verdict["rules"]]
+        # a rule that requires authentication lets IPsec peers in, whatever its addresses say
+        open_to = [r for r in allows if str(r.get("authentication") or "NotRequired") == "NotRequired"]
+        if str(state["enabled"]) == "False":
+            verdict["off"].append(profile)
+        elif str(state.get("allow_inbound_rules")) == "False":
+            # "All inbound firewall rules are ignored. All inbound traffic will use the DefaultInboundAction"
+            verdict["any" if str(state["default_inbound"]) == "Allow" else "shut"].append(profile)
+        elif [r for r in named if str(r.get("action")) == "Block"]:
+            verdict["blocked"].append(profile)
+        elif str(state["default_inbound"]) == "Allow" or [r for r in open_to if "Any" in (r.get("remote") or ["Any"])]:
+            verdict["any"].append(profile)
+        elif allows:
+            verdict["limited"][profile] = sorted({str(a) for r in open_to for a in r.get("remote") or []}
+                                                 | ({IPSEC} if len(open_to) < len(allows) else set()))
+        else:
+            verdict["none"].append(profile)
+    return verdict
+
+
+def how_let_in(verdict: dict, port: int) -> str:
+    """One or two sentences for a finding, from what ``let_in`` returned."""
+    if not verdict.get("known"):
+        return f"Whether Windows Firewall lets it in is not known: {verdict.get('why')}."
+    said = []
+    use = "the profile in use" if len(verdict["profiles"]) == 1 else "a profile in use"
+    if verdict["off"]:
+        said.append(f"Windows Firewall is off on the {_names(verdict['off'])} profile, {use}: nothing on the host "
+                    "filters it there.")
+    if verdict["any"]:
+        said.append(f"Windows Firewall lets port {port} in from any address on the {_names(verdict['any'])} profile, {use}.")
+    for profile, addresses in sorted(verdict["limited"].items()):
+        said.append(f"Windows Firewall lets port {port} in from {', '.join(addresses)} only, on the {profile} profile, {use}.")
+    if verdict["blocked"]:
+        said.append(f"On the {_names(verdict['blocked'])} profile, {use}, a rule of Windows Firewall blocks port {port}; "
+                    "whether another rule lets some addresses in was not decided.")
+    if verdict["shut"]:
+        said.append(f"The {_names(verdict['shut'])} profile, {use}, ignores every inbound rule and blocks what comes "
+                    "in (AllowInboundRules is False): nothing is let in.")
+    if verdict["none"]:
+        said.append(f"No rule of Windows Firewall names port {port} on the {_names(verdict['none'])} profile, {use}, and "
+                    f"the default there is to block ({verdict['unweighed']} rule(s) with no port, each limited to a "
+                    "program or a service, are not weighed).")
+    if "Public" in verdict["profiles"] and (verdict["any"] or verdict["limited"]):
+        said.append("Public is how Windows classes the network: a filter outside the host is not seen.")
+    return " ".join(said)
+
+
+def reach(verdict: dict) -> str:
+    """The widest way in over the profiles in use: unknown, off, any-public, any, blocked, limited, none or shut."""
+    if not verdict.get("known"):
+        return "unknown"
+    if verdict["off"]:
+        return "off"
+    if verdict["any"]:
+        return "any-public" if "Public" in verdict["any"] else "any"
+    return "blocked" if verdict["blocked"] else "limited" if verdict["limited"] else "none" if verdict["none"] else "shut"
+
+
+def closed(verdict: dict) -> bool:
+    """Nothing on the profiles in use lets the port in, as far as the rules that name it tell."""
+    return reach(verdict) in ("none", "shut")
+
+
 def network_group(sid) -> str | None:
     """The name of a group an account that comes over the network is in, for its SID; None for any other account."""
     sid = str(sid or "")
@@ -345,13 +503,18 @@ def _smb_server(windows: dict, add: Callable, not_tested: Callable, unread: dict
             "it (Set-SmbServerConfiguration -EnableSMB1Protocol $false) once no client needs it.",
             "SMB server", category="network", evidence="EnableSMB1Protocol: True")
     if signing is False:
-        add("host-windows-smb-signing-not-required", Severity.MEDIUM, "The SMB server does not require signing",
+        verdict = let_in(windows, SMB_PORT, unread)
+        # one level down when no rule of the firewall names the port of file sharing: nothing reaches the server
+        add("host-windows-smb-signing-not-required", Severity.LOW if closed(verdict) else Severity.MEDIUM,
+            "The SMB server does not require signing",
             "The SMB server accepts sessions that are not signed (RequireSecuritySignature is False): someone "
             "placed between a client and this host can alter what they exchange, or relay a sign-in to it. It is "
             "how Windows Server is shipped: Windows Server 2025 requires signing of the connections it makes, not "
-            "of the ones it receives, and Windows 11 requires both. Require it (Set-SmbServerConfiguration "
-            "-RequireSecuritySignature $true); Microsoft notes that it \"also disables guest access to shares\".",
-            "SMB server", category="network", evidence="RequireSecuritySignature: False")
+            "of the ones it receives, and Windows 11 requires both. " + how_let_in(verdict, SMB_PORT)
+            + " Require it (Set-SmbServerConfiguration -RequireSecuritySignature $true); Microsoft notes that it "
+            "\"also disables guest access to shares\".",
+            "SMB server", category="network",
+            evidence=f"RequireSecuritySignature: False; firewall, port {SMB_PORT}: {reach(verdict)}")
     undecided = [f"{name} ({value!r})" for name, value in (("EnableSMB1Protocol", smb1), ("RequireSecuritySignature", signing))
                  if not isinstance(value, bool)]
     if undecided:
@@ -376,6 +539,13 @@ def _winrm(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> 
         return
     where = ", ".join(f"{item.get('transport')} {item.get('port')} on {item.get('address')}" for item in listeners or [])
     heard = f"; listeners: {where}" if where else ""
+    # where the firewall lets each listener in from (#468)
+    ports = sorted({int(str(item.get("port"))) for item in listeners or []
+                    if str(item.get("port") or "").isdigit() and item.get("enabled") is not False})
+    verdicts = {port: let_in(windows, port, unread) for port in ports}
+    reached = " ".join(how_let_in(verdict, port) for port, verdict in verdicts.items())
+    reached = reached + " " if reached else ""
+    heard += "".join(f"; firewall, port {port}: {reach(verdict)}" for port, verdict in verdicts.items())
     basic, clear = settings.get("basic"), settings.get("allow_unencrypted")
     if clear is True:
         add("host-windows-winrm-unencrypted", Severity.HIGH if basic is True else Severity.MEDIUM,
@@ -385,7 +555,7 @@ def _winrm(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> 
             + ("It also accepts Basic authentication, where \"the user name and password are sent in clear "
                "text\": a password can cross the network as it is. " if basic is True else
                "What is sent to the host for remote management can be read and altered on the way. ")
-            + "Refuse it (Set-Item WSMan:\\localhost\\Service\\AllowUnencrypted $false).",
+            + reached + "Refuse it (Set-Item WSMan:\\localhost\\Service\\AllowUnencrypted $false).",
             "WinRM service", category="network", evidence=f"AllowUnencrypted: true; Basic: {str(basic).lower()}{heard}")
     if basic is True:
         add("host-windows-winrm-basic-auth", Severity.LOW, "WinRM accepts Basic authentication",
@@ -394,6 +564,7 @@ def _winrm(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> 
             "the passwords of local accounts can be tried against the service. "
             + ("" if clear is True else "This host refuses unencrypted traffic, which keeps them off the network "
                "in clear. ")
+            + reached
             + "Turn it off where Kerberos or Negotiate is enough (Set-Item WSMan:\\localhost\\Service\\Auth\\Basic $false).",
             "WinRM service", category="identity", evidence=f"Basic: true; AllowUnencrypted: {str(clear).lower()}{heard}")
     undecided = [name for name, value in (("Basic", basic), ("AllowUnencrypted", clear)) if not isinstance(value, bool)]

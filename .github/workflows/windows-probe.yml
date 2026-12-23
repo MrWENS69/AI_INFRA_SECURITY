@@ -19,6 +19,7 @@ on:
       - "scripts/windows_remote_compare.py"
       - "aisec/collectors/host/linux.py"
       - "scripts/windows_rules_check.py"
+      - "scripts/windows_exposure_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -86,6 +87,34 @@ jobs:
           if ($registry) { "   $(($registry | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)" }
           "-- WinRM firewall rules"
           foreach ($rule in @($probe.winrm_firewall.value)) { "   $($rule.Name) | enabled=$($rule.Enabled) | profile=$($rule.Profile) | action=$($rule.Action)" }
+      - name: The firewall rules in effect, read two ways, and the profiles in use (#468)
+        shell: powershell
+        # Read-only. Remote Desktop, WinRM, file sharing and SSH are the ports whose exposure the findings cannot
+        # tell today; "Any" is a rule with no port.
+        run: |
+          $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($part in "firewall_profiles_active", "connection_profiles", "firewall_com_profiles", "firewall_app_rule") {
+            "${part}: ok=$($probe.$part.ok) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+            $probe.$part.value | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
+          }
+          foreach ($part in "firewall_rules_cmdlets", "firewall_rules_com") {
+            "${part}: ok=$($probe.$part.ok) count=$($probe.$part.count) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+          }
+          $rules = @($probe.firewall_rules_cmdlets.value)
+          "cmdlets: rules whose filter was found by InstanceID: $(@($rules | Where-Object { $_.filter_found }).Count) of $($rules.Count)"
+          "cmdlets: by store: $(($rules | Group-Object store | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "cmdlets: by profile: $(($rules | Group-Object profile | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "cmdlets: remote addresses seen: $(($rules | Group-Object remote_address | Sort-Object Count -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          $wanted = "3389", "5985", "5986", "445", "139", "135", "22"
+          "--- cmdlets: the rules on the ports that matter"
+          $rules | Where-Object { $ports = "$($_.local_port)" -split ","; @($wanted | Where-Object { $ports -contains $_ }).Count -gt 0 } |
+            ForEach-Object { "  $($_.name) | profile=$($_.profile) | $($_.protocol) $($_.local_port) | from=$($_.remote_address) | program=$($_.program) | edge=$($_.edge) | group=$($_.group)" }
+          "--- cmdlets: the rules with no port (Any), first ten"
+          $rules | Where-Object { "$($_.local_port)" -eq "Any" -and "$($_.protocol)" -in "TCP", "Any" } | Select-Object -First 10 |
+            ForEach-Object { "  $($_.name) | profile=$($_.profile) | $($_.protocol) | from=$($_.remote_address) | program=$($_.program)" }
+          "--- COM: the same ports"
+          @($probe.firewall_rules_com.value) | Where-Object { $ports = "$($_.local_ports)" -split ","; @($wanted | Where-Object { $ports -contains $_ }).Count -gt 0 } |
+            ForEach-Object { "  $($_.name) | profiles=$($_.profiles) | protocol=$($_.protocol) $($_.local_ports) | from=$($_.remote_addresses) | program=$($_.program) | service=$($_.service)" }
       - name: What the WinRM settings read while the service is stopped (#453)
         shell: powershell
         # The machine is thrown away after the job; the service is started again all the same.
@@ -143,6 +172,12 @@ jobs:
           foreach ($part in "share_access", "share_paths", "smb_server", "winrm_settings", "winrm_listeners") {
             "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)"
           }
+          # the firewall in effect (#468)
+          foreach ($part in "firewall_active", "networks") { "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)" }
+          $rules = @($raw.firewall_rules.value)
+          "firewall_rules: ok=$($raw.firewall_rules.ok) error=$($raw.firewall_rules.error) rules=$($rules.Count) by action: $(($rules | Group-Object action | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ') with a service: $(@($rules | Where-Object { $_.service -and $_.service -ne 'Any' }).Count)"
+          $rules | Where-Object { @($_.local_port) -contains "3389" -or @($_.local_port) -contains "445" -or @($_.local_port) -contains "5985" -or @($_.local_port) -contains "5986" } |
+            ForEach-Object { "  $($_ | ConvertTo-Json -Depth 4 -Compress)" }
           $entries = @($raw.service_paths.value)
           "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$($entries.Count) files=$(@($entries | Where-Object { $_.kind -eq 'file' }).Count) missing=$(@($entries | Where-Object { -not $_.exists }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           foreach ($entry in ($entries | Where-Object { @($_.rules).Count -gt 0 } | Select-Object -First 60)) {
@@ -160,6 +195,13 @@ jobs:
           $signing = @()
           if ("${{ matrix.os }}" -ne "windows-11-arm") { $signing = "--expect", "host-windows-smb-signing-not-required" }
           uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --expect host-windows-winrm-basic-auth @signing --allow host-windows-service-unquoted-path --only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Read on these machines (#468): the network is Public, Remote Desktop and WinRM over HTTPS are let in from
+      # any address, WinRM over HTTP from the local subnet only, and no rule lets file sharing in.
+      - name: Where the firewall of this host lets its ports in from (#468)
+        shell: powershell
+        run: |
+          uv run python scripts/windows_exposure_check.py out\windows-host-${{ matrix.os }}.json --port 3389=any-public --port 5986=any-public --port 5985=limited --port 445=none
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
         shell: powershell
@@ -228,6 +270,90 @@ jobs:
           path: out/
           retention-days: 14
 
+
+  firewall:
+    name: Firewall rules set on purpose, each told apart (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # The machine is GitHub's, made for this job and thrown away after it. Nothing listens on these ports: the
+      # rules are what is read. 192.0.2.10 is a documentation address (RFC 5737).
+      - name: A port let in from any address, one from one address, one that a rule blocks, a range, one for IPsec peers
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-NetFirewallRule -Name "aisec-any" -DisplayName "aisec 468 any" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6379 | Out-Null
+          New-NetFirewallRule -Name "aisec-one" -DisplayName "aisec 468 one address" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6380 -RemoteAddress 192.0.2.10 | Out-Null
+          New-NetFirewallRule -Name "aisec-allow" -DisplayName "aisec 468 allowed" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6381 | Out-Null
+          New-NetFirewallRule -Name "aisec-block" -DisplayName "aisec 468 blocked" -Direction Inbound -Action Block -Protocol TCP -LocalPort 6381 | Out-Null
+          New-NetFirewallRule -Name "aisec-range" -DisplayName "aisec 468 range" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9200-9210 -Profile Private | Out-Null
+          New-NetFirewallRule -Name "aisec-ipsec" -DisplayName "aisec 468 authenticated" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6382 -Authentication Required | Out-Null
+          Get-NetFirewallRule -Name "aisec-*" | ForEach-Object { "$($_.Name) | $($_.Action) | $($_.Profile) | enabled=$($_.Enabled)" }
+      - name: aisec recon host --local, then the verdict of each port
+        shell: powershell
+        # 9205 is in a range allowed on the Private profile only, and the network of the machine is Public: no rule
+        # names it on the profile in use.
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall.json --port 6379=any-public --port 6380=limited --port 6381=blocked --port 9205=none --port 6382=limited --port 3389=any-public --port 445=none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # A rule with no port, no program and no service is for every port. It is limited to a documentation address
+      # here, so that the machine is not opened: ports no rule named are then let in from that address.
+      - name: A rule with no limit but its address, then the ports no rule named
+        shell: powershell
+        run: |
+          New-NetFirewallRule -Name "aisec-all" -DisplayName "aisec 468 every port" -Direction Inbound -Action Allow -RemoteAddress 192.0.2.20 | Out-Null
+          cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-firewall.json"
+          $raw = Get-Content out\raw-firewall.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $raw.firewall_rules.value | Where-Object { $_.name -like "aisec-*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Depth 4 -Compress)" }
+          "rules made for one app: $(@($raw.firewall_rules.value | Where-Object { $_.package -or $_.package_family }).Count); authentication values: $(($raw.firewall_rules.value | Group-Object authentication | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall-open.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall-open.json --port 445=limited --port 9205=limited --port 6379=any-public --port 6381=blocked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-NetFirewallRule -Name "aisec-all"
+      # "False: All inbound firewall rules are ignored. All inbound traffic will use the DefaultInboundAction
+      # parameter value" (Set-NetFirewallProfile). The runner only makes outbound connections.
+      - name: The Public profile told to ignore its rules, then the same ports
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -AllowInboundRules False
+          "what the other interface of Windows says, BlockAllInboundTraffic(Public): $((New-Object -ComObject HNetCfg.FwPolicy2).BlockAllInboundTraffic(4))"
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall-shut.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall-shut.json --port 6379=shut --port 3389=shut --port 445=shut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-NetFirewallProfile -Profile Public -AllowInboundRules True
+      - name: The Public profile turned off, then the same ports
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -Enabled False
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall-off.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall-off.json --port 6379=off --port 445=off
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Put the machine back
+        if: always()
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -Enabled True -AllowInboundRules True
+          Remove-NetFirewallRule -Name "aisec-*" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-firewall
+          path: out/
+          retention-days: 14
 
   misconfigured:
     name: The rules on a Windows host set wrong on purpose (windows-2025)

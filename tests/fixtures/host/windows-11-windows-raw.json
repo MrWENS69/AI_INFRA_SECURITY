@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.10248",
  "administrator": true,
- "collected_at": "2026-12-23T10:19:34Z",
+ "collected_at": "2026-12-23T14:28:13Z",
  "version": {
   "value": [
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T10:14:36Z",
+    "PasswordLastSet": "2026-12-23T14:25:54Z",
     "PasswordExpires": null,
-    "LastLogon": "2026-12-23T10:15:39Z",
+    "LastLogon": "2026-12-23T14:26:46Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -323,6 +323,323 @@
     "Enabled": "True",
     "DefaultInboundAction": "NotConfigured",
     "DefaultOutboundAction": "NotConfigured"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_active": {
+  "value": [
+   {
+    "Name": "Domain",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Private",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Public",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   }
+  ],
+  "ok": true
+ },
+ "networks": {
+  "value": [
+   {
+    "InterfaceAlias": "Ethernet 5",
+    "NetworkCategory": "Public"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_rules": {
+  "value": [
+   {
+    "name": "Microsoft.Win32WebViewHost_cw5n1h2txyewyS-1-5-18-In-Allow-ServerCapability",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "Microsoft.Win32WebViewHost_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "NETDIS-UPnPHost-In-TCP-Teredo",
+    "group": "Network Discovery",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteAssistance-DCOM-In-TCP-NoScope-Active",
+    "group": "Remote Assistance",
+    "action": "Allow",
+    "profile": "Domain",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteAssistance-RAServer-In-TCP-NoScope-Active",
+    "group": "Remote Assistance",
+    "action": "Allow",
+    "profile": "Domain",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\raserver.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-TCP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-UDP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "UDP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "RPCEPMap"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V Management Clients",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WFDPRINT-SCAN-In-Active",
+    "group": "Wi-Fi Direct Network Discovery",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "stisvc",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WFDPRINT-SPOOL-In-Active",
+    "group": "Wi-Fi Direct Network Discovery",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\spoolsv.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Spooler",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "LocalSubnet"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP-NoScope",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{650E5346-A393-4906-A993-012B6634076F}",
+    "group": "None",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5986"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    }
   ],
   "ok": true
@@ -470,12 +787,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1144
+    "OwningProcess": 1172
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1144
+    "OwningProcess": 1172
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -490,27 +807,27 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 968
+    "OwningProcess": 984
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 968
+    "OwningProcess": 984
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 3324
+    "OwningProcess": 2492
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 3324
+    "OwningProcess": 2492
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 5040,
-    "OwningProcess": 9364
+    "OwningProcess": 6544
    },
    {
     "LocalAddress": "::",

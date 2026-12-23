@@ -25,6 +25,14 @@ function Probe([string]$What, [scriptblock]$Command) {
     }
 }
 
+# How long a candidate takes (#468): a host has hundreds of firewall rules, and the two ways to read them differ.
+function Timed([string]$What, [scriptblock]$Command) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $result = Probe $What $Command
+    $result["seconds"] = [math]::Round($watch.Elapsed.TotalSeconds, 2)
+    return $result
+}
+
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $uninstall = "Microsoft\Windows\CurrentVersion\Uninstall\*"
@@ -77,6 +85,76 @@ $probe = [ordered]@{
         Get-NetFirewallRule -Direction Inbound | Where-Object { $_.Name -like "WINRM-*" } |
             Select-Object Name, DisplayName, @{ Name = "Enabled"; Expression = { "$($_.Enabled)" } },
                 @{ Name = "Profile"; Expression = { "$($_.Profile)" } }, @{ Name = "Action"; Expression = { "$($_.Action)" } } }
+
+    # ---- the firewall rules in effect (#468): two ways to read them, timed, and what the profiles say in effect
+    firewall_profiles_active = Timed "Get-NetFirewallProfile -PolicyStore ActiveStore" {
+        Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,
+            @{ Name = "Enabled"; Expression = { "$($_.Enabled)" } },
+            @{ Name = "DefaultInboundAction"; Expression = { "$($_.DefaultInboundAction)" } },
+            @{ Name = "DefaultOutboundAction"; Expression = { "$($_.DefaultOutboundAction)" } },
+            @{ Name = "AllowInboundRules"; Expression = { "$($_.AllowInboundRules)" } },
+            @{ Name = "AllowLocalFirewallRules"; Expression = { "$($_.AllowLocalFirewallRules)" } } }
+    connection_profiles = Timed "Get-NetConnectionProfile" {
+        Get-NetConnectionProfile | Select-Object InterfaceAlias,
+            @{ Name = "NetworkCategory"; Expression = { "$($_.NetworkCategory)" } },
+            @{ Name = "IPv4Connectivity"; Expression = { "$($_.IPv4Connectivity)" } } }
+    firewall_rules_cmdlets = Timed "Get-NetFirewallRule -PolicyStore ActiveStore: inbound, enabled, allow, with their filters" {
+        $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True -Action Allow)
+        $ports = @{}
+        foreach ($filter in (Get-NetFirewallPortFilter -PolicyStore ActiveStore)) { $ports[$filter.InstanceID] = $filter }
+        $addresses = @{}
+        foreach ($filter in (Get-NetFirewallAddressFilter -PolicyStore ActiveStore)) { $addresses[$filter.InstanceID] = $filter }
+        $programs = @{}
+        foreach ($filter in (Get-NetFirewallApplicationFilter -PolicyStore ActiveStore)) { $programs[$filter.InstanceID] = $filter }
+        foreach ($rule in $rules) {
+            $port = $ports[$rule.InstanceID]
+            $address = $addresses[$rule.InstanceID]
+            $program = $programs[$rule.InstanceID]
+            [pscustomobject]@{
+                name = "$($rule.Name)"; display = "$($rule.DisplayName)"; group = "$($rule.DisplayGroup)"
+                profile = "$($rule.Profile)"; store = "$($rule.PolicyStoreSourceType)"; edge = "$($rule.EdgeTraversalPolicy)"
+                filter_found = [bool]$port
+                protocol = "$($port.Protocol)"; local_port = (@($port.LocalPort) -join ",")
+                remote_address = (@($address.RemoteAddress) -join ","); local_address = (@($address.LocalAddress) -join ",")
+                program = "$($program.Program)" }
+        }
+    }
+    firewall_rules_com = Timed "HNetCfg.FwPolicy2: the rules, inbound, enabled, allow" {
+        $policy = New-Object -ComObject HNetCfg.FwPolicy2
+        foreach ($rule in $policy.Rules) {
+            if ($rule.Enabled -and $rule.Direction -eq 1 -and $rule.Action -eq 1) {
+                [pscustomobject]@{
+                    name = "$($rule.Name)"; group = "$($rule.Grouping)"; profiles = [int]$rule.Profiles
+                    protocol = [int]$rule.Protocol; local_ports = "$($rule.LocalPorts)"
+                    remote_addresses = "$($rule.RemoteAddresses)"; local_addresses = "$($rule.LocalAddresses)"
+                    program = "$($rule.ApplicationName)"; service = "$($rule.ServiceName)"; edge = "$($rule.EdgeTraversal)" }
+            }
+        }
+    }
+    firewall_com_profiles = Timed "HNetCfg.FwPolicy2: the profiles in use, and what each does by default" {
+        $policy = New-Object -ComObject HNetCfg.FwPolicy2
+        $current = [int]$policy.CurrentProfileTypes
+        foreach ($entry in @(@{ name = "Domain"; bit = 1 }, @{ name = "Private"; bit = 2 }, @{ name = "Public"; bit = 4 })) {
+            [pscustomobject]@{
+                profile = $entry.name; in_use = [bool]($current -band $entry.bit)
+                enabled = "$($policy.FirewallEnabled($entry.bit))"
+                default_inbound = "$($policy.DefaultInboundAction($entry.bit))"
+                block_all_inbound = "$($policy.BlockAllInboundTraffic($entry.bit))" }
+        }
+    }
+    # A rule Windows ships for one app (#468): which property says so. On Windows Server 2022 its application
+    # filter holds a package; on Windows Server 2025 and Windows 11 that package reads empty.
+    firewall_app_rule = Timed "every property of a rule made for an app, of its application filter and of its security filter" {
+        $rule = Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True |
+            Where-Object { $_.DisplayGroup -eq "Desktop App Web Viewer" } | Select-Object -First 1
+        $told = [ordered]@{}
+        foreach ($property in $rule.CimInstanceProperties) { $told["rule.$($property.Name)"] = "$($property.Value)" }
+        $application = $rule | Get-NetFirewallApplicationFilter -PolicyStore ActiveStore
+        foreach ($property in $application.CimInstanceProperties) { $told["application.$($property.Name)"] = "$($property.Value)" }
+        $security = $rule | Get-NetFirewallSecurityFilter -PolicyStore ActiveStore
+        foreach ($property in $security.CimInstanceProperties) { $told["security.$($property.Name)"] = "$($property.Value)" }
+        [pscustomobject]$told
+    }
 }
 
 # depth 3: the properties of each object and one level below; deeper values are written as their text

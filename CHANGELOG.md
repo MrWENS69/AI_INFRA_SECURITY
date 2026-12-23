@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: where the firewall lets a port in from.** The inventory reads the firewall in effect: its
+  profiles, the category of each network, and the enabled inbound rules. The findings on Remote Desktop, WinRM,
+  the SMB server and a sensitive port that listens no longer end with "not known: its rules are not read": they
+  say any address, these addresses only, no rule names the port, blocked, or the firewall is off on the profile
+  in use, and their severity follows (Remote Desktop let in from any address on a Public network is medium; SMB
+  signing is low when no rule lets port 445 in). Written from what real Windows Server 2022, 2025 and Windows 11
+  machines answered, and checked on one with ports set on purpose. Rules with no port, limited to a program or a
+  service, are counted and not weighed, and a filter outside the host is not seen: both are said. (#468)
 - **Install lines for PyPI and Homebrew.** aisec is on PyPI as `ai-infra-sec` since v0.5.4, and in the tap
   `MrWENS69/tap`: the README and the docs give `uv tool install ai-infra-sec`, `pipx install ai-infra-sec`,
   `uvx --from ai-infra-sec aisec` and `brew install MrWENS69/tap/ai-infra-sec`, with a note for Windows. A daily
