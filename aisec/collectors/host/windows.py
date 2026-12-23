@@ -52,6 +52,39 @@ class PowerShellRunner:
         return proc.returncode, proc.stdout.decode("utf-8-sig", errors="replace")
 
 
+# The one question that tells a Windows host over SSH. Windows sets OS to Windows_NT for every process: cmd.exe, the
+# shell OpenSSH for Windows starts unless the registry says otherwise, writes it for %OS% ("Windows_NT $env:OS");
+# Windows PowerShell, when the registry names it as that shell, for $env:OS ("%OS%" then "Windows_NT"); a Unix shell
+# writes neither ("%OS% :OS"). Settled by the real hosts of the CI, under both shells, not guessed: `uname -s` does
+# not tell, a Windows host where Git is installed answers it too ("MSYS_NT-10.0-26100"); `ver` answers under cmd.exe
+# and is not a command for PowerShell; `cmd /c ver` answers under PowerShell and comes back from cmd.exe as
+# "'ver"' is not recognized".
+ASK_WINDOWS = "echo %OS% $env:OS"
+# Microsoft's page of powershell.exe: "If the value of Command is -, the command text is read from standard input".
+# Read on real hosts (#410), under cmd.exe and under PowerShell as the shell OpenSSH starts: this way returns the
+# inventory; `-File -` does not, it answers as a console would, with its prompts. No quote and no special character
+# in this line, so the shell that answers has nothing to change in it.
+REMOTE_POWERSHELL = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -"
+
+
+def is_windows(ssh) -> bool:
+    """Does this host, reached over SSH, say it is Windows? One fixed command, which every shell can run."""
+    return "Windows_NT" in ssh.run(ASK_WINDOWS)[1]
+
+
+class RemotePowerShellRunner:
+    """Windows PowerShell on a host reached over SSH (OpenSSH for Windows). The script travels on the standard input
+    of ``powershell.exe``: nothing is written on the host. ``ssh`` is the runner of a Linux host, with its scope
+    guard and its host key check; the key is the operator's, aisec stores none."""
+
+    def __init__(self, ssh, timeout: int = 300):
+        self.ssh, self.host, self.timeout = ssh, ssh.host, timeout
+
+    def run_script(self, text: str) -> tuple[int, str]:
+        code, out = self.ssh.run_with_input(REMOTE_POWERSHELL, text.encode("ascii"), timeout=self.timeout)
+        return code, out.decode("utf-8-sig", errors="replace")
+
+
 def _rows(part) -> list[dict]:
     """The objects of a part: ConvertTo-Json writes one object as an object and several as a list."""
     value = part.get("value") if isinstance(part, dict) else None
@@ -167,4 +200,15 @@ class WindowsRecon:
         if raw is None:
             raise ConnectionError(f"the inventory script returned no JSON (exit code {code}): "
                                   f"{' '.join(out.split())[:300] or 'no output'}")
-        return parse(raw, self.name)
+        try:
+            return parse(raw, self.name)
+        except ValueError as exc:       # JSON, and not the script's: the host answered something else (#410)
+            raise ConnectionError(f"{exc} (exit code {code}): {' '.join(out.split())[:200]}") from exc
+
+
+def remote(ssh, name: str | None = None, os: str = "auto") -> WindowsRecon | None:
+    """The collection of a Windows host reached over SSH, or None when the host is not one. ``os`` is "windows",
+    "linux", or "auto": the host is then asked what it is."""
+    if os == "windows" or (os == "auto" and is_windows(ssh)):
+        return WindowsRecon(RemotePowerShellRunner(ssh), name or ssh.host)
+    return None

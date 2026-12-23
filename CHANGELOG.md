@@ -5,6 +5,33 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **A remote Windows host, over SSH**: `aisec recon host --target ssh://<user>@<host>` now reads a Windows
+  host that runs OpenSSH Server (a part of Windows, installed by default from Windows Server 2025), inside the
+  same scope guard as a Linux host. The host is asked one question (`echo %OS% $env:OS`); a Windows host
+  answers `Windows_NT` and gets the inventory script on the standard input of `powershell.exe ... -Command -`,
+  so nothing is written on it, and aisec stores no credential. `--os windows|linux` skips the question; the `recon-host` collector takes `os`
+  too. A host that does not answer, refuses the key or returns something else was not read: one line, exit 2.
+  The method is quoted from Microsoft's documentation, and settled by real hosts: in the CI, Windows Server
+  2022, 2025 and Windows 11 are reached over their own loopback, a probe shows that `-Command -` returns the
+  inventory and `-File -` does not, and the inventory read over SSH holds the same as the one read on the host
+  itself, with `cmd.exe` and with Windows PowerShell as the shell OpenSSH starts. Not run for real: bash as
+  that shell, a domain account. (#410)
+
+### Fixed
+
+- **A host that answers no command is not an inventory with nothing in it.** `aisec recon host` run against a
+  host that answers every fixed command with an error (not a Linux host, a restricted shell) printed
+  "1 finding(s)", "No scheduled backup found", and exited 0. A host that answers neither `cat /etc/os-release`
+  nor `uname -r` was not read: one line, exit 2, no inventory written, and it is not sent the other commands.
+  A command the host never answers ended in a traceback: it is a host that was not read too. (#442, #410)
+
+### Changed
+
+- `Formula/ai-infra-sec.rb` is the formula of v0.5.2, the file attached to that release. The contributor guide
+  says when it is refreshed: after a release, in the next pull request. (#440)
+
 ## v0.5.2 - 2026-12-23 - Installable as ai-infra-sec
 
 Helm chart 0.3.18 (appVersion 0.5.2).

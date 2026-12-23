@@ -141,16 +141,40 @@ class SshRunner:
             raise ScopeError(f"{self.host} is not a lab host: confirm you own it or may inspect it "
                              "(--authorized on the command line, authorized: true in the collector config)")
 
-    def run(self, command: str) -> tuple[int, str]:
+    def _ssh(self, command: str) -> list[str]:
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(self.port)]
         if self.known_hosts:
             cmd += ["-o", f"UserKnownHostsFile={self.known_hosts}", "-o", "StrictHostKeyChecking=accept-new"]
         if self.identity:
             cmd += ["-i", self.identity, "-o", "IdentitiesOnly=yes"]
-        cmd += [f"{self.user}@{self.host}" if self.user else self.host, "--", command]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout)
+        return [*cmd, f"{self.user}@{self.host}" if self.user else self.host, "--", command]
+
+    def _silent(self, command: str, seconds: int) -> ConnectionError:
+        """A command the host did not answer in time: the host was not read (it is not a crash of aisec)."""
+        return ConnectionError(f"ssh to {self.host}:{self.port}: no answer in {seconds} s to `{command[:60]}`")
+
+    def run(self, command: str) -> tuple[int, str]:
+        # the fixed commands read nothing: ssh is given an empty standard input, not the one of this process
+        try:
+            proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout,
+                                  stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            raise self._silent(command, self.timeout) from None
         if proc.returncode == 255:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: {proc.stderr.strip()[-300:]}")
+        return proc.returncode, proc.stdout
+
+    def run_with_input(self, command: str, data: bytes, timeout: int | None = None) -> tuple[int, bytes]:
+        """One command with something on its standard input (a script for the interpreter the command starts):
+        nothing is written on the host. Bytes in, bytes out: the caller knows how the host encodes."""
+        try:
+            proc = subprocess.run(self._ssh(command), input=data, capture_output=True,
+                                  timeout=timeout or self.timeout)
+        except subprocess.TimeoutExpired:
+            raise self._silent(command, timeout or self.timeout) from None
+        if proc.returncode == 255:
+            raise ConnectionError(f"ssh to {self.host}:{self.port} failed: "
+                                  f"{proc.stderr.decode('utf-8', 'replace').strip()[-300:]}")
         return proc.returncode, proc.stdout
 
 
@@ -631,7 +655,13 @@ class HostRecon:
         return self.runner.run(COMMANDS[key])[1]
 
     def collect(self) -> dict:
-        raw = {k: self._out(k) for k in COMMANDS}
+        # Any Linux host answers at least one of these two. A host that answers neither (not a Linux host, a shell
+        # that runs no command) was not read: it is not an inventory with nothing in it, and it is not sent the rest.
+        raw = {k: self._out(k) for k in ("os", "kernel")}
+        if not any(text.strip() for text in raw.values()):
+            raise ConnectionError(f"{self.name} answered neither `{COMMANDS['os']}` nor `{COMMANDS['kernel']}`: "
+                                  "it is not a Linux host, or its shell runs no command")
+        raw.update({k: self._out(k) for k in COMMANDS if k not in raw})
         nginx = parse_nginx(raw["nginx_conf"]) if raw["nginx_conf"].strip() else []
         certs = {}
         for path in sorted({c for s in nginx for c in s["certificates"]}):
@@ -683,10 +713,15 @@ class HostRecon:
         }
 
 
-@register("recon-host", keys={"target", "identity", "known_hosts", "authorized"})
+@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts)."""
+    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts).
+    ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is)."""
+    from aisec.collectors.host import windows
+
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=bool(spec.get("authorized")))
-    ctx.out.write_text(json.dumps(HostRecon(runner, spec.get("name") or runner.host).collect(), indent=1))
+    name = spec.get("name") or runner.host
+    recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(runner, name)
+    ctx.out.write_text(json.dumps(recon.collect(), indent=1))
     return ctx.out

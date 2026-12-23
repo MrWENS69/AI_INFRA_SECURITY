@@ -21,6 +21,7 @@ from aisec.collectors.host.linux import (
     parse_sshd,
     rhel_stream,
 )
+from aisec.collectors.host.windows import ASK_WINDOWS
 from aisec.collectors.intel import packages
 from aisec.core.scope import ScopeError
 from aisec.ingest import host
@@ -37,6 +38,8 @@ class FixtureRunner:
 
     def run(self, command: str) -> tuple[int, str]:
         self.commands.append(command)
+        if command == ASK_WINDOWS:      # the one question a remote host is asked first (#410), as `sh` answers it
+            return 0, "%OS% :OS\n"
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"
@@ -507,3 +510,37 @@ def test_the_real_ssh_client_on_a_port_where_nothing_listens(tmp_path, capsys):
             SshRunner(f"ssh://lab@127.0.0.1:{port}").run("uname -r")
         assert main(["recon", "host", "--target", f"ssh://lab@127.0.0.1:{port}", "--out", str(tmp_path / "h.json")]) == 2
         assert f"nothing was read: ssh to 127.0.0.1:{port} failed" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- a host that answers no command (#442)
+def test_a_host_that_answers_no_command_was_not_read(tmp_path, capsys, monkeypatch):
+    """Reproduced first: against a host that answers every command with an error, `aisec recon host` printed
+    "1 finding(s)" ("No scheduled backup found") and exited 0, with an inventory of nothing. It was not read."""
+    from aisec.cli import main
+
+    sent = []
+
+    def refuses(self, command):
+        sent.append(command)
+        return 1, ""
+
+    monkeypatch.setattr(SshRunner, "run", refuses)
+    out = tmp_path / "inv.json"
+    assert main(["recon", "host", "--target", "ssh://wens@127.0.0.1:2222", "--name", "appliance", "--out", str(out)]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and not out.exists()
+    assert printed.err.startswith("nothing was read: appliance answered neither `cat /etc/os-release` nor `uname -r`")
+    # asked what it is, then the two commands any Linux host answers, and nothing more
+    assert sent == [ASK_WINDOWS, COMMANDS["os"], COMMANDS["kernel"]]
+
+
+def test_a_host_that_answers_one_of_the_two_is_read_to_the_end():
+    """A minimal system without /etc/os-release still answers `uname -r`: it is read, as before."""
+    fixture = FixtureRunner("weak")
+
+    class NoOsRelease:
+        def run(self, command):
+            return (1, "") if command == COMMANDS["os"] else fixture.run(command)
+
+    inv = HostRecon(NoOsRelease(), "minimal").collect()
+    assert inv["kernel"] and set(COMMANDS.values()) <= set(fixture.commands) | {COMMANDS["os"]}
