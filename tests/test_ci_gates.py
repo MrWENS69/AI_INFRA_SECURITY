@@ -89,3 +89,24 @@ def test_every_download_is_tried_again_whatever_the_error():
     other = [str(path.relative_to(ROOT)) for path in files if path.is_file()
              and re.search(r"\bwget\s|Invoke-WebRequest|Invoke-RestMethod", path.read_text(encoding="utf-8"))]
     assert not other, f"downloads made without curl: {', '.join(other)}"
+
+
+def test_no_workflow_runs_on_pull_request_target_or_decides_on_the_actor():
+    """#461. The repository is public and has forks. `pull_request_target` runs with the rights of the repository
+    on a pull request anyone can open, and `github.actor` is whoever caused the event, not the author of the pull
+    request: on a pull request from a fork it can be a bot while the changes are someone else's. The auto-merge of
+    Dependabot was written with both; GitHub's own example checks the author and the repository, on `pull_request`.
+    Using the actor as a value (the user name of a registry login) decides nothing and is left alone."""
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    assert len(workflows) >= 14
+    for path in workflows:
+        text = path.read_text(encoding="utf-8")
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        assert "pull_request_target" not in code, f"{path.name} runs on pull_request_target"
+        decided = [line.strip() for line in code.splitlines()
+                   if re.search(r"\bif:", line) and re.search(r"github\.(triggering_)?actor\b", line)]
+        assert not decided, f"{path.name} decides on the actor of the event: {decided}"
+    auto = (ROOT / ".github" / "workflows" / "dependabot-auto-merge.yml").read_text(encoding="utf-8")
+    assert ("if: github.event.pull_request.user.login == 'dependabot[bot]' "
+            "&& github.repository == 'MrWENS69/AI_INFRA_SECURITY'") in auto
+    assert re.search(r"(?m)^permissions: \{\}$", auto) and "actions/checkout" not in auto and "secrets." not in auto
