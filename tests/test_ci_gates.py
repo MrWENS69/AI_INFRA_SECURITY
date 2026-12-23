@@ -68,3 +68,24 @@ def test_in_the_full_run_an_undeclared_skip_fails_the_run(tmp_path):
     assert got.returncode == 1, got.stdout
     assert "test_sample.py::test_dead: needs a thing nobody installs" in got.stdout
     assert "test_sample.py::test_inner: skipped from inside" in got.stdout
+
+
+def test_every_download_is_tried_again_whatever_the_error():
+    """`curl --retry` alone tries again after a timeout or an HTTP 5xx, not after a connection that is reset: seen
+    in the CI (exit 35, a job lost in seven seconds) and reproduced against a local server that resets (exit 56, one
+    connection). Every download of the workflows, the lab scripts and the image definition carries the three options
+    (#424, #449). A request to the machine itself (a lab that is starting) is not a download."""
+    options = ("--retry 3", "--retry-delay 5", "--retry-all-errors")
+    files = [*sorted((ROOT / ".github" / "workflows").glob("*.yml")), ROOT / "action.yml",
+             ROOT / "deploy" / "Containerfile", *sorted((ROOT / "lab").rglob("*.sh"))]
+    calls = [(path.relative_to(ROOT), number, line) for path in files if path.is_file()
+             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+             if re.search(r"\bcurl\s+-", line)]
+    downloads = [call for call in calls if not re.search(r"https?://(127\.0\.0\.1|localhost)\b", call[2])]
+    assert len(downloads) >= 30                                         # the rule looks at something
+    bare = [f"{path}:{number}" for path, number, line in downloads if not all(option in line for option in options)]
+    assert not bare, f"downloads that are not tried again on every error: {', '.join(bare)}"
+    # a download made with another tool would escape the rule
+    other = [str(path.relative_to(ROOT)) for path in files if path.is_file()
+             and re.search(r"\bwget\s|Invoke-WebRequest|Invoke-RestMethod", path.read_text(encoding="utf-8"))]
+    assert not other, f"downloads made without curl: {', '.join(other)}"

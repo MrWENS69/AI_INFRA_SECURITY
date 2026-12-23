@@ -15,6 +15,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **A download cut by a connection reset is tried again.** The 34 downloads of the CI, the Kubernetes lab script
+  and the image definition had `curl --retry 3`, which tries again after a timeout or an HTTP 5xx, not after a
+  connection that is reset: a CI job was lost that way in seven seconds. They now carry `--retry-all-errors`,
+  and a test holds it for the next download added. (#449)
 - **`aisec approvals rollback` no longer ends in a traceback, and only rolls back a fix that was applied.** A
   number that is not a fix, a kubeconfig that is not there, a cluster that does not answer: one line and exit
   code 2, with what is known of what was changed, as `aisec approvals apply` says it. And a fix that was never
