@@ -7,6 +7,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Linux hosts: services of root whose program or unit file another account can replace.** `aisec recon host`
+  lists the systemd services that run as root and looks at who may write the program each one starts, its unit
+  file and drop-ins, and every folder above them (`host-service-program-writable`,
+  `host-service-unit-writable`). A file or folder is a weak link when another account owns it, when anyone may
+  write it, or when a group that has members may; a sticky folder and a group nobody is in are not. Of a
+  service, only the path of its program leaves the host, never its arguments. A host where systemd is not the
+  init is said as not looked at. `scripts/linux_fixtures.py` records what a real host answers. (#481)
 - **Linux hosts: security updates that nothing installs automatically.** `aisec recon host` says whether pending
   security updates will ever be installed without someone: on Debian and Ubuntu, the package
   `unattended-upgrades`, the two periodic settings apt's daily script reads and the timer that starts it; on Red

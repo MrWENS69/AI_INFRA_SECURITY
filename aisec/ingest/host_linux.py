@@ -6,6 +6,7 @@ distributions): a system as its distribution ships it is not an alarm. A part th
 """
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Callable
 
@@ -35,6 +36,8 @@ def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
     os_id = str((inv.get("os") or {}).get("id") or "")
     _kernel(hardening.get("sysctl"), os_id, add)
     _updates(hardening.get("updates"), hardening.get("systemd"), os_id, add, not_looked_at)
+    files, groups = hardening.get("files") or {}, hardening.get("groups") or {}
+    _services(hardening.get("services"), hardening.get("systemd"), files, groups, add, not_looked_at)
 
 
 def _accounts(accounts: dict | None, add: Callable) -> None:
@@ -171,3 +174,76 @@ def _updates(updates: dict | None, systemd: bool | None, os_id: str, add: Callab
             "accept this finding. " + fix,
             "/etc/apt/apt.conf.d" if family == "apt" else "/etc/dnf/automatic.conf", category="vuln",
             evidence="; ".join(missing))
+
+
+def weak_links(path: str, files: dict, groups: dict) -> list[str]:
+    """Why an account that is not root can replace what is at this path: the file, then each folder above it. A file
+    or a folder is a weak link when another account owns it, when anyone may write it, or when a group that has
+    members may. A folder with the sticky bit (/tmp) is not one for the last two: only the owner of a file may
+    rename or remove it there. A group nobody is in can write nothing: Debian's /usr/local was long root:staff,
+    group-writable, with no one in staff."""
+    reasons = []
+    while path.startswith("/"):
+        entry = files.get(path)
+        if entry and (entry["type"].startswith("regular") or entry["type"] == "directory"):
+            mode = int(entry["mode"], 8)
+            sticky = entry["type"] == "directory" and bool(mode & 0o1000)
+            if entry["uid"] != 0:
+                reasons.append(f"{path} is owned by {entry['owner']}")
+            elif mode & 0o002 and not sticky:
+                reasons.append(f"anyone can write {path} (mode {entry['mode']})")
+            elif mode & 0o020 and entry["gid"] != 0 and not sticky:
+                group = groups.get(str(entry["gid"]))
+                if group is None:       # who is in it was not read: said as it is
+                    reasons.append(f"the group {entry['group']} can write {path} (mode {entry['mode']})")
+                elif group["members"] or group["primary"]:
+                    who = ", ".join(group["members"][:5]) or f"{group['primary']} account(s) whose own group it is"
+                    reasons.append(f"the group {entry['group']} ({who}) can write {path} (mode {entry['mode']})")
+        if path == "/":
+            break
+        path = posixpath.dirname(path)
+    return reasons
+
+
+def _grouped(items: list[dict], key: str, files: dict, groups: dict) -> dict[tuple[str, ...], list[str]]:
+    """The names of the items (services, cron files) that share the same weak links, by those links."""
+    shared: dict[tuple[str, ...], list[str]] = {}
+    for item in items:
+        reasons = [reason for path in item.get(key) or [] for reason in weak_links(path, files, groups)]
+        if reasons:
+            shared.setdefault(tuple(dict.fromkeys(reasons)), []).append(item["name"])
+    return shared
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{names[0]} and {len(names) - 1} other(s)"
+
+
+def _services(services: dict | None, systemd: bool | None, files: dict, groups: dict, add: Callable,
+              not_looked_at: Callable) -> None:
+    """#481. A service that root runs, whose program or unit file an account that is not root can replace: that
+    account is root at the next start of the service. systemd.exec(5), User=: "For system services (services run by
+    the system service manager, i.e. managed by PID 1) [...] the default is "root""."""
+    title = "Linux host: the services root runs were not looked at"
+    if systemd is False:
+        not_looked_at("services", title, "systemd is not the init of this host (a container, or another init): its "
+                      "services cannot be listed with systemctl.")
+        return
+    if systemd is None:     # the question was not answered: nothing is known
+        return
+    if services is None:
+        not_looked_at("services", title, "systemd is the init of this host and systemctl listed no service: the list "
+                      "was not read.")
+        return
+    units = [{"name": unit["unit"], **unit} for unit in services.get("units") or []]
+    for key, rule, what, harm in (
+            ("programs", "host-service-program-writable", "the program root runs as the service",
+             "It can put its own program there, which systemd then runs as root at the next start of the service."),
+            ("unit_files", "host-service-unit-writable", "the unit file of the service",
+             "It can change what the service runs (ExecStart=), and systemd runs that as root at the next start.")):
+        for reasons, names in _grouped(units, key, files, groups).items():
+            add(rule, Severity.HIGH, f"Another account than root can replace {what} {_names(names)}",
+                "; ".join(reasons[:6]) + f". {harm} Give the file and each folder above it to root, writable by "
+                "root alone (chown root:root, chmod go-w)."
+                + (f" Services concerned: {', '.join(names[:10])}." if len(names) > 1 else ""),
+                f"service {names[0]}", category="host", evidence="; ".join(reasons[:6]))

@@ -9,8 +9,17 @@ systems, one folder per system:
   account without rights. The accounts made for that are named ``aisec-*``; they were removed and the kernel
   settings put back;
 - ``github-ubuntu-24.04``: what GitHub's Ubuntu 24.04 machine answered to the read-only probe
-  (``scripts/linux_probe.sh``), which asks the same files and prints the same lines.
+  (``scripts/linux_probe.sh``), which asks the same files and prints the same lines;
+- ``ubuntu-container-services``: the same small virtual machine, where systemd does not run: the list of services
+  is written by hand (services named ``aisec-*``), and every command built from it was run for real on a tree of
+  real files made for that under ``/opt/aisec-lab`` (a program anyone can write, one owned by another account,
+  one in a folder of a group with a member, one in a folder of a group nobody is in, one in a sticky folder, one
+  behind a symbolic link, a unit file anyone can write).
+
+A folder holds ``<part>.txt`` for each fixed command and ``built.json`` for the commands built from their answers,
+as ``scripts/linux_fixtures.py`` records them.
 """
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from aisec.collectors.host import linux_hardening
-from aisec.ingest import host
+from aisec.ingest import host, host_linux
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "host" / "linux-hardening"
 BY_COMMAND = {command: name for name, command in linux_hardening.COMMANDS.items()}
@@ -30,9 +39,13 @@ class Answers:
 
     def __init__(self, case: str):
         self.folder, self.commands = FIX / case, []
+        built = self.folder / "built.json"
+        self.built = json.loads(built.read_text()) if built.exists() else {}
 
     def __call__(self, command: str) -> str:
         self.commands.append(command)
+        if command in self.built:       # a command built from the answers, as it was sent to the real system
+            return self.built[command]
         name = BY_COMMAND.get(command)
         assert name, f"command outside the allowlist: {command}"
         path = self.folder / f"{name}.txt"
@@ -192,7 +205,7 @@ ON = {"apt-daily-upgrade.timer": "enabled", "dnf-automatic.timer": "not-found", 
 
 def _updates(updates: dict, os_id: str = "ubuntu", systemd: bool | None = True) -> dict:
     inv = {"format": host.FORMAT, "host": "h", "os": {"id": os_id}, "hardening": {"updates": updates, "systemd": systemd}}
-    return {f.rule_id: f for f in host.parse(inv)}
+    return {f.rule_id: f for f in host.parse(inv) if "updates" in f.rule_id}       # the rules of this part alone
 
 
 def test_what_the_host_says_of_automatic_updates_is_read_as_it_is():
@@ -270,3 +283,112 @@ def test_a_system_the_rule_does_not_know_is_said_as_not_looked_at():
     assert "not-tested:linux-updates" in _updates({**facts, "dnf": {"automatic": False, "apply_updates": None}}, "fedora")
     # a part that was not read says nothing at all
     assert linux_hardening.parse_updates("") is None and _updates(None) == {}
+
+
+# ---------------------------------------------------------------- services root runs (#481)
+def test_a_service_whose_program_or_unit_file_another_account_can_replace_is_reported():
+    hardening = _inventory("ubuntu-container-services")["hardening"]
+    services = hardening["services"]
+    # ten services listed; the one of another user, the one with a dynamic user and the masked one are not root's
+    assert (services["count"], services["as_root"], services["not_absolute"], services["not_judged"]) == (10, 7, 1, 0)
+    assert "aisec-other-user.service" not in {unit["unit"] for unit in services["units"]}
+    # the program behind a symbolic link is the file the link points to
+    link = next(unit for unit in services["units"] if unit["unit"] == "aisec-link.service")
+    assert link["programs"] == ["/opt/aisec-lab/tool/daemon"]
+    found = _findings("ubuntu-container-services")
+    programs = {f.location: f for f in found["host-service-program-writable"]}
+    assert set(programs) == {"service aisec-anyone.service", "service aisec-owned.service", "service aisec-adm.service"}
+    anyone = programs["service aisec-anyone.service"]
+    # one finding for the two services that run the same file: the one that names it and the one behind the link
+    assert anyone.title.endswith("aisec-anyone.service and 1 other(s)") and "aisec-link.service" in anyone.description
+    assert anyone.evidence == ("anyone can write /opt/aisec-lab/tool/daemon (mode 777); "
+                               "anyone can write /opt/aisec-lab/tool (mode 777)")
+    assert programs["service aisec-owned.service"].evidence == "/opt/aisec-lab/owned/daemon is owned by nobody"
+    assert programs["service aisec-adm.service"].evidence == "the group adm (ubuntu) can write /opt/aisec-lab/adm (mode 775)"
+    assert all(f.severity.label == "high" and f.category == "host" for f in programs.values())
+    (unit,) = found["host-service-unit-writable"]
+    assert unit.location == "service aisec-unit.service"
+    assert unit.evidence == "anyone can write /opt/aisec-lab/units/aisec-unit.service (mode 666)"
+    assert "not-tested:linux-services" not in found
+
+
+def test_a_group_nobody_is_in_and_a_sticky_folder_are_not_a_way_in():
+    """The two services that are not reported: a program in a folder the group staff may write, with nobody in
+    staff (Debian's /usr/local was long like that), and a program root owns in a sticky folder anyone may write
+    (only the owner of a file may rename or remove it there)."""
+    hardening = _inventory("ubuntu-container-services")["hardening"]
+    files, groups = hardening["files"], hardening["groups"]
+    assert files["/opt/aisec-lab/staff"]["mode"] == "2775" and groups["50"] == {"members": [], "primary": 0}
+    assert files["/opt/aisec-lab/sticky"]["mode"] == "1777"
+    assert host_linux.weak_links("/opt/aisec-lab/staff/daemon", files, groups) == []
+    assert host_linux.weak_links("/opt/aisec-lab/sticky/daemon", files, groups) == []
+    assert host_linux.weak_links("/opt/aisec-lab/good/daemon", files, groups) == []
+    # the same folder, were someone in the group, or were its members not read
+    assert host_linux.weak_links("/opt/aisec-lab/staff/daemon", files, {"50": {"members": [], "primary": 2}}) == [
+        "the group staff (2 account(s) whose own group it is) can write /opt/aisec-lab/staff (mode 2775)"]
+    assert host_linux.weak_links("/opt/aisec-lab/staff/daemon", files, {}) == [
+        "the group staff can write /opt/aisec-lab/staff (mode 2775)"]
+    # a sticky folder that another account owns is one: its owner may remove any file in it
+    owned = {**files, "/opt/aisec-lab/sticky": {**files["/opt/aisec-lab/sticky"], "uid": 1000, "owner": "someone"}}
+    assert host_linux.weak_links("/opt/aisec-lab/sticky/daemon", owned, groups) == ["/opt/aisec-lab/sticky is owned by someone"]
+
+
+def test_a_host_without_systemd_is_said_as_not_looked_at():
+    found = _findings("ubuntu-container")
+    (note,) = found["not-tested:linux-services"]
+    assert note.severity.label == "info" and "systemd is not the init" in note.description
+    assert not [rule for rule in found if rule.startswith("host-service-")]
+    # systemd runs the host and listed nothing: the list was not read, which is said too
+    inv = {"format": host.FORMAT, "host": "h", "hardening": {"systemd": True, "services": None}}
+    assert [f.description for f in host.parse(inv) if f.rule_id == "not-tested:linux-services"] == [
+        "systemd is the init of this host and systemctl listed no service: the list was not read."]
+    # and a host that did not say whether systemd runs it: nothing is known, nothing is said
+    assert host.parse({"format": host.FORMAT, "host": "h", "hardening": {"systemd": None, "services": None}}) == []
+
+
+@pytest.mark.skipif(shutil.which("awk") is None, reason="awk is not installed")
+def test_of_a_service_only_the_path_of_its_program_leaves_the_host(tmp_path):
+    """The reduction the fixed command does on the host, run for real on what `systemctl show` prints (written by
+    hand in systemd's own form): the arguments of ExecStart, where a password can be, are not in its output."""
+    shown = tmp_path / "show.txt"
+    shown.write_text(
+        "Id=backup.service\nLoadState=loaded\nUser=\nDynamicUser=no\nFragmentPath=/etc/systemd/system/backup.service\n"
+        "DropInPaths=/etc/systemd/system/backup.service.d/override.conf /run/systemd/system/backup.service.d/x.conf\n"
+        "ExecStart={ path=/usr/local/bin/backup ; argv[]=/usr/local/bin/backup --password=S3CRET --to=host ; "
+        "ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n"
+        "ExecStart={ path=/bin/sh ; argv[]=/bin/sh -c echo TOKEN=abc ; ignore_errors=no ; start_time=[n/a] ; pid=0 }\n"
+        "\n"
+        "Id=web.service\nLoadState=loaded\nUser=www-data\nDynamicUser=no\nFragmentPath=/usr/lib/systemd/system/web.service\n"
+        "DropInPaths=\nExecStart={ path=/usr/sbin/web ; argv[]=/usr/sbin/web -D ; ignore_errors=no }\n")
+    command = linux_hardening.COMMANDS["services"]
+    head, pipe, program = command.partition(" | awk ")
+    assert head.startswith("timeout 30 systemctl show '*.service' ") and pipe
+    out = subprocess.run(["sh", "-c", f"cat {shown} | awk {program}"], capture_output=True, text=True, check=True).stdout
+    assert out == ("backup.service||no|loaded|/etc/systemd/system/backup.service|/etc/systemd/system/backup.service.d/"
+                   "override.conf /run/systemd/system/backup.service.d/x.conf|/usr/local/bin/backup /bin/sh\n"
+                   "web.service|www-data|no|loaded|/usr/lib/systemd/system/web.service||/usr/sbin/web\n")
+    assert "S3CRET" not in out and "TOKEN" not in out and "argv" not in out
+    backup, web = linux_hardening.parse_services(out)
+    assert linux_hardening.runs_as_root(backup) and not linux_hardening.runs_as_root(web)
+    assert backup["programs"] == ["/usr/local/bin/backup", "/bin/sh"] and len(backup["drop_ins"]) == 2
+
+
+def test_only_plain_absolute_paths_are_sent_back_to_the_host_and_in_chunks():
+    """The second command is built from what the host answered: a path with a space, a quote or a shell character
+    is left out and counted, never sent. Many paths go in several commands."""
+    sent = []
+
+    def run(command: str) -> str:
+        sent.append(command)
+        return ""
+
+    hostile = ["/usr/bin/ok", "/tmp/a b", "/tmp/$(id)", "/tmp/x;id", "/tmp/`id`", "relative/path", "/tmp/quote'x", "/tmp/new\nline"]
+    looked = linux_hardening.owners(run, hostile)
+    assert looked["not_judged"] == 7 and len(sent) == 1
+    assert sent[0].startswith("for p in /usr/bin/ok; do ") and "id" not in sent[0].split("; do ")[0]
+    sent.clear()
+    many = [f"/opt/app{i}/bin/run" for i in range(linux_hardening.CHUNK * 2 + 5)]
+    assert linux_hardening.owners(run, many)["not_judged"] == 0 and len(sent) == 3
+    sent.clear()
+    over = [f"/opt/app{i}/bin/run" for i in range(linux_hardening.MAX_PATHS + 40)]
+    assert linux_hardening.owners(run, over)["not_judged"] == 40      # past the limit: counted as not looked at

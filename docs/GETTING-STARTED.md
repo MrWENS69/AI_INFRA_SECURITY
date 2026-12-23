@@ -2132,6 +2132,32 @@ and Arch Linux): a system as its distribution ships it is not an alarm.
 - A shell of `nologin`, `false`, `sync`, `shutdown` or `halt` is not a login shell; an empty shell field is one
   (passwd(5): "if empty, use /bin/sh").
 
+**What root runs** (systemd services). A service runs as root unless its unit says otherwise (systemd.exec(5),
+`User=`: "the default is "root""). When an account that is not root can replace the program of such a service, or
+its unit file, that account is root at the next start of the service:
+
+| Rule | What another account than root can replace | Severity |
+|---|---|---|
+| `host-service-program-writable` | the program of `ExecStart`, or a folder above it | high |
+| `host-service-unit-writable` | the unit file of the service, one of its drop-ins, or a folder above them | high |
+
+- **A weak link** is the file or any folder above it, up to the root, that another account owns, that anyone may
+  write, or that a group which has members may write. The finding names each one with its mode.
+- **Not a weak link**: a folder with the sticky bit (`/tmp`), where only the owner of a file may rename or remove
+  it; and a group nobody is in (Debian's `/usr/local` was long `root:staff`, group-writable, with no one in
+  `staff`). Who is in a group is read only for a group that may write something root runs.
+- Symbolic links are followed: what is judged is the file a path really is.
+- Services that share the same weak links are one finding, which lists them.
+- **Privacy**: of `ExecStart`, only the path of the program leaves the host. Its arguments, where a password can
+  be, are cut on the host. A program systemd finds by itself (`systemd-tmpfiles`, `journalctl`) is not an
+  absolute path: it is counted (`hardening.services.not_absolute`), not judged.
+- **Limits**: only `ExecStart` is read (not `ExecStartPre`, `ExecStop`...), and only services with a dynamic user
+  or a `User=` are left out. A path with a space or a shell character is never sent back to the host: it is
+  counted as not judged. A host where systemd is not the init is said as not looked at
+  (`not-tested:linux-services`).
+- A GitHub runner as shipped has the finding, and it is true there: `/opt` is mode 777 on these machines, and a
+  service of root runs a file under it.
+
 **Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
 
 | Rule | Setting and value | Severity |

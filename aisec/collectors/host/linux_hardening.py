@@ -8,6 +8,7 @@ which is not the same as nothing to report. ``aisec.ingest.host_linux`` turns th
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Callable
 
 # name -> fixed command (run by the login shell of the SSH user, or by ``sh`` on this machine). Nothing here takes
@@ -41,9 +42,37 @@ COMMANDS = {
                "grep -hsE '^[[:space:]]*apply_updates[[:space:]]*=' /etc/dnf/automatic.conf; fi; "
                "for u in apt-daily-upgrade.timer dnf-automatic.timer dnf-automatic-install.timer; do "
                "printf '%s=%s\\n' \"$u\" \"$(systemctl is-enabled \"$u\" 2>/dev/null | head -1)\"; done",
+    # services (#481): one line per service, "unit|user|dynamic user|load state|unit file|drop-ins|programs". Of
+    # ExecStart only the path of the program is kept, on the host: its arguments, which can hold a password, never
+    # leave it. Without a pattern `systemctl show` answers for the manager itself, hence '*.service'.
+    "services": "timeout 30 systemctl show '*.service' --no-pager "
+                "--property=Id,LoadState,User,DynamicUser,FragmentPath,DropInPaths,ExecStart 2>/dev/null | awk '"
+                "function v() { return substr($0, index($0, \"=\") + 1) } "
+                "function flush() { if (id != \"\") print id \"|\" user \"|\" dynamic \"|\" load \"|\" fragment \"|\" dropins "
+                "\"|\" programs; id = user = dynamic = load = fragment = dropins = programs = \"\" } "
+                "/^$/ { flush(); next } /^Id=/ { id = v() } /^User=/ { user = v() } /^DynamicUser=/ { dynamic = v() } "
+                "/^LoadState=/ { load = v() } /^FragmentPath=/ { fragment = v() } /^DropInPaths=/ { dropins = v() } "
+                "/^ExecStart=/ { if (match($0, /path=[^ ;]+/)) programs = programs (programs == \"\" ? \"\" : \" \") "
+                "substr($0, RSTART + 5, RLENGTH - 5) } END { flush() }'",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
+
+# Two commands are built from what the host answered, never from outside input: the paths of the programs and unit
+# files to look at, and the identifiers of the groups that may write one of them. A path is used only when it is a
+# plain absolute path, and is quoted; an identifier only when it is a number.
+SAFE_PATH = re.compile(r"/[A-Za-z0-9._/@+:-]{1,255}")
+# for each path: where it really is once every symbolic link is followed (readlink -f), who owns the name itself,
+# then the mode and owner of that file and of each folder above it, up to the root
+OWNERS = ("for p in {paths}; do r=$(readlink -f -- \"$p\" 2>/dev/null); case \"$r\" in /*) ;; *) continue ;; esac; "
+          "printf 'P|%s|%s|%s\\n' \"$p\" \"$(stat -c %u -- \"$p\" 2>/dev/null)\" \"$r\"; "
+          "while :; do stat -c 'S|%a|%u|%U|%g|%G|%F|%n' -- \"$r\" 2>/dev/null; [ \"$r\" = / ] && break; "
+          "r=$(dirname -- \"$r\"); done; done")
+# who is in a group: its members in /etc/group, and how many accounts have it as their own group
+GROUPS = ("for g in {gids}; do printf 'G|%s|%s|%s\\n' \"$g\" "
+          "\"$(awk -F: -v g=\"$g\" '$3 == g {{ print $4 }}' /etc/group 2>/dev/null | head -1)\" "
+          "\"$(awk -F: -v g=\"$g\" '$4 == g {{ n++ }} END {{ print n + 0 }}' /etc/passwd 2>/dev/null)\"; done")
+MAX_PATHS, CHUNK = 600, 100
 
 
 def parse_accounts(text: str) -> dict | None:
@@ -104,11 +133,90 @@ def parse_updates(text: str) -> dict | None:
     return {"apt": apt, "dnf": dnf, "timers": timers} if timers else None
 
 
+def parse_services(text: str) -> list[dict]:
+    """The services systemd listed, one per line of the reduced output."""
+    units = []
+    for line in text.splitlines():
+        cells = line.split("|")
+        if len(cells) != 7 or not cells[0].endswith(".service"):
+            continue
+        units.append({"unit": cells[0], "user": cells[1], "dynamic": cells[2] == "yes", "load": cells[3],
+                      "unit_file": cells[4], "drop_ins": cells[5].split(), "programs": cells[6].split()})
+    return units
+
+
+def runs_as_root(unit: dict) -> bool:
+    """systemd.exec(5), User=: "For system services (services run by the system service manager, i.e. managed by
+    PID 1) [...] the default is "root"". A service with DynamicUser= gets an account of its own."""
+    return unit["load"] == "loaded" and not unit["dynamic"] and unit["user"] in ("", "root", "0")
+
+
+def parse_owners(text: str) -> tuple[dict[str, dict], dict[str, dict]]:
+    """(where each asked path really is and who owns the name, the mode and owner of each file and folder met)."""
+    resolved: dict[str, dict] = {}
+    files: dict[str, dict] = {}
+    for line in text.splitlines():
+        cells = line.split("|")
+        if cells[0] == "P" and len(cells) >= 4:
+            resolved[cells[1]] = {"real": "|".join(cells[3:]), "link_uid": int(cells[2]) if cells[2].isdigit() else None}
+        elif cells[0] == "S" and len(cells) >= 8 and cells[2].isdigit() and cells[4].isdigit():
+            files["|".join(cells[7:])] = {"mode": cells[1], "uid": int(cells[2]), "owner": cells[3],
+                                          "gid": int(cells[4]), "group": cells[5], "type": cells[6]}
+    return resolved, files
+
+
+def parse_groups(text: str) -> dict[str, dict]:
+    groups = {}
+    for line in text.splitlines():
+        cells = line.split("|")
+        if cells[0] == "G" and len(cells) == 4 and cells[1].isdigit():
+            groups[cells[1]] = {"members": [m for m in cells[2].split(",") if m],
+                                "primary": int(cells[3]) if cells[3].isdigit() else 0}
+    return groups
+
+
+def owners(run: Callable[[str], str], paths: list[str]) -> dict:
+    """Who may write each of these paths and the folders above them: ``resolved``, ``files`` and ``groups`` as the
+    parsers give them, and ``not_judged``, the number of paths left out (not a plain absolute path, or past the
+    limit)."""
+    wanted = sorted({p for p in paths if SAFE_PATH.fullmatch(p)})
+    asked = wanted[:MAX_PATHS]
+    resolved: dict[str, dict] = {}
+    files: dict[str, dict] = {}
+    for start in range(0, len(asked), CHUNK):
+        found, met = parse_owners(run(OWNERS.format(paths=" ".join(shlex.quote(p) for p in asked[start:start + CHUNK]))))
+        resolved |= found
+        files |= met
+    gids = sorted({f["gid"] for f in files.values() if f["gid"] != 0 and int(f["mode"], 8) & 0o020})
+    groups = parse_groups(run(GROUPS.format(gids=" ".join(str(g) for g in gids)))) if gids else {}
+    return {"resolved": resolved, "files": files, "groups": groups, "not_judged": len(set(paths)) - len(asked)}
+
+
 def collect(run: Callable[[str], str]) -> dict | None:
     """The hardening parts of a host, each as read or None. None for the whole when the host answered none of the
     commands: it was not asked in a way it understands, and the inventory then says nothing of its hardening."""
     raw = {name: run(command) for name, command in COMMANDS.items()}
     if not any(text.strip() for text in raw.values()):
         return None
+    systemd = parse_systemd(raw["systemd"])
+    units = parse_services(raw["services"]) if systemd else []
+    root = [unit for unit in units if runs_as_root(unit)]
+    # what root runs: the program of each service, its unit file and its drop-ins
+    paths = [p for unit in root for p in (*unit["programs"], unit["unit_file"], *unit["drop_ins"]) if p.startswith("/")]
+    looked = owners(run, paths) if paths else {"resolved": {}, "files": {}, "groups": {}, "not_judged": 0}
+
+    def real(path: str) -> str | None:
+        return (looked["resolved"].get(path) or {}).get("real")
+
+    services = None if not units else {
+        "count": len(units), "as_root": len(root),
+        # a program systemd finds by itself (systemd-tmpfiles, journalctl): counted, not judged
+        "not_absolute": sum(1 for unit in root for p in unit["programs"] if not p.startswith("/")),
+        "not_judged": looked["not_judged"],
+        "units": [{"unit": unit["unit"],
+                   "programs": sorted({r for p in unit["programs"] if (r := real(p))}),
+                   "unit_files": sorted({r for p in (unit["unit_file"], *unit["drop_ins"]) if (r := real(p))})}
+                  for unit in root]}
     return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
-            "systemd": parse_systemd(raw["systemd"]), "updates": parse_updates(raw["updates"])}
+            "systemd": systemd, "updates": parse_updates(raw["updates"]), "services": services,
+            "files": looked["files"], "groups": looked["groups"]}

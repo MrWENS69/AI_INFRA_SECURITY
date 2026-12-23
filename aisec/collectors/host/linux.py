@@ -11,7 +11,7 @@ What it reads (a fixed allowlist of commands, nothing written, no sudo):
 - services: failed systemd units, application runtimes running as root;
 - installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``;
 - hardening (``linux_hardening``): accounts with the identifier 0 or no password, kernel protections, whether
-  anything installs security updates by itself.
+  anything installs security updates by itself, and who may write the programs and unit files of root's services.
 
 The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
 into findings. Targets come from the config or the command line; credentials come from the SSH agent or an
