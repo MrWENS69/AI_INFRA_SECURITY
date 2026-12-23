@@ -199,9 +199,9 @@ def test_the_script_is_shipped_ascii_and_only_reads():
     # What must never leave a host (#472, #474): the password kept for automatic logon is told by the name of its
     # value, which is in the list of values the script does not read, and the arguments of a scheduled task, which
     # can hold a secret, are not read at all.
-    assert '$never_read = @("DefaultPassword")' in script
-    assert 'if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }' in script
-    assert script.count("GetValue(") == 1 and ".Arguments" not in script and "DefaultUserName" not in script
+    assert '$never_read = @("DefaultPassword")' in text
+    assert 'if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }' in text
+    assert text.count("GetValue(") == 1 and ".Arguments" not in text and "DefaultUserName" not in text
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
