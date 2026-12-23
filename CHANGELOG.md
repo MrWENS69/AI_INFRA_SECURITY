@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.0 - 2026-12-23 - The checks split by system, and a release that publishes its own packaging files
+
+Helm chart 0.3.23 (appVersion 0.6.0).
+
+This release changes how the project is built and released, not what aisec finds. The checks are split by system,
+so that none holds the others back: Linux runs for every pull request, Windows for a pull request that changes
+Windows' own files, and a job that needs a macOS machine never for a pull request; what does not run for a pull
+request runs on `main`, on a schedule and by hand. And after a release, the pull request that brings its formula
+and its PKGBUILD into the repository is approved and merged by the workflow that opened it, once it has checked
+it again: the files of the release byte for byte, nothing else changed, every check passed. (#505)
+
 ### Changed
 
 - **CI: the checks are split by system, so that none holds the others back.** Linux runs for every pull request
