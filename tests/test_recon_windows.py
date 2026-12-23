@@ -889,15 +889,19 @@ def test_each_way_a_port_is_let_in_is_told_apart():
         w["firewall_active"][2]["default_inbound"] = "Allow"
     assert host_windows.reach(verdict(allows)) == "any-public"
     # a rule with no port, no program, no service and no app package is for every port ...
-    everything = rule(name="all", protocol="Any", ports=["Any"], package="", remote=["192.0.2.20"])
+    everything = rule(name="all", protocol="Any", ports=["Any"], package="", package_family="", app_id="",
+                      remote=["192.0.2.20"])
     opened = verdict(lambda w: w["firewall_rules"].append(everything), 445)
     assert host_windows.reach(opened) == "limited" and opened["limited"] == {"Public": ["192.0.2.20"]} and opened["rules"] == ["all"]
     assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append({**everything, "remote": ["Any"]}), 445)) == "any-public"
     # ... one made for an app (its package), a program or a service is not, nor one whose package was not read
-    for limit in ({"package": "S-1-15-2-1"}, {"program": "C:\\Windows\\system32\\svchost.exe"}, {"service": "rpcss"}):
+    # (the package is how Windows Server 2022 says it, the package family how Windows Server 2025 and 11 do)
+    for limit in ({"package": "S-1-15-2-1"}, {"package_family": "Microsoft.Win32WebViewHost_cw5n1h2txyewy"},
+                  {"app_id": "tag"}, {"program": "C:\\Windows\\system32\\svchost.exe"}, {"service": "rpcss"}):
         assert host_windows.reach(verdict(lambda w, limit=limit: w["firewall_rules"].append({**everything, **limit}), 445)) == "none"
-    unread = {key: value for key, value in everything.items() if key != "package"}
-    assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append(unread), 445)) == "none"
+    for missing in ("package", "package_family", "app_id"):
+        unread = {key: value for key, value in everything.items() if key != missing}
+        assert host_windows.reach(verdict(lambda w, unread=unread: w["firewall_rules"].append(unread), 445)) == "none"
     # a rule that requires authentication lets IPsec peers in, not any address
     secure = verdict(lambda w: w["firewall_rules"].append(rule(authentication="Required")))
     assert host_windows.reach(secure) == "limited" and secure["limited"] == {"Public": ["peers that authenticate with IPsec"]}

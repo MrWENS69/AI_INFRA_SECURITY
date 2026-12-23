@@ -94,8 +94,10 @@ $inventory = [ordered]@{
         Get-NetConnectionProfile | Select-Object InterfaceAlias,
             @{ Name = "NetworkCategory"; Expression = { Text $_.NetworkCategory } } }
     # ... and the inbound rules that are enabled, those that allow and those that block. A rule and its filters
-    # share their InstanceID: one read per kind of filter for all the rules, not one per rule. The package tells a
-    # rule made for one app from a rule with no limit at all; the authentication, a rule for IPsec peers only.
+    # share their InstanceID: one read per kind of filter for all the rules, not one per rule. A rule made for one
+    # app says so in the package of its application filter (Windows Server 2022) or in its own PackageFamilyName
+    # (Windows Server 2025, Windows 11, where that package reads empty): both are read, to tell it from a rule
+    # with no limit at all. The authentication tells a rule for IPsec peers only.
     firewall_rules = Read-Part {
         $ports = @{}
         foreach ($filter in (Get-NetFirewallPortFilter -PolicyStore ActiveStore)) { $ports[$filter.InstanceID] = $filter }
@@ -116,6 +118,7 @@ $inventory = [ordered]@{
                 protocol = "$($port.Protocol)"; local_port = @($port.LocalPort | ForEach-Object { "$_" })
                 remote_address = @($address.RemoteAddress | ForEach-Object { "$_" })
                 program = "$($programs[$rule.InstanceID].Program)"; package = "$($programs[$rule.InstanceID].Package)"
+                package_family = "$($rule.PackageFamilyName)"; app_id = "$($rule.PolicyAppId)"
                 service = "$($services[$rule.InstanceID].Service)"
                 authentication = Text $security[$rule.InstanceID].Authentication }
         }

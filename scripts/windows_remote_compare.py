@@ -42,7 +42,7 @@ def held(inv: dict) -> dict:
         "firewall_active": w.get("firewall_active"),
         "networks": w.get("networks"),
         "firewall_rules": _names(w.get("firewall_rules"), "name", "action", "profiles", "protocol", "ports", "remote", "program",
-                                 "package", "service", "authentication"),
+                                 "package", "package_family", "app_id", "service", "authentication"),
         "share_access": _names(w.get("share_access"), "share", "sid", "type", "right"),
         "share_paths": _names(w.get("share_paths"), "path", "kind", "exists", "rules"),
         "smb_server": w.get("smb_server"),

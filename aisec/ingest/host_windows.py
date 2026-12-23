@@ -60,9 +60,9 @@ documents of that value; the three real machines of the CI and a machine set wro
   three profiles block inbound traffic by default, the network of the host is Public, Remote Desktop is let in
   from any address, WinRM over HTTP from the local subnet only on a Public network, and no rule lets file sharing
   in. A port is judged on the rules that name it, and on a rule with no limit at all (no port, program, service
-  or app package), which lets every port in. A rule with no port, limited to a program, a service or an app
-  package (10 to 20 of the rules of a real host are made for one app), is counted and not weighed: "no rule
-  names this port" is not "blocked". A rule that requires authentication is for IPsec peers, not any address.
+  or app), which lets every port in. A rule with no port, limited to a program, a service or an app (10 to 20
+  of the rules of a real host are made for one app, and say so in two different places from one version of
+  Windows to the next), is counted and not weighed: "no rule names this port" is not "blocked". A rule that requires authentication is for IPsec peers, not any address.
   A profile can ignore its rules: "False: All inbound firewall rules are ignored. All inbound traffic will use
   the DefaultInboundAction parameter value" (Set-NetFirewallProfile, AllowInboundRules). And Public is how
   Windows classes a network, not what reaches the host: a filter outside it is not seen.
@@ -286,11 +286,17 @@ def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
 IPSEC = "peers that authenticate with IPsec"
 
 
+# What says a rule is made for one app. Read on real machines: the package of its application filter on Windows
+# Server 2022, its own PackageFamilyName on Windows Server 2025 and Windows 11, where that package reads empty.
+FOR_ONE_APP = ("package", "package_family", "app_id")
+
+
 def _no_limit(rule: dict) -> bool:
-    """A rule with no port, no program, no service and no app package: it is for every port. The package is what
-    tells it from a rule made for one app, so an inventory that does not hold it decides nothing here."""
-    return ("package" in rule and str(rule.get("protocol")) in ("TCP", "Any") and (rule.get("ports") or ["Any"]) == ["Any"]
-            and all(str(rule.get(key) or "Any") == "Any" for key in ("program", "service", "package")))
+    """A rule with no port, no program, no service and made for no app: it is for every port. An inventory that
+    does not hold what tells a rule made for one app decides nothing here."""
+    return (all(key in rule for key in FOR_ONE_APP) and str(rule.get("protocol")) in ("TCP", "Any")
+            and (rule.get("ports") or ["Any"]) == ["Any"]
+            and all(str(rule.get(key) or "Any") == "Any" for key in ("program", "service", *FOR_ONE_APP)))
 
 
 def _names_port(rule: dict, port: int) -> bool:
