@@ -1,0 +1,86 @@
+name: Homebrew formula
+
+# The Homebrew formula of the project, installed by Homebrew itself (#429): on macOS and on Linux, from the source
+# archive built from this commit, then the command is run. A formula nobody installed is not a working one.
+# The formula kept in the repository (the one of the last release) is checked too: its archive and each of its
+# packages are downloaded and compared with the SHA-256 it gives.
+
+on:
+  pull_request:
+    paths:
+      - "Formula/**"
+      - "scripts/homebrew_formula.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/homebrew.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Formula/**"
+      - "scripts/homebrew_formula.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/homebrew.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: homebrew-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+
+jobs:
+  install:
+    name: brew install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Homebrew on the path (the Linux image ships it without)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: The source archive of this commit, and the formula written for it
+        run: |
+          uv build --sdist
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          archive=$(ls "$PWD"/dist/*.tar.gz)
+          uv run --no-project --with packaging python scripts/homebrew_formula.py --version "$version" \
+            --sdist "$archive" --url "file://$archive" -o "$RUNNER_TEMP/ai-infra-sec.rb"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          cat "$RUNNER_TEMP/ai-infra-sec.rb"
+      - name: A local tap that holds the formula of this commit
+        run: |
+          brew --version
+          brew tap-new --no-git aisec/local
+          cp "$RUNNER_TEMP/ai-infra-sec.rb" "$(brew --repository aisec/local)/Formula/ai-infra-sec.rb"
+          brew trust aisec/local || true        # Homebrew 6 asks for it for a tap that is not its own
+      - name: brew install, built from source
+        run: brew install --build-from-source aisec/local/ai-infra-sec
+      - name: brew test, then the command as a person runs it
+        run: |
+          brew test aisec/local/ai-infra-sec
+          [ "$(aisec --version)" = "aisec $VERSION" ]
+          aisec doctor
+      - name: brew style (how Homebrew wants a formula written)
+        run: brew style aisec/local/ai-infra-sec
+      - name: The formula of the repository, its archive and its packages downloaded and checked against their SHA-256
+        run: |
+          brew uninstall aisec/local/ai-infra-sec
+          cp Formula/ai-infra-sec.rb "$(brew --repository aisec/local)/Formula/ai-infra-sec.rb"
+          brew fetch --build-from-source aisec/local/ai-infra-sec

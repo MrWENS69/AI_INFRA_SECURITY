@@ -14,7 +14,7 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "aisec"
+name = "ai-infra-sec"
 version = "0.5.1"
 source = { editable = "." }
 dependencies = [

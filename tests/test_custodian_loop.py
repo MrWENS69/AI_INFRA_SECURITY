@@ -116,6 +116,61 @@ def test_executor_refuses_non_custodian_proposals(tmp_path, fake_custodian):
         CustodianExecutor(kb, tmp_path / "out", custodian=str(fake_custodian)).apply(pid)
 
 
+# ---------------------------------------------------------------- the command, as a person runs it
+def test_the_apply_command_says_what_happened_and_never_ends_in_a_traceback(tmp_path, fake_custodian, monkeypatch, capsys):
+    """#430. Measured: `aisec approvals apply` ended in a Python traceback and exit 1 for a fix that does not exist,
+    for a machine without Cloud Custodian and for a tool that fails; exit 1 is also "applied, not verified"."""
+    from aisec.cli import main
+
+    kb, pid = _kb_with_proposal(tmp_path)
+    kb.close()
+    db, out = str(tmp_path / "kb.db"), str(tmp_path / "out")
+    apply = ["approvals", "apply", "--kb", db, "--out", out, "--by", "wens"]
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")              # the fake tool is the one found
+    state = lambda: KnowledgeBase(db).get_proposal(pid)["status"]  # noqa: E731
+
+    # the paths that work print what they printed before
+    assert main([*apply, str(pid)]) == 0
+    printed = capsys.readouterr()
+    assert printed.out.startswith("dry-run: 2 resource(s) would change (") and printed.err == ""
+    assert printed.out.rstrip().endswith("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
+    assert main([*apply, str(pid), "--execute"]) == 1
+    assert "refused: proposal" in capsys.readouterr().err and state() == "pending-approval"
+    # a fix that does not exist
+    assert main([*apply, "999"]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.strip() == (
+        f"no proposal 999 in the knowledge base {db}: nothing was run (`aisec approvals list`)")
+    # the tool fails: one line, with the tool's last lines, and what is known of what was changed
+    (tmp_path / "custodian").write_text(f"#!{sys.executable}\nimport sys\n"
+                                        "sys.stderr.write('Traceback (most recent call last):\\n  File x\\n'"
+                                        " 'botocore.exceptions.EndpointConnectionError: no account answers\\n')\n"
+                                        "sys.exit(2)\n")
+    assert main([*apply, str(pid)]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and len(printed.err.strip().splitlines()) == 1
+    assert printed.err.startswith("the fix was not applied, the tool failed: custodian failed (2): ")
+    assert "EndpointConnectionError: no account answers. Nothing was changed: it was a dry run." in printed.err
+    kb = KnowledgeBase(db)
+    kb.decide(pid, approve=True, who="wens")
+    kb.close()
+    assert main([*apply, str(pid), "--execute"]) == 2
+    assert "It may have failed after changing something: check the target" in capsys.readouterr().err
+    assert state() == "approved"                                        # not marked as applied
+    # the tool is not installed
+    monkeypatch.setenv("PATH", "/nowhere")
+    assert main([*apply, str(pid)]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.strip() == "custodian CLI not found (uv tool install c7n ...): nothing was run"
+    # with the tool back, the approved fix is applied and verified, as before
+    binary = tmp_path / "custodian"
+    binary.write_text(FAKE.format(python=sys.executable))
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    assert main([*apply, str(pid), "--execute"]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("executed; verification: 0 resource(s) still matching -> applied-verified")
+    assert state() == "applied-verified"
+
+
 # ---------------------------------------------------------------- real loop against moto (opt-in)
 @pytest.mark.skipif(not (os.getenv("AISEC_MOTO_ENDPOINT") and shutil.which("custodian")),
                     reason="set AISEC_MOTO_ENDPOINT to a running moto server (see docs) to run the real loop")

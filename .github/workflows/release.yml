@@ -4,6 +4,10 @@ name: Release
 # sdist and wheel built with uv and checked by running the installed command, build provenance attested (Sigstore
 # through GitHub OIDC), notes taken from the CHANGELOG.md section of that version. Every tag gets its release.
 # Nothing happens when the tag already exists. The container image of that version is then published by image.yml.
+# The release also carries the Homebrew formula of that version, and the two files go to PyPI (as `ai-infra-sec`)
+# when the repository variable PYPI_PUBLISH is "true": through PyPI's trusted publishing, with no token stored
+# anywhere. Until the maintainer has declared this workflow on pypi.org and set that variable, that job is skipped
+# (CONTRIBUTING.md, Releasing).
 # To release: bump the version (pyproject.toml, aisec/__init__.py, uv.lock) and add its CHANGELOG.md section in a
 # pull request; merging it publishes the release.
 
@@ -25,6 +29,7 @@ permissions:
 
 env:
   UV_VERSION: "0.14.0"
+  TWINE_VERSION: "6.2.0"
 
 jobs:
   release:
@@ -85,13 +90,37 @@ jobs:
         if: steps.version.outputs.exists == 'false'
         with:
           version: ${{ env.UV_VERSION }}
-      - name: Build sdist and wheel, then run the installed command from the wheel
+      - name: The README as PyPI will show it (its relative links point to this version on GitHub)
         if: steps.version.outputs.exists == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: python3 scripts/pypi_readme.py README.md --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+      - name: Build sdist and wheel, check them as PyPI does, then run the installed command from the wheel
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           uv build
           ls -l dist
+          uvx "twine@${TWINE_VERSION}" check --strict dist/*
           uvx --from "$(ls dist/*.whl)" aisec --help > /dev/null
           uvx --from "$(ls dist/*.whl)" aisec doctor > /dev/null
+          [ "$(uvx --from "$(ls dist/*.whl)" aisec --version)" = "aisec $VERSION" ]
+      - name: The Homebrew formula of this version (its packages are those of uv.lock)
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          uv run --no-project --with packaging python scripts/homebrew_formula.py --version "$VERSION" \
+            --sdist "$(ls dist/*.tar.gz)" -o formula/ai-infra-sec.rb
+      - name: Keep the sdist and the wheel for the PyPI job
+        if: steps.version.outputs.exists == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
       - name: Attest the build provenance of the artifacts
         id: attest
         if: steps.version.outputs.exists == 'false'
@@ -103,7 +132,7 @@ jobs:
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
           TAG: ${{ steps.version.outputs.tag }}
-        run: cp "$BUNDLE" "dist/aisec-${TAG#v}.sigstore.json"   # verify offline: cosign verify-blob-attestation / gh attestation verify --bundle
+        run: cp "$BUNDLE" "dist/ai_infra_sec-${TAG#v}.sigstore.json"   # verify offline: cosign verify-blob-attestation / gh attestation verify --bundle
       - name: Annotated tag on this commit
         if: steps.version.outputs.exists == 'false'
         env:
@@ -119,12 +148,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$TAG" dist/* --verify-tag --latest --title "$(cat release-title.txt)" --notes-file release-notes.md
+          gh release create "$TAG" dist/* formula/ai-infra-sec.rb --verify-tag --latest --title "$(cat release-title.txt)" --notes-file release-notes.md
           {
             echo "## Released $TAG"
             echo
             echo "Verify an artifact: \`gh attestation verify dist/<file> --repo $GITHUB_REPOSITORY\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-pypi:
+    name: Publish to PyPI (trusted publishing)
+    needs: release
+    # off until the maintainer has declared this workflow on pypi.org: a release must not fail for it
+    if: needs.release.outputs.released == 'true' && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/ai-infra-sec
+    permissions:
+      id-token: write        # what PyPI trusts: the identity of this workflow, no token is stored
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
 
   image:
     name: Container image of the new version

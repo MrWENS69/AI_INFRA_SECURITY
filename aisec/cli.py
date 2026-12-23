@@ -7,6 +7,7 @@ import logging
 import signal
 import sys
 
+from aisec import __version__
 from aisec.commands import exports, gateway, loop, recon, redteam, scan
 from aisec.core.targets import NothingThere
 
@@ -14,6 +15,7 @@ from aisec.core.targets import NothingThere
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aisec", description="AI Cloud Security Platform")
     p.add_argument("-v", "--verbose", action="store_true")
+    p.add_argument("--version", action="version", version=f"aisec {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     for area in (loop, recon, scan, exports, gateway, redteam):
