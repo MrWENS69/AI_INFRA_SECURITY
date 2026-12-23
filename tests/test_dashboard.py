@@ -1,11 +1,14 @@
-"""The local web page (#420, step 1): it shows what the knowledge base holds, changes nothing, answers to this
-machine only, and shows what a scanner wrote as text."""
+"""The local web page (#420): it shows what the knowledge base holds, answers to this machine only, and shows what a
+scanner wrote as text. It changes nothing, unless decisions are turned on: a fix that waits is then approved or
+refused from its page, with a key that only who started the page has."""
 import hashlib
 import http.client
+import json
 import re
 import sqlite3
 import threading
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 
@@ -167,3 +170,174 @@ def test_what_a_scanner_wrote_is_text_and_never_a_link(tmp_path):
         assert "evil.example" not in "".join(re.findall(r"<a [^>]*>", page))
     assert "&lt;script&gt;alert(&quot;pwned&quot;)&lt;/script&gt;" in pages[1]
     kb.close()
+
+
+# ---------------------------------------------------------------- step 2: a fix approved or refused from its page
+@pytest.fixture()
+def deciding(tmp_path):
+    """A page with decisions on, over a knowledge base of its own: these tests change it."""
+    path = tmp_path / "kb.db"
+    args = ["run", "--kb", str(path), "--out", str(tmp_path / "out")]
+    for name in ("prowler-ocsf.json", "trivy.json", "semgrep.json"):
+        args += ["-i", str(FIXTURES / name)]
+    assert main(args) in (0, 1)
+    httpd = dashboard.server(path, port=0, decide=True)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield path, httpd.server_address[1], httpd.decision_key
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(5)
+
+
+def _post(port: int, path: str, fields, headers: dict | None = None) -> tuple[int, dict, str]:
+    body = fields if isinstance(fields, bytes) else urlencode(fields, doseq=True).encode()
+    sent = {"Host": f"127.0.0.1:{port}", "Content-Type": "application/x-www-form-urlencoded",
+            "Content-Length": str(len(body))} | (headers or {})
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        conn.putrequest("POST", path, skip_host=True, skip_accept_encoding=True)
+        for name, value in sent.items():
+            conn.putheader(name, value)
+        conn.endheaders()
+        conn.send(body)
+        answer = conn.getresponse()
+        return answer.status, dict(answer.getheaders()), answer.read().decode("utf-8")
+    finally:
+        conn.close()
+
+
+def _states(path) -> dict[int, str]:
+    kb = KnowledgeBase.read_only(path)
+    try:
+        return {p["id"]: p["status"] for p in kb.proposals()}
+    finally:
+        kb.close()
+
+
+def _decisions(path) -> list[dict]:
+    kb = KnowledgeBase.read_only(path)
+    try:
+        return [json.loads(e["detail"]) | {"action": e["action"], "agent": e["agent"]} for e in kb.events()
+                if e["action"].startswith("proposal-")]
+    finally:
+        kb.close()
+
+
+def test_a_request_without_the_key_or_from_elsewhere_decides_nothing(deciding):
+    path, port, key = deciding
+    states = _states(path)
+    pid = next(i for i, s in states.items() if s == "pending-approval")
+    route, own = f"/proposal/{pid}/decide", f"http://127.0.0.1:{port}"
+    good = {"by": "wens", "decision": "approve", "key": key}
+    # the form is on the page of a fix that waits; the key is asked for, and is in no page
+    status, headers, page = _get(port, f"/proposal/{pid}")
+    assert status == 200 and f'<form class="decide" method="post" action="{route}">' in page
+    assert '<input name="key" type="password" required autocomplete="off">' in page
+    assert "form-action 'self'" in headers["Content-Security-Policy"] and headers["Referrer-Policy"] == "same-origin"
+    assert len(key) >= 32
+    for shown in ("/", "/findings", "/proposals", "/audit", f"/proposal/{pid}"):
+        assert key not in _get(port, shown)[2], shown
+    refused = [
+        (403, "wrong key", {"by": "wens", "decision": "approve"}, {}),
+        (403, "wrong key", good | {"key": "guess"}, {}),
+        (403, "wrong key", good | {"key": key[:-1]}, {}),
+        (403, "wrong key", good | {"key": [key, key]}, {}),                      # the key given twice is not the key
+        (403, "does not come from this page", good, {"Origin": "https://evil.example"}),
+        (403, "does not come from this page", good, {"Origin": "null"}),
+        (403, "does not come from this page", good, {"Origin": f"http://evil.example:{port}"}),
+        (403, "does not come from this page", good, {"Sec-Fetch-Site": "cross-site"}),
+        (403, "does not come from this page", good, {"Sec-Fetch-Site": "same-site"}),
+        (403, "does not come from this page", good, {"Sec-Fetch-Site": "none"}),
+        (421, "answers to the address it listens on", good, {"Host": "evil.example", "Origin": own}),
+        (415, "sent by the form of the page", json.dumps(good).encode(), {"Content-Type": "application/json"}),
+        (415, "sent by the form of the page", good, {"Content-Type": "text/plain"}),
+        (413, "larger than a decision", good | {"by": "w" * 5000}, {}),
+        (400, "not a decision", b"\xff\xfe=" + key.encode(), {}),
+        (400, "not a decision", "&".join(f"f{i}=1" for i in range(20)).encode(), {}),
+        (400, "with the name of who decides", good | {"by": ""}, {}),
+        (400, "with the name of who decides", good | {"by": " \x1b \n "}, {}),
+        (400, "to approve or to refuse", good | {"decision": "apply"}, {}),
+        (400, "to approve or to refuse", good | {"decision": ["approve", "reject"]}, {}),
+    ]
+    for code, why, fields, extra in refused:
+        status, _, body = _post(port, route, fields, extra)
+        assert (status, why in body) == (code, True), (code, why, status, body)
+        assert "nothing was changed" in body or code == 421
+    # the key in the address is not the key: it would stay in the history of the browser and in logs
+    assert _post(port, f"{route}?key={key}", {"by": "wens", "decision": "approve"})[0] == 403
+    assert _post(port, "/proposal/999999/decide", good)[0] == 404
+    assert _post(port, "/proposal/1/decide/", good)[0] == 404 and _post(port, "/findings", good)[0] == 404
+    assert _get(port, route)[0] == 404 and _get(port, route, "PUT")[0] == 405 and _get(port, route, "DELETE")[0] == 405
+    assert _states(path) == states and _decisions(path) == []
+
+
+def test_a_fix_that_waits_is_decided_from_its_page_and_nothing_is_applied(deciding):
+    path, port, key = deciding
+    waiting = [i for i, s in _states(path).items() if s == "pending-approval"]
+    assert len(waiting) >= 2
+    first, second = waiting[:2]
+    # what a browser sends with the form of the page
+    browser = {"Origin": f"http://127.0.0.1:{port}", "Sec-Fetch-Site": "same-origin"}
+    status, headers, body = _post(port, f"/proposal/{first}/decide", {"by": "wens", "decision": "approve", "key": key}, browser)
+    assert (status, headers["Location"], body) == (303, f"/proposal/{first}", "")        # a reload does not decide again
+    status, _, page = _get(port, f"/proposal/{first}")
+    assert "<dt>State:</dt><dd>approved" in page and "<dt>Decided by:</dt><dd>wens</dd>" in page
+    assert "<form" not in page                                                       # it does not wait any more
+    # the same event as the command line writes, with where the decision was taken
+    assert _decisions(path) == [{"proposal_id": first, "by": "wens", "via": "dashboard", "action": "proposal-approved",
+                                 "agent": "human"}]
+    # a client that is not a browser sends neither header: the key decides
+    by = "  wens \x1b[31m\n on call " + "x" * 200
+    assert _post(port, f"/proposal/{second}/decide", {"by": by, "decision": "reject", "key": key})[0] == 303
+    states = _states(path)
+    assert states[first] == "approved" and states[second] == "rejected"
+    who = _decisions(path)[1]["by"]
+    assert who.startswith("wens [31m on call x") and len(who) == 80 and who.isprintable()
+    # a decision already taken is not taken again from the page: a change of mind is for the command line
+    status, _, body = _post(port, f"/proposal/{first}/decide", {"by": "wens", "decision": "reject", "key": key}, browser)
+    assert status == 409 and f"proposal {first} is approved" in body and "Nothing was changed" in body
+    assert _states(path) == states and len(_decisions(path)) == 2
+    # nothing was applied: approving is not applying
+    kb = KnowledgeBase.read_only(path)
+    assert not [e for e in kb.events() if "applied" in e["action"] or "executed" in e["action"]]
+    kb.close()
+
+
+def test_without_the_option_the_page_decides_nothing(kb_path, served):
+    before = hashlib.sha256(Path(kb_path).read_bytes()).hexdigest()
+    status, headers, page = _get(served, "/proposal/1")
+    assert status == 200 and "<form" not in page and "Read only: nothing is changed from this page." in page
+    assert "aisec approvals approve 1 --by NAME" in page
+    assert "form-action 'none'" in headers["Content-Security-Policy"] and headers["Referrer-Policy"] == "no-referrer"
+    for fields in ({"by": "wens", "decision": "approve", "key": ""}, {"by": "wens", "decision": "approve"}):
+        status, _, body = _post(served, "/proposal/1/decide", fields)
+        assert (status, body) == (405, "this page is read only\n")
+    assert hashlib.sha256(Path(kb_path).read_bytes()).hexdigest() == before
+    # the pages are the same functions: the form is there only when decisions are on, and only on a fix that waits
+    kb = KnowledgeBase.read_only(kb_path)
+    waiting = kb.proposals("pending-approval")[0]["id"]
+    decided = next(p["id"] for p in kb.proposals() if p["status"] != "pending-approval")
+    assert "<form" in dashboard.proposal(kb, str(waiting), True) and "<form" not in dashboard.proposal(kb, str(waiting))
+    assert "<form" not in dashboard.proposal(kb, str(decided), True)
+    for path in ("/", "/findings", "/proposals", "/audit"):
+        assert "<form" not in dashboard.render(kb, path, True)
+        assert "with the key shown in the terminal" in dashboard.render(kb, path, True)
+    kb.close()
+
+
+def test_the_command_shows_the_key_in_the_terminal_only_when_asked(kb_path, capsys, monkeypatch):
+    started = []
+    monkeypatch.setattr(dashboard.ThreadingHTTPServer, "serve_forever", lambda self: started.append(self.decision_key))
+    assert main(["dashboard", "--kb", str(kb_path), "--port", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "(read only, this machine only; Ctrl+C to stop)" in out and "key" not in out and started == [""]
+    assert main(["dashboard", "--kb", str(kb_path), "--port", "0", "--decide"]) == 0
+    out = capsys.readouterr().out
+    assert "(this machine only; Ctrl+C to stop)" in out and "read only" not in out
+    assert f"asks for this key: {started[1]}" in out and len(started[1]) >= 32 and started[1] != ""
+    # a key per start: the one of an earlier page opens nothing
+    assert main(["dashboard", "--kb", str(kb_path), "--port", "0", "--decide"]) == 0
+    assert started[2] != started[1]

@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 
+APPLIED = ("applied-verified", "applied-unverified")       # the states of a proposal whose fix is in place
+
+
 class KnowledgeBase:
     def __init__(self, path: str | Path = ":memory:"):
         self.path = str(path)
@@ -280,23 +283,31 @@ class KnowledgeBase:
                                    "decided_by FROM proposals ORDER BY id")
         return [dict(r) for r in rows]
 
-    def decide(self, proposal_id: int, approve: bool, who: str) -> None:
+    def decide(self, proposal_id: int, approve: bool, who: str, via: str | None = None) -> None:
+        """A person approves or refuses a proposal. ``KeyError`` when there is no such proposal; ``ValueError`` when
+        it was already applied: its state says what was done, and a refusal would not undo it (#425). ``via`` names
+        where the decision was taken when it is not the command line; the audit trail keeps it."""
         status = "approved" if approve else "rejected"
         with self.tx() as db:
-            row = db.execute("SELECT data FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+            row = db.execute("SELECT status, data FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
             if row is None:
                 raise KeyError(f"no proposal {proposal_id}")
+            if row["status"] in APPLIED:
+                raise ValueError(f"proposal {proposal_id} is {row['status']}: it was applied, and a decision would not "
+                                 "undo it")
             data = json.loads(row["data"])
             data["status"] = status
             db.execute("UPDATE proposals SET status = ?, data = ?, decided_by = ?, decided_at = ? WHERE id = ?",
                        (status, json.dumps(data), who, time.time(), proposal_id))
-        self.log(None, "human", f"proposal-{status}", {"proposal_id": proposal_id, "by": who})
+        self.log(None, "human", f"proposal-{status}",
+                 {"proposal_id": proposal_id, "by": who} | ({"via": via} if via else {}))
 
     def get_proposal(self, proposal_id: int) -> dict | None:
-        row = self.db.execute("SELECT id, status, data FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+        row = self.db.execute("SELECT id, status, data, decided_by FROM proposals WHERE id = ?",
+                              (proposal_id,)).fetchone()
         if row is None:
             return None
-        return dict(json.loads(row["data"]), id=row["id"], status=row["status"])
+        return dict(json.loads(row["data"]), id=row["id"], status=row["status"], decided_by=row["decided_by"])
 
     def set_proposal_status(self, proposal_id: int, status: str) -> None:
         with self.tx() as db:

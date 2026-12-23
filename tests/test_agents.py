@@ -231,3 +231,42 @@ def test_accepting_a_finding_that_is_not_in_the_knowledge_base_is_not_done(tmp_p
     for action in ("approve", "reject"):
         assert main(["approvals", action, "99999", "--kb", db, "--by", "wens"]) == 2
         assert "no proposal 99999 in the knowledge base" in capsys.readouterr().err
+
+
+def test_a_fix_that_was_applied_is_not_decided_again(tmp_path, all_inputs, capsys):
+    """#425. Measured: `aisec approvals reject 1` on a proposal in the state applied-verified printed "proposal 1
+    rejectd by wens", exited 0 and marked it rejected: the knowledge base then said that a fix which is in place was
+    refused. The function that decides did not look at the state."""
+    from aisec.cli import main
+
+    result, kb = run_cycle(tmp_path, all_inputs)
+    db = str(tmp_path / "kb.db")
+    pid = kb.proposals("pending-approval")[0]["id"]
+    state = lambda: kb.db.execute("SELECT status FROM proposals WHERE id = ?", (pid,)).fetchone()[0]  # noqa: E731
+    decisions = lambda: kb.db.execute("SELECT COUNT(*) FROM events WHERE action LIKE 'proposal-%'").fetchone()[0]  # noqa: E731
+    # what a decision is for: a proposal that waits, and a change of mind before anything is applied
+    assert main(["approvals", "reject", str(pid), "--kb", db, "--by", "wens"]) == 0
+    assert capsys.readouterr().out.strip() == f"proposal {pid} rejected by wens" and state() == "rejected"
+    assert main(["approvals", "approve", str(pid), "--kb", db, "--by", "wens"]) == 0
+    assert capsys.readouterr().out.strip() == f"proposal {pid} approved by wens" and state() == "approved"
+    assert decisions() == 2
+    for applied in ("applied-verified", "applied-unverified"):
+        kb.set_proposal_status(pid, applied)
+        for action in ("reject", "approve"):
+            assert main(["approvals", action, str(pid), "--kb", db, "--by", "wens"]) == 2
+            printed = capsys.readouterr()
+            assert printed.out == "" and f"proposal {pid} is {applied}: it was applied" in printed.err
+            assert "nothing was changed" in printed.err and "rollback" in printed.err
+            assert state() == applied
+        with pytest.raises(ValueError, match="it was applied"):
+            kb.decide(pid, approve=False, who="wens")
+    assert decisions() == 2                                # no event for a decision that was not taken
+    # a fix that was rolled back can be approved again
+    kb.set_proposal_status(pid, "rolled-back")
+    assert main(["approvals", "approve", str(pid), "--kb", db, "--by", "wens"]) == 0 and state() == "approved"
+    # where a decision was taken is kept when it is not the command line
+    kb.decide(pid, approve=False, who="wens", via="dashboard")
+    last = kb.db.execute("SELECT detail FROM events WHERE action = 'proposal-rejected' ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert json.loads(last) == {"proposal_id": pid, "by": "wens", "via": "dashboard"}
+    first = kb.db.execute("SELECT detail FROM events WHERE action = 'proposal-rejected' ORDER BY id LIMIT 1").fetchone()[0]
+    assert json.loads(first) == {"proposal_id": pid, "by": "wens"}

@@ -12,7 +12,14 @@ minor version may change Python import paths, never the command line without a n
   and their policy, and the audit trail. Read only: it answers `GET` and opens the knowledge base so that it
   cannot be written; approving and applying stay on the command line for now. It answers to this machine
   only (no sign-in), serves no file, refuses a request whose `Host` is not this machine, and shows what a
-  scanner wrote as text. Standard library only, no new dependency. First of three steps. (#420)
+  scanner wrote as text. Standard library only, no new dependency. (#420)
+- `aisec dashboard --decide`: a fix that waits for an approval can be approved or refused from its page. Each
+  decision asks for a key made when the page starts and shown in the terminal only: it is never written in a
+  page, an address or a cookie, so that neither another account of the machine nor a request forged by a page
+  elsewhere can decide. A request that says it comes from elsewhere is refused before anything is read. The
+  decision goes through the function `aisec approvals approve|reject` uses, and the audit trail says it was
+  taken from the dashboard. Nothing is applied from the page. Off unless asked for. Each request is now
+  served in its own thread: a browser's idle connections held the page for up to 15 seconds. (#420)
 - A more polished HTML report. It opens on the findings per severity level, the priorities, what changed
   since the last run and the fixes that wait for an approval, then shows each section as a block; it follows
   the light or dark setting of the reader and prints. It is still one file with no script, no image, no
@@ -46,6 +53,11 @@ minor version may change Python import paths, never the command line without a n
   downloads of pinned tools (workflows, the Kubernetes lab script, the image definition) retry three times.
   Seen on a pull request: a 504 while downloading a pinned binary. What is downloaded is still checked
   against its SHA-256. (#424)
+- `aisec approvals approve|reject` on a fix that was already applied no longer rewrites its state. Measured:
+  refusing a proposal in the state `applied-verified` printed "rejectd", exited 0 and marked it rejected, so
+  that the knowledge base said a fix which is in place was refused. Such a decision is now refused with exit
+  code 2 and changes nothing: what undoes an applied fix is a rollback. A proposal that waits, was approved,
+  was refused or was rolled back is decided as before. (#425)
 
 ## v0.5.0 - 2026-12-23 - Windows hosts
 
