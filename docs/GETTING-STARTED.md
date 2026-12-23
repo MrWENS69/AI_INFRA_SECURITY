@@ -2023,6 +2023,9 @@ documents of that value; the severities are aisec's own.
 | `host-windows-remote-desktop-no-nla` (medium) | Remote Desktop listens and `UserAuthenticationRequired` is 0 | "If set to 1, which means enabled, [it] requires user authentication at connection time to increase server protection against network attacks" |
 | `host-windows-remote-desktop-security-layer` (medium) | Remote Desktop listens and its security layer is 0 | "RDP Security Layer [...] native RDP encryption"; TLS is the layer "used for server authentication" |
 | `host-windows-remote-desktop-low-encryption` (medium) | Remote Desktop listens and its minimum encryption level is 1 | "Low [...] data sent from the server to the client is not encrypted" |
+| `host-windows-service-program-writable` | the program of a service can be written by a group any account is in | `FileSystemRights`, `WriteData`: "the right to open and write to a file" |
+| `host-windows-service-unquoted-path` | the path of a service has a space and no quotes (low), and one of the files Windows tries first can be created (as above) | `CreateService`: "If the path contains a space, it must be quoted so that it is correctly interpreted" |
+| `host-windows-service-program-missing` | the program of a service is not there and such a group can create it | the same right, on its folder |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,
@@ -2047,8 +2050,15 @@ What these rules do not see, so that a host with no finding is read for what it 
   password was ever set;
 - a part the rules need and that could not be read (the firewall profiles, the accounts, the ports) gives
   a `not-tested` finding, never silence;
-- not looked at yet: services (unquoted paths, programs an account can write), shares, WinRM. Remote
-  Windows hosts are the next step.
+- for the services, the inventory reads who may write each program and the folders above it, for the four
+  groups any account is in (Everyone, Authenticated Users, Users, Interactive). A service that runs as
+  LocalSystem and is started by the system is high; one that is disabled is low, as it is not started. On
+  GitHub's own images this finds a real case: a disabled service whose program is in a folder made at the
+  root of the system drive, where Windows gives Authenticated Users the right to change what it holds. Not
+  weighed: a rule that denies against one that allows (reported as not decided), the rights given to one
+  named account, and a folder next to a program where a file could be added. An account that is not an
+  administrator is not given the command line of two system services: they are listed as not decided;
+- not looked at yet: shares, WinRM. Remote Windows hosts are the next step.
 
 ### Windows hosts: the security updates that are missing
 

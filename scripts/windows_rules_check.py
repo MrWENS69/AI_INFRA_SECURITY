@@ -1,9 +1,10 @@
 """Print what the rules say of a Windows host inventory, and fail unless the expected ones fired.
 
-    uv run python scripts/windows_rules_check.py out/host.json --expect host-windows-firewall-off [--only]
+    uv run python scripts/windows_rules_check.py out/host.json --expect host-windows-firewall-off [--allow RULE] [--only]
 
 Used by the Windows jobs of the CI on real machines (#408): one set as GitHub ships it, one set wrong on purpose.
-``--only`` also fails when a rule that was not expected fired.
+``--only`` also fails when a rule fired that was neither expected nor allowed. ``--allow`` names a rule that may
+fire: GitHub's images are not the same on every system (a service with an unquoted path is on two of the three).
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("inventory")
     ap.add_argument("--expect", action="append", default=[])
+    ap.add_argument("--allow", action="append", default=[])
     ap.add_argument("--only", action="store_true")
     args = ap.parse_args(argv)
     inv = json.loads(Path(args.inventory).read_text(encoding="utf-8"))
@@ -33,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"    {f.evidence}")
     fired = {f.rule_id for f in findings}
     missing = sorted(set(args.expect) - fired)
-    extra = sorted(fired - set(args.expect)) if args.only else []
+    extra = sorted(fired - set(args.expect) - set(args.allow)) if args.only else []
     if missing:
         print("did not fire:", ", ".join(missing), file=sys.stderr)
     if extra:

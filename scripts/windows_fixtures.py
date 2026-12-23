@@ -15,7 +15,10 @@ import sys
 from pathlib import Path
 
 SERVICES = {"Dhcp", "Dnscache", "EventLog", "LanmanServer", "LanmanWorkstation", "mpssvc", "Spooler", "TermService",
-            "WinRM", "W32Time", "wuauserv", "WinDefend", "sshd", "RemoteRegistry", "Schedule"}
+            "WinRM", "W32Time", "wuauserv", "WinDefend", "sshd", "RemoteRegistry", "Schedule",
+            # what GitHub's images really hold (#412): a service whose program anyone can replace, one whose path
+            # has a space and no quotes; and the service the job makes on the machine set wrong
+            "Apache", "EpicOnlineServices", "aisec-unquoted"}
 SYSTEM_ONLY = {"LSM", "NetSetupSvc"}     # their command line is not given to an account that is not an administrator
 BUILTIN = {"Administrator", "DefaultAccount", "Guest", "WDAGUtilityAccount"}
 MADE_BY_THE_JOB = {"aisec-std": "labuser", "aisec-nopw": "nopw-user", "aisec-pw": "pw-user"}
@@ -46,6 +49,8 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
         user["Name"], user["SID"] = account(user["Name"]), identifier(user["SID"])
     kept = SERVICES | (SYSTEM_ONLY if system_services else set())
     raw["services"]["value"] = [s for s in raw["services"]["value"] if s["Name"] in kept]
+    if isinstance(raw.get("service_paths"), dict) and raw["service_paths"].get("ok"):
+        raw["service_paths"]["value"] = service_paths(raw["service_paths"]["value"], raw["services"]["value"])
     software = [s for s in raw["software"]["value"] if s.get("DisplayVersion")
                 and not IP_LIKE.match(str(s["DisplayVersion"])) and str(s["DisplayName"]).isascii()]
     raw["software"]["value"] = software[:8]
@@ -59,6 +64,23 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
             listening.append({"LocalAddress": address, "LocalPort": row["LocalPort"], "OwningProcess": row["OwningProcess"]})
     raw["listening"]["value"] = sorted(listening, key=lambda r: (r["LocalPort"], r["LocalAddress"]))
     return raw, machines
+
+
+def service_paths(entries: list[dict], services: list[dict]) -> list[dict]:
+    """The entries of the kept services: their program, the folders above it, and for a path with a space and no
+    quotes the folders of the files Windows tries first."""
+    wanted = set()
+    for service in services:
+        command = str(service.get("PathName") or "")
+        found = re.match(r'^\s*"([^"]+)"', command) or re.match(r"^\s*(.+?\.exe)(?:\s|$)", command, re.IGNORECASE)
+        path = found.group(1) if found else ""
+        while path:
+            wanted.add(path.lower())
+            parent = path.rsplit("\\", 1)[0] if "\\" in path.rstrip("\\") else ""
+            path = parent + "\\" if parent.endswith(":") else parent
+            if path.lower() in wanted:
+                break
+    return sorted((e for e in entries if str(e.get("path") or "").lower() in wanted), key=lambda e: str(e["path"]).lower())
 
 
 def main(source: Path, target: Path) -> int:

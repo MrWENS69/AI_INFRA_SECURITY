@@ -93,10 +93,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\windows-host-${{ matrix.os }}.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: What the rules say of this host, which is set as GitHub ships it (#408)
+      - name: Who may write the programs of the services and the folders above them, on this host (#412)
         shell: powershell
         run: |
-          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --only
+          $raw = Get-Content out\raw-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $entries = @($raw.service_paths.value)
+          "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$($entries.Count) files=$(@($entries | Where-Object { $_.kind -eq 'file' }).Count) missing=$(@($entries | Where-Object { -not $_.exists }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
+          foreach ($entry in ($entries | Where-Object { @($_.rules).Count -gt 0 } | Select-Object -First 60)) {
+            foreach ($rule in @($entry.rules)) { "$($entry.kind) $($entry.path) | $($rule.sid) $($rule.type) $($rule.rights) [$($rule.rights_text)] inherited=$($rule.inherited) inheritance=$($rule.inheritance) propagation=$($rule.propagation)" }
+          }
+          $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { "ERROR $($_.path): $($_.error)" }
+      # GitHub's images have, for real, a disabled service (Apache) whose program is in a folder made at the root of
+      # the drive, which anyone can write; and, on two of the three, a service whose path has a space and no quotes.
+      - name: What the rules say of this host, which is set as GitHub ships it (#408, #412)
+        shell: powershell
+        run: |
+          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --allow host-windows-service-unquoted-path --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
         shell: powershell
@@ -155,6 +167,9 @@ jobs:
             }
           }
           Write-Output "remote_desktop_settings: $($raw.remote_desktop_settings | ConvertTo-Json -Depth 4 -Compress)"
+          $entries = @($raw.service_paths.value)
+          Write-Output "service_paths as a standard account: entries=$($entries.Count) with rules=$(@($entries | Where-Object { @($_.rules).Count -gt 0 }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
+          $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { Write-Output "ERROR $($_.path): $($_.error)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -182,6 +197,12 @@ jobs:
           New-LocalUser -Name "aisec-nopw" -NoPassword -Description "aisec #408, this job only" | Out-Null
           $secret = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid().ToString("N")) -AsPlainText -Force
           New-LocalUser -Name "aisec-pw" -Password $secret -Description "aisec #408, this job only" | Out-Null
+          # a service whose path has a space and no quotes, in a folder made at the root of the system drive (#412)
+          $folder = Join-Path "$env:SystemDrive\" "aisec svc dir"
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item (Join-Path $env:SystemRoot "System32\whoami.exe") (Join-Path $folder "service host.exe")
+          New-Service -Name "aisec-unquoted" -BinaryPathName "$folder\service host.exe -run" -StartupType Manual | Out-Null
+          Get-CimInstance -ClassName Win32_Service -Filter "Name='aisec-unquoted'" | Select-Object Name, StartName, PathName | Format-List
           Get-NetFirewallProfile | Select-Object Name, Enabled | Format-Table -AutoSize
           Get-LocalUser | Select-Object Name, Enabled, PasswordRequired, PasswordLastSet | Format-Table -AutoSize
       - name: Set Remote Desktop weak with the methods Microsoft documents, and read back what the class says (#411)
@@ -205,6 +226,15 @@ jobs:
           New-Item -ItemType Directory -Path out | Out-Null
           cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-misconfigured.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # who may write the program of the service made above, its folder and the root of the drive (#412)
+          $raw = Get-Content out\raw-misconfigured.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$(@($raw.service_paths.value).Count)"
+          foreach ($entry in @($raw.service_paths.value)) {
+            if ($entry.path -like "*aisec svc dir*" -or $entry.path -eq "$env:SystemDrive\") {
+              "$($entry.kind) $($entry.path) exists=$($entry.exists) error=$($entry.error)"
+              foreach ($rule in @($entry.rules)) { "    $($rule.sid) $($rule.type) $($rule.rights) [$($rule.rights_text)] inherited=$($rule.inherited) inheritance=$($rule.inheritance) propagation=$($rule.propagation)" }
+            }
+          }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -215,7 +245,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --only
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()
@@ -228,6 +258,7 @@ jobs:
           $rdp | Invoke-CimMethod -MethodName SetSecurityLayer -Arguments @{ SecurityLayer = [uint32]2 } | Out-Null
           Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Disable-LocalUser
           Remove-LocalUser -Name "aisec-nopw", "aisec-pw" -ErrorAction SilentlyContinue
+          sc.exe delete "aisec-unquoted" | Out-Null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -72,6 +72,51 @@ $inventory = [ordered]@{
         Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting |
             Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel,
                 PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel }
+    # Who may write each service's program and the folders above it (#412). Read-only: Get-Acl. Only what four
+    # groups anyone is in are granted or denied is kept (Everyone, Authenticated Users, Users, Interactive), with the
+    # flags that say whether an entry applies to the folder itself or to what is created under it.
+    service_paths = Read-Part {
+        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+        $targets = @{}
+        foreach ($service in (Get-CimInstance -ClassName Win32_Service)) {
+            $line = "$($service.PathName)"
+            $program = $null
+            if ($line -match '^\s*"([^"]+)"') { $program = $Matches[1] }
+            elseif ($line -match '^\s*(.+?\.exe)(\s|$)') { $program = $Matches[1] }
+            if (-not $program) { continue }
+            if (-not $targets.ContainsKey($program.ToLowerInvariant())) {
+                $targets[$program.ToLowerInvariant()] = @{ path = $program; kind = "file" }
+            }
+            $folder = Split-Path -Path $program -Parent
+            while ($folder) {
+                if (-not $targets.ContainsKey($folder.ToLowerInvariant())) {
+                    $targets[$folder.ToLowerInvariant()] = @{ path = $folder; kind = "folder" }
+                }
+                $folder = Split-Path -Path $folder -Parent
+            }
+        }
+        foreach ($target in $targets.Values) {
+            $entry = [ordered]@{ path = $target.path; kind = $target.kind; exists = $false; error = $null; rules = @() }
+            try {
+                if (Test-Path -LiteralPath $target.path) {
+                    $entry.exists = $true
+                    $rules = @()
+                    foreach ($rule in (Get-Acl -LiteralPath $target.path).Access) {
+                        $sid = "$($rule.IdentityReference)"
+                        try { $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { }
+                        if ($broad -contains $sid) {
+                            $rules += [ordered]@{
+                                sid = $sid; type = "$($rule.AccessControlType)"; rights = [int]$rule.FileSystemRights
+                                rights_text = "$($rule.FileSystemRights)"; inherited = $rule.IsInherited
+                                inheritance = "$($rule.InheritanceFlags)"; propagation = "$($rule.PropagationFlags)" }
+                        }
+                    }
+                    $entry.rules = $rules
+                }
+            } catch { $entry.error = "$($_.Exception.GetType().Name): $($_.Exception.Message)" }
+            $entry
+        }
+    }
     winrm         = Read-Part {
         Get-Service -Name WinRM | Select-Object Name,
             @{ Name = "Status"; Expression = { Text $_.Status } },
