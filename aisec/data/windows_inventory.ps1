@@ -189,6 +189,109 @@ $inventory = [ordered]@{
         }
         foreach ($target in $targets.Values) { Read-Rules $target.path $target.kind $broad }
     }
+    # Hardening settings (#470, #471, #472): registry values, each as present or absent. The names of the values of
+    # a key are listed, and a value is read only when it is not in $never_read: a password kept for automatic logon
+    # never leaves the host, only whether it is there does. HKCU is the hive of the account that runs this script.
+    settings      = Read-Part {
+        $wanted = @(
+            @{ id = "wdigest"; key = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"; names = @("UseLogonCredential") },
+            @{ id = "lsa"; key = "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"
+               names = @("RunAsPPL", "NoLMHash", "LmCompatibilityLevel", "LimitBlankPasswordUse") },
+            @{ id = "system"; key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+               names = @("EnableLUA", "ConsentPromptBehaviorAdmin", "LocalAccountTokenFilterPolicy", "FilterAdministratorToken") },
+            @{ id = "installer_machine"; key = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer"; names = @("AlwaysInstallElevated") },
+            @{ id = "installer_user"; key = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Installer"; names = @("AlwaysInstallElevated") },
+            @{ id = "winlogon"; key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
+               names = @("AutoAdminLogon", "DefaultPassword") }
+        )
+        $never_read = @("DefaultPassword")
+        foreach ($entry in $wanted) {
+            $key = $null
+            $problem = $null
+            $there = @()
+            if (Test-Path -LiteralPath $entry.key) {
+                try { $key = Get-Item -LiteralPath $entry.key -ErrorAction Stop; $there = @($key.GetValueNames()) }
+                catch { $problem = "$($_.Exception.GetType().Name): $($_.Exception.Message)" }
+            }
+            foreach ($name in $entry.names) {
+                $present = $there -contains $name
+                $value = $null
+                if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }
+                [ordered]@{ id = $entry.id; name = $name; key_found = ($null -ne $key); present = $present
+                            value = $value; error = $problem }
+            }
+        }
+    }
+    # Microsoft Defender (#473): is it the antivirus that runs, is real-time protection on, how old are its
+    # signatures by Microsoft's own flag ...
+    defender_status = Read-Part {
+        $status = Get-MpComputerStatus
+        [ordered]@{
+            running_mode = "$($status.AMRunningMode)"; service = Text $status.AMServiceEnabled
+            antivirus = Text $status.AntivirusEnabled; real_time = Text $status.RealTimeProtectionEnabled
+            behavior_monitor = Text $status.BehaviorMonitorEnabled; on_access = Text $status.OnAccessProtectionEnabled
+            tamper_protected = Text $status.IsTamperProtected
+            signature_age = Text $status.AntivirusSignatureAge
+            signatures_out_of_date = Text $status.DefenderSignaturesOutOfDate
+            signatures_updated = Stamp $status.AntivirusSignatureLastUpdated
+            product_version = "$($status.AMProductVersion)" }
+    }
+    # ... and what is excluded from scanning, with who may write each excluded folder (the first 20)
+    defender_preferences = Read-Part {
+        $preference = Get-MpPreference
+        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+        $excluded = @($preference.ExclusionPath | Where-Object { $_ } | ForEach-Object { "$_" })
+        [ordered]@{
+            disable_realtime = Text $preference.DisableRealtimeMonitoring
+            exclusion_paths = $excluded
+            exclusion_extensions = @($preference.ExclusionExtension | Where-Object { $_ } | ForEach-Object { "$_" })
+            exclusion_processes = @($preference.ExclusionProcess | Where-Object { $_ } | ForEach-Object { "$_" })
+            exclusion_rules = @($excluded | Select-Object -First 20 | ForEach-Object { Read-Rules $_ "folder" $broad }) }
+    }
+    # Scheduled tasks that run with high rights (#474): as SYSTEM, LOCAL SERVICE, NETWORK SERVICE, or with the
+    # highest run level. For each, the program of its actions and who may write it and its folders, read as for
+    # the services. The arguments of an action are never read: they can hold a secret.
+    task_programs = Read-Part {
+        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+        $service_accounts = @("S-1-5-18", "S-1-5-19", "S-1-5-20")
+        $tasks = @()
+        $targets = @{}
+        foreach ($task in (Get-ScheduledTask | Where-Object { "$($_.State)" -ne "Disabled" })) {
+            $user = "$($task.Principal.UserId)"
+            $sid = $null
+            if ($user) {
+                try { $sid = ([Security.Principal.NTAccount]$user).Translate([Security.Principal.SecurityIdentifier]).Value } catch { }
+            }
+            $level = "$($task.Principal.RunLevel)"
+            if (($service_accounts -notcontains $sid) -and $level -ne "Highest") { continue }
+            foreach ($action in $task.Actions) {
+                $execute = "$($action.Execute)"
+                if (-not $execute) { continue }
+                $program = [Environment]::ExpandEnvironmentVariables($execute.Trim().Trim('"'))
+                $resolved = $true
+                if ($program -notmatch '[\\/]') {
+                    $candidate = Join-Path -Path $env:SystemRoot -ChildPath "System32\$program"
+                    if (Test-Path -LiteralPath $candidate) { $program = $candidate } else { $resolved = $false }
+                }
+                $tasks += [ordered]@{
+                    path = "$($task.TaskPath)"; name = "$($task.TaskName)"; user = $user; sid = $sid
+                    group = "$($task.Principal.GroupId)"; run_level = $level; execute = $execute
+                    program = $program; resolved = $resolved }
+                if (-not $resolved) { continue }
+                if (-not $targets.ContainsKey($program.ToLowerInvariant())) {
+                    $targets[$program.ToLowerInvariant()] = @{ path = $program; kind = "file" }
+                }
+                $folder = Split-Path -Path $program -Parent
+                while ($folder) {
+                    if (-not $targets.ContainsKey($folder.ToLowerInvariant())) {
+                        $targets[$folder.ToLowerInvariant()] = @{ path = $folder; kind = "folder" }
+                    }
+                    $folder = Split-Path -Path $folder -Parent
+                }
+            }
+        }
+        [ordered]@{ tasks = $tasks; paths = @($targets.Values | ForEach-Object { Read-Rules $_.path $_.kind $broad }) }
+    }
     winrm         = Read-Part {
         Get-Service -Name WinRM | Select-Object Name,
             @{ Name = "Status"; Expression = { Text $_.Status } },

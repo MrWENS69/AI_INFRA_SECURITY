@@ -29,7 +29,8 @@ RAW_FORMAT = "aisec-windows-raw/1"
 PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall",
          "firewall_active", "networks", "firewall_rules", "shares",
          "share_access", "share_paths", "smb_server", "listening", "remote_desktop", "remote_desktop_settings",
-         "service_paths", "winrm", "winrm_settings", "winrm_listeners")
+         "service_paths", "winrm", "winrm_settings", "winrm_listeners",
+         "settings", "defender_status", "defender_preferences", "task_programs")
 
 
 def script() -> str:
@@ -130,6 +131,23 @@ def _path_entry(row: dict) -> dict:
                        "rights_text": rule.get("rights_text"), "inherited": rule.get("inherited"),
                        "inheritance": rule.get("inheritance"), "propagation": rule.get("propagation")}
                       for rule in _list(row.get("rules")) if isinstance(rule, dict)]}
+
+
+def _one(raw: dict, part: str, default=None):
+    """The single object of a part that was read, else the default."""
+    value = raw.get(part).get("value") if _read(raw, part) else None
+    return value if isinstance(value, dict) else default
+
+
+def _preferences(raw: dict) -> dict | None:
+    value = _one(raw, "defender_preferences")
+    if value is None:
+        return None
+    return {"disable_realtime": value.get("disable_realtime"),
+            "exclusion_paths": _texts(value.get("exclusion_paths")),
+            "exclusion_extensions": _texts(value.get("exclusion_extensions")),
+            "exclusion_processes": _texts(value.get("exclusion_processes")),
+            "exclusion_rules": [_path_entry(row) for row in _list(value.get("exclusion_rules")) if isinstance(row, dict)]}
 
 
 def parse(raw: dict, name: str, now: int | None = None) -> dict:
@@ -247,6 +265,20 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
             # who may write each service's program and the folders above it (#412): what four groups anyone is in
             # are granted or denied
             "service_paths": [_path_entry(row) for row in _rows(raw.get("service_paths"))],
+            # Hardening settings of the registry (#470, #471, #472), by "<key>.<value>": present or not, and what it
+            # holds. The value of a password kept for automatic logon is never read: present, and no value.
+            "settings": {f"{row.get('id')}.{row.get('name')}": {"present": bool(row.get("present")),
+                                                              "value": row.get("value"), "error": row.get("error")}
+                         for row in _rows(raw.get("settings"))} if _read(raw, "settings") else None,
+            # Microsoft Defender (#473): its state, then what is turned off and excluded, with who may write each
+            # excluded folder
+            "defender": _one(raw, "defender_status"),
+            "defender_preferences": _preferences(raw),
+            # the scheduled tasks that run with high rights (#474), and who may write their programs
+            "tasks": [dict(task) for task in _list(_one(raw, "task_programs", {}).get("tasks")) if isinstance(task, dict)]
+            if _read(raw, "task_programs") else None,
+            "task_paths": [_path_entry(row) for row in _list(_one(raw, "task_programs", {}).get("paths")) if isinstance(row, dict)]
+            if _read(raw, "task_programs") else None,
         },
         "not_read": not_read,
     }

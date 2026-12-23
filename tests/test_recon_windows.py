@@ -193,7 +193,15 @@ def test_the_script_is_shipped_ascii_and_only_reads():
                         # the firewall in effect: its profiles, the networks, the inbound rules and their filters (#468)
                         "Get-NetConnectionProfile", "Get-NetFirewallRule", "Get-NetFirewallPortFilter",
                         "Get-NetFirewallAddressFilter", "Get-NetFirewallApplicationFilter",
-                        "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object"}, commands
+                        "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object",
+                        # Defender's state and exclusions, the scheduled tasks (#473, #474)
+                        "Get-MpComputerStatus", "Get-MpPreference", "Get-ScheduledTask", "Join-Path"}, commands
+    # What must never leave a host (#472, #474): the password kept for automatic logon is told by the name of its
+    # value, which is in the list of values the script does not read, and the arguments of a scheduled task, which
+    # can hold a secret, are not read at all.
+    assert '$never_read = @("DefaultPassword")' in script
+    assert 'if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }' in script
+    assert script.count("GetValue(") == 1 and ".Arguments" not in script and "DefaultUserName" not in script
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
