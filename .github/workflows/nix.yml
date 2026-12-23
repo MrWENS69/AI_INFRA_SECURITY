@@ -1,0 +1,120 @@
+name: Nix flake
+
+# The flake at the root of the repository, by Nix itself (#434): its lock file is the one Nix would write, the flake
+# is checked, and `nix run` runs the command and a real run on a scanner output, on each system the flake lists.
+# A flake nobody built is not a working one. The packages are those of nixpkgs at the revision of flake.lock, not
+# those of uv.lock: the last step prints them.
+# Weekly, a second job tells whether flake.lock can move: it updates the lock, checks the flake with it, and writes
+# the new lock in an issue labelled `dependencies`. A job cannot push to main: whoever opens the pull request
+# commits it, and this workflow checks it.
+
+on:
+  pull_request:
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "pyproject.toml"
+      - "aisec/data/**"
+      - ".github/workflows/nix.yml"
+  push:
+    branches: [main]
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "pyproject.toml"
+      - "aisec/data/**"
+      - ".github/workflows/nix.yml"
+  schedule:
+    - cron: "23 5 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  flake:
+    name: nix flake check and nix run (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, system: x86_64-linux}
+          - {os: ubuntu-24.04-arm, system: aarch64-linux}
+          - {os: macos-latest, system: aarch64-darwin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: This machine is the system the job is named after
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          nix --version
+          system=$(nix eval --raw --impure --expr builtins.currentSystem)
+          echo "system: $system"
+          [ "$system" = "$SYSTEM" ]
+      - name: flake.lock is the one Nix would write for this flake
+        run: nix flake lock --no-update-lock-file
+      - name: nix flake check (the built command answers with the version of pyproject.toml)
+        run: nix flake check -L
+      - name: nix run, the command, then a real run on a scanner output
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+          said=$(nix run . -- --version)
+          echo "$said"
+          [ "$said" = "aisec $version" ]
+          mkdir -p out
+          nix run . -- run -i tests/fixtures/prowler-ocsf.json --kb out/kb.sqlite --out out/run
+          test -s out/run/latest-report.md
+          grep -c . out/run/latest-report.md
+      - name: The packages Nix used (nixpkgs', not those of uv.lock)
+        run: |
+          built=$(nix build --no-link --print-out-paths .)
+          nix-store -q --references "$built" | sed 's#/nix/store/[a-z0-9]*-##' | sort
+
+  update:
+    name: Can flake.lock move? (weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write          # the issue that carries the new lock
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Update the lock, then check the flake and run the command with it
+        id: update
+        run: |
+          nix flake update
+          if git diff --quiet flake.lock; then echo "flake.lock is current"; exit 0; fi
+          nix flake check -L
+          nix run . -- --version
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Issue with the new lock
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "nixpkgs moved on its channel. With the lock below the flake is checked and the command runs"
+            echo "(run ${GITHUB_RUN_ID} of the Nix flake workflow). Replace \`flake.lock\` with it on a branch and"
+            echo "open a pull request: the workflow builds it on every system the flake lists."
+            echo
+            echo '```json'
+            cat flake.lock
+            echo '```'
+          } > issue.md
+          gh label create dependencies --color 0366D6 --force --description "Dependency and pinned tool updates"
+          number=$(gh issue list --label dependencies --state open --search "flake.lock in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then gh issue comment "$number" --body-file issue.md
+          else gh issue create --title "flake.lock: nixpkgs can move" --label dependencies --body-file issue.md; fi

@@ -122,3 +122,46 @@ def test_publishing_to_pypi_stores_no_token_and_waits_for_the_maintainer():
     assert brew["jobs"]["install"]["strategy"]["matrix"]["os"] == ["macos-latest", "ubuntu-latest"]
     runs = " ".join(s.get("run", "") for s in brew["jobs"]["install"]["steps"])
     assert "brew install --build-from-source" in runs and "brew test" in runs and "brew fetch" in runs
+
+
+# ---------------------------------------------------------------- the Nix flake (#434)
+def test_the_flake_follows_pyproject_and_lists_only_the_systems_the_ci_builds():
+    """`nix flake check` and `nix run` are Nix's to do, in the CI. What is held here is what would drift without
+    anyone running Nix: a version written twice, a dependency added to pyproject.toml and not to the flake, a system
+    listed in the flake that no job builds."""
+    import json
+
+    from packaging.requirements import Requirement
+    flake = (ROOT / "flake.nix").read_text(encoding="utf-8")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    # one place for the name and the version
+    assert "builtins.fromTOML (builtins.readFile ./pyproject.toml)" in flake
+    assert "version = project.version;" in flake and "pname = project.name;" in flake
+    assert project["version"] not in flake and not re.search(r'version = "\d', flake)
+    # the run-time dependencies of pyproject.toml, each one, and nothing else
+    block = re.search(r"dependencies = \[(.*?)\]\s*\+\+ pkgs\.lib\.optionals \(python\.pythonOlder \"([\d.]+)\"\) \[(.*?)\];", flake, re.S)
+    always, below, conditional = (set(re.findall(r"python\.([a-z0-9-]+)", block.group(1))), block.group(2),
+                                  set(re.findall(r"python\.([a-z0-9-]+)", block.group(3))))
+    wanted = [Requirement(line) for line in project["dependencies"]]
+    assert always == {r.name for r in wanted if not r.marker}
+    assert conditional == {r.name for r in wanted if r.marker}
+    for requirement in wanted:
+        if requirement.marker:          # needed below that Python only, as the flake says
+            assert str(requirement.marker) == f'python_full_version < "{below}"'
+    assert 'build-system = [ python.setuptools ];' in flake
+    assert tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["build-backend"] == "setuptools.build_meta"
+    # each system of the flake is built by a job, on a machine of that system
+    systems = set(re.findall(r'"((?:x86_64|aarch64)-(?:linux|darwin))"', flake))
+    workflow = yaml.safe_load((ROOT / ".github/workflows/nix.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["flake"]
+    assert systems == {entry["system"] for entry in job["strategy"]["matrix"]["include"]} and len(systems) >= 2
+    steps = " ".join(str(step.get("run") or "") for step in job["steps"])
+    for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i"):
+        assert command in steps
+    # the lock file is Nix's: one input, pinned to a revision of the channel with its hash
+    lock = json.loads((ROOT / "flake.lock").read_text(encoding="utf-8"))
+    assert set(lock["nodes"]) == {"nixpkgs", "root"} and lock["nodes"]["root"]["inputs"] == {"nixpkgs": "nixpkgs"}
+    locked, original = lock["nodes"]["nixpkgs"]["locked"], lock["nodes"]["nixpkgs"]["original"]
+    assert original["url"] in flake and original["url"].startswith("https://channels.nixos.org/")
+    assert re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", locked["narHash"]) and re.fullmatch(r"[0-9a-f]{40}", locked["rev"])
+    assert locked["url"].startswith("https://releases.nixos.org/")

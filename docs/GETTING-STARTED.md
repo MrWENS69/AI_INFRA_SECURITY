@@ -48,6 +48,46 @@ Optional CLIs (only for policy work):
 `uv tool install` puts the CLI in its own isolated environment (`~/.local/bin`), so its cloud SDKs never
 conflict with the project's dependencies.
 
+### With Nix
+
+The repository is a [Nix flake](https://nix.dev/concepts/flakes): `nix run` builds aisec and runs it, with
+nothing else to install.
+
+```bash
+nix run github:MrWENS69/AI_INFRA_SECURITY -- doctor              # the branch in development
+nix run github:MrWENS69/AI_INFRA_SECURITY -- run -i scan.json    # any aisec command after the two dashes
+nix profile install github:MrWENS69/AI_INFRA_SECURITY            # or keep the command on your PATH
+```
+
+The first line takes the default branch, so `--version` prints the version in development. A release is
+`github:MrWENS69/AI_INFRA_SECURITY/v<version>`, from the first release that carries the flake (the one after
+v0.5.3).
+
+**What Nix runs is not what the project is tested with.** The flake takes Python and the packages aisec needs
+from nixpkgs, at the revision `flake.lock` pins, not from `uv.lock`. Measured on the build Nix made at the
+revision first locked (nixpkgs 27.05pre, 2026-12-17):
+
+| | With Nix | `uv.lock` |
+|---|---|---|
+| Python | 3.14.10 | 3.11 to 3.14 in the CI |
+| PyYAML | 6.0.4 | 6.0.5 |
+| requests | 2.34.2 | 2.34.2 |
+| urllib3 | 2.7.0 | 2.8.1 |
+| certifi | 2026.10.23 | 2026.11.20 |
+| charset-normalizer | 3.5.1 | 3.5.3 |
+| idna | 3.20 | 3.22 |
+| zstandard | not installed: Python 3.14 reads zstd itself | 0.26.0, below Python 3.14 |
+
+These versions move with `flake.lock`; the last step of the "Nix flake" workflow prints the ones of each run.
+That workflow is what stands behind the flake: Nix checks it, builds it and runs a real `aisec run` on
+x86_64-linux, aarch64-linux and aarch64-darwin, the three systems the flake lists. An Intel Mac is not
+listed: no job builds it. The optional extras (`anthropic`, `aws`, `guard`, `mcp`, `rl`) are not in the flake,
+and neither are the scanners aisec drives (`aisec doctor` says which are on the PATH).
+
+`flake.lock` was written by Nix and is only changed by Nix: weekly, a job runs `nix flake update`, checks the
+flake with the new lock and puts that lock in an issue labelled `dependencies`. nixpkgs comes from the channel
+server of NixOS (`channels.nixos.org`), which only moves to a revision that passed the channel's own tests.
+
 ## 2. Check that everything works
 
 ```bash

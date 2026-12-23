@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **`nix run github:MrWENS69/AI_INFRA_SECURITY`.** The repository is a Nix flake: `nix run` builds aisec and runs
+  it, `nix profile install` keeps the command. Python and the packages come from nixpkgs at the revision of
+  `flake.lock`, not from `uv.lock`: the docs give the versions measured, next to the ones the project is tested
+  with. Nix itself checks the flake, builds it and runs a real `aisec run` in the CI on x86_64-linux,
+  aarch64-linux and aarch64-darwin, the only systems the flake lists. A weekly job tells when `flake.lock` can
+  move. (#434)
 - **Roll back a Kubernetes fix from its page.** With `aisec dashboard --apply`, the page of a quarantine that was
   applied shows the dry run of its rollback and the rollback itself, asked with the key and the number of the fix
   typed again. It is the function `aisec approvals rollback` runs. A fix of a kind that has no rollback is told
