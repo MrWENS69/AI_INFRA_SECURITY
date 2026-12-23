@@ -31,6 +31,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **A test that failed on a busy machine.** The reproducibility test of a fuzzing campaign compared two runs whole,
+  including the latency of a legitimate request, which is measured on the clock: 0.0 on one run, 0.001 on the
+  next. It compares what the seed decides. (#463)
 - **The comparison of a Windows host over SSH no longer fails on a machine that updates itself.** The CI compared
   a reading over SSH with a reading of the host taken five minutes earlier, and printed 600 identical characters
   of each when they differed. The host is now read before and after the reading over SSH: when its own two
