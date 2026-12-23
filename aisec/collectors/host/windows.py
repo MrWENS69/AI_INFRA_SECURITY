@@ -27,7 +27,8 @@ from pathlib import Path
 FORMAT = "aisec-host-inventory"
 RAW_FORMAT = "aisec-windows-raw/1"
 PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall", "shares",
-         "listening", "remote_desktop", "remote_desktop_settings", "service_paths", "winrm")
+         "share_access", "share_paths", "smb_server", "listening", "remote_desktop", "remote_desktop_settings",
+         "service_paths", "winrm", "winrm_settings", "winrm_listeners")
 
 
 def script() -> str:
@@ -104,6 +105,27 @@ def _system_name(os_name) -> str | None:
     return name.removeprefix("Microsoft ").strip() or None
 
 
+def _read(raw: dict, part: str) -> bool:
+    return isinstance(raw.get(part), dict) and bool(raw[part].get("ok"))
+
+
+def _flag(value) -> bool | None:
+    """A setting the WSMan drive gives as the text "true" or "false": anything else is not given a meaning."""
+    return {"true": True, "false": False}.get(str(value).strip().lower())
+
+
+def _path_entry(row: dict) -> dict:
+    """What the groups anyone is in are granted or denied on a path, as Get-Acl gives it: the rights as their number
+    and their text, and the flags that say whether an entry applies to the path itself or to what is created under
+    it."""
+    return {"path": row.get("path"), "kind": row.get("kind"), "exists": bool(row.get("exists")),
+            "error": row.get("error"),
+            "rules": [{"sid": rule.get("sid"), "type": rule.get("type"), "rights": rule.get("rights"),
+                       "rights_text": rule.get("rights_text"), "inherited": rule.get("inherited"),
+                       "inheritance": rule.get("inheritance"), "propagation": rule.get("propagation")}
+                      for rule in _list(row.get("rules")) if isinstance(rule, dict)]}
+
+
 def parse(raw: dict, name: str, now: int | None = None) -> dict:
     """What the script returned -> a host inventory. ValueError when it is not the script's output."""
     if not isinstance(raw, dict) or raw.get("format") != RAW_FORMAT:
@@ -115,6 +137,8 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
     build, ubr = version.get("CurrentBuild"), version.get("UBR")
     desktop = (_rows(raw.get("remote_desktop")) or [{}])[0]
     winrm = (_rows(raw.get("winrm")) or [{}])[0]
+    smb = (_rows(raw.get("smb_server")) or [{}])[0]
+    accepts = (_rows(raw.get("winrm_settings")) or [{}])[0]
     listening = [{"proto": "tcp", "address": str(row.get("LocalAddress") or ""), "port": int(row["LocalPort"]),
                   "pid": row.get("OwningProcess")}
                  for row in _rows(raw.get("listening")) if str(row.get("LocalPort", "")).isdigit()]
@@ -169,18 +193,37 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                             "security_layer": row.get("PolicySourceSecurityLayer"),
                             "min_encryption_level": row.get("PolicySourceMinEncryptionLevel")}}
                 for row in _rows(raw.get("remote_desktop_settings"))],
-            "winrm": {"status": winrm.get("Status"), "start_type": winrm.get("StartType")},
+            # who may reach each share (#451): the permissions of the share itself, each account by its name (in the
+            # language of the host) and its SID; and what the groups anyone is in over the network may do on the
+            # folder of each share that is not an administrative one
+            "share_access": [{"share": row.get("share"), "account": row.get("account"), "sid": row.get("sid"),
+                              "type": row.get("type"), "right": row.get("right")}
+                             for row in _rows(raw.get("share_access"))],
+            "share_paths": [_path_entry(row) for row in _rows(raw.get("share_paths"))],
+            # how the SMB server is set (#452), as Get-SmbServerConfiguration gives it; None when it was not read
+            "smb_server": {"smb1_enabled": smb.get("EnableSMB1Protocol"), "smb2_enabled": smb.get("EnableSMB2Protocol"),
+                           "signing_required": smb.get("RequireSecuritySignature"),
+                           "encrypt_data": smb.get("EncryptData"),
+                           "reject_unencrypted_access": smb.get("RejectUnencryptedAccess")}
+            if _read(raw, "smb_server") else None,
+            # the WinRM service, then what it accepts and its listeners (#453), as the WSMan drive gives them: it
+            # answers an administrator while the service runs, so each is None when it did not
+            "winrm": {"status": winrm.get("Status"), "start_type": winrm.get("StartType"),
+                      "settings": {"allow_unencrypted": _flag(accepts.get("AllowUnencrypted")),
+                                   "allow_remote_access": _flag(accepts.get("AllowRemoteAccess")),
+                                   "basic": _flag(accepts.get("Basic")), "kerberos": _flag(accepts.get("Kerberos")),
+                                   "negotiate": _flag(accepts.get("Negotiate")),
+                                   "certificate": _flag(accepts.get("Certificate")),
+                                   "credssp": _flag(accepts.get("CredSSP")),
+                                   "cbt_hardening_level": accepts.get("CbtHardeningLevel")}
+                      if _read(raw, "winrm_settings") else None,
+                      "listeners": [{"transport": row.get("Transport"), "address": row.get("Address"),
+                                     "port": row.get("Port"), "enabled": _flag(row.get("Enabled"))}
+                                    for row in _rows(raw.get("winrm_listeners"))]
+                      if _read(raw, "winrm_listeners") else None},
             # who may write each service's program and the folders above it (#412): what four groups anyone is in
-            # are granted or denied, as Get-Acl gives it (the rights as their number and their text, and the flags
-            # that say whether an entry applies to the path itself or to what is created under it)
-            "service_paths": [
-                {"path": row.get("path"), "kind": row.get("kind"), "exists": bool(row.get("exists")),
-                 "error": row.get("error"),
-                 "rules": [{"sid": rule.get("sid"), "type": rule.get("type"), "rights": rule.get("rights"),
-                            "rights_text": rule.get("rights_text"), "inherited": rule.get("inherited"),
-                            "inheritance": rule.get("inheritance"), "propagation": rule.get("propagation")}
-                           for rule in _list(row.get("rules")) if isinstance(rule, dict)]}
-                for row in _rows(raw.get("service_paths"))],
+            # are granted or denied
+            "service_paths": [_path_entry(row) for row in _rows(raw.get("service_paths"))],
         },
         "not_read": not_read,
     }

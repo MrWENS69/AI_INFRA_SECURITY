@@ -17,6 +17,12 @@ from aisec.ingest import host, host_windows
 
 HOSTS = {"windows-server-2022": ("Windows Server 2022 Datacenter", "21H2", "20348.6019", 5),
          "windows-server-2025": ("Windows Server 2025 Datacenter", "24H2", "26100.34034", 3)}
+# what GitHub's images answer of WinRM, the same on the three systems (#453): Basic is accepted, which is not
+# Microsoft's default
+WINRM = {"allow_unencrypted": False, "allow_remote_access": True, "basic": True, "kerberos": True, "negotiate": True,
+         "certificate": False, "credssp": False, "cbt_hardening_level": "Relaxed"}
+LISTENERS = [{"transport": "HTTPS", "address": "*", "port": "5986", "enabled": True},
+             {"transport": "HTTP", "address": "*", "port": "5985", "enabled": True}]
 
 
 def _raw(label: str) -> dict:
@@ -42,7 +48,7 @@ def test_what_a_real_host_returned_becomes_an_inventory(label):
     # enumerations are the text the host gave, not the numbers Windows PowerShell writes in JSON
     assert [(p["profile"], p["enabled"], p["default_inbound"]) for p in w["firewall"]] == [
         ("Domain", "True", "NotConfigured"), ("Private", "True", "NotConfigured"), ("Public", "True", "NotConfigured")]
-    assert w["winrm"] == {"status": "Running", "start_type": "Automatic"}
+    assert w["winrm"] == {"status": "Running", "start_type": "Automatic", "settings": WINRM, "listeners": LISTENERS}
     assert w["remote_desktop"] == {"fDenyTSConnections": 0}          # the registry value, as read
     assert {a["class"] for a in w["administrators"]} == {"User"} and {a["source"] for a in w["administrators"]} == {"Local"}
     assert {s["name"] for s in w["shares"]} == {"ADMIN$", "C$", "D$", "IPC$"} and all(s["special"] for s in w["shares"])
@@ -84,10 +90,13 @@ def test_one_object_is_read_as_a_list_of_one():
     assert len(windows.parse(raw, "lab", 1)["windows"]["administrators"]) == 1
 
 
-def _findings(inv: dict, services: bool = False) -> dict:
-    """The findings by rule. Those on the services (#412) have their own tests: left out unless asked for, so that
-    a test on the firewall or on Remote Desktop reads as what it is about."""
-    return {f.rule_id: f for f in host.parse(inv) if services or "service" not in f.rule_id}
+def _findings(inv: dict, services: bool = False, sharing: bool = False) -> dict:
+    """The findings by rule. Those on the services (#412) and those on shares, the SMB server and WinRM (#451, #452,
+    #453) have their own tests: left out unless asked for, so that a test on the firewall or on Remote Desktop
+    reads as what it is about."""
+    return {f.rule_id: f for f in host.parse(inv)
+            if (services or "service" not in f.rule_id)
+            and (sharing or not re.search("share|smb|winrm", f.rule_id))}
 
 
 @pytest.mark.parametrize("label", ["windows-server-2022", "windows-server-2025", "windows-11"])
@@ -171,7 +180,9 @@ def test_the_script_is_shipped_ascii_and_only_reads():
     assert commands <= {"Get-ItemProperty", "Get-ComputerInfo", "Get-HotFix", "Get-CimInstance", "Get-LocalGroupMember",
                         "Get-LocalUser", "Get-NetFirewallProfile", "Get-SmbShare", "Get-NetTCPConnection", "Get-Service",
                         "Select-Object", "Where-Object", "ConvertTo-Json", "Read-Part",
-                        "Get-Acl", "Test-Path", "Split-Path"}, commands        # the rights on a path: read (#412)
+                        "Get-Acl", "Test-Path", "Split-Path", "Read-Rules",    # the rights on a path: read (#412)
+                        # who may reach a share, how the SMB server is set (#451, #452), what WinRM accepts (#453)
+                        "Get-SmbShareAccess", "Get-SmbServerConfiguration", "Get-Item", "Get-ChildItem"}, commands
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
@@ -203,8 +214,10 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "host srv-2022: 3 finding(s)" in printed
+    assert "host srv-2022: 5 finding(s)" in printed
     assert "[low] Remote Desktop is enabled and listens on every address" in printed
+    assert "[medium] The SMB server does not require signing" in printed          # how Windows Server is shipped
+    assert "[low] WinRM accepts Basic authentication" in printed                   # how GitHub's image is set
     assert "[low] The program of the service Apache can be replaced by Authenticated Users" in printed
     assert "[low] The path of the service EpicOnlineServices has a space and no quotes" in printed
     inv = json.loads(out.read_text())
@@ -218,10 +231,13 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
 
 def test_what_a_standard_account_reads_is_the_same_inventory_less_two_command_lines():
     """#400. The fixture is what an account in the Users group only got on a real Windows Server 2025: every part
-    is read. Windows does not give it the command line and the account of two system services."""
+    is read but what the WinRM service accepts (#453), which the WSMan drive gives to an administrator. Windows
+    does not give it the command line and the account of two system services."""
     raw = json.loads((FIXTURES / "host" / "windows-server-2025-standard-windows-raw.json").read_text())
     inv = windows.parse(raw, "srv", 1)
-    assert inv["administrator"] is False and inv["not_read"] == []
+    assert inv["administrator"] is False
+    assert [(entry["what"], entry["error"].split(":")[0]) for entry in inv["not_read"]] == [
+        ("winrm_settings", "ItemNotFoundException"), ("winrm_listeners", "ItemNotFoundException")]
     assert inv["os"]["build"] and inv["os"]["name"] == "Windows Server 2025 Datacenter"
     assert inv["listening"] and inv["windows"]["updates"]["installed"] and inv["windows"]["firewall"]
     blind = sorted(s["name"] for s in inv["windows"]["services"] if not s["command"])
@@ -547,3 +563,242 @@ def test_a_host_that_stops_answering_was_not_read_and_is_not_a_crash(over_ssh):
         HostRecon(runner, "lab").collect()
     with pytest.raises(ConnectionError, match="no answer in 1 s to `powershell.exe"):
         runner.run_with_input(windows.REMOTE_POWERSHELL, b"x", timeout=1)
+
+
+# ------------------------------------------------- shares, the SMB server and WinRM (#451, #452, #453)
+def _sharing(inv: dict) -> dict:
+    return {rule: f for rule, f in _findings(inv, sharing=True).items() if re.search("share|smb|winrm", rule)}
+
+
+def test_what_githubs_own_machines_answer_of_their_shares_their_smb_server_and_winrm():
+    """Read on the three real machines as GitHub ships them. Only administrative shares, each open to
+    Administrators, Backup Operators and Interactive: no finding. The SMB server does not require signing on Windows
+    Server 2022 and 2025 and does on Windows 11; SMB 1 is off on all. WinRM runs, listens on every address over HTTP
+    and HTTPS, refuses unencrypted traffic and accepts Basic."""
+    for label, signing in (("windows-server-2022", False), ("windows-server-2025", False), ("windows-11", True)):
+        inv = windows.parse(_raw(label), "lab", 1)
+        w = inv["windows"]
+        assert inv["not_read"] == [] and w["share_paths"] == []
+        assert sorted({(e["account"], e["sid"], e["type"], e["right"]) for e in w["share_access"]}) == [
+            ("BUILTIN\\Administrators", "S-1-5-32-544", "Allow", "Full"),
+            ("BUILTIN\\Backup Operators", "S-1-5-32-551", "Allow", "Full"),
+            ("NT AUTHORITY\\INTERACTIVE", "S-1-5-4", "Allow", "Full")]
+        assert {e["share"] for e in w["share_access"]} == {"ADMIN$", "C$", "D$", "IPC$"}
+        assert w["smb_server"] == {"smb1_enabled": False, "smb2_enabled": True, "signing_required": signing,
+                                   "encrypt_data": False, "reject_unencrypted_access": True}
+        assert w["winrm"]["settings"] == WINRM and w["winrm"]["listeners"] == LISTENERS
+        found = _sharing(inv)
+        assert sorted(found) == ([] if signing else ["host-windows-smb-signing-not-required"]) + ["host-windows-winrm-basic-auth"]
+        basic = found["host-windows-winrm-basic-auth"]
+        assert basic.severity.label == "low" and basic.category == "identity" and basic.location == "WinRM service"
+        assert basic.evidence == "Basic: true; AllowUnencrypted: false; listeners: HTTPS 5986 on *, HTTP 5985 on *"
+        assert "This host refuses unencrypted traffic" in basic.description
+        if not signing:
+            unsigned = found["host-windows-smb-signing-not-required"]
+            assert unsigned.severity.label == "medium" and unsigned.evidence == "RequireSecuritySignature: False"
+            assert "It is how Windows Server is shipped" in unsigned.description
+            assert "Set-SmbServerConfiguration -RequireSecuritySignature $true" in unsigned.description
+
+
+def test_the_shares_and_winrm_of_the_machine_set_wrong():
+    """The real output of the throwaway Windows Server 2025 of the CI: a share that gives Everyone full control of
+    a folder Authenticated Users may modify, a share Everyone may read on a folder only administrators write,
+    signing not required, and WinRM told to accept unencrypted traffic while it accepts Basic. SMB 1 could not be
+    turned on there ("The specified service does not exist"): its rule has no real machine behind it."""
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    w = inv["windows"]
+    assert inv["not_read"] == [] and w["smb_server"]["smb1_enabled"] is False
+    assert [(e["share"], e["account"], e["sid"], e["right"]) for e in w["share_access"] if e["share"].startswith("aisec")] == [
+        ("aisec-open", "Everyone", "S-1-1-0", "Full"), ("aisec-read", "Everyone", "S-1-1-0", "Read")]
+    assert [p["path"] for p in w["share_paths"]] == ["C:\\aisec open share", "C:\\aisec read share"]
+    found = host.parse(inv)
+    by_rule = {}
+    for finding in found:
+        by_rule.setdefault(finding.rule_id, []).append(finding)
+    assert sorted(rule for rule in by_rule if re.search("share|smb|winrm", rule)) == [
+        "host-windows-share-open-to-everyone", "host-windows-share-writable-by-everyone",
+        "host-windows-smb-signing-not-required", "host-windows-winrm-basic-auth", "host-windows-winrm-unencrypted"]
+    (writable,) = by_rule["host-windows-share-writable-by-everyone"]
+    assert writable.severity.label == "medium" and writable.location == "share aisec-open"
+    assert writable.title == "The share aisec-open can be changed by Everyone"
+    assert writable.evidence == ("share: Everyone: Allow Full; folder C:\\aisec open share: writable by Authenticated Users")
+    assert "both have to allow it, and both do" in writable.description
+    (readable,) = by_rule["host-windows-share-open-to-everyone"]
+    assert readable.severity.label == "low" and readable.title == "The share aisec-read can be read by Everyone"
+    assert readable.evidence == "Everyone: Allow Read"
+    (clear,) = by_rule["host-windows-winrm-unencrypted"]
+    assert clear.severity.label == "high" and clear.title == "WinRM accepts unencrypted traffic and Basic authentication"
+    assert clear.evidence == "AllowUnencrypted: true; Basic: true; listeners: HTTPS 5986 on *, HTTP 5985 on *"
+    assert "a password can cross the network as it is" in clear.description
+    (basic,) = by_rule["host-windows-winrm-basic-auth"]
+    assert basic.severity.label == "low" and "This host refuses unencrypted traffic" not in basic.description
+
+
+def test_a_share_is_writable_only_when_the_share_and_its_folder_both_say_so():
+    def with_share(change=None):
+        inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+        if change:
+            change(inv["windows"])
+        return _sharing(inv)
+
+    # the share lets Everyone change it and the folder lets no broad group write: the folder is what holds
+    def closed_folder(w):
+        w["share_paths"][0]["rules"] = [r for r in w["share_paths"][0]["rules"] if r["sid"] != "S-1-5-11"]
+    found = with_share(closed_folder)
+    assert "host-windows-share-writable-by-everyone" not in found
+    limited = found["host-windows-share-open-to-everyone"]
+    assert limited.severity.label == "low"
+
+    # the folder was not read, or a rule denies writing there: not decided, and said
+    def unread_folder(w):
+        w["share_paths"][0].update(error="UnauthorizedAccessException: Access is denied", rules=[])
+    found = with_share(unread_folder)
+    assert "host-windows-share-writable-by-everyone" not in found
+    assert "aisec-open (the share lets Everyone change it, and who may write its folder C:\\aisec open share was not read: " \
+           "UnauthorizedAccessException: Access is denied)" in found["not-tested:windows-share-access"].description
+
+    def denied(w):
+        w["share_paths"][0]["rules"].append({"sid": "S-1-5-32-545", "type": "Deny", "rights": 2, "propagation": "None"})
+    found = with_share(denied)
+    assert "host-windows-share-writable-by-everyone" not in found
+    assert "a rule denies writing" in found["not-tested:windows-share-access"].description
+
+    # a Deny entry on the share itself, or a right that is not one of the three: not decided
+    def share_denies(w):
+        w["share_access"].append({"share": "aisec-open", "account": "BUILTIN\\Guests", "sid": "S-1-5-32-546",
+                                  "type": "Deny", "right": "Full"})
+    found = with_share(share_denies)
+    assert "host-windows-share-writable-by-everyone" not in found
+    assert "its permissions deny a group anyone is in" in found["not-tested:windows-share-access"].description
+
+    # a share given to one group of the host, or to an account: nothing to say
+    def narrow(w):
+        for entry in w["share_access"]:
+            if entry["share"].startswith("aisec"):
+                entry.update(account="WIN-LAB\\backup", sid="S-1-5-21-0-0-0-1005")
+    assert not [rule for rule in with_share(narrow) if "share" in rule]
+
+    # the users of a domain are a group anyone is in (their SID ends in 513)
+    def domain(w):
+        for entry in w["share_access"]:
+            if entry["share"] == "aisec-open":
+                entry.update(account="CORP\\Domain Users", sid="S-1-5-21-1-2-3-513", right="Change")
+    assert with_share(domain)["host-windows-share-writable-by-everyone"].title == "The share aisec-open can be changed by Domain Users"
+
+    # who may reach the shares was not read, or the inventory is older than this: said once, no rule runs
+    raw = _raw("windows-server-2025-misconfigured")
+    raw["share_access"] = {"ok": False, "error": "CimException: Access is denied"}
+    found = _sharing(windows.parse(raw, "lab", 1))
+    assert not [rule for rule in found if rule.startswith("host-windows-share")]
+    assert "who may reach the 2 share(s) of the host could not be read (CimException: Access is denied)" in \
+        found["not-tested:windows-share-access"].description
+    old = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    del old["windows"]["share_access"]
+    assert "one written before aisec read it" in _sharing(old)["not-tested:windows-share-access"].description
+    assert host_windows.network_group("S-1-5-4") is None            # Interactive: who signs in on the machine itself
+
+
+def test_the_smb_server_rules_and_what_they_do_not_decide():
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    inv["windows"]["smb_server"].update(smb1_enabled=True, signing_required=True)
+    found = _sharing(inv)
+    assert "host-windows-smb-signing-not-required" not in found
+    smb1 = found["host-windows-smb1-enabled"]
+    assert smb1.severity.label == "medium" and smb1.evidence == "EnableSMB1Protocol: True"
+    assert "Set-SmbServerConfiguration -EnableSMB1Protocol $false" in smb1.description
+    # a value that is neither True nor False is not given a meaning
+    inv["windows"]["smb_server"].update(smb1_enabled=None, signing_required="unknown")
+    found = _sharing(inv)
+    assert not [rule for rule in found if rule.startswith("host-windows-smb")]
+    assert "EnableSMB1Protocol (None), RequireSecuritySignature ('unknown')" in found["not-tested:windows-smb-server"].description
+    # the Server service does not run: nothing is shared, nothing to say
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    for service in inv["windows"]["services"]:
+        if service["name"] == "LanmanServer":
+            service["state"] = "Stopped"
+    assert not [rule for rule in _sharing(inv) if "smb" in rule]
+    # not read on the host: said once, with the error; an inventory older than this: said too
+    raw = _raw("windows-server-2025")
+    raw["smb_server"] = {"ok": False, "error": "CimException: Access is denied"}
+    blind = [f for f in host.parse(windows.parse(raw, "lab", 1)) if f.rule_id == "not-tested:windows-smb-server"]
+    assert len(blind) == 1 and blind[0].title == "Windows host: how the SMB server is set not looked at"
+    assert "could not be read on the host (CimException: Access is denied)" in blind[0].description
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["smb_server"]
+    assert "one written before aisec read it" in _sharing(old)["not-tested:windows-smb-server"].description
+
+
+def test_winrm_rules_run_where_the_service_runs_and_say_what_they_could_not_read():
+    # unencrypted traffic without Basic: medium; with it: high (the machine set wrong, above)
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    inv["windows"]["winrm"]["settings"]["basic"] = False
+    found = _sharing(inv)
+    assert found["host-windows-winrm-unencrypted"].severity.label == "medium"
+    assert found["host-windows-winrm-unencrypted"].title == "WinRM accepts unencrypted traffic"
+    assert "host-windows-winrm-basic-auth" not in found
+    # an account that is not an administrator, on a real Windows Server 2025: the service runs and the WSMan drive
+    # does not answer. Not read is not "nothing to report".
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["winrm"] == {"status": "Running", "start_type": "Automatic", "settings": None, "listeners": None}
+    found = _sharing(standard)
+    assert not [rule for rule in found if rule.startswith("host-windows-winrm")]
+    blind = found["not-tested:windows-winrm-settings"]
+    assert blind.title == "Windows host: what the WinRM service accepts not looked at"
+    assert "ItemNotFoundException: Cannot find path" in blind.description and "answers an administrator" in blind.description
+    # that account reads the shares and the SMB server (measured on the same machine)
+    assert len(standard["windows"]["share_access"]) == 12 and standard["windows"]["smb_server"]["signing_required"] is False
+    assert "host-windows-smb-signing-not-required" in found
+    # the service is stopped: nothing answers, nothing to say, and nothing called "not looked at"
+    stopped = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    stopped["windows"]["winrm"]["status"] = "Stopped"
+    assert not [rule for rule in _sharing(stopped) if "winrm" in rule]
+    # the service runs with no listener enabled: it listens nowhere
+    quiet = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    for listener in quiet["windows"]["winrm"]["listeners"]:
+        listener["enabled"] = False
+    assert not [rule for rule in _sharing(quiet) if "winrm" in rule]
+    # a value that is neither true nor false is not given a meaning
+    odd = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    odd["windows"]["winrm"]["settings"].update(basic=None)
+    found = _sharing(odd)
+    assert "host-windows-winrm-basic-auth" not in found
+    assert "neither true nor false for Basic" in found["not-tested:windows-winrm-settings"].description
+
+
+# ------------------------------------------------- the comparison the CI makes over SSH (#410, #455)
+def test_the_comparison_over_ssh_tells_a_host_that_moved_from_a_reading_that_differs(tmp_path, capsys, monkeypatch):
+    """#455. A real Windows Server 2025 changed the program of its services between a reading on the host and one
+    over SSH taken five minutes later, and the script printed 600 identical characters of each. A second reading of
+    the host itself tells a machine that moved (exit 3: read again) from SSH that reads something else (exit 1)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("windows_remote_compare", FIXTURES.parents[1] / "scripts" / "windows_remote_compare.py")
+    compare = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compare)
+
+    def run(**files) -> tuple[int, str]:
+        paths = []
+        for name in ("remote", "local", "after"):
+            if name in files:
+                (tmp_path / f"{name}.json").write_text(json.dumps(files[name]))
+                paths.append(str(tmp_path / f"{name}.json"))
+        monkeypatch.setattr("sys.argv", ["windows_remote_compare.py", *paths])
+        return compare.main(), capsys.readouterr().out
+
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    assert run(remote=inv, local=inv)[0] == 0 and run(remote=inv, local=inv, after=inv)[0] == 0
+    # the machine replaced the program of a service between its own two readings: nothing is concluded
+    moved = json.loads(json.dumps(inv))
+    moved["windows"]["services"][0]["command"] = "C:\\Program Files\\New\\service.exe"
+    code, said = run(remote=inv, local=inv, after=moved)
+    assert code == 3 and "the host changed between two readings of itself: services" in said
+    assert "services, after  : 1 entry the other does not have" in said and "New\\\\\\\\service.exe" in said
+    assert "nothing is concluded from these three readings" in said
+    # the host held still and SSH read something else: it fails, and the entry that differs is printed
+    code, said = run(remote=moved, local=inv, after=inv)
+    assert code == 1 and "DIFFERENT  services" in said and "not the same: services" in said
+    assert "over SSH    : 1 entry the other does not have" in said and "New\\\\\\\\service.exe" in said
+    # what moves by itself on a live machine is printed, not judged
+    busy = json.loads(json.dumps(inv))
+    busy["listening"].append({"proto": "tcp", "address": "0.0.0.0", "port": 50001, "pid": 4})
+    code, said = run(remote=busy, local=inv, after=inv)
+    assert code == 0 and "not in both: ['tcp/0.0.0.0:50001']" in said

@@ -69,7 +69,7 @@ def parse(inv: dict) -> list[Finding]:
         # inventory they find "no host firewall" on a host whose firewall is on. A Windows inventory has its own (#408).
         def not_tested(what: str, why: str) -> None:
             out.append(Finding(source="recon-host", rule_id=f"not-tested:windows-{what.replace('_', '-')}",
-                               title=f"Windows host: {host_windows.NEEDED.get(what, what)} not looked at",
+                               title=f"Windows host: {host_windows.WORDS.get(what, what)} not looked at",
                                severity=Severity.INFO,    # not a vulnerability: a check that did not run
                                resource=res, location="", category="host", description=why, cloud="",
                                tags=["host", "not-tested"]))

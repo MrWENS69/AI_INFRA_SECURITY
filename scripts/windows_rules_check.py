@@ -29,6 +29,9 @@ def main(argv: list[str] | None = None) -> int:
     print("remote desktop:", windows.get("remote_desktop"), "| not read:", inv.get("not_read"))
     # the accounts are not printed here: what the rules read of them is in the evidence of their findings
     print("accounts read:", len(windows.get("users") or []))
+    print("shares:", [(e.get("share"), e.get("sid"), e.get("type"), e.get("right")) for e in windows.get("share_access") or []
+                      if e.get("share") not in {s.get("name") for s in windows.get("shares") or [] if s.get("special")}])
+    print("smb server:", windows.get("smb_server"), "| winrm:", windows.get("winrm"))
     findings = host.parse(inv)
     for f in findings:
         print(f"[{f.severity.label}] {f.rule_id}: {f.title}")
