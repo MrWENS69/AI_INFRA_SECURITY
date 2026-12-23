@@ -30,7 +30,7 @@ PARTS = ("version", "system", "updates", "software", "services", "administrators
          "firewall_active", "networks", "firewall_rules", "shares",
          "share_access", "share_paths", "smb_server", "listening", "remote_desktop", "remote_desktop_settings",
          "service_paths", "winrm", "winrm_settings", "winrm_listeners",
-         "settings", "defender_status", "defender_preferences", "task_programs")
+         "settings", "defender_status", "defender_preferences", "defender_exclusions", "tasks", "task_paths")
 
 
 def script() -> str:
@@ -133,10 +133,10 @@ def _path_entry(row: dict) -> dict:
                       for rule in _list(row.get("rules")) if isinstance(rule, dict)]}
 
 
-def _one(raw: dict, part: str, default=None):
-    """The single object of a part that was read, else the default."""
-    value = raw.get(part).get("value") if _read(raw, part) else None
-    return value if isinstance(value, dict) else default
+def _one(raw: dict, part: str) -> dict | None:
+    """The single object of a part that was read (the script writes it as a list of one), else None."""
+    rows = _rows(raw.get(part)) if _read(raw, part) else []
+    return rows[0] if rows else None
 
 
 def _preferences(raw: dict) -> dict | None:
@@ -146,8 +146,7 @@ def _preferences(raw: dict) -> dict | None:
     return {"disable_realtime": value.get("disable_realtime"),
             "exclusion_paths": _texts(value.get("exclusion_paths")),
             "exclusion_extensions": _texts(value.get("exclusion_extensions")),
-            "exclusion_processes": _texts(value.get("exclusion_processes")),
-            "exclusion_rules": [_path_entry(row) for row in _list(value.get("exclusion_rules")) if isinstance(row, dict)]}
+            "exclusion_processes": _texts(value.get("exclusion_processes"))}
 
 
 def parse(raw: dict, name: str, now: int | None = None) -> dict:
@@ -274,11 +273,11 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
             # excluded folder
             "defender": _one(raw, "defender_status"),
             "defender_preferences": _preferences(raw),
+            "defender_exclusions": [_path_entry(row) for row in _rows(raw.get("defender_exclusions"))]
+            if _read(raw, "defender_exclusions") else None,
             # the scheduled tasks that run with high rights (#474), and who may write their programs
-            "tasks": [dict(task) for task in _list(_one(raw, "task_programs", {}).get("tasks")) if isinstance(task, dict)]
-            if _read(raw, "task_programs") else None,
-            "task_paths": [_path_entry(row) for row in _list(_one(raw, "task_programs", {}).get("paths")) if isinstance(row, dict)]
-            if _read(raw, "task_programs") else None,
+            "tasks": [dict(task) for task in _rows(raw.get("tasks"))] if _read(raw, "tasks") else None,
+            "task_paths": [_path_entry(row) for row in _rows(raw.get("task_paths"))] if _read(raw, "task_paths") else None,
         },
         "not_read": not_read,
     }

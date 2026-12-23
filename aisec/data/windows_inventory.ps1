@@ -236,23 +236,27 @@ $inventory = [ordered]@{
             signatures_updated = Stamp $status.AntivirusSignatureLastUpdated
             product_version = "$($status.AMProductVersion)" }
     }
-    # ... and what is excluded from scanning, with who may write each excluded folder (the first 20)
+    # ... what is excluded from scanning (an account that is not an administrator is answered "N/A: Must be an
+    # administrator to view exclusions") ...
     defender_preferences = Read-Part {
         $preference = Get-MpPreference
-        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
-        $excluded = @($preference.ExclusionPath | Where-Object { $_ } | ForEach-Object { "$_" })
         [ordered]@{
             disable_realtime = Text $preference.DisableRealtimeMonitoring
-            exclusion_paths = $excluded
+            exclusion_paths = @($preference.ExclusionPath | Where-Object { $_ } | ForEach-Object { "$_" })
             exclusion_extensions = @($preference.ExclusionExtension | Where-Object { $_ } | ForEach-Object { "$_" })
-            exclusion_processes = @($preference.ExclusionProcess | Where-Object { $_ } | ForEach-Object { "$_" })
-            exclusion_rules = @($excluded | Select-Object -First 20 | ForEach-Object { Read-Rules $_ "folder" $broad }) }
+            exclusion_processes = @($preference.ExclusionProcess | Where-Object { $_ } | ForEach-Object { "$_" }) }
+    }
+    # ... and who may write each excluded folder (the first 20)
+    defender_exclusions = Read-Part {
+        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+        foreach ($path in @((Get-MpPreference).ExclusionPath | Where-Object { $_ } | Select-Object -First 20)) {
+            Read-Rules "$path" "folder" $broad
+        }
     }
     # Scheduled tasks that run with high rights (#474): as SYSTEM, LOCAL SERVICE, NETWORK SERVICE, or with the
     # highest run level. For each, the program of its actions and who may write it and its folders, read as for
     # the services. The arguments of an action are never read: they can hold a secret.
-    task_programs = Read-Part {
-        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+    tasks         = Read-Part {
         $service_accounts = @("S-1-5-18", "S-1-5-19", "S-1-5-20")
         $tasks = @()
         $targets = @{}
@@ -290,7 +294,13 @@ $inventory = [ordered]@{
                 }
             }
         }
-        [ordered]@{ tasks = $tasks; paths = @($targets.Values | ForEach-Object { Read-Rules $_.path $_.kind $broad }) }
+        $script:task_targets = $targets
+        $tasks
+    }
+    task_paths    = Read-Part {
+        if ($null -eq $script:task_targets) { throw "the scheduled tasks were not read" }
+        $broad = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+        foreach ($target in $script:task_targets.Values) { Read-Rules $target.path $target.kind $broad }
     }
     winrm         = Read-Part {
         Get-Service -Name WinRM | Select-Object Name,

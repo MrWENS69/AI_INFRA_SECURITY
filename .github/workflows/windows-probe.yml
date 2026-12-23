@@ -196,11 +196,11 @@ jobs:
           # password kept for automatic logon is not in the output: only "present".
           "settings: ok=$($raw.settings.ok) $($raw.settings.error)"
           @($raw.settings.value) | ForEach-Object { "  $($_.id).$($_.name): key_found=$($_.key_found) present=$($_.present) value=$($_.value) $($_.error)" }
-          foreach ($part in "defender_status", "defender_preferences") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
-          $tasks = @($raw.task_programs.value.tasks)
-          "task_programs: ok=$($raw.task_programs.ok) $($raw.task_programs.error) tasks=$($tasks.Count) paths=$(@($raw.task_programs.value.paths).Count) not resolved=$(@($tasks | Where-Object { -not $_.resolved }).Count)"
+          foreach ($part in "defender_status", "defender_preferences", "defender_exclusions") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
+          $tasks = @($raw.tasks.value)
+          "tasks: ok=$($raw.tasks.ok) $($raw.tasks.error) tasks=$($tasks.Count) not resolved=$(@($tasks | Where-Object { -not $_.resolved }).Count) | task_paths: ok=$($raw.task_paths.ok) $($raw.task_paths.error) paths=$(@($raw.task_paths.value).Count)"
           $tasks | Where-Object { $_.program -notlike "$env:SystemRoot\*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
-          @($raw.task_programs.value.paths) | Where-Object { @($_.rules).Count -gt 0 -and $_.path -notlike "$env:SystemRoot*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Depth 5 -Compress)" }
+          @($raw.task_paths.value) | Where-Object { @($_.rules).Count -gt 0 -and $_.path -notlike "$env:SystemRoot*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Depth 5 -Compress)" }
           # the firewall in effect (#468)
           foreach ($part in "firewall_active", "networks") { "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)" }
           $rules = @($raw.firewall_rules.value)
@@ -291,8 +291,8 @@ jobs:
           Write-Output "remote_desktop_settings: $($raw.remote_desktop_settings | ConvertTo-Json -Depth 4 -Compress)"
           # what an account that is not an administrator reads of the hardening settings, Defender and the tasks
           @($raw.settings.value) | ForEach-Object { "  $($_.id).$($_.name): key_found=$($_.key_found) present=$($_.present) value=$($_.value) $($_.error)" }
-          foreach ($part in "defender_status", "defender_preferences") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
-          "task_programs: tasks=$(@($raw.task_programs.value.tasks).Count) paths=$(@($raw.task_programs.value.paths).Count)"
+          foreach ($part in "defender_status", "defender_preferences", "defender_exclusions") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
+          "tasks: $(@($raw.tasks.value).Count) | task_paths: $(@($raw.task_paths.value).Count)"
           $entries = @($raw.service_paths.value)
           Write-Output "service_paths as a standard account: entries=$($entries.Count) with rules=$(@($entries | Where-Object { @($_.rules).Count -gt 0 }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { Write-Output "ERROR $($_.path): $($_.error)" }
