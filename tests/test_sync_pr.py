@@ -245,7 +245,10 @@ def test_the_packaging_files_of_the_release_the_repository_already_holds_change_
     log = (ROOT / "CHANGELOG.md").read_text()
     unreleased = log[log.index("## Unreleased\n"):log.index("\n## v")]
     if f"kept in the repository are those of v{version}." not in unreleased:
-        pytest.skip("the changelog line of the formula's version was released: nothing written by hand is at stake")
+        # once a release has taken that line with it, the case is put back as it was found: the line someone
+        # wrote by hand under "Unreleased", with the ticket after it
+        log = ("# Changelog\n\n## Unreleased\n\n### Changed\n\n- The Homebrew formula and the Arch Linux `PKGBUILD` kept in "
+               f"the repository are those of v{version}. (#479)\n" + log[log.index("\n## v"):])
     assets, root = tmp_path / "assets", tmp_path / "repository"
     assets.mkdir()
     (root / "Formula").mkdir(parents=True)
