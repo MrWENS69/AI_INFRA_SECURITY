@@ -835,11 +835,22 @@ def test_the_firewall_of_githubs_own_machines_as_the_rules_in_effect_read_it():
                                          "allow_inbound_rules": "True"} for name in ("Domain", "Private", "Public")]
         assert [n["category"] for n in w["networks"]] == ["Public"]
         rdp = next(r for r in w["firewall_rules"] if r["name"] == "RemoteDesktop-UserMode-In-TCP")
-        assert {key: value for key, value in rdp.items() if key not in ("package", "authentication")} == {
-            "name": "RemoteDesktop-UserMode-In-TCP", "group": "Remote Desktop", "action": "Allow",
-            "profiles": ["Domain", "Private", "Public"], "protocol": "TCP", "ports": ["3389"],
-            "remote": ["Any"], "program": "C:\\Windows\\system32\\svchost.exe", "service": "termservice",
-            "store": "Local"}
+        assert rdp == {"name": "RemoteDesktop-UserMode-In-TCP", "group": "Remote Desktop", "action": "Allow",
+                       "profiles": ["Domain", "Private", "Public"], "protocol": "TCP", "ports": ["3389"],
+                       "remote": ["Any"], "program": "C:\\Windows\\system32\\svchost.exe", "package": "",
+                       "package_family": "", "app_id": "", "service": "termservice",
+                       "authentication": "NotRequired", "store": "Local"}
+        # The rule Windows ships for one app, on every profile, with no port, no program and no service. Windows
+        # Server 2022 says which app in the package of the rule, Windows Server 2025 and Windows 11 in its package
+        # family, where the package reads empty: read without it, every port of those two was "let in from any
+        # address" (the first run on real machines failed on it).
+        app = next(r for r in w["firewall_rules"] if r["group"] == "Desktop App Web Viewer")
+        assert (app["protocol"], app["ports"], app["remote"], app["program"], app["service"]) == ("Any", ["Any"], ["Any"], "Any", "Any")
+        assert app["profiles"] == ["Domain", "Private", "Public"] and not host_windows._no_limit(app)
+        if label == "windows-server-2022":
+            assert app["package"].startswith("S-1-15-2-") and app["package_family"] == ""
+        else:
+            assert app["package"] == "" and app["package_family"] == "Microsoft.Win32WebViewHost_cw5n1h2txyewy"
         got = {port: host_windows.reach(host_windows.let_in(w, port)) for port in (3389, 5985, 5986, 445, 22)}
         assert got == {3389: "any-public", 5985: "limited", 5986: "any-public", 445: "none", 22: ssh}
         assert host_windows.let_in(w, 5985)["limited"] == {"Public": ["LocalSubnet"]}
@@ -976,3 +987,31 @@ def test_the_findings_follow_where_the_port_is_let_in_from():
     opened = _findings(inv)["host-sensitive-port-public"]
     assert opened.severity > redis.severity and opened.evidence == "firewall: any-public"
     assert "Windows Firewall lets port 6379 in from any address on the Public profile" in opened.description
+
+
+def test_the_rules_set_on_purpose_on_a_real_machine_are_each_told_apart():
+    """A real Windows Server 2025 on which the CI made six rules: a port from any address, one from one address,
+    one allowed and blocked, a range on the Private profile, one for IPsec peers, and a rule with no limit but
+    its address (192.0.2.20, a documentation address)."""
+    inv = windows.parse(_raw("windows-server-2025-firewall"), "lab", 1)
+    w = inv["windows"]
+    made = {r["name"]: r for r in w["firewall_rules"] if r["name"].startswith("aisec-")}
+    assert sorted(made) == ["aisec-all", "aisec-allow", "aisec-any", "aisec-block", "aisec-ipsec", "aisec-one", "aisec-range"]
+    assert made["aisec-ipsec"]["authentication"] == "Required" and made["aisec-any"]["authentication"] == "NotRequired"
+    assert host_windows._no_limit(made["aisec-all"]) and made["aisec-all"]["remote"] == ["192.0.2.20"]
+    assert (made["aisec-range"]["ports"], made["aisec-range"]["profiles"]) == (["9200-9210"], ["Private"])
+
+    def told(port):
+        verdict = host_windows.let_in(w, port)
+        return host_windows.reach(verdict), verdict["limited"].get("Public")
+
+    # with the rule for every port: what no rule named is let in from its address
+    assert told(6379) == ("any-public", None)
+    assert told(6380) == ("limited", ["192.0.2.10", "192.0.2.20"])
+    assert told(6381) == ("blocked", None)
+    assert told(6382) == ("limited", ["192.0.2.20", "peers that authenticate with IPsec"])
+    assert told(9205) == ("limited", ["192.0.2.20"]) and told(445) == ("limited", ["192.0.2.20"])
+    # without it
+    w["firewall_rules"] = [r for r in w["firewall_rules"] if r["name"] != "aisec-all"]
+    assert told(6380) == ("limited", ["192.0.2.10"]) and told(6382) == ("limited", ["peers that authenticate with IPsec"])
+    assert told(9205) == ("none", None) and told(445) == ("none", None) and told(3389) == ("any-public", None)

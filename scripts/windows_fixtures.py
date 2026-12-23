@@ -69,8 +69,12 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
     if isinstance(raw.get("firewall_rules"), dict) and raw["firewall_rules"].get("ok"):
         wanted = {"3389", "5985", "5986", "445", "22", "135", "RPCEPMap"}
         rules = raw["firewall_rules"]["value"]
-        on_ports = [r for r in rules if wanted & set(_texts(r.get("local_port"))) or str(r.get("name")).startswith("aisec-")]
-        no_port = [r for r in rules if _texts(r.get("local_port")) == ["Any"] and r.get("protocol") in ("TCP", "Any")][:4]
+        # ... and the rule Windows ships for one app on every profile: with no port, no program and no service, it is
+        # the one a real Windows Server 2025 showed to read like a rule with no limit when its app is not read
+        on_ports = [r for r in rules if wanted & set(_texts(r.get("local_port"))) or str(r.get("name")).startswith("aisec-")
+                    or r.get("group") == "Desktop App Web Viewer"]
+        no_port = [r for r in rules if _texts(r.get("local_port")) == ["Any"] and r.get("protocol") in ("TCP", "Any")
+                   and r not in on_ports][:4]
         for rule in on_ports + no_port:
             if "\\users\\" in str(rule.get("program")).lower():
                 rule["program"] = str(rule["program"]).rsplit("\\", 1)[-1]

@@ -1,0 +1,1513 @@
+{
+ "format": "aisec-windows-raw/1",
+ "powershell": "5.1.26100.34029",
+ "administrator": true,
+ "collected_at": "2026-12-23T14:28:08Z",
+ "version": {
+  "value": [
+   {
+    "ProductName": "Windows Server 2025 Datacenter",
+    "DisplayVersion": "24H2",
+    "CurrentBuild": "26100",
+    "UBR": 34034,
+    "EditionID": "ServerDatacenter",
+    "InstallationType": "Server"
+   }
+  ],
+  "ok": true
+ },
+ "system": {
+  "value": [
+   {
+    "OsName": "Microsoft Windows Server 2025 Datacenter",
+    "OsVersion": "10.0.26100",
+    "OsArchitecture": "64-bit",
+    "CsPartOfDomain": false,
+    "OsProductType": "Server",
+    "CsDomainRole": "StandaloneServer"
+   }
+  ],
+  "ok": true
+ },
+ "updates": {
+  "value": [
+   {
+    "HotFixID": "KB5137282",
+    "Description": "Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5143580",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5134634",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   }
+  ],
+  "ok": true
+ },
+ "software": {
+  "value": [
+   {
+    "DisplayName": "7-Zip 26.06 (x64)",
+    "DisplayVersion": "26.06",
+    "Publisher": "Igor Pavlov"
+   },
+   {
+    "DisplayName": "Miniconda3 py314_26.10.0-0 (Python 3.14.10 64-bit)",
+    "DisplayVersion": "py314_26.10.0-0",
+    "Publisher": "Anaconda, Inc."
+   },
+   {
+    "DisplayName": "Mozilla Firefox (x64 en-US)",
+    "DisplayVersion": "162.0",
+    "Publisher": "Mozilla"
+   },
+   {
+    "DisplayName": "Mozilla Maintenance Service",
+    "DisplayVersion": "162.0",
+    "Publisher": "Mozilla"
+   },
+   {
+    "DisplayName": "OpenSSL 3.6.5 (64-bit)",
+    "DisplayVersion": "3.6.5",
+    "Publisher": "OpenSSL Win64 Installer Team"
+   },
+   {
+    "DisplayName": "PostgreSQL 17 ",
+    "DisplayVersion": "17.12-4",
+    "Publisher": "PostgreSQL Global Development Group"
+   },
+   {
+    "DisplayName": "R for Windows 4.6.2",
+    "DisplayVersion": "4.6.2",
+    "Publisher": "R Core Team"
+   },
+   {
+    "DisplayName": "Rtools 4.5 (6768-6492)",
+    "DisplayVersion": "4.5.6768",
+    "Publisher": "The R Foundation"
+   }
+  ],
+  "ok": true
+ },
+ "services": {
+  "value": [
+   {
+    "Name": "Apache",
+    "DisplayName": "Apache",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "LocalSystem",
+    "PathName": "\"C:\\tools\\Apache24\\bin\\httpd.exe\" -k runservice"
+   },
+   {
+    "Name": "Dhcp",
+    "DisplayName": "DHCP Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "Dnscache",
+    "DisplayName": "DNS Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "EventLog",
+    "DisplayName": "Windows Event Log",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "LanmanServer",
+    "DisplayName": "Server",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k smbsvcs"
+   },
+   {
+    "Name": "LanmanWorkstation",
+    "DisplayName": "Workstation",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "mpssvc",
+    "DisplayName": "Windows Defender Firewall",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetworkFirewall -p"
+   },
+   {
+    "Name": "RemoteRegistry",
+    "DisplayName": "Remote Registry",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k localService -p"
+   },
+   {
+    "Name": "Schedule",
+    "DisplayName": "Task Scheduler",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   },
+   {
+    "Name": "Spooler",
+    "DisplayName": "Print Spooler",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\spoolsv.exe"
+   },
+   {
+    "Name": "sshd",
+    "DisplayName": "OpenSSH SSH Server",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\OpenSSH\\sshd.exe"
+   },
+   {
+    "Name": "TermService",
+    "DisplayName": "Remote Desktop Services",
+    "State": "Running",
+    "StartMode": "Manual",
+    "StartName": "NT Authority\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k termsvcs"
+   },
+   {
+    "Name": "W32Time",
+    "DisplayName": "Windows Time",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalService"
+   },
+   {
+    "Name": "WinDefend",
+    "DisplayName": "Microsoft Defender Antivirus Service",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe\""
+   },
+   {
+    "Name": "WinRM",
+    "DisplayName": "Windows Remote Management (WS-Management)",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "wuauserv",
+    "DisplayName": "Windows Update",
+    "State": "Running",
+    "StartMode": "Manual",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   }
+  ],
+  "ok": true
+ },
+ "administrators": {
+  "value": [
+   {
+    "Name": "WIN-LAB\\labadmin",
+    "ObjectClass": "User",
+    "PrincipalSource": "Local",
+    "SID": "S-1-5-21-0-0-0-500"
+   }
+  ],
+  "ok": true
+ },
+ "users": {
+  "value": [
+   {
+    "Name": "DefaultAccount",
+    "Enabled": false,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-503"
+   },
+   {
+    "Name": "Guest",
+    "Enabled": false,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-501"
+   },
+   {
+    "Name": "labadmin",
+    "Enabled": true,
+    "PasswordRequired": true,
+    "PasswordLastSet": "2026-12-23T14:25:50Z",
+    "PasswordExpires": "2027-02-03T14:25:50Z",
+    "LastLogon": "2026-12-23T14:26:49Z",
+    "SID": "S-1-5-21-0-0-0-500"
+   },
+   {
+    "Name": "WDAGUtilityAccount",
+    "Enabled": false,
+    "PasswordRequired": true,
+    "PasswordLastSet": "2026-12-09T20:59:45Z",
+    "PasswordExpires": "2027-01-20T20:59:45Z",
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-504"
+   }
+  ],
+  "ok": true
+ },
+ "firewall": {
+  "value": [
+   {
+    "Name": "Domain",
+    "Enabled": "True",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   },
+   {
+    "Name": "Private",
+    "Enabled": "True",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   },
+   {
+    "Name": "Public",
+    "Enabled": "True",
+    "DefaultInboundAction": "NotConfigured",
+    "DefaultOutboundAction": "NotConfigured"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_active": {
+  "value": [
+   {
+    "Name": "Domain",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Private",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   },
+   {
+    "Name": "Public",
+    "Enabled": "True",
+    "DefaultInboundAction": "Block",
+    "AllowInboundRules": "True"
+   }
+  ],
+  "ok": true
+ },
+ "networks": {
+  "value": [
+   {
+    "InterfaceAlias": "Ethernet 3",
+    "NetworkCategory": "Public"
+   }
+  ],
+  "ok": true
+ },
+ "firewall_rules": {
+  "value": [
+   {
+    "name": "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy-In-Allow-ServerCapability",
+    "group": "Work or school account",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "Microsoft.Win32WebViewHost_cw5n1h2txyewy-In-Allow-ServerCapability",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "Microsoft.Win32WebViewHost_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "OpenSSH-Server-In-TCP",
+    "group": "OpenSSH Server",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "22"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\OpenSSH\\sshd.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-Shadow-In-TCP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\RdpSa.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-TCP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "RemoteDesktop-UserMode-In-UDP",
+    "group": "Remote Desktop",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "UDP",
+    "local_port": [
+     "3389"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "RPCEPMap"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
+    "group": "Hyper-V Management Clients",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "135"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Domain, Private",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WINRM-HTTP-In-TCP-PUBLIC",
+    "group": "Windows Remote Management",
+    "action": "Allow",
+    "profile": "Public",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5985"
+    ],
+    "remote_address": [
+     "LocalSubnet"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WiFiDirect-KM-Driver-In-TCP",
+    "group": "WLAN Service - WFD Services Kernel Mode Driver Rules",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "WirelessDisplay-In-TCP",
+    "group": "Wireless Display",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "C:\\Windows\\system32\\WUDFHost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-all",
+    "group": "",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "192.0.2.20"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-allow",
+    "group": "",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "6381"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-any",
+    "group": "",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "6379"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-block",
+    "group": "",
+    "action": "Block",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "6381"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-ipsec",
+    "group": "",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "6382"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "Required"
+   },
+   {
+    "name": "aisec-one",
+    "group": "",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "6380"
+    ],
+    "remote_address": [
+     "192.0.2.10"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "aisec-range",
+    "group": "",
+    "action": "Allow",
+    "profile": "Private",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "9200-9210"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{73594E79-DCD8-463C-AA64-13611DCDF4D2}",
+    "group": "None",
+    "action": "Allow",
+    "profile": "Any",
+    "store": "Local",
+    "protocol": "TCP",
+    "local_port": [
+     "5986"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   }
+  ],
+  "ok": true
+ },
+ "shares": {
+  "value": [
+   {
+    "Name": "ADMIN$",
+    "Path": "C:\\Windows",
+    "Description": "Remote Admin",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "C$",
+    "Path": "C:\\",
+    "Description": "Default share",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "D$",
+    "Path": "D:\\",
+    "Description": "Default share",
+    "Special": true,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "IPC$",
+    "Path": "",
+    "Description": "Remote IPC",
+    "Special": true,
+    "ShareType": "InterprocessCommunication"
+   }
+  ],
+  "ok": true
+ },
+ "share_access": {
+  "value": [
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   }
+  ],
+  "ok": true
+ },
+ "share_paths": {
+  "value": [],
+  "ok": true
+ },
+ "smb_server": {
+  "value": [
+   {
+    "EnableSMB1Protocol": false,
+    "EnableSMB2Protocol": true,
+    "RequireSecuritySignature": false,
+    "EncryptData": false,
+    "RejectUnencryptedAccess": true
+   }
+  ],
+  "ok": true
+ },
+ "listening": {
+  "value": [
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 22,
+    "OwningProcess": 3884
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 22,
+    "OwningProcess": 3884
+   },
+   {
+    "LocalAddress": "192.0.2.10",
+    "LocalPort": 53,
+    "OwningProcess": 3760
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 80,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 135,
+    "OwningProcess": 1068
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 135,
+    "OwningProcess": 1068
+   },
+   {
+    "LocalAddress": "192.0.2.10",
+    "LocalPort": 139,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 445,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 1801,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 1801,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2103,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2103,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2105,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2105,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2107,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2107,
+    "OwningProcess": 3864
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 2179,
+    "OwningProcess": 1980
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 2179,
+    "OwningProcess": 1980
+   },
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 3389,
+    "OwningProcess": 1296
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 3389,
+    "OwningProcess": 1296
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 5985,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 5986,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 47001,
+    "OwningProcess": 4
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop": {
+  "value": [
+   {
+    "fDenyTSConnections": 0
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop_settings": {
+  "value": [
+   {
+    "TerminalName": "RDP-Tcp",
+    "UserAuthenticationRequired": 1,
+    "SecurityLayer": 2,
+    "MinEncryptionLevel": 3,
+    "PolicySourceUserAuthenticationRequired": 0,
+    "PolicySourceSecurityLayer": 0,
+    "PolicySourceMinEncryptionLevel": 0
+   }
+  ],
+  "ok": true
+ },
+ "service_paths": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-1-0",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24\\bin",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24\\bin\\httpd.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH\\sshd.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\spoolsv.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\svchost.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "winrm": {
+  "value": [
+   {
+    "Name": "WinRM",
+    "Status": "Running",
+    "StartType": "Automatic"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_settings": {
+  "value": [
+   {
+    "AllowUnencrypted": "false",
+    "AllowRemoteAccess": "true",
+    "Basic": "true",
+    "Kerberos": "true",
+    "Negotiate": "true",
+    "Certificate": "false",
+    "CredSSP": "false",
+    "CbtHardeningLevel": "Relaxed"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_listeners": {
+  "value": [
+   {
+    "Transport": "HTTPS",
+    "Address": "*",
+    "Port": "5986",
+    "Enabled": "true"
+   },
+   {
+    "Transport": "HTTP",
+    "Address": "*",
+    "Port": "5985",
+    "Enabled": "true"
+   }
+  ],
+  "ok": true
+ }
+}

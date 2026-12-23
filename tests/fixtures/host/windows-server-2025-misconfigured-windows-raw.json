@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": true,
- "collected_at": "2026-12-23T14:04:55Z",
+ "collected_at": "2026-12-23T14:28:08Z",
  "version": {
   "value": [
    {
@@ -277,8 +277,8 @@
     "Name": "pw-user",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T14:04:33Z",
-    "PasswordExpires": "2027-02-03T14:04:33Z",
+    "PasswordLastSet": "2026-12-23T14:27:49Z",
+    "PasswordExpires": "2027-02-03T14:27:49Z",
     "LastLogon": null,
     "SID": "S-1-5-21-0-0-0-1004"
    },
@@ -304,9 +304,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T14:03:09Z",
-    "PasswordExpires": "2027-02-03T14:03:09Z",
-    "LastLogon": "2026-12-23T14:03:59Z",
+    "PasswordLastSet": "2026-12-23T14:26:29Z",
+    "PasswordExpires": "2027-02-03T14:26:29Z",
+    "LastLogon": "2026-12-23T14:27:27Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -392,7 +392,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "RPCSS"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "RPCSS",
+    "authentication": "NotRequired"
    },
    {
     "name": "FileServer-ServerManager-SMB-TCP-In",
@@ -408,7 +412,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy-In-Allow-ServerCapability",
@@ -424,7 +432,31 @@
      "Any"
     ],
     "program": "Any",
-    "service": "Any"
+    "package": "",
+    "package_family": "Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "Microsoft.Win32WebViewHost_cw5n1h2txyewy-In-Allow-ServerCapability",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "Microsoft.Win32WebViewHost_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "OpenSSH-Server-In-TCP",
@@ -440,7 +472,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\OpenSSH\\sshd.exe",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-Shadow-In-TCP",
@@ -456,7 +492,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\RdpSa.exe",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-TCP",
@@ -472,7 +512,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-UDP",
@@ -488,7 +532,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
@@ -504,7 +552,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
@@ -520,7 +572,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
@@ -536,7 +592,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP",
@@ -552,7 +612,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP-PUBLIC",
@@ -568,7 +632,11 @@
      "LocalSubnet"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "WiFiDirect-KM-Driver-In-TCP",
@@ -584,7 +652,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "WirelessDisplay-In-TCP",
@@ -600,23 +672,31 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\WUDFHost.exe",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
-    "name": "{540914BC-8D3A-42AF-A62F-74A0FF2495C7}",
+    "name": "{3CB8329F-9378-4E8F-82AD-FC90A642C7A0}",
     "group": "File and Printer Sharing (Restrictive)",
     "action": "Allow",
     "profile": "Public",
     "store": "Local",
     "protocol": "TCP",
     "local_port": [
-     "445"
+     "RPCEPMap"
     ],
     "remote_address": [
      "Any"
     ],
-    "program": "System",
-    "service": "Any"
+    "program": "C:\\Windows\\system32\\svchost.exe",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "{73594E79-DCD8-463C-AA64-13611DCDF4D2}",
@@ -632,23 +712,31 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
-    "name": "{9F8F38F6-4CC8-4AD8-A291-715951C325D8}",
+    "name": "{D2C532DA-056D-439E-B423-A78A974C3DAC}",
     "group": "File and Printer Sharing (Restrictive)",
     "action": "Allow",
     "profile": "Public",
     "store": "Local",
     "protocol": "TCP",
     "local_port": [
-     "RPCEPMap"
+     "445"
     ],
     "remote_address": [
      "Any"
     ],
-    "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "Rpcss"
+    "program": "System",
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    }
   ],
   "ok": true
@@ -877,17 +965,17 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3852
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3852
+    "OwningProcess": 3952
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3740
+    "OwningProcess": 3792
    },
    {
     "LocalAddress": "::",
@@ -897,12 +985,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1084
+    "OwningProcess": 1064
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1084
+    "OwningProcess": 1064
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -917,42 +1005,42 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3928
+    "OwningProcess": 3908
    },
    {
     "LocalAddress": "0.0.0.0",
@@ -967,12 +1055,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1320
+    "OwningProcess": 1316
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1320
+    "OwningProcess": 1316
    },
    {
     "LocalAddress": "::",

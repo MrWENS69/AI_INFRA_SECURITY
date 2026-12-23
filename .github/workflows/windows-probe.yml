@@ -316,7 +316,7 @@ jobs:
           cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-firewall.json"
           $raw = Get-Content out\raw-firewall.json -Raw -Encoding UTF8 | ConvertFrom-Json
           $raw.firewall_rules.value | Where-Object { $_.name -like "aisec-*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Depth 4 -Compress)" }
-          "rules made for an app package: $(@($raw.firewall_rules.value | Where-Object { $_.package }).Count); authentication values: $(($raw.firewall_rules.value | Group-Object authentication | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "rules made for one app: $(@($raw.firewall_rules.value | Where-Object { $_.package -or $_.package_family }).Count); authentication values: $(($raw.firewall_rules.value | Group-Object authentication | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
           uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall-open.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run python scripts/windows_exposure_check.py out\windows-host-firewall-open.json --port 445=limited --port 9205=limited --port 6379=any-public --port 6381=blocked

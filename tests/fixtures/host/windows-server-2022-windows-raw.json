@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.20348.6016",
  "administrator": true,
- "collected_at": "2026-12-23T14:04:32Z",
+ "collected_at": "2026-12-23T14:27:47Z",
  "version": {
   "value": [
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T14:03:15Z",
-    "PasswordExpires": "2027-02-03T14:03:15Z",
-    "LastLogon": "2026-12-23T14:04:19Z",
+    "PasswordLastSet": "2026-12-23T14:23:15Z",
+    "PasswordExpires": "2027-02-03T14:23:15Z",
+    "LastLogon": "2026-12-23T14:24:16Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -375,7 +375,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\RdpSa.exe",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-TCP",
@@ -391,7 +395,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-UDP",
@@ -407,7 +415,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
@@ -423,7 +435,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
@@ -439,7 +455,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
@@ -455,7 +475,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP",
@@ -471,7 +495,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP-PUBLIC",
@@ -487,7 +515,11 @@
      "LocalSubnet"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "{1149BF8A-81AE-4FEB-9302-4398EE867558}",
@@ -503,7 +535,11 @@
      "Any"
     ],
     "program": "Any",
-    "service": "Any"
+    "package": "S-1-15-2-2434737943-167758768-3180539153-984336765-1107280622-3591121930-2677285773",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "{3668A91C-DF3B-49E3-AB55-C6AD302F199C}",
@@ -519,7 +555,11 @@
      "Any"
     ],
     "program": "Any",
-    "service": "Any"
+    "package": "S-1-15-2-1910091885-1573563583-1104941280-2418270861-3411158377-2822700936-2990310272",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "{BD0FEE88-B896-43CF-8018-0C4A88226197}",
@@ -535,7 +575,31 @@
      "Any"
     ],
     "program": "Any",
-    "service": "Any"
+    "package": "S-1-15-2-515815643-2845804217-1874292103-218650560-777617685-4287762684-137415000",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{DD93DEA3-CBA9-4275-BE40-4952A0A984EC}",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-1310292540-1029022339-4008023048-2190398717-53961996-4257829345-603366646",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "{F1F650CE-462B-4753-ABF6-DC429397ADEF}",
@@ -551,7 +615,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    }
   ],
   "ok": true
@@ -699,7 +767,7 @@
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3816
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
@@ -709,12 +777,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 940
+    "OwningProcess": 708
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 940
+    "OwningProcess": 708
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -729,62 +797,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3848
+    "OwningProcess": 3772
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1824
+    "OwningProcess": 1792
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1824
+    "OwningProcess": 1792
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1160
+    "OwningProcess": 1144
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1160
+    "OwningProcess": 1144
    },
    {
     "LocalAddress": "::",

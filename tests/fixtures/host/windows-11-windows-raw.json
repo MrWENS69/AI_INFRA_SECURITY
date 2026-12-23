@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.10248",
  "administrator": true,
- "collected_at": "2026-12-23T14:05:14Z",
+ "collected_at": "2026-12-23T14:28:13Z",
  "version": {
   "value": [
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T14:03:14Z",
+    "PasswordLastSet": "2026-12-23T14:25:54Z",
     "PasswordExpires": null,
-    "LastLogon": "2026-12-23T14:04:19Z",
+    "LastLogon": "2026-12-23T14:26:46Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -362,6 +362,26 @@
  "firewall_rules": {
   "value": [
    {
+    "name": "Microsoft.Win32WebViewHost_cw5n1h2txyewyS-1-5-18-In-Allow-ServerCapability",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "",
+    "package_family": "Microsoft.Win32WebViewHost_cw5n1h2txyewy",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
     "name": "NETDIS-UPnPHost-In-TCP-Teredo",
     "group": "Network Discovery",
     "action": "Allow",
@@ -375,7 +395,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteAssistance-DCOM-In-TCP-NoScope-Active",
@@ -391,7 +415,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteAssistance-RAServer-In-TCP-NoScope-Active",
@@ -407,7 +435,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\raserver.exe",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-TCP",
@@ -423,7 +455,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "RemoteDesktop-UserMode-In-UDP",
@@ -439,7 +475,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "termservice"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "termservice",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-VMMS-RPC-EPMAP-In-NoScope",
@@ -455,7 +495,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRT-WMI-RPCSS-In-TCP-NoScope",
@@ -471,7 +515,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "VIRTCL-WMI-RPCSS-In-TCP-NoScope",
@@ -487,7 +535,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "rpcss"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "rpcss",
+    "authentication": "NotRequired"
    },
    {
     "name": "WFDPRINT-SCAN-In-Active",
@@ -503,7 +555,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\svchost.exe",
-    "service": "stisvc"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "stisvc",
+    "authentication": "NotRequired"
    },
    {
     "name": "WFDPRINT-SPOOL-In-Active",
@@ -519,7 +575,11 @@
      "Any"
     ],
     "program": "C:\\Windows\\system32\\spoolsv.exe",
-    "service": "Spooler"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Spooler",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP",
@@ -535,7 +595,11 @@
      "LocalSubnet"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "WINRM-HTTP-In-TCP-NoScope",
@@ -551,7 +615,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    },
    {
     "name": "{650E5346-A393-4906-A993-012B6634076F}",
@@ -567,7 +635,11 @@
      "Any"
     ],
     "program": "System",
-    "service": "Any"
+    "package": "",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
    }
   ],
   "ok": true
@@ -715,12 +787,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1144
+    "OwningProcess": 1172
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1144
+    "OwningProcess": 1172
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -735,27 +807,27 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 972
+    "OwningProcess": 984
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 972
+    "OwningProcess": 984
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 3408
+    "OwningProcess": 2492
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 3408
+    "OwningProcess": 2492
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 5040,
-    "OwningProcess": 5704
+    "OwningProcess": 6544
    },
    {
     "LocalAddress": "::",
