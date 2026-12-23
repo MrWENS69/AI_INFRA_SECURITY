@@ -189,3 +189,79 @@ def test_cycle_with_inventory_and_alerts_proposes_one_quarantine(tmp_path):
                    and "quarantine-pod" in json.loads(p["data"])["policy"]]
     assert len(quarantines) == 1 and quarantines[0]["title"].startswith("Quarantine k8s pod ci/builder")
     assert len(json.loads(quarantines[0]["data"]).get("also_for", [])) == 2      # the other two alerts
+
+
+# ---------------------------------------------------------------- the rollback command (#445)
+def _proposed(tmp_path):
+    kb = KnowledgeBase(tmp_path / "kb.db")
+    alerts = _alerts()
+    link_kubernetes(alerts, [_inventory()])
+    kb.record_findings(kb.start_run({"falco"}), alerts)
+    return kb, kb.save_proposal(1, RemediationAgent().propose(alerts[0]))
+
+
+@pytest.mark.parametrize("status", ["proposed", "pending-approval", "approved", "rejected", "rolled-back"])
+def test_only_a_fix_that_was_applied_is_rolled_back(tmp_path, status):
+    """Reproduced first: on a fix that was only proposed, the rollback answered "not quarantined", sent nothing, and
+    still set the fix to rolled-back and wrote it in the audit trail."""
+    kb, pid = _proposed(tmp_path)
+    kb.set_proposal_status(pid, status)
+    recon = _Recon({})
+    with pytest.raises(ExecutionRefused, match=f"is {status}: only a fix that was applied is rolled back"):
+        KubernetesExecutor(kb, recon).rollback(pid, execute=True)
+    assert recon.calls == [] and kb.get_proposal(pid)["status"] == status
+    assert not [e for e in kb.events() if e["action"] == "kubernetes-rolled-back"]
+
+
+@pytest.mark.parametrize("status", ["applied-verified", "applied-unverified"])
+def test_a_fix_that_was_applied_is_rolled_back_as_before(tmp_path, status):
+    kb, pid = _proposed(tmp_path)
+    kb.set_proposal_status(pid, status)
+    pod = {"metadata": {"name": "builder", "resourceVersion": "9", "labels": {QUARANTINE_LABEL: "builder"},
+                        "annotations": {"aisec.io/original-labels": json.dumps({"app": "builder"})}}}
+    recon = _Recon({"/api/v1/namespaces/ci/pods/builder": pod})
+    executor = KubernetesExecutor(kb, recon)
+    assert not executor.rollback(pid)["executed"] and kb.get_proposal(pid)["status"] == status     # the dry run
+    assert executor.rollback(pid, execute=True)["executed"] and kb.get_proposal(pid)["status"] == "rolled-back"
+    assert [e["action"] for e in kb.events() if e["action"] == "kubernetes-rolled-back"] == ["kubernetes-rolled-back"]
+
+
+def test_the_rollback_command_says_what_went_wrong_in_one_line(tmp_path, capsys, monkeypatch):
+    """Reproduced first: a number that is not a fix, and a cluster that does not answer, ended in a traceback."""
+    from conftest import closed_port
+
+    from aisec.cli import main
+
+    kb, pid = _proposed(tmp_path)
+    kb.set_proposal_status(pid, "applied-verified")
+    path = str(tmp_path / "kb.db")
+
+    assert main(["approvals", "rollback", "999", "--kb", path, "--api", "http://127.0.0.1:9"]) == 2
+    said = capsys.readouterr()
+    assert said.out == "" and said.err.startswith("no proposal 999 in the knowledge base") and "Traceback" not in said.err
+
+    # the cluster of the plan, which does not answer: a port of this machine where nothing listens
+    with closed_port() as port:
+        data = json.loads(kb.db.execute("SELECT data FROM proposals WHERE id = ?", (pid,)).fetchone()["data"])
+        data["policy"] = json.dumps({**json.loads(data["policy"]), "cluster": f"127.0.0.1:{port}"})
+        kb.db.execute("UPDATE proposals SET data = ? WHERE id = ?", (json.dumps(data), pid))
+        kb.db.commit()
+        api = f"http://127.0.0.1:{port}"
+        for extra, after in (([], "Nothing was changed: it was a dry run."),
+                             (["--execute"], "It may have failed after changing something")):
+            assert main(["approvals", "rollback", str(pid), "--kb", path, "--api", api, *extra]) == 2
+            said = capsys.readouterr()
+            assert said.out == "" and said.err.startswith("the fix was not rolled back, the cluster failed: ")
+            assert after in said.err and "Traceback" not in said.err and said.err.count("\n") == 1
+        assert kb.get_proposal(pid)["status"] == "applied-verified"
+
+        # a fix that was not applied: refused, exit code 1, as `apply` refuses
+        kb.set_proposal_status(pid, "approved")
+        assert main(["approvals", "rollback", str(pid), "--kb", path, "--api", api, "--execute"]) == 1
+        assert "only a fix that was applied is rolled back" in capsys.readouterr().err
+        kb.set_proposal_status(pid, "applied-verified")
+
+    # a kubeconfig that is not there
+    assert main(["approvals", "rollback", str(pid), "--kb", path, "--kubeconfig", str(tmp_path / "none.yaml")]) == 2
+    said = capsys.readouterr()
+    assert said.err.rstrip().endswith("nothing was run") and "Traceback" not in said.err

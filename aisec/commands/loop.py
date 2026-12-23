@@ -235,12 +235,25 @@ def _rollback_kubernetes(kb, args) -> int:
     from aisec.remediations.custodian import ExecutionRefused
     from aisec.remediations.kubernetes import KubernetesExecutor
 
-    recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
     try:
+        recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
         result = KubernetesExecutor(kb, recon).rollback(args.id, execute=args.execute, who=args.by)
     except ExecutionRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 1
+    except KeyError:
+        print(f"no proposal {args.id} in the knowledge base {args.kb}: nothing was run (`aisec approvals list`)",
+              file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:        # the kubeconfig is not there
+        print(f"{exc}: nothing was run", file=sys.stderr)
+        return 2
+    except (RuntimeError, OSError, ValueError) as exc:
+        # a cluster that does not answer or that fails: one line, and what is known of what was changed
+        after = ("It may have failed after changing something: check the cluster before running it again."
+                 if args.execute else "Nothing was changed: it was a dry run.")
+        print(f"the fix was not rolled back, the cluster failed: {_tool_said(exc)}. {after}", file=sys.stderr)
+        return 2
     print(f"server-side dry-run: {'; '.join(result['dryrun'])}")
     if result["executed"]:
         print(f"rolled back: {'; '.join(result['applied'])}")
