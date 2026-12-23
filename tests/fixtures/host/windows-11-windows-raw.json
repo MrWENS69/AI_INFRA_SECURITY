@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.10248",
  "administrator": true,
- "collected_at": "2026-12-23T14:28:13Z",
+ "collected_at": "2026-12-23T15:53:56Z",
  "version": {
   "value": [
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T14:25:54Z",
+    "PasswordLastSet": "2026-12-23T15:51:07Z",
     "PasswordExpires": null,
-    "LastLogon": "2026-12-23T14:26:46Z",
+    "LastLogon": "2026-12-23T15:52:12Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -807,27 +807,27 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 984
+    "OwningProcess": 2040
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 984
+    "OwningProcess": 2040
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 2492
+    "OwningProcess": 3408
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 2492
+    "OwningProcess": 3408
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 5040,
-    "OwningProcess": 6544
+    "OwningProcess": 11252
    },
    {
     "LocalAddress": "::",
@@ -1358,6 +1358,858 @@
    },
    {
     "path": "C:\\Windows\\system32\\svchost.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "settings": {
+  "value": [
+   {
+    "id": "wdigest",
+    "name": "UseLogonCredential",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "RunAsPPL",
+    "key_found": true,
+    "present": true,
+    "value": "2",
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "NoLMHash",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "LmCompatibilityLevel",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "LimitBlankPasswordUse",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "EnableLUA",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "ConsentPromptBehaviorAdmin",
+    "key_found": true,
+    "present": true,
+    "value": "0",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "LocalAccountTokenFilterPolicy",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "FilterAdministratorToken",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "installer_machine",
+    "name": "AlwaysInstallElevated",
+    "key_found": false,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "installer_user",
+    "name": "AlwaysInstallElevated",
+    "key_found": false,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "winlogon",
+    "name": "AutoAdminLogon",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "winlogon",
+    "name": "DefaultPassword",
+    "key_found": true,
+    "present": true,
+    "value": null,
+    "error": null
+   }
+  ],
+  "ok": true
+ },
+ "defender_status": {
+  "value": [
+   {
+    "running_mode": "Normal",
+    "service": "True",
+    "antivirus": "True",
+    "real_time": "True",
+    "behavior_monitor": "True",
+    "on_access": "True",
+    "tamper_protected": "True",
+    "signature_age": "10",
+    "signatures_out_of_date": "True",
+    "signatures_updated": "2026-12-13T13:09:35Z",
+    "product_version": "4.18.26100.4"
+   }
+  ],
+  "ok": true
+ },
+ "defender_preferences": {
+  "value": [
+   {
+    "disable_realtime": "False",
+    "exclusion_paths": [
+     "C:\\",
+     "D:\\"
+    ],
+    "exclusion_extensions": [],
+    "exclusion_processes": []
+   }
+  ],
+  "ok": true
+ },
+ "defender_exclusions": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "D:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "tasks": {
+  "value": [
+   {
+    "path": "\\",
+    "name": "HostedComputeAgent",
+    "user": "labadmin",
+    "sid": "S-1-5-21-0-0-0-500",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent",
+    "program": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent",
+    "resolved": true
+   },
+   {
+    "path": "\\",
+    "name": "primer",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\ProgramData\\GitHub\\Primer\\primer.exe",
+    "program": "C:\\ProgramData\\GitHub\\Primer\\primer.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\GoogleSystem\\GoogleUpdater\\",
+    "name": "GoogleUpdaterTaskSystem159.0.8140.0{8AA56631-607A-4479-BCA6-BBF520B488F8}",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "\"C:\\Program Files (x86)\\Google\\GoogleUpdater\\159.0.8140.0\\updater.exe\"",
+    "program": "C:\\Program Files (x86)\\Google\\GoogleUpdater\\159.0.8140.0\\updater.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\AppID\\",
+    "name": "PolicyConverter",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%windir%\\system32\\appidpolicyconverter.exe",
+    "program": "C:\\Windows\\system32\\appidpolicyconverter.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\AppID\\",
+    "name": "VerifiedPublisherCertStoreCheck",
+    "user": "LOCAL SERVICE",
+    "sid": "S-1-5-19",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%windir%\\system32\\appidcertstorecheck.exe",
+    "program": "C:\\Windows\\system32\\appidcertstorecheck.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Application Experience\\",
+    "name": "SdbinstMergeDbTask",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%windir%\\system32\\sdbinst.exe",
+    "program": "C:\\Windows\\system32\\sdbinst.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\UpdateOrchestrator\\",
+    "name": "USO_UxBroker",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%systemroot%\\system32\\MusNotification.exe",
+    "program": "C:\\Windows\\system32\\MusNotification.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Windows Defender\\",
+    "name": "Windows Defender Cache Maintenance",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "program": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Windows Defender\\",
+    "name": "Windows Defender Cleanup",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "program": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Windows Defender\\",
+    "name": "Windows Defender Verification",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "program": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "resolved": true
+   }
+  ],
+  "ok": true
+ },
+ "task_paths": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Program Files (x86)",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Program Files (x86)\\Google",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Program Files (x86)\\Google\\GoogleUpdater",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Program Files (x86)\\Google\\GoogleUpdater\\159.0.8140.0",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Program Files (x86)\\Google\\GoogleUpdater\\159.0.8140.0\\updater.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\GitHub",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": true,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\GitHub\\HostedComputeAgent",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": true,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\GitHub\\Primer",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": true,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\GitHub\\Primer\\primer.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-1-0",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpCmdRun.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\appidcertstorecheck.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\appidpolicyconverter.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\MusNotification.exe",
+    "kind": "file",
+    "exists": false,
+    "error": null,
+    "rules": []
+   },
+   {
+    "path": "C:\\Windows\\system32\\sdbinst.exe",
     "kind": "file",
     "exists": true,
     "error": null,

@@ -79,6 +79,31 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
             if "\\users\\" in str(rule.get("program")).lower():
                 rule["program"] = str(rule["program"]).rsplit("\\", 1)[-1]
         raw["firewall_rules"]["value"] = sorted(on_ports + no_port, key=lambda r: str(r.get("name")))
+    # the scheduled tasks with high rights (#474): the ones whose program is outside the Windows folder, the first
+    # three under it, those whose program does not exist, and the ones a job makes; an account of the machine is
+    # renamed and its identifier made neutral, as everywhere else. Who may write: their programs and the folders
+    # above them.
+    if isinstance(raw.get("tasks"), dict) and raw["tasks"].get("ok"):
+        tasks = raw["tasks"]["value"]
+        paths = raw["task_paths"]["value"] if isinstance(raw.get("task_paths"), dict) and raw["task_paths"].get("ok") else []
+        missing = {str(e.get("path")).lower() for e in paths if not e.get("exists")}
+        outside = [t for t in tasks if "\\windows\\" not in str(t.get("program")).lower() or str(t.get("name")).startswith("aisec-")
+                   or str(t.get("program")).lower() in missing]
+        inside = [t for t in tasks if t not in outside][:3]
+        for task in outside + inside:
+            if str(task.get("sid") or "").startswith("S-1-5-21-"):
+                task["user"], task["sid"] = account(task["user"]), identifier(task["sid"])
+        raw["tasks"]["value"] = sorted(outside + inside, key=lambda t: (str(t.get("path")), str(t.get("name"))))
+        if paths:
+            wanted = set()
+            for task in raw["tasks"]["value"]:
+                path = str(task.get("program") or "")
+                while path and path.lower() not in wanted:
+                    wanted.add(path.lower())
+                    parent = path.rsplit("\\", 1)[0] if "\\" in path.rstrip("\\") else ""
+                    path = parent + "\\" if parent.endswith(":") else parent
+            raw["task_paths"]["value"] = sorted((e for e in paths if str(e.get("path") or "").lower() in wanted),
+                                                key=lambda e: str(e["path"]).lower())
     software = [s for s in raw["software"]["value"] if s.get("DisplayVersion")
                 and not IP_LIKE.match(str(s["DisplayVersion"])) and str(s["DisplayName"]).isascii()]
     raw["software"]["value"] = software[:8]

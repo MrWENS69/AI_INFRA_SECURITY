@@ -67,8 +67,29 @@ documents of that value; the three real machines of the CI and a machine set wro
   the DefaultInboundAction parameter value" (Set-NetFirewallProfile, AllowInboundRules). And Public is how
   Windows classes a network, not what reaches the host: a filter outside it is not seen.
 
-Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
-that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
+* hardening settings of the registry, each read as present or absent. Most are absent on a real host, and the
+  rule then follows the default Microsoft documents. Credentials (#470): WDigest "defaults to 0 when the registry
+  entry is not present" since Windows 8.1 and Windows Server 2012 R2; the LAN Manager level of a server is "Send
+  NTLMv2 response only"; "Do not store LAN Manager hash value" and "Limit local account use of blank passwords"
+  are Enabled; LSASS runs as a protected process only where it was asked to (a Windows Server ships without it).
+* settings that hand out administrator rights (#471). Read on real machines (GitHub's images): the remote
+  restriction on local accounts is lifted (LocalAccountTokenFilterPolicy 1: "This value builds an elevated
+  token") and administrators elevate without a prompt. AlwaysInstallElevated is "equivalent to granting full
+  administrative rights" when set "under both" the machine key and the user key: the user key read is the one
+  of the account that ran the inventory.
+* a password kept for automatic logon (#472): "the password is stored in the registry in plain text ... can be
+  remotely read by the Authenticated Users group". GitHub's images have one. It is never read: the script lists
+  the names of the values of the key, and only says whether it is there.
+* Microsoft Defender (#473): real-time protection off while Defender is the antivirus that runs (AMRunningMode
+  Normal; in passive mode it stands beside another one), signatures out of date by Microsoft's own flag, and an
+  exclusion that covers a drive or a folder any account can write. A host where Defender does not answer is not
+  looked at, never "a host with no antivirus".
+* scheduled tasks that run as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level (#474), whose
+  program the groups any account is in can replace: the same reading as the services. Their arguments are not
+  read. An account that is not an administrator sees fewer tasks (27 of 37 on a real Windows Server 2025).
+
+Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
+``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
 every address for RPC and file sharing, behind its firewall.
 """
@@ -86,10 +107,16 @@ NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "l
           "remote_desktop": "the Remote Desktop setting",
           "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
           "service_paths": "who may write the programs of the services",
-          "shares": "the shares", "smb_server": "how the SMB server is set"}
+          "shares": "the shares", "smb_server": "how the SMB server is set",
+          "settings": "the hardening settings of the registry",
+          "defender_status": "the state of Microsoft Defender",
+          "tasks": "the scheduled tasks that run with high rights"}
 # parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
 WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
-         "winrm_settings": "what the WinRM service accepts"}
+         "winrm_settings": "what the WinRM service accepts",
+         "defender_preferences": "what Microsoft Defender excludes from scanning",
+         "defender_exclusions": "who may write the folders Microsoft Defender excludes",
+         "task_paths": "who may write the programs of the scheduled tasks"}
 # the firewall profile a network of that category is on (Get-NetConnectionProfile, NetworkCategory)
 CATEGORY = {"Public": "Public", "Private": "Private", "DomainAuthenticated": "Domain"}
 NAMED = {135: "RPCEPMap"}       # a word Windows uses in a rule in place of a port number
@@ -167,6 +194,12 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
 
     _services(windows, add, not_tested, "service_paths" in unread)
+    if _settings_read(windows, not_tested, unread):
+        _credentials(windows, add)
+        _elevation(windows, add)
+        _autologon(windows, add)
+    _defender(windows, add, not_tested, unread)
+    _tasks(windows, add, not_tested, unread)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -646,3 +679,258 @@ def _services(windows: dict, add: Callable, not_tested: Callable, unread: bool) 
 
 def _names(groups: list[str]) -> str:
     return " and ".join(groups)
+
+
+# ------------------------------------------------------------ hardening settings of the registry (#470, #471, #472)
+def setting(windows: dict, key: str) -> str | None:
+    """The value of a registry setting as text, None when it is absent (or was never read: a stored password)."""
+    entry = (windows.get("settings") or {}).get(key) or {}
+    return str(entry.get("value")) if entry.get("present") and entry.get("value") is not None else None
+
+
+def _said(windows: dict, key: str) -> str:
+    value = setting(windows, key)
+    return f"{key.split('.', 1)[1]}: {value if value is not None else 'absent'}"
+
+
+def _decided(windows: dict, key: str) -> bool:
+    """Whether the setting was read: one whose key could not be opened is not an absent one."""
+    return not ((windows.get("settings") or {}).get(key) or {}).get("error")
+
+
+def _settings_read(windows: dict, not_tested: Callable, unread: dict) -> bool:
+    """Whether the inventory holds the settings; what could not be read of them is said."""
+    settings = windows.get("settings")
+    if settings is None:
+        if "settings" not in unread:
+            not_tested("settings", "the hardening settings of the registry are not in the inventory (one written before "
+                       "aisec read them): the rules on them did not run.")
+        return False
+    failed = sorted({f"{key} ({entry.get('error')})" for key, entry in settings.items() if entry.get("error")})
+    if failed:
+        not_tested("settings", "registry keys that could not be read, so their settings were not decided: " + "; ".join(failed) + ".")
+    return True
+
+
+def _credentials(windows: dict, add: Callable) -> None:
+    """Settings that leave credentials easy to take once on the host (#470)."""
+    if setting(windows, "wdigest.UseLogonCredential") == "1":
+        add("host-windows-wdigest-cleartext", Severity.HIGH, "WDigest keeps the passwords of logged-on accounts in memory, in clear",
+            "UseLogonCredential is 1 under SecurityProviders\\WDigest. Microsoft: \"If the UseLogonCredential value is "
+            "set to 1, WDigest will store credentials in memory\"; it is off by default since Windows 8.1 and Windows "
+            "Server 2012 R2 (\"defaults to 0 when the registry entry is not present\"), so someone turned it on here. "
+            "Anyone who reads the memory of LSASS gets the passwords themselves, not their hashes. Set it to 0.",
+            "registry: WDigest", category="identity", evidence=_said(windows, "wdigest.UseLogonCredential"))
+    if _decided(windows, "lsa.RunAsPPL") and setting(windows, "lsa.RunAsPPL") in (None, "0"):
+        add("host-windows-lsa-protection-off", Severity.LOW, "LSASS does not run as a protected process",
+            "RunAsPPL is not set under Control\\Lsa: a process run by an administrator can read the memory of LSASS, "
+            "where the credentials of logged-on accounts are. Microsoft documents the value as 1 (kept in a UEFI "
+            "variable) or 2 (without one, \"only enforced on Windows 11 build 22H2 and later\"), and turns it on by "
+            "default only on new, enterprise-joined installations of Windows 11 22H2: a Windows Server ships "
+            "without it, as real ones show. It is a protection the host does not use, not a way in.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.RunAsPPL"))
+    if setting(windows, "lsa.NoLMHash") == "0":
+        add("host-windows-lm-hash-stored", Severity.MEDIUM, "The host stores the LM hash of passwords",
+            "NoLMHash is 0: at the next change of a password, its LAN Manager hash is stored beside the NT hash. "
+            "Microsoft's policy \"Do not store LAN Manager hash value on next password change\" is Enabled by "
+            "default on every system; an LM hash is broken in hours whatever the password. Set NoLMHash to 1 and "
+            "change the passwords set since.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.NoLMHash"))
+    level = setting(windows, "lsa.LmCompatibilityLevel")
+    if level is not None and level.isdigit() and int(level) < 3:
+        add("host-windows-ntlm-level-low", Severity.MEDIUM, "The host still answers with LM or NTLM (version 1)",
+            f"LmCompatibilityLevel is {level}. Microsoft's levels: 0 and 1 send LM and NTLM responses, 2 sends NTLM "
+            "only, and from 3 the host sends \"NTLMv2 response only\", which is the default of a server (the value "
+            "is absent on real machines). LM and NTLM version 1 responses are replayed and broken with public "
+            "tools. Remove the value or set it to 3 or more, 5 where every peer allows it.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.LmCompatibilityLevel"))
+    if setting(windows, "lsa.LimitBlankPasswordUse") == "0":
+        add("host-windows-blank-passwords-over-network", Severity.MEDIUM,
+            "An account with no password can be used over the network",
+            "LimitBlankPasswordUse is 0. Microsoft's policy \"Accounts: Limit local account use of blank passwords to "
+            "console logon only\" is Enabled by default: with it, an account that has no password cannot be used "
+            "through Remote Desktop, a share or a remote command. Here it can. Set the value to 1.",
+            "registry: Lsa", category="identity", evidence=_said(windows, "lsa.LimitBlankPasswordUse"))
+
+
+def _elevation(windows: dict, add: Callable) -> None:
+    """Settings that hand out administrator rights (#471)."""
+    if setting(windows, "system.EnableLUA") == "0":
+        add("host-windows-uac-off", Severity.HIGH, "User Account Control is turned off",
+            "EnableLUA is 0 (\"Run all administrators in Admin Approval Mode\": 0 = Disabled, 1 (Default) = Enabled). "
+            "Every program an administrator starts runs with full rights, with no elevation step for anything to "
+            "stop at. Set EnableLUA to 1 (it takes effect after a restart).",
+            "registry: Policies\\System", category="host", evidence=_said(windows, "system.EnableLUA"))
+    elif setting(windows, "system.ConsentPromptBehaviorAdmin") == "0":
+        add("host-windows-elevation-without-prompt", Severity.LOW, "Administrators elevate without being asked",
+            "ConsentPromptBehaviorAdmin is 0, \"Elevate without prompting: Allows privileged accounts to perform an "
+            "operation that requires elevation without requiring consent or credentials. Use this option only in the "
+            "most constrained environments\" (Microsoft; the default is 5, a prompt for consent). A program run by "
+            "an administrator gets full rights silently. Set it back to 5, or 2 for a prompt on the secure desktop.",
+            "registry: Policies\\System", category="host", evidence=_said(windows, "system.ConsentPromptBehaviorAdmin"))
+    if setting(windows, "system.LocalAccountTokenFilterPolicy") == "1":
+        add("host-windows-remote-uac-filter-off", Severity.MEDIUM,
+            "A local administrator who connects over the network gets full rights",
+            "LocalAccountTokenFilterPolicy is 1. Microsoft: \"0 This value builds a filtered token. It's the default "
+            "value. The administrator credentials are removed. 1 This value builds an elevated token.\" With the "
+            "default, a local account of the Administrators group that connects remotely \"has no elevation "
+            "potential on the remote computer\"; here its password, or its hash taken from another host that shares "
+            "it, is enough to administer this one over the network. Remove the value unless a tool needs it, and "
+            "give each host its own local administrator password.",
+            "registry: Policies\\System", category="identity", evidence=_said(windows, "system.LocalAccountTokenFilterPolicy"))
+    if setting(windows, "installer_machine.AlwaysInstallElevated") == "1":
+        both = setting(windows, "installer_user.AlwaysInstallElevated") == "1"
+        add("host-windows-always-install-elevated", Severity.HIGH if both else Severity.LOW,
+            "Windows Installer installs any package with system rights" if both else
+            "AlwaysInstallElevated is set for the machine (half of the setting)",
+            "Microsoft: \"This option is equivalent to granting full administrative rights, which can pose a massive "
+            "security risk\"; it is in effect when the value is 1 \"under both\" the machine key and the user key. "
+            + ("Both are 1 for the account that ran the inventory: it can install a package of its own that runs as "
+               "SYSTEM. " if both else
+               "The machine side is 1; the user side is not set for the account that ran the inventory, and the one "
+               "of the other accounts is not read. A user whose side is set, by a policy for instance, installs "
+               "any package as SYSTEM. ")
+            + "Remove the value from both keys.",
+            "registry: Policies\\Microsoft\\Windows\\Installer", category="host",
+            evidence=f"machine: {setting(windows, 'installer_machine.AlwaysInstallElevated')}; "
+                     f"user that ran the inventory: {setting(windows, 'installer_user.AlwaysInstallElevated') or 'absent'}")
+
+
+def _autologon(windows: dict, add: Callable) -> None:
+    """A password kept for automatic logon (#472): told by the name of its value, which is never read."""
+    if ((windows.get("settings") or {}).get("winlogon.DefaultPassword") or {}).get("present"):
+        on = setting(windows, "winlogon.AutoAdminLogon") == "1"
+        add("host-windows-autologon-password-stored", Severity.HIGH if on else Severity.MEDIUM,
+            "A password is kept in the registry for automatic logon",
+            "The Winlogon key holds a DefaultPassword value"
+            + (" and automatic logon is on (AutoAdminLogon is 1)" if on else
+               ", and automatic logon is not on (AutoAdminLogon is not 1): it may be a password left behind") + ". "
+            "Microsoft: \"when autologon is turned on, the password is stored in the registry in plain text. The "
+            "specific registry key that stores this value can be remotely read by the Authenticated Users group.\" "
+            "An account that is not an administrator reads it too, as a real machine showed. aisec did not read the "
+            "value. Remove it and change that password; where automatic logon is needed, a tool that keeps the "
+            "password as an LSA secret (Sysinternals Autologon) takes it out of the reach of users.",
+            "registry: Winlogon", category="identity",
+            evidence=f"DefaultPassword: present (not read); {_said(windows, 'winlogon.AutoAdminLogon')}")
+
+
+# ------------------------------------------------------------------------------------- Microsoft Defender (#473)
+DRIVE = re.compile(r"^[A-Za-z]:\\?$")
+
+
+def _defender(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    status = windows.get("defender")
+    if status is None:
+        if "defender_status" not in unread:
+            not_tested("defender_status", "the state of Microsoft Defender is not in the inventory (one written before "
+                       "aisec read it): whether an antivirus runs was not looked at.")
+        return
+    mode = str(status.get("running_mode") or "")
+    if mode != "Normal":
+        # passive beside another antivirus, EDR in block mode, or not running: what protects the host is not known
+        not_tested("defender_status", f"Microsoft Defender is not the antivirus that runs here (AMRunningMode: {mode or 'not given'}): "
+                   "it stands beside another one, or does not run. Which antivirus protects the host, and how it is "
+                   "set, was not looked at.")
+    elif str(status.get("real_time")) == "False":
+        add("host-windows-defender-realtime-off", Severity.MEDIUM, "Microsoft Defender's real-time protection is off",
+            "Defender is the antivirus that runs on this host (AMRunningMode: Normal) and its real-time protection is "
+            "off: a file is not looked at when it is written or run, only when a scan is asked for. Microsoft: \"We "
+            "recommend that you enable Windows Defender to use real-time protection.\" Turn it back on "
+            "(Set-MpPreference -DisableRealtimeMonitoring $false), and look for who turned it off: it is the first "
+            "thing an intruder does, and what stays behind after a troubleshooting session.",
+            "Microsoft Defender", category="host",
+            evidence=f"RealTimeProtectionEnabled: False; behaviour monitoring: {status.get('behavior_monitor')}; "
+                     f"tamper protection: {status.get('tamper_protected')}")
+    if mode == "Normal" and str(status.get("signatures_out_of_date")) == "True":
+        add("host-windows-defender-signatures-out-of-date", Severity.LOW, "Microsoft Defender's signatures are out of date",
+            f"Defender itself reports its signatures as out of date (DefenderSignaturesOutOfDate), {status.get('signature_age')} "
+            f"day(s) old, last updated {status.get('signatures_updated') or 'at a date that was not read'}. What "
+            "appeared since is not recognised. Check that the host reaches its update source (Update-MpSignature).",
+            "Microsoft Defender", category="host",
+            evidence=f"AntivirusSignatureAge: {status.get('signature_age')}; DefenderSignaturesOutOfDate: True")
+
+    preferences = windows.get("defender_preferences")
+    if preferences is None:
+        if "defender_preferences" not in unread:
+            not_tested("defender_preferences", "what Microsoft Defender excludes from scanning is not in the inventory.")
+        return
+    paths = [str(path) for path in preferences.get("exclusion_paths") or []]
+    hidden = [path for path in paths if path.startswith("N/A:")]
+    if hidden:
+        not_tested("defender_preferences", f"Microsoft Defender does not show its exclusions to this account ({hidden[0]}): "
+                   "run the inventory as an administrator to have them looked at.")
+    known = {str(entry.get("path") or "").lower(): entry for entry in windows.get("defender_exclusions") or []}
+    for path in paths:
+        if path in hidden:
+            continue
+        if DRIVE.match(path):
+            add("host-windows-defender-exclusion-wide", Severity.MEDIUM,
+                f"Microsoft Defender excludes the whole drive {path[:2]} from scanning",
+                f"{path} is in ExclusionPath: \"You can specify a folder to exclude all the files under the folder\" "
+                "(Microsoft), so nothing on that drive is scanned, in real time or on demand. Exclude the folders a "
+                "program needs, not the drive.",
+                f"Defender exclusion {path}", category="host", evidence=f"ExclusionPath: {path}")
+            continue
+        entry = known.get(path.lower())
+        groups, denied = who_may_write(entry if entry and entry.get("exists") else None)
+        if groups and not denied:
+            add("host-windows-defender-exclusion-wide", Severity.MEDIUM,
+                f"Microsoft Defender excludes a folder that {_names(groups)} can write",
+                f"{path} is in ExclusionPath, and {_names(groups)}, the group(s) any account of the host is in, can "
+                "create files in it: what is put there is never scanned. Remove the exclusion, or restrict the "
+                "folder to the account of the program that needs it.",
+                f"Defender exclusion {path}", category="host", evidence=f"ExclusionPath: {path}; {_names(groups)} may write")
+
+
+# --------------------------------------------------------- scheduled tasks that run with high rights (#474)
+def _tasks(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    """Tasks whose program an account without rights can replace, read as the programs of the services are."""
+    tasks, paths = windows.get("tasks"), windows.get("task_paths")
+    if tasks is None:
+        if "tasks" not in unread:
+            not_tested("tasks", "the scheduled tasks that run with high rights are not in the inventory (one written "
+                       "before aisec read them): the rule on them did not run.")
+        return
+    if paths is None:
+        not_tested("task_paths", "who may write the programs of the scheduled tasks was not read"
+                   + (f" ({unread['task_paths']})" if "task_paths" in unread else "") + ": the rule on them did not run.")
+        return
+    known = {str(entry.get("path") or "").lower(): entry for entry in paths}
+    blind: list[str] = []
+    for task in tasks:
+        name = f"{task.get('path') or ''}{task.get('name') or ''}"
+        program = str(task.get("program") or "")
+        who = str(task.get("user") or task.get("group") or "an account that was not read")
+        system = str(task.get("sid")) == "S-1-5-18"
+        severity = Severity.HIGH if system else Severity.MEDIUM
+        runs = f"It runs as {who}" + (", with the highest run level" if str(task.get("run_level")) == "Highest" else "") + "."
+        if not task.get("resolved"):
+            blind.append(f"{name} (its program, {task.get('execute')}, is a name with no folder that is not in System32)")
+            continue
+        entry = known.get(program.lower())
+        if entry is None or entry.get("error"):
+            blind.append(f"{name} (the rights on {program} were not read" + (f": {entry.get('error')}" if entry else "") + ")")
+        elif not entry.get("exists"):
+            folder = known.get(ntpath.dirname(program).lower())
+            groups, denied = who_may_write(folder if folder and folder.get("exists") else None)
+            if groups and not denied:
+                add("host-windows-task-program-missing", severity,
+                    f"The program of the scheduled task {name} does not exist and {_names(groups)} can create it",
+                    f"{program} is not on the host, and its folder lets {_names(groups)} create files: the file put "
+                    f"there is what the task runs. {runs} Remove the task or restrict the folder.",
+                    f"task {name}", category="host", evidence=f"{program}: not found; its folder: {_names(groups)} may create files")
+        else:
+            groups, denied = who_may_write(entry)
+            if denied:
+                blind.append(f"{name} (a rule denies writing {program} to one of these groups: allow and deny rules are "
+                             "not weighed against each other)")
+            elif groups:
+                add("host-windows-task-program-writable", severity,
+                    f"The program of the scheduled task {name} can be replaced by {_names(groups)}",
+                    f"{program} can be written by {_names(groups)}, the group(s) any account of the host is in: such "
+                    f"an account can put its own program in its place, which the task then runs. {runs} Restrict the "
+                    "rights on the file and on its folder to administrators and the account of the task.",
+                    f"task {name}", category="host", evidence=f"{program}: {_names(groups)} may write")
+    if blind:
+        not_tested("task_paths", f"{len(blind)} scheduled task(s) this rule could not decide: " + "; ".join(blind[:8])
+                   + ("; ..." if len(blind) > 8 else "") + ".")

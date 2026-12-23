@@ -90,13 +90,19 @@ def test_one_object_is_read_as_a_list_of_one():
     assert len(windows.parse(raw, "lab", 1)["windows"]["administrators"]) == 1
 
 
-def _findings(inv: dict, services: bool = False, sharing: bool = False) -> dict:
-    """The findings by rule. Those on the services (#412) and those on shares, the SMB server and WinRM (#451, #452,
-    #453) have their own tests: left out unless asked for, so that a test on the firewall or on Remote Desktop
-    reads as what it is about."""
+# the rules on hardening settings, Defender and scheduled tasks (#470 to #474)
+HARDENING = ("wdigest|lsa-protection|lm-hash|ntlm-level|blank-passwords|uac|elevation|always-install|autologon|defender"
+             "|task-program|windows-settings|windows-task")
+
+
+def _findings(inv: dict, services: bool = False, sharing: bool = False, hardening: bool = False) -> dict:
+    """The findings by rule. Those on the services (#412), those on shares, the SMB server and WinRM (#451, #452,
+    #453) and those on hardening settings, Defender and scheduled tasks (#470 to #474) have their own tests: left
+    out unless asked for, so that a test on the firewall or on Remote Desktop reads as what it is about."""
     return {f.rule_id: f for f in host.parse(inv)
             if (services or "service" not in f.rule_id)
-            and (sharing or not re.search("share|smb|winrm", f.rule_id))}
+            and (sharing or not re.search("share|smb|winrm", f.rule_id))
+            and (hardening or not re.search(HARDENING, f.rule_id))}
 
 
 @pytest.mark.parametrize("label", ["windows-server-2022", "windows-server-2025", "windows-11"])
@@ -193,7 +199,15 @@ def test_the_script_is_shipped_ascii_and_only_reads():
                         # the firewall in effect: its profiles, the networks, the inbound rules and their filters (#468)
                         "Get-NetConnectionProfile", "Get-NetFirewallRule", "Get-NetFirewallPortFilter",
                         "Get-NetFirewallAddressFilter", "Get-NetFirewallApplicationFilter",
-                        "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object"}, commands
+                        "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object",
+                        # Defender's state and exclusions, the scheduled tasks (#473, #474)
+                        "Get-MpComputerStatus", "Get-MpPreference", "Get-ScheduledTask", "Join-Path"}, commands
+    # What must never leave a host (#472, #474): the password kept for automatic logon is told by the name of its
+    # value, which is in the list of values the script does not read, and the arguments of a scheduled task, which
+    # can hold a secret, are not read at all.
+    assert '$never_read = @("DefaultPassword")' in text
+    assert 'if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }' in text
+    assert text.count("GetValue(") == 1 and ".Arguments" not in text and "DefaultUserName" not in text
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
@@ -225,7 +239,16 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "host srv-2022: 5 finding(s)" in printed
+    # 5 before the hardening settings were read. With them: LSASS is not a protected process (#470), and two things
+    # GitHub sets on its images (#471)
+    # ... and the password its account is logged on with, kept in the registry (#472)
+    # ... and Defender as GitHub sets it on its server images: real-time protection off, both drives excluded (#473)
+    assert "host srv-2022: 12 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    assert "[medium] Microsoft Defender's real-time protection is off" in printed
+    assert "[medium] Microsoft Defender excludes the whole drive C: from scanning" in printed
+    assert "[high] A password is kept in the registry for automatic logon" in printed
+    assert "[medium] A local administrator who connects over the network gets full rights" in printed
+    assert "[low] Administrators elevate without being asked" in printed
     assert "[medium] Remote Desktop is enabled and listens on every address" in printed   # let in from any address
     assert "[low] The SMB server does not require signing" in printed     # shipped that way; no rule lets port 445 in
     assert "[low] WinRM accepts Basic authentication" in printed                   # how GitHub's image is set
@@ -1015,3 +1038,360 @@ def test_the_rules_set_on_purpose_on_a_real_machine_are_each_told_apart():
     w["firewall_rules"] = [r for r in w["firewall_rules"] if r["name"] != "aisec-all"]
     assert told(6380) == ("limited", ["192.0.2.10"]) and told(6382) == ("limited", ["peers that authenticate with IPsec"])
     assert told(9205) == ("none", None) and told(445) == ("none", None) and told(3389) == ("any-public", None)
+
+
+# ------------------------------------------------- hardening settings of the registry (#470, #471, #472)
+CREDENTIALS = "wdigest|lsa-protection|lm-hash|ntlm-level|blank-passwords"
+
+
+def _hardening(inv: dict, only: str = HARDENING) -> dict:
+    return {rule: f for rule, f in _findings(inv, hardening=True).items() if re.search(HARDENING, rule) and re.search(only, rule)}
+
+
+def _with(label: str, **values) -> dict:
+    """A real inventory with registry settings changed: ``lsa__NoLMHash="0"`` sets one, ``None`` removes it."""
+    inv = windows.parse(_raw(label), "lab", 1)
+    for key, value in values.items():
+        inv["windows"]["settings"][key.replace("__", ".")] = {"present": value is not None, "value": value, "error": None}
+    return inv
+
+
+def test_the_credential_settings_of_githubs_own_machines():
+    """Read on the three real machines: WDigest is not set, the LM hash is not stored, the LAN Manager level is not
+    set, blank passwords are limited to the console. LSASS is asked to run as a protected process on Windows 11
+    only: a Windows Server ships without it."""
+    for label, protected in (("windows-server-2022", None), ("windows-server-2025", None), ("windows-11", "2")):
+        inv = windows.parse(_raw(label), "lab", 1)
+        settings = inv["windows"]["settings"]
+        assert settings["wdigest.UseLogonCredential"] == {"present": False, "value": None, "error": None}
+        assert settings["lsa.NoLMHash"] == {"present": True, "value": "1", "error": None}
+        assert settings["lsa.LmCompatibilityLevel"]["present"] is False and settings["lsa.LimitBlankPasswordUse"]["value"] == "1"
+        assert host_windows.setting(inv["windows"], "lsa.RunAsPPL") == protected
+        found = _hardening(inv, CREDENTIALS)
+        assert sorted(found) == ([] if protected else ["host-windows-lsa-protection-off"])
+        if not protected:
+            lsa = found["host-windows-lsa-protection-off"]
+            assert lsa.severity.label == "low" and lsa.evidence == "RunAsPPL: absent" and lsa.category == "identity"
+            assert "a Windows Server ships without it, as real ones show" in lsa.description
+    # an account that is not an administrator reads the same values, on a real Windows Server 2025
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["settings"] == windows.parse(_raw("windows-server-2025"), "lab", 1)["windows"]["settings"]
+
+
+def test_each_credential_setting_set_wrong_is_told_with_microsofts_text():
+    found = _hardening(_with("windows-11", wdigest__UseLogonCredential="1", lsa__NoLMHash="0", lsa__LmCompatibilityLevel="1",
+                             lsa__LimitBlankPasswordUse="0", lsa__RunAsPPL="0"), CREDENTIALS)
+    assert {rule: f.severity.label for rule, f in found.items()} == {
+        "host-windows-wdigest-cleartext": "high", "host-windows-lsa-protection-off": "low",
+        "host-windows-lm-hash-stored": "medium", "host-windows-ntlm-level-low": "medium",
+        "host-windows-blank-passwords-over-network": "medium"}
+    wdigest = found["host-windows-wdigest-cleartext"]
+    assert "WDigest will store credentials in memory" in wdigest.description and wdigest.evidence == "UseLogonCredential: 1"
+    assert "LmCompatibilityLevel is 1" in found["host-windows-ntlm-level-low"].description
+    assert found["host-windows-lm-hash-stored"].evidence == "NoLMHash: 0"
+    # the documented defaults, set in so many words, are not findings; nor is LSA protection of either kind
+    for safe in (dict(wdigest__UseLogonCredential="0", lsa__LmCompatibilityLevel="3", lsa__RunAsPPL="1"),
+                 dict(lsa__LmCompatibilityLevel="5", lsa__RunAsPPL="2", lsa__NoLMHash="1", lsa__LimitBlankPasswordUse="1")):
+        assert _hardening(_with("windows-server-2025", **safe), CREDENTIALS) == {}
+
+
+def test_settings_that_were_not_read_are_said_and_decide_nothing():
+    # an inventory written before the settings were read
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["settings"]
+    blind = _hardening(old)["not-tested:windows-settings"]
+    assert blind.severity.label == "info" and "are not in the inventory (one written before aisec read them)" in blind.description
+    assert _hardening(old, CREDENTIALS) == {}
+    # the part failed on the host
+    raw = _raw("windows-server-2025")
+    raw["settings"] = {"ok": False, "error": "SecurityException: Requested registry access is not allowed."}
+    failed = _hardening(windows.parse(raw, "lab", 1))
+    assert "(SecurityException: Requested registry access is not allowed.)" in failed["not-tested:windows-settings"].description
+    assert "host-windows-lsa-protection-off" not in failed
+    # a key that could not be opened: its settings are not decided (not "absent"), the others are
+    partial = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    partial["windows"]["settings"]["lsa.RunAsPPL"] = {"present": False, "value": None, "error": "SecurityException: denied"}
+    found = _hardening(partial)
+    assert "lsa.RunAsPPL (SecurityException: denied)" in found["not-tested:windows-settings"].description
+    assert "host-windows-lsa-protection-off" not in found
+
+
+ELEVATION = "uac-off|remote-uac|elevation-without|always-install"
+
+
+def test_what_githubs_own_machines_have_set_for_elevation():
+    """Read on the three real machines, and not what Windows ships: GitHub lifts the remote restriction on local
+    accounts (LocalAccountTokenFilterPolicy 1) and lets administrators elevate without a prompt
+    (ConsentPromptBehaviorAdmin 0). User Account Control itself is on, and no Windows Installer policy key exists."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        w = inv["windows"]
+        assert [host_windows.setting(w, f"system.{name}") for name in (
+            "EnableLUA", "ConsentPromptBehaviorAdmin", "LocalAccountTokenFilterPolicy", "FilterAdministratorToken")] == ["1", "0", "1", None]
+        assert w["settings"]["installer_machine.AlwaysInstallElevated"]["present"] is False
+        found = _hardening(inv, ELEVATION)
+        assert {rule: f.severity.label for rule, f in found.items()} == {
+            "host-windows-remote-uac-filter-off": "medium", "host-windows-elevation-without-prompt": "low"}
+        remote = found["host-windows-remote-uac-filter-off"]
+        assert remote.evidence == "LocalAccountTokenFilterPolicy: 1" and remote.category == "identity"
+        assert "1 This value builds an elevated token." in remote.description
+        assert "Use this option only in the most constrained environments" in found["host-windows-elevation-without-prompt"].description
+
+
+def test_each_elevation_setting_is_told_apart():
+    # Microsoft's defaults: nothing to report
+    assert _hardening(_with("windows-server-2025", system__ConsentPromptBehaviorAdmin="5", system__LocalAccountTokenFilterPolicy="0"), ELEVATION) == {}
+    assert _hardening(_with("windows-server-2025", system__ConsentPromptBehaviorAdmin=None, system__LocalAccountTokenFilterPolicy=None), ELEVATION) == {}
+    # User Account Control off: said once, not also as "no prompt"
+    off = _hardening(_with("windows-server-2025", system__EnableLUA="0", system__LocalAccountTokenFilterPolicy=None), ELEVATION)
+    assert list(off) == ["host-windows-uac-off"] and off["host-windows-uac-off"].severity.label == "high"
+    assert off["host-windows-uac-off"].evidence == "EnableLUA: 0"
+    # AlwaysInstallElevated is in effect when both sides are 1: high then, half of a setting otherwise
+    both = _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="1", installer_user__AlwaysInstallElevated="1"),
+                      "always-install")["host-windows-always-install-elevated"]
+    assert both.severity.label == "high" and both.title == "Windows Installer installs any package with system rights"
+    assert both.evidence == "machine: 1; user that ran the inventory: 1" and "under both" in both.description
+    half = _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="1"), "always-install")["host-windows-always-install-elevated"]
+    assert half.severity.label == "low" and half.title == "AlwaysInstallElevated is set for the machine (half of the setting)"
+    assert half.evidence == "machine: 1; user that ran the inventory: absent" and "the one of the other accounts is not read" in half.description
+    # the user side alone, or the machine side at 0, is not the setting
+    assert _hardening(_with("windows-server-2025", installer_user__AlwaysInstallElevated="1"), "always-install") == {}
+    assert _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="0", installer_user__AlwaysInstallElevated="1"), "always-install") == {}
+
+
+def test_the_password_kept_for_automatic_logon_is_told_by_its_presence_and_never_read():
+    """GitHub's own images log their account on automatically, with its password in the registry: read on the three
+    real machines, as an administrator and as an account that is not one. The fixtures hold no value for it,
+    because the script never read one."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11", "windows-server-2025-standard"):
+        raw = _raw(label)
+        stored = next(row for row in raw["settings"]["value"] if row["name"] == "DefaultPassword")
+        assert stored == {"id": "winlogon", "name": "DefaultPassword", "key_found": True, "present": True, "value": None, "error": None}
+        inv = windows.parse(raw, "lab", 1)
+        assert inv["windows"]["settings"]["winlogon.DefaultPassword"] == {"present": True, "value": None, "error": None}
+        assert host_windows.setting(inv["windows"], "winlogon.AutoAdminLogon") == "1"
+        (finding,) = _hardening(inv, "autologon").values()
+        assert finding.rule_id == "host-windows-autologon-password-stored" and finding.severity.label == "high"
+        assert finding.evidence == "DefaultPassword: present (not read); AutoAdminLogon: 1"
+        assert "can be remotely read by the Authenticated Users group" in finding.description
+        assert "aisec did not read the value" in finding.description and finding.location == "registry: Winlogon"
+    # a value left behind while automatic logon is off: still a password in clear, one level down
+    left = _hardening(_with("windows-server-2025", winlogon__AutoAdminLogon="0"), "autologon")["host-windows-autologon-password-stored"]
+    assert left.severity.label == "medium" and "it may be a password left behind" in left.description
+    # automatic logon on and no such value: the password is kept elsewhere, which is not reported as a clear one
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    inv["windows"]["settings"]["winlogon.DefaultPassword"] = {"present": False, "value": None, "error": None}
+    assert _hardening(inv, "autologon") == {}
+
+
+# ------------------------------------------------------------------------------- Microsoft Defender (#473)
+def _defender(inv: dict) -> list:
+    return sorted((f.rule_id.replace("host-windows-defender-", ""), f.severity.label, f.location)
+                  for f in host.parse(inv) if "defender" in f.rule_id)
+
+
+def test_defender_as_githubs_own_machines_have_it():
+    """Read on the three real machines. GitHub turns real-time protection off on its two server images and leaves
+    it on, with tamper protection, on Windows 11, whose signatures were ten days old that day; the three exclude
+    both drives from scanning."""
+    drives = [("exclusion-wide", "medium", "Defender exclusion C:\\"), ("exclusion-wide", "medium", "Defender exclusion D:\\")]
+    for label in ("windows-server-2022", "windows-server-2025"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        status = inv["windows"]["defender"]
+        assert (status["running_mode"], status["antivirus"], status["real_time"], status["tamper_protected"]) == ("Normal", "True", "False", "False")
+        assert inv["windows"]["defender_preferences"] == {"disable_realtime": "True", "exclusion_paths": ["C:\\", "D:\\"],
+                                                          "exclusion_extensions": [], "exclusion_processes": []}
+        assert _defender(inv) == drives + [("realtime-off", "medium", "Microsoft Defender")]
+        off = next(f for f in host.parse(inv) if f.rule_id == "host-windows-defender-realtime-off")
+        assert off.evidence == "RealTimeProtectionEnabled: False; behaviour monitoring: False; tamper protection: False"
+        assert "We recommend that you enable Windows Defender to use real-time protection" in off.description
+    eleven = windows.parse(_raw("windows-11"), "lab", 1)
+    assert (eleven["windows"]["defender"]["real_time"], eleven["windows"]["defender"]["tamper_protected"]) == ("True", "True")
+    assert _defender(eleven) == drives + [("signatures-out-of-date", "low", "Microsoft Defender")]
+    old = next(f for f in host.parse(eleven) if f.rule_id == "host-windows-defender-signatures-out-of-date")
+    # Microsoft's own flag, with the age Defender gives: no threshold of aisec's
+    assert old.evidence == "AntivirusSignatureAge: 10; DefenderSignaturesOutOfDate: True" and "10 day(s) old" in old.description
+    drive = next(f for f in host.parse(eleven) if f.location == "Defender exclusion C:\\")
+    assert drive.title == "Microsoft Defender excludes the whole drive C: from scanning"
+    assert "You can specify a folder to exclude all the files under the folder" in drive.description
+
+
+def test_what_an_account_that_is_not_an_administrator_reads_of_defender():
+    """A real Windows Server 2025: the state is read, the exclusions are hidden ("N/A: Must be an administrator to
+    view exclusions"). Said as not looked at, and no exclusion is concluded."""
+    inv = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert inv["windows"]["defender_preferences"]["exclusion_paths"] == ["N/A: Must be an administrator to view exclusions"]
+    assert _defender(inv) == [("not-tested:windows-defender-preferences", "info", ""), ("realtime-off", "medium", "Microsoft Defender")]
+    hidden = next(f for f in host.parse(inv) if f.rule_id == "not-tested:windows-defender-preferences")
+    assert "does not show its exclusions to this account (N/A: Must be an administrator to view exclusions)" in hidden.description
+
+
+def test_each_state_of_defender_is_told_apart():
+    def changed(change) -> dict:
+        inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+        change(inv["windows"])
+        return inv
+
+    # in passive mode Defender stands beside another antivirus: its real-time protection being off is not a
+    # finding, and which antivirus protects the host is said as not looked at. The same when it does not run.
+    for mode in ("Passive", "EDR Block Mode", "Not running", ""):
+        inv = changed(lambda w, mode=mode: w["defender"].update(running_mode=mode))
+        assert ("realtime-off", "medium", "Microsoft Defender") not in _defender(inv)
+        blind = next(f for f in host.parse(inv) if f.rule_id == "not-tested:windows-defender-status")
+        assert f"(AMRunningMode: {mode or 'not given'})" in blind.description and "was not looked at" in blind.description
+    # real-time protection on: nothing but the drives
+    assert [rule for rule, _, _ in _defender(changed(lambda w: w["defender"].update(real_time="True")))] == ["exclusion-wide", "exclusion-wide"]
+    # Defender did not answer, or the inventory was written before it was read: not looked at, never "no antivirus"
+    raw = _raw("windows-server-2025")
+    raw["defender_status"] = {"ok": False, "error": "CommandNotFoundException: Get-MpComputerStatus is not recognized"}
+    assert _defender(windows.parse(raw, "lab", 1)) == [("not-tested:windows-defender-status", "info", "")]
+    del raw["defender_status"]
+    absent = windows.parse(raw, "lab", 1)
+    assert _defender(absent) == [("not-tested:windows-defender-status", "info", "")]
+    # an excluded folder: a finding when the groups any account is in can write it, none when they cannot
+    def folder(rules):
+        def change(w):
+            w["defender_preferences"]["exclusion_paths"] = ["C:\\build cache"]
+            w["defender_exclusions"] = [{"path": "C:\\build cache", "kind": "folder", "exists": True, "error": None, "rules": rules}]
+        return change
+    write = {"sid": "S-1-5-32-545", "type": "Allow", "rights": 1245631, "rights_text": "Modify, Synchronize", "inherited": True,
+             "inheritance": "ContainerInherit, ObjectInherit", "propagation": "None"}
+    open_folder = _defender(changed(folder([write])))
+    assert open_folder == [("exclusion-wide", "medium", "Defender exclusion C:\\build cache"), ("realtime-off", "medium", "Microsoft Defender")]
+    title = next(f.title for f in host.parse(changed(folder([write]))) if f.location == "Defender exclusion C:\\build cache")
+    assert title == "Microsoft Defender excludes a folder that Users can write"
+    read_only = dict(write, rights=1179817, rights_text="ReadAndExecute, Synchronize")
+    assert _defender(changed(folder([read_only]))) == [("realtime-off", "medium", "Microsoft Defender")]
+    assert _defender(changed(folder([write, dict(write, type="Deny")]))) == [("realtime-off", "medium", "Microsoft Defender")]
+
+
+# ------------------------------------------------------ scheduled tasks that run with high rights (#474)
+def _task_findings(inv: dict) -> list:
+    return sorted((f.rule_id, f.severity.label, f.location) for f in host.parse(inv) if re.search("task-program|windows-task", f.rule_id))
+
+
+def test_the_tasks_of_githubs_own_machines_and_who_may_write_their_programs():
+    """Read on the three real machines: the tasks that run as SYSTEM or with the highest run level, their program
+    resolved (an environment variable expanded, quotes removed), and nobody but administrators able to replace one.
+    The fixtures keep the tasks whose program is outside the Windows folder and a few under it."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        tasks = {t["name"]: t for t in inv["windows"]["tasks"]}
+        assert all(t["resolved"] and (t["sid"] in ("S-1-5-18", "S-1-5-19", "S-1-5-20") or t["run_level"] == "Highest") for t in tasks.values())
+        # GitHub's own agent, as SYSTEM and as the account of the image (renamed in the fixture), both with the highest level
+        assert (tasks["primer"]["user"], tasks["primer"]["sid"], tasks["primer"]["program"]) == (
+            "SYSTEM", "S-1-5-18", "C:\\ProgramData\\GitHub\\Primer\\primer.exe")
+        agent = tasks["HostedComputeAgent"]
+        assert (agent["user"], agent["sid"], agent["run_level"]) == ("labadmin", "S-1-5-21-0-0-0-500", "Highest")
+        # a quoted program is read without its quotes
+        updater = next(t for t in tasks.values() if "GoogleUpdater" in t["path"])
+        assert updater["execute"].startswith('"C:\\Program Files (x86)\\Google\\') and not updater["program"].startswith('"')
+        # no argument of any task is in the inventory
+        assert all(set(t) == {"path", "name", "user", "sid", "group", "run_level", "execute", "program", "resolved"} for t in tasks.values())
+        known = {e["path"].lower(): e for e in inv["windows"]["task_paths"]}
+        program = known["c:\\programdata\\github\\primer\\primer.exe"]
+        assert program["exists"] and host_windows.who_may_write(program) == ([], False)
+        # its folder lets Users create files, the program itself cannot be replaced: not a finding of this rule
+        assert host_windows.who_may_write(known["c:\\programdata\\github\\primer"]) == (["Users"], False)
+        assert _task_findings(inv) == []
+
+
+def test_a_task_whose_program_can_be_replaced_is_a_way_up():
+    def changed(change) -> dict:
+        inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+        change(inv["windows"])
+        return inv
+
+    write = {"sid": "S-1-5-11", "type": "Allow", "rights": 1245631, "rights_text": "Modify, Synchronize", "inherited": True,
+             "inheritance": "None", "propagation": "None"}
+
+    def entry(w, path):
+        return next(e for e in w["task_paths"] if e["path"].lower() == path.lower())
+
+    # the program of a task that runs as SYSTEM can be written by a group any account is in: high
+    as_system = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe")["rules"].append(write))
+    assert _task_findings(as_system) == [("host-windows-task-program-writable", "high", "task \\primer")]
+    finding = next(f for f in host.parse(as_system) if f.rule_id == "host-windows-task-program-writable")
+    assert finding.title == "The program of the scheduled task \\primer can be replaced by Authenticated Users"
+    assert "It runs as SYSTEM, with the highest run level." in finding.description
+    assert finding.evidence == "C:\\ProgramData\\GitHub\\Primer\\primer.exe: Authenticated Users may write"
+    # ... of a task that runs as an account with the highest run level: medium
+    as_admin = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent")["rules"].append(write))
+    assert _task_findings(as_admin) == [("host-windows-task-program-writable", "medium", "task \\HostedComputeAgent")]
+    # a deny rule beside the allow rule: not decided, and said
+    denied = changed(lambda w: entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe")["rules"].extend([write, dict(write, type="Deny")]))
+    assert _task_findings(denied) == [("not-tested:windows-task-paths", "info", "")]
+    assert "a rule denies writing" in next(f.description for f in host.parse(denied) if f.rule_id == "not-tested:windows-task-paths")
+
+    # the program is not there and its folder lets such a group create it
+    def gone(w):
+        entry(w, "C:\\ProgramData\\GitHub\\Primer\\primer.exe").update(exists=False, rules=[])
+    missing = changed(gone)
+    assert _task_findings(missing) == [("host-windows-task-program-missing", "high", "task \\primer")]
+    assert "not found; its folder: Users may create files" in next(f.evidence for f in host.parse(missing) if "missing" in f.rule_id)
+    # a real one: on each machine a task of Windows names a program that does not exist, in a folder nobody but
+    # administrators can create in. Nothing to report.
+    real = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    absent = [e["path"] for e in real["windows"]["task_paths"] if not e["exists"]]
+    assert absent == ["C:\\Windows\\system32\\MusNotification.exe"] and _task_findings(real) == []
+
+    # a program given as a name with no folder that is not in System32, rights that were not read: not decided
+    def unresolved(w):
+        w["tasks"][0].update(execute="helper.exe", program="helper.exe", resolved=False)
+    blind = next(f for f in host.parse(changed(unresolved)) if f.rule_id == "not-tested:windows-task-paths")
+    assert "its program, helper.exe, is a name with no folder that is not in System32" in blind.description
+    unread = next(f for f in host.parse(changed(lambda w: w["task_paths"].clear())) if f.rule_id == "not-tested:windows-task-paths")
+    assert "scheduled task(s) this rule could not decide" in unread.description and "were not read" in unread.description
+
+
+def test_tasks_that_were_not_read_are_said():
+    # an account that is not an administrator sees fewer tasks, on a real Windows Server 2025: what it sees is read
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["tasks"] and "tasks" not in {e["what"] for e in standard["not_read"]}
+    assert {t["user"] for t in standard["windows"]["tasks"]} == {"SYSTEM"} and _task_findings(standard) == []
+    # an inventory written before the tasks were read; the part that failed; the rights that failed alone
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["tasks"]
+    assert _task_findings(old) == [("not-tested:windows-tasks", "info", "")]
+    raw = _raw("windows-server-2025")
+    raw["tasks"] = {"ok": False, "error": "CimException: Access is denied."}
+    raw["task_paths"] = {"ok": False, "error": "RuntimeException: the scheduled tasks were not read"}
+    failed = windows.parse(raw, "lab", 1)
+    assert _task_findings(failed) == [("not-tested:windows-tasks", "info", "")]
+    assert "(CimException: Access is denied.)" in next(f.description for f in host.parse(failed) if f.rule_id == "not-tested:windows-tasks")
+    raw = _raw("windows-server-2025")
+    raw["task_paths"] = {"ok": False, "error": "UnauthorizedAccessException: denied"}
+    rights = windows.parse(raw, "lab", 1)
+    assert _task_findings(rights) == [("not-tested:windows-task-paths", "info", "")]
+    assert "was not read (UnauthorizedAccessException: denied)" in next(f.description for f in host.parse(rights) if "task-paths" in f.rule_id)
+
+
+def test_every_hardening_rule_fires_on_the_real_machine_set_wrong_on_purpose():
+    """A real Windows Server 2025 on which the CI set what no image has: WDigest, the LM hash, the LAN Manager
+    level, blank passwords, User Account Control, AlwaysInstallElevated for the machine and the account, a
+    scheduled task as SYSTEM whose program is in a folder made at the root of the drive, and that folder excluded
+    from Defender's scans. The rest is how GitHub ships the image."""
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    w = inv["windows"]
+    assert [host_windows.setting(w, key) for key in (
+        "wdigest.UseLogonCredential", "lsa.NoLMHash", "lsa.LmCompatibilityLevel", "lsa.LimitBlankPasswordUse", "system.EnableLUA",
+        "installer_machine.AlwaysInstallElevated", "installer_user.AlwaysInstallElevated")] == ["1", "0", "1", "0", "0", "1", "1"]
+    found = [f for f in host.parse(inv) if re.search(HARDENING, f.rule_id)]
+    assert sorted((f.rule_id.replace("host-windows-", ""), f.severity.label) for f in found) == [
+        ("always-install-elevated", "high"), ("autologon-password-stored", "high"), ("blank-passwords-over-network", "medium"),
+        ("defender-exclusion-wide", "medium"), ("defender-exclusion-wide", "medium"), ("defender-exclusion-wide", "medium"),
+        ("defender-realtime-off", "medium"), ("lm-hash-stored", "medium"), ("lsa-protection-off", "low"),
+        ("ntlm-level-low", "medium"), ("remote-uac-filter-off", "medium"), ("task-program-writable", "high"),
+        ("uac-off", "high"), ("wdigest-cleartext", "high")]
+    titles = {f.title for f in found}
+    assert "Windows Installer installs any package with system rights" in titles
+    assert "Microsoft Defender excludes a folder that Authenticated Users can write" in titles
+    assert "The program of the scheduled task \\aisec-task can be replaced by Authenticated Users" in titles
+    # User Account Control off is said once: not also as administrators elevated without a prompt, which this image has
+    assert host_windows.setting(w, "system.ConsentPromptBehaviorAdmin") == "0" and "Administrators elevate without being asked" not in titles
+    # the task and the exclusion as the machine holds them
+    made = next(t for t in w["tasks"] if t["name"] == "aisec-task")
+    assert (made["user"], made["sid"], made["run_level"], made["program"]) == ("SYSTEM", "S-1-5-18", "Highest", "C:\\aisec task dir\\task.exe")
+    assert w["defender_preferences"]["exclusion_paths"] == ["C:\\", "C:\\aisec task dir", "D:\\"]
+    folder = next(e for e in w["defender_exclusions"] if e["path"] == "C:\\aisec task dir")
+    assert host_windows.who_may_write(folder) == (["Authenticated Users"], False)

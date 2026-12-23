@@ -7,6 +7,31 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: scheduled tasks that run with high rights.** The inventory reads the enabled tasks that run
+  as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level, the program of each action, and who
+  may write it and its folders, as it does for services. A finding when a group any account is in can replace
+  the program, or create it where it is missing. The arguments of a task, which can hold a secret, are never
+  read. (#474)
+- **Windows hosts: Microsoft Defender.** The inventory reads whether Defender is the antivirus that runs, its
+  real-time protection, Microsoft's own flag for signatures out of date, and what is excluded from scanning with
+  who may write each excluded folder. Three rules: real-time protection off, signatures out of date, and an
+  exclusion that covers a whole drive or a folder any account can write. Defender in passive mode, or that does
+  not answer, is said as not looked at, never as a host with no antivirus; an account that is not an
+  administrator is not shown the exclusions, and that is said too. (#473)
+- **Windows hosts: a password kept in the registry for automatic logon.** A finding when the `Winlogon` key
+  holds a `DefaultPassword` value, high when automatic logon is on. The inventory lists the names of the values
+  of the key and never reads that one: no password leaves the host, and a test checks the script cannot read
+  it. GitHub's own images have one, which an account that is not an administrator reads too. (#472)
+- **Windows hosts: settings that hand out administrator rights.** Four rules: User Account Control turned off,
+  administrators elevated without a prompt, the remote restriction on local accounts lifted
+  (`LocalAccountTokenFilterPolicy` 1: the password or the hash of a local administrator is then enough over the
+  network), and `AlwaysInstallElevated`, high when it is set for the machine and for the account that ran the
+  inventory. GitHub's own images have the second and the third set, which the real runs showed. (#471)
+- **Windows hosts: settings that leave credentials easy to steal.** The inventory reads registry settings, each
+  as present or absent, and five rules follow Microsoft's text: WDigest keeping passwords in memory in clear,
+  LSASS not run as a protected process, LM hashes stored, a LAN Manager level that still sends LM or NTLM
+  responses, and blank passwords usable over the network. An absent value is read as the default Microsoft
+  documents, so a host as shipped reports one thing at most: a Windows Server does not protect LSASS. (#470)
 - **Windows hosts: where the firewall lets a port in from.** The inventory reads the firewall in effect: its
   profiles, the category of each network, and the enabled inbound rules. The findings on Remote Desktop, WinRM,
   the SMB server and a sensitive port that listens no longer end with "not known: its rules are not read": they

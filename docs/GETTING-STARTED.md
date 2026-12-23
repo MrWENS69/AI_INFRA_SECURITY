@@ -2189,7 +2189,7 @@ documents of that value; the severities are aisec's own.
 | Rule | Reported when | From Microsoft's documentation |
 |---|---|---|
 | `host-windows-firewall-off` (medium) | a firewall profile says `enabled: "False"` | `Set-NetFirewallProfile -Enabled`: "False: Disables Windows Firewall with Advanced Security when the specified profile is active" |
-| `host-windows-remote-desktop-enabled` (low; medium when a firewall profile is off) | port 3389 listens on every address | "If the value of the fDenyTSConnections key is 0, then RDP is enabled" |
+| `host-windows-remote-desktop-enabled` (medium when the firewall lets any address in on a Public network or does not filter; low when it is limited, on a private or domain network, or not known; informational when no rule names the port) | port 3389 listens on every address | "If the value of the fDenyTSConnections key is 0, then RDP is enabled" |
 | `host-windows-guest-enabled` (medium) | the account whose identifier ends in 501 is enabled | "it's a best practice to leave the Guest account disabled" |
 | `host-windows-account-without-password` (low; medium when no password was ever set) | an enabled local account is not required to have a password | `PasswordRequired`: "Indicates whether the user must have a password (true) or not (false)" |
 | `host-windows-remote-desktop-no-nla` (medium) | Remote Desktop listens and `UserAuthenticationRequired` is 0 | "If set to 1, which means enabled, [it] requires user authentication at connection time to increase server protection against network attacks" |
@@ -2204,6 +2204,21 @@ documents of that value; the severities are aisec's own.
 | `host-windows-smb-signing-not-required` (medium) | the SMB server has `RequireSecuritySignature` False | "SMB 2.02 and later signing is controlled solely by being required or not" |
 | `host-windows-winrm-unencrypted` (medium; high when Basic is accepted too) | the WinRM service runs and `AllowUnencrypted` is true | "The default is False"; "Allowing unencrypted traffic isn't considered secure" |
 | `host-windows-winrm-basic-auth` (low) | the WinRM service runs and accepts Basic authentication | "The default is False"; with Basic "the user name and password are sent in clear text" |
+| `host-windows-wdigest-cleartext` (high) | `UseLogonCredential` is 1 | "If the UseLogonCredential value is set to 1, WDigest will store credentials in memory"; off when absent since Windows 8.1 and Windows Server 2012 R2 |
+| `host-windows-lsa-protection-off` (low) | `RunAsPPL` is absent or 0 | LSA protection is asked for with 1 (kept in a UEFI variable) or 2; on by default only on new, enterprise-joined installations of Windows 11 22H2 |
+| `host-windows-lm-hash-stored` (medium) | `NoLMHash` is 0 | "Do not store LAN Manager hash value on next password change": Enabled by default |
+| `host-windows-ntlm-level-low` (medium) | `LmCompatibilityLevel` is set below 3 | from level 3 the host sends "NTLMv2 response only", the default of a server |
+| `host-windows-blank-passwords-over-network` (medium) | `LimitBlankPasswordUse` is 0 | "Limit local account use of blank passwords to console logon only": Enabled by default |
+| `host-windows-uac-off` (high) | `EnableLUA` is 0 | "Run all administrators in Admin Approval Mode": 0 = Disabled, 1 (Default) = Enabled |
+| `host-windows-elevation-without-prompt` (low) | `ConsentPromptBehaviorAdmin` is 0, User Account Control being on | "Elevate without prompting [...] Use this option only in the most constrained environments" |
+| `host-windows-remote-uac-filter-off` (medium) | `LocalAccountTokenFilterPolicy` is 1 | "0 This value builds a filtered token. It's the default value. [...] 1 This value builds an elevated token." |
+| `host-windows-always-install-elevated` (high; low when the machine side alone is set) | `AlwaysInstallElevated` is 1 for the machine, and for the account that ran the inventory | "equivalent to granting full administrative rights", in effect when set "under both" keys |
+| `host-windows-autologon-password-stored` (high; medium when automatic logon is off) | the `Winlogon` key has a `DefaultPassword` value (its name is read, never what it holds) | "the password is stored in the registry in plain text. The specific registry key that stores this value can be remotely read by the Authenticated Users group." |
+| `host-windows-defender-realtime-off` (medium) | Defender is the antivirus that runs (`AMRunningMode` Normal) and `RealTimeProtectionEnabled` is False | "We recommend that you enable Windows Defender to use real-time protection" |
+| `host-windows-defender-signatures-out-of-date` (low) | Defender's own `DefenderSignaturesOutOfDate` is True | Microsoft's flag, with the age it gives: no threshold of aisec's |
+| `host-windows-defender-exclusion-wide` (medium) | `ExclusionPath` holds a whole drive, or a folder a group any account is in can write | "You can specify a folder to exclude all the files under the folder" |
+| `host-windows-task-program-writable` (high as SYSTEM, medium otherwise) | the program of a scheduled task that runs as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run level can be written by a group any account is in | the same right as for a service; the arguments of a task are never read |
+| `host-windows-task-program-missing` | the program of such a task is not there and such a group can create it | the same right, on its folder |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,
@@ -2218,6 +2233,13 @@ on Windows Server 2022 and 2025, an SMB server that does not require signing. Th
 Server is shipped: Windows Server 2025 requires signing of the connections it makes, not of the ones it
 receives, and Windows 11 requires both. It is a default, and it is still what lets a sign-in be relayed to
 the host.
+
+Those images are build machines, and the hardening rules say so: the remote restriction on local accounts
+is lifted, administrators elevate without a prompt, the account is logged on automatically with its
+password in the registry, and both drives are excluded from Defender's scans; on the two server images
+real-time protection is off and LSASS is not a protected process. None of that is how Windows ships, except
+the last: a Windows Server does not protect LSASS until it is asked to. Expect fewer of them on a host of
+your own, and read each as what it is there.
 
 What these rules do not see, so that a host with no finding is read for what it is:
 
@@ -2279,6 +2301,22 @@ What these rules do not see, so that a host with no finding is read for what it 
   stopped there is nothing to report. The listeners are recorded (transport, address, port) and not judged,
   and whether the firewall lets them in is not known: its rules are not read. Client-side settings and
   certificate mapping are not read;
+- for the hardening settings, a value that is absent is read as the default Microsoft documents for it, and a
+  key that could not be opened decides nothing. `AlwaysInstallElevated` is read for the machine and for the
+  account that ran the inventory: the side of the other users is not read. A password kept for automatic
+  logon is told by the name of its value only; when automatic logon is on and no such value exists, the
+  password is kept as an LSA secret, which a user cannot read, and nothing is reported. `RunAsPPL` 2 is
+  "only enforced on Windows 11 build 22H2 and later": on an older system it is read as protection all the
+  same;
+- for Microsoft Defender, only Defender is read. In passive mode, not running, or when it does not answer,
+  the host is reported as not looked at: which other antivirus protects it is not known. An account that is
+  not an administrator is not shown the exclusions. Excluded extensions and processes are in the inventory
+  and no rule reads them yet;
+- for the scheduled tasks, those kept run as SYSTEM, LOCAL SERVICE, NETWORK SERVICE or with the highest run
+  level, and an account that is not an administrator sees fewer of them (27 of 37 on a real Windows Server
+  2025). A folder where anyone can create a file beside a program that cannot itself be replaced is not
+  reported, as for the services: whether the program loads a library from its folder is not read. The
+  arguments of a task are never read, so a script named there is not looked at;
 - for the SMB server, only what `Get-SmbServerConfiguration` gives of SMB 1 and of signing is used.
   Encryption (`EncryptData`, `RejectUnencryptedAccess`) is recorded and not judged: Microsoft leaves it
   off by default and per share. The client side of the host (what it requires of the servers it reaches)

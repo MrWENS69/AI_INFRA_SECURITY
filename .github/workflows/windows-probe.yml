@@ -126,6 +126,26 @@ jobs:
           "service after the read: $((Get-Service -Name WinRM).Status)"
           "registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service' | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)"
           Start-Service -Name WinRM
+      - name: Hardening settings, Microsoft Defender and scheduled tasks, as a real host answers (#470 to #474)
+        shell: powershell
+        # Read-only. No password and no user name is read: only whether the value is there.
+        run: |
+          $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          "hardening_registry: ok=$($probe.hardening_registry.ok) seconds=$($probe.hardening_registry.seconds) $($probe.hardening_registry.error)"
+          @($probe.hardening_registry.value) | ForEach-Object { "  $($_.key) | $($_.name) | key_found=$($_.key_found) present=$($_.present) value=$($_.value)" }
+          foreach ($part in "defender_status", "defender_preferences", "antivirus_products") {
+            "${part}: ok=$($probe.$part.ok) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+            $probe.$part.value | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
+          }
+          $tasks = @($probe.scheduled_tasks.value)
+          "scheduled_tasks: ok=$($probe.scheduled_tasks.ok) seconds=$($probe.scheduled_tasks.seconds) $($probe.scheduled_tasks.error) actions=$($tasks.Count)"
+          "  by account: $(($tasks | Group-Object user | Sort-Object Count -Descending | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  by group: $(($tasks | Group-Object group | Sort-Object Count -Descending | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  by run level: $(($tasks | Group-Object run_level | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ') | by logon type: $(($tasks | Group-Object logon | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  outside \Microsoft\:"
+          $tasks | Where-Object { $_.path -notlike "\Microsoft\*" } | ForEach-Object { "    $($_ | ConvertTo-Json -Compress)" }
+          "  the forms a program takes (first 25 that are not a plain path under System32):"
+          $tasks | Where-Object { $_.execute -notmatch '^(%windir%|%SystemRoot%|C:\\Windows)\\[Ss]ystem32\\[^\\]+$' } | Select-Object -First 25 | ForEach-Object { "    $($_.user) | $($_.run_level) | $($_.execute)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -172,6 +192,15 @@ jobs:
           foreach ($part in "share_access", "share_paths", "smb_server", "winrm_settings", "winrm_listeners") {
             "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)"
           }
+          # hardening settings, Defender and the scheduled tasks with high rights (#470 to #474). The value of a
+          # password kept for automatic logon is not in the output: only "present".
+          "settings: ok=$($raw.settings.ok) $($raw.settings.error)"
+          @($raw.settings.value) | ForEach-Object { "  $($_.id).$($_.name): key_found=$($_.key_found) present=$($_.present) value=$($_.value) $($_.error)" }
+          foreach ($part in "defender_status", "defender_preferences", "defender_exclusions") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
+          $tasks = @($raw.tasks.value)
+          "tasks: ok=$($raw.tasks.ok) $($raw.tasks.error) tasks=$($tasks.Count) not resolved=$(@($tasks | Where-Object { -not $_.resolved }).Count) | task_paths: ok=$($raw.task_paths.ok) $($raw.task_paths.error) paths=$(@($raw.task_paths.value).Count)"
+          $tasks | Where-Object { $_.program -notlike "$env:SystemRoot\*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
+          @($raw.task_paths.value) | Where-Object { @($_.rules).Count -gt 0 -and $_.path -notlike "$env:SystemRoot*" } | ForEach-Object { "  $($_ | ConvertTo-Json -Depth 5 -Compress)" }
           # the firewall in effect (#468)
           foreach ($part in "firewall_active", "networks") { "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)" }
           $rules = @($raw.firewall_rules.value)
@@ -189,12 +218,19 @@ jobs:
       # They also accept Basic authentication in WinRM, which is not Microsoft's default (#453). Windows Server does
       # not require SMB signing of its clients and Windows 11 does (#452): the rule must fire on the two servers and
       # must not on Windows 11, where `--only` refuses it.
-      - name: What the rules say of this host, which is set as GitHub ships it (#408, #412, #452, #453)
+      # Read on these machines too (#470 to #474): GitHub lifts the remote restriction on local accounts, lets
+      # administrators elevate without a prompt, logs its account on automatically with its password in the
+      # registry, and excludes both drives from Defender's scans. On its two server images real-time protection is
+      # off and LSASS is not a protected process; on Windows 11 they are on, and `--only` refuses those two rules.
+      # Whether Defender's signatures are out of date changes from one day to the next: allowed, not expected.
+      - name: What the rules say of this host, which is set as GitHub ships it (#408, #412, #452, #453, #470 to #474)
         shell: powershell
         run: |
-          $signing = @()
-          if ("${{ matrix.os }}" -ne "windows-11-arm") { $signing = "--expect", "host-windows-smb-signing-not-required" }
-          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --expect host-windows-winrm-basic-auth @signing --allow host-windows-service-unquoted-path --only
+          $servers = @()
+          if ("${{ matrix.os }}" -ne "windows-11-arm") {
+            $servers = "--expect", "host-windows-smb-signing-not-required", "--expect", "host-windows-lsa-protection-off", "--expect", "host-windows-defender-realtime-off"
+          }
+          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --expect host-windows-winrm-basic-auth --expect host-windows-remote-uac-filter-off --expect host-windows-elevation-without-prompt --expect host-windows-autologon-password-stored --expect host-windows-defender-exclusion-wide --expect-title "excludes the whole drive C: from scanning" @servers --allow host-windows-service-unquoted-path --allow host-windows-defender-signatures-out-of-date --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # Read on these machines (#468): the network is Public, Remote Desktop and WinRM over HTTPS are let in from
       # any address, WinRM over HTTP from the local subnet only, and no rule lets file sharing in.
@@ -260,6 +296,10 @@ jobs:
             }
           }
           Write-Output "remote_desktop_settings: $($raw.remote_desktop_settings | ConvertTo-Json -Depth 4 -Compress)"
+          # what an account that is not an administrator reads of the hardening settings, Defender and the tasks
+          @($raw.settings.value) | ForEach-Object { "  $($_.id).$($_.name): key_found=$($_.key_found) present=$($_.present) value=$($_.value) $($_.error)" }
+          foreach ($part in "defender_status", "defender_preferences", "defender_exclusions") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
+          "tasks: $(@($raw.tasks.value).Count) | task_paths: $(@($raw.task_paths.value).Count)"
           $entries = @($raw.service_paths.value)
           Write-Output "service_paths as a standard account: entries=$($entries.Count) with rules=$(@($entries | Where-Object { @($_.rules).Count -gt 0 }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { Write-Output "ERROR $($_.path): $($_.error)" }
@@ -406,6 +446,34 @@ jobs:
           Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $true
           "WinRM now: AllowUnencrypted=$((Get-Item -Path WSMan:\localhost\Service\AllowUnencrypted).Value) Basic=$((Get-Item -Path WSMan:\localhost\Service\Auth\Basic).Value)"
           "WinRM in the registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service' | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)"
+      # Registry values Microsoft documents, each set to what its rule reports; User Account Control off takes
+      # effect at a restart the machine will not have, and the value is what is read. A scheduled task that runs
+      # as SYSTEM with no trigger (it never runs), whose program is in a folder made at the root of the drive,
+      # where Authenticated Users may write; and that folder excluded from Defender's scans.
+      - name: Hardening settings, a scheduled task and a Defender exclusion set wrong (#470, #471, #473, #474)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $lsa = "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"
+          Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest" -Name UseLogonCredential -Value 1 -Type DWord
+          Set-ItemProperty -Path $lsa -Name NoLMHash -Value 0 -Type DWord
+          Set-ItemProperty -Path $lsa -Name LmCompatibilityLevel -Value 1 -Type DWord
+          Set-ItemProperty -Path $lsa -Name LimitBlankPasswordUse -Value 0 -Type DWord
+          Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -Name EnableLUA -Value 0 -Type DWord
+          foreach ($hive in "HKLM:", "HKCU:") {
+            New-Item -Path "$hive\SOFTWARE\Policies\Microsoft\Windows\Installer" -Force | Out-Null
+            Set-ItemProperty -Path "$hive\SOFTWARE\Policies\Microsoft\Windows\Installer" -Name AlwaysInstallElevated -Value 1 -Type DWord
+          }
+          $folder = Join-Path "$env:SystemDrive\" "aisec task dir"
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item (Join-Path $env:SystemRoot "System32\whoami.exe") (Join-Path $folder "task.exe")
+          $action = New-ScheduledTaskAction -Execute (Join-Path $folder "task.exe")
+          $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -RunLevel Highest
+          Register-ScheduledTask -TaskName "aisec-task" -Action $action -Principal $principal | Out-Null
+          Get-ScheduledTask -TaskName "aisec-task" | ForEach-Object { "task $($_.TaskPath)$($_.TaskName) | $($_.State) | $($_.Principal.UserId) | $($_.Principal.RunLevel) | $($_.Actions[0].Execute)" }
+          try { Add-MpPreference -ExclusionPath $folder; "Defender: asked to exclude $folder" }
+          catch { "Defender did not take the exclusion: $($_.Exception.GetType().Name): $($_.Exception.Message)" }
+          "Defender excludes: $((Get-MpPreference).ExclusionPath -join ' | ')"
       - name: Set Remote Desktop weak with the methods Microsoft documents, and read back what the class says (#411)
         shell: powershell
         # Microsoft's page of the class numbers the security layer 1, 2, 3 and the page of the method that sets it
@@ -449,7 +517,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --expect host-windows-share-writable-by-everyone --expect host-windows-share-open-to-everyone --expect host-windows-smb-signing-not-required --expect host-windows-winrm-unencrypted --expect host-windows-winrm-basic-auth --only
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --expect host-windows-share-writable-by-everyone --expect host-windows-share-open-to-everyone --expect host-windows-smb-signing-not-required --expect host-windows-winrm-unencrypted --expect host-windows-winrm-basic-auth --expect host-windows-wdigest-cleartext --expect host-windows-lsa-protection-off --expect host-windows-lm-hash-stored --expect host-windows-ntlm-level-low --expect host-windows-blank-passwords-over-network --expect host-windows-uac-off --expect host-windows-remote-uac-filter-off --expect host-windows-always-install-elevated --expect-title "Windows Installer installs any package with system rights" --expect host-windows-autologon-password-stored --expect host-windows-defender-realtime-off --expect host-windows-defender-exclusion-wide --expect-title "excludes a folder that Authenticated Users can write" --expect host-windows-task-program-writable --expect-title "The program of the scheduled task \aisec-task can be replaced by Authenticated Users" --allow host-windows-defender-signatures-out-of-date --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()
@@ -465,6 +533,14 @@ jobs:
           sc.exe delete "aisec-unquoted" | Out-Null
           Remove-SmbShare -Name "aisec-open", "aisec-read" -Force -ErrorAction SilentlyContinue
           Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false -ErrorAction SilentlyContinue
+          Unregister-ScheduledTask -TaskName "aisec-task" -Confirm:$false -ErrorAction SilentlyContinue
+          Remove-MpPreference -ExclusionPath (Join-Path "$env:SystemDrive\" "aisec task dir") -ErrorAction SilentlyContinue
+          Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest" -Name UseLogonCredential -ErrorAction SilentlyContinue
+          Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -Name LmCompatibilityLevel -ErrorAction SilentlyContinue
+          Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -Name NoLMHash -Value 1 -Type DWord
+          Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -Name LimitBlankPasswordUse -Value 1 -Type DWord
+          Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -Name EnableLUA -Value 1 -Type DWord
+          foreach ($hive in "HKLM:", "HKCU:") { Remove-ItemProperty -Path "$hive\SOFTWARE\Policies\Microsoft\Windows\Installer" -Name AlwaysInstallElevated -ErrorAction SilentlyContinue }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
