@@ -21,6 +21,15 @@ documents of that value; the three real machines of the CI and a machine set wro
   settled it: after ``SetSecurityLayer(0)``, "RDP Security Layer", the property reads 0; the three machines of the
   CI read 2 as GitHub ships them. So 0 is the native RDP layer, 1 is negotiated and 2 is TLS.
 
+* services an account without rights can take over (#412). ``CreateService``: "If the path contains a space, it
+  must be quoted so that it is correctly interpreted". ``CreateProcess``, of "c:\\program files\\sub dir\\program
+  name": "The system tries to interpret the possibilities in the following order: c:\\program.exe, c:\\program
+  files\\sub.exe, c:\\program files\\sub dir\\program.exe". ``FileSystemRights``: ``WriteData`` and ``CreateFiles``
+  are the same bit (2), "the right to open and write to a file or folder" and "the right to create a file". The
+  LocalSystem account "has extensive privileges on the local computer". Read on real machines: the root of the
+  system drive lets Authenticated Users create folders, not files, and a folder made there gives them Modify on
+  itself and on what it holds; that is how GitHub's own images have a service whose program anyone can replace.
+
 Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
 that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
@@ -28,6 +37,8 @@ every address for RPC and file sharing, behind its firewall.
 """
 from __future__ import annotations
 
+import ntpath
+import re
 from typing import Callable
 
 from aisec.core.models import Severity
@@ -35,8 +46,12 @@ from aisec.core.models import Severity
 RDP_PORT = 3389
 NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "listening": "the listening ports",
           "remote_desktop": "the Remote Desktop setting",
-          "remote_desktop_settings": "how Remote Desktop authenticates and encrypts"}
+          "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
+          "service_paths": "who may write the programs of the services"}
 SET_BY = {0: "set on the host", 1: "set by a Group Policy", 2: "the default"}      # PolicySource..., as documented
+# the groups any account of the host is in (Microsoft's "Security identifiers"); the script keeps the rights of these only
+BROAD = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-4": "Interactive"}
+WRITE = 2       # FileSystemRights: WriteData on a file, CreateFiles on a folder (the same bit)
 
 
 def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str], bool], sensitive: dict) -> None:
@@ -88,6 +103,8 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
             "gateway, or turn it off where it is not used.",
             f"port {RDP_PORT}", category="network", public=True, evidence=f"fDenyTSConnections: {value}")
         _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
+
+    _services(windows, add, not_tested, "service_paths" in unread)
 
     # the local accounts
     users = windows.get("users") or []
@@ -168,3 +185,109 @@ def _remote_desktop_settings(listeners: list[dict], add: Callable, not_tested: C
         if odd:     # a value Microsoft does not document, or none: not given a meaning
             not_tested("remote_desktop_settings", f"{name}: " + ", ".join(odd) + ", which is not a value these rules "
                        "know the meaning of: it was not decided.")
+
+
+def program_of(command) -> tuple[str | None, bool]:
+    """(the program of a service's command line, whether it is quoted). As the inventory script reads it: what is
+    between the first quotes, or what comes before the first ".exe" that ends a word."""
+    quoted = re.match(r'^\s*"([^"]+)"', str(command or ""))
+    if quoted:
+        return quoted.group(1), True
+    bare = re.match(r"^\s*(.+?\.exe)(?:\s|$)", str(command or ""), re.IGNORECASE)
+    return (bare.group(1), False) if bare else (None, False)
+
+
+def tried_first(program: str) -> list[str]:
+    """The files Windows tries before a program whose path has a space and no quotes, in its order (CreateProcess):
+    for "c:\\program files\\sub dir\\program.exe", c:\\program.exe then c:\\program files\\sub.exe."""
+    return [program[:at] + ".exe" for at, char in enumerate(program) if char == " "]
+
+
+def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
+    """(the broad groups allowed to write the file or to create a file in the folder, whether a rule denies it).
+    An entry that applies only to what is created under a folder ("InheritOnly") says nothing of the folder."""
+    allowed, denied = [], False
+    for rule in (entry or {}).get("rules") or []:
+        rights = rule.get("rights")
+        if "InheritOnly" in str(rule.get("propagation") or "") or not isinstance(rights, int) or not rights & WRITE:
+            continue
+        if str(rule.get("type")) == "Allow":
+            allowed.append(BROAD.get(str(rule.get("sid")), str(rule.get("sid"))))
+        else:
+            denied = True
+    return sorted(set(allowed)), denied
+
+
+def _services(windows: dict, add: Callable, not_tested: Callable, unread: bool) -> None:
+    """Services whose program an account without rights can replace, or whose unquoted path lets it run its own."""
+    paths = windows.get("service_paths")
+    if paths is None and not unread:
+        not_tested("service_paths", "who may write the programs of the services is not in the inventory (one written "
+                   "before aisec read it): the rules on it did not run.")
+    if not paths:
+        return
+    known = {str(entry.get("path") or "").lower(): entry for entry in paths}
+    blind: list[str] = []          # services these rules could not decide, each with why
+    for service in windows.get("services") or []:
+        name, command = str(service.get("name")), service.get("command")
+        program, quoted = program_of(command)
+        if not program:
+            blind.append(f"{name} ({'no command line was read' if not command else 'its program was not told from its command line'})")
+            continue
+        entry = known.get(program.lower())
+        account, start = str(service.get("account") or ""), str(service.get("start_mode") or "")
+        # a service that is disabled is not started; LocalSystem "has extensive privileges on the local computer"
+        severity = (Severity.LOW if start.lower() == "disabled" else
+                    Severity.HIGH if account.lower().lstrip(".\\") == "localsystem" else Severity.MEDIUM)
+        runs = f"It runs as {account or 'an account that was not read'} (start: {start or 'not read'})."
+        if entry is None or entry.get("error"):
+            blind.append(f"{name} (the rights on {program} were not read"
+                         + (f": {entry.get('error')}" if entry else "") + ")")
+        elif not entry.get("exists"):
+            folder = known.get(ntpath.dirname(program).lower())
+            groups, denied = who_may_write(folder if folder and folder.get("exists") else None)
+            if groups and not denied:
+                add("host-windows-service-program-missing", severity,
+                    f"The program of the service {name} does not exist and {_names(groups)} can create it",
+                    f"{program} is not on the host, and its folder lets {_names(groups)} create files: the file put "
+                    f"there is what the service runs. {runs} Remove the service or restrict the folder.",
+                    f"service {name}", category="host", evidence=f"{program}: not found; its folder: {_names(groups)} may create files")
+        else:
+            groups, denied = who_may_write(entry)
+            if denied:
+                blind.append(f"{name} (a rule denies writing {program} to one of these groups: allow and deny rules "
+                             "are not weighed against each other)")
+            elif groups:
+                add("host-windows-service-program-writable", severity,
+                    f"The program of the service {name} can be replaced by {_names(groups)}",
+                    f"{program} can be written by {_names(groups)}, the group(s) any account of the host is in: such "
+                    f"an account can put its own program in its place, which the service then runs. {runs} Restrict "
+                    "the rights on the file and on its folder to administrators and the service's account.",
+                    f"service {name}", category="host", evidence=f"{program}: {_names(groups)} may write")
+        if not quoted and " " in program:
+            open_first = []
+            for candidate in tried_first(program):
+                folder = known.get(ntpath.dirname(candidate).lower())
+                groups, denied = who_may_write(folder if folder and folder.get("exists") else None)
+                if groups and not denied:
+                    open_first.append((candidate, groups))
+            where = "; ".join(f"{candidate} ({_names(groups)} may create it)" for candidate, groups in open_first[:3])
+            add("host-windows-service-unquoted-path", severity if open_first else Severity.LOW,
+                f"The path of the service {name} has a space and no quotes"
+                + (", and a file Windows tries first can be created" if open_first else ""),
+                f"The command line is {command}. Microsoft: \"If the path contains a space, it must be quoted so "
+                "that it is correctly interpreted\"; without quotes Windows tries, in order, "
+                + ", ".join(tried_first(program)[:4]) + " before the program. "
+                + (f"Here {where}: that file would be run in place of the program. {runs} " if open_first else
+                   "Here none of these can be created by the groups any account is in, from the rights that were "
+                   "read: it is a weakness to correct, not a way in found. ")
+                + "Put the path between quotes in the service's configuration.",
+                f"service {name}", category="host",
+                evidence=(where or f"tried first: {', '.join(tried_first(program)[:4])}"))
+    if blind:
+        not_tested("service_paths", f"{len(blind)} service(s) these rules could not decide: " + "; ".join(blind[:8])
+                   + ("; ..." if len(blind) > 8 else "") + ".")
+
+
+def _names(groups: list[str]) -> str:
+    return " and ".join(groups)

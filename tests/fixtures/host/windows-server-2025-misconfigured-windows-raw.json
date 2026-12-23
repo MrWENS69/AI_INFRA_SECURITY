@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": true,
- "collected_at": "2026-12-23T00:10:04Z",
+ "collected_at": "2026-12-23T00:29:30Z",
  "version": {
   "value": [
    {
@@ -96,6 +96,14 @@
  },
  "services": {
   "value": [
+   {
+    "Name": "Apache",
+    "DisplayName": "Apache",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "LocalSystem",
+    "PathName": "\"C:\\tools\\Apache24\\bin\\httpd.exe\" -k runservice"
+   },
    {
     "Name": "Dhcp",
     "DisplayName": "DHCP Client",
@@ -231,6 +239,14 @@
     "StartMode": "Manual",
     "StartName": "LocalSystem",
     "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   },
+   {
+    "Name": "aisec-unquoted",
+    "DisplayName": "aisec-unquoted",
+    "State": "Stopped",
+    "StartMode": "Manual",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\aisec svc dir\\service host.exe -run"
    }
   ],
   "ok": true
@@ -261,8 +277,8 @@
     "Name": "pw-user",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T00:10:01Z",
-    "PasswordExpires": "2027-02-03T00:10:01Z",
+    "PasswordLastSet": "2026-12-23T00:29:25Z",
+    "PasswordExpires": "2027-02-03T00:29:25Z",
     "LastLogon": null,
     "SID": "S-1-5-21-0-0-0-1004"
    },
@@ -288,9 +304,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T00:08:48Z",
-    "PasswordExpires": "2027-02-03T00:08:48Z",
-    "LastLogon": "2026-12-23T00:09:32Z",
+    "PasswordLastSet": "2026-12-23T00:28:09Z",
+    "PasswordExpires": "2027-02-03T00:28:09Z",
+    "LastLogon": "2026-12-23T00:29:06Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -366,17 +382,17 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3896
+    "OwningProcess": 3828
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3896
+    "OwningProcess": 3828
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3936
+    "OwningProcess": 4308
    },
    {
     "LocalAddress": "::",
@@ -386,12 +402,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1096
+    "OwningProcess": 1068
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1096
+    "OwningProcess": 1068
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -406,62 +422,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3904
+    "OwningProcess": 4188
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1112
+    "OwningProcess": 1996
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1112
+    "OwningProcess": 1996
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1332
+    "OwningProcess": 1300
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1332
+    "OwningProcess": 1300
    },
    {
     "LocalAddress": "::",
@@ -499,6 +515,496 @@
     "PolicySourceUserAuthenticationRequired": 0,
     "PolicySourceSecurityLayer": 0,
     "PolicySourceMinEncryptionLevel": 0
+   }
+  ],
+  "ok": true
+ },
+ "service_paths": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec svc dir",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec svc dir\\service host.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 278,
+      "rights_text": "Write",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-1-0",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     }
+    ]
+   },
+   {
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24\\bin",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\tools\\Apache24\\bin\\httpd.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH\\sshd.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\spoolsv.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\svchost.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
    }
   ],
   "ok": true

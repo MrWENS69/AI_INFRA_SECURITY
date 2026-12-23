@@ -27,7 +27,7 @@ from pathlib import Path
 FORMAT = "aisec-host-inventory"
 RAW_FORMAT = "aisec-windows-raw/1"
 PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall", "shares",
-         "listening", "remote_desktop", "remote_desktop_settings", "winrm")
+         "listening", "remote_desktop", "remote_desktop_settings", "service_paths", "winrm")
 
 
 def script() -> str:
@@ -58,6 +58,11 @@ def _rows(part) -> list[dict]:
     if isinstance(value, dict):
         return [value]
     return [row for row in value or [] if isinstance(row, dict)]
+
+
+def _list(value) -> list:
+    """A value ConvertTo-Json may have written as one object, as a list or not at all."""
+    return [value] if isinstance(value, dict) else list(value or []) if isinstance(value, list) else []
 
 
 def _system_name(os_name) -> str | None:
@@ -132,6 +137,17 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                             "min_encryption_level": row.get("PolicySourceMinEncryptionLevel")}}
                 for row in _rows(raw.get("remote_desktop_settings"))],
             "winrm": {"status": winrm.get("Status"), "start_type": winrm.get("StartType")},
+            # who may write each service's program and the folders above it (#412): what four groups anyone is in
+            # are granted or denied, as Get-Acl gives it (the rights as their number and their text, and the flags
+            # that say whether an entry applies to the path itself or to what is created under it)
+            "service_paths": [
+                {"path": row.get("path"), "kind": row.get("kind"), "exists": bool(row.get("exists")),
+                 "error": row.get("error"),
+                 "rules": [{"sid": rule.get("sid"), "type": rule.get("type"), "rights": rule.get("rights"),
+                            "rights_text": rule.get("rights_text"), "inherited": rule.get("inherited"),
+                            "inheritance": rule.get("inheritance"), "propagation": rule.get("propagation")}
+                           for rule in _list(row.get("rules")) if isinstance(rule, dict)]}
+                for row in _rows(raw.get("service_paths"))],
         },
         "not_read": not_read,
     }

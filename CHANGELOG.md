@@ -16,6 +16,14 @@ minor version may change Python import paths, never the command line without a n
   as not decided. Checked in the CI on the three real machines (none fires) and on the one set wrong on
   purpose with the documented methods (the three fire); an account that is not an administrator reads the
   class too. (#411)
+- Windows services an account without rights can take over. The inventory reads, read-only, who may write
+  each service's program and the folders above it, and three rules report a program that a group any
+  account is in can replace, a path with a space and no quotes (a weakness; a way in when one of the files
+  Windows tries first can be created), and a program that is not there and can be created. Graded by the
+  service: high when it runs as LocalSystem and is started, low when it is disabled. Read on real machines
+  first: the root of the system drive lets Authenticated Users create folders, not files, and a folder made
+  there gives them the right to change what it holds, which is how GitHub's own images have such a service.
+  What is not decided is listed (a rule that denies, a command line an account was not given). (#412)
 
 ## v0.5.0 - 2026-12-23 - Windows hosts
 

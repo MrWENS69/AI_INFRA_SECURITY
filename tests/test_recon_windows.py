@@ -13,7 +13,7 @@ from conftest import FIXTURES
 
 from aisec.cli import main
 from aisec.collectors.host import windows
-from aisec.ingest import host
+from aisec.ingest import host, host_windows
 
 HOSTS = {"windows-server-2022": ("Windows Server 2022 Datacenter", "21H2", "20348.6019", 5),
          "windows-server-2025": ("Windows Server 2025 Datacenter", "24H2", "26100.34034", 3)}
@@ -84,8 +84,10 @@ def test_one_object_is_read_as_a_list_of_one():
     assert len(windows.parse(raw, "lab", 1)["windows"]["administrators"]) == 1
 
 
-def _findings(inv: dict) -> dict:
-    return {f.rule_id: f for f in host.parse(inv)}
+def _findings(inv: dict, services: bool = False) -> dict:
+    """The findings by rule. Those on the services (#412) have their own tests: left out unless asked for, so that
+    a test on the firewall or on Remote Desktop reads as what it is about."""
+    return {f.rule_id: f for f in host.parse(inv) if services or "service" not in f.rule_id}
 
 
 @pytest.mark.parametrize("label", ["windows-server-2022", "windows-server-2025", "windows-11"])
@@ -93,7 +95,7 @@ def test_the_real_machines_as_github_ships_them_have_remote_desktop_on_and_nothi
     """#408. Measured before the rules: those of a Linux host reported "No host firewall detected" on a Windows
     inventory whose three firewall profiles are on. On the three real machines the firewall is on, Guest is
     disabled, every enabled account requires a password, and Remote Desktop listens on every address."""
-    (finding,) = host.parse(windows.parse(_raw(label), "lab", 1))
+    (finding,) = _findings(windows.parse(_raw(label), "lab", 1)).values()
     assert finding.rule_id == "host-windows-remote-desktop-enabled" and finding.severity.label == "low"
     assert finding.location == "port 3389" and finding.public is True and finding.source == "recon-host"
     assert "the registry says Remote Desktop is enabled (fDenyTSConnections is 0)" in finding.description
@@ -127,7 +129,7 @@ def test_a_windows_host_set_wrong_is_told_so():
     # a port that listens on the machine itself only is not exposed
     local = windows.parse(_raw("windows-server-2025"), "lab", 1)
     local["listening"] = [{**s, "address": "127.0.0.1"} for s in local["listening"]]
-    assert host.parse(local) == []
+    assert _findings(local) == {}
 
 
 def test_an_account_made_with_a_password_carries_the_flag_and_is_a_weak_sign():
@@ -201,8 +203,10 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "host srv-2022: 1 finding(s)" in printed
+    assert "host srv-2022: 3 finding(s)" in printed
     assert "[low] Remote Desktop is enabled and listens on every address" in printed
+    assert "[low] The program of the service Apache can be replaced by Authenticated Users" in printed
+    assert "[low] The path of the service EpicOnlineServices has a space and no quotes" in printed
     inv = json.loads(out.read_text())
     assert inv["os"]["build"] == "20348.6019" and inv["host"] == "srv-2022"
     # the script answered nothing that can be read: said in a line, exit 2
@@ -292,3 +296,99 @@ def test_remote_desktop_settings_that_cannot_be_told_are_not_given_a_meaning():
     quiet = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
     quiet["listening"] = [s for s in quiet["listening"] if s["port"] != 3389]
     assert not [rule for rule in _findings(quiet) if "remote-desktop" in rule]
+
+
+# ------------------------------------------------- services an account without rights can take over (#412)
+def test_what_githubs_own_machines_show_of_their_services():
+    """Read on the real machines as GitHub ships them. The Apache service, disabled, runs as LocalSystem a program
+    in a folder made at the root of the system drive: Authenticated Users can write it. On two of the three, a
+    service has a path with a space and no quotes, under Program Files, where none of the files Windows would try
+    first can be created."""
+    for label, unquoted in (("windows-server-2022", True), ("windows-server-2025", False), ("windows-11", True)):
+        inv = windows.parse(_raw(label), "lab", 1)
+        found = {f.rule_id: f for f in host.parse(inv) if "service" in f.rule_id}
+        assert sorted(found) == ["host-windows-service-program-writable"] + (["host-windows-service-unquoted-path"] if unquoted else [])
+        apache = found["host-windows-service-program-writable"]
+        assert apache.title == "The program of the service Apache can be replaced by Authenticated Users"
+        assert apache.severity.label == "low" and apache.location == "service Apache"       # the service is disabled
+        assert apache.evidence == "C:\\tools\\Apache24\\bin\\httpd.exe: Authenticated Users may write"
+        assert "It runs as LocalSystem (start: Disabled)." in apache.description
+        if unquoted:
+            weak = found["host-windows-service-unquoted-path"]
+            assert weak.title == "The path of the service EpicOnlineServices has a space and no quotes"
+            assert weak.severity.label == "low" and "it is a weakness to correct, not a way in found" in weak.description
+            assert weak.evidence.startswith("tried first: C:\\Program.exe, C:\\Program Files.exe, C:\\Program Files (x86)\\Epic.exe")
+    # what the root of the system drive grants on a real machine: folders may be created there, not files
+    root = next(e for e in inv["windows"]["service_paths"] if e["path"] == "C:\\")
+    assert host_windows.who_may_write(root) == ([], False)
+    assert [(r["sid"], r["rights_text"], r["propagation"]) for r in root["rules"] if r["sid"] == "S-1-5-11"] == [
+        ("S-1-5-11", "-536805376", "InheritOnly"), ("S-1-5-11", "AppendData", "None")]
+    made_there = next(e for e in inv["windows"]["service_paths"] if e["path"] == "C:\\tools")
+    assert host_windows.who_may_write(made_there) == (["Authenticated Users"], False)
+
+
+def test_the_service_made_on_the_machine_set_wrong_is_a_way_in():
+    """The job made a service whose path has a space and no quotes, in a folder made at the root of the drive:
+    its program can be replaced, and one of the files Windows tries first can be created."""
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    made = next(s for s in inv["windows"]["services"] if s["name"] == "aisec-unquoted")
+    assert made["command"] == "C:\\aisec svc dir\\service host.exe -run" and made["account"] == "LocalSystem"
+    found = [f for f in host.parse(inv) if "service" in f.rule_id and "aisec-unquoted" in f.title]
+    assert sorted((f.rule_id, f.severity.label) for f in found) == [
+        ("host-windows-service-program-writable", "high"), ("host-windows-service-unquoted-path", "high")]
+    unquoted = next(f for f in found if f.rule_id == "host-windows-service-unquoted-path")
+    assert unquoted.title.endswith("has a space and no quotes, and a file Windows tries first can be created")
+    assert unquoted.evidence == "C:\\aisec svc dir\\service.exe (Authenticated Users may create it)"
+    assert "C:\\aisec.exe, C:\\aisec svc.exe, C:\\aisec svc dir\\service.exe before the program" in unquoted.description
+    # the two files Windows tries at the root cannot be created: the root lets them create folders only
+    assert "C:\\aisec.exe (" not in unquoted.evidence
+
+
+def test_how_a_command_line_is_read_as_windows_reads_it():
+    assert host_windows.program_of('"C:\\tools\\Apache24\\bin\\httpd.exe" -k runservice') == ("C:\\tools\\Apache24\\bin\\httpd.exe", True)
+    assert host_windows.program_of("C:\\Windows\\System32\\svchost.exe -k netsvcs -p") == ("C:\\Windows\\System32\\svchost.exe", False)
+    assert host_windows.program_of("C:\\Program Files\\Sub Dir\\Program.EXE /run") == ("C:\\Program Files\\Sub Dir\\Program.EXE", False)
+    assert host_windows.program_of("\\SystemRoot\\System32\\drivers\\afd.sys") == (None, False) == host_windows.program_of(None)
+    # Microsoft's own example: "c:\program files\sub dir\program name"
+    assert host_windows.tried_first("c:\\program files\\sub dir\\program name.exe") == [
+        "c:\\program.exe", "c:\\program files\\sub.exe", "c:\\program files\\sub dir\\program.exe"]
+
+
+def test_what_cannot_be_decided_of_a_service_is_said():
+    # an account that is not an administrator is not given the command line of two system services (#400)
+    standard = {f.rule_id: f for f in host.parse(windows.parse(_raw("windows-server-2025-standard"), "lab", 1))}
+    blind = standard["not-tested:windows-service-paths"]
+    assert blind.description == ("2 service(s) these rules could not decide: LSM (no command line was read); "
+                                 "NetSetupSvc (no command line was read).")
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    apache = next(e for e in inv["windows"]["service_paths"] if e["path"].endswith("httpd.exe"))
+    # a rule that denies and one that allows are not weighed: not decided, not reported as a way in
+    apache["rules"].append({"sid": "S-1-5-32-545", "type": "Deny", "rights": 2, "rights_text": "WriteData",
+                            "inherited": False, "inheritance": "None", "propagation": "None"})
+    found = _findings(inv, services=True)
+    assert "host-windows-service-program-writable" not in found
+    assert "Apache (a rule denies writing" in found["not-tested:windows-service-paths"].description
+    # the rights could not be read; the program is not there and its folder is open
+    apache["rules"], apache["error"] = [], "UnauthorizedAccessException: Access is denied"
+    assert "the rights on C:\\tools\\Apache24\\bin\\httpd.exe were not read: UnauthorizedAccessException" in (
+        _findings(inv, services=True)["not-tested:windows-service-paths"].description)
+    apache["error"], apache["exists"] = None, False
+    missing = _findings(inv, services=True)["host-windows-service-program-missing"]
+    assert missing.title == "The program of the service Apache does not exist and Authenticated Users can create it"
+    # a service that is started by the system and runs as LocalSystem: high; as another account: medium
+    for service in inv["windows"]["services"]:
+        if service["name"] == "Apache":
+            service["start_mode"] = "Auto"
+    assert _findings(inv, services=True)["host-windows-service-program-missing"].severity.label == "high"
+    for service in inv["windows"]["services"]:
+        if service["name"] == "Apache":
+            service["account"] = "NT AUTHORITY\\LocalService"
+    assert _findings(inv, services=True)["host-windows-service-program-missing"].severity.label == "medium"
+    # the part was not read, or the inventory was written before it: said, and no rule on the services
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["service_paths"]
+    assert "one written before aisec read it" in _findings(old, services=True)["not-tested:windows-service-paths"].description
+    raw = _raw("windows-server-2025")
+    raw["service_paths"] = {"ok": False, "error": "RuntimeException: boom"}
+    assert "could not be read on the host (RuntimeException: boom)" in (
+        _findings(windows.parse(raw, "lab", 1), services=True)["not-tested:windows-service-paths"].description)
