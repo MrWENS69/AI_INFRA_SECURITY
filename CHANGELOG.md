@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.4 - 2026-12-23 - A fix for every installed aisec, Windows shares and WinRM, Nix and Arch
+
+Helm chart 0.3.20 (appVersion 0.5.4).
+
+**Update if you installed aisec** (a wheel, the Homebrew formula, the container image): since v0.4.6,
+`aisec research versions` ended in a traceback there, whatever the inventory. A package it imports was a
+development dependency only. `aisec doctor` now says when a module of aisec does not load.
+
+Also in this release: a Windows inventory reads the shares, the SMB server and WinRM, with six rules written
+from what real Windows Server 2022, 2025 and Windows 11 machines answered; `nix run` builds and runs aisec from
+the flake of the repository; each release carries an Arch Linux `PKGBUILD`; and the workflow that merges
+Dependabot's updates only acts on Dependabot's own pull requests. (#464)
+
 ### Added
 
 - **An Arch Linux package.** Each release carries a `PKGBUILD`, written from the source archive of the release and
