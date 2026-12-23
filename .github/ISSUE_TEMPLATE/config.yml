@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Feature requests & ideas
+    url: https://github.com/MrWENS69/AI_INFRA_SECURITY/discussions/new?category=ideas
+    about: Propose new checks, collectors, integrations or features in GitHub Discussions. Approved ideas are promoted to tracked issues by the maintainer.
+  - name: Questions & general discussion
+    url: https://github.com/MrWENS69/AI_INFRA_SECURITY/discussions
+    about: Ask usage questions or share feedback in GitHub Discussions.
   - name: Report a vulnerability in aisec (privately)
     url: https://github.com/MrWENS69/AI_INFRA_SECURITY/security/advisories/new
     about: Never in a public issue. See SECURITY.md.
