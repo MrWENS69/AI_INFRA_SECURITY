@@ -88,6 +88,8 @@ def test_the_formula_installs_what_the_lock_file_holds():
     assert 'depends_on "python@3.14"' in text and 'depends_on "libyaml"' in text
     assert text.count('resource "') == len(packages) and len(re.findall(r'sha256 "[0-9a-f]{64}"', text)) == len(packages) + 1
     assert "\n  version " not in text                                  # Homebrew reads it from the archive's name
+    # Homebrew's own style check, run in the CI, refused a comment of 119 characters: its limit is 118
+    assert all(len(line) <= 118 for line in text.splitlines() if not line.lstrip().startswith(("url ", "sha256 ")))
     # the formula kept in the repository is one this script wrote, for a release that exists
     kept = (ROOT / "Formula/ai-infra-sec.rb").read_text(encoding="utf-8")
     assert kept.splitlines()[0] == text.splitlines()[0] and kept.count('resource "') >= 5

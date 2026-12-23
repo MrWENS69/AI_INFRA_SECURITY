@@ -73,7 +73,8 @@ def formula(url: str, sha256: str, resources: list[dict], python: str = PYTHON) 
     version written as well is redundant."""
     depends = sorted({need for r in resources for need in NEEDS.get(r["name"], [])} | {f"python@{python}"})
     lines = [
-        "# Written by scripts/homebrew_formula.py of MrWENS69/AI_INFRA_SECURITY for a release: change the script, not this file.",
+        # Homebrew's style check allows 118 characters on a line
+        f"# Written by scripts/homebrew_formula.py of {REPOSITORY}: change the script, not this file.",
         "class AiInfraSec < Formula",
         "  include Language::Python::Virtualenv",
         "",

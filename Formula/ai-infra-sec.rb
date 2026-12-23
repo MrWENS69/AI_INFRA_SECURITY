@@ -1,4 +1,4 @@
-# Written by scripts/homebrew_formula.py of MrWENS69/AI_INFRA_SECURITY for a release: change the script, not this file.
+# Written by scripts/homebrew_formula.py of MrWENS69/AI_INFRA_SECURITY: change the script, not this file.
 class AiInfraSec < Formula
   include Language::Python::Virtualenv
 
