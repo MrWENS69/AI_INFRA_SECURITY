@@ -11,13 +11,17 @@
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
+# The checks are split by system (#502): these jobs are the Windows set. For a pull request they start on the files
+# that are Windows' own. The files Windows shares with Linux (the SSH runner, the command, the rules' entry point)
+# start them on main after the merge, so that a change to Linux code does not wait up to twenty minutes for Windows
+# machines: the unit tests on Windows fixtures still run on Linux for every pull request, and a failure here on
+# main is fixed forward. Weekly too: GitHub's Windows images change under the same code.
 on:
   pull_request:
     paths:
       - "scripts/windows_probe.ps1"
       - "scripts/windows_remote_probe.py"
       - "scripts/windows_remote_compare.py"
-      - "aisec/collectors/host/linux.py"
       - "scripts/windows_rules_check.py"
       - "scripts/windows_exposure_check.py"
       - "aisec/ingest/host_windows.py"
@@ -25,9 +29,26 @@ on:
       - "aisec/collectors/host/windows.py"
       - "aisec/collectors/intel/windows_updates.py"
       - "aisec/core/msrc.py"
+      - ".github/workflows/windows-probe.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/windows_probe.ps1"
+      - "scripts/windows_remote_probe.py"
+      - "scripts/windows_remote_compare.py"
+      - "scripts/windows_rules_check.py"
+      - "scripts/windows_exposure_check.py"
+      - "aisec/ingest/host_windows.py"
+      - "aisec/data/windows_inventory.ps1"
+      - "aisec/collectors/host/windows.py"
+      - "aisec/collectors/intel/windows_updates.py"
+      - "aisec/core/msrc.py"
+      - "aisec/collectors/host/linux.py"
       - "aisec/commands/recon.py"
       - "aisec/ingest/host.py"
       - ".github/workflows/windows-probe.yml"
+  schedule:
+    - cron: "17 2 * * 4"
   workflow_dispatch:
 
 permissions:
@@ -35,7 +56,9 @@ permissions:
 
 concurrency:
   group: windows-probe-${{ github.ref }}
-  cancel-in-progress: true
+  # a pull request's older run gives way to its newer one; on main a run is left to finish, so that a job waiting
+  # for a Windows or macOS machine is not cancelled by the next merge (#502)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_VERSION: "0.14.0"

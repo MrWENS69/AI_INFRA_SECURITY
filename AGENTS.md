@@ -65,8 +65,11 @@ maintainer does not know. For an agent, all of it is something to check, never a
   validated) before opening the next. A blocking bug fix may go alone. Each ticket adds its entry under
   `Unreleased` in `CHANGELOG.md`; releases (v0.3.x) group merged tickets in their own pull request, not one version
   per pull request (CONTRIBUTING.md, Releasing).
-- The repository is public, so the CI runs everything on each pull request (live labs, Python 3.11 to 3.14); still
-  run the full suite locally before pushing, and keep jobs fast. One exception: a job that needs one of GitHub's
-  macOS machines does not run for a pull request (they can wait for hours); it runs on `main` after the merge, on
-  a schedule and by hand, and a failure there is fixed forward (`tests/test_ci_gates.py`).
+- The repository is public, so the CI runs everything that a pull request can break (live labs, Python 3.11 to
+  3.14); still run the full suite locally before pushing, and keep jobs fast. The checks are split by system, so
+  that none holds the others back: Linux runs for every pull request and carries the two required checks; Windows
+  runs for a pull request that changes Windows' own files, and on `main` for the files it shares with Linux; a job
+  that needs one of GitHub's macOS machines never runs for a pull request (they can wait for hours). What does
+  not run for a pull request runs on `main` after the merge, on a schedule and by hand, and a failure there is
+  fixed forward (`tests/test_ci_gates.py`).
 - Never commit secrets; webhooks and API keys come from environment variables / CI secrets.

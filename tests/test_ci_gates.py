@@ -290,6 +290,43 @@ def test_one_job_approves_a_pull_request_of_the_repository_and_only_after_the_sc
             assert "approve_sync_pr.py" not in path.read_text(encoding="utf-8"), path.name
 
 
+# The systems a workflow may ask for when the event is a pull request (#502). Linux carries the two required checks
+# and runs for every pull request; a workflow that is not named here asks for Linux alone.
+ON_A_PULL_REQUEST = {"windows-probe.yml": {"windows"}, "published.yml": {"linux", "windows"}}
+# what the Windows set shares with Linux: it starts Windows on main, not for a pull request
+SHARED_WITH_LINUX = ("aisec/collectors/host/linux.py", "aisec/commands/recon.py", "aisec/ingest/host.py")
+
+
+def test_each_system_starts_for_a_pull_request_only_on_what_can_break_it():
+    """#502. The checks are split by system so that none holds the others back. For a pull request: Linux always,
+    Windows from the two workflows named above and no other, macOS never. The Windows set starts for a pull request
+    on Windows' own files only; the files it shares with Linux start it on main, and it runs weekly. And on main a
+    run that waits for a Windows or macOS machine is not cancelled by the next merge."""
+    per_event = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+    machine = re.compile(r"\b(ubuntu|windows|macos)-[a-z0-9.-]+")
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        triggers = workflow.get(True) or workflow.get("on") or {}
+        every_event, for_a_pull_request = set(), set()
+        for job in (workflow.get("jobs") or {}).values():
+            asked = yaml.safe_dump({"runs-on": job.get("runs-on"), "strategy": job.get("strategy")}, width=10_000)
+            asked = asked.replace("\\\n", "").replace('\\"', '"')
+            every_event |= {found[1] for found in machine.finditer(per_event.sub(lambda m: m[2], asked))}
+            if "github.event_name != 'pull_request'" not in str(job.get("if") or ""):
+                for_a_pull_request |= {found[1] for found in machine.finditer(per_event.sub(lambda m: m[1], asked))}
+        systems = {{"ubuntu": "linux"}.get(name, name) for name in for_a_pull_request}
+        if "pull_request" in triggers:
+            assert systems <= ON_A_PULL_REQUEST.get(path.name, {"linux"}), f"{path.name}: {sorted(systems)} for a pull request"
+        if every_event & {"windows", "macos"}:
+            assert workflow["concurrency"]["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", path.name
+    windows = yaml.safe_load((ROOT / ".github" / "workflows" / "windows-probe.yml").read_text(encoding="utf-8"))
+    triggers = windows.get(True) or windows.get("on")
+    asked_for = triggers["pull_request"]["paths"]
+    assert all("windows" in name or name == "aisec/core/msrc.py" for name in asked_for), asked_for
+    assert set(triggers["push"]["paths"]) == set(asked_for) | set(SHARED_WITH_LINUX) and triggers["push"]["branches"] == ["main"]
+    assert triggers.get("schedule") and "workflow_dispatch" in triggers, "the Windows set runs weekly and by hand too"
+
+
 def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():
     """#493. GitHub's macOS machines can wait for hours: a job that needs one must not run for a pull request, which
     would carry a check that never starts. Such a job says so itself: its list of machines is an expression that

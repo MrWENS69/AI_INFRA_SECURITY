@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **CI: the checks are split by system, so that none holds the others back.** Linux runs for every pull request
+  and carries the two required checks. Windows now starts for a pull request on Windows' own files only: the
+  files it shares with Linux start it on `main` after the merge, and it runs weekly (measured: when the Windows
+  set ran, it was what a pull request waited for, up to 19 minutes, and a Linux change had started 36 Windows
+  jobs). macOS already ran off pull requests. On `main`, a run that waits for a Windows or macOS machine is no
+  longer cancelled by the next merge. A guard test holds which workflow may ask for which system. (#502)
 - **The packaging pull request of a release is approved and merged by its workflow, once checked again.** It was
   checked and merged by hand. The run that opens it now reads it again and approves it only when it comes from a
   branch of this repository, is the one commit the run created, holds the formula and the PKGBUILD of the
