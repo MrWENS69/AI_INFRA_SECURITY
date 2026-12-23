@@ -19,14 +19,14 @@ cd "$STATE"
 if [ ! -x bin/kube-apiserver ] || [ ! -x bin/kubectl ]; then
   for pair in "kube-apiserver:$KUBE_APISERVER_SHA256" "kubectl:$KUBECTL_SHA256"; do
     b="${pair%%:*}"
-    curl -sSfL -o "bin/$b" "https://dl.k8s.io/release/$K8S_VERSION/bin/linux/amd64/$b"
+    curl -sSfL --retry 3 --retry-delay 5 -o "bin/$b" "https://dl.k8s.io/release/$K8S_VERSION/bin/linux/amd64/$b"
     echo "${pair#*:}  bin/$b" | sha256sum -c -
     chmod +x "bin/$b"
   done
 fi
 if [ ! -x bin/etcd ]; then
   tgz="etcd-$ETCD_VERSION-linux-amd64.tar.gz"
-  curl -sSfLO "https://github.com/etcd-io/etcd/releases/download/$ETCD_VERSION/$tgz"
+  curl -sSfL --retry 3 --retry-delay 5 -O "https://github.com/etcd-io/etcd/releases/download/$ETCD_VERSION/$tgz"
   echo "$ETCD_TGZ_SHA256  $tgz" | sha256sum -c -
   tar -xzf "$tgz" --strip-components=1 -C bin "etcd-$ETCD_VERSION-linux-amd64/etcd" && rm "$tgz"
 fi

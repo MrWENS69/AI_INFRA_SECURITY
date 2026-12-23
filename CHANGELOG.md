@@ -46,6 +46,10 @@ minor version may change Python import paths, never the command line without a n
   copied from the report was not the policy. A line break is a control character, and those are removed
   from every value shown; a block of several lines is now escaped line by line and keeps its lines.
   Measured on the report of v0.5.0. The Markdown report was not affected. (#422)
+- A passing error of a download server no longer fails a job of the CI or the build of the image: the 34
+  downloads of pinned tools (workflows, the Kubernetes lab script, the image definition) retry three times.
+  Seen on a pull request: a 504 while downloading a pinned binary. What is downloaded is still checked
+  against its SHA-256. (#424)
 
 ## v0.5.0 - 2026-12-23 - Windows hosts
 

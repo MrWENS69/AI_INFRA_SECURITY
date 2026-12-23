@@ -21,7 +21,7 @@ RUN if [ "$WITH_TRIVY" = "1" ]; then \
         arm64) f=Linux-ARM64; sum="$TRIVY_SHA256_ARM64" ;; \
         *) echo "no pinned Trivy for this architecture" >&2; exit 1 ;; \
       esac; \
-      curl -sSfLo /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${f}.tar.gz" \
+      curl -sSfL --retry 3 --retry-delay 5 -o /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${f}.tar.gz" \
       && echo "${sum}  /tmp/trivy.tgz" | sha256sum -c - \
       && tar -xzf /tmp/trivy.tgz -C /usr/local/bin trivy && rm /tmp/trivy.tgz; \
     fi
@@ -32,7 +32,7 @@ RUN if [ "$WITH_NUCLEI" = "1" ]; then \
         arm64) f=linux_arm64; sum="$NUCLEI_SHA256_ARM64" ;; \
         *) echo "no pinned nuclei for this architecture" >&2; exit 1 ;; \
       esac; \
-      curl -sSfLo /tmp/nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_${f}.zip" \
+      curl -sSfL --retry 3 --retry-delay 5 -o /tmp/nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_${f}.zip" \
       && echo "${sum}  /tmp/nuclei.zip" | sha256sum -c - \
       && python3 -c "import zipfile; zipfile.ZipFile('/tmp/nuclei.zip').extract('nuclei', '/usr/local/bin')" \
       && chmod 755 /usr/local/bin/nuclei && rm /tmp/nuclei.zip; \
@@ -68,7 +68,7 @@ RUN if [ "$WITH_TRUFFLEHOG" = "1" ]; then \
         arm64) f=linux_arm64; sum="$TRUFFLEHOG_SHA256_ARM64" ;; \
         *) echo "no pinned TruffleHog for this architecture" >&2; exit 1 ;; \
       esac; \
-      curl -sSfLo /tmp/trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_${f}.tar.gz" \
+      curl -sSfL --retry 3 --retry-delay 5 -o /tmp/trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_${f}.tar.gz" \
       && echo "${sum}  /tmp/trufflehog.tgz" | sha256sum -c - \
       && tar -xzf /tmp/trufflehog.tgz -C /usr/local/bin trufflehog && rm /tmp/trufflehog.tgz; \
     fi
@@ -78,7 +78,7 @@ RUN if [ "$WITH_KUBESCAPE" = "1" ]; then \
         arm64) f=linux_arm64; sum="$KUBESCAPE_SHA256_ARM64" ;; \
         *) echo "no pinned Kubescape for this architecture" >&2; exit 1 ;; \
       esac; \
-      curl -sSfLo /usr/local/bin/kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_${f}" \
+      curl -sSfL --retry 3 --retry-delay 5 -o /usr/local/bin/kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_${f}" \
       && echo "${sum}  /usr/local/bin/kubescape" | sha256sum -c - \
       && chmod 755 /usr/local/bin/kubescape; \
     fi

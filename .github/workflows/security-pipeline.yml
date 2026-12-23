@@ -94,7 +94,7 @@ jobs:
       - name: Install kyverno CLI (pinned, checksum verified)
         if: steps.scope.outputs.full == 'true'
         run: |
-          curl -sSfLo kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o kyverno.tgz "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
           echo "${KYVERNO_SHA256}  kyverno.tgz" | sha256sum -c -
           tar -xzf kyverno.tgz kyverno && sudo mv kyverno /usr/local/bin/ && rm kyverno.tgz
       - name: Install Cloud Custodian (isolated uv tool)
@@ -123,20 +123,20 @@ jobs:
       - name: Install nuclei and the template of the lab test (pinned, checksum verified)
         if: steps.scope.outputs.labs == 'true'
         run: |
-          curl -sSfLo nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip"
+          curl -sSfL --retry 3 --retry-delay 5 -o nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip"
           echo "${NUCLEI_SHA256}  nuclei.zip" | sha256sum -c -
           unzip -o -q nuclei.zip nuclei && sudo mv nuclei /usr/local/bin/ && rm nuclei.zip
           mkdir -p "$RUNNER_TEMP/nuclei-templates/http/exposures/configs"
-          curl -sSfLo "$RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" \
+          curl -sSfL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" \
             "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/${NUCLEI_TEMPLATES_COMMIT}/http/exposures/configs/laravel-env.yaml"
           echo "${NUCLEI_TEMPLATE_SHA256}  $RUNNER_TEMP/nuclei-templates/http/exposures/configs/laravel-env.yaml" | sha256sum -c -
       - name: Install TruffleHog and Kubescape (pinned, checksum verified)
         if: steps.scope.outputs.labs == 'true'
         run: |
-          curl -sSfLo trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o trufflehog.tgz "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
           echo "${TRUFFLEHOG_SHA256}  trufflehog.tgz" | sha256sum -c -
           tar -xzf trufflehog.tgz trufflehog && sudo mv trufflehog /usr/local/bin/ && rm trufflehog.tgz
-          curl -sSfLo kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_linux_amd64"
+          curl -sSfL --retry 3 --retry-delay 5 -o kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_linux_amd64"
           echo "${KUBESCAPE_SHA256}  kubescape" | sha256sum -c -
           chmod +x kubescape && sudo mv kubescape /usr/local/bin/
       - name: Unit, fuzzing, integration, policy and live lab tests
@@ -390,7 +390,7 @@ jobs:
       - name: ShellCheck on the repository's shell scripts (pinned, checksum verified)
         if: steps.scope.outputs.full == 'true'
         run: |
-          curl -sSfLo shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -sSfL --retry 3 --retry-delay 5 -o shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
           echo "${SHELLCHECK_SHA256}  shellcheck.tar.xz" | sha256sum -c -
           tar -xJf shellcheck.tar.xz && rm shellcheck.tar.xz
           mkdir -p scans
@@ -400,7 +400,7 @@ jobs:
       - name: Trivy (dependencies, IaC, secrets; pinned, checksum verified - avoid 0.69.4-0.69.6, see CVE-2026-33634)
         if: steps.scope.outputs.full == 'true'
         run: |
-          curl -sSfLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
           tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && rm trivy.tgz
           mkdir -p scans
