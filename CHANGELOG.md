@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **The packaging pull request of a release is approved and merged by its workflow, once checked again.** It was
+  checked and merged by hand. The run that opens it now reads it again and approves it only when it comes from a
+  branch of this repository, is the one commit the run created, holds the formula and the PKGBUILD of the
+  release byte for byte with the one changelog line and nothing else, and every check of that commit passed.
+  Otherwise nothing is approved and it waits for a person. The pull request of `flake.lock` and every other pull
+  request are not concerned. (#501)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.5.6.
 
 ## v0.5.6 - 2026-12-23 - Linux hosts: accounts, kernel protections, automatic updates, and what root runs

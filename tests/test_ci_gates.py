@@ -255,6 +255,41 @@ def test_the_workflow_that_deletes_a_branch_only_deletes_the_branch_of_a_closed_
             assert not re.search(r"DELETE[^\n]*git/refs|push[^\n]*--delete", text), path.name
 
 
+def test_one_job_approves_a_pull_request_of_the_repository_and_only_after_the_script_that_checks_it_again():
+    """#501. The pull request a release's synchronisation opened is approved and merged by the job that follows
+    the one which opened it, with the token of that job: no secret, never the App's token. What it may write is the
+    merge and the approval; it runs one script, which holds the conditions, on the commit the first job created and
+    on the files of the release downloaded again; and the checks it waits for exist under those names. No other
+    workflow runs that script."""
+    workflows = ROOT / ".github" / "workflows"
+    workflow = yaml.safe_load((workflows / "sync-packaging.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["approve"]
+    assert job["needs"] == "open" and job["if"] == "needs.open.outputs.changed == 'true'"
+    assert job["permissions"] == {"contents": "write", "pull-requests": "write", "checks": "read", "actions": "write"}
+    dumped = yaml.safe_dump(job)
+    assert "secrets." not in dumped and "steps.app" not in dumped and "create-github-app-token" not in dumped
+    assert job["env"] == {"VERSION": "${{ inputs.version }}", "GH_TOKEN": "${{ github.token }}"}
+    assert workflow["jobs"]["open"]["outputs"] == {name: "${{ steps.opened.outputs." + name + " }}"
+                                                   for name in ("changed", "number", "commit")}
+    runs = [str(step.get("run") or "") for step in job["steps"]]
+    (approval,) = [run for run in runs if "approve_sync_pr.py" in run]
+    assert '--number "$NUMBER" --version "$VERSION" --commit "$COMMIT"' in approval and '--assets "$RUNNER_TEMP/release"' in approval
+    assert "${{" not in "".join(runs)        # what the first job gave reaches the shell through the environment
+    assert runs.index(approval) > next(i for i, run in enumerate(runs) if "gh release download" in run)
+    # the checks it requires are jobs that exist, under those very names
+    required = re.findall(r'--require "([^"]+)"', approval)
+    names = set()
+    for path in sorted(workflows.glob("*.yml")):
+        for other in (yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs") or {}).values():
+            names.add(str(other.get("name") or ""))
+    assert len(required) == 4
+    for name in required:
+        assert name in names or any(n.split(" (${{")[0] == name.split(" (")[0] for n in names), name
+    for path in sorted(workflows.glob("*.yml")):
+        if path.name != "sync-packaging.yml":
+            assert "approve_sync_pr.py" not in path.read_text(encoding="utf-8"), path.name
+
+
 def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():
     """#493. GitHub's macOS machines can wait for hours: a job that needs one must not run for a pull request, which
     would carry a check that never starts. Such a job says so itself: its list of machines is an expression that
