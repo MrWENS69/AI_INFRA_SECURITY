@@ -86,6 +86,17 @@ jobs:
           if ($registry) { "   $(($registry | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)" }
           "-- WinRM firewall rules"
           foreach ($rule in @($probe.winrm_firewall.value)) { "   $($rule.Name) | enabled=$($rule.Enabled) | profile=$($rule.Profile) | action=$($rule.Action)" }
+      - name: What the WinRM settings read while the service is stopped (#453)
+        shell: powershell
+        # The machine is thrown away after the job; the service is started again all the same.
+        run: |
+          Stop-Service -Name WinRM -Force
+          "service: $((Get-Service -Name WinRM).Status)"
+          try { "AllowUnencrypted through the WSMan drive: $((Get-Item -Path WSMan:\localhost\Service\AllowUnencrypted).Value)" }
+          catch { "the WSMan drive: $($_.Exception.GetType().Name): $($_.Exception.Message)" }
+          "service after the read: $((Get-Service -Name WinRM).Status)"
+          "registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service' | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)"
+          Start-Service -Name WinRM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -128,6 +139,10 @@ jobs:
         shell: powershell
         run: |
           $raw = Get-Content out\raw-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          # shares, the SMB server and WinRM, as the script returns them on this host (#451, #452, #453)
+          foreach ($part in "share_access", "share_paths", "smb_server", "winrm_settings", "winrm_listeners") {
+            "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)"
+          }
           $entries = @($raw.service_paths.value)
           "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$($entries.Count) files=$(@($entries | Where-Object { $_.kind -eq 'file' }).Count) missing=$(@($entries | Where-Object { -not $_.exists }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           foreach ($entry in ($entries | Where-Object { @($_.rules).Count -gt 0 } | Select-Object -First 60)) {
@@ -236,6 +251,30 @@ jobs:
           Get-CimInstance -ClassName Win32_Service -Filter "Name='aisec-unquoted'" | Select-Object Name, StartName, PathName | Format-List
           Get-NetFirewallProfile | Select-Object Name, Enabled | Format-Table -AutoSize
           Get-LocalUser | Select-Object Name, Enabled, PasswordRequired, PasswordLastSet | Format-Table -AutoSize
+      - name: A share anyone may change, one anyone may read, the SMB server and WinRM set weak (#451, #452, #453)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $everyone = ([Security.Principal.SecurityIdentifier]"S-1-1-0").Translate([Security.Principal.NTAccount]).Value
+          # a folder made at the root of the system drive: Authenticated Users may write there (read for #412)
+          $open = Join-Path "$env:SystemDrive\" "aisec open share"
+          New-Item -ItemType Directory -Path $open | Out-Null
+          New-SmbShare -Name "aisec-open" -Path $open -FullAccess $everyone | Out-Null
+          # a folder only administrators and the system may write, that Users may read
+          $closed = Join-Path "$env:SystemDrive\" "aisec read share"
+          New-Item -ItemType Directory -Path $closed | Out-Null
+          icacls.exe $closed /inheritance:r /grant "*S-1-5-32-544:(OI)(CI)F" /grant "*S-1-5-18:(OI)(CI)F" /grant "*S-1-5-32-545:(OI)(CI)RX" | Out-String
+          New-SmbShare -Name "aisec-read" -Path $closed -ReadAccess $everyone | Out-Null
+          Get-SmbShare | Where-Object { -not $_.Special } | ForEach-Object { Get-SmbShareAccess -Name $_.Name } |
+            ForEach-Object { "share $($_.Name) | $($_.AccountName) | $($_.AccessControlType) | $($_.AccessRight)" }
+          Set-SmbServerConfiguration -RequireSecuritySignature $false -Force
+          try { Set-SmbServerConfiguration -EnableSMB1Protocol $true -Force; "SMB 1: asked to be enabled" }
+          catch { "SMB 1 could not be enabled: $($_.Exception.GetType().Name): $($_.Exception.Message)" }
+          $smb = Get-SmbServerConfiguration
+          "SMB server now: EnableSMB1Protocol=$($smb.EnableSMB1Protocol) RequireSecuritySignature=$($smb.RequireSecuritySignature)"
+          Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $true
+          "WinRM now: AllowUnencrypted=$((Get-Item -Path WSMan:\localhost\Service\AllowUnencrypted).Value) Basic=$((Get-Item -Path WSMan:\localhost\Service\Auth\Basic).Value)"
+          "WinRM in the registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service' | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)"
       - name: Set Remote Desktop weak with the methods Microsoft documents, and read back what the class says (#411)
         shell: powershell
         # Microsoft's page of the class numbers the security layer 1, 2, 3 and the page of the method that sets it
@@ -259,6 +298,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # who may write the program of the service made above, its folder and the root of the drive (#412)
           $raw = Get-Content out\raw-misconfigured.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($part in "share_access", "share_paths", "smb_server", "winrm_settings", "winrm_listeners") {
+            "${part}: $($raw.$part | ConvertTo-Json -Depth 5 -Compress)"
+          }
           "service_paths: ok=$($raw.service_paths.ok) error=$($raw.service_paths.error) entries=$(@($raw.service_paths.value).Count)"
           foreach ($entry in @($raw.service_paths.value)) {
             if ($entry.path -like "*aisec svc dir*" -or $entry.path -eq "$env:SystemDrive\") {

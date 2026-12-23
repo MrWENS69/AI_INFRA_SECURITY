@@ -171,7 +171,9 @@ def test_the_script_is_shipped_ascii_and_only_reads():
     assert commands <= {"Get-ItemProperty", "Get-ComputerInfo", "Get-HotFix", "Get-CimInstance", "Get-LocalGroupMember",
                         "Get-LocalUser", "Get-NetFirewallProfile", "Get-SmbShare", "Get-NetTCPConnection", "Get-Service",
                         "Select-Object", "Where-Object", "ConvertTo-Json", "Read-Part",
-                        "Get-Acl", "Test-Path", "Split-Path"}, commands        # the rights on a path: read (#412)
+                        "Get-Acl", "Test-Path", "Split-Path", "Read-Rules",    # the rights on a path: read (#412)
+                        # who may reach a share, how the SMB server is set (#451, #452), what WinRM accepts (#453)
+                        "Get-SmbShareAccess", "Get-SmbServerConfiguration", "Get-Item", "Get-ChildItem"}, commands
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
