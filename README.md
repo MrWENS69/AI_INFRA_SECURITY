@@ -10,10 +10,30 @@ jobs that run them.
 
 ## Install
 
-Four ways, each one exercised by the CI of this repository.
+Six ways, each one exercised by the CI of this repository.
+
+From [PyPI](https://pypi.org/project/ai-infra-sec/), on Linux, macOS and Windows, with Python 3.11 or later. The
+package is `ai-infra-sec`, the command is `aisec`:
+
+```bash
+uv tool install ai-infra-sec             # or: pipx install ai-infra-sec
+aisec doctor                             # what works on this machine
+uvx --from ai-infra-sec aisec doctor     # or without installing; always with --from, the command is not the package
+```
+
+With [Homebrew](https://brew.sh/), on macOS and Linux:
+
+```bash
+brew install MrWENS69/tap/ai-infra-sec
+```
+
+On Windows, the first block is the native way, in PowerShell or Windows Terminal, once
+[uv](https://docs.astral.sh/uv/) is there (`pip install ai-infra-sec` works too, in a virtual environment). The
+container image below runs with Docker Desktop, and everything on this page runs in WSL2; those two are not run
+on Windows by the CI.
 
 From a checkout, with Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is what the quick start
-below uses:
+below uses, and what you need to work on aisec:
 
 ```bash
 git clone https://github.com/MrWENS69/AI_INFRA_SECURITY.git && cd AI_INFRA_SECURITY

@@ -1,0 +1,100 @@
+name: Published packages
+
+# What a person gets by following the install lines of the README, from the places aisec is published (#432):
+# PyPI (`uv tool install`, `pipx install`, `uvx --from`) on Linux, macOS and Windows, and the Homebrew tap on macOS
+# and Linux. Each job installs the published package, never the checkout, and runs the command: `aisec doctor`
+# loads every module of aisec and exits 1 when one does not load (#460).
+# It tests what is published, so it runs daily and on demand, and on a pull request that changes it or the README.
+# The tap takes the formula of a release within six hours: its version is printed, and only what it installs is
+# judged.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/published.yml"
+      - "README.md"
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: published-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0"
+
+jobs:
+  pypi:
+    name: From PyPI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - name: uv tool install ai-infra-sec, then the command
+        shell: bash
+        run: |
+          uv tool install ai-infra-sec
+          aisec --version
+          aisec doctor | sed -n '1,2p'
+          aisec doctor > /dev/null
+      - name: The version PyPI gave is the latest release of this repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          echo "latest release: $released; installed: $(aisec --version)"
+          [ "$(aisec --version)" = "aisec ${released#v}" ]
+      - name: Without installing, the distribution named (never `uvx aisec`)
+        shell: bash
+        run: uvx --from ai-infra-sec aisec --version
+      - name: pipx install ai-infra-sec
+        if: runner.os == 'Linux'
+        run: |
+          pipx install ai-infra-sec
+          "$HOME/.local/bin/aisec" --version
+          "$HOME/.local/bin/aisec" doctor > /dev/null
+
+  tap:
+    name: From the Homebrew tap (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - name: Homebrew on the path (the Linux image ships it without)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: brew install MrWENS69/tap/ai-infra-sec, then the command
+        run: |
+          brew --version
+          brew install MrWENS69/tap/ai-infra-sec
+          aisec --version
+          aisec doctor | sed -n '1,2p'
+          aisec doctor > /dev/null
+      - name: The version the tap gave, next to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          echo "latest release: $released; the tap installed: $(aisec --version)"
+          if [ "$(aisec --version)" != "aisec ${released#v}" ]; then
+            echo "::warning::the tap has not taken the formula of $released yet (it syncs every six hours)"
+          fi

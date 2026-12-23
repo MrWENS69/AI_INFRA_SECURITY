@@ -48,6 +48,31 @@ Optional CLIs (only for policy work):
 `uv tool install` puts the CLI in its own isolated environment (`~/.local/bin`), so its cloud SDKs never
 conflict with the project's dependencies.
 
+### Without a checkout: PyPI and Homebrew
+
+The quick start above works from a checkout, which is what you need to change aisec. To only use it:
+
+```bash
+uv tool install ai-infra-sec             # or: pipx install ai-infra-sec
+aisec doctor
+uvx --from ai-infra-sec aisec doctor     # without installing
+brew install MrWENS69/tap/ai-infra-sec   # Homebrew, on macOS and Linux
+```
+
+- The distribution on PyPI is `ai-infra-sec` and the command is `aisec`. To run it without installing, always
+  write `uvx --from ai-infra-sec aisec`: `uvx aisec` would fetch whatever package is named `aisec`.
+- These install aisec with its run-time dependencies. The optional extras are asked for by name
+  (`uv tool install "ai-infra-sec[aws]"`), and the scanners aisec drives are separate programs: `aisec doctor`
+  says which are on the PATH and how to get the others.
+- **Windows**: `uv tool install ai-infra-sec` in PowerShell or Windows Terminal is the native way;
+  `pip install ai-infra-sec` works too, in a virtual environment. The container image
+  (`docker pull ghcr.io/mrwens69/aisec:latest`, with Docker Desktop) and WSL2 are the alternatives.
+- The Homebrew tap takes the formula of a release within six hours of it.
+
+The "Published packages" workflow is what stands behind these lines: daily, it installs from PyPI on Linux,
+macOS and Windows and from the tap on macOS and Linux, then runs `aisec doctor`, which loads every module of
+aisec. What it does not run: the container image with Docker Desktop on Windows, and WSL2.
+
 ### With Nix
 
 The repository is a [Nix flake](https://nix.dev/concepts/flakes): `nix run` builds aisec and runs it, with

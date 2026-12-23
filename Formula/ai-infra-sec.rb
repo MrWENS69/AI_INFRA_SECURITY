@@ -4,8 +4,8 @@ class AiInfraSec < Formula
 
   desc "Security findings from many scanners, ranked, with attack paths and fixes"
   homepage "https://github.com/MrWENS69/AI_INFRA_SECURITY"
-  url "https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.5.3/ai_infra_sec-0.5.3.tar.gz"
-  sha256 "94a6a0a287cbf1cd5ff29eba06c1ea117ecfe22a1924d4fa7535f84be19c948d"
+  url "https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.5.4/ai_infra_sec-0.5.4.tar.gz"
+  sha256 "aa025d4a9c9360f4fb06f58c02dbe5e18c2c27b159a9542c78c0e341a3967bb9"
   license "Apache-2.0"
 
   depends_on "libyaml"
@@ -19,6 +19,11 @@ class AiInfraSec < Formula
   resource "charset-normalizer" do
     url "https://files.pythonhosted.org/packages/c2/c3/cae6d3bdefd96a941ffc247c714ac4babc488a69012e11c058f6c17c6c47/charset_normalizer-3.5.3.tar.gz"
     sha256 "a250888753faa289e2997962fbb17c4960cbdb58575533ca6fceee68c224bdff"
+  end
+
+  resource "defusedxml" do
+    url "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz"
+    sha256 "1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69"
   end
 
   resource "idna" do
