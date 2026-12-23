@@ -231,28 +231,43 @@ def test_a_finding_the_code_marks_with_its_reason_is_not_uploaded_as_an_alert(tm
 
 
 def test_the_workflow_that_deletes_a_branch_only_deletes_the_branch_of_a_closed_pull_request_of_this_repository():
-    """#495. One job may delete a branch: the one of a pull request closed without being merged. It runs for a
-    branch of this repository alone, never the default branch; its token writes contents and nothing else; it reads
-    no secret and checks out nothing; and the name of the branch, which whoever opens a pull request chooses,
-    reaches the shell through an environment variable, never written into the script."""
+    """#495, #508. One job may delete a branch: the one of a closed pull request. For the event of a pull request
+    it runs when that pull request was not merged, for a branch of this repository alone, never the default branch.
+    Started by hand or by the workflow that merged a pull request, it is given a number and nothing else, and its
+    script reads the pull request from the API: closed, a branch of this repository, not the default one, not moved
+    since (`tests/test_branch_cleanup.py` runs that script). Its token writes contents and nothing else; it reads no
+    secret and checks out nothing; and what comes from outside reaches the shell through the environment."""
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "branch-cleanup.yml").read_text(encoding="utf-8"))
-    assert (workflow.get(True) or workflow.get("on")) == {"pull_request": {"types": ["closed"]}}
+    triggers = workflow.get(True) or workflow.get("on")
+    assert set(triggers) == {"pull_request", "workflow_dispatch"} and triggers["pull_request"] == {"types": ["closed"]}
+    assert list(triggers["workflow_dispatch"]["inputs"]) == ["number"]
     assert workflow["permissions"] == {} and list(workflow["jobs"]) == ["delete"]
     job = workflow["jobs"]["delete"]
     condition = " ".join(str(job["if"]).split())
-    assert condition == ("github.event.pull_request.merged == false "
+    assert condition == ("github.event_name == 'workflow_dispatch' "
+                         "|| (github.event.pull_request.merged == false "
                          "&& github.event.pull_request.head.repo.full_name == github.repository "
-                         "&& github.event.pull_request.head.ref != github.event.repository.default_branch")
+                         "&& github.event.pull_request.head.ref != github.event.repository.default_branch)")
     assert job["permissions"] == {"contents": "write"}
     (step,) = job["steps"]
     assert "uses" not in step and "secrets." not in yaml.safe_dump(job)
     assert step["env"]["BRANCH"] == "${{ github.event.pull_request.head.ref }}" and "${{" not in step["run"]
-    assert step["run"].count("--method DELETE") == 1 and '"repos/$REPOSITORY/git/refs/heads/$ref"' in step["run"]
+    assert step["env"]["NUMBER"] == "${{ inputs.number }}"
+    run = step["run"]
+    assert run.count("--method DELETE") == 1 and '"repos/$REPOSITORY/git/refs/heads/$ref"' in run
+    # started for a number, each condition comes before the deletion
+    for condition in ('"$state" != "closed"', '"$from" != "$REPOSITORY"', '"$BRANCH" = "$default"', '"$tip" != "$head"'):
+        assert 0 < run.index(condition) < run.index("--method DELETE"), condition
     # it is the only place of the repository's workflows where a branch is deleted
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         if path.name != "branch-cleanup.yml":
             text = path.read_text(encoding="utf-8")
             assert not re.search(r"DELETE[^\n]*git/refs|push[^\n]*--delete", text), path.name
+    # the job that merges a pull request with its own token starts it for that pull request, by its number
+    approve = yaml.safe_load((ROOT / ".github" / "workflows" / "sync-packaging.yml").read_text(encoding="utf-8"))["jobs"]["approve"]
+    last = approve["steps"][-1]
+    assert last["run"] == 'gh workflow run branch-cleanup.yml --repo "$GITHUB_REPOSITORY" --ref main -f number="$NUMBER"'
+    assert last["env"] == {"NUMBER": "${{ needs.open.outputs.number }}"}
 
 
 def test_one_job_approves_a_pull_request_of_the_repository_and_only_after_the_script_that_checks_it_again():

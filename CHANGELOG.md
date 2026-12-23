@@ -9,6 +9,15 @@ minor version may change Python import paths, never the command line without a n
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.0.
 
+### Fixed
+
+- **The branch of the packaging pull request no longer stays behind when its workflow merges it.** Found at the
+  first real run, at v0.6.0: GitHub deletes the branch of a pull request a person merges, not of one merged with
+  the token of a workflow, and what that token does starts no workflow. The workflow that deletes branches can
+  now be started for one pull request, by its number, and reads it again from the API (closed, a branch of this
+  repository, not the default one, not moved since); the job that merges the packaging pull request starts it. It
+  can be started by hand for a branch left behind. (#508)
+
 ## v0.6.0 - 2026-12-23 - The checks split by system, and a release that publishes its own packaging files
 
 Helm chart 0.3.23 (appVersion 0.6.0).
