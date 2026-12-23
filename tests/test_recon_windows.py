@@ -168,7 +168,8 @@ def test_the_script_is_shipped_ascii_and_only_reads():
     commands = set(re.findall(r"\b([A-Z][a-z]+-[A-Z][A-Za-z]+)\b", text))
     assert commands <= {"Get-ItemProperty", "Get-ComputerInfo", "Get-HotFix", "Get-CimInstance", "Get-LocalGroupMember",
                         "Get-LocalUser", "Get-NetFirewallProfile", "Get-SmbShare", "Get-NetTCPConnection", "Get-Service",
-                        "Select-Object", "Where-Object", "ConvertTo-Json", "Read-Part"}, commands
+                        "Select-Object", "Where-Object", "ConvertTo-Json", "Read-Part",
+                        "Get-Acl", "Test-Path", "Split-Path"}, commands        # the rights on a path: read (#412)
     assert not re.search(r"(?m)^[^#\n]*[^-]>\s*\S", text.replace("-ge", "").replace("-gt", ""))      # no redirection to a file
 
 
