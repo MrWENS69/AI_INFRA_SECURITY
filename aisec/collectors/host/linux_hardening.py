@@ -54,6 +54,21 @@ COMMANDS = {
                 "/^LoadState=/ { load = v() } /^FragmentPath=/ { fragment = v() } /^DropInPaths=/ { dropins = v() } "
                 "/^ExecStart=/ { if (match($0, /path=[^ ;]+/)) programs = programs (programs == \"\" ? \"\" : \" \") "
                 "substr($0, RSTART + 5, RLENGTH - 5) } END { flush() }'",
+    # cron (#482): the names of the files cron runs as root, those that exist. System crontabs, the folders whose
+    # scripts run-parts starts, root's own crontab where each account has a file (busybox), Alpine's periodic folders.
+    "cron_files": "for f in /etc/crontab /etc/anacrontab /etc/cron.d /etc/cron.d/* /etc/cron.hourly /etc/cron.hourly/* "
+                  "/etc/cron.daily /etc/cron.daily/* /etc/cron.weekly /etc/cron.weekly/* /etc/cron.monthly "
+                  "/etc/cron.monthly/* /etc/crontabs /etc/crontabs/root /etc/periodic /etc/periodic/*/*; do "
+                  "if [ -e \"$f\" ] || [ -L \"$f\" ]; then printf '%s\\n' \"$f\"; fi; done",
+    # of each line of a system crontab: the file, the user it runs as, and the first word of its command only when
+    # that word is a plain absolute path ("-" otherwise). A cron line is never read out: it can hold a password,
+    # and so can its first word (PASSWORD=... command). Root's own crontab has no user field.
+    "cron_programs": "for f in /etc/crontab /etc/cron.d/* /etc/crontabs/root; do [ -f \"$f\" ] && "
+                     "awk -v f=\"$f\" 'BEGIN { own = (f == \"/etc/crontabs/root\") } "
+                     "/^[ \\t]*(#|$)/ { next } /^[ \\t]*[A-Za-z_][A-Za-z0-9_]*[ \\t]*=/ { next } "
+                     "{ at = ($1 ~ /^@/); user = own ? \"root\" : (at ? $2 : $6); "
+                     "word = own ? (at ? $2 : $6) : (at ? $3 : $7); if (user == \"\" || word == \"\") next; "
+                     "print f \"|\" user \"|\" ((word ~ /^\\/[A-Za-z0-9._\\/@+:-]+$/) ? word : \"-\") }' \"$f\" 2>/dev/null; done",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
@@ -175,6 +190,17 @@ def parse_groups(text: str) -> dict[str, dict]:
     return groups
 
 
+def parse_cron_programs(text: str) -> list[dict]:
+    """What each line of a system crontab runs: the file, the user, and the program when it is a plain absolute path
+    (None otherwise: a shell builtin, a word that is not a path, a variable given before the command)."""
+    lines = []
+    for line in text.splitlines():
+        cells = line.split("|")
+        if len(cells) == 3 and cells[0].startswith("/") and cells[1]:
+            lines.append({"file": cells[0], "user": cells[1], "program": cells[2] if cells[2].startswith("/") else None})
+    return lines
+
+
 def owners(run: Callable[[str], str], paths: list[str]) -> dict:
     """Who may write each of these paths and the folders above them: ``resolved``, ``files`` and ``groups`` as the
     parsers give them, and ``not_judged``, the number of paths left out (not a plain absolute path, or past the
@@ -202,7 +228,11 @@ def collect(run: Callable[[str], str]) -> dict | None:
     units = parse_services(raw["services"]) if systemd else []
     root = [unit for unit in units if runs_as_root(unit)]
     # what root runs: the program of each service, its unit file and its drop-ins
-    paths = [p for unit in root for p in (*unit["programs"], unit["unit_file"], *unit["drop_ins"]) if p.startswith("/")]
+    service_paths = [p for unit in root for p in (*unit["programs"], unit["unit_file"], *unit["drop_ins"]) if p.startswith("/")]
+    # and what cron runs as root: its files, and the programs its lines name
+    cron_files = [line for line in raw["cron_files"].splitlines() if line.startswith("/")]
+    cron_lines = [line for line in parse_cron_programs(raw["cron_programs"]) if line["user"] in ("root", "0")]
+    paths = [*service_paths, *cron_files, *(line["program"] for line in cron_lines if line["program"])]
     looked = owners(run, paths) if paths else {"resolved": {}, "files": {}, "groups": {}, "not_judged": 0}
 
     def real(path: str) -> str | None:
@@ -212,11 +242,22 @@ def collect(run: Callable[[str], str]) -> dict | None:
         "count": len(units), "as_root": len(root),
         # a program systemd finds by itself (systemd-tmpfiles, journalctl): counted, not judged
         "not_absolute": sum(1 for unit in root for p in unit["programs"] if not p.startswith("/")),
-        "not_judged": looked["not_judged"],
+        # a path with a space or a shell character is never sent back to the host
+        "not_judged": sum(1 for p in set(service_paths) if not SAFE_PATH.fullmatch(p)),
         "units": [{"unit": unit["unit"],
                    "programs": sorted({r for p in unit["programs"] if (r := real(p))}),
                    "unit_files": sorted({r for p in (unit["unit_file"], *unit["drop_ins"]) if (r := real(p))})}
                   for unit in root]}
+    cron = None if not cron_files else {
+        # each file with where it really is, and who owns the name itself when it is a symbolic link
+        "files": [{"path": p, **looked["resolved"][p]} for p in cron_files if p in looked["resolved"]],
+        "programs": sorted({(line["file"], r) for line in cron_lines if line["program"] and (r := real(line["program"]))}),
+        "lines": len(cron_lines),
+        # a line whose command starts with a shell builtin or a word that is not a plain absolute path
+        "not_judged": sum(1 for line in cron_lines if not line["program"]),
+        "files_not_judged": sum(1 for p in set(cron_files) if not SAFE_PATH.fullmatch(p))}
+    if cron:
+        cron["programs"] = [{"file": file, "program": program} for file, program in cron["programs"]]
     return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
-            "systemd": systemd, "updates": parse_updates(raw["updates"]), "services": services,
-            "files": looked["files"], "groups": looked["groups"]}
+            "systemd": systemd, "updates": parse_updates(raw["updates"]), "services": services, "cron": cron,
+            "files": looked["files"], "groups": looked["groups"], "over_limit": max(0, len(set(paths)) - MAX_PATHS)}

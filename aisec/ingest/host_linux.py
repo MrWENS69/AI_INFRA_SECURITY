@@ -38,6 +38,7 @@ def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
     _updates(hardening.get("updates"), hardening.get("systemd"), os_id, add, not_looked_at)
     files, groups = hardening.get("files") or {}, hardening.get("groups") or {}
     _services(hardening.get("services"), hardening.get("systemd"), files, groups, add, not_looked_at)
+    _cron(hardening.get("cron"), files, groups, add)
 
 
 def _accounts(accounts: dict | None, add: Callable) -> None:
@@ -247,3 +248,48 @@ def _services(services: dict | None, systemd: bool | None, files: dict, groups: 
                 "root alone (chown root:root, chmod go-w)."
                 + (f" Services concerned: {', '.join(names[:10])}." if len(names) > 1 else ""),
                 f"service {names[0]}", category="host", evidence="; ".join(reasons[:6]))
+
+
+# the folders whose scripts run-parts starts as root, whatever their owner and mode
+PERIODIC = re.compile(r"^/etc/(cron\.(hourly|daily|weekly|monthly)|periodic)(/|$)")
+
+
+def _cron(cron: dict | None, files: dict, groups: dict, add: Callable) -> None:
+    """#482. What cron runs as root, and that an account which is not root can replace. Debian's cron(8):
+    "/etc/crontab and the files in /etc/cron.d must be owned by root, and must not be group- or other-writable.
+    [...] the files under /etc/cron.d or the files under /etc/cron.hourly, /etc/cron.daily, /etc/cron.weekly and
+    /etc/cron.monthly may also be symlinks, provided that both the symlink and the file it points to are owned by
+    root." The mode of a symbolic link says nothing: the file it points to is what runs."""
+    if not cron:
+        return
+    shared: dict[tuple[str, ...], list[str]] = {}
+    for item in cron.get("files") or []:
+        path, real = item["path"], item.get("real") or item["path"]
+        reasons = weak_links(real, files, groups)
+        if real != path:        # a symbolic link: the folder it is in counts too, and who owns the link
+            reasons += weak_links(posixpath.dirname(path), files, groups)
+            if item.get("link_uid") not in (0, None):
+                reasons.append(f"the symbolic link {path} is owned by the account {item['link_uid']}")
+        if reasons:
+            shared.setdefault(tuple(dict.fromkeys(reasons)), []).append(path if real == path else f"{path} -> {real}")
+    for reasons, names in shared.items():
+        scripts = any(PERIODIC.match(name) for name in names)
+        add("host-cron-file-writable", Severity.HIGH,
+            f"Another account than root can replace what cron runs as root: {_names(names)}",
+            "; ".join(reasons[:6]) + ". "
+            + ("run-parts starts every script of these folders as root, whoever owns it: that account is root at "
+               "the next run. " if scripts else
+               "That account can put its own job there. Debian's cron then refuses a crontab that is not root's or "
+               "that group or other may write, and the jobs it held stop without a word; another cron runs it. ")
+            + "Give the file and each folder above it to root, writable by root alone (chown root:root, chmod go-w)."
+            + (f" Concerned: {', '.join(names[:10])}." if len(names) > 1 else ""),
+            names[0].split(" -> ")[0], category="host", evidence="; ".join(reasons[:6]))
+    programs = [{"name": f"{line['program']} (run by {line['file']})", "paths": [line["program"]]}
+                for line in cron.get("programs") or []]
+    for reasons, names in _grouped(programs, "paths", files, groups).items():
+        add("host-cron-program-writable", Severity.HIGH,
+            f"Another account than root can replace a program cron runs as root: {_names(names)}",
+            "; ".join(reasons[:6]) + ". A line of a system crontab runs this program as root: that account is root "
+            "at the next run. Give the file and each folder above it to root, writable by root alone."
+            + (f" Concerned: {', '.join(names[:10])}." if len(names) > 1 else ""),
+            names[0].split(" (")[0], category="host", evidence="; ".join(reasons[:6]))

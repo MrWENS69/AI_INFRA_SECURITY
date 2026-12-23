@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Linux hosts: what cron runs as root, and that another account can replace.** `aisec recon host` looks at who
+  may write the system crontabs, the scripts of the periodic folders, root's own crontab, and the programs the
+  lines of a system crontab run as root (`host-cron-file-writable`, `host-cron-program-writable`). A symbolic
+  link is followed to the file it points to. A cron line is never read out: of a line, only the user and a
+  first word that is a plain absolute path leave the host. (#482)
 - **Linux hosts: services of root whose program or unit file another account can replace.** `aisec recon host`
   lists the systemd services that run as root and looks at who may write the program each one starts, its unit
   file and drop-ins, and every folder above them (`host-service-program-writable`,

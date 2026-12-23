@@ -2158,6 +2158,29 @@ its unit file, that account is root at the next start of the service:
 - A GitHub runner as shipped has the finding, and it is true there: `/opt` is mode 777 on these machines, and a
   service of root runs a file under it.
 
+**What cron runs as root.** The system crontabs (`/etc/crontab`, `/etc/anacrontab`, `/etc/cron.d`), the folders
+whose scripts `run-parts` starts (`/etc/cron.hourly`, `daily`, `weekly`, `monthly`, and Alpine's `/etc/periodic`),
+and root's own crontab where each account has a file (`/etc/crontabs/root`):
+
+| Rule | What another account than root can replace | Severity |
+|---|---|---|
+| `host-cron-file-writable` | one of these files, or a folder above it | high |
+| `host-cron-program-writable` | the program a line of a system crontab runs as root, or a folder above it | high |
+
+- The same weak links as for services: another owner, anyone, or a group that has members.
+- **A symbolic link is followed.** Its own mode says nothing; the file it points to is what runs, and the finding
+  names both. Debian's cron(8) asks that "both the symlink and the file it points to are owned by root".
+- **Two outcomes for a crontab** (`/etc/crontab`, `/etc/cron.d`): the account puts its own job there, or, with
+  Debian's cron, the file is refused for its owner or mode and the jobs it held stop without a word. Both are
+  worth knowing. A script of the periodic folders is run whoever owns it.
+- **Privacy**: a cron line is never read out, it can hold a password. Of a line, the user it runs as is kept, and
+  the first word of its command only when that word is a plain absolute path. A first word can itself be
+  `PASSWORD=... command`: it is then dropped and the line counted (`hardening.cron.not_judged`). On real systems
+  most lines start with a shell builtin (`cd`, `test`, `[`): the files are what is judged.
+- Lines of other users, and the personal crontabs of `/var/spool/cron`, are not read.
+- A GitHub runner as shipped has the finding on Ubuntu 24.04, and it is true there: a script of `/etc/cron.daily`
+  is a link to a file under `/opt`, which is mode 777 on these machines.
+
 **Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
 
 | Rule | Setting and value | Severity |

@@ -14,7 +14,10 @@ systems, one folder per system:
   is written by hand (services named ``aisec-*``), and every command built from it was run for real on a tree of
   real files made for that under ``/opt/aisec-lab`` (a program anyone can write, one owned by another account,
   one in a folder of a group with a member, one in a folder of a group nobody is in, one in a sticky folder, one
-  behind a symbolic link, a unit file anyone can write).
+  behind a symbolic link, a unit file anyone can write);
+- ``ubuntu-container-cron``: the same machine with cron files made on purpose under ``/etc/cron.d`` and
+  ``/etc/cron.daily`` (named ``aisec-lab*``, removed afterwards): a crontab anyone can write, a script anyone can
+  write, a symbolic link to a program anyone can write, and a crontab whose lines hold a password.
 
 A folder holds ``<part>.txt`` for each fixed command and ``built.json`` for the commands built from their answers,
 as ``scripts/linux_fixtures.py`` records them.
@@ -392,3 +395,87 @@ def test_only_plain_absolute_paths_are_sent_back_to_the_host_and_in_chunks():
     sent.clear()
     over = [f"/opt/app{i}/bin/run" for i in range(linux_hardening.MAX_PATHS + 40)]
     assert linux_hardening.owners(run, over)["not_judged"] == 40      # past the limit: counted as not looked at
+
+
+# ---------------------------------------------------------------- what cron runs as root (#482)
+def test_the_cron_files_of_a_system_as_it_is_are_not_a_finding():
+    cron = _inventory("ubuntu-container")["hardening"]["cron"]
+    assert [item["path"] for item in cron["files"]] == [
+        "/etc/cron.d", "/etc/cron.d/e2scrub_all", "/etc/cron.d/php", "/etc/cron.daily", "/etc/cron.daily/apt-compat",
+        "/etc/cron.daily/dpkg"]
+    # the three lines root runs start with a shell builtin (test, [): there is no program to judge
+    assert (cron["lines"], cron["not_judged"], cron["programs"]) == (3, 3, [])
+    assert not [rule for rule in _findings("ubuntu-container") if rule.startswith("host-cron-")]
+
+
+def test_a_cron_file_or_program_another_account_can_replace_is_reported():
+    hardening = _inventory("ubuntu-container-cron")["hardening"]
+    cron = hardening["cron"]
+    # eight lines run as root (the one of another user is left out); five start with something that is not a path
+    assert (cron["lines"], cron["not_judged"]) == (8, 5)
+    assert cron["programs"] == [{"file": "/etc/cron.d/aisec-lab", "program": "/opt/aisec-lab/good/daemon"},
+                                {"file": "/etc/cron.d/aisec-lab", "program": "/opt/aisec-lab/tool/daemon"},
+                                {"file": "/etc/cron.d/aisec-lab-open", "program": "/opt/aisec-lab/good/daemon"}]
+    found = _findings("ubuntu-container-cron")
+    files = {f.location: f for f in found["host-cron-file-writable"]}
+    assert set(files) == {"/etc/cron.d/aisec-lab-open", "/etc/cron.daily/aisec-lab-script", "/etc/cron.daily/aisec-lab-link"}
+    crontab = files["/etc/cron.d/aisec-lab-open"]
+    assert crontab.evidence == "anyone can write /etc/cron.d/aisec-lab-open (mode 666)"
+    assert "refuses a crontab" in crontab.description and "run-parts" not in crontab.description
+    script = files["/etc/cron.daily/aisec-lab-script"]
+    assert script.evidence == "anyone can write /etc/cron.daily/aisec-lab-script (mode 777)"
+    assert "run-parts starts every script" in script.description
+    # the mode of a symbolic link says nothing: the file it points to is what is judged, and named
+    link = files["/etc/cron.daily/aisec-lab-link"]
+    assert link.title.endswith("/etc/cron.daily/aisec-lab-link -> /opt/aisec-lab/tool/daemon")
+    assert link.evidence == ("anyone can write /opt/aisec-lab/tool/daemon (mode 777); "
+                             "anyone can write /opt/aisec-lab/tool (mode 777)")
+    (program,) = found["host-cron-program-writable"]
+    assert program.location == "/opt/aisec-lab/tool/daemon" and "(run by /etc/cron.d/aisec-lab)" in program.title
+    assert all(f.severity.label == "high" and f.category == "host" for f in (*files.values(), program))
+
+
+def test_a_symbolic_link_another_account_owns_is_reported_with_the_file_it_points_to():
+    """Hand-written facts, for a case no file here was made for. Debian's cron(8): a file of these folders may be a
+    symbolic link "provided that both the symlink and the file it points to are owned by root"."""
+    root = {"mode": "755", "uid": 0, "owner": "root", "gid": 0, "group": "root"}
+    files = {path: {**root, "type": "directory"} for path in ("/", "/etc", "/etc/cron.daily", "/usr", "/usr/bin")}
+    files["/usr/bin/tool"] = {**root, "type": "regular file"}
+    cron = {"files": [{"path": "/etc/cron.daily/job", "real": "/usr/bin/tool", "link_uid": 1000}], "programs": []}
+    inv = {"format": host.FORMAT, "host": "h", "hardening": {"cron": cron, "files": files, "groups": {}}}
+    (finding,) = [f for f in host.parse(inv) if f.rule_id == "host-cron-file-writable"]
+    assert finding.evidence == "the symbolic link /etc/cron.daily/job is owned by the account 1000"
+    cron["files"][0]["link_uid"] = 0
+    assert not [f for f in host.parse(inv) if f.rule_id.startswith("host-cron-")]
+    # a host with no cron file at all: nothing to judge, and nothing said
+    assert not [f for f in host.parse({"format": host.FORMAT, "host": "h", "hardening": {"cron": None}})]
+
+
+@pytest.mark.skipif(shutil.which("awk") is None, reason="awk is not installed")
+def test_of_a_cron_line_only_the_user_and_a_plain_path_leave_the_host(tmp_path):
+    """The reduction the fixed command does on the host, run for real on a crontab made for the test: a line is
+    never read out, and neither is a first word that is not a plain absolute path."""
+    crontab = tmp_path / "crontab"
+    crontab.write_text("# m h dom mon dow user command\nSHELL=/bin/sh\nPASSWORD = topsecret\n\n"
+                       "* * * * * root /usr/local/bin/sync --token=TOKEN123\n"
+                       "*/5 * * * * root DB_PASSWORD=hunter2 /usr/bin/dump\n"
+                       "@daily backup /usr/bin/restic -r sftp:user@host --password-file /root/pw\n"
+                       "\t0 1 * * * root cd /srv && ./run --key=K3Y\n"
+                       "@reboot root /opt/tool/start;rm\n")
+    command = linux_hardening.COMMANDS["cron_programs"]
+    assert command.startswith("for f in /etc/crontab /etc/cron.d/* /etc/crontabs/root; do ")
+    out = subprocess.run(["sh", "-c", command.replace("/etc/crontab /etc/cron.d/* /etc/crontabs/root", str(crontab), 1)],
+                         capture_output=True, text=True, check=True).stdout
+    assert out == (f"{crontab}|root|/usr/local/bin/sync\n{crontab}|root|-\n{crontab}|backup|/usr/bin/restic\n"
+                   f"{crontab}|root|-\n{crontab}|root|-\n")
+    for secret in ("TOKEN123", "hunter2", "topsecret", "K3Y", "password-file", "sftp"):
+        assert secret not in out
+    lines = linux_hardening.parse_cron_programs(out)
+    assert [line["program"] for line in lines] == ["/usr/local/bin/sync", None, "/usr/bin/restic", None, None]
+    # root's own crontab, where each account has a file (busybox): no user field, the command comes one word earlier
+    own = tmp_path / "root"
+    own.write_text("*/15 * * * * run-parts /etc/periodic/15min\n0 2 * * * /usr/local/bin/nightly --quiet\n")
+    program = command.split("awk -v f=\"$f\" ", 1)[1].rsplit(" \"$f\" 2>/dev/null; done", 1)[0]
+    out = subprocess.run(["sh", "-c", f"awk -v f=/etc/crontabs/root {program} {own}"], capture_output=True, text=True,
+                         check=True).stdout
+    assert out == "/etc/crontabs/root|root|-\n/etc/crontabs/root|root|/usr/local/bin/nightly\n"
