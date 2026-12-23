@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- **`aisec approvals rollback` no longer ends in a traceback, and only rolls back a fix that was applied.** A
+  number that is not a fix, a kubeconfig that is not there, a cluster that does not answer: one line and exit
+  code 2, with what is known of what was changed, as `aisec approvals apply` says it. And a fix that was never
+  applied could be "rolled back": nothing was sent to the cluster, yet the fix was set to `rolled-back` and the
+  audit trail said a rollback had happened. Any state but an applied one is now refused, and the state and the
+  trail are left as they are. (#445)
+
+### Changed
+
+- `Formula/ai-infra-sec.rb` is the formula of v0.5.3, the file attached to that release. (#446)
+
 ## v0.5.3 - 2026-12-23 - A remote Windows host
 
 Helm chart 0.3.19 (appVersion 0.5.3).

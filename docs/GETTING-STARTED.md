@@ -2797,6 +2797,11 @@ uv run aisec run -i /var/log/falco/events.json     # a Falco JSON log (file_outp
   uv run aisec approvals rollback <id> --execute --kubeconfig <file>   # once investigated
   ```
 
+  The rollback runs its own dry run first (without `--execute` it is all it does), and it undoes a fix that was
+  applied: on a fix in any other state it is refused, sends nothing to the cluster and leaves the state and the
+  audit trail as they are. A number that is not a fix, or a cluster that does not answer, is said in one line
+  with exit code 2.
+
   The quarantine creates a deny-all NetworkPolicy on a quarantine label and replaces the pod's labels by that
   label (the originals are kept in an annotation for the rollback). NetworkPolicies add up: a deny-all policy does
   not cut traffic that another policy already allows, so the pod must stop matching the other policies; it also

@@ -24,7 +24,7 @@ import hashlib
 import json
 from urllib.parse import urlparse
 
-from aisec.core.kb import KnowledgeBase
+from aisec.core.kb import APPLIED, KnowledgeBase
 from aisec.paths import K8S_OPERATIONS, build_graph
 from aisec.paths.netpol import selector_matches
 from aisec.remediations.custodian import ExecutionRefused
@@ -234,6 +234,9 @@ class KubernetesExecutor:
         if plan.get("cluster") != target:
             raise ExecutionRefused(f"the plan was computed for cluster {plan.get('cluster')!r}, this kubeconfig "
                                    f"points to {target!r}")
+        if p.get("status") not in APPLIED:      # nothing to undo: the state and the audit trail stay as they are
+            raise ExecutionRefused(f"proposal {proposal_id} is {p.get('status')}: only a fix that was applied is "
+                                   "rolled back")
         result = {"proposal_id": proposal_id, "executed": False,
                   "dryrun": [self._run(op, dry_run=True) for op in plan["rollback"]]}
         if execute:
