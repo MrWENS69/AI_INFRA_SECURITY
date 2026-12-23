@@ -21,6 +21,7 @@ from aisec.collectors.host.linux import (
     parse_sshd,
     rhel_stream,
 )
+from aisec.collectors.host.windows import ASK_WINDOWS
 from aisec.collectors.intel import packages
 from aisec.core.scope import ScopeError
 from aisec.ingest import host
@@ -37,6 +38,8 @@ class FixtureRunner:
 
     def run(self, command: str) -> tuple[int, str]:
         self.commands.append(command)
+        if command == ASK_WINDOWS:      # the one question a remote host is asked first (#410): a Linux host has no cmd
+            return 127, ""
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"

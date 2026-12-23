@@ -48,6 +48,8 @@ def main() -> int:
     ap.add_argument("--known-hosts", required=True)
     ap.add_argument("--script", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--expect", action="append", default=[], choices=sorted(WAYS),
+                    help="a way that must return the inventory (the one aisec uses)")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -89,7 +91,10 @@ def main() -> int:
     report["worked"] = worked
     (out / "remote-probe.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print("ways that returned the inventory:", worked or "none")
-    return 0 if worked else 1
+    missing = [name for name in args.expect if name not in worked]
+    if missing:
+        print("expected to return the inventory, and did not:", missing)
+    return 0 if worked and not missing else 1
 
 
 if __name__ == "__main__":

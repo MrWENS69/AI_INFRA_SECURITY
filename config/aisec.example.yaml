@@ -166,9 +166,10 @@ collect:
   #   path: <path to the project>
   #   profile: php
   #   every_hours: 24
-  # - kind: recon-host          # read-only Linux host checks over SSH (fixed commands, no sudo)
-  #   name: web-1
+  # - kind: recon-host          # read-only host checks over SSH (fixed commands, no sudo): Linux, or Windows
+  #   name: web-1               # with OpenSSH Server (nothing is written on the host)
   #   target: ssh://<user>@<host>  # keys from the SSH agent, or identity: <path to a key file>
+  #   os: linux                 # optional: linux or windows; by default the host is asked what it is
   #   known_hosts: <path>       # optional; host keys are always checked
   #   authorized: true          # required for anything that is not a lab host: you own it or may inspect it
   #   every_hours: 24

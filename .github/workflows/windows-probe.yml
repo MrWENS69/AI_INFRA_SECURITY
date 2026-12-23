@@ -6,7 +6,8 @@
 # - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400);
 # - misconfigured: a throwaway machine set wrong on purpose, on which every rule of a Windows inventory must fire (#408);
 # - remote: the machine reached over SSH on its own loopback, with OpenSSH for Windows set up as Microsoft's pages
-#   say, to see what answers and which way of sending the inventory script works (#410).
+#   say: what answers and which way of sending the inventory script works, then `aisec recon host --target ssh://`
+#   for real, its inventory compared with the one read on the host itself (#410).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
@@ -15,6 +16,8 @@ on:
     paths:
       - "scripts/windows_probe.ps1"
       - "scripts/windows_remote_probe.py"
+      - "scripts/windows_remote_compare.py"
+      - "aisec/collectors/host/linux.py"
       - "scripts/windows_rules_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
@@ -276,7 +279,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: [windows-2022, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -310,10 +313,41 @@ jobs:
           python scripts\windows_remote_probe.py --target "$env:USERNAME@127.0.0.1" `
             --identity (Join-Path $env:RUNNER_TEMP "aisec-remote-key") `
             --known-hosts (Join-Path $env:RUNNER_TEMP "aisec-known-hosts") `
-            --script aisec\data\windows_inventory.ps1 --out out
+            --script aisec\data\windows_inventory.ps1 --out out --expect command-dash
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: aisec recon host over SSH, and its inventory against the one read on the host itself
+        shell: powershell
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
+          $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
+          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run aisec recon host --local --name ci-windows --out out\local.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts\windows_remote_compare.py out\remote.json out\local.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: A host that refuses the key was not read, and the command says so
+        shell: powershell
+        run: |
+          $other = Join-Path $env:RUNNER_TEMP "aisec-key-nobody-authorized"
+          cmd /c "ssh-keygen -q -t ed25519 -N `"`" -f `"$other`""
+          $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
+          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $other --known-hosts $known --out out\refused.json
+          "exit code: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 2) { "expected 2: nothing was read"; exit 1 }
+          if (Test-Path out\refused.json) { "an inventory was written for a host that was not read"; exit 1 }
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: windows-remote-${{ matrix.os }}
-          path: out/remote-probe.json
+          path: |
+            out/remote-probe.json
+            out/remote.json
+            out/local.json
           if-no-files-found: warn

@@ -141,16 +141,27 @@ class SshRunner:
             raise ScopeError(f"{self.host} is not a lab host: confirm you own it or may inspect it "
                              "(--authorized on the command line, authorized: true in the collector config)")
 
-    def run(self, command: str) -> tuple[int, str]:
+    def _ssh(self, command: str) -> list[str]:
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(self.port)]
         if self.known_hosts:
             cmd += ["-o", f"UserKnownHostsFile={self.known_hosts}", "-o", "StrictHostKeyChecking=accept-new"]
         if self.identity:
             cmd += ["-i", self.identity, "-o", "IdentitiesOnly=yes"]
-        cmd += [f"{self.user}@{self.host}" if self.user else self.host, "--", command]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout)
+        return [*cmd, f"{self.user}@{self.host}" if self.user else self.host, "--", command]
+
+    def run(self, command: str) -> tuple[int, str]:
+        proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout)
         if proc.returncode == 255:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: {proc.stderr.strip()[-300:]}")
+        return proc.returncode, proc.stdout
+
+    def run_with_input(self, command: str, data: bytes, timeout: int | None = None) -> tuple[int, bytes]:
+        """One command with something on its standard input (a script for the interpreter the command starts):
+        nothing is written on the host. Bytes in, bytes out: the caller knows how the host encodes."""
+        proc = subprocess.run(self._ssh(command), input=data, capture_output=True, timeout=timeout or self.timeout)
+        if proc.returncode == 255:
+            raise ConnectionError(f"ssh to {self.host}:{self.port} failed: "
+                                  f"{proc.stderr.decode('utf-8', 'replace').strip()[-300:]}")
         return proc.returncode, proc.stdout
 
 
@@ -683,10 +694,15 @@ class HostRecon:
         }
 
 
-@register("recon-host", keys={"target", "identity", "known_hosts", "authorized"})
+@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts)."""
+    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts).
+    ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is)."""
+    from aisec.collectors.host import windows
+
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=bool(spec.get("authorized")))
-    ctx.out.write_text(json.dumps(HostRecon(runner, spec.get("name") or runner.host).collect(), indent=1))
+    name = spec.get("name") or runner.host
+    recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(runner, name)
+    ctx.out.write_text(json.dumps(recon.collect(), indent=1))
     return ctx.out

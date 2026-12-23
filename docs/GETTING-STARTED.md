@@ -2002,6 +2002,40 @@ On a Windows host, run aisec on the host itself:
 uv run aisec recon host --local --name srv-01 --out out/host.json
 ```
 
+Or read it from another machine, over SSH, as a Linux host is read:
+
+```bash
+uv run aisec recon host --target ssh://<user>@<host> --name srv-01 --authorized --out out/host.json
+```
+
+- **What the host needs** is OpenSSH Server, which is a part of Windows. Microsoft's page asks for "at least
+  Windows Server 2019 or Windows 10 (build 1809)" and says that "beginning with Windows Server 2025, OpenSSH
+  is now installed by default"; on the others it is one capability to add
+  (`Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`), then `Start-Service sshd`.
+- **The key is yours**, from the SSH agent or `--identity`; aisec stores no credential. Where its public
+  half goes on the host is Microsoft's rule: `authorized_keys` in the `.ssh` folder of the account's
+  profile, or, for an account of the local administrators, `administrators_authorized_keys` in
+  `%ProgramData%\ssh`, a file that only administrators and the system may access.
+- **How it is read.** aisec asks the host one question, `cmd /c ver`. A Windows host answers
+  ("Microsoft Windows [Version 10.0.26100...]") and is sent the same script as `--local`, on the standard
+  input of `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -`: Microsoft's page
+  says that with `-Command -` "the command text is read from standard input". **Nothing is written on the
+  host.** `uname` does not tell a Windows host from a Linux one: on a Windows host where Git is installed
+  it answers too. `--os windows` or `--os linux` skips the question.
+- **The scope guard is the one of a Linux host**: a host that is not a lab host is refused without
+  `--authorized`, before anything is sent, and its host key is checked.
+- **A host that does not answer, refuses the key, or returns something else was not read**: one line
+  (`nothing was read: ...`), exit code 2, and no inventory is written.
+- **Measured on real hosts**, in the CI: Windows Server 2022 and 2025 and a Windows 11 machine, each reached
+  over its own loopback with OpenSSH set up as Microsoft's pages say. A probe sends the script three ways:
+  `-Command -` returns the inventory; `-File -`, which the same page documents, does not (PowerShell answers
+  as a console would, with its prompts). The inventory read over SSH is then compared with the one read on
+  the host itself: what the machine holds is the same in both.
+- **Not run for real**: a host whose default shell was changed in the registry (the command line has no
+  quote and no special character, so that the shell that answers has nothing to change in it; only
+  `cmd.exe`, the default, answered in the CI); a domain account; an account that is not an administrator
+  over SSH (measured on the host itself, below).
+
 One read-only script (`aisec/data/windows_inventory.ps1`) is run with Windows PowerShell 5.1, which a
 Windows host has without installing anything. It reads the system and its full build, the installed
 software, the services with their account and command line, the local administrators and users, the
@@ -2076,7 +2110,7 @@ What these rules do not see, so that a host with no finding is read for what it 
   weighed: a rule that denies against one that allows (reported as not decided), the rights given to one
   named account, and a folder next to a program where a file could be added. An account that is not an
   administrator is not given the command line of two system services: they are listed as not decided;
-- not looked at yet: shares, WinRM. Remote Windows hosts are the next step.
+- not looked at yet: shares, WinRM.
 
 ### Windows hosts: the security updates that are missing
 

@@ -9,8 +9,9 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
   ``combine_with: <recon-aws, recon-gcp or recon-azure collector name>`` adds the pod -> cloud identity moves
   (EKS: IRSA, Pod Identity, node role; GKE: Workload Identity, node service account; AKS: workload identity,
   kubelet identity)
-* ``recon-host`` read-only Linux host inventory over SSH (``target: ssh://user@host``, optional ``identity``,
-  ``known_hosts``; ``authorized: true`` for hosts that are not lab hosts) -> host findings
+* ``recon-host`` read-only host inventory over SSH, Linux or Windows with OpenSSH Server (``target:
+  ssh://user@host``, optional ``identity``, ``known_hosts``, ``os: linux | windows``, asked to the host by default;
+  ``authorized: true`` for hosts that are not lab hosts) -> host findings
 * ``recon-web``  external checks of sites (``urls``, optional ``http_url``; hosts that are not lab hosts must be in
   ``scope`` with ``authorized: true``) -> TLS, headers, exposed files
 * ``scan-nuclei`` nuclei on in-scope sites (``urls``, ``scope`` / ``authorized`` as recon-web, ``templates``: a

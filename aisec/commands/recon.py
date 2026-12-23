@@ -208,13 +208,20 @@ def cmd_recon_host(args) -> int:
 
         runner = PowerShellRunner()
         recon = WindowsRecon(runner, args.name or runner.host)
-    else:
-        runner = LocalRunner() if args.local else SshRunner(args.target, identity=args.identity,
-                                                            known_hosts=args.known_hosts, authorized=args.authorized)
+    elif args.local:
+        runner = LocalRunner()
         recon = HostRecon(runner, args.name or runner.host)
+    else:
+        runner = SshRunner(args.target, identity=args.identity, known_hosts=args.known_hosts,
+                           authorized=args.authorized)
+        recon = None
     try:
+        if recon is None:           # a remote host: Linux, or Windows with its own SSH server (#410)
+            from aisec.collectors.host import windows
+
+            recon = windows.remote(runner, args.name, args.os) or HostRecon(runner, args.name or runner.host)
         inv = recon.collect()
-    except ConnectionError as exc:      # the host does not answer over ssh: said in a line, not a traceback
+    except ConnectionError as exc:      # the host does not answer, or answers something else: a line, not a traceback
         print(f"nothing was read: {exc}", file=sys.stderr)
         return 2
     write_inventory(args.out, inv)
@@ -484,13 +491,16 @@ def register(sub) -> None:
     rg.add_argument("--out", default="out/github-posture.json")
     rg.set_defaults(fn=cmd_recon_github)
 
-    rh = rcs.add_parser("host", help="Linux host over SSH (fixed read-only commands, no sudo)")
+    rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")
     rh.add_argument("--local", action="store_true", help="check this machine (aisec running on the server)")
     rh.add_argument("--name", help="name in reports (default: the host)")
     rh.add_argument("--identity", help="SSH private key file")
     rh.add_argument("--known-hosts", help="known_hosts file to use (default: yours; host keys are checked)")
     rh.add_argument("--authorized", action="store_true", help="you own this host or may inspect it (non-lab hosts)")
+    rh.add_argument("--os", choices=["auto", "linux", "windows"], default="auto",
+                    help="what the remote host is. auto (default) asks it one question (`cmd /c ver`): a Windows host "
+                         "with OpenSSH Server answers, and gets the PowerShell inventory on its standard input")
     rh.add_argument("--out", default="out/host-inventory.json")
     rh.set_defaults(fn=cmd_recon_host)
 
