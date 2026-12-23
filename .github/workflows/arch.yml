@@ -14,6 +14,7 @@ on:
       - "packaging/arch/**"
       - "scripts/arch_pkgbuild.py"
       - "scripts/arch_makepkg_check.sh"
+      - "scripts/pull_image.sh"
       - "pyproject.toml"
       - ".github/workflows/arch.yml"
   push:
@@ -22,6 +23,7 @@ on:
       - "packaging/arch/**"
       - "scripts/arch_pkgbuild.py"
       - "scripts/arch_makepkg_check.sh"
+      - "scripts/pull_image.sh"
       - "pyproject.toml"
       - ".github/workflows/arch.yml"
   workflow_dispatch:
@@ -63,6 +65,7 @@ jobs:
           cat arch-build/PKGBUILD
       - name: Built, installed and run by Arch's own tools, in the official image
         run: |
+          scripts/pull_image.sh "$ARCH_IMAGE"   # tried again if the registry does not answer (#478)
           docker run --rm -v "$PWD/arch-build:/work" -v "$PWD:/repo:ro" "$ARCH_IMAGE" bash /repo/scripts/arch_makepkg_check.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

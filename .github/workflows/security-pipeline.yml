@@ -153,6 +153,7 @@ jobs:
             export AISEC_RUN_TRUFFLEHOG=1   # `aisec scan secrets` with the real TruffleHog, on a repository the test builds
             export AISEC_RUN_KUBESCAPE=1    # `aisec scan kubescape` with the real Kubescape, on the lab API server
             export AISEC_APK_IMAGE="$ALPINE_IMAGE"   # apk itself orders the Alpine versions, in its image without network
+            scripts/pull_image.sh "$ALPINE_IMAGE"    # pulled first, tried again if the registry does not answer (#478)
             docker run --rm --network none "$ALPINE_IMAGE" apk --version   # which apk answers, in the log
             export AISEC_MOTO_ENDPOINT=http://127.0.0.1:15000
             export AISEC_K8S_KUBECONFIG="$RUNNER_TEMP/lab-k8s/kubeconfig"
@@ -289,6 +290,9 @@ jobs:
           uv sync --locked
           nohup uv run python lab/web/cms_lab.py --port 18090 > cms-lab.log 2>&1 &
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:18090/ > /dev/null && break; sleep 1; done
+          # the image aisec pins, pulled first and tried again if the registry does not answer: one DNS timeout
+          # failed this job on a change that touched no code (#478)
+          scripts/pull_image.sh "$(uv run python -c 'from aisec.collectors.web import zap; print(zap.IMAGE)')"
           uv run aisec scan zap http://127.0.0.1:18090/ --work-dir out/zap --out out/zap-findings.json
           python3 -c "import json, sys; f = json.load(open('out/zap-findings.json'))['findings']; print(len(f), 'alert(s)'); sys.exit(0 if any(x['rule_id'] == 'zap-10038' for x in f) else 1)"
 
@@ -311,6 +315,7 @@ jobs:
       - name: WordPress, its database and a plugin, installed with WP-CLI (throwaway passwords)
         run: |
           db_pw=$(openssl rand -hex 16); admin_pw=$(openssl rand -hex 16)
+          scripts/pull_image.sh "$MARIADB_IMAGE" "$WORDPRESS_IMAGE" "$WPCLI_IMAGE"   # tried again on a network error (#478)
           docker network create lab
           docker run -d --name db --network lab -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE=wordpress \
             -e MARIADB_USER=wp -e MARIADB_PASSWORD="$db_pw" "$MARIADB_IMAGE"
@@ -416,7 +421,7 @@ jobs:
           # the steps above run Trivy directly. These tests run it through aisec, which no other job does (#323).
           # The image is one the repository already pins by digest (the base of the host lab), saved as an archive
           image=$(awk '/^FROM /{print $2; exit}' lab/host/Containerfile)
-          docker pull -q "$image"
+          scripts/pull_image.sh "$image"
           docker save -o "$RUNNER_TEMP/image.tar" "$(docker image inspect --format '{{.Id}}' "$image")"
           AISEC_TRIVY_LIVE=1 AISEC_RUN_TRIVY=1 AISEC_TRIVY_ARCHIVE="$RUNNER_TEMP/image.tar" \
             uv run pytest -q tests/test_scan_trivy.py tests/test_sbom_sources.py

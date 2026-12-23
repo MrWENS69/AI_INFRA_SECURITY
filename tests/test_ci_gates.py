@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 
+import yaml
 from conftest import ROOT, SKIPPED_IN_THE_FULL_RUN, undeclared
 
 READ = re.compile(r'''(?:getenv|environ\.get|environ)\s*[\(\[]\s*["\'](AISEC_[A-Z0-9_]+)["\']''')
@@ -89,6 +90,65 @@ def test_every_download_is_tried_again_whatever_the_error():
     other = [str(path.relative_to(ROOT)) for path in files if path.is_file()
              and re.search(r"\bwget\s|Invoke-WebRequest|Invoke-RestMethod", path.read_text(encoding="utf-8"))]
     assert not other, f"downloads made without curl: {', '.join(other)}"
+
+
+def test_an_image_pull_is_tried_again_when_the_registry_does_not_answer(tmp_path):
+    """#478. A job failed on a change that touched no code: the runner could not resolve the registry once while
+    `docker run` pulled a pinned image. `scripts/pull_image.sh` pulls first and tries again; here it runs against
+    an engine that fails a given number of times."""
+    engine = tmp_path / "engine"
+    engine.write_text("#!/bin/sh\n"
+                      "# a container engine that fails its first $FAIL pulls, and records what it was asked\n"
+                      "echo \"$@\" >> \"$CALLS\"\n"
+                      "n=$(wc -l < \"$CALLS\")\n"
+                      "[ \"$n\" -gt \"$FAIL\" ]\n")
+    engine.chmod(0o755)
+
+    def pull(fail: int, *images: str):
+        calls = tmp_path / f"calls-{fail}-{len(images)}"
+        calls.write_text("")
+        got = subprocess.run(["bash", str(ROOT / "scripts" / "pull_image.sh"), *images], capture_output=True, text=True, timeout=60,
+                             env={"PATH": "/usr/bin:/bin", "CONTAINER_ENGINE": str(engine), "PULL_PAUSE": "0",
+                                  "CALLS": str(calls), "FAIL": str(fail)})
+        return got, calls.read_text().splitlines()
+
+    pinned = "registry.example.com/tool:1.2@sha256:" + "a" * 64
+    got, calls = pull(0, pinned)
+    assert got.returncode == 0 and calls == [f"pull -q {pinned}"]           # pulled as given: the pin stays
+    got, calls = pull(2, pinned)                                            # two failures, then it answers
+    assert got.returncode == 0 and len(calls) == 3
+    assert "pull of " + pinned + " failed (try 1 of 3)" in got.stderr and "try 2 of 3" in got.stderr
+    got, calls = pull(3, pinned)                                            # it never answers: said, and the job stops
+    assert got.returncode == 1 and len(calls) == 3 and f"could not pull {pinned} after 3 tries" in got.stderr
+    got, calls = pull(1, "one:1", "two:2")                                  # each image has its own three tries
+    assert got.returncode == 0 and calls == ["pull -q one:1", "pull -q one:1", "pull -q two:2"]
+    assert pull(0)[0].returncode == 2                                       # no image: a usage error, not a success
+
+
+def test_a_job_pulls_a_pinned_image_with_the_script_before_it_runs_it():
+    """#478. In a workflow, an image the job does not build is pulled by `scripts/pull_image.sh` before the step
+    that runs it, and never by a bare `docker pull`. The image `aisec scan zap` runs is one of them: aisec pulls it
+    itself otherwise, once."""
+    seen = 0
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for name, job in (workflow.get("jobs") or {}).items():
+            text = "\n".join(str(step.get("run") or "") for step in job.get("steps") or [])
+            where = f"{path.name}, job {name}"
+            assert not re.search(r"\bdocker\s+pull\b", text), f"{where}: a bare docker pull, use scripts/pull_image.sh"
+            # a command, with the lines it continues on (a line break after a backslash)
+            for run in re.finditer(r"\bdocker\s+run\b(?:[^\n]|(?<=\\)\n)*", text):
+                for image in re.findall(r'"\$[A-Za-z_]*(?:IMAGE|image)"', run.group(0)):
+                    seen += 1
+                    before = text[:run.start()]
+                    assert re.search(r"scripts/pull_image\.sh[^\n]*" + re.escape(image), before), (
+                        f"{where}: {image} is run before scripts/pull_image.sh pulled it")
+            zap = text.find("aisec scan zap")
+            if zap != -1:
+                seen += 1
+                assert "scripts/pull_image.sh" in text[:zap] and "zap.IMAGE" in text[:zap], (
+                    f"{where}: aisec scan zap runs before its image was pulled by scripts/pull_image.sh")
+    assert seen >= 6                                                        # the rule looks at something
 
 
 def test_no_workflow_runs_on_pull_request_target_or_decides_on_the_actor():
