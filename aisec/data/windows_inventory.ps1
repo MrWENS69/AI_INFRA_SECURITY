@@ -17,6 +17,30 @@ function Stamp($Value) {
     if ($Value -is [datetime]) { return $Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") } else { return $null }
 }
 
+# What the given groups are granted or denied on a path, as Get-Acl gives it (#412, #451). It only reads. An account
+# is kept by its SID: its name is in the language of the host.
+function Read-Rules([string]$Path, [string]$Kind, [string[]]$Groups, [string]$Also = '^$') {
+    $entry = [ordered]@{ path = $Path; kind = $Kind; exists = $false; error = $null; rules = @() }
+    try {
+        if (Test-Path -LiteralPath $Path) {
+            $entry.exists = $true
+            $rules = @()
+            foreach ($rule in (Get-Acl -LiteralPath $Path).Access) {
+                $sid = "$($rule.IdentityReference)"
+                try { $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { }
+                if ($Groups -contains $sid -or $sid -match $Also) {
+                    $rules += [ordered]@{
+                        sid = $sid; type = "$($rule.AccessControlType)"; rights = [int]$rule.FileSystemRights
+                        rights_text = "$($rule.FileSystemRights)"; inherited = $rule.IsInherited
+                        inheritance = "$($rule.InheritanceFlags)"; propagation = "$($rule.PropagationFlags)" }
+                }
+            }
+            $entry.rules = $rules
+        }
+    } catch { $entry.error = "$($_.Exception.GetType().Name): $($_.Exception.Message)" }
+    return $entry
+}
+
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $uninstall = "Microsoft\Windows\CurrentVersion\Uninstall\*"
@@ -61,6 +85,33 @@ $inventory = [ordered]@{
     shares        = Read-Part {
         Get-SmbShare | Select-Object Name, Path, Description, Special,
             @{ Name = "ShareType"; Expression = { Text $_.ShareType } } }
+    # Who may reach each share (#451): the permissions of the share itself, each account by its name and its SID.
+    # What a share gives is what both these and the permissions of its folder allow.
+    share_access  = Read-Part {
+        foreach ($share in (Get-SmbShare)) {
+            foreach ($entry in (Get-SmbShareAccess -Name $share.Name)) {
+                $sid = $null
+                try {
+                    $sid = ([Security.Principal.NTAccount]"$($entry.AccountName)").Translate([Security.Principal.SecurityIdentifier]).Value
+                } catch { }
+                [ordered]@{ share = "$($share.Name)"; account = "$($entry.AccountName)"; sid = $sid
+                            type = Text $entry.AccessControlType; right = Text $entry.AccessRight }
+            }
+        }
+    }
+    # ... and who may write the folder of each share that is not an administrative one. Over the network an account
+    # is in Everyone, Authenticated Users, Users, Network; a guest in Guests; no account at all is Anonymous. The
+    # users, guests and computers of a domain are kept too (the SIDs that end in 513, 514, 515).
+    share_paths   = Read-Part {
+        $network = @("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-2", "S-1-5-32-546", "S-1-5-7")
+        foreach ($share in (Get-SmbShare | Where-Object { -not $_.Special -and $_.Path })) {
+            Read-Rules "$($share.Path)" "folder" $network '^S-1-5-21-[0-9-]+-51[345]$'
+        }
+    }
+    # How the SMB server is set (#452)
+    smb_server    = Read-Part {
+        Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, EnableSMB2Protocol, RequireSecuritySignature,
+            EncryptData, RejectUnencryptedAccess }
     listening     = Read-Part {
         Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess }
     remote_desktop = Read-Part {
@@ -95,32 +146,32 @@ $inventory = [ordered]@{
                 $folder = Split-Path -Path $folder -Parent
             }
         }
-        foreach ($target in $targets.Values) {
-            $entry = [ordered]@{ path = $target.path; kind = $target.kind; exists = $false; error = $null; rules = @() }
-            try {
-                if (Test-Path -LiteralPath $target.path) {
-                    $entry.exists = $true
-                    $rules = @()
-                    foreach ($rule in (Get-Acl -LiteralPath $target.path).Access) {
-                        $sid = "$($rule.IdentityReference)"
-                        try { $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { }
-                        if ($broad -contains $sid) {
-                            $rules += [ordered]@{
-                                sid = $sid; type = "$($rule.AccessControlType)"; rights = [int]$rule.FileSystemRights
-                                rights_text = "$($rule.FileSystemRights)"; inherited = $rule.IsInherited
-                                inheritance = "$($rule.InheritanceFlags)"; propagation = "$($rule.PropagationFlags)" }
-                        }
-                    }
-                    $entry.rules = $rules
-                }
-            } catch { $entry.error = "$($_.Exception.GetType().Name): $($_.Exception.Message)" }
-            $entry
-        }
+        foreach ($target in $targets.Values) { Read-Rules $target.path $target.kind $broad }
     }
     winrm         = Read-Part {
         Get-Service -Name WinRM | Select-Object Name,
             @{ Name = "Status"; Expression = { Text $_.Status } },
             @{ Name = "StartType"; Expression = { Text $_.StartType } } }
+    # What the WinRM service accepts, and its listeners (#453): the values in effect, as the WSMan drive gives them.
+    winrm_settings = Read-Part {
+        $service = "WSMan:\localhost\Service"
+        $settings = [ordered]@{}
+        foreach ($name in "AllowUnencrypted", "AllowRemoteAccess") {
+            $settings[$name] = Text (Get-Item -Path "$service\$name").Value
+        }
+        foreach ($name in "Basic", "Kerberos", "Negotiate", "Certificate", "CredSSP", "CbtHardeningLevel") {
+            $settings[$name] = Text (Get-Item -Path "$service\Auth\$name").Value
+        }
+        $settings
+    }
+    winrm_listeners = Read-Part {
+        foreach ($listener in (Get-ChildItem -Path "WSMan:\localhost\Listener")) {
+            $settings = @{}
+            foreach ($item in (Get-ChildItem -Path $listener.PSPath)) { $settings[$item.Name] = Text $item.Value }
+            [ordered]@{ Transport = $settings["Transport"]; Address = $settings["Address"]
+                        Port = $settings["Port"]; Enabled = $settings["Enabled"] }
+        }
+    }
 }
 
 $inventory | ConvertTo-Json -Depth 5 -Compress

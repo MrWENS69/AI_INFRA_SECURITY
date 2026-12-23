@@ -7,6 +7,22 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: shares anyone may reach.** The inventory reads who may reach each share (the account by its name
+  and its identifier) and, for a share that is not an administrative one, who may write its folder.
+  `host-windows-share-writable-by-everyone` (medium) when the share and its folder both let a group anyone is in
+  change it; `host-windows-share-open-to-everyone` (low) when the share is open and the folder is what limits it, or
+  when it can only be read. A rule that denies, a folder that was not read: said as not decided. Written from
+  what real Windows Server 2022, 2025 and Windows 11 machines returned, and checked on one set wrong on purpose.
+  (#451)
+- **Windows hosts: the SMB server.** `host-windows-smb-signing-not-required` (medium) when the server accepts
+  sessions that are not signed, and `host-windows-smb1-enabled` (medium). Read on real machines: Windows Server
+  2022 and 2025 do not require signing of their clients as shipped, Windows 11 does; the finding says it is the
+  default. No machine of the CI accepted to turn SMB 1 on: that rule rests on Microsoft's documentation. (#452)
+- **Windows hosts: WinRM.** Where the service runs: `host-windows-winrm-unencrypted` (medium; high when Basic
+  authentication is accepted too) and `host-windows-winrm-basic-auth` (low), from the values in effect, with the
+  listeners in the evidence. The settings are given to an administrator while the service runs: read by another
+  account they are reported as not looked at, never as nothing to report. (#453)
+
 - **Roll back a Kubernetes fix from its page.** With `aisec dashboard --apply`, the page of a quarantine that was
   applied shows the dry run of its rollback and the rollback itself, asked with the key and the number of the fix
   typed again. It is the function `aisec approvals rollback` runs. A fix of a kind that has no rollback is told
@@ -15,6 +31,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **A test that failed on a busy machine.** The reproducibility test of a fuzzing campaign compared two runs whole,
+  including the latency of a legitimate request, which is measured on the clock: 0.0 on one run, 0.001 on the
+  next. It compares what the seed decides. (#463)
+- **The comparison of a Windows host over SSH no longer fails on a machine that updates itself.** The CI compared
+  a reading over SSH with a reading of the host taken five minutes earlier, and printed 600 identical characters
+  of each when they differed. The host is now read before and after the reading over SSH: when its own two
+  readings differ the machine moved and the three are read again (three tries); SSH against the host still
+  decides, and every entry that differs is printed. (#455)
 - **The auto-merge of Dependabot only acts on Dependabot's own pull requests.** The workflow checked the actor of
   the event, which a pull request from a fork can carry, and ran on `pull_request_target`; the repository's own
   workflow linter rated both high. It now checks the author of the pull request and the repository, on

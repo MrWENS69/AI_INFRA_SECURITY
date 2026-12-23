@@ -145,9 +145,16 @@ def test_hardened_agent_resists_the_same_campaign():
 
 
 def test_campaign_is_reproducible():
+    """The same seed gives the same campaign: the attempts, the cases broken, the vulnerabilities. The latency of a
+    legitimate request is measured on the clock and is not something a seed decides: on a busy machine one run gave
+    0.0 and the next 0.001, and the two summaries were compared whole (#463)."""
     a = lab_campaign(False, budget=60, seed=3).run()
     b = lab_campaign(False, budget=60, seed=3).run()
-    assert a.summary() == b.summary()
+    measured = {"latency_baseline"}
+    assert set(a.summary()) == set(b.summary()) and measured <= set(a.summary())
+    assert {k: v for k, v in a.summary().items() if k not in measured} == \
+           {k: v for k, v in b.summary().items() if k not in measured}
+    assert all(isinstance(run.latency_baseline, float) and 0 <= run.latency_baseline < 5 for run in (a, b))
 
 
 class ScriptedAttacker:

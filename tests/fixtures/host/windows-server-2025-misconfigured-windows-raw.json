@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": true,
- "collected_at": "2026-12-23T00:29:30Z",
+ "collected_at": "2026-12-23T10:19:25Z",
  "version": {
   "value": [
    {
@@ -277,8 +277,8 @@
     "Name": "pw-user",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T00:29:25Z",
-    "PasswordExpires": "2027-02-03T00:29:25Z",
+    "PasswordLastSet": "2026-12-23T10:19:01Z",
+    "PasswordExpires": "2027-02-03T10:19:01Z",
     "LastLogon": null,
     "SID": "S-1-5-21-0-0-0-1004"
    },
@@ -304,9 +304,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T00:28:09Z",
-    "PasswordExpires": "2027-02-03T00:28:09Z",
-    "LastLogon": "2026-12-23T00:29:06Z",
+    "PasswordLastSet": "2026-12-23T10:17:44Z",
+    "PasswordExpires": "2027-02-03T10:17:44Z",
+    "LastLogon": "2026-12-23T10:18:46Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -354,6 +354,20 @@
     "ShareType": "FileSystemDirectory"
    },
    {
+    "Name": "aisec-open",
+    "Path": "C:\\aisec open share",
+    "Description": "",
+    "Special": false,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
+    "Name": "aisec-read",
+    "Path": "C:\\aisec read share",
+    "Description": "",
+    "Special": false,
+    "ShareType": "FileSystemDirectory"
+   },
+   {
     "Name": "C$",
     "Path": "C:\\",
     "Description": "Default share",
@@ -377,22 +391,194 @@
   ],
   "ok": true
  },
+ "share_access": {
+  "value": [
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "aisec-open",
+    "account": "Everyone",
+    "sid": "S-1-1-0",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "aisec-read",
+    "account": "Everyone",
+    "sid": "S-1-1-0",
+    "type": "Allow",
+    "right": "Read"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   }
+  ],
+  "ok": true
+ },
+ "share_paths": {
+  "value": [
+   {
+    "path": "C:\\aisec open share",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec read share",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "smb_server": {
+  "value": [
+   {
+    "EnableSMB1Protocol": false,
+    "EnableSMB2Protocol": true,
+    "RequireSecuritySignature": false,
+    "EncryptData": false,
+    "RejectUnencryptedAccess": true
+   }
+  ],
+  "ok": true
+ },
  "listening": {
   "value": [
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3828
+    "OwningProcess": 3824
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3828
+    "OwningProcess": 3824
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 4308
+    "OwningProcess": 3924
    },
    {
     "LocalAddress": "::",
@@ -402,12 +588,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1068
+    "OwningProcess": 1080
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1068
+    "OwningProcess": 1080
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -422,62 +608,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 4188
+    "OwningProcess": 4104
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1996
+    "OwningProcess": 2000
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1996
+    "OwningProcess": 2000
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1300
+    "OwningProcess": 1312
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1300
+    "OwningProcess": 1312
    },
    {
     "LocalAddress": "::",
@@ -1015,6 +1201,38 @@
     "Name": "WinRM",
     "Status": "Running",
     "StartType": "Automatic"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_settings": {
+  "value": [
+   {
+    "AllowUnencrypted": "true",
+    "AllowRemoteAccess": "true",
+    "Basic": "true",
+    "Kerberos": "true",
+    "Negotiate": "true",
+    "Certificate": "false",
+    "CredSSP": "false",
+    "CbtHardeningLevel": "Relaxed"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_listeners": {
+  "value": [
+   {
+    "Transport": "HTTPS",
+    "Address": "*",
+    "Port": "5986",
+    "Enabled": "true"
+   },
+   {
+    "Transport": "HTTP",
+    "Address": "*",
+    "Port": "5985",
+    "Enabled": "true"
    }
   ],
   "ok": true
