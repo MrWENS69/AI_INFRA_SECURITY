@@ -190,8 +190,14 @@ def test_the_rules_follow_what_each_distribution_ships():
     assert set(_kernel(off)) == {"host-kernel-symlinks-unprotected", "host-kernel-hardlinks-unprotected",
                                  "host-kernel-ptrace-unrestricted"}
     assert _kernel(off)["host-kernel-ptrace-unrestricted"].severity.label == "low"
-    assert set(_kernel(off, "debian")) == {"host-kernel-symlinks-unprotected", "host-kernel-hardlinks-unprotected"}
-    assert _kernel(off, "almalinux") == {} and _kernel(off, "alpine") == {}
+    links = {"host-kernel-symlinks-unprotected", "host-kernel-hardlinks-unprotected"}
+    # the systems whose own file turns the links on, each read in the image of that distribution
+    for os_id, file in (("debian", "99-protect-links.conf"), ("alpine", "00-alpine.conf"), ("arch", "50-default.conf"),
+                        ("opensuse-leap", "50-default.conf")):
+        found = _kernel(off, os_id)
+        assert set(found) == links and all(file in f.description for f in found.values()), os_id
+    # the image of AlmaLinux holds no such line, and ships the ptrace scope at 0: nothing is reported there
+    assert _kernel(off, "almalinux") == {} and _kernel(off, "fedora") == {}
     assert set(_kernel({"kernel.randomize_va_space": 0, "fs.suid_dumpable": 1}, "almalinux")) == {
         "host-kernel-aslr-weakened", "host-kernel-suid-dumpable"}      # these two are the kernel's own, on any system
 

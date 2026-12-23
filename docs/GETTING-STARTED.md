@@ -2194,11 +2194,12 @@ and root's own crontab where each account has a file (`/etc/crontabs/root`):
 - A setting the kernel does not have is not a setting that is off: a kernel without Yama has no ptrace scope, and
   that is not a finding.
 - **The rules follow what each distribution ships.** The kernel's own default for the protected links is off, and
-  a distribution turns them on with a file. They are reported on Debian and Ubuntu, where that file was read
-  (`/usr/lib/sysctl.d/99-protect-links.conf`). The ptrace scope is reported on Ubuntu, which ships 1
-  (`/etc/sysctl.d/10-ptrace.conf`); the Red Hat family ships a file that sets its own default, so 0 there is the
-  distribution's choice. On another family these three give no finding rather than a guess. The two others are
-  the kernel's own and are reported on any system.
+  a distribution turns them on with a file. They are reported where that file was read in a real system: Debian
+  and Ubuntu (`99-protect-links.conf`), Alpine (`00-alpine.conf`), Arch and openSUSE Leap (systemd's
+  `50-default.conf`). The ptrace scope is reported on Ubuntu, which ships 1 (`/etc/sysctl.d/10-ptrace.conf`);
+  AlmaLinux ships `10-default-yama-scope.conf` with 0, so 0 there is the distribution's choice. On another
+  system these three give no finding rather than a guess. The two others are the kernel's own and are reported
+  on any system.
 - In a container, these are the settings of the machine under it: a container has no kernel of its own.
 
 **Security updates that nothing installs** (`host-no-automatic-security-updates`, low). The inventory already says

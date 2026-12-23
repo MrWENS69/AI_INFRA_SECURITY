@@ -15,12 +15,17 @@ from aisec.core.models import Severity
 # what the shell field holds for an account that cannot log in. passwd(5), of that field: "This is the program to
 # run at login (if empty, use /bin/sh)": an empty one is a shell.
 NO_LOGIN = re.compile(r"(?:^|/)(nologin|false|sync|shutdown|halt)$")
-# Where a real system was read with the protection on, as its distribution ships it. The kernel's own default for
-# the protected links is off, and a distribution turns them on with a file: Debian and Ubuntu ship
-# /usr/lib/sysctl.d/99-protect-links.conf ("fs.protected_hardlinks = 1", "fs.protected_symlinks = 1"). Ubuntu ships
-# /etc/sysctl.d/10-ptrace.conf ("kernel.yama.ptrace_scope = 1"); the Red Hat family ships a file that sets its own
-# default for that one, so 0 there is the distribution's choice.
-LINKS_ON_AS_SHIPPED = {"debian", "ubuntu"}
+# Where the protection is on as the distribution ships it, each read in a file of a real system. The kernel's own
+# default for the protected links is off, and a distribution turns them on with a file ("fs.protected_hardlinks = 1",
+# "fs.protected_symlinks = 1"): Ubuntu in /usr/lib/sysctl.d/99-protect-links.conf, which also says "Debian kernels
+# have both set to 1"; Alpine in /usr/lib/sysctl.d/00-alpine.conf; Arch and openSUSE Leap in systemd's
+# /usr/lib/sysctl.d/50-default.conf. The image of AlmaLinux holds no such line: not read there, so not reported.
+# Ubuntu ships /etc/sysctl.d/10-ptrace.conf ("kernel.yama.ptrace_scope = 1"); AlmaLinux ships
+# /usr/lib/sysctl.d/10-default-yama-scope.conf with "kernel.yama.ptrace_scope = 0": there, 0 is the distribution's
+# choice.
+LINKS_ON_AS_SHIPPED = {"debian", "ubuntu", "alpine", "arch", "opensuse-leap"}
+LINKS_FILE = {"alpine": "/usr/lib/sysctl.d/00-alpine.conf", "arch": "/usr/lib/sysctl.d/50-default.conf",
+              "opensuse-leap": "/usr/lib/sysctl.d/50-default.conf"}
 PTRACE_ON_AS_SHIPPED = {"ubuntu"}
 # the systems whose way of installing updates by itself the rule knows (#485): apt with unattended-upgrades, and dnf
 # with dnf-automatic on Red Hat Enterprise Linux and its rebuilds
@@ -94,7 +99,8 @@ def _kernel(sysctl: dict | None, os_id: str, add: Callable) -> None:
              "from being replaced by its update")):
         if sysctl.get(name) == 0 and os_id in LINKS_ON_AS_SHIPPED:
             add(rule, Severity.MEDIUM, what,
-                f"{name} is 0: {harm}. Debian and Ubuntu ship it at 1 (/usr/lib/sysctl.d/99-protect-links.conf): "
+                f"{name} is 0: {harm}. This distribution ships it at 1 "
+                f"({LINKS_FILE.get(os_id, '/usr/lib/sysctl.d/99-protect-links.conf')}): "
                 f"something on this host turned it off. Set it back (sysctl -w {name}=1) and look under "
                 "/etc/sysctl.d for the file that sets it.", where, category="host", evidence=f"{name} = 0")
     # "1 (debug) All processes dump core when possible. [...] This is insecure as it allows regular users to examine
