@@ -349,7 +349,7 @@ jobs:
   remote:
     name: A Windows host reached over SSH (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -399,12 +399,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
           $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
-          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run aisec recon host --local --name ci-windows --out out\local.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts\windows_remote_compare.py out\remote.json out\local.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The host is read before and after the reading over SSH (#455): a machine that changed between its own
+          # two readings says nothing of SSH, and the three are read again. SSH against the host still decides.
+          foreach ($try in 1..3) {
+            uv run aisec recon host --local --name ci-windows --out out\local.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run aisec recon host --local --name ci-windows --out out\local-after.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run python scripts\windows_remote_compare.py out\remote.json out\local.json out\local-after.json
+            if ($LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
+            "read again ($try of 3)"
+          }
+          "the host did not hold still for three readings in a row"
+          exit 1
       - name: A host that refuses the key was not read, and the command says so
         shell: powershell
         run: |
@@ -429,10 +438,19 @@ jobs:
           python scripts\windows_remote_probe.py --target "$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known `
             --script aisec\data\windows_inventory.ps1 --out out\powershell-shell --expect command-dash
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote-powershell-shell.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts\windows_remote_compare.py out\remote-powershell-shell.json out\local.json
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($try in 1..3) {
+            uv run aisec recon host --local --name ci-windows --out out\local-powershell-shell.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote-powershell-shell.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run aisec recon host --local --name ci-windows --out out\local-powershell-shell-after.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run python scripts\windows_remote_compare.py out\remote-powershell-shell.json out\local-powershell-shell.json out\local-powershell-shell-after.json
+            if ($LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
+            "read again ($try of 3)"
+          }
+          "the host did not hold still for three readings in a row"
+          exit 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -441,4 +459,8 @@ jobs:
             out/remote-probe.json
             out/remote.json
             out/local.json
+            out/local-after.json
+            out/remote-powershell-shell.json
+            out/local-powershell-shell.json
+            out/local-powershell-shell-after.json
           if-no-files-found: warn

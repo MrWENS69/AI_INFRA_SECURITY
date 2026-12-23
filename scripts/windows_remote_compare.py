@@ -1,11 +1,16 @@
 """Is the inventory of a Windows host read over SSH the one read on the host itself? (#410)
 
-Two inventories of the same machine, taken seconds apart: one by `aisec recon host --target ssh://...`, one by
+Inventories of the same machine, taken seconds apart: one by `aisec recon host --target ssh://...`, one by
 `aisec recon host --local`. What a machine holds must be the same in both. What moves between two readings of a
 live machine (its listening sockets, the last logon of an account, whether a service runs right now) is printed, not
 judged.
 
-    python scripts/windows_remote_compare.py out/remote.json out/local.json
+    python scripts/windows_remote_compare.py out/remote.json out/local.json [out/local-after.json]
+
+With a third file, a second reading of the host itself taken after the one over SSH (#455): a live machine also
+changes what it holds (an update replaces the program of a service). When the two readings of the host itself are
+not the same, the machine moved between them: nothing is concluded and the exit code is 3, for the caller to read
+the three again. Exit code 1: SSH and the host do not hold the same, and every entry that differs is printed.
 """
 from __future__ import annotations
 
@@ -54,19 +59,39 @@ def moving(inv: dict) -> dict:
     }
 
 
+def missing_from(mine, other, limit: int = 12) -> str:
+    """What one reading holds of a part and the other does not: the entries of a list, or the whole value."""
+    if isinstance(mine, list) and isinstance(other, list):
+        rest = [entry for entry in mine if entry not in other]
+        shown = json.dumps(rest[:limit])
+        return f"{len(rest)} entr{'y' if len(rest) == 1 else 'ies'} the other does not have: {shown[:3000]}" \
+               + (" ..." if len(rest) > limit or len(shown) > 3000 else "")
+    return json.dumps(mine)[:3000]
+
+
 def main() -> int:
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         print(__doc__)
         return 2
-    remote, local = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:])
+    remote, local, *after = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:])
     a, b = held(remote), held(local)
+    if after:
+        c = held(after[0])
+        moved = [key for key in b if b[key] != c[key]]
+        if moved:
+            print(f"the host changed between two readings of itself: {', '.join(moved)}")
+            for key in moved:
+                print(f"      {key}, before : {missing_from(b[key], c[key])}")
+                print(f"      {key}, after  : {missing_from(c[key], b[key])}")
+            print("nothing is concluded from these three readings")
+            return 3
     different = [key for key in a if a[key] != b[key]]
     for key in a:
         size = len(a[key]) if isinstance(a[key], (list, dict)) else a[key]
         print(f"{'DIFFERENT' if key in different else 'same     '}  {key}: {size}")
         if key in different:
-            print(f"      over SSH    : {json.dumps(a[key])[:600]}")
-            print(f"      on the host : {json.dumps(b[key])[:600]}")
+            print(f"      over SSH    : {missing_from(a[key], b[key])}")
+            print(f"      on the host : {missing_from(b[key], a[key])}")
     for key, value in moving(remote).items():
         other = moving(local)[key]
         only = sorted(set(value) ^ set(other))

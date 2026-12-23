@@ -763,3 +763,42 @@ def test_winrm_rules_run_where_the_service_runs_and_say_what_they_could_not_read
     found = _sharing(odd)
     assert "host-windows-winrm-basic-auth" not in found
     assert "neither true nor false for Basic" in found["not-tested:windows-winrm-settings"].description
+
+
+# ------------------------------------------------- the comparison the CI makes over SSH (#410, #455)
+def test_the_comparison_over_ssh_tells_a_host_that_moved_from_a_reading_that_differs(tmp_path, capsys, monkeypatch):
+    """#455. A real Windows Server 2025 changed the program of its services between a reading on the host and one
+    over SSH taken five minutes later, and the script printed 600 identical characters of each. A second reading of
+    the host itself tells a machine that moved (exit 3: read again) from SSH that reads something else (exit 1)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("windows_remote_compare", FIXTURES.parents[1] / "scripts" / "windows_remote_compare.py")
+    compare = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compare)
+
+    def run(**files) -> tuple[int, str]:
+        paths = []
+        for name in ("remote", "local", "after"):
+            if name in files:
+                (tmp_path / f"{name}.json").write_text(json.dumps(files[name]))
+                paths.append(str(tmp_path / f"{name}.json"))
+        monkeypatch.setattr("sys.argv", ["windows_remote_compare.py", *paths])
+        return compare.main(), capsys.readouterr().out
+
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    assert run(remote=inv, local=inv)[0] == 0 and run(remote=inv, local=inv, after=inv)[0] == 0
+    # the machine replaced the program of a service between its own two readings: nothing is concluded
+    moved = json.loads(json.dumps(inv))
+    moved["windows"]["services"][0]["command"] = "C:\\Program Files\\New\\service.exe"
+    code, said = run(remote=inv, local=inv, after=moved)
+    assert code == 3 and "the host changed between two readings of itself: services" in said
+    assert "services, after  : 1 entry the other does not have" in said and "New\\\\\\\\service.exe" in said
+    assert "nothing is concluded from these three readings" in said
+    # the host held still and SSH read something else: it fails, and the entry that differs is printed
+    code, said = run(remote=moved, local=inv, after=inv)
+    assert code == 1 and "DIFFERENT  services" in said and "not the same: services" in said
+    assert "over SSH    : 1 entry the other does not have" in said and "New\\\\\\\\service.exe" in said
+    # what moves by itself on a live machine is printed, not judged
+    busy = json.loads(json.dumps(inv))
+    busy["listening"].append({"proto": "tcp", "address": "0.0.0.0", "port": 50001, "pid": 4})
+    code, said = run(remote=busy, local=inv, after=inv)
+    assert code == 0 and "not in both: ['tcp/0.0.0.0:50001']" in said

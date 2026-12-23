@@ -31,6 +31,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **The comparison of a Windows host over SSH no longer fails on a machine that updates itself.** The CI compared
+  a reading over SSH with a reading of the host taken five minutes earlier, and printed 600 identical characters
+  of each when they differed. The host is now read before and after the reading over SSH: when its own two
+  readings differ the machine moved and the three are read again (three tries); SSH against the host still
+  decides, and every entry that differs is printed. (#455)
 - **A download cut by a connection reset is tried again.** The 34 downloads of the CI, the Kubernetes lab script
   and the image definition had `curl --retry 3`, which tries again after a timeout or an HTTP 5xx, not after a
   connection that is reset: a CI job was lost that way in seven seconds. They now carry `--retry-all-errors`,
