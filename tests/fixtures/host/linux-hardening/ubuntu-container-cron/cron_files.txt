@@ -1,0 +1,10 @@
+/etc/cron.d
+/etc/cron.d/aisec-lab
+/etc/cron.d/aisec-lab-open
+/etc/cron.d/e2scrub_all
+/etc/cron.d/php
+/etc/cron.daily
+/etc/cron.daily/aisec-lab-link
+/etc/cron.daily/aisec-lab-script
+/etc/cron.daily/apt-compat
+/etc/cron.daily/dpkg

@@ -10,7 +10,7 @@ import re
 
 from aisec.ai import workloads as ai_workloads
 from aisec.core.models import Finding, Severity
-from aisec.ingest import host_windows
+from aisec.ingest import host_linux, host_windows
 
 FORMAT = "aisec-host-inventory"
 SENSITIVE_PORTS = {  # port -> (service, severity) when reachable from outside
@@ -278,6 +278,15 @@ def parse(inv: dict) -> list[Finding]:
         add("host-app-runtime-as-root", Severity.MEDIUM, "Application runtimes running as root",
             "Running as root: " + ", ".join(as_root) + ". Run applications as a dedicated user (or rootless "
             "containers): a compromised app then does not own the host.", category="iam")
+
+    def not_looked_at(what: str, title: str, why: str) -> None:
+        out.append(Finding(source="recon-host", rule_id=f"not-tested:linux-{what}", title=title,
+                           severity=Severity.INFO,    # not a vulnerability: a check that did not run
+                           resource=res, location="", category="host", description=why, cloud="",
+                           tags=["host", "not-tested"]))
+
+    # accounts, kernel settings, what root runs (#481 to #485)
+    host_linux.rules(inv, add, not_looked_at)
     return out
 
 

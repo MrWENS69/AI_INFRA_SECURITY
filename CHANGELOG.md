@@ -5,8 +5,54 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Linux hosts: what cron runs as root, and that another account can replace.** `aisec recon host` looks at who
+  may write the system crontabs, the scripts of the periodic folders, root's own crontab, and the programs the
+  lines of a system crontab run as root (`host-cron-file-writable`, `host-cron-program-writable`). A symbolic
+  link is followed to the file it points to. A cron line is never read out: of a line, only the user and a
+  first word that is a plain absolute path leave the host. (#482)
+- **Linux hosts: services of root whose program or unit file another account can replace.** `aisec recon host`
+  lists the systemd services that run as root and looks at who may write the program each one starts, its unit
+  file and drop-ins, and every folder above them (`host-service-program-writable`,
+  `host-service-unit-writable`). A file or folder is a weak link when another account owns it, when anyone may
+  write it, or when a group that has members may; a sticky folder and a group nobody is in are not. Of a
+  service, only the path of its program leaves the host, never its arguments. A host where systemd is not the
+  init is said as not looked at. `scripts/linux_fixtures.py` records what a real host answers. (#481)
+- **Linux hosts: security updates that nothing installs automatically.** `aisec recon host` says whether pending
+  security updates will ever be installed without someone: on Debian and Ubuntu, the package
+  `unattended-upgrades`, the two periodic settings apt's daily script reads and the timer that starts it; on Red
+  Hat Enterprise Linux and its rebuilds, `dnf-automatic`, its timers and `apply_updates`. One low finding
+  (`host-no-automatic-security-updates`) names what is missing. Another system, and a host where systemd is not
+  the init, are said as not looked at (`not-tested:linux-updates`) rather than guessed. (#485)
+- **Linux hosts: kernel protections that are turned off.** `aisec recon host` reads five settings of `/proc/sys`
+  and reports address space randomisation off or partial (`host-kernel-aslr-weakened`), unprotected symbolic and
+  hard links (`host-kernel-symlinks-unprotected`, `host-kernel-hardlinks-unprotected`), the debug mode of
+  set-user-ID core dumps (`host-kernel-suid-dumpable`) and an unrestricted ptrace scope
+  (`host-kernel-ptrace-unrestricted`), each with the kernel documentation's own words. A setting the kernel does
+  not have is not a finding, and the rules follow what each distribution ships: the links on Debian and Ubuntu,
+  the ptrace scope on Ubuntu. Verified on the values of a real Ubuntu machine (nothing to report) and on a
+  system with three protections turned off on purpose. (#484)
+- **Linux hosts: a second account with the identifier 0, and an account with no password.** `aisec recon host`
+  now reads `/etc/passwd`, and `/etc/shadow` when it runs as an account that may (root on the host itself), and
+  reports an account other than `root` whose identifier is 0 (`host-account-second-uid0`) and an account whose
+  password field is empty (`host-account-empty-password`, by where the field is and whether the account has a
+  login shell). Only the accounts a rule is about leave the host, without their password field or their comment
+  field. Verified on a real system as shipped and with three accounts made on purpose, read as root and as an
+  account without rights (which does not see what is in `/etc/shadow`, and the inventory says so). (#483)
+
 ### Changed
 
+- **CI: a job that needs a macOS machine no longer runs for a pull request.** GitHub's macOS machines can wait for
+  hours, and a pull request then carried a check that never started. The flake, the formula and the published
+  packages are still built and installed on macOS: on `main` after the merge, on a schedule, and when the
+  workflow is started by hand. A pull request keeps the Linux and Windows machines of the same jobs. No job
+  passes without running, and a guard test refuses a job that would ask a pull request for a macOS machine. (#493)
+- **The sync scripts say why two remarks of the code scanning do not apply.** Semgrep flagged the SHA-1 that is
+  git's own identifier of a file's content, and an address given to urllib whose scheme is checked just above.
+  Each of the three lines now carries a marker naming the one rule, with the reason beside it; every other rule
+  still runs on these files. Semgrep keeps such a line in its SARIF, with a suppression, and GitHub showed it as
+  an open alert all the same: the pipeline now uploads what the code does not mark. (#491)
 - **The weekly update of `flake.lock` arrives as a pull request.** The job that tells whether nixpkgs moved wrote
   the new lock in an issue, for someone to apply. It now opens, or updates, one pull request that changes
   `flake.lock` alone, with the token of the repository's sync GitHub App, so that the Nix workflow builds it on
@@ -26,6 +72,13 @@ minor version may change Python import paths, never the command line without a n
   without it, or that pulls with a bare `docker pull`. What aisec does when an image cannot be pulled does not
   change: it reports the scan as not run. (#478)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.5.5. (#479)
+
+### Fixed
+
+- **The packaging pull request no longer rewrites a changelog line that is already there.** The first real run of
+  the workflow, for a release whose formula and PKGBUILD the repository already held, opened a pull request
+  with one change: the changelog line of that version, rewritten without its ticket. The line of the version
+  the script is run for is now left as it is, so that run finds nothing to synchronise. (#490)
 
 ## v0.5.5 - 2026-12-23 - Windows hosts: the firewall in effect, hardening settings, Defender and scheduled tasks
 

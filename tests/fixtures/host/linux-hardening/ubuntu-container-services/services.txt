@@ -1,0 +1,10 @@
+aisec-anyone.service||no|loaded|/usr/lib/systemd/system/aisec-anyone.service||/opt/aisec-lab/tool/daemon
+aisec-owned.service|root|no|loaded|/usr/lib/systemd/system/aisec-owned.service||/opt/aisec-lab/owned/daemon
+aisec-staff.service||no|loaded|/usr/lib/systemd/system/aisec-staff.service||/opt/aisec-lab/staff/daemon
+aisec-adm.service||no|loaded|/usr/lib/systemd/system/aisec-adm.service||/opt/aisec-lab/adm/daemon
+aisec-sticky.service||no|loaded|/usr/lib/systemd/system/aisec-sticky.service||/opt/aisec-lab/sticky/daemon
+aisec-link.service||no|loaded|/usr/lib/systemd/system/aisec-link.service||/opt/aisec-lab/good/link
+aisec-unit.service||no|loaded|/opt/aisec-lab/units/aisec-unit.service||/opt/aisec-lab/good/daemon systemd-tmpfiles
+aisec-other-user.service|nobody|no|loaded|/usr/lib/systemd/system/aisec-other-user.service||/opt/aisec-lab/tool/daemon
+aisec-dynamic.service||yes|loaded|/usr/lib/systemd/system/aisec-dynamic.service||/opt/aisec-lab/tool/daemon
+aisec-masked.service||no|masked|/dev/null||

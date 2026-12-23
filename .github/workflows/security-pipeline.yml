@@ -387,6 +387,11 @@ jobs:
           uvx "semgrep@${SEMGREP_VERSION}" scan \
             --config p/security-audit --config p/secrets --config .semgrep/ \
             --exclude .semgrep --metrics off --json-output scans/semgrep.json --sarif-output sarif/semgrep.sarif .
+          # A line the code marks with `nosemgrep` and its reason is left out of Semgrep's own results, which aisec
+          # reads, but stays in the SARIF with a suppression, and GitHub shows it as an open alert all the same.
+          # What is uploaded is what the code does not mark (#491).
+          jq '.runs[].results |= map(select((.suppressions // []) | length == 0))' sarif/semgrep.sarif > sarif/semgrep.kept
+          mv sarif/semgrep.kept sarif/semgrep.sarif
       - name: zizmor (GitHub Actions workflow security; exit codes >= 10 only mean findings, the cycle gates on them)
         if: steps.scope.outputs.full == 'true'
         run: |

@@ -1,7 +1,8 @@
 name: Nix flake
 
 # The flake at the root of the repository, by Nix itself (#434): its lock file is the one Nix would write, the flake
-# is checked, and `nix run` runs the command and a real run on a scanner output, on each system the flake lists.
+# is checked, and `nix run` runs the command and a real run on a scanner output, on each system the flake lists
+# (the macOS one on main, weekly and by hand, not for a pull request: #493).
 # A flake nobody built is not a working one. The packages are those of nixpkgs at the revision of flake.lock, not
 # those of uv.lock: the last step prints them.
 # Weekly, a second job tells whether flake.lock can move: it updates the lock, checks the flake with it, and opens
@@ -44,10 +45,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: ubuntu-latest, system: x86_64-linux}
-          - {os: ubuntu-24.04-arm, system: aarch64-linux}
-          - {os: macos-latest, system: aarch64-darwin}
+        # Every system the flake lists. A pull request leaves out the one that needs a macOS machine of GitHub's:
+        # one can wait for hours, and a pull request then carries a check that never starts (#493). That system is
+        # built on main after the merge, weekly, and when the workflow is started by hand.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"}]'
+          || '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"},{"os":"macos-latest","system":"aarch64-darwin"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

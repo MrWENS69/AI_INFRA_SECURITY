@@ -22,7 +22,8 @@ REPO = "/repos/wens/example"
 
 
 def blob(content: bytes) -> str:
-    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
+    # git's own identifier of a file's content, as the API gives it: SHA-1 by git's definition, not a signature
+    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
 
 class FakeGitHub:
@@ -221,11 +222,42 @@ def test_the_changelog_line_of_the_packaging_files_goes_under_unreleased():
     assert line in packaging.changelog(older, "9.9.9")
     # a second run changes nothing
     assert packaging.changelog(packaging.changelog(released, "9.9.9"), "9.9.9") == packaging.changelog(released, "9.9.9")
+    # the line of this version written by hand, with its ticket after it, is left as it is (#490: the first real
+    # run rewrote it without the ticket, and opened a pull request for that alone)
+    by_hand = busy.replace("- Another change.\n", "- Another change.\n" + line.replace("v9.9.9.\n", "v9.9.9. (#479)\n"))
+    assert packaging.changelog(by_hand, "9.9.9") == by_hand
+    # and a version that only starts the same way is another version: its line is replaced
+    longer = busy.replace("- Another change.\n", "- Another change.\n" + line.replace("v9.9.9.", "v9.9.90."))
+    assert line in packaging.changelog(longer, "9.9.9") and "v9.9.90." not in packaging.changelog(longer, "9.9.9")
     # the real changelog of the repository takes the line too, once, and no released section moves
     real = (ROOT / "CHANGELOG.md").read_text()
     with_line = packaging.changelog(real, "9.9.9")
     assert with_line.count(line) == 1 and with_line.index(line) < with_line.index("\n## v")
     assert with_line[with_line.index("\n## v"):] == real[real.index("\n## v"):]
+
+
+def test_the_packaging_files_of_the_release_the_repository_already_holds_change_nothing(tmp_path):
+    """#490, the real case: started for the release whose formula and PKGBUILD the repository holds already, the
+    script leaves the three files as they are, so no pull request is opened."""
+    packaging = _packaging()
+    formula = (ROOT / "Formula" / "ai-infra-sec.rb").read_text()
+    version = re.search(r"/releases/download/v([0-9.]+)/", formula).group(1)
+    log = (ROOT / "CHANGELOG.md").read_text()
+    unreleased = log[log.index("## Unreleased\n"):log.index("\n## v")]
+    if f"kept in the repository are those of v{version}." not in unreleased:
+        pytest.skip("the changelog line of the formula's version was released: nothing written by hand is at stake")
+    assets, root = tmp_path / "assets", tmp_path / "repository"
+    assets.mkdir()
+    (root / "Formula").mkdir(parents=True)
+    (root / "packaging" / "arch").mkdir(parents=True)
+    kept = {"Formula/ai-infra-sec.rb": formula, "packaging/arch/PKGBUILD": (ROOT / "packaging" / "arch" / "PKGBUILD").read_text(),
+            "CHANGELOG.md": log}
+    for path, text in kept.items():
+        (root / path).write_text(text)
+    (assets / "ai-infra-sec.rb").write_text(kept["Formula/ai-infra-sec.rb"])
+    (assets / "PKGBUILD").write_text(kept["packaging/arch/PKGBUILD"])
+    assert packaging.main(["--version", version, "--assets", str(assets), "--root", str(root)]) == 0
+    assert {path: (root / path).read_text() for path in kept} == kept
 
 
 def test_the_files_of_a_release_replace_the_copies_of_the_repository_byte_for_byte(tmp_path):

@@ -1,0 +1,9 @@
+/etc/cron.d/aisec-lab|root|/opt/aisec-lab/tool/daemon
+/etc/cron.d/aisec-lab|root|-
+/etc/cron.d/aisec-lab|root|/opt/aisec-lab/good/daemon
+/etc/cron.d/aisec-lab|nobody|/opt/aisec-lab/tool/daemon
+/etc/cron.d/aisec-lab|root|-
+/etc/cron.d/aisec-lab-open|root|/opt/aisec-lab/good/daemon
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/php|root|-

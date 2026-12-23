@@ -4,6 +4,11 @@
 #   automatic updates answer;
 # - images: the same script in the official images of other distributions, for what a file tells (accounts, cron
 #   files, package settings). A container has no systemd of its own and shares the kernel of the machine.
+# - inventory: `aisec recon host --local` on the same Ubuntu machines as GitHub ships them, read as the account of
+#   the job. The hardening rules must say nothing but what /opt, which is mode 777 on these machines, explains;
+# - misconfigured: one machine set wrong on purpose (accounts, kernel settings, a service and cron files anyone can
+#   write, automatic updates), where every rule must fire, read as that account and then as root. It also measures
+#   what Ubuntu's cron does of a crontab that group or other may write (#482).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is.
 name: Linux probe
 
@@ -12,7 +17,14 @@ on:
     paths:
       - "scripts/linux_probe.sh"
       - "scripts/pull_image.sh"
+      - "scripts/linux_fixtures.py"
+      - "scripts/linux_rules_check.py"
       - "aisec/collectors/host/linux.py"
+      - "aisec/collectors/host/linux_hardening.py"
+      - "aisec/ingest/host.py"
+      - "aisec/ingest/host_linux.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/linux-probe.yml"
   workflow_dispatch:
 
@@ -24,6 +36,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  UV_VERSION: "0.14.0"
   # Official images, each by digest. Moved by hand.
   DEBIAN_IMAGE: debian:12.12@sha256:c66c66fac809bfb56a8001b12f08181a49b6db832d2c8ddabe22b6374264055f
   ALMALINUX_IMAGE: almalinux:9.6@sha256:995c8b08af9f7b7bce0f3f1d1559378261c5b29c4b8c6f77b4860833a0e7cbc7
@@ -82,3 +95,144 @@ jobs:
           name: linux-probe-image-${{ matrix.name }}
           path: linux-probe-${{ matrix.name }}.txt
           retention-days: 14
+
+  inventory:
+    name: aisec recon host on a Linux host as shipped (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: aisec recon host --local, as the account of the job (read-only, no sudo)
+        run: |
+          uv sync --locked
+          mkdir -p out
+          uv run aisec recon host --local --name ci-linux --out "out/linux-host-${{ matrix.os }}.json"
+      - name: What the host answers to each command of the hardening parts, kept for the tests
+        run: uv run python scripts/linux_fixtures.py "out/fixtures-${{ matrix.os }}"
+      - name: The hardening rules say nothing that /opt does not explain
+        # These machines are not the same on every system, so the three rules that follow the image may fire:
+        # nothing installs updates on a machine that lives for one job, and /opt is mode 777. Each weak link of
+        # the two others must then be /opt or below it. No account and no kernel rule may fire.
+        run: |
+          stat -c '%a %U %G %F | %n' /opt
+          uv run python scripts/linux_rules_check.py "out/linux-host-${{ matrix.os }}.json" \
+            --allow host-no-automatic-security-updates \
+            --allow host-service-program-writable --allow host-cron-file-writable --under /opt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-host-${{ matrix.os }}
+          path: out/
+          retention-days: 14
+
+  misconfigured:
+    name: A Linux host set wrong on purpose, where every hardening rule must fire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install aisec, and make security updates install by themselves on this machine
+        run: |
+          uv sync --locked
+          mkdir -p out
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades
+          printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
+          sudo systemctl enable apt-daily-upgrade.timer
+          uv run aisec recon host --local --name ci-updates-on --out out/linux-host-updates-on.json
+          # The four conditions hold: the rule on updates says nothing. The image still explains two others: /opt is
+          # mode 777, and so is /usr/share, where the package just installed put the program of a service of root.
+          stat -c '%a %U %G %F | %n' /opt /usr/share
+          uv run python scripts/linux_rules_check.py out/linux-host-updates-on.json --absent host-no-automatic-security-updates \
+            --allow host-service-program-writable --allow host-cron-file-writable --under /opt --under /usr/share
+      - name: Set the machine wrong on purpose (a throwaway machine, with sudo)
+        run: |
+          set -eux
+          # accounts: a second identifier 0, and an account emptied with passwd -d (its empty field is in /etc/shadow)
+          echo 'aisec-uid0:x:0:0::/nonexistent:/bin/bash' | sudo tee -a /etc/passwd > /dev/null
+          sudo useradd -M -N -s /bin/bash aisec-nopass
+          sudo passwd -d aisec-nopass
+          # the five kernel protections
+          sudo sysctl -w kernel.randomize_va_space=0 fs.protected_symlinks=0 fs.protected_hardlinks=0 fs.suid_dumpable=1 kernel.yama.ptrace_scope=0
+          # a service of root whose program anyone can write (with a password on its command line), and one whose
+          # unit file anyone can write
+          sudo mkdir -p /srv/aisec-lab
+          sudo cp /bin/sleep /srv/aisec-lab/daemon
+          sudo chmod 777 /srv/aisec-lab /srv/aisec-lab/daemon
+          printf '[Unit]\nDescription=aisec lab: a program anyone can write\n[Service]\nExecStart=/srv/aisec-lab/daemon 3600 --password=S3CRET-ON-A-COMMAND-LINE\n' | sudo tee /etc/systemd/system/aisec-lab.service
+          printf '[Unit]\nDescription=aisec lab: a unit file anyone can write\n[Service]\nExecStart=/bin/sleep 3600\n' | sudo tee /etc/systemd/system/aisec-lab-unit.service
+          sudo chmod 666 /etc/systemd/system/aisec-lab-unit.service
+          sudo systemctl daemon-reload
+          sudo systemctl start aisec-lab.service aisec-lab-unit.service
+          # cron: a line of root that runs that program (with a password after it), and a script anyone can write
+          printf '17 3 * * * root /srv/aisec-lab/daemon 0 --token=S3CRET-ON-A-CRON-LINE\n' | sudo tee /etc/cron.d/aisec-lab-program
+          printf '#!/bin/sh\ntrue\n' | sudo tee /etc/cron.daily/aisec-lab-script
+          sudo chmod 777 /etc/cron.daily/aisec-lab-script
+          # and updates no longer install by themselves
+          printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "0";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
+      - name: Read as the account of the job, every rule must have fired but the one that needs /etc/shadow
+        run: |
+          uv run aisec recon host --local --name ci-misconfigured --out out/linux-host-misconfigured.json
+          uv run python scripts/linux_fixtures.py out/fixtures-misconfigured
+          uv run python scripts/linux_rules_check.py out/linux-host-misconfigured.json \
+            --expect host-account-second-uid0 --absent host-account-empty-password \
+            --expect host-kernel-aslr-weakened --expect host-kernel-symlinks-unprotected \
+            --expect host-kernel-hardlinks-unprotected --expect host-kernel-suid-dumpable \
+            --expect host-kernel-ptrace-unrestricted --expect host-no-automatic-security-updates \
+            --expect host-service-program-writable --expect host-service-unit-writable \
+            --expect host-cron-file-writable --expect host-cron-program-writable \
+            --expect-evidence "anyone can write /srv/aisec-lab/daemon (mode 777)" \
+            --expect-evidence "anyone can write /etc/systemd/system/aisec-lab-unit.service (mode 666)" \
+            --expect-evidence "anyone can write /etc/cron.daily/aisec-lab-script (mode 777)" \
+            --expect-evidence 'APT::Periodic::Unattended-Upgrade is not set, or is "0"' \
+            --forbid-text S3CRET
+          # neither password is in what the host answered either
+          if grep -rl S3CRET out/; then echo "a password left the commands" >&2; exit 1; fi
+      - name: Read as root, the account emptied in /etc/shadow is seen too
+        run: |
+          sudo .venv/bin/aisec recon host --local --name ci-misconfigured-root --out out/linux-host-misconfigured-root.json
+          sudo chmod a+r out/linux-host-misconfigured-root.json
+          uv run python scripts/linux_rules_check.py out/linux-host-misconfigured-root.json \
+            --expect host-account-second-uid0 --expect host-account-empty-password \
+            --expect-evidence "account aisec-nopass" \
+            --allow host-kernel-aslr-weakened --allow host-kernel-symlinks-unprotected \
+            --allow host-kernel-hardlinks-unprotected --allow host-kernel-suid-dumpable \
+            --allow host-kernel-ptrace-unrestricted --allow host-no-automatic-security-updates \
+            --allow host-service-program-writable --allow host-service-unit-writable \
+            --allow host-cron-file-writable --allow host-cron-program-writable --forbid-text S3CRET
+      - name: "Measure: what Ubuntu's cron does of a crontab that others may write, or that another account owns (#482)"
+        # A measurement, not a check: three crontabs that each write a file every minute. One is root's and mode
+        # 644 (it must run, or nothing is learnt), one is mode 666, one belongs to the account of the job.
+        run: |
+          printf '* * * * * root touch /tmp/aisec-cron-control\n' | sudo tee /etc/cron.d/aisec-measure-control
+          printf '* * * * * root touch /tmp/aisec-cron-open\n' | sudo tee /etc/cron.d/aisec-measure-open
+          sudo chmod 666 /etc/cron.d/aisec-measure-open
+          printf '* * * * * root touch /tmp/aisec-cron-owned\n' | sudo tee /etc/cron.d/aisec-measure-owned
+          sudo chown "$(id -un)" /etc/cron.d/aisec-measure-owned
+          stat -c '%a %U %G | %n' /etc/cron.d/aisec-measure-*
+          sleep 135
+          for name in control open owned; do
+            if [ -e "/tmp/aisec-cron-$name" ]; then echo "crontab $name: its job RAN"; else echo "crontab $name: its job did NOT run"; fi
+          done
+          sudo journalctl -u cron --since "-4min" --no-pager | grep -i -E 'aisec-measure|BAD|WRONG|INSECURE' | cut -c1-220 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-host-misconfigured
+          path: out/
+          retention-days: 14
+

@@ -10,6 +10,7 @@ import pytest
 from conftest import closed_port
 
 from aisec import ingest
+from aisec.collectors.host import linux_hardening
 from aisec.collectors.host.linux import (
     COMMANDS,
     RHEL_REPO_STREAMS,
@@ -40,6 +41,8 @@ class FixtureRunner:
         self.commands.append(command)
         if command == ASK_WINDOWS:      # the one question a remote host is asked first (#410), as `sh` answers it
             return 0, "%OS% :OS\n"
+        if command in linux_hardening.COMMANDS.values():   # these hosts were captured before the hardening parts
+            return 0, ""                                    # (#481 to #485): they answer none of their commands
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"

@@ -32,12 +32,16 @@ def names_version(name: str, text: str, version: str) -> bool:
 
 def changelog(text: str, version: str) -> str:
     """The changelog with the line of this version under "Unreleased": in place of the line of an older version,
-    else first under "### Changed", else in a "### Changed" added at the end of the section."""
+    else first under "### Changed", else in a "### Changed" added at the end of the section. A section that
+    already holds the line of this version is left as it is, with the ticket someone wrote after it (#490): the
+    files were brought to that release by hand, and there is nothing to say twice."""
     line = LINE.format(version=version) + "\n"
     start = text.index("## Unreleased\n")
     following = re.search(r"^## ", text[start + 3:], re.M)
     end = start + 3 + following.start() if following else len(text)
     section = text[start:end]
+    if re.search("^" + re.escape(LINE.format(version=version)) + r"(?: [^\n]*)?$", section, re.M):
+        return text
     if KNOWN.search(section):
         section = KNOWN.sub(lambda _: line, section, count=1)
     elif "### Changed\n\n" in section:

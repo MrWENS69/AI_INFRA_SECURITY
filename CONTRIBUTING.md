@@ -153,8 +153,10 @@ Only once a version is on PyPI, add the install lines to `README.md` (`uv tool i
 `scripts/homebrew_formula.py` writes the formula of a version: aisec in a virtual environment of its own, from
 the source archive of the release and from the source archive of each package it needs at run time, with the
 versions and the SHA-256 that `uv.lock` holds. The release workflow attaches the formula of each release to it
-(`ai-infra-sec.rb`). `.github/workflows/homebrew.yml` installs the formula of a commit with Homebrew itself, on
-macOS and on Linux, and runs the command.
+(`ai-infra-sec.rb`). `.github/workflows/homebrew.yml` installs the formula of a commit with Homebrew itself and
+runs the command: on Linux for a pull request, and on macOS too once the commit is on `main`. A job that needs one
+of GitHub's macOS machines never runs for a pull request: such a machine can wait for hours, and the pull request
+would carry a check that never starts. The same holds for the Nix flake and for the published packages.
 
 `Formula/ai-infra-sec.rb` in this repository is the formula of the last release. It cannot be in the release's
 own pull request: the SHA-256 of the archive is known once the release is built. Once it has published a

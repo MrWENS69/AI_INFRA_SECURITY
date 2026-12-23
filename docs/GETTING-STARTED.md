@@ -2108,6 +2108,118 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
+### Linux hosts: accounts, kernel settings and what root runs
+
+The same inventory reads a few facts of the host's own hardening, with the same rules: fixed commands, no `sudo`,
+nothing written. Each rule stands on a manual page or on the kernel documentation, quoted in the code, and on what
+real systems answered (GitHub's Ubuntu machines, and the official images of Debian, AlmaLinux, openSUSE Leap, Alpine
+and Arch Linux): a system as its distribution ships it is not an alarm.
+
+**Accounts** (`/etc/passwd`, and `/etc/shadow` when the account aisec runs as may read it):
+
+| Rule | What it says | Severity |
+|---|---|---|
+| `host-account-second-uid0` | an account other than `root` has the identifier 0: it is root under another name | high |
+| `host-account-empty-password` | the password field of an account is empty: passwd(5) documents that as a login that asks for no password | critical for root with a login shell, high with a login shell, medium otherwise |
+
+- Of an account, only its name, its identifier, where the empty field is and its shell leave the host, and only
+  for an account one of the two rules is about. The password field itself and the comment field (it holds
+  people's names) never do; the inventory keeps the number of accounts and those lines.
+- **Without root, `/etc/shadow` is closed**: an account emptied with `passwd -d` has its empty field there and is
+  not seen. The inventory says whether the file was read (`hardening.accounts.shadow_read`). Run as root on the
+  host itself (`--local`), aisec reads it and keeps the names whose field is empty, nothing else.
+- Accounts of a directory (LDAP, SSSD) are not in `/etc/passwd` and are not read.
+- A shell of `nologin`, `false`, `sync`, `shutdown` or `halt` is not a login shell; an empty shell field is one
+  (passwd(5): "if empty, use /bin/sh").
+
+**What root runs** (systemd services). A service runs as root unless its unit says otherwise (systemd.exec(5),
+`User=`: "the default is "root""). When an account that is not root can replace the program of such a service, or
+its unit file, that account is root at the next start of the service:
+
+| Rule | What another account than root can replace | Severity |
+|---|---|---|
+| `host-service-program-writable` | the program of `ExecStart`, or a folder above it | high |
+| `host-service-unit-writable` | the unit file of the service, one of its drop-ins, or a folder above them | high |
+
+- **A weak link** is the file or any folder above it, up to the root, that another account owns, that anyone may
+  write, or that a group which has members may write. The finding names each one with its mode.
+- **Not a weak link**: a folder with the sticky bit (`/tmp`), where only the owner of a file may rename or remove
+  it; and a group nobody is in (Debian's `/usr/local` was long `root:staff`, group-writable, with no one in
+  `staff`). Who is in a group is read only for a group that may write something root runs.
+- Symbolic links are followed: what is judged is the file a path really is.
+- Services that share the same weak links are one finding, which lists them.
+- **Privacy**: of `ExecStart`, only the path of the program leaves the host. Its arguments, where a password can
+  be, are cut on the host. A program systemd finds by itself (`systemd-tmpfiles`, `journalctl`) is not an
+  absolute path: it is counted (`hardening.services.not_absolute`), not judged.
+- **Limits**: only `ExecStart` is read (not `ExecStartPre`, `ExecStop`...), and only services with a dynamic user
+  or a `User=` are left out. A path with a space or a shell character is never sent back to the host: it is
+  counted as not judged. A host where systemd is not the init is said as not looked at
+  (`not-tested:linux-services`).
+- A GitHub runner as shipped has the finding, and it is true there: `/opt` is mode 777 on these machines, and a
+  service of root runs a file under it.
+
+**What cron runs as root.** The system crontabs (`/etc/crontab`, `/etc/anacrontab`, `/etc/cron.d`), the folders
+whose scripts `run-parts` starts (`/etc/cron.hourly`, `daily`, `weekly`, `monthly`, and Alpine's `/etc/periodic`),
+and root's own crontab where each account has a file (`/etc/crontabs/root`):
+
+| Rule | What another account than root can replace | Severity |
+|---|---|---|
+| `host-cron-file-writable` | one of these files, or a folder above it | high |
+| `host-cron-program-writable` | the program a line of a system crontab runs as root, or a folder above it | high |
+
+- The same weak links as for services: another owner, anyone, or a group that has members.
+- **A symbolic link is followed.** Its own mode says nothing; the file it points to is what runs, and the finding
+  names both. Debian's cron(8) asks that "both the symlink and the file it points to are owned by root".
+- **Two outcomes for a crontab** (`/etc/crontab`, `/etc/cron.d`): the account puts its own job there, or, with
+  Debian's cron, the file is refused for its owner or mode and the jobs it held stop without a word. Both are
+  worth knowing. A script of the periodic folders is run whoever owns it.
+- **Privacy**: a cron line is never read out, it can hold a password. Of a line, the user it runs as is kept, and
+  the first word of its command only when that word is a plain absolute path. A first word can itself be
+  `PASSWORD=... command`: it is then dropped and the line counted (`hardening.cron.not_judged`). On real systems
+  most lines start with a shell builtin (`cd`, `test`, `[`): the files are what is judged.
+- Lines of other users, and the personal crontabs of `/var/spool/cron`, are not read.
+- A GitHub runner as shipped has the finding on Ubuntu 24.04, and it is true there: a script of `/etc/cron.daily`
+  is a link to a file under `/opt`, which is mode 777 on these machines.
+
+**Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
+
+| Rule | Setting and value | Severity |
+|---|---|---|
+| `host-kernel-aslr-weakened` | `kernel.randomize_va_space` is 0 (off) or 1 (the heap is not randomised) | medium, low |
+| `host-kernel-symlinks-unprotected` | `fs.protected_symlinks` is 0 | medium |
+| `host-kernel-hardlinks-unprotected` | `fs.protected_hardlinks` is 0 | medium |
+| `host-kernel-suid-dumpable` | `fs.suid_dumpable` is 1, the debug mode (2, with a pipe handler, is the safe one) | medium |
+| `host-kernel-ptrace-unrestricted` | `kernel.yama.ptrace_scope` is 0 | low |
+
+- A setting the kernel does not have is not a setting that is off: a kernel without Yama has no ptrace scope, and
+  that is not a finding.
+- **The rules follow what each distribution ships.** The kernel's own default for the protected links is off, and
+  a distribution turns them on with a file. They are reported where that file was read in a real system: Debian
+  and Ubuntu (`99-protect-links.conf`), Alpine (`00-alpine.conf`), Arch and openSUSE Leap (systemd's
+  `50-default.conf`). The ptrace scope is reported on Ubuntu, which ships 1 (`/etc/sysctl.d/10-ptrace.conf`);
+  AlmaLinux ships `10-default-yama-scope.conf` with 0, so 0 there is the distribution's choice. On another
+  system these three give no finding rather than a guess. The two others are the kernel's own and are reported
+  on any system.
+- In a container, these are the settings of the machine under it: a container has no kernel of its own.
+
+**Security updates that nothing installs** (`host-no-automatic-security-updates`, low). The inventory already says
+which security updates are pending; this says whether anything will ever install them:
+
+- **Debian and Ubuntu**: four things must hold, read from apt's own daily script: the package `unattended-upgrades`
+  is installed, `APT::Periodic::Enable` is not `"0"`, `APT::Periodic::Unattended-Upgrade` is set and not `"0"`,
+  and `apt-daily-upgrade.timer` is enabled. The finding names the ones that do not.
+- **Red Hat Enterprise Linux and its rebuilds** (AlmaLinux, Rocky Linux, CentOS, Oracle Linux): `dnf-automatic` is
+  installed, and either `dnf-automatic-install.timer` is enabled (it installs whatever the configuration says),
+  or `dnf-automatic.timer` is enabled with `apply_updates = yes` in `/etc/dnf/automatic.conf` (its default is
+  not to install).
+- **Low on purpose**: a host updated by other means (a configuration manager, an image rebuilt every week) is not
+  at fault. Accept the finding there.
+- **Said as not looked at** (`not-tested:linux-updates`, informational) rather than guessed: any other system
+  (openSUSE, Alpine, Arch, Fedora and its own plugin for dnf 5), and a host where systemd is not the init, where
+  the timers cannot be read.
+- A GitHub runner as shipped has the finding, and it is true there: the package is not installed and the timers
+  are disabled, on a machine that lives for one job.
+
 ### Windows hosts: the inventory
 
 On a Windows host, run aisec on the host itself:
