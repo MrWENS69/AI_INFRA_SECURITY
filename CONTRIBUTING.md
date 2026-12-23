@@ -54,6 +54,17 @@ Where to post what:
   The maintainer turns an idea that is taken into an issue;
 - a vulnerability in aisec: privately, as [SECURITY.md](SECURITY.md) says, never in an issue or a discussion.
 
+**Which system runs when.** The checks are split by system, so that none holds the others back:
+
+| System | For a pull request | On `main`, on a schedule, by hand |
+|---|---|---|
+| Linux | always: the tests, the scanners, the live labs, and the two checks `main` requires | yes |
+| Windows | when the pull request changes Windows' own files (`windows-probe.yml`), or the install lines (`published.yml`) | yes, and for the files Windows shares with Linux |
+| macOS | never: one of GitHub's macOS machines can wait for hours | yes: the flake, the formula, the published packages |
+
+The unit tests of the Windows rules run on Linux, on recorded answers of real machines, for every pull request.
+What a system finds on `main` after a merge is fixed forward.
+
 The branch of a pull request does not stay behind: GitHub deletes it when the pull request is merged, and
 `.github/workflows/branch-cleanup.yml` deletes it when the pull request is closed without being merged (a branch
 of this repository only; "Restore branch" on the page of the pull request brings it back).

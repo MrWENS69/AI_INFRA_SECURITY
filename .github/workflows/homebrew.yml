@@ -26,7 +26,9 @@ on:
 
 concurrency:
   group: homebrew-${{ github.ref }}
-  cancel-in-progress: true
+  # a pull request's older run gives way to its newer one; on main a run is left to finish, so that a job waiting
+  # for a Windows or macOS machine is not cancelled by the next merge (#502)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
