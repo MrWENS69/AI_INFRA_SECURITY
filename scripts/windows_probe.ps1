@@ -155,6 +155,76 @@ $probe = [ordered]@{
         foreach ($property in $security.CimInstanceProperties) { $told["security.$($property.Name)"] = "$($property.Value)" }
         [pscustomobject]$told
     }
+    # Hardening settings (#470, #471, #472): which registry values exist on a real host, and what they hold. The
+    # names of the values of a key are listed without reading them; a password or a user name is never read.
+    hardening_registry = Timed "the registry values of credential, elevation and automatic logon settings" {
+        $lsa = "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"
+        $system = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+        $winlogon = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
+        $wanted = @(
+            @{ key = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"; names = @("UseLogonCredential") },
+            @{ key = $lsa; names = @("RunAsPPL", "RunAsPPLBoot", "NoLMHash", "LmCompatibilityLevel", "LimitBlankPasswordUse",
+                                     "RestrictAnonymous", "RestrictAnonymousSAM", "DisableRestrictedAdmin", "LsaCfgFlags") },
+            @{ key = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard"; names = @("EnableVirtualizationBasedSecurity") },
+            @{ key = $system; names = @("EnableLUA", "ConsentPromptBehaviorAdmin", "ConsentPromptBehaviorUser",
+                                        "LocalAccountTokenFilterPolicy", "FilterAdministratorToken", "PromptOnSecureDesktop") },
+            @{ key = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer"; names = @("AlwaysInstallElevated") },
+            @{ key = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Installer"; names = @("AlwaysInstallElevated") },
+            @{ key = $winlogon; names = @("AutoAdminLogon", "DefaultPassword", "DefaultUserName", "DefaultDomainName", "AutoLogonCount") },
+            @{ key = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"; names = @("EnableScriptBlockLogging") }
+        )
+        $never_read = @("DefaultPassword", "DefaultUserName", "DefaultDomainName")
+        foreach ($entry in $wanted) {
+            $key = Get-Item -Path $entry.key -ErrorAction SilentlyContinue
+            $there = @()
+            if ($null -ne $key) { $there = @($key.GetValueNames()) }
+            foreach ($name in $entry.names) {
+                $present = $there -contains $name
+                $value = ""
+                if ($present -and ($never_read -notcontains $name)) { $value = "$($key.GetValue($name))" }
+                [pscustomobject]@{ key = $entry.key; key_found = ($null -ne $key); name = $name; present = $present; value = $value }
+            }
+        }
+    }
+    # Microsoft Defender (#473)
+    defender_status = Timed "Get-MpComputerStatus: is the antivirus on, and how old are its signatures" {
+        Get-MpComputerStatus | Select-Object AMRunningMode, AMServiceEnabled, AntispywareEnabled, AntivirusEnabled,
+            RealTimeProtectionEnabled, BehaviorMonitorEnabled, IoavProtectionEnabled, OnAccessProtectionEnabled,
+            NISEnabled, IsTamperProtected, AntivirusSignatureAge, AntispywareSignatureAge, DefenderSignaturesOutOfDate,
+            @{ Name = "AntivirusSignatureLastUpdated"; Expression = { "$($_.AntivirusSignatureLastUpdated)" } },
+            AMProductVersion, AMEngineVersion, IsVirtualMachine
+    }
+    defender_preferences = Timed "Get-MpPreference: what is turned off and what is excluded" {
+        $preference = Get-MpPreference
+        [pscustomobject]@{
+            DisableRealtimeMonitoring = "$($preference.DisableRealtimeMonitoring)"
+            DisableBehaviorMonitoring = "$($preference.DisableBehaviorMonitoring)"
+            DisableIOAVProtection = "$($preference.DisableIOAVProtection)"
+            DisableScriptScanning = "$($preference.DisableScriptScanning)"
+            MAPSReporting = "$($preference.MAPSReporting)"; PUAProtection = "$($preference.PUAProtection)"
+            ExclusionPath = @($preference.ExclusionPath | ForEach-Object { "$_" })
+            ExclusionExtension = @($preference.ExclusionExtension | ForEach-Object { "$_" })
+            ExclusionProcess = @($preference.ExclusionProcess | ForEach-Object { "$_" }) }
+    }
+    antivirus_products = Timed "the antivirus products registered with Windows Security Center (client Windows only)" {
+        Get-CimInstance -Namespace "root/SecurityCenter2" -ClassName AntiVirusProduct |
+            Select-Object displayName, productState, pathToSignedProductExe
+    }
+    # Scheduled tasks (#474): how many, as which account, and how long it takes. The arguments of an action are not
+    # read: they can hold a secret. Only their length is.
+    scheduled_tasks = Timed "the enabled scheduled tasks that run a program, with the account each runs as" {
+        foreach ($task in (Get-ScheduledTask | Where-Object { "$($_.State)" -ne "Disabled" })) {
+            foreach ($action in $task.Actions) {
+                if ($action.Execute) {
+                    [pscustomobject]@{
+                        path = "$($task.TaskPath)"; name = "$($task.TaskName)"; state = "$($task.State)"
+                        user = "$($task.Principal.UserId)"; group = "$($task.Principal.GroupId)"
+                        run_level = "$($task.Principal.RunLevel)"; logon = "$($task.Principal.LogonType)"
+                        execute = "$($action.Execute)"; arguments_length = ("$($action.Arguments)").Length }
+                }
+            }
+        }
+    }
 }
 
 # depth 3: the properties of each object and one level below; deeper values are written as their text

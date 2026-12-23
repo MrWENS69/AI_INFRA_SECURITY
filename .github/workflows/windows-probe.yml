@@ -126,6 +126,26 @@ jobs:
           "service after the read: $((Get-Service -Name WinRM).Status)"
           "registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Service' | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)"
           Start-Service -Name WinRM
+      - name: Hardening settings, Microsoft Defender and scheduled tasks, as a real host answers (#470 to #474)
+        shell: powershell
+        # Read-only. No password and no user name is read: only whether the value is there.
+        run: |
+          $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          "hardening_registry: ok=$($probe.hardening_registry.ok) seconds=$($probe.hardening_registry.seconds) $($probe.hardening_registry.error)"
+          @($probe.hardening_registry.value) | ForEach-Object { "  $($_.key) | $($_.name) | key_found=$($_.key_found) present=$($_.present) value=$($_.value)" }
+          foreach ($part in "defender_status", "defender_preferences", "antivirus_products") {
+            "${part}: ok=$($probe.$part.ok) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+            $probe.$part.value | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
+          }
+          $tasks = @($probe.scheduled_tasks.value)
+          "scheduled_tasks: ok=$($probe.scheduled_tasks.ok) seconds=$($probe.scheduled_tasks.seconds) $($probe.scheduled_tasks.error) actions=$($tasks.Count)"
+          "  by account: $(($tasks | Group-Object user | Sort-Object Count -Descending | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  by group: $(($tasks | Group-Object group | Sort-Object Count -Descending | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  by run level: $(($tasks | Group-Object run_level | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ') | by logon type: $(($tasks | Group-Object logon | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "  outside \Microsoft\:"
+          $tasks | Where-Object { $_.path -notlike "\Microsoft\*" } | ForEach-Object { "    $($_ | ConvertTo-Json -Compress)" }
+          "  the forms a program takes (first 25 that are not a plain path under System32):"
+          $tasks | Where-Object { $_.execute -notmatch '^(%windir%|%SystemRoot%|C:\\Windows)\\[Ss]ystem32\\[^\\]+$' } | Select-Object -First 25 | ForEach-Object { "    $($_.user) | $($_.run_level) | $($_.execute)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
