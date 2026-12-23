@@ -331,6 +331,13 @@ def _h(text) -> str:
     return html.escape(terminal(str(text if text is not None else "")), quote=True)
 
 
+def _pre(text) -> str:
+    """A block of several lines (a proposed policy): escaped line by line, so that its line breaks are kept. As one
+    value they would be removed with the other control characters, and a policy shown on one line cannot be read
+    nor copied."""
+    return "<pre>" + "\n".join(_h(line.replace("\t", "    ")) for line in str(text or "").splitlines()) + "</pre>"
+
+
 def _badge(label: str, w: Words) -> str:
     """The badge of a severity: its color and, always, its name. The class is the level, never a text from a scanner."""
     level = label if label in SEVERITIES else "info"
@@ -484,7 +491,7 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
                     body += f"<dt>{w('Verify:')}</dt><dd>{_h(p.verify)}</dd>"
             body += "</dl>"
             if p and p.policy:
-                body += f"<details><summary>{w('Proposed policy')}</summary><pre>{_h(p.policy)}</pre></details>"
+                body += f"<details><summary>{w('Proposed policy')}</summary>{_pre(p.policy)}</details>"
             body += "</article>"
         sections.append(("act", w("Act now (P0 / P1)"), body))
 

@@ -33,6 +33,13 @@ minor version may change Python import paths, never the command line without a n
   there gives them the right to change what it holds, which is how GitHub's own images have such a service.
   What is not decided is listed (a rule that denies, a command line an account was not given). (#412)
 
+### Fixed
+
+- The policy proposed for a fix was shown on one line in the HTML report: it could not be read, and what was
+  copied from the report was not the policy. A line break is a control character, and those are removed
+  from every value shown; a block of several lines is now escaped line by line and keeps its lines.
+  Measured on the report of v0.5.0. The Markdown report was not affected. (#422)
+
 ## v0.5.0 - 2026-12-23 - Windows hosts
 
 Helm chart 0.3.16 (appVersion 0.5.0).

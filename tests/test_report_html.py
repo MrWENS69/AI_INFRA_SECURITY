@@ -76,3 +76,26 @@ def test_orchestrator_writes_it_and_the_reports_mail_can_attach_it(tmp_path, mon
     assert reports and [a.get_filename() for a in reports[0].iter_attachments()] == ["latest-report.html"]
     others = [m for m in sent if not m["Subject"].startswith("[aisec] reports:")]
     assert all(not list(m.iter_attachments()) for m in others)  # only the reports channel carries it
+
+
+def test_a_proposed_policy_keeps_its_lines():
+    """#422. Measured on the report of v0.5.0: the policy of a fix was shown on one line, so that it could not be
+    read and what was copied from the report was not the policy. A line break is a control character, and those are
+    removed from every value; a block of several lines is now escaped line by line."""
+    from aisec.exports.report import _pre
+
+    finding = Finding(source="prowler", rule_id="s3_bucket_public_access", title="Bucket open to everyone",
+                      severity=Severity.CRITICAL, resource="arn:aws:s3:::customer-exports", category="storage", public=True)
+    ranked = TriageAgent().run([finding])
+    proposals = RemediationAgent().run(ranked)
+    policy = next(p.policy for p in proposals if p.policy)
+    assert policy.count("\n") > 3
+    html = ReportingAgent().html(ranked, DriftReport(previous_run=1, new={finding.fingerprint}), proposals, 7)
+    shown = re.search(r"<pre>(.*?)</pre>", html, re.S).group(1)
+    import html as html_module
+
+    assert html_module.unescape(shown).splitlines() == [line.rstrip("\r") for line in policy.splitlines()]
+    # what is inside such a block is still shown as text, and an escape sequence does not get through
+    hostile = _pre("ok\n</pre><script>alert(1)</script>\n\x1b[31mred\tend")
+    assert hostile == "<pre>ok\n&lt;/pre&gt;&lt;script&gt;alert(1)&lt;/script&gt;\n[31mred    end</pre>"
+    assert hostile.count("<pre>") == 1 and "\x1b" not in hostile
