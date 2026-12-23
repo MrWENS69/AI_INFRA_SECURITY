@@ -17,7 +17,8 @@ from aisec.remediations.proposals import RemediationAgent
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-MODULES = ("aisec/exports/report.py", "aisec/exports/trends.py", "aisec/exports/convergence.py")
+MODULES = ("aisec/exports/report.py", "aisec/exports/trends.py", "aisec/exports/convergence.py",
+           "aisec/exports/dashboard.py")
 MARKS = re.compile(r"\{\w+\}|</?\w+>|\*\*|`")
 
 

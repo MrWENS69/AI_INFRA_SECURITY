@@ -177,6 +177,41 @@ class KnowledgeBase:
         return {r["fingerprint"] for r in rows
                 if wanted is None or r["source"].split(":")[0] in wanted or r["source"] in wanted}
 
+    @classmethod
+    def read_only(cls, path: str | Path) -> "KnowledgeBase":
+        """An existing knowledge base, opened to be read and nothing else (the dashboard): the file is not created,
+        no table is added to it, and SQLite itself refuses a write. FileNotFoundError when it is not there."""
+        file = Path(path)
+        if not file.is_file():
+            raise FileNotFoundError(f"no knowledge base at {path}: run `aisec run` first")
+        kb = cls.__new__(cls)
+        kb.path = str(file)
+        kb.db = sqlite3.connect(file.resolve().as_uri() + "?mode=ro", uri=True)
+        kb.db.row_factory = sqlite3.Row
+        return kb
+
+    def last_run(self) -> dict | None:
+        """The last run that finished: its number, when, its sources and its summary."""
+        row = self.db.execute("SELECT id, started_at, finished_at, sources, summary FROM runs "
+                              "WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
+        if row is None:
+            return None
+        return {"id": row["id"], "started_at": row["started_at"], "finished_at": row["finished_at"],
+                "sources": json.loads(row["sources"] or "[]"), "summary": json.loads(row["summary"] or "{}")}
+
+    def open_overview(self) -> list[dict]:
+        """The open findings with what triage said of each, the most urgent first (the dashboard's list)."""
+        rows = self.db.execute(
+            "SELECT fingerprint, source, rule_id, title, severity, resource, location, status, score, priority, reasons, "
+            "first_seen_run, last_seen_run FROM findings WHERE status = 'open' "
+            "ORDER BY COALESCE(priority, 'P9'), COALESCE(score, 0) DESC, severity DESC, title")
+        return [dict(r) for r in rows]
+
+    def proposals_of(self, fingerprint: str) -> list[dict]:
+        rows = self.db.execute("SELECT id, title, policy_kind, destructive, status, decided_by FROM proposals "
+                               "WHERE fingerprint = ? ORDER BY id", (fingerprint,))
+        return [dict(r) for r in rows]
+
     def get_finding(self, fingerprint: str) -> Finding | None:
         row = self.db.execute("SELECT data FROM findings WHERE fingerprint = ?", (fingerprint,)).fetchone()
         return Finding.from_dict(json.loads(row["data"])) if row else None

@@ -105,6 +105,10 @@ labels. The text of a finding (its title, its description, the reasons for its p
 in English by the rules and the scanners and is shown as it is: a French report says so under its title. The
 levels a machine reads stay the English words (the JSON summary, SARIF). English is the default.
 
+**In a browser**: `uv run aisec dashboard --kb data/aisec.db` serves a local page that shows the last run, the
+open findings, the proposed fixes and the audit trail from the knowledge base. It is read only and answers to
+this machine only (`docs/DASHBOARDS.md`).
+
 Another language is one file: `aisec/data/report_<lang>.json`, which maps each English sentence of the report
 to its translation, and its code in `LANGUAGES` (`aisec/exports/i18n.py`). A test fails when a sentence of the
 report has no translation, or a translation no sentence.

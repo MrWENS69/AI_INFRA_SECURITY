@@ -7,6 +7,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- `aisec dashboard`: a local web page to read what the knowledge base holds: the last run, the open findings
+  with the most urgent first, each finding with why it has its priority, the proposed fixes with their steps
+  and their policy, and the audit trail. Read only: it answers `GET` and opens the knowledge base so that it
+  cannot be written; approving and applying stay on the command line for now. It answers to this machine
+  only (no sign-in), serves no file, refuses a request whose `Host` is not this machine, and shows what a
+  scanner wrote as text. Standard library only, no new dependency; in French with `--lang fr`. First of
+  three steps. (#420)
 - A more polished HTML report, and the reports in French. The HTML report opens on the findings per
   severity level, the priorities, what changed since the last run and the fixes that wait for an approval,
   then shows each section as a block; it follows the light or dark setting of the reader and prints. It is

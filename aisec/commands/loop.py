@@ -142,6 +142,29 @@ def cmd_ingest(args) -> int:
     return 0
 
 
+def cmd_dashboard(args) -> int:
+    from aisec.exports import dashboard
+
+    try:
+        httpd = dashboard.server(args.kb, args.host, args.port, args.lang)
+    except FileNotFoundError as exc:
+        print(f"nothing to show: {exc}", file=sys.stderr)
+        return 2
+    except (ValueError, OSError) as exc:
+        print(f"the dashboard did not start: {exc}", file=sys.stderr)
+        return 2
+    host, port = httpd.server_address[:2]
+    print(f"aisec dashboard: http://{'[' + host + ']' if ':' in host else host}:{port}/ "
+          "(read only, this machine only; Ctrl+C to stop)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def cmd_approvals(args) -> int:
     from aisec.core.kb import KnowledgeBase
     from aisec.core.sanitize import terminal
@@ -365,6 +388,13 @@ def register(sub) -> None:
     i.add_argument("files", nargs="+")
     i.add_argument("--json", action="store_true")
     i.set_defaults(fn=cmd_ingest)
+
+    d = sub.add_parser("dashboard", help="a local web page to read the findings and the proposed fixes (read only)")
+    d.add_argument("--kb", default="data/aisec.db")
+    d.add_argument("--host", default="127.0.0.1", help="the machine itself only: 127.0.0.1, localhost or ::1")
+    d.add_argument("--port", type=int, default=8765)
+    d.add_argument("--lang", choices=["en", "fr"], help="language of the page (default: en)")
+    d.set_defaults(fn=cmd_dashboard)
 
     a = sub.add_parser("approvals", help="human approval of destructive remediations")
     a.add_argument("action", choices=["list", "show", "approve", "reject", "apply", "rollback"],
