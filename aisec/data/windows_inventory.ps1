@@ -66,6 +66,12 @@ $inventory = [ordered]@{
     remote_desktop = Read-Part {
         Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" |
             Select-Object fDenyTSConnections }
+    # how Remote Desktop authenticates and encrypts: the effective values, and whether the host, a Group Policy or
+    # the default sets each (#411). The numbers are kept as the class gives them.
+    remote_desktop_settings = Read-Part {
+        Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting |
+            Select-Object TerminalName, UserAuthenticationRequired, SecurityLayer, MinEncryptionLevel,
+                PolicySourceUserAuthenticationRequired, PolicySourceSecurityLayer, PolicySourceMinEncryptionLevel }
     winrm         = Read-Part {
         Get-Service -Name WinRM | Select-Object Name,
             @{ Name = "Status"; Expression = { Text $_.Status } },
