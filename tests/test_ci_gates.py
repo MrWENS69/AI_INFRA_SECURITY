@@ -151,6 +151,64 @@ def test_a_job_pulls_a_pinned_image_with_the_script_before_it_runs_it():
     assert seen >= 6                                                        # the rule looks at something
 
 
+# the jobs that may use the token of the repository's sync GitHub App (#487, #488): workflow file -> job
+SYNC_JOBS = {"sync-packaging.yml": "open", "nix.yml": "update"}
+
+
+def test_the_token_of_the_sync_app_is_made_in_two_jobs_and_only_opens_a_pull_request():
+    """#487, #488. The App's private key is a secret of the repository. It is named in the two jobs that open the
+    pull request of a synchronisation and nowhere else; those jobs cannot run for a pull request, and only in this
+    repository (a fork has no such secret); the token is asked for contents and pull requests, for this repository
+    alone, and is given to one step, which runs scripts/open_sync_pr.py. Nothing approves or merges with it."""
+    names = ("SYNC_APP_ID", "SYNC_APP_PRIVATE_KEY")
+    seen = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        workflow = yaml.safe_load(text)
+        for name, job in (workflow.get("jobs") or {}).items():
+            dumped = yaml.safe_dump(job)
+            if not any(secret in dumped for secret in names):
+                continue
+            where = f"{path.name}, job {name}"
+            assert SYNC_JOBS.get(path.name) == name, f"{where}: not a job that may use the sync App"
+            seen.append(path.name)
+            condition = str(job.get("if") or "")
+            assert "github.repository == 'MrWENS69/AI_INFRA_SECURITY'" in condition, f"{where}: runs outside this repository"
+            # never for a pull request: the workflow has no such trigger, or the job names the events it runs for
+            triggers = workflow.get(True) or workflow.get("on") or {}
+            if "pull_request" in triggers:
+                assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in condition, where
+            assert job.get("permissions") == {"contents": "read"}, f"{where}: the default token only reads"
+            steps = job.get("steps") or []
+            mint = [s for s in steps if str(s.get("uses") or "").startswith("actions/create-github-app-token@")]
+            assert len(mint) == 1, where
+            assert re.fullmatch(r"actions/create-github-app-token@[0-9a-f]{40}", mint[0]["uses"]), f"{where}: not pinned by commit"
+            assert mint[0]["with"] == {"app-id": "${{ secrets.SYNC_APP_ID }}", "private-key": "${{ secrets.SYNC_APP_PRIVATE_KEY }}",
+                                       "permission-contents": "write", "permission-pull-requests": "write"}, where
+            # the secrets are given to that step alone, and its token to one step, which opens the pull request
+            assert [s for s in steps if any(secret in yaml.safe_dump(s) for secret in names)] == mint, where
+            token = "${{ steps." + mint[0]["id"] + ".outputs.token }}"
+            users = [s for s in steps if token in yaml.safe_dump(s)]
+            assert len(users) == 1 and users[0].get("env") == {"GH_TOKEN": token}, where
+            run = str(users[0].get("run") or "")
+            assert run.lstrip().startswith("python3 scripts/open_sync_pr.py --branch ") and ".github/workflows" not in run, where
+            assert not re.search(r"\bgh\s|/merge\b|reviews|approve", run), f"{where}: the token does more than open a pull request"
+        # outside those jobs the names appear only in the comments that explain them
+        code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+        assert sum(code.count(secret) for secret in names) == (2 if path.name in SYNC_JOBS else 0), path.name
+    assert sorted(seen) == sorted(SYNC_JOBS)
+    # the release workflow starts the pull request of its packaging files and holds none of this itself: its job
+    # may start a workflow, and does it for the one above
+    release = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))["jobs"]["sync-packaging"]
+    assert release["permissions"] == {"actions": "write"} and release["needs"] == "release"
+    (start,) = release["steps"]
+    assert start["run"] == 'gh workflow run sync-packaging.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"'
+    assert start["env"] == {"GH_TOKEN": "${{ github.token }}", "VERSION": "${{ needs.release.outputs.version }}"}
+    # the commit carries no identity written here: without an author and a committer, it is the App's own
+    script = (ROOT / "scripts" / "open_sync_pr.py").read_text(encoding="utf-8")
+    assert '"author"' not in script and '"committer"' not in script
+
+
 def test_no_workflow_runs_on_pull_request_target_or_decides_on_the_actor():
     """#461. The repository is public and has forks. `pull_request_target` runs with the rights of the repository
     on a pull request anyone can open, and `github.actor` is whoever caused the event, not the author of the pull

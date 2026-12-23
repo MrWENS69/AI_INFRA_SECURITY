@@ -4,9 +4,10 @@ name: Nix flake
 # is checked, and `nix run` runs the command and a real run on a scanner output, on each system the flake lists.
 # A flake nobody built is not a working one. The packages are those of nixpkgs at the revision of flake.lock, not
 # those of uv.lock: the last step prints them.
-# Weekly, a second job tells whether flake.lock can move: it updates the lock, checks the flake with it, and writes
-# the new lock in an issue labelled `dependencies`. A job cannot push to main: whoever opens the pull request
-# commits it, and this workflow checks it.
+# Weekly, a second job tells whether flake.lock can move: it updates the lock, checks the flake with it, and opens
+# a pull request with the new lock (#488), through the token of the repository's sync GitHub App so that this
+# workflow runs on it: a pull request opened with the default token of a workflow starts no CI. The App's token
+# opens the pull request and does nothing else: it is reviewed and merged like any other.
 
 on:
   pull_request:
@@ -85,12 +86,11 @@ jobs:
 
   update:
     name: Can flake.lock move? (weekly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write          # the issue that carries the new lock
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,21 +104,27 @@ jobs:
           nix flake check -L
           nix run . -- --version
           echo "changed=true" >> "$GITHUB_OUTPUT"
-      - name: Issue with the new lock
+      - name: What the pull request says
         if: steps.update.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "nixpkgs moved on its channel. With the lock below the flake is checked and the command runs"
-            echo "(run ${GITHUB_RUN_ID} of the Nix flake workflow). Replace \`flake.lock\` with it on a branch and"
-            echo "open a pull request: the workflow builds it on every system the flake lists."
+            echo "Opened by the weekly job of the Nix flake workflow (run ${GITHUB_RUN_ID}): nixpkgs moved on its channel."
             echo
-            echo '```json'
-            cat flake.lock
-            echo '```'
-          } > issue.md
-          gh label create dependencies --color 0366D6 --force --description "Dependency and pinned tool updates"
-          number=$(gh issue list --label dependencies --state open --search "flake.lock in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$number" ]; then gh issue comment "$number" --body-file issue.md
-          else gh issue create --title "flake.lock: nixpkgs can move" --label dependencies --body-file issue.md; fi
+            echo "\`flake.lock\` is the one \`nix flake update\` wrote in that run, where the flake was checked and the"
+            echo "command run with it. Nothing else changes. This workflow builds it here on every system the flake lists."
+          } > "$RUNNER_TEMP/body.md"
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        if: steps.update.outputs.changed == 'true'
+        id: app
+        with:
+          app-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open, or update, the pull request with the App's token (its CI starts like any other)
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          python3 scripts/open_sync_pr.py --branch sync/flake-lock --title "chore(nix): flake.lock follows nixpkgs" \
+            --body-file "$RUNNER_TEMP/body.md" flake.lock

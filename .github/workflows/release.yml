@@ -196,3 +196,23 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       version: ${{ needs.release.outputs.version }}
+
+  # The copies of the formula and of the PKGBUILD kept in the repository follow the release (#487), in a pull
+  # request another workflow opens (sync-packaging.yml). This job only starts it: the workflow that builds, signs
+  # and publishes a version names no secret, and the key that opens that pull request stays out of it. Started by
+  # hand rather than by the `release` event: the release is created with the default token, and an event made
+  # with it starts no workflow, except a dispatch.
+  sync-packaging:
+    name: Start the pull request with the formula and the PKGBUILD of the new version
+    needs: release
+    if: needs.release.outputs.released == 'true' && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write          # start sync-packaging.yml, and nothing else
+    steps:
+      - name: Start the workflow that opens the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh workflow run sync-packaging.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"

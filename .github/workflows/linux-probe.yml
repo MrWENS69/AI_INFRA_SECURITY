@@ -1,0 +1,84 @@
+# Linux hosts, on real systems (#481 to #485):
+# - probe: scripts/linux_probe.sh, read-only, on GitHub's Ubuntu machines, which are real virtual machines with
+#   systemd and cron: what their services, their cron files, their accounts, their kernel settings and their
+#   automatic updates answer;
+# - images: the same script in the official images of other distributions, for what a file tells (accounts, cron
+#   files, package settings). A container has no systemd of its own and shares the kernel of the machine.
+# Their outputs are kept as artifacts. Nothing of a runner is committed as it is.
+name: Linux probe
+
+on:
+  pull_request:
+    paths:
+      - "scripts/linux_probe.sh"
+      - "scripts/pull_image.sh"
+      - "aisec/collectors/host/linux.py"
+      - ".github/workflows/linux-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Official images, each by digest. Moved by hand.
+  DEBIAN_IMAGE: debian:12.12@sha256:c66c66fac809bfb56a8001b12f08181a49b6db832d2c8ddabe22b6374264055f
+  ALMALINUX_IMAGE: almalinux:9.6@sha256:995c8b08af9f7b7bce0f3f1d1559378261c5b29c4b8c6f77b4860833a0e7cbc7
+  LEAP_IMAGE: opensuse/leap:15.6@sha256:79be7751205ea84559990fb76b1bec71e38d6fad41c70a4f6c921b803b58f421
+  ALPINE_IMAGE: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+  ARCH_IMAGE: archlinux:base-devel-20261220.0.641360@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+
+jobs:
+  probe:
+    name: What a Linux host shows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the probe as the account of the job (read-only, no sudo)
+        run: sh scripts/linux_probe.sh | tee "linux-probe-${{ matrix.os }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-probe-${{ matrix.os }}
+          path: linux-probe-${{ matrix.os }}.txt
+          retention-days: 14
+
+  images:
+    name: What the image of a distribution shows (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: debian, image: DEBIAN_IMAGE }
+          - { name: almalinux, image: ALMALINUX_IMAGE }
+          - { name: opensuse-leap, image: LEAP_IMAGE }
+          - { name: alpine, image: ALPINE_IMAGE }
+          - { name: arch, image: ARCH_IMAGE }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the probe in the image, as it is shipped (read-only, without network)
+        env:
+          PROBE_IMAGE: ${{ env[matrix.image] }}
+        run: |
+          scripts/pull_image.sh "$PROBE_IMAGE"
+          docker run --rm --network none -v "$PWD/scripts:/probe:ro" "$PROBE_IMAGE" sh /probe/linux_probe.sh | tee "linux-probe-${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-probe-image-${{ matrix.name }}
+          path: linux-probe-${{ matrix.name }}.txt
+          retention-days: 14

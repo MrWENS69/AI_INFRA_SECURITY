@@ -1,0 +1,72 @@
+# After a release, the copies of the Homebrew formula and of the Arch Linux PKGBUILD kept in the repository are
+# replaced by the two files that release carries (#487), in a pull request. They were replaced by hand until then.
+# The pull request is opened with the token of the repository's sync GitHub App, so that its CI starts: one opened
+# with the default token of a workflow starts none. The App may write contents and pull requests, not workflows.
+# Its token opens the pull request and does nothing else: the pull request is reviewed and merged like any other.
+# The release workflow starts this one once a version is published; it can also be started by hand for a version.
+name: Packaging files of a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The released version whose formula and PKGBUILD the repository takes, e.g. 0.5.5"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-packaging-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    name: Pull request with the formula and the PKGBUILD of v${{ inputs.version }}
+    if: github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: A version, and nothing else
+        run: |
+          printf '%s' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "not a version: $VERSION" >&2; exit 2; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: The two files the release carries, in place of the copies of the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$VERSION" --pattern ai-infra-sec.rb --pattern PKGBUILD --dir "$RUNNER_TEMP/release"
+          python3 scripts/sync_packaging.py --version "$VERSION" --assets "$RUNNER_TEMP/release"
+          git status --short
+          {
+            echo "Opened by the workflow \`Packaging files of a release\` for v$VERSION."
+            echo
+            echo "\`Formula/ai-infra-sec.rb\` and \`packaging/arch/PKGBUILD\` are the two files that release carries, byte for"
+            echo "byte, and \`CHANGELOG.md\` gets one line. Nothing else changes."
+            echo
+            echo "To check it: download \`ai-infra-sec.rb\` and \`PKGBUILD\` from the release v$VERSION and compare them with"
+            echo "the two files of this branch (\`cmp\`). The CI installs the formula with Homebrew and builds the package"
+            echo "with Arch's own tools."
+          } > "$RUNNER_TEMP/body.md"
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          app-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the pull request with the App's token (its CI starts like any other)
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          python3 scripts/open_sync_pr.py --branch "sync/packaging-v$VERSION" \
+            --title "chore(packaging): the formula and the PKGBUILD of v$VERSION" --body-file "$RUNNER_TEMP/body.md" \
+            Formula/ai-infra-sec.rb packaging/arch/PKGBUILD CHANGELOG.md
