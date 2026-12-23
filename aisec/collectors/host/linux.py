@@ -9,7 +9,8 @@ What it reads (a fixed allowlist of commands, nothing written, no sudo):
   expiry date of each certificate (public certificates only, never private keys);
 - intrusion prevention: CrowdSec / Fail2ban / the CrowdSec firewall bouncer, age of the CrowdSec hub index;
 - services: failed systemd units, application runtimes running as root;
-- installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``.
+- installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``;
+- hardening (``linux_hardening``): accounts with the identifier 0 or no password.
 
 The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
 into findings. Targets come from the config or the command line; credentials come from the SSH agent or an
@@ -29,6 +30,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from aisec.collectors.base import Context, register
+from aisec.collectors.host import linux_hardening
 
 FORMAT = "aisec-host-inventory"
 
@@ -710,6 +712,8 @@ class HostRecon:
             "docker": parse_docker(raw["docker_containers"], raw["docker_images"], raw["docker_rootless"]),
             "packages": parse_packages(raw["dpkg_packages"], raw["apk_packages"], raw.get("rpm_packages", ""),
                                        raw.get("rpm_modules", "")),
+            # accounts, kernel settings, what root runs: each part as read, or None (#481 to #485)
+            "hardening": linux_hardening.collect(lambda command: self.runner.run(command)[1]),
         }
 
 

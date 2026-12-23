@@ -1,0 +1,6 @@
+shadow-read
+account	root	0	set	/bin/bash
+account	aisec-uid0	0	set	/bin/bash
+account	aisec-nopass	30034	empty-shadow	/bin/bash
+account	aisec-nofield	30035	empty	/usr/sbin/nologin
+count	61

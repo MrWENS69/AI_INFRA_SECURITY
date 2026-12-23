@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Linux hosts: a second account with the identifier 0, and an account with no password.** `aisec recon host`
+  now reads `/etc/passwd`, and `/etc/shadow` when it runs as an account that may (root on the host itself), and
+  reports an account other than `root` whose identifier is 0 (`host-account-second-uid0`) and an account whose
+  password field is empty (`host-account-empty-password`, by where the field is and whether the account has a
+  login shell). Only the accounts a rule is about leave the host, without their password field or their comment
+  field. Verified on a real system as shipped and with three accounts made on purpose, read as root and as an
+  account without rights (which does not see what is in `/etc/shadow`, and the inventory says so). (#483)
+
 ### Changed
 
 - **The weekly update of `flake.lock` arrives as a pull request.** The job that tells whether nixpkgs moved wrote

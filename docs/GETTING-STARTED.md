@@ -2108,6 +2108,30 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
+### Linux hosts: accounts, kernel settings and what root runs
+
+The same inventory reads a few facts of the host's own hardening, with the same rules: fixed commands, no `sudo`,
+nothing written. Each rule stands on a manual page or on the kernel documentation, quoted in the code, and on what
+real systems answered (GitHub's Ubuntu machines, and the official images of Debian, AlmaLinux, openSUSE Leap, Alpine
+and Arch Linux): a system as its distribution ships it is not an alarm.
+
+**Accounts** (`/etc/passwd`, and `/etc/shadow` when the account aisec runs as may read it):
+
+| Rule | What it says | Severity |
+|---|---|---|
+| `host-account-second-uid0` | an account other than `root` has the identifier 0: it is root under another name | high |
+| `host-account-empty-password` | the password field of an account is empty: passwd(5) documents that as a login that asks for no password | critical for root with a login shell, high with a login shell, medium otherwise |
+
+- Of an account, only its name, its identifier, where the empty field is and its shell leave the host, and only
+  for an account one of the two rules is about. The password field itself and the comment field (it holds
+  people's names) never do; the inventory keeps the number of accounts and those lines.
+- **Without root, `/etc/shadow` is closed**: an account emptied with `passwd -d` has its empty field there and is
+  not seen. The inventory says whether the file was read (`hardening.accounts.shadow_read`). Run as root on the
+  host itself (`--local`), aisec reads it and keeps the names whose field is empty, nothing else.
+- Accounts of a directory (LDAP, SSSD) are not in `/etc/passwd` and are not read.
+- A shell of `nologin`, `false`, `sync`, `shutdown` or `halt` is not a login shell; an empty shell field is one
+  (passwd(5): "if empty, use /bin/sh").
+
 ### Windows hosts: the inventory
 
 On a Windows host, run aisec on the host itself:
