@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.5 - 2026-12-23 - Windows hosts: the firewall in effect, hardening settings, Defender and scheduled tasks
+
+Helm chart 0.3.21 (appVersion 0.5.5).
+
+A Windows inventory now says where the firewall lets Remote Desktop, WinRM and file sharing in from, instead of
+"not known", and fifteen new rules read the hardening of the host: settings that leave credentials easy to
+steal, settings that hand out administrator rights, a password kept for automatic logon, Microsoft Defender,
+and scheduled tasks that run with high rights. Each was written from what real Windows Server 2022, Windows
+Server 2025 and Windows 11 machines answered, and is checked in the CI on those machines as shipped and on one
+set wrong on purpose. Two things are never read: the password kept for automatic logon, and the arguments of a
+scheduled task.
+
+Expect new findings on a host already inventoried: run `aisec recon host` again to have them. (#476)
+
 ### Added
 
 - **Windows hosts: scheduled tasks that run with high rights.** The inventory reads the enabled tasks that run
