@@ -7,7 +7,14 @@
 # service or a cron line only the program is kept, never its arguments; of an account its name, its identifier and
 # whether its password field is empty, never the field. POSIX sh: it also runs in the busybox of Alpine.
 section() { printf '\n##### %s\n' "$1"; }
-owner() { for path in "$@"; do [ -e "$path" ] && stat -c '%a %U %G %F | %n' "$path"; done; }
+# the mode and the owner of what a path leads to: a symbolic link is followed and said, since what runs is its target
+owner() {
+  for path in "$@"; do
+    [ -e "$path" ] || continue
+    if [ -L "$path" ]; then printf '%s | %s -> %s\n' "$(stat -L -c '%a %U %G %F' "$path")" "$path" "$(readlink -f "$path")"
+    else stat -c '%a %U %G %F | %n' "$path"; fi
+  done
+}
 # the folders above a path, up to the root
 above() { path=$1; while [ -n "$path" ] && [ "$path" != "/" ]; do path=$(dirname "$path"); printf '%s\n' "$path"; done; }
 
@@ -50,7 +57,8 @@ section "services that run as root (#481)"
 if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
   start=$(date +%s)
   # one property per line, a blank line between units; of ExecStart only path= is kept
-  systemctl show --type=service --state=loaded --no-pager \
+  # without a pattern `systemctl show` answers for the manager itself: the first run listed no service
+  systemctl show '*.service' --no-pager \
       --property=Id,User,ActiveState,UnitFileState,FragmentPath,ExecStart 2>/dev/null |
     awk -F= '
       function flush() { if (id != "") print id "|" (user == "" ? "root" : user) "|" active "|" state "|" fragment "|" program
@@ -69,7 +77,7 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
   echo "-- programs, unit files and the folders above them that are not root's, or that group or other may write:"
   awk -F'|' '$2 == "root" { if ($6 != "") print $6; if ($5 != "") print $5 }' /tmp/aisec-probe-services.$$ | sort -u |
     while IFS= read -r path; do printf '%s\n' "$path"; above "$path"; done | sort -u |
-    while IFS= read -r path; do [ -e "$path" ] && stat -c '%a %U %G %F | %n' "$path"; done |
+    while IFS= read -r path; do [ -e "$path" ] && stat -L -c '%a %U %G %F | %n' "$path"; done |
     awk '{ mode = $1; group = substr(mode, length(mode) - 1, 1); other = substr(mode, length(mode), 1)
            if ($2 != "root" || group ~ /[2367]/ || other ~ /[2367]/) print }' | head -30
   echo "-- (end of the list)"
