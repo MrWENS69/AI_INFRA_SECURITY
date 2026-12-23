@@ -241,7 +241,9 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     printed = capsys.readouterr().out
     # 5 before the hardening settings were read. With them: LSASS is not a protected process (#470), and two things
     # GitHub sets on its images (#471)
-    assert "host srv-2022: 8 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    # ... and the password its account is logged on with, kept in the registry (#472)
+    assert "host srv-2022: 9 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    assert "[high] A password is kept in the registry for automatic logon" in printed
     assert "[medium] A local administrator who connects over the network gets full rights" in printed
     assert "[low] Administrators elevate without being asked" in printed
     assert "[medium] Remote Desktop is enabled and listens on every address" in printed   # let in from any address
@@ -1152,3 +1154,28 @@ def test_each_elevation_setting_is_told_apart():
     # the user side alone, or the machine side at 0, is not the setting
     assert _hardening(_with("windows-server-2025", installer_user__AlwaysInstallElevated="1"), "always-install") == {}
     assert _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="0", installer_user__AlwaysInstallElevated="1"), "always-install") == {}
+
+
+def test_the_password_kept_for_automatic_logon_is_told_by_its_presence_and_never_read():
+    """GitHub's own images log their account on automatically, with its password in the registry: read on the three
+    real machines, as an administrator and as an account that is not one. The fixtures hold no value for it,
+    because the script never read one."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11", "windows-server-2025-standard"):
+        raw = _raw(label)
+        stored = next(row for row in raw["settings"]["value"] if row["name"] == "DefaultPassword")
+        assert stored == {"id": "winlogon", "name": "DefaultPassword", "key_found": True, "present": True, "value": None, "error": None}
+        inv = windows.parse(raw, "lab", 1)
+        assert inv["windows"]["settings"]["winlogon.DefaultPassword"] == {"present": True, "value": None, "error": None}
+        assert host_windows.setting(inv["windows"], "winlogon.AutoAdminLogon") == "1"
+        (finding,) = _hardening(inv, "autologon").values()
+        assert finding.rule_id == "host-windows-autologon-password-stored" and finding.severity.label == "high"
+        assert finding.evidence == "DefaultPassword: present (not read); AutoAdminLogon: 1"
+        assert "can be remotely read by the Authenticated Users group" in finding.description
+        assert "aisec did not read the value" in finding.description and finding.location == "registry: Winlogon"
+    # a value left behind while automatic logon is off: still a password in clear, one level down
+    left = _hardening(_with("windows-server-2025", winlogon__AutoAdminLogon="0"), "autologon")["host-windows-autologon-password-stored"]
+    assert left.severity.label == "medium" and "it may be a password left behind" in left.description
+    # automatic logon on and no such value: the password is kept elsewhere, which is not reported as a clear one
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    inv["windows"]["settings"]["winlogon.DefaultPassword"] = {"present": False, "value": None, "error": None}
+    assert _hardening(inv, "autologon") == {}

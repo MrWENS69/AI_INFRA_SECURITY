@@ -2213,6 +2213,7 @@ documents of that value; the severities are aisec's own.
 | `host-windows-elevation-without-prompt` (low) | `ConsentPromptBehaviorAdmin` is 0, User Account Control being on | "Elevate without prompting [...] Use this option only in the most constrained environments" |
 | `host-windows-remote-uac-filter-off` (medium) | `LocalAccountTokenFilterPolicy` is 1 | "0 This value builds a filtered token. It's the default value. [...] 1 This value builds an elevated token." |
 | `host-windows-always-install-elevated` (high; low when the machine side alone is set) | `AlwaysInstallElevated` is 1 for the machine, and for the account that ran the inventory | "equivalent to granting full administrative rights", in effect when set "under both" keys |
+| `host-windows-autologon-password-stored` (high; medium when automatic logon is off) | the `Winlogon` key has a `DefaultPassword` value (its name is read, never what it holds) | "the password is stored in the registry in plain text. The specific registry key that stores this value can be remotely read by the Authenticated Users group." |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,

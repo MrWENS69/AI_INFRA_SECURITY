@@ -77,6 +77,9 @@ documents of that value; the three real machines of the CI and a machine set wro
   token") and administrators elevate without a prompt. AlwaysInstallElevated is "equivalent to granting full
   administrative rights" when set "under both" the machine key and the user key: the user key read is the one
   of the account that ran the inventory.
+* a password kept for automatic logon (#472): "the password is stored in the registry in plain text ... can be
+  remotely read by the Authenticated Users group". GitHub's images have one. It is never read: the script lists
+  the names of the values of the key, and only says whether it is there.
 
 Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
 ``not-tested`` finding.
@@ -182,6 +185,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
     if _settings_read(windows, not_tested, unread):
         _credentials(windows, add)
         _elevation(windows, add)
+        _autologon(windows, add)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -776,3 +780,21 @@ def _elevation(windows: dict, add: Callable) -> None:
             "registry: Policies\\Microsoft\\Windows\\Installer", category="host",
             evidence=f"machine: {setting(windows, 'installer_machine.AlwaysInstallElevated')}; "
                      f"user that ran the inventory: {setting(windows, 'installer_user.AlwaysInstallElevated') or 'absent'}")
+
+
+def _autologon(windows: dict, add: Callable) -> None:
+    """A password kept for automatic logon (#472): told by the name of its value, which is never read."""
+    if ((windows.get("settings") or {}).get("winlogon.DefaultPassword") or {}).get("present"):
+        on = setting(windows, "winlogon.AutoAdminLogon") == "1"
+        add("host-windows-autologon-password-stored", Severity.HIGH if on else Severity.MEDIUM,
+            "A password is kept in the registry for automatic logon",
+            "The Winlogon key holds a DefaultPassword value"
+            + (" and automatic logon is on (AutoAdminLogon is 1)" if on else
+               ", and automatic logon is not on (AutoAdminLogon is not 1): it may be a password left behind") + ". "
+            "Microsoft: \"when autologon is turned on, the password is stored in the registry in plain text. The "
+            "specific registry key that stores this value can be remotely read by the Authenticated Users group.\" "
+            "An account that is not an administrator reads it too, as a real machine showed. aisec did not read the "
+            "value. Remove it and change that password; where automatic logon is needed, a tool that keeps the "
+            "password as an LSA secret (Sysinternals Autologon) takes it out of the reach of users.",
+            "registry: Winlogon", category="identity",
+            evidence=f"DefaultPassword: present (not read); {_said(windows, 'winlogon.AutoAdminLogon')}")

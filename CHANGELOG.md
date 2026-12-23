@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: a password kept in the registry for automatic logon.** A finding when the `Winlogon` key
+  holds a `DefaultPassword` value, high when automatic logon is on. The inventory lists the names of the values
+  of the key and never reads that one: no password leaves the host, and a test checks the script cannot read
+  it. GitHub's own images have one, which an account that is not an administrator reads too. (#472)
 - **Windows hosts: settings that hand out administrator rights.** Four rules: User Account Control turned off,
   administrators elevated without a prompt, the remote restriction on local accounts lifted
   (`LocalAccountTokenFilterPolicy` 1: the password or the hash of a local administrator is then enough over the
