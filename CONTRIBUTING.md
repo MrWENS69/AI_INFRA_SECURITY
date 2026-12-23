@@ -96,16 +96,23 @@ release is what it was.
 1. On pypi.org, signed in: *Publishing*, then add a **pending publisher** for a project that does not exist yet.
    PyPI project name `ai-infra-sec`, owner `MrWENS69`, repository `AI_INFRA_SECURITY`, workflow `release.yml`,
    environment `pypi`.
-2. In this repository, *Settings*, *Environments*: create the environment `pypi` (a required reviewer there makes
-   each publication wait for an approval; optional).
+2. In this repository, *Settings*, *Environments*: create the environment `pypi`. Under *Deployment branches and
+   tags*, allow `main` only: the release workflow can also be started by hand from any branch, and only a run on
+   `main` should be able to publish. A required reviewer there makes each publication wait for an approval
+   (optional).
 3. *Settings*, *Secrets and variables*, *Actions*, *Variables*: add the repository variable `PYPI_PUBLISH` with the
    value `true`.
 
 The next release is then published. PyPI keeps a version for good: a version that was published cannot be
 published again, even after it is deleted.
 
+Do steps 1 to 3 and a release close together: the name is not kept for the project in between. PyPI's
+documentation: a pending publisher "does not create a project or reserve a project's name until it is actually
+used to publish", and it is invalidated if someone else registers the name first.
+
 Only once a version is on PyPI, add the install lines to `README.md` (`uv tool install ai-infra-sec`,
-`pipx install ai-infra-sec`): not before, they would not work.
+`pipx install ai-infra-sec`): not before, they would not work. To run it without installing, the command is
+`uvx --from ai-infra-sec aisec`, never `uvx aisec`: that one would fetch whatever package is named `aisec`.
 
 ### Homebrew
 

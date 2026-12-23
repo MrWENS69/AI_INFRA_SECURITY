@@ -14,9 +14,9 @@ priority and the fixes proposed for it, each proposed fix with its steps and its
 (who approved what, what was applied). It is the knowledge base that `aisec run` and `aisec watch` write, read
 as it is at the time of the request.
 
-**It is read only, unless you turn decisions on.** As started above, the page answers `GET` and nothing else, and
-opens the knowledge base so that it cannot be written. To approve or refuse a fix from the page, see "Deciding
-from the page" below. Applying a fix is still the command line: `aisec approvals apply`.
+**It is read only, unless you turn more on.** As started above, the page answers `GET` and nothing else, and opens
+the knowledge base so that it cannot be written. To approve or refuse a fix from the page, see "Deciding from
+the page" below; to apply one, "Applying from the page". Each is off unless asked for.
 
 **It answers to this machine only.** The page has no sign-in: whoever reaches it reads the findings. So it
 listens on `127.0.0.1` (or `localhost`, `::1`) and refuses any other address. To read it from another machine,
@@ -56,7 +56,7 @@ forged request). One thing answers both: a key that only the person who started 
 - it is never written in a page, in an address or in a cookie. The browser has nothing to attach by itself, so
   a forged request has nothing to ride on, and another account that reads the pages does not find it there.
   OWASP's guidance on forged requests says of such a secret that it "must not be leaked in the server logs or
-  in the URL";
+  in the URL". The decision is a choice then a button, so that the Enter key in a field sends none;
 - a request that says it comes from elsewhere is refused before anything is read: `Sec-Fetch-Site` must be
   `same-origin` and `Origin` must be the page's own address, when the browser sends them;
 - the request that decides is `POST /proposal/<n>/decide` and nothing else; the knowledge base is opened for
@@ -71,12 +71,46 @@ What to know before turning it on:
   from whoever started the page, not who that is;
 - over SSH port forwarding, the page is reached by whoever can reach the forwarded port on your side.
 
-## What it does not do yet
+## Applying from the page
 
-Tracked in the ticket "a local web interface to read the findings and approve the remediations":
+```bash
+uv run aisec dashboard --kb data/aisec.db --apply --region eu-west-1
+# decisions are on: approving or refusing a fix from its page asks for this key: <a key made for this start>
+# applying is on: a fix that was approved can be applied from its page, with the same key. It changes the real system
+```
 
-- apply and roll back from the page, through the same code as `aisec approvals apply`, with its dry run shown
-  first. A destructive fix is never applied by the page on its own.
+`--apply` turns decisions on too, and takes the options of `aisec approvals apply` (`--out`, `--region`,
+`--kubeconfig`, `--context`, `--api`). The page of a fix then has:
+
+- **Dry run**, on a fix that waits or was approved: it asks the target what would change, and changes nothing;
+- **Apply**, on a fix that was approved, once you have typed its number: the dry run again, then the fix, then
+  its verification.
+
+It is what `aisec approvals apply` runs: the command hands the page that one function, and the tool of the kind
+of the fix (Cloud Custodian, the Kubernetes API) keeps its rules. A fix that was not approved is not applied; a
+fix that was applied is not applied twice. One fix is tried or applied at a time. Each request carries the key,
+as a decision does, and a request that says it comes from elsewhere is refused.
+
+Under the fix, **What was done** lists what the audit trail holds for it: who decided, each dry run and what it
+matched, who applied it, what the verification said. It is read from the knowledge base, so it is the same list
+whichever way the fix was applied.
+
+When the tool refuses or fails, the page says what it said, and the state of the fix does not move. After a dry
+run that failed, nothing was changed. After an apply that failed, the tool may have stopped after a change: the
+page says so, and the target is to be checked before trying again.
+
+What to know before turning it on:
+
+- **it changes the real system**, with the access of whoever started the page: the cloud credentials of that
+  session, its kubeconfig. Start it with the access you would give `aisec approvals apply`, no more;
+- everything said above about the key holds, and matters more here;
+- my opinion, for what it is worth: one command applies a fix as well, and leaves a clearer trace in your shell.
+  The page is for reviewing several fixes side by side, with their dry runs in front of you.
+
+## What it does not do
+
+- roll back from the page. `aisec approvals rollback` is the way; it exists for Kubernetes fixes;
+- change a decision that was taken. A change of mind, before anything is applied, stays on the command line.
 
 ## The other ways to look at the results
 
