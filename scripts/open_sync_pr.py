@@ -155,7 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"commit {done['commit']} changes {', '.join(done['changed'])}")
     if output:
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"changed={'true' if done['changed'] else 'false'}\nnumber={done.get('number', '')}\n")
+            handle.write(f"changed={'true' if done['changed'] else 'false'}\nnumber={done.get('number', '')}\n"
+                         f"commit={done.get('commit', '')}\n")
     return 0
 
 

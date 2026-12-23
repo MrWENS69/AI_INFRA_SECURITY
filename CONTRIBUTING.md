@@ -61,7 +61,7 @@ of this repository only; "Restore branch" on the page of the pull request brings
 A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
 (an approving review, and the checks). Only Dependabot's own updates are approved by a workflow, and
 they still wait for the same rules. Two pull requests are opened by workflows of this repository
-([below](#pull-requests-a-workflow-opens)): nothing approves or merges them by itself.
+([below](#pull-requests-a-workflow-opens)): one of them is approved by its workflow, once checked again.
 
 | Label | Values |
 |---|---|
@@ -101,9 +101,22 @@ installed on the repository for that purpose. What holds it:
   a workflow file. Nothing approves or merges with it;
 - `tests/test_ci_gates.py` refuses a workflow that uses the secret or the token in any other way.
 
-Such a pull request is reviewed and merged like any other. To check the one of a release, download
-`ai-infra-sec.rb` and `PKGBUILD` from that release and compare them with the two files of the branch (`cmp`):
-they are the same, byte for byte, and the changelog gets one line.
+**The one of a release is approved and merged by its own workflow** (#501), with the token of the job, never
+the App's, and only when every condition holds, read again at that moment (`scripts/approve_sync_pr.py`):
+
+- it comes from a branch of this repository, never a fork, and its head is the one commit the workflow created,
+  verified, on top of `main`;
+- the formula and the `PKGBUILD` are, byte for byte, the two files of the release, downloaded again; the changelog
+  gets its one line; nothing else changes;
+- every check of that commit is finished and none failed, the two required ones and those that install the formula
+  and build the package among them.
+
+A condition that does not hold: nothing is approved, the job fails with the reason, and the pull request waits for
+a person. To check one by hand, download `ai-infra-sec.rb` and `PKGBUILD` from the release and compare them with
+the two files of the branch (`cmp`).
+
+**The one of `flake.lock` is not**: there is nothing to compare its content with. It is reviewed and merged like
+any other. Every other pull request waits for the maintainer, as before.
 
 ## Releasing
 

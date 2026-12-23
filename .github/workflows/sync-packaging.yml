@@ -1,8 +1,14 @@
 # After a release, the copies of the Homebrew formula and of the Arch Linux PKGBUILD kept in the repository are
 # replaced by the two files that release carries (#487), in a pull request. They were replaced by hand until then.
-# The pull request is opened with the token of the repository's sync GitHub App, so that its CI starts: one opened
-# with the default token of a workflow starts none. The App may write contents and pull requests, not workflows.
-# Its token opens the pull request and does nothing else: the pull request is reviewed and merged like any other.
+# - open: the pull request is opened with the token of the repository's sync GitHub App, so that its CI starts: one
+#   opened with the default token of a workflow starts none. The App may write contents and pull requests, not
+#   workflows. Its token opens the pull request and does nothing else.
+# - approve (#501, decided by the maintainer once a real pull request had been seen): the same run then checks
+#   that pull request again and, only when every condition holds, approves and merges it with the token of the job,
+#   never the App's. The conditions are in scripts/approve_sync_pr.py: a branch of this repository, the one commit
+#   this run created, the formula and the PKGBUILD byte for byte those of the release downloaded again, the changelog
+#   with its one line, nothing else changed, and every check of that commit finished and passed. One that does not
+#   hold: nothing is approved, the job fails with the reason, and the pull request waits for a person.
 # The release workflow starts this one once a version is published; it can also be started by hand for a version.
 name: Packaging files of a release
 
@@ -29,6 +35,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      changed: ${{ steps.opened.outputs.changed }}
+      number: ${{ steps.opened.outputs.number }}
+      commit: ${{ steps.opened.outputs.commit }}
     env:
       VERSION: ${{ inputs.version }}
     steps:
@@ -64,9 +74,47 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Open the pull request with the App's token (its CI starts like any other)
+        id: opened
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           python3 scripts/open_sync_pr.py --branch "sync/packaging-v$VERSION" \
             --title "chore(packaging): the formula and the PKGBUILD of v$VERSION" --body-file "$RUNNER_TEMP/body.md" \
             Formula/ai-infra-sec.rb packaging/arch/PKGBUILD CHANGELOG.md
+
+  approve:
+    name: Check that pull request again, then approve and merge it
+    needs: open
+    if: needs.open.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write          # merge that one pull request
+      pull-requests: write     # approve it
+      checks: read             # read the checks of its commit
+      actions: write           # start the Homebrew workflow on main once it is merged
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: The two files of the release, downloaded again
+        run: gh release download "v$VERSION" --pattern ai-infra-sec.rb --pattern PKGBUILD --dir "$RUNNER_TEMP/release"
+      - name: Every condition, then the approval and the merge of that commit
+        env:
+          NUMBER: ${{ needs.open.outputs.number }}
+          COMMIT: ${{ needs.open.outputs.commit }}
+        run: |
+          python3 scripts/approve_sync_pr.py --number "$NUMBER" --version "$VERSION" --commit "$COMMIT" \
+            --assets "$RUNNER_TEMP/release" \
+            --require "Tests, policies and rules" \
+            --require "Scanners and aisec agents (triage, drift, remediation, report)" \
+            --require "brew install (ubuntu-latest)" \
+            --require "makepkg, pacman, the command and namcap (Arch Linux)"
+      - name: Install the formula on macOS too, on main
+        # a merge made with the token of a workflow starts no workflow, and a pull request has no macOS job (#493)
+        run: gh workflow run homebrew.yml --repo "$GITHUB_REPOSITORY" --ref main
+

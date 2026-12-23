@@ -149,7 +149,7 @@ def test_the_pull_request_of_a_synchronisation_is_one_commit_made_through_the_ap
     # the token goes in the header of each request and nowhere a person reads
     assert {authorization for _, _, _, authorization in state.requests} == {f"Bearer {TOKEN}"}
     assert TOKEN not in got.stdout + got.stderr
-    assert (tmp_path / "output.txt").read_text() == "changed=true\nnumber=7\n"
+    assert (tmp_path / "output.txt").read_text() == "changed=true\nnumber=7\ncommit=commits-2\n"
 
     # a second run with a newer file: the same branch is moved and the same pull request updated, none is added
     state.requests.clear()
@@ -168,7 +168,7 @@ def test_files_that_are_those_of_main_already_open_nothing(tmp_path, github):
     got = run(tmp_path, url, "--branch", "sync/flake-lock", "--title", "chore(nix): flake.lock follows nixpkgs", "flake.lock")
     assert got.returncode == 0 and "nothing to synchronise: the files are those of main already" in got.stdout
     assert writes(state) == [] and state.pulls == []
-    assert (tmp_path / "output.txt").read_text() == "changed=false\nnumber=\n"
+    assert (tmp_path / "output.txt").read_text() == "changed=false\nnumber=\ncommit=\n"
 
 
 def test_what_a_synchronisation_may_not_touch_is_refused_before_any_request(tmp_path, github):
