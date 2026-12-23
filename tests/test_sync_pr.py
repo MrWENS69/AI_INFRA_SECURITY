@@ -22,7 +22,8 @@ REPO = "/repos/wens/example"
 
 
 def blob(content: bytes) -> str:
-    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
+    # git's own identifier of a file's content, as the API gives it: SHA-1 by git's definition, not a signature
+    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
 
 class FakeGitHub:

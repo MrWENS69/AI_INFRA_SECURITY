@@ -50,7 +50,9 @@ class Api:
             "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json", "User-Agent": "aisec-sync"})
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:      # nosec B310: the scheme is checked above
+            # the address is refused above unless it is https, or this machine for the tests: urllib is never
+            # given a file:// one. Hence the two markers, each for the one rule that says so.
+            with urllib.request.urlopen(request, timeout=30) as response:      # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 return json.loads(response.read() or b"null")
         except urllib.error.HTTPError as error:
             try:
@@ -72,8 +74,9 @@ class Api:
 
 
 def blob_sha(content: bytes) -> str:
-    """The identifier git gives a file's content: what the API returns as the ``sha`` of a file."""
-    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
+    """The identifier git gives a file's content: what the API returns as the ``sha`` of a file. git defines it as
+    SHA-1; nothing is signed or protected with it here."""
+    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
 
 def repository_path(name: str) -> str:
