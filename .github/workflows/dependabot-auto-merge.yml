@@ -1,30 +1,41 @@
 name: Dependabot auto-merge
 
-# Auto-merge for Dependabot pull requests:
-# - Only runs for dependabot[bot] (external contributor PRs still require manual review).
-# - Approves and enables squash auto-merge for all Dependabot updates (patch, minor,
-#   major, and CVE security alerts).
-# - Never checks out PR code; GitHub waits for all required CI checks on main
-#   before merging.
+# Auto-merge for Dependabot pull requests, written as GitHub documents it ("Automating Dependabot with GitHub
+# Actions"):
+# - Only for a pull request that Dependabot opened in this repository. The author of the pull request is checked,
+#   not the actor of the event: on a pull request from a fork, the actor can be Dependabot while the author and
+#   the changes are someone else's (#461). Pull requests of contributors still require the maintainer's review.
+# - `pull_request`, not `pull_request_target`: the job reads no secret, and its token gets the two permissions
+#   below and nothing else.
+# - Approves and enables squash auto-merge for all Dependabot updates (patch, minor, major, and security
+#   updates). Version updates only arrive three days after a release (Dependabot's default cooldown); security
+#   updates do not wait.
+# - Never checks out the code of the pull request. GitHub merges once every check and review that `main` requires
+#   is there.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   dependabot:
     name: Approve and enable auto-merge for Dependabot updates
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
     permissions:
       contents: write
       pull-requests: write
     steps:
       - name: Approve and enable squash auto-merge
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
           gh pr review --approve "$PR_URL"

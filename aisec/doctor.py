@@ -1,12 +1,15 @@
 """`aisec doctor`: what works on this machine, and the exact command to enable what does not.
 
-Read-only checks: tools on PATH, optional Python extras, local services (Ollama, moto), configuration files and
-which credentials are present. Secret values are never printed (only whether a variable is set).
+Read-only checks: that every module of aisec loads, tools on PATH, optional Python extras, local services (Ollama,
+moto), configuration files and which credentials are present. Secret values are never printed (only whether a
+variable is set).
 """
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import os
+import pkgutil
 import shutil
 import subprocess
 import time
@@ -25,6 +28,43 @@ class Check:
     detail: str = ""
     fix: str = ""
     required: bool = False      # this configuration needs it: a collector it schedules fails without it
+
+
+# Modules that are not part of what a command loads: a lab server started with an optional extra, and the entry
+# point of `python -m aisec`, which runs the command line when it is imported.
+NOT_LOADED_BY_A_COMMAND = {"aisec.redteam.lab.vuln_mcp_server": "the lab MCP server, started with the mcp extra",
+                           "aisec.__main__": "runs the command line"}
+
+
+def modules_that_do_not_load() -> tuple[int, list[tuple[str, str]]]:
+    """(how many modules of aisec were loaded, [(module, error)] for each one that could not be).
+
+    An installed aisec has its run-time dependencies and nothing else. A module that imports another package when
+    it is loaded breaks every command that uses it, and only there: `research versions` ended in a traceback on
+    every installed aisec because one module imported a package the development environment alone had (#460), and
+    the commands the release ran on the installed wheel (`--version`, `--help`, `doctor`) did not load it."""
+    import aisec
+
+    loaded, broken = 0, []
+    for info in pkgutil.walk_packages(aisec.__path__, "aisec."):
+        if info.name in NOT_LOADED_BY_A_COMMAND:
+            continue
+        try:
+            importlib.import_module(info.name)
+            loaded += 1
+        except Exception as exc:  # noqa: BLE001 - whatever stops a module from loading is what is reported
+            broken.append((info.name, f"{type(exc).__name__}: {exc}"))
+    return loaded, broken
+
+
+def _modules() -> Check:
+    loaded, broken = modules_that_do_not_load()
+    if not broken:
+        return Check("core", "aisec modules", True, f"all {loaded} load")
+    shown = "; ".join(f"{name} ({error})" for name, error in broken[:5]) + ("; ..." if len(broken) > 5 else "")
+    return Check("core", "aisec modules", False, f"{len(broken)} do not load: {shown}",
+                 "this installation lacks a package aisec needs: reinstall it with its dependencies (uv sync, or the "
+                 "package of your system), and report it if it stays", required=True)
 
 
 def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--version",)) -> Check:
@@ -75,6 +115,7 @@ def collector_needs(config_path: str | Path) -> list[tuple[str, str, str]]:
 def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) -> list[Check]:
     env = dict(os.environ) if env is None else env
     checks = [
+        _modules(),
         _tool("uv", "curl -LsSf https://astral.sh/uv/install.sh | sh", "core"),
         _tool("custodian", "uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow", "cloud fixes",
               ("version",)),
@@ -160,7 +201,7 @@ def render(checks: list[Check]) -> str:
     lines.append(f"{ready}/{len(checks)} ready. Everything marked -- is optional: aisec runs without it.")
     missing = missing_required(checks)
     if missing:
-        lines.append(f"{len(missing)} item(s) marked !! are needed by this configuration and missing.")
+        lines.append(f"{len(missing)} item(s) marked !! are needed here and missing.")
     return "\n".join(lines)
 
 
