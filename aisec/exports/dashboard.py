@@ -1,5 +1,5 @@
 """A local web page to read what aisec knows: the last run, the open findings, the proposed fixes, the audit trail
-(#420, step 1: read only).
+(#420). Read only, unless decisions are turned on: a fix that waits can then be approved or refused from its page.
 
 Served with the standard library and nothing else. The page is one person's local tool: it listens on the machine
 itself, answers ``GET`` on a handful of routes it knows, serves no file, and opens the knowledge base so that it
@@ -10,15 +10,26 @@ answer forbids embedding it and loading anything from outside.
 
 Everything a scanner or a scanned system wrote is escaped, as in the report. The links of the page are built from
 its own routes and from an identifier that is checked (hexadecimal, or a number), never from such text.
+
+A decision (step 2) is one request, ``POST /proposal/<n>/decide``, and it asks for a key made when the page starts
+and shown in the terminal of who started it. The key is never written in a page, an address or a cookie: another
+account of the machine, which can reach the page, does not have it, and a page elsewhere that makes the browser
+send a request (a forged request) has nothing the browser would attach by itself. A request that says it comes from
+elsewhere (``Sec-Fetch-Site``, ``Origin``) is refused before anything is read. The knowledge base is opened for
+writing for that request only, and the decision goes through the function the command line uses. Nothing is
+applied from the page.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
+import secrets
 import sys
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from aisec.core.kb import KnowledgeBase
 from aisec.core.models import Severity
@@ -34,18 +45,23 @@ HEADERS = {
 }
 FINGERPRINT = re.compile(r"^[0-9a-f]{8,64}$")
 NUMBER = re.compile(r"^[0-9]{1,9}$")
+DECIDE = re.compile(r"^/proposal/([0-9]{1,9})/decide$")
+MAX_BODY = 4096     # bytes of a decision: a name, a key and a word
 LISTED = 200        # rows shown in a list; what is beyond is counted and said
 _NAV_CSS = """.menu{display:flex;flex-wrap:wrap;gap:.3em .5em;margin:0 0 1.1em;font-size:14px}
 .menu a,.menu b{border:1px solid var(--line);border-radius:999px;padding:.2em .85em;background:var(--surface);
 text-decoration:none;color:var(--ink)}.menu b{border-color:var(--ink)}a{color:var(--link)}
-.readonly{color:var(--muted);font-size:13px;margin:.25em 0 0}"""
+.readonly{color:var(--muted);font-size:13px;margin:.25em 0 0}
+.decide{border-top:1px solid var(--line);margin-top:1em;padding-top:.9em}.decide label{display:inline-block;
+margin:0 1em .5em 0;font-size:14px}.decide input,.decide button{font:inherit;color:var(--ink);background:var(--surface);
+border:1px solid var(--line);border-radius:6px;padding:.3em .6em}.decide button{cursor:pointer;margin-right:.4em}"""
 
 
 def _when(ts) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else "-"
 
 
-def _page(current: str, title: str, body: str) -> str:
+def _page(current: str, title: str, body: str, decisions: bool = False) -> str:
     menu = (("/", "Overview"), ("/findings", "Findings"), ("/proposals", "Proposed fixes"), ("/audit", "Audit trail"))
     links = "".join(f"<b>{label}</b>" if route == current else f'<a href="{route}">{label}</a>' for route, label in menu)
     return "\n".join((
@@ -53,14 +69,17 @@ def _page(current: str, title: str, body: str) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>aisec - {title}</title><style>{_CSS}{_NAV_CSS}</style></head><body><main>",
         f'<header><p class="brand">aisec</p><h1>{title}</h1>'
-        '<p class="readonly">Read only: nothing is changed from this page.</p></header>',
+        '<p class="readonly">' + (
+            "A fix that waits can be approved or refused from its page, with the key shown in the terminal. Nothing "
+            "is applied from this page." if decisions else "Read only: nothing is changed from this page.")
+        + "</p></header>",
         f'<p class="menu">{links}</p>', body, "</main></body></html>"))
 
 
-def overview(kb: KnowledgeBase) -> str:
+def overview(kb: KnowledgeBase, decisions: bool = False) -> str:
     run = kb.last_run()
     if run is None:
-        return _page("/", "Overview", "<section><p>No run has finished yet: nothing to show.</p></section>")
+        return _page("/", "Overview", "<section><p>No run has finished yet: nothing to show.</p></section>", decisions)
     s = run["summary"]
     sev = s.get("by_severity") or {}
     priorities = s.get("by_priority") or {}
@@ -85,7 +104,7 @@ def overview(kb: KnowledgeBase) -> str:
     urgent = [f for f in kb.open_overview() if f["priority"] in ("P0", "P1")][:10]
     if urgent:
         body += "<section><h2>Act now (P0 / P1)</h2>" + _findings_table(urgent) + "</section>"
-    return _page("/", "Overview", body)
+    return _page("/", "Overview", body, decisions)
 
 
 def _findings_table(rows: list[dict]) -> str:
@@ -98,16 +117,16 @@ def _findings_table(rows: list[dict]) -> str:
          for f in rows if FINGERPRINT.match(str(f["fingerprint"]))], numeric=(1,))
 
 
-def findings(kb: KnowledgeBase) -> str:
+def findings(kb: KnowledgeBase, decisions: bool = False) -> str:
     rows = kb.open_overview()
     body = f"<section><h2>{len(rows)} open finding(s)</h2>"
     body += _findings_table(rows[:LISTED]) if rows else "<p>No open finding.</p>"
     if len(rows) > LISTED:
         body += f'<p class="muted">The {LISTED} most urgent are listed.</p>'
-    return _page("/findings", "Findings", body + "</section>")
+    return _page("/findings", "Findings", body + "</section>", decisions)
 
 
-def finding(kb: KnowledgeBase, fingerprint: str) -> str | None:
+def finding(kb: KnowledgeBase, fingerprint: str, decisions: bool = False) -> str | None:
     f = kb.get_finding(fingerprint) if FINGERPRINT.match(fingerprint) else None
     if f is None:
         return None
@@ -136,7 +155,7 @@ def finding(kb: KnowledgeBase, fingerprint: str) -> str | None:
     fixes = kb.proposals_of(fingerprint)
     if fixes:
         body += "<h2>Proposed fixes</h2>" + _proposals_table(fixes)
-    return _page("", "Finding", body + "</section>")
+    return _page("", "Finding", body + "</section>", decisions)
 
 
 def _proposals_table(rows: list[dict]) -> str:
@@ -147,7 +166,7 @@ def _proposals_table(rows: list[dict]) -> str:
          f"<td>{_h(p['title'])}</td><td>{_h(p.get('decided_by') or '-')}</td></tr>" for p in rows], numeric=(0,))
 
 
-def proposals(kb: KnowledgeBase) -> str:
+def proposals(kb: KnowledgeBase, decisions: bool = False) -> str:
     rows = kb.proposals()
     waiting = [p for p in rows if p["status"] == "pending-approval"]
     body = (f"<section><h2>{len(waiting)} waiting for approval</h2><p>Destructive changes are never applied "
@@ -158,10 +177,10 @@ def proposals(kb: KnowledgeBase) -> str:
     if others:
         body += (f"<section><h2>{len(others)} other proposed fix(es)</h2>" + _proposals_table(others[-LISTED:])
                  + "</section>")
-    return _page("/proposals", "Proposed fixes", body)
+    return _page("/proposals", "Proposed fixes", body, decisions)
 
 
-def proposal(kb: KnowledgeBase, number: str) -> str | None:
+def proposal(kb: KnowledgeBase, number: str, decisions: bool = False) -> str | None:
     p = kb.get_proposal(int(number)) if NUMBER.match(number) else None
     if p is None:
         return None
@@ -170,6 +189,8 @@ def proposal(kb: KnowledgeBase, number: str) -> str | None:
     body = (f'<section><article class="card"><h3>#{number} {_h(p.get("title"))}</h3><dl>'
             f"<dt>State:</dt><dd>{_h(p.get('status'))} &middot; {approval}</dd>"
             f"<dt>Kind:</dt><dd>{_h(p.get('policy_kind') or 'manual')}</dd>")
+    if p.get("decided_by"):
+        body += f"<dt>Decided by:</dt><dd>{_h(p['decided_by'])}</dd>"
     if p.get("summary"):
         body += f"<dt>Summary:</dt><dd>{_h(p['summary'])}</dd>"
     if p.get("steps"):
@@ -184,12 +205,23 @@ def proposal(kb: KnowledgeBase, number: str) -> str | None:
     body += "</dl>"
     if p.get("policy"):
         body += f"<details open><summary>Proposed policy</summary>{_pre(p['policy'])}</details>"
-    body += (f'<p class="muted">To decide: <code>aisec approvals approve {number} --by NAME</code> or '
-             f"<code>aisec approvals reject {number} --by NAME</code>.</p></article></section>")
-    return _page("", "Proposed fix", body)
+    if decisions and p.get("status") == "pending-approval":
+        # the key is asked for, never shown: it is in the terminal of who started the page
+        body += (f'<form class="decide" method="post" action="/proposal/{number}/decide">'
+                 '<p><label>Your name <input name="by" required maxlength="80" autocomplete="name"></label>'
+                 '<label>Key shown in the terminal <input name="key" type="password" required autocomplete="off">'
+                 '</label></p><p><button name="decision" value="approve">Approve</button>'
+                 '<button name="decision" value="reject">Refuse</button></p>'
+                 '<p class="muted">Approving applies nothing: an approved fix is applied with '
+                 f"<code>aisec approvals apply {number}</code>.</p></form>")
+    else:
+        body += (f'<p class="muted">To decide: <code>aisec approvals approve {number} --by NAME</code> or '
+                 f"<code>aisec approvals reject {number} --by NAME</code>.</p>")
+    body += "</article></section>"
+    return _page("", "Proposed fix", body, decisions)
 
 
-def audit(kb: KnowledgeBase) -> str:
+def audit(kb: KnowledgeBase, decisions: bool = False) -> str:
     events = kb.events()
     shown = events[-LISTED:][::-1]
     body = f"<section><h2>{len(events)} event(s), the latest first</h2>"
@@ -199,24 +231,25 @@ def audit(kb: KnowledgeBase) -> str:
                     for e in shown]) if shown else "<p>Nothing recorded yet.</p>"
     if len(events) > LISTED:
         body += f'<p class="muted">The {LISTED} latest are listed.</p>'
-    return _page("/audit", "Audit trail", body + "</section>")
+    return _page("/audit", "Audit trail", body + "</section>", decisions)
 
 
-def render(kb: KnowledgeBase, path: str) -> str | None:
-    """The page of a route, or None when there is no such page. The path is the request's, without its query."""
+def render(kb: KnowledgeBase, path: str, decisions: bool = False) -> str | None:
+    """The page of a route, or None when there is no such page. The path is the request's, without its query.
+    ``decisions`` says that a fix can be approved or refused from its page (the form is then on it)."""
     if path == "/":
-        return overview(kb)
+        return overview(kb, decisions)
     if path == "/findings":
-        return findings(kb)
+        return findings(kb, decisions)
     if path == "/proposals":
-        return proposals(kb)
+        return proposals(kb, decisions)
     if path == "/audit":
-        return audit(kb)
+        return audit(kb, decisions)
     kind, _, identifier = path[1:].partition("/")
     if kind == "finding":
-        return finding(kb, identifier)
+        return finding(kb, identifier, decisions)
     if kind == "proposal":
-        return proposal(kb, identifier)
+        return proposal(kb, identifier, decisions)
     return None
 
 
@@ -225,50 +258,141 @@ def allowed_hosts(port: int) -> set[str]:
     return {f"[{n}]:{port}" if ":" in n else f"{n}:{port}" for n in LOOPBACK}
 
 
-def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765) -> HTTPServer:
+def allowed_origins(port: int) -> set[str]:
+    """The values of ``Origin`` a decision may carry: the page's own addresses."""
+    return {f"http://{host}" for host in allowed_hosts(port)}
+
+
+def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decide: bool = False) -> HTTPServer:
     """The server, bound and ready (``serve_forever`` starts it). The knowledge base must exist: it is opened for
     each request, read only, so that a page shows what is there now. It listens on the machine itself only: the page
-    has no sign-in, and whoever reaches it reads the findings."""
+    has no sign-in, and whoever reaches it reads the findings.
+
+    With ``decide``, a fix that waits can be approved or refused from its page. The key such a request must carry is
+    made here and is the server's ``decision_key``: the caller shows it to the person who started the page."""
     if host not in LOOPBACK:
         raise ValueError(f"the dashboard listens on the machine itself only ({', '.join(LOOPBACK)}), not {host!r}: "
                          "it has no sign-in")
     KnowledgeBase.read_only(kb_path).close()        # FileNotFoundError now, not at the first request
+    key = secrets.token_urlsafe(24) if decide else ""
+    headers = dict(HEADERS)
+    if decide:
+        # the one form of the page posts to the page itself, and nowhere else
+        headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace(
+            "form-action 'none'", "form-action 'self'")
+        # with "no-referrer" a browser sends "Origin: null" with the form (seen with a real one), and a decision
+        # could not be told from a request that comes from elsewhere. With "same-origin" it says where a request to
+        # the page itself comes from, and still says nothing to any other site
+        headers["Referrer-Policy"] = "same-origin"
 
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "aisec-dashboard", ""
+        timeout = 15        # a client that connects and sends nothing is let go
 
-        def _send(self, code: int, text: str, kind: str = "text/html; charset=utf-8") -> None:
+        def _send(self, code: int, text: str, kind: str = "text/html; charset=utf-8", location: str = "") -> None:
             data = text.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(data)))
-            for name, value in HEADERS.items():
+            if location:
+                self.send_header("Location", location)
+            for name, value in headers.items():
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
+        def _refuse(self, code: int, why: str) -> None:
+            self._send(code, why + "\n", "text/plain; charset=utf-8")
+
+        def _for_this_machine(self) -> bool:
+            if self.headers.get("Host", "") in allowed_hosts(self.server.server_address[1]):
+                return True
+            self._refuse(421, "this page answers to the address it listens on")
+            return False
+
         def do_GET(self) -> None:  # noqa: N802 (the name http.server calls)
-            if self.headers.get("Host", "") not in allowed_hosts(self.server.server_address[1]):
-                self._send(421, "this page answers to the address it listens on\n", "text/plain; charset=utf-8")
+            if not self._for_this_machine():
                 return
             path = self.path.split("?", 1)[0].split("#", 1)[0]
             kb = KnowledgeBase.read_only(kb_path)
             try:
-                page = render(kb, path)
+                page = render(kb, path, decide)
             finally:
                 kb.close()
             if page is None:
-                self._send(404, "no such page\n", "text/plain; charset=utf-8")
+                self._refuse(404, "no such page")
             else:
                 self._send(200, page)
 
         def _read_only(self) -> None:
-            self._send(405, "this page is read only\n", "text/plain; charset=utf-8")
+            self._refuse(405, "this page is read only")
 
-        do_POST = do_PUT = do_PATCH = do_DELETE = _read_only  # noqa: N815
+        def do_POST(self) -> None:  # noqa: N802
+            if not decide:
+                return self._read_only()
+            if not self._for_this_machine():
+                return None
+            match = DECIDE.match(self.path.split("?", 1)[0])
+            if match is None:
+                return self._refuse(404, "no such page")
+            # a request that says it comes from elsewhere is refused before anything is read
+            site, origin = self.headers.get("Sec-Fetch-Site"), self.headers.get("Origin")
+            if (site is not None and site != "same-origin") or (
+                    origin is not None and origin not in allowed_origins(self.server.server_address[1])):
+                return self._refuse(403, "this request does not come from this page: nothing was changed")
+            if self.headers.get_content_type() != "application/x-www-form-urlencoded":
+                return self._refuse(415, "a decision is sent by the form of the page: nothing was changed")
+            length = self.headers.get("Content-Length", "")
+            if not NUMBER.match(length) or int(length) > MAX_BODY:
+                return self._refuse(413, "this request is larger than a decision: nothing was changed")
+            try:
+                fields = parse_qs(self.rfile.read(int(length)).decode("utf-8"), keep_blank_values=True, max_num_fields=8)
+            except ValueError:
+                return self._refuse(400, "this request is not a decision: nothing was changed")
+
+            def one(name: str) -> str:
+                values = fields.get(name, [])
+                return values[0] if len(values) == 1 else ""
+
+            if not hmac.compare_digest(one("key").encode("utf-8"), key.encode("utf-8")):
+                return self._refuse(403, "wrong key: nothing was changed")
+            who = " ".join(terminal(one("by")).split())[:80]
+            if one("decision") not in ("approve", "reject") or not who:
+                return self._refuse(400, "a decision is to approve or to refuse, with the name of who decides: "
+                                         "nothing was changed")
+            number = int(match.group(1))
+            kb = KnowledgeBase(kb_path)             # for writing, for this request only
+            try:
+                current = kb.get_proposal(number)
+                if current is None:
+                    refusal = (404, "no such proposal: nothing was changed")
+                elif current["status"] != "pending-approval":
+                    refusal = (409, f"proposal {number} is {current['status']}: the page decides a fix that waits for "
+                                    "an approval. Nothing was changed")
+                else:
+                    kb.decide(number, approve=one("decision") == "approve", who=who, via="dashboard")
+                    refusal = None
+            finally:
+                kb.close()
+            if refusal:
+                return self._refuse(*refusal)
+            return self._send(303, "", location=f"/proposal/{number}")      # a reload does not decide again
+
+        do_PUT = do_PATCH = do_DELETE = _read_only  # noqa: N815
+
+        def log_request(self, code="-", size="-") -> None:
+            # the method, the path and the answer, never a query, a header or a body; what a client sent is not
+            # trusted in a terminal
+            path = str(getattr(self, "path", "")).split("?", 1)[0]
+            print("aisec dashboard: " + terminal(f"{getattr(self, 'command', '') or '?'} {path}")[:200]
+                  + f" -> {getattr(code, 'value', code)}", file=sys.stderr)
 
         def log_message(self, format: str, *args) -> None:  # noqa: A002 (the signature http.server calls)
-            # the method and the path, never a query or a header; what a client sent is not trusted in a terminal
-            print("aisec dashboard: " + terminal(f"{self.command} {str(self.path).split('?', 1)[0]}")[:200], file=sys.stderr)
+            pass        # a request that could not be read: its answer is logged by log_request, its text is not
 
-    return HTTPServer((host, port), Handler)
+    # one thread per request: a browser opens connections ahead of need and leaves them silent, and a server that
+    # takes one request at a time would wait for each of them before answering the next page
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    httpd.daemon_threads = True
+    httpd.decision_key = key
+    return httpd

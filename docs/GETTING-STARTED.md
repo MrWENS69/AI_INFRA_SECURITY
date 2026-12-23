@@ -100,7 +100,8 @@ can become markup. `aisec fuzz self` checks it with hostile findings.
 
 **In a browser**: `uv run aisec dashboard --kb data/aisec.db` serves a local page that shows the last run, the
 open findings, the proposed fixes and the audit trail from the knowledge base. It is read only and answers to
-this machine only (`docs/DASHBOARDS.md`).
+this machine only. With `--decide`, a fix that waits can be approved or refused from its page, with a key shown
+in the terminal; nothing is applied from the page (`docs/DASHBOARDS.md`).
 
 ## 4. Use it on real scans
 

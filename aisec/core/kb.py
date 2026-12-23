@@ -303,10 +303,11 @@ class KnowledgeBase:
                  {"proposal_id": proposal_id, "by": who} | ({"via": via} if via else {}))
 
     def get_proposal(self, proposal_id: int) -> dict | None:
-        row = self.db.execute("SELECT id, status, data FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+        row = self.db.execute("SELECT id, status, data, decided_by FROM proposals WHERE id = ?",
+                              (proposal_id,)).fetchone()
         if row is None:
             return None
-        return dict(json.loads(row["data"]), id=row["id"], status=row["status"])
+        return dict(json.loads(row["data"]), id=row["id"], status=row["status"], decided_by=row["decided_by"])
 
     def set_proposal_status(self, proposal_id: int, status: str) -> None:
         with self.tx() as db:

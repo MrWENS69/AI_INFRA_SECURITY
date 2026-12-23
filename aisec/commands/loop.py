@@ -146,7 +146,7 @@ def cmd_dashboard(args) -> int:
     from aisec.exports import dashboard
 
     try:
-        httpd = dashboard.server(args.kb, args.host, args.port)
+        httpd = dashboard.server(args.kb, args.host, args.port, decide=args.decide)
     except FileNotFoundError as exc:
         print(f"nothing to show: {exc}", file=sys.stderr)
         return 2
@@ -155,7 +155,11 @@ def cmd_dashboard(args) -> int:
         return 2
     host, port = httpd.server_address[:2]
     print(f"aisec dashboard: http://{'[' + host + ']' if ':' in host else host}:{port}/ "
-          "(read only, this machine only; Ctrl+C to stop)")
+          f"({'read only, ' if not args.decide else ''}this machine only; Ctrl+C to stop)")
+    if args.decide:
+        # the one place the key is shown: the terminal of who started the page
+        print("decisions are on: approving or refusing a fix from its page asks for this key: "
+              + httpd.decision_key, flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -395,6 +399,9 @@ def register(sub) -> None:
     d.add_argument("--kb", default="data/aisec.db")
     d.add_argument("--host", default="127.0.0.1", help="the machine itself only: 127.0.0.1, localhost or ::1")
     d.add_argument("--port", type=int, default=8765)
+    d.add_argument("--decide", action="store_true",
+                   help="a fix that waits can be approved or refused from its page; each decision asks for a key shown "
+                        "here when the page starts. Nothing is applied from the page")
     d.set_defaults(fn=cmd_dashboard)
 
     a = sub.add_parser("approvals", help="human approval of destructive remediations")
