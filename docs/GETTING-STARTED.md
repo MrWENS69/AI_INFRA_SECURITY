@@ -60,8 +60,7 @@ nix profile install github:MrWENS69/AI_INFRA_SECURITY            # or keep the c
 ```
 
 The first line takes the default branch, so `--version` prints the version in development. A release is
-`github:MrWENS69/AI_INFRA_SECURITY/v<version>`, from the first release that carries the flake (the one after
-v0.5.3).
+`github:MrWENS69/AI_INFRA_SECURITY/v<version>`, from v0.5.4, the first release that carries the flake.
 
 **What Nix runs is not what the project is tested with.** The flake takes Python and the packages aisec needs
 from nixpkgs, at the revision `flake.lock` pins, not from `uv.lock`. Measured on the build Nix made at the
@@ -98,7 +97,7 @@ which it compares with its SHA-256, and `pacman` installs it; the command is `ai
 
 ```bash
 mkdir ai-infra-sec && cd ai-infra-sec
-curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/PKGBUILD   # from the release after v0.5.3
+curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/PKGBUILD   # from v0.5.4
 makepkg --syncdeps --install        # as your user: makepkg refuses to run as root
 aisec doctor
 ```
