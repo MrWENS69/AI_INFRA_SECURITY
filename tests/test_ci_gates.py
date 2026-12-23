@@ -230,6 +230,31 @@ def test_a_finding_the_code_marks_with_its_reason_is_not_uploaded_as_an_alert(tm
     assert [result["ruleId"] for result in kept["results"]] == ["open", "open-too"] and kept["tool"]["driver"]["name"] == "Semgrep OSS"
 
 
+def test_the_workflow_that_deletes_a_branch_only_deletes_the_branch_of_a_closed_pull_request_of_this_repository():
+    """#495. One job may delete a branch: the one of a pull request closed without being merged. It runs for a
+    branch of this repository alone, never the default branch; its token writes contents and nothing else; it reads
+    no secret and checks out nothing; and the name of the branch, which whoever opens a pull request chooses,
+    reaches the shell through an environment variable, never written into the script."""
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "branch-cleanup.yml").read_text(encoding="utf-8"))
+    assert (workflow.get(True) or workflow.get("on")) == {"pull_request": {"types": ["closed"]}}
+    assert workflow["permissions"] == {} and list(workflow["jobs"]) == ["delete"]
+    job = workflow["jobs"]["delete"]
+    condition = " ".join(str(job["if"]).split())
+    assert condition == ("github.event.pull_request.merged == false "
+                         "&& github.event.pull_request.head.repo.full_name == github.repository "
+                         "&& github.event.pull_request.head.ref != github.event.repository.default_branch")
+    assert job["permissions"] == {"contents": "write"}
+    (step,) = job["steps"]
+    assert "uses" not in step and "secrets." not in yaml.safe_dump(job)
+    assert step["env"]["BRANCH"] == "${{ github.event.pull_request.head.ref }}" and "${{" not in step["run"]
+    assert step["run"].count("--method DELETE") == 1 and '"repos/$REPOSITORY/git/refs/heads/$ref"' in step["run"]
+    # it is the only place of the repository's workflows where a branch is deleted
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        if path.name != "branch-cleanup.yml":
+            text = path.read_text(encoding="utf-8")
+            assert not re.search(r"DELETE[^\n]*git/refs|push[^\n]*--delete", text), path.name
+
+
 def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():
     """#493. GitHub's macOS machines can wait for hours: a job that needs one must not run for a pull request, which
     would carry a check that never starts. Such a job says so itself: its list of machines is an expression that

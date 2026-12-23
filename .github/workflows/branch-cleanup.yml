@@ -1,0 +1,52 @@
+# The branch of a pull request that is closed without being merged (#495). GitHub deletes the branch of a merged
+# pull request by itself, a setting of the repository; it leaves the branch of a closed one behind, and two had to
+# be deleted by hand. This workflow deletes it:
+# - only when the pull request was not merged, for a branch of this repository (a fork's branch is not ours, and
+#   the token of a fork's pull request could not anyway), never the default branch;
+# - not while another open pull request still uses the branch;
+# - `pull_request`, not `pull_request_target`: the job reads no secret and checks out nothing; its token may write
+#   contents, which is what deleting a branch needs, and nothing else. The name of the branch reaches the shell
+#   through an environment variable.
+# A pull request closed by mistake can be reopened: GitHub offers "Restore branch" on its page.
+name: Branch cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: branch-cleanup-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    name: Delete the branch of a pull request closed without being merged
+    if: >-
+      github.event.pull_request.merged == false
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write          # delete that one branch
+    steps:
+      - name: Delete the branch, unless it is gone already or another open pull request uses it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          REPOSITORY: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # the name as an address: each character encoded, the slashes of the name kept
+          ref=$(jq -rn --arg b "$BRANCH" '$b | @uri | gsub("%2F"; "/")')
+          if ! gh api "repos/$REPOSITORY/git/ref/heads/$ref" --silent 2>/dev/null; then
+            echo "the branch is gone already"; exit 0
+          fi
+          open=$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$OWNER:$BRANCH" --jq length)
+          if [ "$open" != "0" ]; then
+            echo "another open pull request uses this branch: kept"; exit 0
+          fi
+          gh api --method DELETE "repos/$REPOSITORY/git/refs/heads/$ref"
+          echo "deleted"
