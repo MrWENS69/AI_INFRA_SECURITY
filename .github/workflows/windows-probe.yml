@@ -151,10 +151,15 @@ jobs:
           $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { "ERROR $($_.path): $($_.error)" }
       # GitHub's images have, for real, a disabled service (Apache) whose program is in a folder made at the root of
       # the drive, which anyone can write; and, on two of the three, a service whose path has a space and no quotes.
-      - name: What the rules say of this host, which is set as GitHub ships it (#408, #412)
+      # They also accept Basic authentication in WinRM, which is not Microsoft's default (#453). Windows Server does
+      # not require SMB signing of its clients and Windows 11 does (#452): the rule must fire on the two servers and
+      # must not on Windows 11, where `--only` refuses it.
+      - name: What the rules say of this host, which is set as GitHub ships it (#408, #412, #452, #453)
         shell: powershell
         run: |
-          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --allow host-windows-service-unquoted-path --only
+          $signing = @()
+          if ("${{ matrix.os }}" -ne "windows-11-arm") { $signing = "--expect", "host-windows-smb-signing-not-required" }
+          uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --expect host-windows-winrm-basic-auth @signing --allow host-windows-service-unquoted-path --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
         shell: powershell
@@ -318,7 +323,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --only
+          uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --expect host-windows-share-writable-by-everyone --expect host-windows-share-open-to-everyone --expect host-windows-smb-signing-not-required --expect host-windows-winrm-unencrypted --expect host-windows-winrm-basic-auth --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()
@@ -332,6 +337,8 @@ jobs:
           Get-LocalUser | Where-Object { "$($_.SID)" -like "*-501" } | Disable-LocalUser
           Remove-LocalUser -Name "aisec-nopw", "aisec-pw" -ErrorAction SilentlyContinue
           sc.exe delete "aisec-unquoted" | Out-Null
+          Remove-SmbShare -Name "aisec-open", "aisec-read" -Force -ErrorAction SilentlyContinue
+          Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

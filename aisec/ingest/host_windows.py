@@ -30,6 +30,29 @@ documents of that value; the three real machines of the CI and a machine set wro
   system drive lets Authenticated Users create folders, not files, and a folder made there gives them Modify on
   itself and on what it holds; that is how GitHub's own images have a service whose program anyone can replace.
 
+* shares a group anyone is in may reach (#451). What a share gives is what both its own permissions
+  (``Get-SmbShareAccess``: Full, Change or Read, allowed or denied) and the permissions of its folder allow, so a
+  share is called writable only when both say so. Over the network an account is in Everyone, Authenticated Users,
+  Users and Network, a guest in Guests, and no account at all is Anonymous Logon (Microsoft's "Security
+  identifiers"); Interactive is the group of who signs in on the machine itself. Read on real machines: every
+  administrative share (ADMIN$, C$, IPC$) gives Full to Administrators, Backup Operators and Interactive, so those
+  shares are left aside; and an account that is not an administrator reads the permissions of the shares.
+
+* the SMB server (#452), from ``Get-SmbServerConfiguration``. Signing: "SMB 2.02 and later signing is controlled
+  solely by being required or not", and ``RequireSecuritySignature``: "If the returned information is True, then SMB
+  signing is enabled". Windows Server does not require it of its clients by default: read on real machines, False
+  on Windows Server 2022 and 2025, True on Windows 11; what Windows Server 2025 changed is the other side, "SMB
+  signing is now required by default for all SMB outbound connections". SMB 1: "To guarantee that SMB 3.1.1
+  clients always use SMB Encryption to access encrypted shares, you must disable the SMB 1.0 server". No machine of
+  the CI could have it turned on ("The specified service does not exist"): that rule rests on the documentation.
+
+* WinRM (#453), from the WSMan drive, which gives the values in effect. The service's ``Basic``: "Allows the WinRM
+  service to use Basic authentication. The default is False", a scheme where "the user name and password are sent
+  in clear text to the server or proxy"; ``AllowUnencrypted``: "The default is False", and "Allowing unencrypted
+  traffic isn't considered secure". Read on real machines: the drive answers an administrator while the service
+  runs ("Cannot find path" otherwise, and the service is not started by the question); GitHub's own images accept
+  Basic. The listeners are recorded, and the firewall is not judged: its rules are not read.
+
 Severities are aisec's own. What the rules cannot see is said: the rules of the firewall are not read, so a port
 that listens on every address may still be filtered; a part that could not be read gives a ``not-tested`` finding.
 The rule on "other ports that listen publicly" of a Linux host is not applied: a Windows host always listens on
@@ -47,10 +70,18 @@ RDP_PORT = 3389
 NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "listening": "the listening ports",
           "remote_desktop": "the Remote Desktop setting",
           "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
-          "service_paths": "who may write the programs of the services"}
+          "service_paths": "who may write the programs of the services",
+          "shares": "the shares", "smb_server": "how the SMB server is set"}
+# parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
+WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
+         "winrm_settings": "what the WinRM service accepts"}
 SET_BY = {0: "set on the host", 1: "set by a Group Policy", 2: "the default"}      # PolicySource..., as documented
 # the groups any account of the host is in (Microsoft's "Security identifiers"); the script keeps the rights of these only
 BROAD = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-4": "Interactive"}
+# the groups an account is in when it comes over the network, and the ones of a guest and of no account at all
+NETWORK = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-2": "Network",
+           "S-1-5-32-546": "Guests", "S-1-5-7": "Anonymous Logon"}
+DOMAIN = {"513": "Domain Users", "514": "Domain Guests", "515": "Domain Computers"}     # the end of their SID
 WRITE = 2       # FileSystemRights: WriteData on a file, CreateFiles on a folder (the same bit)
 
 
@@ -105,6 +136,9 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         _remote_desktop_settings(windows.get("remote_desktop_settings") or [], add, not_tested, "remote_desktop_settings" in unread)
 
     _services(windows, add, not_tested, "service_paths" in unread)
+    _shares(windows, add, not_tested, unread)
+    _smb_server(windows, add, not_tested, unread)
+    _winrm(windows, add, not_tested, unread)
 
     # the local accounts
     users = windows.get("users") or []
@@ -212,10 +246,160 @@ def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
         if "InheritOnly" in str(rule.get("propagation") or "") or not isinstance(rights, int) or not rights & WRITE:
             continue
         if str(rule.get("type")) == "Allow":
-            allowed.append(BROAD.get(str(rule.get("sid")), str(rule.get("sid"))))
+            allowed.append(BROAD.get(str(rule.get("sid"))) or network_group(rule.get("sid")) or str(rule.get("sid")))
         else:
             denied = True
     return sorted(set(allowed)), denied
+
+
+def network_group(sid) -> str | None:
+    """The name of a group an account that comes over the network is in, for its SID; None for any other account."""
+    sid = str(sid or "")
+    domain = re.fullmatch(r"S-1-5-21-[0-9-]+-(51[345])", sid)
+    return NETWORK.get(sid) or (DOMAIN[domain.group(1)] if domain else None)
+
+
+def _shares(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    """Shares a group anyone is in may reach: changed when the share and its folder both allow it, open otherwise."""
+    shares = [s for s in windows.get("shares") or [] if not s.get("special")]
+    if not shares:
+        return
+    if "share_access" in unread or "share_access" not in windows:
+        why = unread.get("share_access") or "not in the inventory: one written before aisec read it"
+        not_tested("share_access", f"who may reach the {len(shares)} share(s) of the host could not be read "
+                                   f"({why}): the rules on shares did not run.")
+        return
+    folders = {str(e.get("path") or "").lower(): e for e in windows.get("share_paths") or []}
+    blind = []
+    for share in shares:
+        name, path = str(share.get("name")), str(share.get("path") or "")
+        entries = [e for e in windows.get("share_access") or [] if str(e.get("share")) == name]
+        broad = [(network_group(e.get("sid")), str(e.get("type")), str(e.get("right")))
+                 for e in entries if network_group(e.get("sid"))]
+        if not [1 for _, kind, _ in broad if kind == "Allow"]:
+            continue
+        said = "; ".join(f"{e.get('account')}: {e.get('type')} {e.get('right')}" for e in entries)
+        if any(kind != "Allow" or right not in ("Full", "Change", "Read") for _, kind, right in broad):
+            blind.append(f"{name} (its permissions deny a group anyone is in, or give a right that is neither Full, "
+                         f"Change nor Read: {said})")
+            continue
+        everyone = sorted({group for group, _, _ in broad})
+        changers = sorted({group for group, _, right in broad if right in ("Full", "Change")})
+        if not changers:
+            add("host-windows-share-open-to-everyone", Severity.LOW,
+                f"The share {name} can be read by {_names(everyone)}",
+                f"The permissions of the share {name} ({path}) let {_names(everyone)} read it: any account that "
+                "reaches the host over the network is in such a group. What they read is what the permissions of "
+                "the folder give them. Keep it if the share is meant to be public; otherwise give it to the groups "
+                "that need it (Grant-SmbShareAccess, Revoke-SmbShareAccess).",
+                f"share {name}", category="exposure", evidence=said)
+            continue
+        folder = folders.get(path.lower())
+        if "share_paths" in unread or folder is None or folder.get("error") or not folder.get("exists"):
+            blind.append(f"{name} (the share lets {_names(changers)} change it, and who may write its folder {path} "
+                         f"was not read: {unread.get('share_paths') or (folder or {}).get('error') or 'not in the inventory'})")
+            continue
+        writers, denied = who_may_write(folder)
+        if denied:
+            blind.append(f"{name} (the share lets {_names(changers)} change it; on its folder {path} a rule denies "
+                         "writing to a group anyone is in and another may allow it)")
+        elif writers:
+            add("host-windows-share-writable-by-everyone", Severity.MEDIUM,
+                f"The share {name} can be changed by {_names(changers)}",
+                f"The permissions of the share {name} let {_names(changers)} change it, and its folder ({path}) can "
+                f"be written by {_names(writers)}: both have to allow it, and both do. Any account that reaches the "
+                "host over the network can add, replace or delete files there. Give the share and the folder to "
+                "the groups that need them (Grant-SmbShareAccess, Revoke-SmbShareAccess; the Security tab of the "
+                "folder).", f"share {name}", category="exposure",
+                evidence=f"share: {said}; folder {path}: writable by {_names(writers)}")
+        else:
+            add("host-windows-share-open-to-everyone", Severity.LOW,
+                f"The share {name} is open to {_names(everyone)}, and its folder is what limits them",
+                f"The permissions of the share {name} let {_names(changers)} change it. The permissions of its "
+                f"folder ({path}) do not let a group anyone is in write there, and they are what holds: a change "
+                "of the folder's permissions would open the share. Give the share to the groups that need it "
+                "(Grant-SmbShareAccess, Revoke-SmbShareAccess).",
+                f"share {name}", category="exposure", evidence=f"share: {said}; folder {path}: no broad group may write")
+    if blind:
+        not_tested("share_access", f"{len(blind)} share(s) these rules could not decide: " + "; ".join(blind[:8])
+                   + ("; ..." if len(blind) > 8 else "") + ".")
+
+
+def _smb_server(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    """SMB 1 enabled, and signing not required of the clients."""
+    smb = windows.get("smb_server")
+    if not isinstance(smb, dict):
+        if "smb_server" not in unread:          # read and refused is said once, with the parts every host needs
+            not_tested("smb_server", "how the SMB server is set is not in the inventory (one written before aisec "
+                                     "read it): the rules on it did not run.")
+        return
+    server = [s for s in windows.get("services") or [] if str(s.get("name")).lower() == "lanmanserver"]
+    if server and str(server[0].get("state")) != "Running":
+        return                                  # the Server service does not run: nothing is shared
+    smb1, signing = smb.get("smb1_enabled"), smb.get("signing_required")
+    if smb1 is True:
+        add("host-windows-smb1-enabled", Severity.MEDIUM, "The SMB server accepts SMB 1",
+            "The SMB server of the host has SMB 1 enabled. That version has neither the encryption nor the "
+            "protection against a downgrade of the later ones; Microsoft: \"To guarantee that SMB 3.1.1 clients "
+            "always use SMB Encryption to access encrypted shares, you must disable the SMB 1.0 server\". Disable "
+            "it (Set-SmbServerConfiguration -EnableSMB1Protocol $false) once no client needs it.",
+            "SMB server", category="network", evidence="EnableSMB1Protocol: True")
+    if signing is False:
+        add("host-windows-smb-signing-not-required", Severity.MEDIUM, "The SMB server does not require signing",
+            "The SMB server accepts sessions that are not signed (RequireSecuritySignature is False): someone "
+            "placed between a client and this host can alter what they exchange, or relay a sign-in to it. It is "
+            "how Windows Server is shipped: Windows Server 2025 requires signing of the connections it makes, not "
+            "of the ones it receives, and Windows 11 requires both. Require it (Set-SmbServerConfiguration "
+            "-RequireSecuritySignature $true); Microsoft notes that it \"also disables guest access to shares\".",
+            "SMB server", category="network", evidence="RequireSecuritySignature: False")
+    undecided = [f"{name} ({value!r})" for name, value in (("EnableSMB1Protocol", smb1), ("RequireSecuritySignature", signing))
+                 if not isinstance(value, bool)]
+    if undecided:
+        not_tested("smb_server", "the SMB server gave a value that is neither True nor False for "
+                                 + ", ".join(undecided) + ": the rule on it did not decide.")
+
+
+def _winrm(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    """What the WinRM service accepts, on a host where it runs: unencrypted traffic, Basic authentication."""
+    winrm = windows.get("winrm") or {}
+    if str(winrm.get("status")) != "Running":
+        return                                  # stopped, or not read: nothing answers, or said with the other parts
+    listeners = winrm.get("listeners")
+    if isinstance(listeners, list) and not [1 for item in listeners if item.get("enabled") is not False]:
+        return                                  # the service runs and listens nowhere
+    settings = winrm.get("settings")
+    if not isinstance(settings, dict):
+        why = unread.get("winrm_settings") or "not in the inventory: one written before aisec read it"
+        not_tested("winrm_settings", f"the WinRM service runs and what it accepts could not be read ({why}). The "
+                                     "WSMan drive, which gives it, answers an administrator. The rules on WinRM "
+                                     "did not run.")
+        return
+    where = ", ".join(f"{item.get('transport')} {item.get('port')} on {item.get('address')}" for item in listeners or [])
+    heard = f"; listeners: {where}" if where else ""
+    basic, clear = settings.get("basic"), settings.get("allow_unencrypted")
+    if clear is True:
+        add("host-windows-winrm-unencrypted", Severity.HIGH if basic is True else Severity.MEDIUM,
+            "WinRM accepts unencrypted traffic" + (" and Basic authentication" if basic is True else ""),
+            "The WinRM service of the host accepts requests that are not encrypted (AllowUnencrypted is true; "
+            "Microsoft's default is False, and \"Allowing unencrypted traffic isn't considered secure\"). "
+            + ("It also accepts Basic authentication, where \"the user name and password are sent in clear "
+               "text\": a password can cross the network as it is. " if basic is True else
+               "What is sent to the host for remote management can be read and altered on the way. ")
+            + "Refuse it (Set-Item WSMan:\\localhost\\Service\\AllowUnencrypted $false).",
+            "WinRM service", category="network", evidence=f"AllowUnencrypted: true; Basic: {str(basic).lower()}{heard}")
+    if basic is True:
+        add("host-windows-winrm-basic-auth", Severity.LOW, "WinRM accepts Basic authentication",
+            "The WinRM service of the host accepts Basic authentication (Microsoft's default is False): the user "
+            "name and the password themselves are sent, protected only by the encryption of the connection, and "
+            "the passwords of local accounts can be tried against the service. "
+            + ("" if clear is True else "This host refuses unencrypted traffic, which keeps them off the network "
+               "in clear. ")
+            + "Turn it off where Kerberos or Negotiate is enough (Set-Item WSMan:\\localhost\\Service\\Auth\\Basic $false).",
+            "WinRM service", category="identity", evidence=f"Basic: true; AllowUnencrypted: {str(clear).lower()}{heard}")
+    undecided = [name for name, value in (("Basic", basic), ("AllowUnencrypted", clear)) if not isinstance(value, bool)]
+    if undecided:
+        not_tested("winrm_settings", "the WinRM service gave a value that is neither true nor false for "
+                                     + ", ".join(undecided) + ": the rule on it did not decide.")
 
 
 def _services(windows: dict, add: Callable, not_tested: Callable, unread: bool) -> None:

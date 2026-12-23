@@ -7,6 +7,22 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: shares anyone may reach.** The inventory reads who may reach each share (the account by its name
+  and its identifier) and, for a share that is not an administrative one, who may write its folder.
+  `host-windows-share-writable-by-everyone` (medium) when the share and its folder both let a group anyone is in
+  change it; `host-windows-share-open-to-everyone` (low) when the share is open and the folder is what limits it, or
+  when it can only be read. A rule that denies, a folder that was not read: said as not decided. Written from
+  what real Windows Server 2022, 2025 and Windows 11 machines returned, and checked on one set wrong on purpose.
+  (#451)
+- **Windows hosts: the SMB server.** `host-windows-smb-signing-not-required` (medium) when the server accepts
+  sessions that are not signed, and `host-windows-smb1-enabled` (medium). Read on real machines: Windows Server
+  2022 and 2025 do not require signing of their clients as shipped, Windows 11 does; the finding says it is the
+  default. No machine of the CI accepted to turn SMB 1 on: that rule rests on Microsoft's documentation. (#452)
+- **Windows hosts: WinRM.** Where the service runs: `host-windows-winrm-unencrypted` (medium; high when Basic
+  authentication is accepted too) and `host-windows-winrm-basic-auth` (low), from the values in effect, with the
+  listeners in the evidence. The settings are given to an administrator while the service runs: read by another
+  account they are reported as not looked at, never as nothing to report. (#453)
+
 - **Roll back a Kubernetes fix from its page.** With `aisec dashboard --apply`, the page of a quarantine that was
   applied shows the dry run of its rollback and the rollback itself, asked with the key and the number of the fix
   typed again. It is the function `aisec approvals rollback` runs. A fix of a kind that has no rollback is told

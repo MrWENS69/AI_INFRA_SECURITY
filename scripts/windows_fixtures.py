@@ -51,6 +51,14 @@ def clean(raw: dict, system_services: bool) -> tuple[dict, set[str]]:
     raw["services"]["value"] = [s for s in raw["services"]["value"] if s["Name"] in kept]
     if isinstance(raw.get("service_paths"), dict) and raw["service_paths"].get("ok"):
         raw["service_paths"]["value"] = service_paths(raw["service_paths"]["value"], raw["services"]["value"])
+    # who may reach the shares (#451): an account of the machine is renamed as the others are, a well-known group
+    # ("BUILTIN\\Administrators", "Everyone") is kept as the host names it
+    if isinstance(raw.get("share_access"), dict) and raw["share_access"].get("ok"):
+        for entry in raw["share_access"]["value"]:
+            if str(entry.get("account")).split("\\")[0] in machines:
+                entry["account"] = "WIN-LAB\\" + account(entry["account"])
+            if entry.get("sid"):
+                entry["sid"] = identifier(entry["sid"])
     software = [s for s in raw["software"]["value"] if s.get("DisplayVersion")
                 and not IP_LIKE.match(str(s["DisplayVersion"])) and str(s["DisplayName"]).isascii()]
     raw["software"]["value"] = software[:8]

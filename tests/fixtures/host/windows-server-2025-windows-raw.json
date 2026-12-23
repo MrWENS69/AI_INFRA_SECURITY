@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": true,
- "collected_at": "2026-12-23T00:29:19Z",
+ "collected_at": "2026-12-23T10:19:00Z",
  "version": {
   "value": [
    {
@@ -206,7 +206,7 @@
     "State": "Running",
     "StartMode": "Auto",
     "StartName": "LocalSystem",
-    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe\""
+    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe\""
    },
    {
     "Name": "WinRM",
@@ -262,9 +262,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T00:28:00Z",
-    "PasswordExpires": "2027-02-03T00:28:00Z",
-    "LastLogon": "2026-12-23T00:29:09Z",
+    "PasswordLastSet": "2026-12-23T10:17:53Z",
+    "PasswordExpires": "2027-02-03T10:17:53Z",
+    "LastLogon": "2026-12-23T10:18:46Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -335,17 +335,127 @@
   ],
   "ok": true
  },
+ "share_access": {
+  "value": [
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   }
+  ],
+  "ok": true
+ },
+ "share_paths": {
+  "value": [],
+  "ok": true
+ },
+ "smb_server": {
+  "value": [
+   {
+    "EnableSMB1Protocol": false,
+    "EnableSMB2Protocol": true,
+    "RequireSecuritySignature": false,
+    "EncryptData": false,
+    "RejectUnencryptedAccess": true
+   }
+  ],
+  "ok": true
+ },
  "listening": {
   "value": [
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3972
+    "OwningProcess": 3832
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3972
+    "OwningProcess": 3832
+   },
+   {
+    "LocalAddress": "192.0.2.10",
+    "LocalPort": 53,
+    "OwningProcess": 992
    },
    {
     "LocalAddress": "::",
@@ -355,12 +465,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1060
+    "OwningProcess": 1068
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1060
+    "OwningProcess": 1068
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -375,52 +485,52 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 4132
+    "OwningProcess": 4084
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 2000
+    "OwningProcess": 1984
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 2000
+    "OwningProcess": 1984
    },
    {
     "LocalAddress": "0.0.0.0",
@@ -596,7 +706,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
     "kind": "folder",
     "exists": true,
     "error": null,
@@ -622,7 +732,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe",
     "kind": "file",
     "exists": true,
     "error": null,
@@ -907,6 +1017,38 @@
     "Name": "WinRM",
     "Status": "Running",
     "StartType": "Automatic"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_settings": {
+  "value": [
+   {
+    "AllowUnencrypted": "false",
+    "AllowRemoteAccess": "true",
+    "Basic": "true",
+    "Kerberos": "true",
+    "Negotiate": "true",
+    "Certificate": "false",
+    "CredSSP": "false",
+    "CbtHardeningLevel": "Relaxed"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_listeners": {
+  "value": [
+   {
+    "Transport": "HTTPS",
+    "Address": "*",
+    "Port": "5986",
+    "Enabled": "true"
+   },
+   {
+    "Transport": "HTTP",
+    "Address": "*",
+    "Port": "5985",
+    "Enabled": "true"
    }
   ],
   "ok": true

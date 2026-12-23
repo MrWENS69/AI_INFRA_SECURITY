@@ -2048,9 +2048,9 @@ uv run aisec recon host --target ssh://<user>@<host> --name srv-01 --authorized 
 One read-only script (`aisec/data/windows_inventory.ps1`) is run with Windows PowerShell 5.1, which a
 Windows host has without installing anything. It reads the system and its full build, the installed
 software, the services with their account and command line, the local administrators and users, the
-firewall profiles, the shares, the listening ports, remote desktop and WinRM. It was written from what a
-probe returned on real Windows Server 2022 and 2025 machines, and it runs for real in the CI on both and
-on a Windows 11 machine.
+firewall profiles, the shares and who may reach them, how the SMB server is set, the listening ports,
+remote desktop, and WinRM with what it accepts. It was written from what a probe returned on real Windows
+Server 2022 and 2025 machines, and it runs for real in the CI on both and on a Windows 11 machine.
 
 What the inventory holds, and what it does not:
 
@@ -2087,11 +2087,26 @@ documents of that value; the severities are aisec's own.
 | `host-windows-service-program-writable` | the program of a service can be written by a group any account is in | `FileSystemRights`, `WriteData`: "the right to open and write to a file" |
 | `host-windows-service-unquoted-path` | the path of a service has a space and no quotes (low), and one of the files Windows tries first can be created (as above) | `CreateService`: "If the path contains a space, it must be quoted so that it is correctly interpreted" |
 | `host-windows-service-program-missing` | the program of a service is not there and such a group can create it | the same right, on its folder |
+| `host-windows-share-writable-by-everyone` (medium) | a share that is not an administrative one lets a group anyone is in change it, and its folder lets such a group write | what a share gives is what both its permissions and those of its folder allow |
+| `host-windows-share-open-to-everyone` (low) | such a share is open to such a group, to read, or to change while its folder does not let them write | as above |
+| `host-windows-smb1-enabled` (medium) | the SMB server has `EnableSMB1Protocol` True | "you must disable the SMB 1.0 server" |
+| `host-windows-smb-signing-not-required` (medium) | the SMB server has `RequireSecuritySignature` False | "SMB 2.02 and later signing is controlled solely by being required or not" |
+| `host-windows-winrm-unencrypted` (medium; high when Basic is accepted too) | the WinRM service runs and `AllowUnencrypted` is true | "The default is False"; "Allowing unencrypted traffic isn't considered secure" |
+| `host-windows-winrm-basic-auth` (low) | the WinRM service runs and accepts Basic authentication | "The default is False"; with Basic "the user name and password are sent in clear text" |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,
-Windows 11), on which only Remote Desktop is reported, and one set wrong on purpose, on which every rule
-must fire. The test fixtures are the outputs of those machines, cleaned by `scripts/windows_fixtures.py`.
+Windows 11) and one set wrong on purpose, on which every rule must fire but the one on SMB 1, which that
+machine refused to turn on ("The specified service does not exist"): that rule rests on Microsoft's
+documentation only. The test fixtures are the outputs of those machines, cleaned by
+`scripts/windows_fixtures.py`.
+
+What the machines as GitHub ships them report, so that the first run on your own hosts is not a surprise:
+Remote Desktop that listens; WinRM that accepts Basic authentication, which GitHub's images turn on; and,
+on Windows Server 2022 and 2025, an SMB server that does not require signing. That last one is how Windows
+Server is shipped: Windows Server 2025 requires signing of the connections it makes, not of the ones it
+receives, and Windows 11 requires both. It is a default, and it is still what lets a sign-in be relayed to
+the host.
 
 What these rules do not see, so that a host with no finding is read for what it is:
 
@@ -2119,7 +2134,25 @@ What these rules do not see, so that a host with no finding is read for what it 
   weighed: a rule that denies against one that allows (reported as not decided), the rights given to one
   named account, and a folder next to a program where a file could be added. An account that is not an
   administrator is not given the command line of two system services: they are listed as not decided;
-- not looked at yet: shares, WinRM.
+- for the shares, the administrative ones (`ADMIN$`, `C$`, `IPC$`) are left aside: on every real machine
+  they give full control to Administrators, Backup Operators and Interactive. For the others the inventory
+  reads the permissions of the share and, on its folder, what the groups an account is in over the network
+  are granted (Everyone, Authenticated Users, Users, Network, Guests, Anonymous Logon, and the users, guests
+  and computers of a domain). A share is called writable only when both allow it. Not weighed: a rule that
+  denies against one that allows (reported as not decided), a right that is neither Full, Change nor Read,
+  what a named account or a narrower group is given, and the files below the folder, whose permissions can
+  differ from its own;
+- for WinRM, the settings come from the `WSMan:` drive, which gives the values in effect. Read on real
+  machines: it answers an administrator, while the service runs. An account that is not an administrator
+  gets "Cannot find path", and so does anyone when the service is stopped (the question does not start it).
+  Where the service runs and its settings were not read, the finding says "not looked at"; where it is
+  stopped there is nothing to report. The listeners are recorded (transport, address, port) and not judged,
+  and whether the firewall lets them in is not known: its rules are not read. Client-side settings and
+  certificate mapping are not read;
+- for the SMB server, only what `Get-SmbServerConfiguration` gives of SMB 1 and of signing is used.
+  Encryption (`EncryptData`, `RejectUnencryptedAccess`) is recorded and not judged: Microsoft leaves it
+  off by default and per share. The client side of the host (what it requires of the servers it reaches)
+  is not read.
 
 ### Windows hosts: the security updates that are missing
 

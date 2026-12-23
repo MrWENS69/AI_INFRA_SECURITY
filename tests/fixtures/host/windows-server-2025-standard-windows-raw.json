@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": false,
- "collected_at": "2026-12-23T00:29:34Z",
+ "collected_at": "2026-12-23T10:20:17Z",
  "version": {
   "value": [
    {
@@ -222,7 +222,7 @@
     "State": "Running",
     "StartMode": "Auto",
     "StartName": "LocalSystem",
-    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe\""
+    "PathName": "\"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe\""
    },
    {
     "Name": "WinRM",
@@ -260,9 +260,9 @@
     "Name": "labuser",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T00:29:19Z",
-    "PasswordExpires": "2027-02-03T00:29:19Z",
-    "LastLogon": "2026-12-23T00:29:19Z",
+    "PasswordLastSet": "2026-12-23T10:19:56Z",
+    "PasswordExpires": "2027-02-03T10:19:56Z",
+    "LastLogon": "2026-12-23T10:19:56Z",
     "SID": "S-1-5-21-0-0-0-1003"
    },
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T00:27:57Z",
-    "PasswordExpires": "2027-02-03T00:27:57Z",
-    "LastLogon": "2026-12-23T00:29:09Z",
+    "PasswordLastSet": "2026-12-23T10:18:38Z",
+    "PasswordExpires": "2027-02-03T10:18:38Z",
+    "LastLogon": "2026-12-23T10:19:41Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -360,22 +360,127 @@
   ],
   "ok": true
  },
+ "share_access": {
+  "value": [
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "ADMIN$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "C$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "D$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Administrators",
+    "sid": "S-1-5-32-544",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "BUILTIN\\Backup Operators",
+    "sid": "S-1-5-32-551",
+    "type": "Allow",
+    "right": "Full"
+   },
+   {
+    "share": "IPC$",
+    "account": "NT AUTHORITY\\INTERACTIVE",
+    "sid": "S-1-5-4",
+    "type": "Allow",
+    "right": "Full"
+   }
+  ],
+  "ok": true
+ },
+ "share_paths": {
+  "value": [],
+  "ok": true
+ },
+ "smb_server": {
+  "value": [
+   {
+    "EnableSMB1Protocol": false,
+    "EnableSMB2Protocol": true,
+    "RequireSecuritySignature": false,
+    "EncryptData": false,
+    "RejectUnencryptedAccess": true
+   }
+  ],
+  "ok": true
+ },
  "listening": {
   "value": [
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 3992
+    "OwningProcess": 3932
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 3992
+    "OwningProcess": 3932
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 4352
+    "OwningProcess": 3732
    },
    {
     "LocalAddress": "::",
@@ -385,12 +490,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1064
+    "OwningProcess": 1080
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1064
+    "OwningProcess": 1080
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -405,62 +510,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 4108
+    "OwningProcess": 3884
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 2004
+    "OwningProcess": 2024
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 2004
+    "OwningProcess": 2024
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1296
+    "OwningProcess": 1288
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1296
+    "OwningProcess": 1288
    },
    {
     "LocalAddress": "::",
@@ -626,7 +731,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0",
     "kind": "folder",
     "exists": true,
     "error": null,
@@ -652,7 +757,7 @@
     ]
    },
    {
-    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26110.10-0\\MsMpEng.exe",
+    "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MsMpEng.exe",
     "kind": "file",
     "exists": true,
     "error": null,
@@ -940,5 +1045,13 @@
    }
   ],
   "ok": true
+ },
+ "winrm_settings": {
+  "error": "ItemNotFoundException: Cannot find path 'WSMan:\\localhost\\Service\\AllowUnencrypted' because it does not exist.",
+  "ok": false
+ },
+ "winrm_listeners": {
+  "error": "ItemNotFoundException: Cannot find path 'localhost\\Listener' because it does not exist.",
+  "ok": false
  }
 }
