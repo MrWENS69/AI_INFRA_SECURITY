@@ -80,6 +80,10 @@ documents of that value; the three real machines of the CI and a machine set wro
 * a password kept for automatic logon (#472): "the password is stored in the registry in plain text ... can be
   remotely read by the Authenticated Users group". GitHub's images have one. It is never read: the script lists
   the names of the values of the key, and only says whether it is there.
+* Microsoft Defender (#473): real-time protection off while Defender is the antivirus that runs (AMRunningMode
+  Normal; in passive mode it stands beside another one), signatures out of date by Microsoft's own flag, and an
+  exclusion that covers a drive or a folder any account can write. A host where Defender does not answer is not
+  looked at, never "a host with no antivirus".
 
 Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
 ``not-tested`` finding.
@@ -101,10 +105,13 @@ NEEDED = {"firewall": "the firewall profiles", "users": "the local accounts", "l
           "remote_desktop_settings": "how Remote Desktop authenticates and encrypts",
           "service_paths": "who may write the programs of the services",
           "shares": "the shares", "smb_server": "how the SMB server is set",
-          "settings": "the hardening settings of the registry"}
+          "settings": "the hardening settings of the registry",
+          "defender_status": "the state of Microsoft Defender"}
 # parts a rule needs only on some hosts (a host that shares something, a host where WinRM runs): said by that rule
 WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "who may write the folders of the shares",
-         "winrm_settings": "what the WinRM service accepts"}
+         "winrm_settings": "what the WinRM service accepts",
+         "defender_preferences": "what Microsoft Defender excludes from scanning",
+         "defender_exclusions": "who may write the folders Microsoft Defender excludes"}
 # the firewall profile a network of that category is on (Get-NetConnectionProfile, NetworkCategory)
 CATEGORY = {"Public": "Public", "Private": "Private", "DomainAuthenticated": "Domain"}
 NAMED = {135: "RPCEPMap"}       # a word Windows uses in a rule in place of a port number
@@ -186,6 +193,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
         _credentials(windows, add)
         _elevation(windows, add)
         _autologon(windows, add)
+    _defender(windows, add, not_tested, unread)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -798,3 +806,71 @@ def _autologon(windows: dict, add: Callable) -> None:
             "password as an LSA secret (Sysinternals Autologon) takes it out of the reach of users.",
             "registry: Winlogon", category="identity",
             evidence=f"DefaultPassword: present (not read); {_said(windows, 'winlogon.AutoAdminLogon')}")
+
+
+# ------------------------------------------------------------------------------------- Microsoft Defender (#473)
+DRIVE = re.compile(r"^[A-Za-z]:\\?$")
+
+
+def _defender(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:
+    status = windows.get("defender")
+    if status is None:
+        if "defender_status" not in unread:
+            not_tested("defender_status", "the state of Microsoft Defender is not in the inventory (one written before "
+                       "aisec read it): whether an antivirus runs was not looked at.")
+        return
+    mode = str(status.get("running_mode") or "")
+    if mode != "Normal":
+        # passive beside another antivirus, EDR in block mode, or not running: what protects the host is not known
+        not_tested("defender_status", f"Microsoft Defender is not the antivirus that runs here (AMRunningMode: {mode or 'not given'}): "
+                   "it stands beside another one, or does not run. Which antivirus protects the host, and how it is "
+                   "set, was not looked at.")
+    elif str(status.get("real_time")) == "False":
+        add("host-windows-defender-realtime-off", Severity.MEDIUM, "Microsoft Defender's real-time protection is off",
+            "Defender is the antivirus that runs on this host (AMRunningMode: Normal) and its real-time protection is "
+            "off: a file is not looked at when it is written or run, only when a scan is asked for. Microsoft: \"We "
+            "recommend that you enable Windows Defender to use real-time protection.\" Turn it back on "
+            "(Set-MpPreference -DisableRealtimeMonitoring $false), and look for who turned it off: it is the first "
+            "thing an intruder does, and what stays behind after a troubleshooting session.",
+            "Microsoft Defender", category="host",
+            evidence=f"RealTimeProtectionEnabled: False; behaviour monitoring: {status.get('behavior_monitor')}; "
+                     f"tamper protection: {status.get('tamper_protected')}")
+    if mode == "Normal" and str(status.get("signatures_out_of_date")) == "True":
+        add("host-windows-defender-signatures-out-of-date", Severity.LOW, "Microsoft Defender's signatures are out of date",
+            f"Defender itself reports its signatures as out of date (DefenderSignaturesOutOfDate), {status.get('signature_age')} "
+            f"day(s) old, last updated {status.get('signatures_updated') or 'at a date that was not read'}. What "
+            "appeared since is not recognised. Check that the host reaches its update source (Update-MpSignature).",
+            "Microsoft Defender", category="host",
+            evidence=f"AntivirusSignatureAge: {status.get('signature_age')}; DefenderSignaturesOutOfDate: True")
+
+    preferences = windows.get("defender_preferences")
+    if preferences is None:
+        if "defender_preferences" not in unread:
+            not_tested("defender_preferences", "what Microsoft Defender excludes from scanning is not in the inventory.")
+        return
+    paths = [str(path) for path in preferences.get("exclusion_paths") or []]
+    hidden = [path for path in paths if path.startswith("N/A:")]
+    if hidden:
+        not_tested("defender_preferences", f"Microsoft Defender does not show its exclusions to this account ({hidden[0]}): "
+                   "run the inventory as an administrator to have them looked at.")
+    known = {str(entry.get("path") or "").lower(): entry for entry in windows.get("defender_exclusions") or []}
+    for path in paths:
+        if path in hidden:
+            continue
+        if DRIVE.match(path):
+            add("host-windows-defender-exclusion-wide", Severity.MEDIUM,
+                f"Microsoft Defender excludes the whole drive {path[:2]} from scanning",
+                f"{path} is in ExclusionPath: \"You can specify a folder to exclude all the files under the folder\" "
+                "(Microsoft), so nothing on that drive is scanned, in real time or on demand. Exclude the folders a "
+                "program needs, not the drive.",
+                f"Defender exclusion {path}", category="host", evidence=f"ExclusionPath: {path}")
+            continue
+        entry = known.get(path.lower())
+        groups, denied = who_may_write(entry if entry and entry.get("exists") else None)
+        if groups and not denied:
+            add("host-windows-defender-exclusion-wide", Severity.MEDIUM,
+                f"Microsoft Defender excludes a folder that {_names(groups)} can write",
+                f"{path} is in ExclusionPath, and {_names(groups)}, the group(s) any account of the host is in, can "
+                "create files in it: what is put there is never scanned. Remove the exclusion, or restrict the "
+                "folder to the account of the program that needs it.",
+                f"Defender exclusion {path}", category="host", evidence=f"ExclusionPath: {path}; {_names(groups)} may write")

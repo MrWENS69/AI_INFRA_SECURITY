@@ -242,7 +242,10 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     # 5 before the hardening settings were read. With them: LSASS is not a protected process (#470), and two things
     # GitHub sets on its images (#471)
     # ... and the password its account is logged on with, kept in the registry (#472)
-    assert "host srv-2022: 9 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    # ... and Defender as GitHub sets it on its server images: real-time protection off, both drives excluded (#473)
+    assert "host srv-2022: 12 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    assert "[medium] Microsoft Defender's real-time protection is off" in printed
+    assert "[medium] Microsoft Defender excludes the whole drive C: from scanning" in printed
     assert "[high] A password is kept in the registry for automatic logon" in printed
     assert "[medium] A local administrator who connects over the network gets full rights" in printed
     assert "[low] Administrators elevate without being asked" in printed
@@ -1179,3 +1182,84 @@ def test_the_password_kept_for_automatic_logon_is_told_by_its_presence_and_never
     inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
     inv["windows"]["settings"]["winlogon.DefaultPassword"] = {"present": False, "value": None, "error": None}
     assert _hardening(inv, "autologon") == {}
+
+
+# ------------------------------------------------------------------------------- Microsoft Defender (#473)
+def _defender(inv: dict) -> list:
+    return sorted((f.rule_id.replace("host-windows-defender-", ""), f.severity.label, f.location)
+                  for f in host.parse(inv) if "defender" in f.rule_id)
+
+
+def test_defender_as_githubs_own_machines_have_it():
+    """Read on the three real machines. GitHub turns real-time protection off on its two server images and leaves
+    it on, with tamper protection, on Windows 11, whose signatures were ten days old that day; the three exclude
+    both drives from scanning."""
+    drives = [("exclusion-wide", "medium", "Defender exclusion C:\\"), ("exclusion-wide", "medium", "Defender exclusion D:\\")]
+    for label in ("windows-server-2022", "windows-server-2025"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        status = inv["windows"]["defender"]
+        assert (status["running_mode"], status["antivirus"], status["real_time"], status["tamper_protected"]) == ("Normal", "True", "False", "False")
+        assert inv["windows"]["defender_preferences"] == {"disable_realtime": "True", "exclusion_paths": ["C:\\", "D:\\"],
+                                                          "exclusion_extensions": [], "exclusion_processes": []}
+        assert _defender(inv) == drives + [("realtime-off", "medium", "Microsoft Defender")]
+        off = next(f for f in host.parse(inv) if f.rule_id == "host-windows-defender-realtime-off")
+        assert off.evidence == "RealTimeProtectionEnabled: False; behaviour monitoring: False; tamper protection: False"
+        assert "We recommend that you enable Windows Defender to use real-time protection" in off.description
+    eleven = windows.parse(_raw("windows-11"), "lab", 1)
+    assert (eleven["windows"]["defender"]["real_time"], eleven["windows"]["defender"]["tamper_protected"]) == ("True", "True")
+    assert _defender(eleven) == drives + [("signatures-out-of-date", "low", "Microsoft Defender")]
+    old = next(f for f in host.parse(eleven) if f.rule_id == "host-windows-defender-signatures-out-of-date")
+    # Microsoft's own flag, with the age Defender gives: no threshold of aisec's
+    assert old.evidence == "AntivirusSignatureAge: 10; DefenderSignaturesOutOfDate: True" and "10 day(s) old" in old.description
+    drive = next(f for f in host.parse(eleven) if f.location == "Defender exclusion C:\\")
+    assert drive.title == "Microsoft Defender excludes the whole drive C: from scanning"
+    assert "You can specify a folder to exclude all the files under the folder" in drive.description
+
+
+def test_what_an_account_that_is_not_an_administrator_reads_of_defender():
+    """A real Windows Server 2025: the state is read, the exclusions are hidden ("N/A: Must be an administrator to
+    view exclusions"). Said as not looked at, and no exclusion is concluded."""
+    inv = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert inv["windows"]["defender_preferences"]["exclusion_paths"] == ["N/A: Must be an administrator to view exclusions"]
+    assert _defender(inv) == [("not-tested:windows-defender-preferences", "info", ""), ("realtime-off", "medium", "Microsoft Defender")]
+    hidden = next(f for f in host.parse(inv) if f.rule_id == "not-tested:windows-defender-preferences")
+    assert "does not show its exclusions to this account (N/A: Must be an administrator to view exclusions)" in hidden.description
+
+
+def test_each_state_of_defender_is_told_apart():
+    def changed(change) -> dict:
+        inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+        change(inv["windows"])
+        return inv
+
+    # in passive mode Defender stands beside another antivirus: its real-time protection being off is not a
+    # finding, and which antivirus protects the host is said as not looked at. The same when it does not run.
+    for mode in ("Passive", "EDR Block Mode", "Not running", ""):
+        inv = changed(lambda w, mode=mode: w["defender"].update(running_mode=mode))
+        assert ("realtime-off", "medium", "Microsoft Defender") not in _defender(inv)
+        blind = next(f for f in host.parse(inv) if f.rule_id == "not-tested:windows-defender-status")
+        assert f"(AMRunningMode: {mode or 'not given'})" in blind.description and "was not looked at" in blind.description
+    # real-time protection on: nothing but the drives
+    assert [rule for rule, _, _ in _defender(changed(lambda w: w["defender"].update(real_time="True")))] == ["exclusion-wide", "exclusion-wide"]
+    # Defender did not answer, or the inventory was written before it was read: not looked at, never "no antivirus"
+    raw = _raw("windows-server-2025")
+    raw["defender_status"] = {"ok": False, "error": "CommandNotFoundException: Get-MpComputerStatus is not recognized"}
+    assert _defender(windows.parse(raw, "lab", 1)) == [("not-tested:windows-defender-status", "info", "")]
+    del raw["defender_status"]
+    absent = windows.parse(raw, "lab", 1)
+    assert _defender(absent) == [("not-tested:windows-defender-status", "info", "")]
+    # an excluded folder: a finding when the groups any account is in can write it, none when they cannot
+    def folder(rules):
+        def change(w):
+            w["defender_preferences"]["exclusion_paths"] = ["C:\\build cache"]
+            w["defender_exclusions"] = [{"path": "C:\\build cache", "kind": "folder", "exists": True, "error": None, "rules": rules}]
+        return change
+    write = {"sid": "S-1-5-32-545", "type": "Allow", "rights": 1245631, "rights_text": "Modify, Synchronize", "inherited": True,
+             "inheritance": "ContainerInherit, ObjectInherit", "propagation": "None"}
+    open_folder = _defender(changed(folder([write])))
+    assert open_folder == [("exclusion-wide", "medium", "Defender exclusion C:\\build cache"), ("realtime-off", "medium", "Microsoft Defender")]
+    title = next(f.title for f in host.parse(changed(folder([write]))) if f.location == "Defender exclusion C:\\build cache")
+    assert title == "Microsoft Defender excludes a folder that Users can write"
+    read_only = dict(write, rights=1179817, rights_text="ReadAndExecute, Synchronize")
+    assert _defender(changed(folder([read_only]))) == [("realtime-off", "medium", "Microsoft Defender")]
+    assert _defender(changed(folder([write, dict(write, type="Deny")]))) == [("realtime-off", "medium", "Microsoft Defender")]

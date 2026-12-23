@@ -2214,6 +2214,9 @@ documents of that value; the severities are aisec's own.
 | `host-windows-remote-uac-filter-off` (medium) | `LocalAccountTokenFilterPolicy` is 1 | "0 This value builds a filtered token. It's the default value. [...] 1 This value builds an elevated token." |
 | `host-windows-always-install-elevated` (high; low when the machine side alone is set) | `AlwaysInstallElevated` is 1 for the machine, and for the account that ran the inventory | "equivalent to granting full administrative rights", in effect when set "under both" keys |
 | `host-windows-autologon-password-stored` (high; medium when automatic logon is off) | the `Winlogon` key has a `DefaultPassword` value (its name is read, never what it holds) | "the password is stored in the registry in plain text. The specific registry key that stores this value can be remotely read by the Authenticated Users group." |
+| `host-windows-defender-realtime-off` (medium) | Defender is the antivirus that runs (`AMRunningMode` Normal) and `RealTimeProtectionEnabled` is False | "We recommend that you enable Windows Defender to use real-time protection" |
+| `host-windows-defender-signatures-out-of-date` (low) | Defender's own `DefenderSignaturesOutOfDate` is True | Microsoft's flag, with the age it gives: no threshold of aisec's |
+| `host-windows-defender-exclusion-wide` (medium) | `ExclusionPath` holds a whole drive, or a folder a group any account is in can write | "You can specify a folder to exclude all the files under the folder" |
 | `host-sensitive-port-public` | a database, a model server, the Docker API... listens on every address | the rule a Linux host has |
 
 They are checked on real machines in the CI: three as GitHub ships them (Windows Server 2022 and 2025,

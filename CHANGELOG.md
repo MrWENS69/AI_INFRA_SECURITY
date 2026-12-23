@@ -7,6 +7,12 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: Microsoft Defender.** The inventory reads whether Defender is the antivirus that runs, its
+  real-time protection, Microsoft's own flag for signatures out of date, and what is excluded from scanning with
+  who may write each excluded folder. Three rules: real-time protection off, signatures out of date, and an
+  exclusion that covers a whole drive or a folder any account can write. Defender in passive mode, or that does
+  not answer, is said as not looked at, never as a host with no antivirus; an account that is not an
+  administrator is not shown the exclusions, and that is said too. (#473)
 - **Windows hosts: a password kept in the registry for automatic logon.** A finding when the `Winlogon` key
   holds a `DefaultPassword` value, high when automatic logon is on. The inventory lists the names of the values
   of the key and never reads that one: no password leaves the host, and a test checks the script cannot read
