@@ -27,6 +27,13 @@ minor version may change Python import paths, never the command line without a n
   change: it reports the scan as not run. (#478)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.5.5. (#479)
 
+### Fixed
+
+- **The packaging pull request no longer rewrites a changelog line that is already there.** The first real run of
+  the workflow, for a release whose formula and PKGBUILD the repository already held, opened a pull request
+  with one change: the changelog line of that version, rewritten without its ticket. The line of the version
+  the script is run for is now left as it is, so that run finds nothing to synchronise. (#490)
+
 ## v0.5.5 - 2026-12-23 - Windows hosts: the firewall in effect, hardening settings, Defender and scheduled tasks
 
 Helm chart 0.3.21 (appVersion 0.5.5).
