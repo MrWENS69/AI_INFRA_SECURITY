@@ -54,6 +54,10 @@ Where to post what:
   The maintainer turns an idea that is taken into an issue;
 - a vulnerability in aisec: privately, as [SECURITY.md](SECURITY.md) says, never in an issue or a discussion.
 
+The branch of a pull request does not stay behind: GitHub deletes it when the pull request is merged, and
+`.github/workflows/branch-cleanup.yml` deletes it when the pull request is closed without being merged (a branch
+of this repository only; "Restore branch" on the page of the pull request brings it back).
+
 A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
 (an approving review, and the checks). Only Dependabot's own updates are approved by a workflow, and
 they still wait for the same rules. Two pull requests are opened by workflows of this repository

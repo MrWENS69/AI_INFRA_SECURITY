@@ -43,6 +43,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **CI: the branch of a pull request closed without being merged is deleted.** GitHub deletes the branch of a merged
+  pull request by itself; the branch of a closed one stayed behind and was deleted by hand. A workflow now
+  deletes it: a branch of this repository only, never the default branch, and not while another open pull
+  request uses it. (#495)
 - **CI: a job that needs a macOS machine no longer runs for a pull request.** GitHub's macOS machines can wait for
   hours, and a pull request then carried a check that never started. The flake, the formula and the published
   packages are still built and installed on macOS: on `main` after the merge, on a schedule, and when the
