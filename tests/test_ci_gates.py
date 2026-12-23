@@ -4,10 +4,13 @@ Two guards. The static one: every environment variable the test suite reads is s
 declared list. The other one is in conftest.py and runs in the CI's full run: a skip for an undeclared reason
 fails the job. Here its logic is tested, and that it really changes the exit status of a run.
 """
+import json
 import re
+import shutil
 import subprocess
 import sys
 
+import pytest
 import yaml
 from conftest import ROOT, SKIPPED_IN_THE_FULL_RUN, undeclared
 
@@ -207,6 +210,24 @@ def test_the_token_of_the_sync_app_is_made_in_two_jobs_and_only_opens_a_pull_req
     # the commit carries no identity written here: without an author and a committer, it is the App's own
     script = (ROOT / "scripts" / "open_sync_pr.py").read_text(encoding="utf-8")
     assert '"author"' not in script and '"committer"' not in script
+
+
+def test_a_finding_the_code_marks_with_its_reason_is_not_uploaded_as_an_alert(tmp_path):
+    """#491. Semgrep writes a finding that a `nosemgrep` marker covers in its SARIF, with a suppression, and GitHub
+    shows it as an open alert all the same. The pipeline drops those before the upload; the filter of the workflow
+    is run here on a small report: the marked result goes, the other stays."""
+    text = (ROOT / ".github" / "workflows" / "security-pipeline.yml").read_text(encoding="utf-8")
+    found = re.search(r"jq '([^']+)' sarif/semgrep\.sarif > sarif/semgrep\.kept\n\s+mv sarif/semgrep\.kept sarif/semgrep\.sarif", text)
+    assert found, "the Semgrep step no longer filters what the code marks"
+    if shutil.which("jq") is None:
+        pytest.skip("jq is not installed")
+    report = tmp_path / "semgrep.sarif"
+    report.write_text(json.dumps({"runs": [{"tool": {"driver": {"name": "Semgrep OSS"}}, "results": [
+        {"ruleId": "marked", "suppressions": [{"kind": "inSource"}]}, {"ruleId": "open"},
+        {"ruleId": "open-too", "suppressions": []}]}]}))
+    out = subprocess.run(["jq", found[1], str(report)], capture_output=True, text=True, check=True).stdout
+    kept = json.loads(out)["runs"][0]
+    assert [result["ruleId"] for result in kept["results"]] == ["open", "open-too"] and kept["tool"]["driver"]["name"] == "Semgrep OSS"
 
 
 def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():

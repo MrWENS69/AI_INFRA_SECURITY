@@ -51,7 +51,8 @@ minor version may change Python import paths, never the command line without a n
 - **The sync scripts say why two remarks of the code scanning do not apply.** Semgrep flagged the SHA-1 that is
   git's own identifier of a file's content, and an address given to urllib whose scheme is checked just above.
   Each of the three lines now carries a marker naming the one rule, with the reason beside it; every other rule
-  still runs on these files. (#491)
+  still runs on these files. Semgrep keeps such a line in its SARIF, with a suppression, and GitHub showed it as
+  an open alert all the same: the pipeline now uploads what the code does not mark. (#491)
 - **The weekly update of `flake.lock` arrives as a pull request.** The job that tells whether nixpkgs moved wrote
   the new lock in an issue, for someone to apply. It now opens, or updates, one pull request that changes
   `flake.lock` alone, with the token of the repository's sync GitHub App, so that the Nix workflow builds it on
