@@ -5,6 +5,11 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- `Formula/ai-infra-sec.rb` is the formula of v0.5.2, the file attached to that release. The contributor guide
+  says when it is refreshed: after a release, in the next pull request. (#440)
+
 ## v0.5.2 - 2026-12-23 - Installable as ai-infra-sec
 
 Helm chart 0.3.18 (appVersion 0.5.2).

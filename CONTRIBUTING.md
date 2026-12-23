@@ -122,7 +122,17 @@ versions and the SHA-256 that `uv.lock` holds. The release workflow attaches the
 (`ai-infra-sec.rb`). `.github/workflows/homebrew.yml` installs the formula of a commit with Homebrew itself, on
 macOS and on Linux, and runs the command.
 
-`Formula/ai-infra-sec.rb` in this repository is the formula of a past release, kept as the reference.
+`Formula/ai-infra-sec.rb` in this repository is the formula of the last release. It is refreshed after a release,
+in the next pull request, with the file of that release (it cannot be in the release's own pull request: the
+SHA-256 of the archive is known once the release is built):
+
+```bash
+curl -fsSLo Formula/ai-infra-sec.rb \
+  https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/ai-infra-sec.rb
+```
+
+The Homebrew workflow then downloads the archive it names and each of its packages, and compares them with
+their SHA-256.
 
 To offer `brew install MrWENS69/tap/ai-infra-sec`, a maintainer creates the repository `MrWENS69/homebrew-tap` and
 puts the formula of the latest release in its `Formula` directory:
