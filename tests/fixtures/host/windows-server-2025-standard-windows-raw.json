@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": false,
- "collected_at": "2026-12-23T15:23:59Z",
+ "collected_at": "2026-12-23T15:54:11Z",
  "version": {
   "value": [
    {
@@ -260,9 +260,9 @@
     "Name": "labuser",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T15:23:35Z",
-    "PasswordExpires": "2027-02-03T15:23:35Z",
-    "LastLogon": "2026-12-23T15:23:35Z",
+    "PasswordLastSet": "2026-12-23T15:53:52Z",
+    "PasswordExpires": "2027-02-03T15:53:52Z",
+    "LastLogon": "2026-12-23T15:53:52Z",
     "SID": "S-1-5-21-0-0-0-1003"
    },
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T15:22:02Z",
-    "PasswordExpires": "2027-02-03T15:22:02Z",
-    "LastLogon": "2026-12-23T15:22:50Z",
+    "PasswordLastSet": "2026-12-23T15:52:43Z",
+    "PasswordExpires": "2027-02-03T15:52:43Z",
+    "LastLogon": "2026-12-23T15:53:37Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -506,17 +506,17 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 4004
+    "OwningProcess": 3976
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 4004
+    "OwningProcess": 3976
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 4176
+    "OwningProcess": 3636
    },
    {
     "LocalAddress": "::",
@@ -546,62 +546,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 4168
+    "OwningProcess": 3836
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1980
+    "OwningProcess": 2004
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1980
+    "OwningProcess": 2004
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1276
+    "OwningProcess": 1300
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1276
+    "OwningProcess": 1300
    },
    {
     "LocalAddress": "::",

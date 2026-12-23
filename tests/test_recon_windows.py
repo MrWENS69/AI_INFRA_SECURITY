@@ -1364,3 +1364,34 @@ def test_tasks_that_were_not_read_are_said():
     rights = windows.parse(raw, "lab", 1)
     assert _task_findings(rights) == [("not-tested:windows-task-paths", "info", "")]
     assert "was not read (UnauthorizedAccessException: denied)" in next(f.description for f in host.parse(rights) if "task-paths" in f.rule_id)
+
+
+def test_every_hardening_rule_fires_on_the_real_machine_set_wrong_on_purpose():
+    """A real Windows Server 2025 on which the CI set what no image has: WDigest, the LM hash, the LAN Manager
+    level, blank passwords, User Account Control, AlwaysInstallElevated for the machine and the account, a
+    scheduled task as SYSTEM whose program is in a folder made at the root of the drive, and that folder excluded
+    from Defender's scans. The rest is how GitHub ships the image."""
+    inv = windows.parse(_raw("windows-server-2025-misconfigured"), "lab", 1)
+    w = inv["windows"]
+    assert [host_windows.setting(w, key) for key in (
+        "wdigest.UseLogonCredential", "lsa.NoLMHash", "lsa.LmCompatibilityLevel", "lsa.LimitBlankPasswordUse", "system.EnableLUA",
+        "installer_machine.AlwaysInstallElevated", "installer_user.AlwaysInstallElevated")] == ["1", "0", "1", "0", "0", "1", "1"]
+    found = [f for f in host.parse(inv) if re.search(HARDENING, f.rule_id)]
+    assert sorted((f.rule_id.replace("host-windows-", ""), f.severity.label) for f in found) == [
+        ("always-install-elevated", "high"), ("autologon-password-stored", "high"), ("blank-passwords-over-network", "medium"),
+        ("defender-exclusion-wide", "medium"), ("defender-exclusion-wide", "medium"), ("defender-exclusion-wide", "medium"),
+        ("defender-realtime-off", "medium"), ("lm-hash-stored", "medium"), ("lsa-protection-off", "low"),
+        ("ntlm-level-low", "medium"), ("remote-uac-filter-off", "medium"), ("task-program-writable", "high"),
+        ("uac-off", "high"), ("wdigest-cleartext", "high")]
+    titles = {f.title for f in found}
+    assert "Windows Installer installs any package with system rights" in titles
+    assert "Microsoft Defender excludes a folder that Authenticated Users can write" in titles
+    assert "The program of the scheduled task \\aisec-task can be replaced by Authenticated Users" in titles
+    # User Account Control off is said once: not also as administrators elevated without a prompt, which this image has
+    assert host_windows.setting(w, "system.ConsentPromptBehaviorAdmin") == "0" and "Administrators elevate without being asked" not in titles
+    # the task and the exclusion as the machine holds them
+    made = next(t for t in w["tasks"] if t["name"] == "aisec-task")
+    assert (made["user"], made["sid"], made["run_level"], made["program"]) == ("SYSTEM", "S-1-5-18", "Highest", "C:\\aisec task dir\\task.exe")
+    assert w["defender_preferences"]["exclusion_paths"] == ["C:\\", "C:\\aisec task dir", "D:\\"]
+    folder = next(e for e in w["defender_exclusions"] if e["path"] == "C:\\aisec task dir")
+    assert host_windows.who_may_write(folder) == (["Authenticated Users"], False)

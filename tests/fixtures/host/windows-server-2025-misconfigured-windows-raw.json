@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.26100.34029",
  "administrator": true,
- "collected_at": "2026-12-23T15:24:06Z",
+ "collected_at": "2026-12-23T15:53:27Z",
  "version": {
   "value": [
    {
@@ -277,8 +277,8 @@
     "Name": "pw-user",
     "Enabled": true,
     "PasswordRequired": false,
-    "PasswordLastSet": "2026-12-23T15:23:38Z",
-    "PasswordExpires": "2027-02-03T15:23:38Z",
+    "PasswordLastSet": "2026-12-23T15:53:12Z",
+    "PasswordExpires": "2027-02-03T15:53:12Z",
     "LastLogon": null,
     "SID": "S-1-5-21-0-0-0-1004"
    },
@@ -304,9 +304,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T15:22:03Z",
-    "PasswordExpires": "2027-02-03T15:22:03Z",
-    "LastLogon": "2026-12-23T15:23:04Z",
+    "PasswordLastSet": "2026-12-23T15:52:00Z",
+    "PasswordExpires": "2027-02-03T15:52:00Z",
+    "LastLogon": "2026-12-23T15:52:43Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -679,23 +679,23 @@
     "authentication": "NotRequired"
    },
    {
-    "name": "{0A0D5706-3AB7-42D1-892A-AF4B4DDC9E5C}",
+    "name": "{05F317EE-14C4-4F16-80DE-4DF1C27A64A2}",
     "group": "File and Printer Sharing (Restrictive)",
     "action": "Allow",
     "profile": "Public",
     "store": "Local",
     "protocol": "TCP",
     "local_port": [
-     "445"
+     "RPCEPMap"
     ],
     "remote_address": [
      "Any"
     ],
-    "program": "System",
+    "program": "C:\\Windows\\system32\\svchost.exe",
     "package": "",
     "package_family": "",
     "app_id": "",
-    "service": "Any",
+    "service": "Rpcss",
     "authentication": "NotRequired"
    },
    {
@@ -719,23 +719,23 @@
     "authentication": "NotRequired"
    },
    {
-    "name": "{94836118-DECD-4548-A9C4-6E0297929C3C}",
+    "name": "{CE76987D-F00C-4C7E-8942-5C5F411C368F}",
     "group": "File and Printer Sharing (Restrictive)",
     "action": "Allow",
     "profile": "Public",
     "store": "Local",
     "protocol": "TCP",
     "local_port": [
-     "RPCEPMap"
+     "445"
     ],
     "remote_address": [
      "Any"
     ],
-    "program": "C:\\Windows\\system32\\svchost.exe",
+    "program": "System",
     "package": "",
     "package_family": "",
     "app_id": "",
-    "service": "Rpcss",
+    "service": "Any",
     "authentication": "NotRequired"
    }
   ],
@@ -965,17 +965,17 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 22,
-    "OwningProcess": 4036
+    "OwningProcess": 3864
    },
    {
     "LocalAddress": "::",
     "LocalPort": 22,
-    "OwningProcess": 4036
+    "OwningProcess": 3864
    },
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 4404
+    "OwningProcess": 3700
    },
    {
     "LocalAddress": "::",
@@ -985,12 +985,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 1072
+    "OwningProcess": 1088
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 1072
+    "OwningProcess": 1088
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -1005,62 +1005,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 4320
+    "OwningProcess": 3904
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 2052
+    "OwningProcess": 2008
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 2052
+    "OwningProcess": 2008
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1288
+    "OwningProcess": 1292
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1288
+    "OwningProcess": 1292
    },
    {
     "LocalAddress": "::",
@@ -1598,8 +1598,8 @@
     "id": "wdigest",
     "name": "UseLogonCredential",
     "key_found": true,
-    "present": false,
-    "value": null,
+    "present": true,
+    "value": "1",
     "error": null
    },
    {
@@ -1615,15 +1615,15 @@
     "name": "NoLMHash",
     "key_found": true,
     "present": true,
-    "value": "1",
+    "value": "0",
     "error": null
    },
    {
     "id": "lsa",
     "name": "LmCompatibilityLevel",
     "key_found": true,
-    "present": false,
-    "value": null,
+    "present": true,
+    "value": "1",
     "error": null
    },
    {
@@ -1631,7 +1631,7 @@
     "name": "LimitBlankPasswordUse",
     "key_found": true,
     "present": true,
-    "value": "1",
+    "value": "0",
     "error": null
    },
    {
@@ -1639,7 +1639,7 @@
     "name": "EnableLUA",
     "key_found": true,
     "present": true,
-    "value": "1",
+    "value": "0",
     "error": null
    },
    {
@@ -1669,17 +1669,17 @@
    {
     "id": "installer_machine",
     "name": "AlwaysInstallElevated",
-    "key_found": false,
-    "present": false,
-    "value": null,
+    "key_found": true,
+    "present": true,
+    "value": "1",
     "error": null
    },
    {
     "id": "installer_user",
     "name": "AlwaysInstallElevated",
-    "key_found": false,
-    "present": false,
-    "value": null,
+    "key_found": true,
+    "present": true,
+    "value": "1",
     "error": null
    },
    {
@@ -1725,6 +1725,7 @@
     "disable_realtime": "True",
     "exclusion_paths": [
      "C:\\",
+     "C:\\aisec task dir",
      "D:\\"
     ],
     "exclusion_extensions": [],
@@ -1765,6 +1766,41 @@
       "rights": 1179817,
       "rights_text": "ReadAndExecute, Synchronize",
       "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec task dir",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
       "inheritance": "ContainerInherit, ObjectInherit",
       "propagation": "None"
      }
@@ -1828,6 +1864,17 @@
     "run_level": "Highest",
     "execute": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent",
     "program": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent",
+    "resolved": true
+   },
+   {
+    "path": "\\",
+    "name": "aisec-task",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Highest",
+    "execute": "C:\\aisec task dir\\task.exe",
+    "program": "C:\\aisec task dir\\task.exe",
     "resolved": true
    },
    {
@@ -1965,6 +2012,67 @@
       "rights_text": "ReadAndExecute, Synchronize",
       "inherited": false,
       "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec task dir",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": -536805376,
+      "rights_text": "-536805376",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\aisec task dir\\task.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-11",
+      "type": "Allow",
+      "rights": 1245631,
+      "rights_text": "Modify, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": true,
+      "inheritance": "None",
       "propagation": "None"
      }
     ]

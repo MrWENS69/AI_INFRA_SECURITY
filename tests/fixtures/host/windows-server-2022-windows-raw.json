@@ -2,7 +2,7 @@
  "format": "aisec-windows-raw/1",
  "powershell": "5.1.20348.6016",
  "administrator": true,
- "collected_at": "2026-12-23T15:23:42Z",
+ "collected_at": "2026-12-23T15:53:22Z",
  "version": {
   "value": [
    {
@@ -287,9 +287,9 @@
     "Name": "labadmin",
     "Enabled": true,
     "PasswordRequired": true,
-    "PasswordLastSet": "2026-12-23T15:21:13Z",
-    "PasswordExpires": "2027-02-03T15:21:13Z",
-    "LastLogon": "2026-12-23T15:22:08Z",
+    "PasswordLastSet": "2026-12-23T15:50:01Z",
+    "PasswordExpires": "2027-02-03T15:50:01Z",
+    "LastLogon": "2026-12-23T15:51:23Z",
     "SID": "S-1-5-21-0-0-0-500"
    },
    {
@@ -562,26 +562,6 @@
     "authentication": "NotRequired"
    },
    {
-    "name": "{AF50A4BB-AC3F-4C4B-9503-D0D86AAFE6ED}",
-    "group": "Desktop App Web Viewer",
-    "action": "Allow",
-    "profile": "Domain, Private, Public",
-    "store": "Local",
-    "protocol": "Any",
-    "local_port": [
-     "Any"
-    ],
-    "remote_address": [
-     "Any"
-    ],
-    "program": "Any",
-    "package": "S-1-15-2-1310292540-1029022339-4008023048-2190398717-53961996-4257829345-603366646",
-    "package_family": "",
-    "app_id": "",
-    "service": "Any",
-    "authentication": "NotRequired"
-   },
-   {
     "name": "{BD0FEE88-B896-43CF-8018-0C4A88226197}",
     "group": "Start",
     "action": "Allow",
@@ -596,6 +576,26 @@
     ],
     "program": "Any",
     "package": "S-1-15-2-515815643-2845804217-1874292103-218650560-777617685-4287762684-137415000",
+    "package_family": "",
+    "app_id": "",
+    "service": "Any",
+    "authentication": "NotRequired"
+   },
+   {
+    "name": "{D47995CB-ED85-49B9-A415-194B236B24D3}",
+    "group": "Desktop App Web Viewer",
+    "action": "Allow",
+    "profile": "Domain, Private, Public",
+    "store": "Local",
+    "protocol": "Any",
+    "local_port": [
+     "Any"
+    ],
+    "remote_address": [
+     "Any"
+    ],
+    "program": "Any",
+    "package": "S-1-15-2-1310292540-1029022339-4008023048-2190398717-53961996-4257829345-603366646",
     "package_family": "",
     "app_id": "",
     "service": "Any",
@@ -767,7 +767,7 @@
    {
     "LocalAddress": "192.0.2.10",
     "LocalPort": 53,
-    "OwningProcess": 3580
+    "OwningProcess": 3676
    },
    {
     "LocalAddress": "::",
@@ -777,12 +777,12 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 135,
-    "OwningProcess": 568
+    "OwningProcess": 584
    },
    {
     "LocalAddress": "::",
     "LocalPort": 135,
-    "OwningProcess": 568
+    "OwningProcess": 584
    },
    {
     "LocalAddress": "192.0.2.10",
@@ -797,62 +797,62 @@
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 1801,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
     "LocalPort": 1801,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2103,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2103,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2105,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2105,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2107,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2107,
-    "OwningProcess": 3692
+    "OwningProcess": 3728
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 2179,
-    "OwningProcess": 1812
+    "OwningProcess": 1808
    },
    {
     "LocalAddress": "::",
     "LocalPort": 2179,
-    "OwningProcess": 1812
+    "OwningProcess": 1808
    },
    {
     "LocalAddress": "0.0.0.0",
     "LocalPort": 3389,
-    "OwningProcess": 1168
+    "OwningProcess": 1152
    },
    {
     "LocalAddress": "::",
     "LocalPort": 3389,
-    "OwningProcess": 1168
+    "OwningProcess": 1152
    },
    {
     "LocalAddress": "::",
