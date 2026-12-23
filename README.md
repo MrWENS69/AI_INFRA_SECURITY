@@ -8,6 +8,35 @@ real exploitability, proposes fixes, applies them only after a human approves, a
 covers the new attack surface that AI brings: agents, their tools (MCP), their documents, their models and the CI
 jobs that run them.
 
+## Install
+
+Three ways, each one exercised by the CI of this repository.
+
+From a checkout, with Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is what the quick start
+below uses:
+
+```bash
+git clone https://github.com/MrWENS69/AI_INFRA_SECURITY.git && cd AI_INFRA_SECURITY
+uv sync
+```
+
+As a container, for amd64 and arm64. The image of each release is signed and carries its SBOM and its build
+provenance; [how to check it, and how to run it on a server](docs/DEPLOY.md):
+
+```bash
+podman pull ghcr.io/mrwens69/aisec:latest             # or: docker pull
+podman run --rm ghcr.io/mrwens69/aisec:latest doctor  # what is available inside the image
+```
+
+In a Kubernetes cluster, with the Helm chart of this repository. It runs the same image and scans the cluster it
+runs in, read-only; [its settings](docs/DEPLOY.md):
+
+```bash
+helm install aisec deploy/helm/aisec --namespace aisec --create-namespace
+```
+
+In a CI job, [the GitHub Action](#in-your-ci-and-before-each-commit) needs no installation.
+
 ## Quick start
 
 ```bash

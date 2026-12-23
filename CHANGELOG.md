@@ -15,6 +15,9 @@ minor version may change Python import paths, never the command line without a n
   `uv.lock` and attached to it; a new workflow installs the formula of a commit with Homebrew itself, on
   macOS and on Linux, and runs the command. `CONTRIBUTING.md` holds the steps. (#429)
 - `aisec --version`.
+- An `Install` section in the README, with the ways that work today: from a checkout, the published container
+  image, the Helm chart. The contributor guide says to limit the `pypi` environment to the branch `main`, and
+  that PyPI does not keep the name between the declaration of the workflow and the first publication. (#433)
 
 ### Changed
 
