@@ -14,6 +14,12 @@ minor version may change Python import paths, never the command line without a n
   the two files are checked as PyPI checks them. A Homebrew formula is written for each release from
   `uv.lock` and attached to it; a new workflow installs the formula of a commit with Homebrew itself, on
   macOS and on Linux, and runs the command. `CONTRIBUTING.md` holds the steps. (#429)
+- `aisec dashboard --apply`: a fix that was approved can be tried (dry run) and applied from its page, through
+  the function `aisec approvals apply` runs. To apply, the form asks for the key and for the number of the fix
+  typed again; one fix at a time; a fix that waits can be tried, not applied. The page of a fix lists what the
+  audit trail holds for it (who decided, each dry run, who applied it, the verification). When the tool refuses
+  or fails, the page says what it said and what is known of what was changed. Off unless asked for. The
+  decision is now a choice then a button: the Enter key in a field of the form approved the fix. (#420)
 - `aisec --version`.
 - An `Install` section in the README, with the ways that work today: from a checkout, the published container
   image, the Helm chart. The contributor guide says to limit the `pypi` environment to the branch `main`, and

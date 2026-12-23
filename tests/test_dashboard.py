@@ -320,11 +320,11 @@ def test_without_the_option_the_page_decides_nothing(kb_path, served):
     kb = KnowledgeBase.read_only(kb_path)
     waiting = kb.proposals("pending-approval")[0]["id"]
     decided = next(p["id"] for p in kb.proposals() if p["status"] != "pending-approval")
-    assert "<form" in dashboard.proposal(kb, str(waiting), True) and "<form" not in dashboard.proposal(kb, str(waiting))
-    assert "<form" not in dashboard.proposal(kb, str(decided), True)
+    assert "<form" in dashboard.proposal(kb, str(waiting), dashboard.DECIDE) and "<form" not in dashboard.proposal(kb, str(waiting))
+    assert "<form" not in dashboard.proposal(kb, str(decided), dashboard.DECIDE)
     for path in ("/", "/findings", "/proposals", "/audit"):
-        assert "<form" not in dashboard.render(kb, path, True)
-        assert "with the key shown in the terminal" in dashboard.render(kb, path, True)
+        assert "<form" not in dashboard.render(kb, path, dashboard.DECIDE)
+        assert "with the key shown in the terminal" in dashboard.render(kb, path, dashboard.DECIDE)
     kb.close()
 
 
@@ -341,3 +341,160 @@ def test_the_command_shows_the_key_in_the_terminal_only_when_asked(kb_path, caps
     # a key per start: the one of an earlier page opens nothing
     assert main(["dashboard", "--kb", str(kb_path), "--port", "0", "--decide"]) == 0
     assert started[2] != started[1]
+
+
+# ---------------------------------------------------------------- step 3: a fix tried, then applied, from its page
+@pytest.fixture()
+def applying(tmp_path):
+    """A page with applying on. The function it is given stands for the one of the command line: it writes the
+    events the executors write, so that the page reads something that happened."""
+    path = tmp_path / "kb.db"
+    args = ["run", "--kb", str(path), "--out", str(tmp_path / "out")]
+    for name in ("prowler-ocsf.json", "trivy.json", "semgrep.json"):
+        args += ["-i", str(FIXTURES / name)]
+    assert main(args) in (0, 1)
+    calls, behaviour = [], {"error": None, "hold": None, "entered": threading.Event()}
+
+    def apply(number: int, execute: bool, who: str) -> None:
+        calls.append((number, execute, who))
+        behaviour["entered"].set()
+        if behaviour["hold"] is not None:
+            behaviour["hold"].wait(10)
+        if behaviour["error"] is not None:
+            raise behaviour["error"]
+        kb = KnowledgeBase(path)
+        try:
+            kb.log(None, "executor", "custodian-dryrun", {"proposal_id": number, "matched": 1})
+            if execute:
+                kb.log(None, "executor", "custodian-executed", {"proposal_id": number, "by": who})
+                kb.set_proposal_status(number, "applied-verified")
+                kb.log(None, "executor", "applied-verified", {"proposal_id": number, "remaining": 0})
+        finally:
+            kb.close()
+
+    httpd = dashboard.server(path, port=0, apply=apply)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield path, httpd.server_address[1], httpd.decision_key, calls, behaviour
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(5)
+
+
+def test_a_fix_is_tried_then_applied_from_its_page_only_once_approved_and_asked_for(applying):
+    path, port, key, calls, _ = applying
+    pid = next(i for i, s in _states(path).items() if s == "pending-approval")
+    who = {"by": "wens", "key": key}
+    page = _get(port, f"/proposal/{pid}")[2]
+    assert "Applying changes the real system." in page                    # the line under the title says what is on
+    # a fix that waits: it can be decided and tried, not applied
+    assert f'<button formaction="/proposal/{pid}/dry-run">Dry run</button>' in page and 'name="confirm"' not in page
+    assert '<input type="radio" name="decision" value="approve">' in page and "<button>Send the decision</button>" in page
+    assert _post(port, f"/proposal/{pid}/dry-run", who)[0:2][0] == 303 and calls == [(pid, False, "wens")]
+    page = _get(port, f"/proposal/{pid}")[2]
+    assert "<h2>What was done</h2>" in page and "<td>custodian-dryrun</td><td>matched: 1</td>" in page
+    status, _, body = _post(port, f"/proposal/{pid}/apply", who | {"confirm": str(pid)})
+    assert status == 409 and f"proposal {pid} is pending-approval: only a fix that was approved is applied" in body
+    # a decision without a choice is not one: the Enter key in a field of the form sends this
+    assert _post(port, f"/proposal/{pid}/decide", who)[0] == 400 and _states(path)[pid] == "pending-approval"
+    assert _post(port, f"/proposal/{pid}/decide", who | {"decision": "approve"})[0] == 303
+    # approved: the page asks for its number before it applies
+    page = _get(port, f"/proposal/{pid}")[2]
+    assert f'<button formaction="/proposal/{pid}/apply">Apply</button>' in page and 'name="confirm"' in page
+    assert 'name="decision"' not in page
+    for confirm in ({}, {"confirm": ""}, {"confirm": str(pid + 1)}, {"confirm": "yes"}, {"confirm": [str(pid), str(pid)]}):
+        status, _, body = _post(port, f"/proposal/{pid}/apply", who | confirm)
+        assert status == 400 and f"to apply fix {pid}, type its number in the form: nothing was run" in body
+    assert calls == [(pid, False, "wens")] and _states(path)[pid] == "approved"
+    status, headers, _ = _post(port, f"/proposal/{pid}/apply", who | {"confirm": str(pid)})
+    assert (status, headers["Location"]) == (303, f"/proposal/{pid}") and calls[-1] == (pid, True, "wens")
+    assert _states(path)[pid] == "applied-verified"
+    page = _get(port, f"/proposal/{pid}")[2]
+    assert "<td>custodian-executed</td><td>by: wens</td>" in page and "<td>applied-verified</td><td>remaining: 0</td>" in page
+    assert "<td>proposal-approved</td><td>by: wens; via: dashboard</td>" in page
+    assert "<form" not in page and "To decide:" not in page              # applied: nothing left to decide or to run
+    # and it is not run twice
+    for action in ("apply", "dry-run"):
+        status, _, body = _post(port, f"/proposal/{pid}/{action}", who | {"confirm": str(pid)})
+        assert status == 409 and f"proposal {pid} is applied-verified" in body
+    assert len(calls) == 2
+
+
+def test_a_request_to_apply_without_the_key_or_from_elsewhere_runs_nothing(applying):
+    path, port, key, calls, _ = applying
+    pid = next(i for i, s in _states(path).items() if s == "pending-approval")
+    assert _post(port, f"/proposal/{pid}/decide", {"by": "wens", "key": key, "decision": "approve"})[0] == 303
+    states, own = _states(path), f"http://127.0.0.1:{port}"
+    good = {"by": "wens", "key": key, "confirm": str(pid)}
+    for action in ("apply", "dry-run"):
+        route = f"/proposal/{pid}/{action}"
+        for code, fields, extra in (
+            (403, {"by": "wens", "confirm": str(pid)}, {}),
+            (403, good | {"key": "guess"}, {}),
+            (403, good, {"Origin": "https://evil.example"}),
+            (403, good, {"Origin": "null"}),
+            (403, good, {"Sec-Fetch-Site": "cross-site"}),
+            (421, good, {"Host": "evil.example", "Origin": own}),
+            (415, json.dumps(good).encode(), {"Content-Type": "application/json"}),
+            (413, good | {"by": "w" * 5000}, {}),
+            (400, good | {"by": ""}, {}),
+        ):
+            status, _, body = _post(port, route, fields, extra)
+            assert status == code, (action, code, status, body)
+        assert _post(port, f"{route}?key={key}", {"by": "wens", "confirm": str(pid)})[0] == 403
+        assert _post(port, f"/proposal/999999/{action}", good)[0] == 404 and _get(port, route)[0] == 404
+    assert calls == [] and _states(path) == states
+
+
+def test_the_page_says_what_the_tool_said_and_runs_one_fix_at_a_time(applying):
+    path, port, key, calls, behaviour = applying
+    pid = next(i for i, s in _states(path).items() if s == "pending-approval")
+    who = {"by": "wens", "key": key, "confirm": str(pid)}
+    assert _post(port, f"/proposal/{pid}/decide", who | {"decision": "approve"})[0] == 303
+    # the fix is not run, and why is known
+    behaviour["error"] = dashboard.Refused("custodian CLI not found (uv tool install c7n ...)")
+    status, _, body = _post(port, f"/proposal/{pid}/dry-run", who)
+    assert (status, body) == (409, "refused: custodian CLI not found (uv tool install c7n ...). Nothing was run\n")
+    # the tool fails: what is known of what was changed depends on what was asked
+    behaviour["error"] = dashboard.Failed("custodian failed (2): \x1b[31mno account answers")
+    status, _, body = _post(port, f"/proposal/{pid}/dry-run", who)
+    assert status == 502 and body == ("the tool failed: custodian failed (2): [31mno account answers. Nothing was "
+                                      "changed: it was a dry run.\n")
+    status, _, body = _post(port, f"/proposal/{pid}/apply", who)
+    assert status == 502 and "It may have failed after changing something: check the target" in body
+    assert _states(path)[pid] == "approved" and [c[1] for c in calls] == [False, False, True]
+    # one at a time: while a fix is being run, another request to run one is refused
+    behaviour["error"], behaviour["hold"] = None, threading.Event()
+    behaviour["entered"].clear()
+    first = []
+    runner = threading.Thread(target=lambda: first.append(_post(port, f"/proposal/{pid}/dry-run", who)[0]))
+    runner.start()
+    assert behaviour["entered"].wait(10)
+    status, _, body = _post(port, f"/proposal/{pid}/apply", who)
+    assert status == 409 and "a fix is being tried or applied from this page" in body
+    assert _get(port, "/findings")[0] == 200                              # reading goes on meanwhile
+    behaviour["hold"].set()
+    runner.join(15)
+    assert first == [303] and len(calls) == 4
+    # and the next one is taken again
+    behaviour["hold"] = None
+    assert _post(port, f"/proposal/{pid}/apply", who)[0] == 303 and _states(path)[pid] == "applied-verified"
+
+
+def test_without_the_option_a_fix_is_not_applied_from_the_page(deciding, capsys, monkeypatch, kb_path):
+    path, port, key = deciding
+    pid = next(i for i, s in _states(path).items() if s == "pending-approval")
+    page = _get(port, f"/proposal/{pid}")[2]
+    assert "Dry run" not in page and "formaction" not in page and "Nothing is applied from this page." in page
+    for action in ("apply", "dry-run"):
+        assert _post(port, f"/proposal/{pid}/{action}", {"by": "wens", "key": key, "confirm": str(pid)})[0] == 404
+    assert _states(path)[pid] == "pending-approval"
+    # the command: applying turns decisions on, shows the key, and says that it changes the real system
+    started = []
+    monkeypatch.setattr(dashboard.ThreadingHTTPServer, "serve_forever", lambda self: started.append(self.decision_key))
+    assert main(["dashboard", "--kb", str(kb_path), "--port", "0", "--apply"]) == 0
+    out = capsys.readouterr().out
+    assert f"asks for this key: {started[0]}" in out and len(started[0]) >= 32 and "read only" not in out
+    assert "applying is on: a fix that was approved can be applied from its page" in out and "the real system" in out

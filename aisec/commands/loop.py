@@ -142,11 +142,32 @@ def cmd_ingest(args) -> int:
     return 0
 
 
+def page_applier(args):
+    """What `aisec approvals apply` runs, for the dashboard: the same function, with what went wrong told in the
+    page's two words (the page does not know the executors)."""
+    from aisec.exports import dashboard
+    from aisec.remediations.custodian import ExecutionRefused
+
+    run = applier(args.kb, args.out, args.region, args.kubeconfig, args.api, args.context)
+
+    def apply(proposal_id: int, execute: bool, who: str) -> dict:
+        try:
+            return run(proposal_id, execute=execute, who=who)
+        except (ExecutionRefused, KeyError, FileNotFoundError) as exc:
+            raise dashboard.Refused(str(exc.args[0] if exc.args else exc)) from exc
+        except (RuntimeError, OSError, ValueError) as exc:
+            raise dashboard.Failed(_tool_said(exc)) from exc
+
+    return apply
+
+
 def cmd_dashboard(args) -> int:
     from aisec.exports import dashboard
 
+    apply = page_applier(args) if args.apply else None
+    deciding = args.decide or args.apply
     try:
-        httpd = dashboard.server(args.kb, args.host, args.port, decide=args.decide)
+        httpd = dashboard.server(args.kb, args.host, args.port, decide=deciding, apply=apply)
     except FileNotFoundError as exc:
         print(f"nothing to show: {exc}", file=sys.stderr)
         return 2
@@ -155,11 +176,14 @@ def cmd_dashboard(args) -> int:
         return 2
     host, port = httpd.server_address[:2]
     print(f"aisec dashboard: http://{'[' + host + ']' if ':' in host else host}:{port}/ "
-          f"({'read only, ' if not args.decide else ''}this machine only; Ctrl+C to stop)")
-    if args.decide:
+          f"({'read only, ' if not deciding else ''}this machine only; Ctrl+C to stop)")
+    if deciding:
         # the one place the key is shown: the terminal of who started the page
         print("decisions are on: approving or refusing a fix from its page asks for this key: "
               + httpd.decision_key, flush=True)
+    if args.apply:
+        print("applying is on: a fix that was approved can be applied from its page, with the same key. "
+              "It changes the real system", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -446,6 +470,15 @@ def register(sub) -> None:
     d.add_argument("--decide", action="store_true",
                    help="a fix that waits can be approved or refused from its page; each decision asks for a key shown "
                         "here when the page starts. Nothing is applied from the page")
+    d.add_argument("--apply", action="store_true",
+                   help="also: a fix that was approved can be tried (dry run) and applied from its page, with the same "
+                        "key and its number typed again. It runs what `aisec approvals apply` runs, with the options "
+                        "below, and changes the real system")
+    d.add_argument("--region", help="--apply: cloud region passed to custodian")
+    d.add_argument("--out", default="out", help="--apply: where custodian output is written")
+    d.add_argument("--kubeconfig", help="--apply (Kubernetes plans): kubeconfig of the cluster the plan was made for")
+    d.add_argument("--context", help="--apply (Kubernetes plans): kubeconfig context")
+    d.add_argument("--api", help="--apply (Kubernetes plans): API URL behind `kubectl proxy`")
     d.set_defaults(fn=cmd_dashboard)
 
     a = sub.add_parser("approvals", help="human approval of destructive remediations")
