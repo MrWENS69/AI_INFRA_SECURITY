@@ -2021,13 +2021,15 @@ uv run aisec recon host --target ssh://<user>@<host> --name srv-01 --authorized 
   `%ProgramData%\ssh`, a file that only administrators and the system may access.
 - **How it is read.** aisec asks the host one question, `echo %OS% $env:OS`. Windows sets `OS` to
   `Windows_NT` for every process: `cmd.exe`, the shell OpenSSH for Windows starts unless the registry says
-  otherwise, writes it for `%OS%`; a Unix shell writes `%OS% :OS`. A host that answers `Windows_NT` is sent
-  the same script as `--local`, on the standard input of
+  otherwise, writes it for `%OS%`; Windows PowerShell, when the registry names it as that shell, for
+  `$env:OS`; a Unix shell writes `%OS% :OS`. A host that answers `Windows_NT` is sent the same script as
+  `--local`, on the standard input of
   `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -`: Microsoft's page says that
   with `-Command -` "the command text is read from standard input". **Nothing is written on the host.**
   `--os windows` or `--os linux` skips the question. The question was chosen by real hosts, not guessed:
-  `uname` answers on a Windows host where Git is installed ("MSYS_NT-10.0-26100"), and a command that
-  starts a second `cmd` (`cmd /c ver`) comes back as `'ver"' is not recognized`.
+  `uname` answers on a Windows host where Git is installed ("MSYS_NT-10.0-26100"); `ver` answers under
+  `cmd.exe` and is not a command for PowerShell; `cmd /c ver` answers under PowerShell and comes back from
+  `cmd.exe` as `'ver"' is not recognized`.
 - **The scope guard is the one of a Linux host**: a host that is not a lab host is refused without
   `--authorized`, before anything is sent, and its host key is checked.
 - **A host that does not answer, refuses the key, or returns something else was not read**: one line
@@ -2036,11 +2038,12 @@ uv run aisec recon host --target ssh://<user>@<host> --name srv-01 --authorized 
   over its own loopback with OpenSSH set up as Microsoft's pages say. A probe sends the script three ways:
   `-Command -` returns the inventory; `-File -`, which the same page documents, does not (PowerShell answers
   as a console would, with its prompts). The inventory read over SSH is then compared with the one read on
-  the host itself: what the machine holds is the same in both.
-- **Not run for real**: a host whose default shell was changed in the registry (the command line has no
-  quote and no special character, so that the shell that answers has nothing to change in it; only
-  `cmd.exe`, the default, answered in the CI); a domain account; an account that is not an administrator
-  over SSH (measured on the host itself, below).
+  the host itself: what the machine holds is the same in both (the system and its build, the updates, the
+  software, the services and who may write their programs, the accounts, the firewall, the shares, remote
+  desktop, WinRM). The whole is run twice: with `cmd.exe`, the default, and with Windows PowerShell set as
+  the shell OpenSSH starts, the way Microsoft's page shows (`DefaultShell` in the registry).
+- **Not run for real**: another shell set as the default one (bash); a domain account; an account that is
+  not an administrator over SSH (measured on the host itself, below).
 
 One read-only script (`aisec/data/windows_inventory.ps1`) is run with Windows PowerShell 5.1, which a
 Windows host has without installing anything. It reads the system and its full build, the installed

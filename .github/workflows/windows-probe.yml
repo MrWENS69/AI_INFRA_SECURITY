@@ -325,10 +325,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
           $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
-          $target = "ssh://$env:USERNAME@127.0.0.1"
-          # what the host answers to the one question aisec asks it, through aisec's own runner
-          uv run python -c "import sys; from aisec.collectors.host import linux, windows; r = linux.SshRunner(sys.argv[1], identity=sys.argv[2], known_hosts=sys.argv[3]); print('the question:', windows.ASK_WINDOWS, '->', r.run(windows.ASK_WINDOWS)); print('a Windows host:', windows.is_windows(r))" $target $key $known
-          uv run aisec recon host --target $target --identity $key --known-hosts $known --name ci-windows --out out\remote.json
+          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\local.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -347,7 +344,8 @@ jobs:
           exit 0
       - name: The same host with Windows PowerShell as the shell OpenSSH starts, set as Microsoft's page shows
         shell: powershell
-        # A first reading: what the host answers then is printed, nothing is asserted yet.
+        # `ver` is not a command there and `cmd /c ver` is one: the reverse of cmd.exe. The question aisec asks and
+        # the way it sends the script hold under both.
         run: |
           $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
           New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value $powershell -PropertyType String -Force | Out-Null
@@ -355,15 +353,12 @@ jobs:
           $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
           $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
           python scripts\windows_remote_probe.py --target "$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known `
-            --script aisec\data\windows_inventory.ps1 --out out\powershell-shell
-          "probe: exit code $LASTEXITCODE"
+            --script aisec\data\windows_inventory.ps1 --out out\powershell-shell --expect command-dash
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote-powershell-shell.json
-          "aisec recon host: exit code $LASTEXITCODE"
-          if (Test-Path out\remote-powershell-shell.json) {
-            uv run python scripts\windows_remote_compare.py out\remote-powershell-shell.json out\local.json
-            "comparison: exit code $LASTEXITCODE"
-          }
-          exit 0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts\windows_remote_compare.py out\remote-powershell-shell.json out\local.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -53,14 +53,17 @@ class PowerShellRunner:
 
 
 # The one question that tells a Windows host over SSH. Windows sets OS to Windows_NT for every process: cmd.exe, the
-# shell OpenSSH for Windows starts unless the registry says otherwise, writes it for %OS%, and PowerShell for
-# $env:OS; a Unix shell writes neither ("%OS% :OS"). Settled by the real hosts of the CI, not guessed: `uname -s`
-# does not tell, a Windows host where Git is installed answers it too ("MSYS_NT-10.0-26100"); and a command that
-# starts a second cmd (`cmd /c ver`) comes back as "'ver"' is not recognized": the shell rewrites it.
+# shell OpenSSH for Windows starts unless the registry says otherwise, writes it for %OS% ("Windows_NT $env:OS");
+# Windows PowerShell, when the registry names it as that shell, for $env:OS ("%OS%" then "Windows_NT"); a Unix shell
+# writes neither ("%OS% :OS"). Settled by the real hosts of the CI, under both shells, not guessed: `uname -s` does
+# not tell, a Windows host where Git is installed answers it too ("MSYS_NT-10.0-26100"); `ver` answers under cmd.exe
+# and is not a command for PowerShell; `cmd /c ver` answers under PowerShell and comes back from cmd.exe as
+# "'ver"' is not recognized".
 ASK_WINDOWS = "echo %OS% $env:OS"
 # Microsoft's page of powershell.exe: "If the value of Command is -, the command text is read from standard input".
-# Read on real hosts (#410): this way returns the inventory; `-File -` does not, it answers as a console would, with
-# its prompts. No quote and no special character in this line, so the shell that answers has nothing to change in it.
+# Read on real hosts (#410), under cmd.exe and under PowerShell as the shell OpenSSH starts: this way returns the
+# inventory; `-File -` does not, it answers as a console would, with its prompts. No quote and no special character
+# in this line, so the shell that answers has nothing to change in it.
 REMOTE_POWERSHELL = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -"
 
 

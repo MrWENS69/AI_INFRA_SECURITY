@@ -408,15 +408,16 @@ if kind == "hangs":
     import time
     time.sleep(20)
 if command == "echo %OS% $env:OS":
-    # cmd.exe on the real hosts; `sh -c` on a Linux machine
-    sys.stdout.write("%OS% :OS\\n" if kind == "linux" else "Windows_NT $env:OS\\r\\n")
+    # what the real hosts wrote: cmd.exe, Windows PowerShell as the shell OpenSSH starts, and `sh` on a Linux machine
+    sys.stdout.write({{"linux": "%OS% :OS\\n", "powershell-shell": "%OS%\\r\\nWindows_NT\\r\\n"}}.get(
+        kind, "Windows_NT $env:OS\\r\\n"))
     sys.exit(0)
 if kind == "linux" and command == "uname -r":      # a Linux host answers at least this; the rest it leaves empty
     sys.stdout.write("6.8.0-45-generic\\n")
 if command.startswith("powershell.exe "):
     with open(os.environ["FAKE_STDIN"], "wb") as kept:
         kept.write(sys.stdin.buffer.read())
-    if kind == "windows":
+    if kind in ("windows", "powershell-shell"):
         with open(os.environ["FAKE_RAW"], "rb") as raw:
             sys.stdout.buffer.write(raw.read())
     elif kind == "other":
@@ -470,6 +471,10 @@ def test_a_remote_windows_host_gets_the_script_on_its_standard_input(tmp_path, c
     # told what the host is, aisec does not ask
     host_is("windows")
     assert main([*target, "--os", "windows"]) == 0 and sent() == [windows.REMOTE_POWERSHELL]
+    # with Windows PowerShell as the shell OpenSSH starts, the answer has another shape and tells the same
+    host_is("powershell-shell")
+    assert main(target) == 0 and sent() == [windows.ASK_WINDOWS, windows.REMOTE_POWERSHELL]
+    assert json.loads(out.read_text())["os"]["id"] == "windows"
 
 
 def test_a_linux_host_is_read_as_before_and_is_never_sent_powershell(tmp_path, over_ssh):

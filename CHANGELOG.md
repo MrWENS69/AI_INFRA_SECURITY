@@ -15,8 +15,9 @@ minor version may change Python import paths, never the command line without a n
   too. A host that does not answer, refuses the key or returns something else was not read: one line, exit 2.
   The method is quoted from Microsoft's documentation, and settled by real hosts: in the CI, Windows Server
   2022, 2025 and Windows 11 are reached over their own loopback, a probe shows that `-Command -` returns the
-  inventory and `-File -` does not, and the inventory read over SSH is compared with the one read on the host
-  itself. Not run for real: a host whose default shell was changed, a domain account. (#410)
+  inventory and `-File -` does not, and the inventory read over SSH holds the same as the one read on the host
+  itself, with `cmd.exe` and with Windows PowerShell as the shell OpenSSH starts. Not run for real: bash as
+  that shell, a domain account. (#410)
 
 ### Fixed
 
