@@ -122,3 +122,118 @@ def test_publishing_to_pypi_stores_no_token_and_waits_for_the_maintainer():
     assert brew["jobs"]["install"]["strategy"]["matrix"]["os"] == ["macos-latest", "ubuntu-latest"]
     runs = " ".join(s.get("run", "") for s in brew["jobs"]["install"]["steps"])
     assert "brew install --build-from-source" in runs and "brew test" in runs and "brew fetch" in runs
+
+
+# ---------------------------------------------------------------- the Nix flake (#434)
+def test_the_flake_follows_pyproject_and_lists_only_the_systems_the_ci_builds():
+    """`nix flake check` and `nix run` are Nix's to do, in the CI. What is held here is what would drift without
+    anyone running Nix: a version written twice, a dependency added to pyproject.toml and not to the flake, a system
+    listed in the flake that no job builds."""
+    import json
+
+    from packaging.requirements import Requirement
+    flake = (ROOT / "flake.nix").read_text(encoding="utf-8")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    # one place for the name and the version
+    assert "builtins.fromTOML (builtins.readFile ./pyproject.toml)" in flake
+    assert "version = project.version;" in flake and "pname = project.name;" in flake
+    assert project["version"] not in flake and not re.search(r'version = "\d', flake)
+    # the run-time dependencies of pyproject.toml, each one, and nothing else
+    block = re.search(r"dependencies = \[(.*?)\]\s*\+\+ pkgs\.lib\.optionals \(python\.pythonOlder \"([\d.]+)\"\) \[(.*?)\];", flake, re.S)
+    always, below, conditional = (set(re.findall(r"python\.([a-z0-9-]+)", block.group(1))), block.group(2),
+                                  set(re.findall(r"python\.([a-z0-9-]+)", block.group(3))))
+    wanted = [Requirement(line) for line in project["dependencies"]]
+    assert always == {r.name for r in wanted if not r.marker}
+    assert conditional == {r.name for r in wanted if r.marker}
+    for requirement in wanted:
+        if requirement.marker:          # needed below that Python only, as the flake says
+            assert str(requirement.marker) == f'python_full_version < "{below}"'
+    assert 'build-system = [ python.setuptools ];' in flake
+    assert tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["build-backend"] == "setuptools.build_meta"
+    # each system of the flake is built by a job, on a machine of that system
+    systems = set(re.findall(r'"((?:x86_64|aarch64)-(?:linux|darwin))"', flake))
+    workflow = yaml.safe_load((ROOT / ".github/workflows/nix.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["flake"]
+    assert systems == {entry["system"] for entry in job["strategy"]["matrix"]["include"]} and len(systems) >= 2
+    steps = " ".join(str(step.get("run") or "") for step in job["steps"])
+    for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i",
+                    "nix run . -- doctor > /dev/null"):
+        assert command in steps
+    # the lock file is Nix's: one input, pinned to a revision of the channel with its hash
+    lock = json.loads((ROOT / "flake.lock").read_text(encoding="utf-8"))
+    assert set(lock["nodes"]) == {"nixpkgs", "root"} and lock["nodes"]["root"]["inputs"] == {"nixpkgs": "nixpkgs"}
+    locked, original = lock["nodes"]["nixpkgs"]["locked"], lock["nodes"]["nixpkgs"]["original"]
+    assert original["url"] in flake and original["url"].startswith("https://channels.nixos.org/")
+    assert re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", locked["narHash"]) and re.fullmatch(r"[0-9a-f]{40}", locked["rev"])
+    assert locked["url"].startswith("https://releases.nixos.org/")
+
+
+# ---------------------------------------------------------------- the Arch Linux package (#435)
+def test_the_pkgbuild_is_written_from_pyproject_and_a_release(tmp_path, capsys):
+    """`makepkg` and `pacman` are Arch's to run, in the CI. Held here: the PKGBUILD follows pyproject.toml, a
+    dependency with no Arch package named stops the script, and the file kept in the repository is one the script
+    wrote for a release that exists."""
+    arch = _script("arch_pkgbuild")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    # Arch's own packages, by the names Arch gives them; zstandard only below the Python that reads zstd itself
+    assert arch.depends(project) == ["python", "python-defusedxml", "python-yaml", "python-requests"]
+    assert arch.depends(project, "3.13") == ["python", "python-defusedxml", "python-yaml", "python-requests", "python-zstandard"]
+    # the optional extras Arch's own repositories can satisfy; an extra that pyproject.toml no longer has stops it
+    assert arch.optional(project) == ["python-anthropic: Claude as the LLM of the agents",
+                                      "python-boto3: AWS recon and collectors",
+                                      "python-mcp: the lab MCP server and the live tests of the gateway"]
+    with pytest.raises(KeyError):
+        arch.optional({"optional-dependencies": {"aws": ["boto3"]}})
+    with pytest.raises(KeyError):
+        arch.depends({"dependencies": [*project["dependencies"], "some-new-package>=1"]})
+    text = arch.pkgbuild("1.2.3", "https://example.com/ai_infra_sec-1.2.3.tar.gz", "a" * 64, arch.depends(project))
+    assert "pkgname=ai-infra-sec\npkgver=1.2.3\npkgrel=1\n" in text and "provides=('aisec')" in text
+    assert "arch=('any')" in text and "license=('Apache-2.0')" in text
+    assert "depends=('python' 'python-defusedxml' 'python-yaml' 'python-requests')" in text and "optdepends" not in text
+    with_extras = arch.pkgbuild("1.2.3", "https://example.com/x.tar.gz", "a" * 64, arch.depends(project), arch.optional(project))
+    assert "optdepends=('python-anthropic: Claude as the LLM of the agents' 'python-boto3: " in with_extras
+    assert "makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')" in text
+    assert 'source=("https://example.com/ai_infra_sec-1.2.3.tar.gz")' in text and f"sha256sums=('{'a' * 64}')" in text
+    # how Arch's guidelines build and install a Python application: no virtual environment, no pip
+    assert "python -m build --wheel --no-isolation" in text and 'python -m installer --destdir="$pkgdir" dist/*.whl' in text
+    assert "pip " not in text and "venv" not in text and text.count('cd "ai_infra_sec-1.2.3"') == 2
+    assert "usr/share/licenses/$pkgname/LICENSE" in text
+    assert "@" not in text                      # no address of a person: the maintainer adds theirs when publishing
+    # from an archive: its SHA-256 is computed; the address is the release's, or its name when it lies next to it
+    archive = tmp_path / "ai_infra_sec-1.2.3.tar.gz"
+    archive.write_bytes(b"not a real archive")
+    import hashlib
+    digest = hashlib.sha256(b"not a real archive").hexdigest()
+    assert arch.main(["--version", "1.2.3", "--sdist", str(archive)]) == 0
+    out = capsys.readouterr().out
+    assert f"sha256sums=('{digest}')" in out
+    assert 'source=("https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v1.2.3/ai_infra_sec-1.2.3.tar.gz")' in out
+    assert arch.main(["--version", "1.2.3", "--sdist", str(archive), "--local"]) == 0
+    assert 'source=("ai_infra_sec-1.2.3.tar.gz")' in capsys.readouterr().out
+    for bad in (["--version", "1.2.3"], ["--version", "1.2.3-rc1", "--sdist", str(archive)],
+                ["--version", "1.2.3", "--url", "https://example.com/x.tar.gz", "--sha256", "abc"]):
+        with pytest.raises(SystemExit):
+            arch.main(bad)
+    capsys.readouterr()
+    # the PKGBUILD kept in the repository: written by the script, for a release, the same archive as the formula's
+    kept = (ROOT / "packaging/arch/PKGBUILD").read_text(encoding="utf-8")
+    assert kept.splitlines()[0] == text.splitlines()[0]
+    version = re.search(r"(?m)^pkgver=(\d+\.\d+\.\d+)$", kept).group(1)
+    source = f"https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v{version}/ai_infra_sec-{version}.tar.gz"
+    assert f'source=("{source}")' in kept
+    formula = (ROOT / "Formula/ai-infra-sec.rb").read_text(encoding="utf-8")
+    if f'url "{source}"' in formula:            # the two are refreshed after each release, not always in one commit
+        assert re.search(r"sha256sums=\('([0-9a-f]{64})'\)", kept).group(1) == re.search(r'(?m)^  sha256 "([0-9a-f]{64})"', formula).group(1)
+    # the release writes the PKGBUILD of its version and attaches it, outside the files that go to PyPI
+    release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert "scripts/arch_pkgbuild.py --version" in release and "-o arch/PKGBUILD" in release
+    assert re.search(r'gh release create "\$TAG" dist/\* formula/ai-infra-sec\.rb arch/PKGBUILD ', release)
+    # the workflow builds it with Arch's tools in the official image, pinned by digest, as a user that is not root
+    workflow = (ROOT / ".github/workflows/arch.yml").read_text(encoding="utf-8")
+    assert re.search(r"(?m)^  ARCH_IMAGE: archlinux:base-devel-\d{8}\.0\.\d+@sha256:[0-9a-f]{64}$", workflow)
+    assert 'docker run --rm -v "$PWD/arch-build:/work" -v "$PWD:/repo:ro" "$ARCH_IMAGE" bash /repo/scripts/arch_makepkg_check.sh' in workflow
+    check = (ROOT / "scripts/arch_makepkg_check.sh").read_text(encoding="utf-8")
+    for step in ("makepkg --syncdeps --install --noconfirm", "aisec --version", "aisec doctor > /dev/null", "aisec run -i",
+                 "namcap PKGBUILD", "makepkg --printsrcinfo", "makepkg --verifysource", "useradd -m builder"):
+        assert step in check
+    assert check.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in check

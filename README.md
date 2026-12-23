@@ -10,7 +10,7 @@ jobs that run them.
 
 ## Install
 
-Three ways, each one exercised by the CI of this repository.
+Four ways, each one exercised by the CI of this repository.
 
 From a checkout, with Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is what the quick start
 below uses:
@@ -33,6 +33,14 @@ runs in, read-only; [its settings](docs/DEPLOY.md):
 
 ```bash
 helm install aisec deploy/helm/aisec --namespace aisec --create-namespace
+```
+
+With [Nix](https://nixos.org/), from the flake of this repository, with nothing to install first. It takes the
+branch in development, and its Python packages are those of nixpkgs, not the ones the project is tested with:
+[the versions, and what is checked](docs/GETTING-STARTED.md#with-nix).
+
+```bash
+nix run github:MrWENS69/AI_INFRA_SECURITY -- doctor
 ```
 
 In a CI job, [the GitHub Action](#in-your-ci-and-before-each-commit) needs no installation.

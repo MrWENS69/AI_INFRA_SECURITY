@@ -1,0 +1,76 @@
+name: Arch Linux package
+
+# The Arch Linux package of the project, built by makepkg itself in the official Arch Linux image (#435): from the
+# source archive of this commit, installed with pacman, then the command is run and a real run is made. A PKGBUILD
+# nobody built is not a working one. namcap, Arch's linter, reads the PKGBUILD and the package; the requirements the
+# installed distribution declares are checked against what Arch installed.
+# The PKGBUILD kept in the repository (the one of the last release) has its source downloaded and compared with its
+# SHA-256 by makepkg.
+# Publishing on the AUR is the maintainer's: no account and no key is stored here.
+
+on:
+  pull_request:
+    paths:
+      - "packaging/arch/**"
+      - "scripts/arch_pkgbuild.py"
+      - "scripts/arch_makepkg_check.sh"
+      - "pyproject.toml"
+      - ".github/workflows/arch.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packaging/arch/**"
+      - "scripts/arch_pkgbuild.py"
+      - "scripts/arch_makepkg_check.sh"
+      - "pyproject.toml"
+      - ".github/workflows/arch.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: arch-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0"
+  # The official image, by digest. Arch is a rolling release: the job brings the image up to date before it builds,
+  # so the digest pins where the job starts from, and the packages are the ones of the day (pacman checks their
+  # signatures). Moved by hand.
+  ARCH_IMAGE: archlinux:base-devel-20261220.0.641360@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+
+jobs:
+  makepkg:
+    name: makepkg, pacman, the command and namcap (Arch Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: The source archive of this commit, and the PKGBUILD written for it
+        run: |
+          uv build --sdist
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          mkdir -p arch-build
+          cp dist/*.tar.gz arch-build/
+          uv run --no-project --with packaging python scripts/arch_pkgbuild.py --version "$version" \
+            --sdist "$(ls dist/*.tar.gz)" --local -o arch-build/PKGBUILD
+          cat arch-build/PKGBUILD
+      - name: Built, installed and run by Arch's own tools, in the official image
+        run: |
+          docker run --rm -v "$PWD/arch-build:/work" -v "$PWD:/repo:ro" "$ARCH_IMAGE" bash /repo/scripts/arch_makepkg_check.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: arch-package
+          path: |
+            arch-build/PKGBUILD
+            arch-build/SRCINFO.txt
+            arch-build/namcap.txt
+          if-no-files-found: warn
+          retention-days: 14

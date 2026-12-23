@@ -48,6 +48,93 @@ Optional CLIs (only for policy work):
 `uv tool install` puts the CLI in its own isolated environment (`~/.local/bin`), so its cloud SDKs never
 conflict with the project's dependencies.
 
+### With Nix
+
+The repository is a [Nix flake](https://nix.dev/concepts/flakes): `nix run` builds aisec and runs it, with
+nothing else to install.
+
+```bash
+nix run github:MrWENS69/AI_INFRA_SECURITY -- doctor              # the branch in development
+nix run github:MrWENS69/AI_INFRA_SECURITY -- run -i scan.json    # any aisec command after the two dashes
+nix profile install github:MrWENS69/AI_INFRA_SECURITY            # or keep the command on your PATH
+```
+
+The first line takes the default branch, so `--version` prints the version in development. A release is
+`github:MrWENS69/AI_INFRA_SECURITY/v<version>`, from the first release that carries the flake (the one after
+v0.5.3).
+
+**What Nix runs is not what the project is tested with.** The flake takes Python and the packages aisec needs
+from nixpkgs, at the revision `flake.lock` pins, not from `uv.lock`. Measured on the build Nix made at the
+revision first locked (nixpkgs 27.05pre, 2026-12-17):
+
+| | With Nix | `uv.lock` |
+|---|---|---|
+| Python | 3.14.10 | 3.11 to 3.14 in the CI |
+| PyYAML | 6.0.4 | 6.0.5 |
+| defusedxml | 0.8.0rc2 | 0.7.1 |
+| requests | 2.34.2 | 2.34.2 |
+| urllib3 | 2.7.0 | 2.8.1 |
+| certifi | 2026.10.23 | 2026.11.20 |
+| charset-normalizer | 3.5.1 | 3.5.3 |
+| idna | 3.20 | 3.22 |
+| zstandard | not installed: Python 3.14 reads zstd itself | 0.26.0, below Python 3.14 |
+
+These versions move with `flake.lock`; the last step of the "Nix flake" workflow prints the ones of each run.
+That workflow is what stands behind the flake: Nix checks it, builds it, runs a real `aisec run` and
+`aisec doctor`, which loads every module of aisec with these packages, on x86_64-linux, aarch64-linux and
+aarch64-darwin, the three systems the flake lists. An Intel Mac is not
+listed: no job builds it. The optional extras (`anthropic`, `aws`, `guard`, `mcp`, `rl`) are not in the flake,
+and neither are the scanners aisec drives (`aisec doctor` says which are on the PATH).
+
+`flake.lock` was written by Nix and is only changed by Nix: weekly, a job runs `nix flake update`, checks the
+flake with the new lock and puts that lock in an issue labelled `dependencies`. nixpkgs comes from the channel
+server of NixOS (`channels.nixos.org`), which only moves to a revision that passed the channel's own tests.
+
+### On Arch Linux
+
+Each release carries a `PKGBUILD` (the file `PKGBUILD` of the release, and `packaging/arch/PKGBUILD` here for
+the last one). With it, `makepkg` builds the package `ai-infra-sec` from the source archive of the release,
+which it compares with its SHA-256, and `pacman` installs it; the command is `aisec`.
+
+```bash
+mkdir ai-infra-sec && cd ai-infra-sec
+curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/latest/download/PKGBUILD   # from the release after v0.5.3
+makepkg --syncdeps --install        # as your user: makepkg refuses to run as root
+aisec doctor
+```
+
+As Arch asks of a Python application, the package uses Arch's own Python packages (`python-yaml`,
+`python-requests`, `python-defusedxml`), in Arch's versions, **not the ones the project is tested with**
+(`uv.lock`). On the first build (2026-12-23): Python 3.14.10, python-yaml 6.0.5, python-requests 2.34.2. The
+"Arch Linux package" workflow is what stands behind it: in the official Arch Linux image, `makepkg` builds the
+package from the source archive of the commit, `pacman` installs it, the command, `aisec doctor` and a real
+`aisec run` are run, every requirement the installed distribution declares is checked against what Arch
+installed, and `namcap`, Arch's linter, reads the `PKGBUILD` and the package. Its log prints the versions of
+the day.
+
+Three optional extras are offered as optional dependencies, because Arch's own repositories have their
+package: `python-boto3` (AWS recon and collectors), `python-anthropic` (Claude as the LLM of the agents) and
+`python-mcp` (the lab MCP server). The `guard` extra is not: `onnxruntime` and `tokenizers` have no package in
+the official repositories. `namcap` lists each optional module as "an uninstalled dependency": those are
+warnings, expected for packages aisec only uses when they are there. The scanners aisec drives are not in the
+package.
+
+It is not on the AUR yet: publishing there is the maintainer's, with their own AUR account and SSH key, and
+nothing of that is stored in this repository. The steps, once per release:
+
+```bash
+# clone the package's repository from the AUR over SSH, at the address its "Submitting packages" page gives
+# (the user `aur` on aur.archlinux.org, the path ai-infra-sec.git): an empty repository the first time
+cd ai-infra-sec
+curl -sSfLO https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v<version>/PKGBUILD
+makepkg --printsrcinfo > .SRCINFO      # the AUR refuses a push without it
+makepkg --syncdeps --install && aisec --version      # build what you publish
+git add PKGBUILD .SRCINFO && git commit -m "ai-infra-sec <version>" && git push
+```
+
+The name was free when the package was written (2026-12-23: no `aisec`, `ai-infra-sec` or
+`python-ai-infra-sec` on the AUR, no `aisec` in Arch's repositories); the AUR gives it to the first push.
+
 ## 2. Check that everything works
 
 ```bash

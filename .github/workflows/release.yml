@@ -4,7 +4,8 @@ name: Release
 # sdist and wheel built with uv and checked by running the installed command, build provenance attested (Sigstore
 # through GitHub OIDC), notes taken from the CHANGELOG.md section of that version. Every tag gets its release.
 # Nothing happens when the tag already exists. The container image of that version is then published by image.yml.
-# The release also carries the Homebrew formula of that version, and the two files go to PyPI (as `ai-infra-sec`)
+# The release also carries the Homebrew formula and the Arch Linux PKGBUILD of that version (publishing on the AUR is
+# the maintainer's: docs/GETTING-STARTED.md), and the two files go to PyPI (as `ai-infra-sec`)
 # when the repository variable PYPI_PUBLISH is "true": through PyPI's trusted publishing, with no token stored
 # anywhere. Until the maintainer has declared this workflow on pypi.org and set that variable, that job is skipped
 # (CONTRIBUTING.md, Releasing).
@@ -113,6 +114,13 @@ jobs:
         run: |
           uv run --no-project --with packaging python scripts/homebrew_formula.py --version "$VERSION" \
             --sdist "$(ls dist/*.tar.gz)" -o formula/ai-infra-sec.rb
+      - name: The Arch Linux PKGBUILD of this version (its packages are Arch's own)
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          uv run --no-project --with packaging python scripts/arch_pkgbuild.py --version "$VERSION" \
+            --sdist "$(ls dist/*.tar.gz)" -o arch/PKGBUILD
       - name: Keep the sdist and the wheel for the PyPI job
         if: steps.version.outputs.exists == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -148,7 +156,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$TAG" dist/* formula/ai-infra-sec.rb --verify-tag --latest --title "$(cat release-title.txt)" --notes-file release-notes.md
+          gh release create "$TAG" dist/* formula/ai-infra-sec.rb arch/PKGBUILD --verify-tag --latest --title "$(cat release-title.txt)" --notes-file release-notes.md
           {
             echo "## Released $TAG"
             echo
