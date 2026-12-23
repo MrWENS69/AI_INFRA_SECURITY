@@ -2132,6 +2132,26 @@ and Arch Linux): a system as its distribution ships it is not an alarm.
 - A shell of `nologin`, `false`, `sync`, `shutdown` or `halt` is not a login shell; an empty shell field is one
   (passwd(5): "if empty, use /bin/sh").
 
+**Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
+
+| Rule | Setting and value | Severity |
+|---|---|---|
+| `host-kernel-aslr-weakened` | `kernel.randomize_va_space` is 0 (off) or 1 (the heap is not randomised) | medium, low |
+| `host-kernel-symlinks-unprotected` | `fs.protected_symlinks` is 0 | medium |
+| `host-kernel-hardlinks-unprotected` | `fs.protected_hardlinks` is 0 | medium |
+| `host-kernel-suid-dumpable` | `fs.suid_dumpable` is 1, the debug mode (2, with a pipe handler, is the safe one) | medium |
+| `host-kernel-ptrace-unrestricted` | `kernel.yama.ptrace_scope` is 0 | low |
+
+- A setting the kernel does not have is not a setting that is off: a kernel without Yama has no ptrace scope, and
+  that is not a finding.
+- **The rules follow what each distribution ships.** The kernel's own default for the protected links is off, and
+  a distribution turns them on with a file. They are reported on Debian and Ubuntu, where that file was read
+  (`/usr/lib/sysctl.d/99-protect-links.conf`). The ptrace scope is reported on Ubuntu, which ships 1
+  (`/etc/sysctl.d/10-ptrace.conf`); the Red Hat family ships a file that sets its own default, so 0 there is the
+  distribution's choice. On another family these three give no finding rather than a guess. The two others are
+  the kernel's own and are reported on any system.
+- In a container, these are the settings of the machine under it: a container has no kernel of its own.
+
 ### Windows hosts: the inventory
 
 On a Windows host, run aisec on the host itself:

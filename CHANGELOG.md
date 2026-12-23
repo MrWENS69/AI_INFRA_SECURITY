@@ -7,6 +7,14 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Linux hosts: kernel protections that are turned off.** `aisec recon host` reads five settings of `/proc/sys`
+  and reports address space randomisation off or partial (`host-kernel-aslr-weakened`), unprotected symbolic and
+  hard links (`host-kernel-symlinks-unprotected`, `host-kernel-hardlinks-unprotected`), the debug mode of
+  set-user-ID core dumps (`host-kernel-suid-dumpable`) and an unrestricted ptrace scope
+  (`host-kernel-ptrace-unrestricted`), each with the kernel documentation's own words. A setting the kernel does
+  not have is not a finding, and the rules follow what each distribution ships: the links on Debian and Ubuntu,
+  the ptrace scope on Ubuntu. Verified on the values of a real Ubuntu machine (nothing to report) and on a
+  system with three protections turned off on purpose. (#484)
 - **Linux hosts: a second account with the identifier 0, and an account with no password.** `aisec recon host`
   now reads `/etc/passwd`, and `/etc/shadow` when it runs as an account that may (root on the host itself), and
   reports an account other than `root` whose identifier is 0 (`host-account-second-uid0`) and an account whose

@@ -1,0 +1,5 @@
+kernel/randomize_va_space=0
+fs/protected_symlinks=0
+fs/protected_hardlinks=0
+fs/suid_dumpable=1
+kernel/yama/ptrace_scope=

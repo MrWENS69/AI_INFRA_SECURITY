@@ -22,7 +22,16 @@ COMMANDS = {
                 "$3 ~ /^[0-9]+$/ { n++; f = ($2 == \"\") ? \"empty\" : ($2 == \"x\" && ($1 in e)) ? \"empty-shadow\" : \"set\"; "
                 "if ($3 == 0 || f != \"set\") print \"account\\t\" $1 \"\\t\" $3 \"\\t\" f \"\\t\" $7 } "
                 "END { print \"count\\t\" n + 0 }' /etc/passwd 2>/dev/null",
+    # kernel settings (#484): five protections, each as the kernel answers it. One that the kernel does not have
+    # (no Yama: no ptrace scope) answers nothing, which is not the value 0.
+    "sysctl": "for k in kernel/randomize_va_space fs/protected_symlinks fs/protected_hardlinks fs/suid_dumpable "
+              "kernel/yama/ptrace_scope; do printf '%s=%s\\n' \"$k\" \"$(cat /proc/sys/$k 2>/dev/null)\"; done",
+    # is systemd the init of this host? sd_booted(3): "Internally, this function checks whether the directory
+    # /run/systemd/system/ exists. A simple check like this can also be implemented trivially in shell".
+    "systemd": "test -d /run/systemd/system && echo yes || echo no",
 }
+SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
+          "kernel.yama.ptrace_scope")
 
 
 def parse_accounts(text: str) -> dict | None:
@@ -41,10 +50,29 @@ def parse_accounts(text: str) -> dict | None:
     return {"count": count, "shadow_read": shadow, "listed": listed}
 
 
+def parse_sysctl(text: str) -> dict | None:
+    """Each setting as the kernel answered it, or None when it has no such setting. None for the whole when not one
+    was answered (no /proc): the settings were not read."""
+    values: dict[str, int | None] = dict.fromkeys(SYSCTL)
+    for line in text.splitlines():
+        name, _, value = line.partition("=")
+        name = name.strip().replace("/", ".")
+        if name in values and value.strip().lstrip("-").isdigit():
+            values[name] = int(value.strip())
+    return values if any(v is not None for v in values.values()) else None
+
+
+def parse_systemd(text: str) -> bool | None:
+    """Whether systemd is the init of the host; None when the question was not answered."""
+    answer = text.strip()
+    return {"yes": True, "no": False}.get(answer)
+
+
 def collect(run: Callable[[str], str]) -> dict | None:
     """The hardening parts of a host, each as read or None. None for the whole when the host answered none of the
     commands: it was not asked in a way it understands, and the inventory then says nothing of its hardening."""
     raw = {name: run(command) for name, command in COMMANDS.items()}
     if not any(text.strip() for text in raw.values()):
         return None
-    return {"accounts": parse_accounts(raw["accounts"])}
+    return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
+            "systemd": parse_systemd(raw["systemd"])}

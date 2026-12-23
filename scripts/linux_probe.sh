@@ -36,6 +36,12 @@ for key in kernel/randomize_va_space fs/protected_symlinks fs/protected_hardlink
   else printf '%s=ABSENT\n' "$key"; fi
 done
 echo "set by files under: $(ls /etc/sysctl.d /usr/lib/sysctl.d 2>/dev/null | tr '\n' ' ')"
+# what the distribution's own files set: a container reads the kernel of the machine under it, so the values above
+# are the runner's in the images. The files are the image's.
+echo "-- what the files of the system set:"
+grep -rsE '^[[:space:]]*(fs\.protected_(sym|hard)links|kernel\.yama\.ptrace_scope|kernel\.randomize_va_space|fs\.suid_dumpable)[[:space:]]*=' \
+  /usr/lib/sysctl.d /lib/sysctl.d /etc/sysctl.d /etc/sysctl.conf 2>/dev/null | sort -u | head -20
+echo "-- (end of the list)"
 
 section "accounts (#483)"
 echo "accounts=$(wc -l < /etc/passwd) passwd=$(owner /etc/passwd) | shadow=$(owner /etc/shadow)"
