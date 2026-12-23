@@ -191,23 +191,7 @@ def cmd_approvals(args) -> int:
     if args.action == "rollback":
         return _rollback_kubernetes(kb, args)
     if args.action == "apply":
-        from aisec.remediations.custodian import CustodianExecutor, ExecutionRefused
-
-        proposal = kb.get_proposal(args.id)
-        if proposal and proposal.get("policy_kind") == "kubernetes":
-            return _apply_kubernetes(kb, args)
-        executor = CustodianExecutor(kb, args.out, region=args.region)
-        try:
-            result = executor.apply(args.id, execute=args.execute, who=args.by)
-        except ExecutionRefused as exc:
-            print(f"refused: {exc}", file=sys.stderr)
-            return 1
-        print(f"dry-run: {result['dryrun_matched']} resource(s) would change ({result['workdir']})")
-        if result["executed"]:
-            print(f"executed; verification: {result['remaining_after_fix']} resource(s) still matching -> {result['status']}")
-        else:
-            print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
-        return 0 if not result["executed"] or result["status"] == "applied-verified" else 1
+        return _apply(args)
     try:
         kb.decide(args.id, approve=args.action == "approve", who=args.by)
     except KeyError:
@@ -241,25 +225,85 @@ def _rollback_kubernetes(kb, args) -> int:
     return 0
 
 
-def _apply_kubernetes(kb, args) -> int:
-    from aisec.collectors.kubernetes.recon import K8sRecon
-    from aisec.remediations.custodian import ExecutionRefused
-    from aisec.remediations.kubernetes import KubernetesExecutor
+def applier(kb_path, out="out", region=None, kubeconfig=None, api=None, context=None):
+    """The one way a fix is applied, for the command line and for the dashboard (#420): ``apply(proposal id,
+    execute, who)`` runs the dry run of the fix and, with ``execute``, applies it and verifies it. The executor of
+    the kind of the fix does the work and keeps its rules: a fix that is not approved is not applied. The knowledge
+    base is opened by the call itself, in the thread that makes it."""
 
-    recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
+    def apply(proposal_id: int, execute: bool = False, who: str = "human") -> dict:
+        from aisec.core.kb import KnowledgeBase
+
+        kb = KnowledgeBase(kb_path)
+        try:
+            proposal = kb.get_proposal(proposal_id)
+            if proposal is None:
+                raise KeyError(f"no proposal {proposal_id}")
+            if proposal.get("policy_kind") == "kubernetes":
+                from aisec.collectors.kubernetes.recon import K8sRecon
+                from aisec.remediations.kubernetes import KubernetesExecutor
+
+                recon = K8sRecon(kubeconfig=kubeconfig, api=api, context=context)
+                return {"kind": "kubernetes"} | KubernetesExecutor(kb, recon).apply(proposal_id, execute=execute, who=who)
+            from aisec.remediations.custodian import CustodianExecutor
+
+            return {"kind": "custodian"} | CustodianExecutor(kb, out, region=region).apply(
+                proposal_id, execute=execute, who=who)
+        finally:
+            kb.close()
+
+    return apply
+
+
+def _tool_said(exc: Exception) -> str:
+    """The last lines of what a tool that failed wrote, for one line of a terminal."""
+    from aisec.core.sanitize import terminal
+
+    lines = [" ".join(terminal(line).split()) for line in str(exc).splitlines()]
+    lines = [line for line in lines if line]
+    if len(lines) < 2:
+        return "".join(lines)[:600]
+    # the first line names the tool and its exit code, then holds the middle of what it wrote; its last lines say why
+    return (lines[0].split(": ", 1)[0] + ": " + " | ".join(lines[1:][-3:]))[:600]
+
+
+def _apply(args) -> int:
+    from aisec.remediations.custodian import ExecutionRefused
+
     try:
-        result = KubernetesExecutor(kb, recon).apply(args.id, execute=args.execute, who=args.by)
+        result = applier(args.kb, args.out, args.region, args.kubeconfig, args.api, args.context)(
+            args.id, execute=args.execute, who=args.by)
     except ExecutionRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 1
-    print(f"server-side dry-run: {'; '.join(result['dryrun'])}")
-    if not result["executed"]:
+    except KeyError:
+        print(f"no proposal {args.id} in the knowledge base {args.kb}: nothing was run (`aisec approvals list`)",
+              file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:        # the tool that applies this kind of fix, or the kubeconfig, is not there
+        print(f"{exc}: nothing was run", file=sys.stderr)
+        return 2
+    except (RuntimeError, OSError, ValueError) as exc:
+        # a tool or a target that fails (#430): one line, and what is known of what was changed
+        after = ("It may have failed after changing something: check the target before running it again."
+                 if args.execute else "Nothing was changed: it was a dry run.")
+        print(f"the fix was not applied, the tool failed: {_tool_said(exc)}. {after}", file=sys.stderr)
+        return 2
+    if result["kind"] == "kubernetes":
+        print(f"server-side dry-run: {'; '.join(result['dryrun'])}")
+        if not result["executed"]:
+            print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
+            return 0
+        print(f"executed: {'; '.join(result['applied'])}; verification -> {result['status']}")
+        for leak in result.get("leaks", []):
+            print(f"  not isolated: {leak}")
+        return 0 if result["status"] == "applied-verified" else 1
+    print(f"dry-run: {result['dryrun_matched']} resource(s) would change ({result['workdir']})")
+    if result["executed"]:
+        print(f"executed; verification: {result['remaining_after_fix']} resource(s) still matching -> {result['status']}")
+    else:
         print("nothing changed (dry-run). Approve, then re-run with --execute to apply.")
-        return 0
-    print(f"executed: {'; '.join(result['applied'])}; verification -> {result['status']}")
-    for leak in result.get("leaks", []):
-        print(f"  not isolated: {leak}")
-    return 0 if result["status"] == "applied-verified" else 1
+    return 0 if not result["executed"] or result["status"] == "applied-verified" else 1
 
 
 def cmd_risk(args) -> int:

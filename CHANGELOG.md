@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec approvals apply` no longer ends in a Python traceback when the fix does not exist, when the tool that
+  applies it is not installed, or when that tool fails. Measured on v0.5.1 for the three cases, each with exit
+  code 1, which is also what a fix applied and not verified returns. Each now gets one line that says what
+  happened and what is known of what was changed, and exit code 2. The paths that work print what they
+  printed. (#430)
+
 ## v0.5.1 - 2026-12-23 - A local dashboard
 
 Helm chart 0.3.17 (appVersion 0.5.1).
