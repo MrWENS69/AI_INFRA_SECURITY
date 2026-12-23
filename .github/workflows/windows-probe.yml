@@ -345,6 +345,25 @@ jobs:
           if ($LASTEXITCODE -ne 2) { "expected 2: nothing was read"; exit 1 }
           if (Test-Path out\refused.json) { "an inventory was written for a host that was not read"; exit 1 }
           exit 0
+      - name: The same host with Windows PowerShell as the shell OpenSSH starts, set as Microsoft's page shows
+        shell: powershell
+        # A first reading: what the host answers then is printed, nothing is asserted yet.
+        run: |
+          $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+          New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value $powershell -PropertyType String -Force | Out-Null
+          "default shell in the registry: $((Get-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH').DefaultShell)"
+          $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
+          $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
+          python scripts\windows_remote_probe.py --target "$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known `
+            --script aisec\data\windows_inventory.ps1 --out out\powershell-shell
+          "probe: exit code $LASTEXITCODE"
+          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote-powershell-shell.json
+          "aisec recon host: exit code $LASTEXITCODE"
+          if (Test-Path out\remote-powershell-shell.json) {
+            uv run python scripts\windows_remote_compare.py out\remote-powershell-shell.json out\local.json
+            "comparison: exit code $LASTEXITCODE"
+          }
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

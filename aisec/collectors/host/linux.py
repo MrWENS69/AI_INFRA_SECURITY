@@ -149,10 +149,17 @@ class SshRunner:
             cmd += ["-i", self.identity, "-o", "IdentitiesOnly=yes"]
         return [*cmd, f"{self.user}@{self.host}" if self.user else self.host, "--", command]
 
+    def _silent(self, command: str, seconds: int) -> ConnectionError:
+        """A command the host did not answer in time: the host was not read (it is not a crash of aisec)."""
+        return ConnectionError(f"ssh to {self.host}:{self.port}: no answer in {seconds} s to `{command[:60]}`")
+
     def run(self, command: str) -> tuple[int, str]:
         # the fixed commands read nothing: ssh is given an empty standard input, not the one of this process
-        proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout,
-                              stdin=subprocess.DEVNULL)
+        try:
+            proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout,
+                                  stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            raise self._silent(command, self.timeout) from None
         if proc.returncode == 255:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: {proc.stderr.strip()[-300:]}")
         return proc.returncode, proc.stdout
@@ -160,7 +167,11 @@ class SshRunner:
     def run_with_input(self, command: str, data: bytes, timeout: int | None = None) -> tuple[int, bytes]:
         """One command with something on its standard input (a script for the interpreter the command starts):
         nothing is written on the host. Bytes in, bytes out: the caller knows how the host encodes."""
-        proc = subprocess.run(self._ssh(command), input=data, capture_output=True, timeout=timeout or self.timeout)
+        try:
+            proc = subprocess.run(self._ssh(command), input=data, capture_output=True,
+                                  timeout=timeout or self.timeout)
+        except subprocess.TimeoutExpired:
+            raise self._silent(command, timeout or self.timeout) from None
         if proc.returncode == 255:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: "
                                   f"{proc.stderr.decode('utf-8', 'replace').strip()[-300:]}")

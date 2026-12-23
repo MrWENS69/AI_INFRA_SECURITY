@@ -499,8 +499,8 @@ def register(sub) -> None:
     rh.add_argument("--known-hosts", help="known_hosts file to use (default: yours; host keys are checked)")
     rh.add_argument("--authorized", action="store_true", help="you own this host or may inspect it (non-lab hosts)")
     rh.add_argument("--os", choices=["auto", "linux", "windows"], default="auto",
-                    help="what the remote host is. auto (default) asks it one question (`cmd /c ver`): a Windows host "
-                         "with OpenSSH Server answers, and gets the PowerShell inventory on its standard input")
+                    help="what the remote host is. auto (default) asks it one question (`echo %%OS%% $env:OS`): a "
+                         "Windows host answers Windows_NT, and gets the PowerShell inventory on its standard input")
     rh.add_argument("--out", default="out/host-inventory.json")
     rh.set_defaults(fn=cmd_recon_host)
 

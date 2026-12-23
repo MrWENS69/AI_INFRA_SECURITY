@@ -52,10 +52,12 @@ class PowerShellRunner:
         return proc.returncode, proc.stdout.decode("utf-8-sig", errors="replace")
 
 
-# What tells a Windows host over SSH, whichever shell answers there (cmd.exe unless the registry says otherwise): on
-# the real hosts of the CI it answers "Microsoft Windows [Version 10.0.26100.34034]". `uname -s` does not tell: on a
-# Windows host where Git is installed it answers too ("MSYS_NT-10.0-26100").
-ASK_WINDOWS = "cmd /c ver"
+# The one question that tells a Windows host over SSH. Windows sets OS to Windows_NT for every process: cmd.exe, the
+# shell OpenSSH for Windows starts unless the registry says otherwise, writes it for %OS%, and PowerShell for
+# $env:OS; a Unix shell writes neither ("%OS% :OS"). Settled by the real hosts of the CI, not guessed: `uname -s`
+# does not tell, a Windows host where Git is installed answers it too ("MSYS_NT-10.0-26100"); and a command that
+# starts a second cmd (`cmd /c ver`) comes back as "'ver"' is not recognized": the shell rewrites it.
+ASK_WINDOWS = "echo %OS% $env:OS"
 # Microsoft's page of powershell.exe: "If the value of Command is -, the command text is read from standard input".
 # Read on real hosts (#410): this way returns the inventory; `-File -` does not, it answers as a console would, with
 # its prompts. No quote and no special character in this line, so the shell that answers has nothing to change in it.
@@ -63,10 +65,8 @@ REMOTE_POWERSHELL = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy 
 
 
 def is_windows(ssh) -> bool:
-    """Does this host, reached over SSH, say it is Windows? One fixed command; a host that is not Windows does not
-    know it and the answer is no."""
-    code, out = ssh.run(ASK_WINDOWS)
-    return code == 0 and "Microsoft Windows" in out
+    """Does this host, reached over SSH, say it is Windows? One fixed command, which every shell can run."""
+    return "Windows_NT" in ssh.run(ASK_WINDOWS)[1]
 
 
 class RemotePowerShellRunner:

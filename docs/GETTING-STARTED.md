@@ -2016,12 +2016,15 @@ uv run aisec recon host --target ssh://<user>@<host> --name srv-01 --authorized 
   half goes on the host is Microsoft's rule: `authorized_keys` in the `.ssh` folder of the account's
   profile, or, for an account of the local administrators, `administrators_authorized_keys` in
   `%ProgramData%\ssh`, a file that only administrators and the system may access.
-- **How it is read.** aisec asks the host one question, `cmd /c ver`. A Windows host answers
-  ("Microsoft Windows [Version 10.0.26100...]") and is sent the same script as `--local`, on the standard
-  input of `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -`: Microsoft's page
-  says that with `-Command -` "the command text is read from standard input". **Nothing is written on the
-  host.** `uname` does not tell a Windows host from a Linux one: on a Windows host where Git is installed
-  it answers too. `--os windows` or `--os linux` skips the question.
+- **How it is read.** aisec asks the host one question, `echo %OS% $env:OS`. Windows sets `OS` to
+  `Windows_NT` for every process: `cmd.exe`, the shell OpenSSH for Windows starts unless the registry says
+  otherwise, writes it for `%OS%`; a Unix shell writes `%OS% :OS`. A host that answers `Windows_NT` is sent
+  the same script as `--local`, on the standard input of
+  `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -`: Microsoft's page says that
+  with `-Command -` "the command text is read from standard input". **Nothing is written on the host.**
+  `--os windows` or `--os linux` skips the question. The question was chosen by real hosts, not guessed:
+  `uname` answers on a Windows host where Git is installed ("MSYS_NT-10.0-26100"), and a command that
+  starts a second `cmd` (`cmd /c ver`) comes back as `'ver"' is not recognized`.
 - **The scope guard is the one of a Linux host**: a host that is not a lab host is refused without
   `--authorized`, before anything is sent, and its host key is checked.
 - **A host that does not answer, refuses the key, or returns something else was not read**: one line

@@ -9,9 +9,9 @@ minor version may change Python import paths, never the command line without a n
 
 - **A remote Windows host, over SSH**: `aisec recon host --target ssh://<user>@<host>` now reads a Windows
   host that runs OpenSSH Server (a part of Windows, installed by default from Windows Server 2025), inside the
-  same scope guard as a Linux host. The host is asked one question (`cmd /c ver`); a Windows host gets the
-  inventory script on the standard input of `powershell.exe ... -Command -`, so nothing is written on it, and
-  aisec stores no credential. `--os windows|linux` skips the question; the `recon-host` collector takes `os`
+  same scope guard as a Linux host. The host is asked one question (`echo %OS% $env:OS`); a Windows host
+  answers `Windows_NT` and gets the inventory script on the standard input of `powershell.exe ... -Command -`,
+  so nothing is written on it, and aisec stores no credential. `--os windows|linux` skips the question; the `recon-host` collector takes `os`
   too. A host that does not answer, refuses the key or returns something else was not read: one line, exit 2.
   The method is quoted from Microsoft's documentation, and settled by real hosts: in the CI, Windows Server
   2022, 2025 and Windows 11 are reached over their own loopback, a probe shows that `-Command -` returns the

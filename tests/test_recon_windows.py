@@ -404,11 +404,12 @@ command = args[args.index("--") + 1]
 with open(os.environ["FAKE_LOG"], "a") as log:
     log.write(command + "\\n")
 kind = os.environ["FAKE_HOST"]
-if command == "cmd /c ver":
-    if kind == "linux":
-        sys.stderr.write("sh: 1: cmd: not found\\n")
-        sys.exit(127)
-    sys.stdout.write("\\r\\nMicrosoft Windows [Version 10.0.26100.34034]\\r\\n")
+if kind == "hangs":
+    import time
+    time.sleep(20)
+if command == "echo %OS% $env:OS":
+    # cmd.exe on the real hosts; `sh -c` on a Linux machine
+    sys.stdout.write("%OS% :OS\\n" if kind == "linux" else "Windows_NT $env:OS\\r\\n")
     sys.exit(0)
 if command.startswith("powershell.exe "):
     with open(os.environ["FAKE_STDIN"], "wb") as kept:
@@ -448,9 +449,9 @@ def over_ssh(tmp_path, monkeypatch):
 
 
 def test_a_remote_windows_host_gets_the_script_on_its_standard_input(tmp_path, capsys, over_ssh):
-    """Read on real hosts first (the CI, Windows Server 2022 and 2025 over their loopback): `cmd /c ver` answers
-    "Microsoft Windows [Version ...]", and powershell.exe run with `-Command -` returns the inventory for a script
-    that arrives on its standard input. Nothing is written on the host."""
+    """Read on real hosts first (the CI, Windows Server 2022, 2025 and Windows 11 over their loopback): cmd.exe, the
+    shell OpenSSH starts, writes Windows_NT for %OS%, and powershell.exe run with `-Command -` returns the inventory
+    for a script that arrives on its standard input. Nothing is written on the host."""
     host_is, sent, received = over_ssh
     out = tmp_path / "inv.json"
     target = ["recon", "host", "--target", "ssh://wens@127.0.0.1:2222", "--name", "win-1", "--out", str(out)]
@@ -460,7 +461,7 @@ def test_a_remote_windows_host_gets_the_script_on_its_standard_input(tmp_path, c
     assert inv["format"] == "aisec-host-inventory" and inv["host"] == "win-1" and inv["os"]["id"] == "windows"
     assert "Windows Server 2025" in inv["os"]["name"]
     # one question, then one command: no quote and no special character for the shell that answers to change
-    assert sent() == ["cmd /c ver", "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -"]
+    assert sent() == ["echo %OS% $env:OS", "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -"]
     assert windows.REMOTE_POWERSHELL == sent()[1] and not re.search(r"""["'&|<>^%$]""", windows.REMOTE_POWERSHELL)
     assert received.read_bytes() == windows.script().encode("ascii")      # the script, byte for byte, and nothing else
     assert "win-1" in capsys.readouterr().out
@@ -478,11 +479,11 @@ def test_a_linux_host_is_read_as_before_and_is_never_sent_powershell(tmp_path, o
     host_is("linux")
     assert main(target) == 0
     commands = sent()
-    assert commands[0] == "cmd /c ver" and set(COMMANDS.values()) <= set(commands)
+    assert commands[0] == windows.ASK_WINDOWS and set(COMMANDS.values()) <= set(commands)
     assert not [c for c in commands if "powershell" in c] and not received.exists()
     assert json.loads(out.read_text())["os"].get("id") != "windows"
     host_is("linux")
-    assert main([*target, "--os", "linux"]) == 0 and "cmd /c ver" not in sent()
+    assert main([*target, "--os", "linux"]) == 0 and windows.ASK_WINDOWS not in sent()
 
 
 @pytest.mark.parametrize("kind, said", [("other", "not the output of the Windows inventory script"),
@@ -523,4 +524,19 @@ def test_the_scope_guard_and_the_scheduled_collector_hold_for_a_windows_host(tmp
     assert read == {"win-lab": "windows", "win-told": "windows"}
     assert any(e["action"] == "win-prod:error" and "not a lab host" in e["detail"] for e in kb.events())
     # asked once for the host that was not told, never for the one that was
-    assert sent().count("cmd /c ver") == 1 and sent().count(windows.REMOTE_POWERSHELL) == 2
+    assert sent().count(windows.ASK_WINDOWS) == 1 and sent().count(windows.REMOTE_POWERSHELL) == 2
+
+
+def test_a_host_that_stops_answering_was_not_read_and_is_not_a_crash(over_ssh):
+    """Seen on a real host: a command that never returns ended in a traceback. It is a host that was not read."""
+    from aisec.collectors.host.linux import HostRecon, SshRunner
+
+    host_is, _, _ = over_ssh
+    host_is("hangs")
+    runner = SshRunner("ssh://wens@127.0.0.1:2222", timeout=1)
+    with pytest.raises(ConnectionError, match=r"no answer in 1 s to `echo %OS%"):
+        windows.remote(runner, os="auto")
+    with pytest.raises(ConnectionError, match="no answer in 1 s to `cat /etc/os-release`"):
+        HostRecon(runner, "lab").collect()
+    with pytest.raises(ConnectionError, match="no answer in 1 s to `powershell.exe"):
+        runner.run_with_input(windows.REMOTE_POWERSHELL, b"x", timeout=1)

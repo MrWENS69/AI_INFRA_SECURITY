@@ -38,8 +38,8 @@ class FixtureRunner:
 
     def run(self, command: str) -> tuple[int, str]:
         self.commands.append(command)
-        if command == ASK_WINDOWS:      # the one question a remote host is asked first (#410): a Linux host has no cmd
-            return 127, ""
+        if command == ASK_WINDOWS:      # the one question a remote host is asked first (#410), as `sh` answers it
+            return 0, "%OS% :OS\n"
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"
