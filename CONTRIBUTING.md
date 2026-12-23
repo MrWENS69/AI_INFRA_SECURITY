@@ -55,8 +55,9 @@ Where to post what:
 - a vulnerability in aisec: privately, as [SECURITY.md](SECURITY.md) says, never in an issue or a discussion.
 
 A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
-(the review of a code owner, and the checks). Only Dependabot's own updates are approved by a workflow, and
-they still wait for the same rules.
+(an approving review, and the checks). Only Dependabot's own updates are approved by a workflow, and
+they still wait for the same rules. Some pull requests are opened by workflows of this repository
+([below](#pull-requests-a-workflow-opens)): nothing approves or merges them by itself.
 
 | Label | Values |
 |---|---|
@@ -77,6 +78,25 @@ Milestones group the tickets of the next version.
   an artifact of the run: the token of a job may not change a workflow file, and most pins live in one. Apply
   it on a branch (`gh run download <run> -n pinned-tools-patch && git apply pinned-tools.patch`) and open a
   pull request: the CI checks every new version.
+
+### Pull requests a workflow opens
+
+A synchronisation arrives as a pull request that a workflow opens: the formula and the `PKGBUILD` kept in the
+repository after a release ([Homebrew](#homebrew)). A pull request opened with the default token of a workflow
+starts no CI, so it is opened with the token of a GitHub App installed on the repository for that purpose. What
+holds it:
+
+- the App may write contents and pull requests, and has no right on workflow files;
+- its private key is a secret of the repository, named in the jobs that open these pull requests and nowhere
+  else. Those jobs do not run for a pull request, and not in a fork;
+- the token is made in the job, for this repository, and is given to one step: `scripts/open_sync_pr.py`, which
+  commits the given files on a `sync/` branch through the API and opens or updates one pull request. It refuses
+  a workflow file. Nothing approves or merges with it;
+- `tests/test_ci_gates.py` refuses a workflow that uses the secret or the token in any other way.
+
+Such a pull request is reviewed and merged like any other. To check the one of a release, download
+`ai-infra-sec.rb` and `PKGBUILD` from that release and compare them with the two files of the branch (`cmp`):
+they are the same, byte for byte, and the changelog gets one line.
 
 ## Releasing
 
@@ -133,9 +153,14 @@ versions and the SHA-256 that `uv.lock` holds. The release workflow attaches the
 (`ai-infra-sec.rb`). `.github/workflows/homebrew.yml` installs the formula of a commit with Homebrew itself, on
 macOS and on Linux, and runs the command.
 
-`Formula/ai-infra-sec.rb` in this repository is the formula of the last release. It is refreshed after a release,
-in the next pull request, with the file of that release (it cannot be in the release's own pull request: the
-SHA-256 of the archive is known once the release is built):
+`Formula/ai-infra-sec.rb` in this repository is the formula of the last release. It cannot be in the release's
+own pull request: the SHA-256 of the archive is known once the release is built. Once it has published a
+version, the release workflow therefore starts `.github/workflows/sync-packaging.yml`, which opens a pull request
+(branch `sync/packaging-v<version>`) that replaces the formula and `packaging/arch/PKGBUILD` with the two files
+of that release (`scripts/sync_packaging.py`, then
+[a pull request a workflow opens](#pull-requests-a-workflow-opens)). It can be started by hand for a version
+(`gh workflow run sync-packaging.yml -f version=<version>`). The release workflow itself names no secret. By
+hand, the formula is:
 
 ```bash
 curl -fsSLo Formula/ai-infra-sec.rb \
