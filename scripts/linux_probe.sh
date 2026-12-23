@@ -15,8 +15,13 @@ owner() {
     else stat -c '%a %U %G %F | %n' "$path"; fi
   done
 }
-# the folders above a path, up to the root
-above() { path=$1; while [ -n "$path" ] && [ "$path" != "/" ]; do path=$(dirname "$path"); printf '%s\n' "$path"; done; }
+# the folders above an absolute path, up to the root. A path that is not absolute has none here: `dirname` of a
+# bare name is ".", whose own is "." again, and the second run of this probe never ended on it.
+above() {
+  path=$1
+  case "$path" in /*) ;; *) return 0 ;; esac
+  while [ "$path" != "/" ]; do path=$(dirname "$path"); printf '%s\n' "$path"; done
+}
 
 section "system"
 grep -E '^(ID|VERSION_ID|PRETTY_NAME)=' /etc/os-release 2>/dev/null
@@ -58,7 +63,7 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
   start=$(date +%s)
   # one property per line, a blank line between units; of ExecStart only path= is kept
   # without a pattern `systemctl show` answers for the manager itself: the first run listed no service
-  systemctl show '*.service' --no-pager \
+  timeout 60 systemctl show '*.service' --no-pager \
       --property=Id,User,ActiveState,UnitFileState,FragmentPath,ExecStart 2>/dev/null |
     awk -F= '
       function flush() { if (id != "") print id "|" (user == "" ? "root" : user) "|" active "|" state "|" fragment "|" program
@@ -74,8 +79,9 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
   echo "as root, with a program: $(awk -F'|' '$2 == "root" && $6 != ""' /tmp/aisec-probe-services.$$ | wc -l)"
   echo "-- where the programs are: $(awk -F'|' '$2 == "root" && $6 != "" { n = split($6, p, "/"); print "/" p[2] "/" p[3] }' /tmp/aisec-probe-services.$$ | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
   echo "-- where the unit files are: $(awk -F'|' '$5 != "" { n = split($5, p, "/"); print "/" p[2] "/" p[3] "/" p[4] }' /tmp/aisec-probe-services.$$ | sort | uniq -c | sort -rn | head -6 | tr '\n' ' ')"
+  echo "-- programs that are not an absolute path: $(awk -F'|' '$2 == "root" && $6 != "" && $6 !~ /^\// { printf "%s(%s) ", $6, $1 }' /tmp/aisec-probe-services.$$ | cut -c1-300)"
   echo "-- programs, unit files and the folders above them that are not root's, or that group or other may write:"
-  awk -F'|' '$2 == "root" { if ($6 != "") print $6; if ($5 != "") print $5 }' /tmp/aisec-probe-services.$$ | sort -u |
+  awk -F'|' '$2 == "root" { if ($6 ~ /^\//) print $6; if ($5 ~ /^\//) print $5 }' /tmp/aisec-probe-services.$$ | sort -u |
     while IFS= read -r path; do printf '%s\n' "$path"; above "$path"; done | sort -u |
     while IFS= read -r path; do [ -e "$path" ] && stat -L -c '%a %U %G %F | %n' "$path"; done |
     awk '{ mode = $1; group = substr(mode, length(mode) - 1, 1); other = substr(mode, length(mode), 1)
