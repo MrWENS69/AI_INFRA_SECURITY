@@ -265,3 +265,74 @@ def test_the_rollback_command_says_what_went_wrong_in_one_line(tmp_path, capsys,
     assert main(["approvals", "rollback", str(pid), "--kb", path, "--kubeconfig", str(tmp_path / "none.yaml")]) == 2
     said = capsys.readouterr()
     assert said.err.rstrip().endswith("nothing was run") and "Traceback" not in said.err
+
+
+@pytest.mark.skipif(not os.getenv("AISEC_K8S_KUBECONFIG"), reason="set AISEC_K8S_KUBECONFIG to the lab API server")
+def test_a_quarantine_is_rolled_back_from_the_dashboard_on_the_lab(tmp_path):
+    """Real API server (#436): the quarantine of shop/storefront is applied by the executor, then undone from the
+    page of the fix, with what `aisec dashboard --apply` gives the page: the function of `aisec approvals rollback`."""
+    import argparse
+    import http.client
+    import threading
+    from urllib.parse import urlencode
+
+    from aisec.collectors.kubernetes.recon import K8sRecon
+    from aisec.commands.loop import page_applier, page_roller
+    from aisec.exports import dashboard
+
+    kubeconfig = os.environ["AISEC_K8S_KUBECONFIG"]
+    recon = K8sRecon(kubeconfig=kubeconfig)
+    pod_url = f"{recon.server}/api/v1/namespaces/shop/pods/storefront"
+    nps = f"{recon.server}/apis/networking.k8s.io/v1/namespaces/shop/networkpolicies"
+    path = tmp_path / "kb.db"
+    kb = KnowledgeBase(path)
+    alerts = _alerts("shop/storefront")
+    assert link_kubernetes(alerts, [recon.collect()]) == len(alerts)
+    run = kb.start_run({"falco"})
+    kb.record_findings(run, alerts)
+    pid = kb.save_proposal(run, RemediationAgent().propose(alerts[0]))
+    original = recon.session.get(pod_url, verify=recon.verify).json()["metadata"]["labels"]
+    args = argparse.Namespace(kb=str(path), out=str(tmp_path / "out"), region=None, kubeconfig=kubeconfig, api=None,
+                              context=None)
+    httpd = dashboard.server(path, port=0, apply=page_applier(args), rollback=page_roller(args))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    port = httpd.server_address[1]
+
+    def post(action: str, **fields) -> tuple[int, str]:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
+        try:
+            conn.request("POST", f"/proposal/{pid}/{action}", urlencode({"by": "wens", "key": httpd.decision_key} | fields),
+                         {"Content-Type": "application/x-www-form-urlencoded"})
+            answer = conn.getresponse()
+            return answer.status, answer.read().decode("utf-8")
+        finally:
+            conn.close()
+
+    try:
+        # a fix that was not applied yet is not rolled back, from the page either
+        status, body = post("rollback", confirm=str(pid))
+        assert status == 409 and "only a fix that was applied is rolled back" in body
+        kb.decide(pid, approve=True, who="test")
+        assert KubernetesExecutor(kb, recon).apply(pid, execute=True)["status"] == "applied-verified"
+        assert recon.session.get(pod_url, verify=recon.verify).json()["metadata"]["labels"] == {QUARANTINE_LABEL: "storefront"}
+        # its dry run changes nothing on the cluster
+        assert post("rollback-dry-run")[0] == 303
+        assert recon.session.get(pod_url, verify=recon.verify).json()["metadata"]["labels"] == {QUARANTINE_LABEL: "storefront"}
+        assert post("rollback")[0] == 400                                   # the number of the fix is asked for
+        assert post("rollback", confirm=str(pid))[0] == 303
+        assert recon.session.get(pod_url, verify=recon.verify).json()["metadata"]["labels"] == original
+        assert recon.session.get(f"{nps}/aisec-quarantine-storefront", verify=recon.verify).status_code == 404
+        assert kb.get_proposal(pid)["status"] == "rolled-back"
+        said = [(e["action"], json.loads(e["detail"]).get("by")) for e in kb.events() if "roll" in e["action"]]
+        assert said == [("kubernetes-rollback-dryrun", None), ("kubernetes-rollback-dryrun", None),
+                        ("kubernetes-rolled-back", "wens")]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        recon.session.delete(f"{nps}/aisec-quarantine-storefront", verify=recon.verify)
+        current = recon.session.get(pod_url, verify=recon.verify).json()["metadata"]
+        if current.get("labels") != original:
+            recon.session.patch(pod_url, verify=recon.verify, headers={"Content-Type": "application/merge-patch+json"},
+                                data=json.dumps({"metadata": {"labels": {**{k: None for k in current.get("labels", {})},
+                                                                         **original},
+                                                              "annotations": {"aisec.io/original-labels": None}}}))

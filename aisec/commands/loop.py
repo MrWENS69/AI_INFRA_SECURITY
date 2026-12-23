@@ -142,15 +142,13 @@ def cmd_ingest(args) -> int:
     return 0
 
 
-def page_applier(args):
-    """What `aisec approvals apply` runs, for the dashboard: the same function, with what went wrong told in the
+def _for_the_page(run):
+    """A function of the command line, for the dashboard: the same function, with what went wrong told in the
     page's two words (the page does not know the executors)."""
     from aisec.exports import dashboard
     from aisec.remediations.custodian import ExecutionRefused
 
-    run = applier(args.kb, args.out, args.region, args.kubeconfig, args.api, args.context)
-
-    def apply(proposal_id: int, execute: bool, who: str) -> dict:
+    def asked(proposal_id: int, execute: bool, who: str) -> dict:
         try:
             return run(proposal_id, execute=execute, who=who)
         except (ExecutionRefused, KeyError, FileNotFoundError) as exc:
@@ -158,16 +156,27 @@ def page_applier(args):
         except (RuntimeError, OSError, ValueError) as exc:
             raise dashboard.Failed(_tool_said(exc)) from exc
 
-    return apply
+    return asked
+
+
+def page_applier(args):
+    """What `aisec approvals apply` runs, for the dashboard."""
+    return _for_the_page(applier(args.kb, args.out, args.region, args.kubeconfig, args.api, args.context))
+
+
+def page_roller(args):
+    """What `aisec approvals rollback` runs, for the dashboard (#436)."""
+    return _for_the_page(roller(args.kb, args.kubeconfig, args.api, args.context))
 
 
 def cmd_dashboard(args) -> int:
     from aisec.exports import dashboard
 
     apply = page_applier(args) if args.apply else None
+    rollback = page_roller(args) if args.apply else None
     deciding = args.decide or args.apply
     try:
-        httpd = dashboard.server(args.kb, args.host, args.port, decide=deciding, apply=apply)
+        httpd = dashboard.server(args.kb, args.host, args.port, decide=deciding, apply=apply, rollback=rollback)
     except FileNotFoundError as exc:
         print(f"nothing to show: {exc}", file=sys.stderr)
         return 2
@@ -182,8 +191,8 @@ def cmd_dashboard(args) -> int:
         print("decisions are on: approving or refusing a fix from its page asks for this key: "
               + httpd.decision_key, flush=True)
     if args.apply:
-        print("applying is on: a fix that was approved can be applied from its page, with the same key. "
-              "It changes the real system", flush=True)
+        print("applying is on: a fix that was approved can be applied from its page, with the same key, and a "
+              "Kubernetes fix that was applied can be rolled back from it. It changes the real system", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -213,7 +222,7 @@ def cmd_approvals(args) -> int:
         _print_json(json.loads(p["data"]))
         return 0
     if args.action == "rollback":
-        return _rollback_kubernetes(kb, args)
+        return _rollback_kubernetes(args)
     if args.action == "apply":
         return _apply(args)
     try:
@@ -230,14 +239,32 @@ def cmd_approvals(args) -> int:
     return 0
 
 
-def _rollback_kubernetes(kb, args) -> int:
-    from aisec.collectors.kubernetes.recon import K8sRecon
+def roller(kb_path, kubeconfig=None, api=None, context=None):
+    """The one way a fix is rolled back, for the command line and for the dashboard (#436): ``roll(proposal id,
+    execute, who)`` runs the dry run of the rollback and, with ``execute``, the rollback. Only a Kubernetes fix that
+    was applied and declares a rollback has one: the executor refuses the rest. The knowledge base is opened by the
+    call itself, in the thread that makes it."""
+
+    def roll(proposal_id: int, execute: bool = False, who: str = "human") -> dict:
+        from aisec.collectors.kubernetes.recon import K8sRecon
+        from aisec.core.kb import KnowledgeBase
+        from aisec.remediations.kubernetes import KubernetesExecutor
+
+        kb = KnowledgeBase(kb_path)
+        try:
+            recon = K8sRecon(kubeconfig=kubeconfig, api=api, context=context)
+            return KubernetesExecutor(kb, recon).rollback(proposal_id, execute=execute, who=who)
+        finally:
+            kb.close()
+
+    return roll
+
+
+def _rollback_kubernetes(args) -> int:
     from aisec.remediations.custodian import ExecutionRefused
-    from aisec.remediations.kubernetes import KubernetesExecutor
 
     try:
-        recon = K8sRecon(kubeconfig=args.kubeconfig, api=args.api, context=args.context)
-        result = KubernetesExecutor(kb, recon).rollback(args.id, execute=args.execute, who=args.by)
+        result = roller(args.kb, args.kubeconfig, args.api, args.context)(args.id, execute=args.execute, who=args.by)
     except ExecutionRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 1

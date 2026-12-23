@@ -22,6 +22,10 @@ Applying is a third state, turned on apart (``POST /proposal/<n>/dry-run`` and `
 how a fix is applied: it is given one function by the command, the one ``aisec approvals apply`` runs, and calls it
 for a fix that was approved, when a person asks for it with the key and the number of the fix typed again. One fix at
 a time. What was run is then read from the audit trail, as everything else the page shows.
+
+A fix that was applied and declares a rollback (a Kubernetes quarantine) is undone the same way, with the function
+``aisec approvals rollback`` runs (``POST /proposal/<n>/rollback-dry-run`` and ``/rollback``). The page shows that
+form for such a fix only: for the other kinds it says there is no rollback, instead of a button that cannot work.
 """
 from __future__ import annotations
 
@@ -50,7 +54,7 @@ HEADERS = {
 }
 FINGERPRINT = re.compile(r"^[0-9a-f]{8,64}$")
 NUMBER = re.compile(r"^[0-9]{1,9}$")
-ROUTE = re.compile(r"^/proposal/([0-9]{1,9})/(decide|dry-run|apply)$")
+ROUTE = re.compile(r"^/proposal/([0-9]{1,9})/(decide|dry-run|apply|rollback-dry-run|rollback)$")
 READ, DECIDE, APPLY = "read", "decide", "apply"     # what the page may do: each one includes the one before
 NOTES = {
     READ: "Read only: nothing is changed from this page.",
@@ -198,7 +202,19 @@ def proposals(kb: KnowledgeBase, mode: str = READ) -> str:
     return _page("/proposals", "Proposed fixes", body, mode)
 
 
-def proposal(kb: KnowledgeBase, number: str, mode: str = READ) -> str | None:
+def has_rollback(p: dict) -> bool:
+    """Does this fix declare how it is undone? Only a Kubernetes plan can (a quarantine)."""
+    if p.get("policy_kind") != "kubernetes":
+        return False
+    try:
+        plan = json.loads(p.get("policy") or "{}")
+    except ValueError:
+        return False
+    return isinstance(plan, dict) and bool(plan.get("rollback"))
+
+
+def proposal(kb: KnowledgeBase, number: str, mode: str = READ, undo: bool = False) -> str | None:
+    """The page of one fix. ``undo``: the page was given the function that rolls a fix back."""
     p = kb.get_proposal(int(number)) if NUMBER.match(number) else None
     if p is None:
         return None
@@ -253,6 +269,23 @@ def proposal(kb: KnowledgeBase, number: str, mode: str = READ) -> str | None:
     elif status not in APPLIED:         # a fix that was applied is not decided again
         body += (f'<p class="muted">To decide: <code>aisec approvals approve {number} --by NAME</code> or '
                  f"<code>aisec approvals reject {number} --by NAME</code>.</p>")
+    elif not has_rollback(p):           # no button that cannot work
+        body += '<p class="muted">This fix was applied. There is no rollback for this kind of fix.</p>'
+    elif mode == APPLY and undo:
+        body += (f'<form class="decide" method="post" action="/proposal/{number}/rollback-dry-run">'
+                 '<p><label>Your name <input name="by" required maxlength="80" autocomplete="name"></label>'
+                 '<label>Key shown in the terminal <input name="key" type="password" required autocomplete="off">'
+                 "</label></p>"
+                 "<p><button>Dry run of the rollback</button>"
+                 '<span class="muted">asks the cluster what would change, and changes nothing</span></p>'
+                 f"<p><label>To roll back, type the number of this fix ({number})"
+                 ' <input name="confirm" inputmode="numeric" maxlength="9" autocomplete="off"></label>'
+                 f'<button formaction="/proposal/{number}/rollback">Roll back</button></p>'
+                 '<p class="muted">Rolling back changes the real cluster: the dry run is run again, then the '
+                 "rollback.</p></form>")
+    else:
+        body += (f'<p class="muted">This fix was applied. To undo it: <code>aisec approvals rollback {number}</code> '
+                 "(its dry run), then the same with <code>--execute</code>.</p>")
     body += "</article>" + _history(kb, number) + "</section>"
     return _page("", "Proposed fix", body, mode)
 
@@ -288,9 +321,10 @@ def audit(kb: KnowledgeBase, mode: str = READ) -> str:
     return _page("/audit", "Audit trail", body + "</section>", mode)
 
 
-def render(kb: KnowledgeBase, path: str, mode: str = READ) -> str | None:
+def render(kb: KnowledgeBase, path: str, mode: str = READ, undo: bool = False) -> str | None:
     """The page of a route, or None when there is no such page. The path is the request's, without its query.
-    ``mode`` says what the page may do (read, decide, apply): the form of a fix follows it."""
+    ``mode`` says what the page may do (read, decide, apply): the form of a fix follows it. ``undo``: a fix that was
+    applied can be rolled back from its page."""
     if path == "/":
         return overview(kb, mode)
     if path == "/findings":
@@ -303,7 +337,7 @@ def render(kb: KnowledgeBase, path: str, mode: str = READ) -> str | None:
     if kind == "finding":
         return finding(kb, identifier, mode)
     if kind == "proposal":
-        return proposal(kb, identifier, mode)
+        return proposal(kb, identifier, mode, undo)
     return None
 
 
@@ -318,7 +352,7 @@ def allowed_origins(port: int) -> set[str]:
 
 
 def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decide: bool = False,
-           apply=None) -> HTTPServer:
+           apply=None, rollback=None) -> HTTPServer:
     """The server, bound and ready (``serve_forever`` starts it). The knowledge base must exist: it is opened for
     each request, read only, so that a page shows what is there now. It listens on the machine itself only: the page
     has no sign-in, and whoever reaches it reads the findings.
@@ -328,12 +362,16 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
 
     With ``apply``, an approved fix can be applied from its page, and decisions are on too. ``apply(number, execute,
     who)`` is the function of the command line: without ``execute`` it is the dry run; it raises ``Refused`` when the
-    fix is not run and ``Failed`` when the tool fails."""
+    fix is not run and ``Failed`` when the tool fails.
+    With ``rollback`` too (it needs ``apply``), a fix that was applied and declares a rollback can be undone from its
+    page: ``rollback(number, execute, who)`` is the function of ``aisec approvals rollback``, with the same two
+    errors."""
     if host not in LOOPBACK:
         raise ValueError(f"the dashboard listens on the machine itself only ({', '.join(LOOPBACK)}), not {host!r}: "
                          "it has no sign-in")
     KnowledgeBase.read_only(kb_path).close()        # FileNotFoundError now, not at the first request
     mode = APPLY if apply is not None else DECIDE if decide else READ
+    undo = mode == APPLY and rollback is not None
     key = secrets.token_urlsafe(24) if mode != READ else ""
     running = threading.Lock()      # one fix is tried or applied at a time
     headers = dict(HEADERS)
@@ -377,7 +415,7 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
             path = self.path.split("?", 1)[0].split("#", 1)[0]
             kb = KnowledgeBase.read_only(kb_path)
             try:
-                page = render(kb, path, mode)
+                page = render(kb, path, mode, undo)
             finally:
                 kb.close()
             if page is None:
@@ -394,7 +432,8 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
             if not self._for_this_machine():
                 return None
             match = ROUTE.match(self.path.split("?", 1)[0])
-            if match is None or (match.group(2) != "decide" and mode != APPLY):
+            if match is None or (match.group(2) != "decide" and mode != APPLY) or (
+                    match.group(2).startswith("rollback") and not undo):
                 return self._refuse(404, "no such page")
             # a request that says it comes from elsewhere is refused before anything is read
             site, origin = self.headers.get("Sec-Fetch-Site"), self.headers.get("Origin")
@@ -426,6 +465,8 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
                 return self._decide(number, one("decision") == "approve", who)
             if not who:
                 return self._refuse(400, "give the name of who asks: nothing was run")
+            if action.startswith("rollback"):
+                return self._run(number, action == "rollback", one("confirm"), who, undoing=True)
             return self._run(number, action == "apply", one("confirm"), who)
 
         def _decide(self, number: int, approve: bool, who: str) -> None:
@@ -446,8 +487,9 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
                 return self._refuse(*refusal)
             return self._send(303, "", location=f"/proposal/{number}")      # a reload does not decide again
 
-        def _run(self, number: int, execute: bool, confirm: str, who: str) -> None:
-            """The dry run of a fix, or the fix itself: the function of the command line, for one fix at a time."""
+        def _run(self, number: int, execute: bool, confirm: str, who: str, undoing: bool = False) -> None:
+            """The dry run of a fix, or the fix itself; with ``undoing``, the dry run of its rollback, or the
+            rollback. The function of the command line, for one fix at a time."""
             kb = KnowledgeBase.read_only(kb_path)
             try:
                 current = kb.get_proposal(number)
@@ -455,17 +497,22 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
                 kb.close()
             if current is None:
                 return self._refuse(404, "no such proposal: nothing was run")
-            if current["status"] not in (("approved",) if execute else ("pending-approval", "approved")):
-                return self._refuse(409, f"proposal {number} is {current['status']}: " + (
-                    "only a fix that was approved is applied" if execute else
-                    "a dry run is for a fix that waits or was approved") + ". Nothing was run")
+            if undoing:
+                states, why = APPLIED, "only a fix that was applied is rolled back"
+            elif execute:
+                states, why = ("approved",), "only a fix that was approved is applied"
+            else:
+                states, why = ("pending-approval", "approved"), "a dry run is for a fix that waits or was approved"
+            if current["status"] not in states:
+                return self._refuse(409, f"proposal {number} is {current['status']}: {why}. Nothing was run")
             if execute and confirm != str(number):
-                return self._refuse(400, f"to apply fix {number}, type its number in the form: nothing was run")
+                return self._refuse(400, f"to {'roll back' if undoing else 'apply'} fix {number}, type its number "
+                                         "in the form: nothing was run")
             if not running.acquire(blocking=False):
                 return self._refuse(409, "a fix is being tried or applied from this page: wait for it to end. "
                                          "Nothing was run")
             try:
-                apply(number, execute, who)
+                (rollback if undoing else apply)(number, execute, who)
             except Refused as exc:
                 return self._refuse(409, f"refused: {terminal(str(exc))[:600]}. Nothing was run")
             except Failed as exc:

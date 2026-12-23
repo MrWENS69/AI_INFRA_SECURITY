@@ -498,3 +498,148 @@ def test_without_the_option_a_fix_is_not_applied_from_the_page(deciding, capsys,
     out = capsys.readouterr().out
     assert f"asks for this key: {started[0]}" in out and len(started[0]) >= 32 and "read only" not in out
     assert "applying is on: a fix that was approved can be applied from its page" in out and "the real system" in out
+
+
+# ---------------------------------------------------------------- a fix that was applied, rolled back from its page (#436)
+@pytest.fixture()
+def undoing(tmp_path):
+    """A page with applying on, over a knowledge base that holds a quarantine that was applied (the one kind of fix
+    that declares its rollback), a scanner's fix that was applied, and fixes that wait. The function the page is
+    given stands for the one of the command line: it writes the events the executor writes."""
+    import dataclasses
+
+    from aisec import ingest
+    from aisec.ingest.falco import link_kubernetes
+
+    path = tmp_path / "kb.db"
+    args = ["run", "--kb", str(path), "--out", str(tmp_path / "out")]
+    for name in ("prowler-ocsf.json", "trivy.json", "semgrep.json"):
+        args += ["-i", str(FIXTURES / name)]
+    assert main(args) in (0, 1)
+    kb = KnowledgeBase(path)
+    alerts = [dataclasses.replace(a, resource="k8s pod ci/builder", raw=dict(a.raw))
+              for a in ingest.load_file(FIXTURES / "falco" / "k8s-events.jsonl")]
+    link_kubernetes(alerts, [json.loads((FIXTURES / "k8s-inventory.json").read_text())])
+    run = kb.start_run({"falco"})
+    kb.record_findings(run, alerts)
+    quarantine = kb.save_proposal(run, RemediationAgent().propose(alerts[0]))
+    other = next(p["id"] for p in kb.proposals() if p["policy_kind"] != "kubernetes")
+    for number in (quarantine, other):
+        kb.set_proposal_status(number, "applied-verified")
+    kb.close()
+    calls, behaviour = [], {"error": None}
+
+    def rollback(number: int, execute: bool, who: str) -> None:
+        calls.append((number, execute, who))
+        if behaviour["error"] is not None:
+            raise behaviour["error"]
+        kb = KnowledgeBase(path)
+        try:
+            found = ["pod labels restored; quarantine NetworkPolicy deleted"]
+            kb.log(None, "executor-k8s", "kubernetes-rollback-dryrun", {"proposal_id": number, "result": found})
+            if execute:
+                kb.set_proposal_status(number, "rolled-back")
+                kb.log(None, "executor-k8s", "kubernetes-rolled-back", {"proposal_id": number, "by": who, "result": found})
+        finally:
+            kb.close()
+
+    def apply(number: int, execute: bool, who: str) -> None:
+        raise AssertionError("nothing is applied in these tests")
+
+    servers = []
+
+    def start(**given):
+        httpd = dashboard.server(path, port=0, **given)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        servers.append(httpd)
+        return httpd.server_address[1], httpd.decision_key
+
+    try:
+        yield path, start, apply, rollback, calls, behaviour, quarantine, other
+    finally:
+        for httpd in servers:
+            httpd.shutdown()
+            httpd.server_close()
+
+
+def test_a_quarantine_that_was_applied_is_rolled_back_from_its_page(undoing):
+    path, start, apply, rollback, calls, _, quarantine, other = undoing
+    port, key = start(apply=apply, rollback=rollback)
+    who = {"by": "wens", "key": key}
+    page = _get(port, f"/proposal/{quarantine}")[2]
+    assert f'<form class="decide" method="post" action="/proposal/{quarantine}/rollback-dry-run">' in page
+    assert "<button>Dry run of the rollback</button>" in page
+    assert f'<button formaction="/proposal/{quarantine}/rollback">Roll back</button>' in page and 'name="confirm"' in page
+    assert "Rolling back changes the real cluster" in page and key not in page
+    # its dry run changes nothing, and what it found is read on the page
+    status, headers, _ = _post(port, f"/proposal/{quarantine}/rollback-dry-run", who)
+    assert (status, headers["Location"]) == (303, f"/proposal/{quarantine}") and calls == [(quarantine, False, "wens")]
+    assert _states(path)[quarantine] == "applied-verified"
+    page = _get(port, f"/proposal/{quarantine}")[2]
+    assert "<td>kubernetes-rollback-dryrun</td><td>result: [&#x27;pod labels restored; quarantine NetworkPolicy deleted&#x27;]</td>" in page
+    # the rollback asks for the number of the fix, typed again
+    for confirm in ({}, {"confirm": ""}, {"confirm": str(quarantine + 1)}, {"confirm": "yes"}):
+        status, _, body = _post(port, f"/proposal/{quarantine}/rollback", who | confirm)
+        assert status == 400 and f"to roll back fix {quarantine}, type its number in the form: nothing was run" in body
+    assert len(calls) == 1 and _states(path)[quarantine] == "applied-verified"
+    status, headers, _ = _post(port, f"/proposal/{quarantine}/rollback", who | {"confirm": str(quarantine)})
+    assert (status, headers["Location"]) == (303, f"/proposal/{quarantine}") and calls[-1] == (quarantine, True, "wens")
+    assert _states(path)[quarantine] == "rolled-back"
+    page = _get(port, f"/proposal/{quarantine}")[2]
+    assert "<td>kubernetes-rolled-back</td><td>by: wens; result:" in page
+    assert "Roll back</button>" not in page and "/rollback-dry-run" not in page     # rolled back: the form is gone
+    # and it is not rolled back twice
+    for action in ("rollback", "rollback-dry-run"):
+        status, _, body = _post(port, f"/proposal/{quarantine}/{action}", who | {"confirm": str(quarantine)})
+        assert status == 409 and f"proposal {quarantine} is rolled-back: only a fix that was applied is rolled back" in body
+    assert len(calls) == 2
+
+
+def test_a_fix_that_has_no_rollback_is_told_so_and_shows_no_button(undoing):
+    path, start, apply, rollback, calls, _, quarantine, other = undoing
+    port, key = start(apply=apply, rollback=rollback)
+    who = {"by": "wens", "key": key}
+    page = _get(port, f"/proposal/{other}")[2]
+    assert "This fix was applied. There is no rollback for this kind of fix." in page
+    assert "<form" not in page and "Roll back" not in page
+    # a fix that waits has no rollback form either, and asking for one runs nothing
+    waiting = next(i for i, s in _states(path).items() if s == "pending-approval")
+    assert "Roll back" not in _get(port, f"/proposal/{waiting}")[2]
+    status, _, body = _post(port, f"/proposal/{waiting}/rollback", who | {"confirm": str(waiting)})
+    assert status == 409 and f"proposal {waiting} is pending-approval: only a fix that was applied is rolled back" in body
+    assert _post(port, "/proposal/999999/rollback-dry-run", who)[0] == 404 and calls == []
+
+
+def test_a_rollback_is_asked_with_the_key_from_the_page_and_says_what_went_wrong(undoing):
+    path, start, apply, rollback, calls, behaviour, quarantine, _ = undoing
+    port, key = start(apply=apply, rollback=rollback)
+    who = {"by": "wens", "key": key, "confirm": str(quarantine)}
+    assert _post(port, f"/proposal/{quarantine}/rollback", who | {"key": "wrong"})[0] == 403
+    assert _post(port, f"/proposal/{quarantine}/rollback", who | {"by": ""})[0] == 400
+    status, _, body = _post(port, f"/proposal/{quarantine}/rollback", who, {"Origin": "http://elsewhere.example.com"})
+    assert status == 403 and "does not come from this page" in body
+    assert calls == [] and _states(path)[quarantine] == "applied-verified"
+    # the executor refuses (another cluster): the page says so, nothing was run
+    behaviour["error"] = dashboard.Refused("the plan was computed for cluster 'a', this kubeconfig points to 'b'")
+    status, _, body = _post(port, f"/proposal/{quarantine}/rollback", who)
+    assert status == 409 and body.startswith("refused: the plan was computed for cluster") and "Nothing was run" in body
+    # the cluster fails: what is known of what was changed is said, for the dry run and for the rollback
+    behaviour["error"] = dashboard.Failed("HTTPSConnectionPool: connection refused")
+    status, _, body = _post(port, f"/proposal/{quarantine}/rollback-dry-run", who)
+    assert status == 502 and "connection refused" in body and "Nothing was changed: it was a dry run." in body
+    status, _, body = _post(port, f"/proposal/{quarantine}/rollback", who)
+    assert status == 502 and "It may have failed after changing something" in body
+    assert _states(path)[quarantine] == "applied-verified"
+
+
+def test_without_the_function_the_page_names_the_command_and_has_no_rollback(undoing):
+    """Read only, deciding, or applying without a rollback given: the page says how the fix is undone from the
+    command line, shows no button, and the address of a rollback is no page."""
+    path, start, apply, rollback, calls, _, quarantine, _ = undoing
+    for given in ({}, {"decide": True}, {"apply": apply}):
+        port, key = start(**given)
+        page = _get(port, f"/proposal/{quarantine}")[2]
+        assert f"To undo it: <code>aisec approvals rollback {quarantine}</code>" in page and "Roll back" not in page
+        status = _post(port, f"/proposal/{quarantine}/rollback", {"by": "wens", "key": key, "confirm": str(quarantine)})[0]
+        assert status == (405 if not given else 404)
+    assert calls == [] and _states(path)[quarantine] == "applied-verified"
