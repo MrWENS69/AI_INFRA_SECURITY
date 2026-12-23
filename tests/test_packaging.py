@@ -237,3 +237,30 @@ def test_the_pkgbuild_is_written_from_pyproject_and_a_release(tmp_path, capsys):
                  "namcap PKGBUILD", "makepkg --printsrcinfo", "makepkg --verifysource", "useradd -m builder"):
         assert step in check
     assert check.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in check
+
+
+# ---------------------------------------------------------------- the install lines of the README (#432)
+def test_the_install_lines_name_the_distribution_and_are_run_by_a_workflow():
+    """The distribution is ai-infra-sec and the command is aisec. `uvx aisec` would fetch whatever package is named
+    aisec on PyPI and run it: the docs only ever show the form with --from. And each line of the README is run by
+    a workflow on the published package, on the systems the README names."""
+    for name in ("README.md", "docs/GETTING-STARTED.md", "CONTRIBUTING.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        shown = re.findall(r"\buvx (?!--from )[^\n`]*\baisec\b", text)
+        assert all("--from" in line or "never" in text[max(0, text.index(line) - 200):text.index(line) + 200].lower()
+                   or "would fetch" in text[text.index(line):text.index(line) + 200] for line in shown), (name, shown)
+        assert "pip install aisec" not in text and "pipx install aisec" not in text and "uv tool install aisec" not in text
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for line in ("uv tool install ai-infra-sec", "pipx install ai-infra-sec", "uvx --from ai-infra-sec aisec",
+                 "brew install MrWENS69/tap/ai-infra-sec"):
+        assert line in readme
+    workflow = yaml.safe_load((ROOT / ".github/workflows/published.yml").read_text(encoding="utf-8"))
+    pypi, tap = workflow["jobs"]["pypi"], workflow["jobs"]["tap"]
+    assert pypi["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest", "windows-latest"]
+    assert tap["strategy"]["matrix"]["os"] == ["macos-latest", "ubuntu-latest"]
+    ran = " ".join(str(step.get("run") or "") for job in (pypi, tap) for step in job["steps"])
+    for line in ("uv tool install ai-infra-sec", "pipx install ai-infra-sec", "uvx --from ai-infra-sec aisec --version",
+                 "brew install MrWENS69/tap/ai-infra-sec", "aisec doctor > /dev/null"):
+        assert line in ran
+    # it installs what is published: no step checks the repository out
+    assert not [step for job in (pypi, tap) for step in job["steps"] if "checkout" in str(step.get("uses"))]

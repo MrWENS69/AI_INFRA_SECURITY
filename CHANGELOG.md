@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Install lines for PyPI and Homebrew.** aisec is on PyPI as `ai-infra-sec` since v0.5.4, and in the tap
+  `MrWENS69/tap`: the README and the docs give `uv tool install ai-infra-sec`, `pipx install ai-infra-sec`,
+  `uvx --from ai-infra-sec aisec` and `brew install MrWENS69/tap/ai-infra-sec`, with a note for Windows. A daily
+  workflow installs the published package from PyPI on Linux, macOS and Windows and from the tap on macOS and
+  Linux, and runs the command. (#432)
+
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.5.4. (#466)
+
 ## v0.5.4 - 2026-12-23 - A fix for every installed aisec, Windows shares and WinRM, Nix and Arch
 
 Helm chart 0.3.20 (appVersion 0.5.4).
