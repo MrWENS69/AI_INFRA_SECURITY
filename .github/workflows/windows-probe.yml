@@ -93,7 +93,7 @@ jobs:
         # tell today; "Any" is a rule with no port.
         run: |
           $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
-          foreach ($part in "firewall_profiles_active", "connection_profiles", "firewall_com_profiles") {
+          foreach ($part in "firewall_profiles_active", "connection_profiles", "firewall_com_profiles", "firewall_app_rule") {
             "${part}: ok=$($probe.$part.ok) seconds=$($probe.$part.seconds) $($probe.$part.error)"
             $probe.$part.value | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
           }

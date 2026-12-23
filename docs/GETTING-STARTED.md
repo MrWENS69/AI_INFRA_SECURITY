@@ -2231,11 +2231,15 @@ What these rules do not see, so that a host with no finding is read for what it 
   on a private or domain network, and informational when no rule names its port; the SMB signing finding is
   low when no rule lets port 445 in. Read on real machines (Windows Server 2022, 2025, Windows 11 as GitHub
   ships them): the network is Public, Remote Desktop and WinRM over HTTPS are let in from any address,
-  WinRM over HTTP from the local subnet only, and no rule lets file sharing in. What is not weighed:
+  WinRM over HTTP from the local subnet only, and no rule lets file sharing in. Three cases are told apart:
+  a rule with no port, no program, no service and no app package is for every port; a rule that requires
+  authentication lets IPsec peers in, not any address; and a profile that ignores its rules
+  (`AllowInboundRules` is False) lets nothing in when it blocks by default. What is not weighed:
   a rule with no port, limited to a program, a service or an app package (half the rules of those hosts),
-  so "no rule names this port" is not "blocked"; IPsec rules and edge traversal; and anything outside the
-  host. **Public is how Windows classes the network, not what reaches the host**: a cloud security group or
-  a router in front of it is not seen. An account that is not an administrator reads the profiles and the
+  so "no rule names this port" is not "blocked"; a rule limited to a local address or to a type of interface,
+  read as if it were for every interface; edge traversal; and anything outside the host. **Public is how
+  Windows classes the network, not what reaches the host**: a cloud security group or a router in front of
+  it is not seen. An account that is not an administrator reads the profiles and the
   network, not the rules ("Access is denied"): the findings then say "not known" and keep their level. The
   "other ports listen publicly" rule of a Linux host is still not applied: a Windows host always listens on
   every address for RPC and file sharing;

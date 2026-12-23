@@ -142,6 +142,19 @@ $probe = [ordered]@{
                 block_all_inbound = "$($policy.BlockAllInboundTraffic($entry.bit))" }
         }
     }
+    # A rule Windows ships for one app (#468): which property says so. On Windows Server 2022 its application
+    # filter holds a package; on Windows Server 2025 and Windows 11 that package reads empty.
+    firewall_app_rule = Timed "every property of a rule made for an app, of its application filter and of its security filter" {
+        $rule = Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True |
+            Where-Object { $_.DisplayGroup -eq "Desktop App Web Viewer" } | Select-Object -First 1
+        $told = [ordered]@{}
+        foreach ($property in $rule.CimInstanceProperties) { $told["rule.$($property.Name)"] = "$($property.Value)" }
+        $application = $rule | Get-NetFirewallApplicationFilter -PolicyStore ActiveStore
+        foreach ($property in $application.CimInstanceProperties) { $told["application.$($property.Name)"] = "$($property.Value)" }
+        $security = $rule | Get-NetFirewallSecurityFilter -PolicyStore ActiveStore
+        foreach ($property in $security.CimInstanceProperties) { $told["security.$($property.Name)"] = "$($property.Value)" }
+        [pscustomobject]$told
+    }
 }
 
 # depth 3: the properties of each object and one level below; deeper values are written as their text
