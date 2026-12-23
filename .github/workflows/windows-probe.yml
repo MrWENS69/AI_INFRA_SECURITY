@@ -19,6 +19,7 @@ on:
       - "scripts/windows_remote_compare.py"
       - "aisec/collectors/host/linux.py"
       - "scripts/windows_rules_check.py"
+      - "scripts/windows_exposure_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -195,6 +196,13 @@ jobs:
           if ("${{ matrix.os }}" -ne "windows-11-arm") { $signing = "--expect", "host-windows-smb-signing-not-required" }
           uv run python scripts/windows_rules_check.py out\windows-host-${{ matrix.os }}.json --expect host-windows-remote-desktop-enabled --expect host-windows-service-program-writable --expect host-windows-winrm-basic-auth @signing --allow host-windows-service-unquoted-path --only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Read on these machines (#468): the network is Public, Remote Desktop and WinRM over HTTPS are let in from
+      # any address, WinRM over HTTP from the local subnet only, and no rule lets file sharing in.
+      - name: Where the firewall of this host lets its ports in from (#468)
+        shell: powershell
+        run: |
+          uv run python scripts/windows_exposure_check.py out\windows-host-${{ matrix.os }}.json --port 3389=any-public --port 5986=any-public --port 5985=limited --port 445=none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The security updates this host is missing, from its build and Microsoft's documents (#398)
         shell: powershell
         run: |
@@ -262,6 +270,63 @@ jobs:
           path: out/
           retention-days: 14
 
+
+  firewall:
+    name: Firewall rules set on purpose, each told apart (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # The machine is GitHub's, made for this job and thrown away after it. Nothing listens on these ports: the
+      # rules are what is read. 192.0.2.10 is a documentation address (RFC 5737).
+      - name: A port let in from any address, one from one address, one that a rule blocks, one behind a range
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-NetFirewallRule -Name "aisec-any" -DisplayName "aisec 468 any" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6379 | Out-Null
+          New-NetFirewallRule -Name "aisec-one" -DisplayName "aisec 468 one address" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6380 -RemoteAddress 192.0.2.10 | Out-Null
+          New-NetFirewallRule -Name "aisec-allow" -DisplayName "aisec 468 allowed" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 6381 | Out-Null
+          New-NetFirewallRule -Name "aisec-block" -DisplayName "aisec 468 blocked" -Direction Inbound -Action Block -Protocol TCP -LocalPort 6381 | Out-Null
+          New-NetFirewallRule -Name "aisec-range" -DisplayName "aisec 468 range" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9200-9210 -Profile Private | Out-Null
+          Get-NetFirewallRule -Name "aisec-*" | ForEach-Object { "$($_.Name) | $($_.Action) | $($_.Profile) | enabled=$($_.Enabled)" }
+      - name: aisec recon host --local, then the verdict of each port
+        shell: powershell
+        # 9205 is in a range allowed on the Private profile only, and the network of the machine is Public: no rule
+        # names it on the profile in use.
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File aisec\data\windows_inventory.ps1 > out\raw-firewall.json"
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall.json --port 6379=any-public --port 6380=limited --port 6381=blocked --port 9205=none --port 3389=any-public --port 445=none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The Public profile turned off, then the same ports
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -Enabled False
+          uv run aisec recon host --local --name ci-firewall --out out\windows-host-firewall-off.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_exposure_check.py out\windows-host-firewall-off.json --port 6379=off --port 445=off
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Put the machine back
+        if: always()
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Public -Enabled True
+          Remove-NetFirewallRule -Name "aisec-*" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-firewall
+          path: out/
+          retention-days: 14
 
   misconfigured:
     name: The rules on a Windows host set wrong on purpose (windows-2025)

@@ -2221,9 +2221,24 @@ the host.
 
 What these rules do not see, so that a host with no finding is read for what it is:
 
-- **the rules of the firewall are not read.** A port that listens on every address may be filtered: the
-  finding says so. For the same reason the "other ports listen publicly" rule of a Linux host is not
-  applied: a Windows host always listens on every address for RPC and file sharing;
+- **where the firewall lets a port in from.** The inventory reads the firewall in effect (the active store,
+  which holds what a Group Policy adds): the three profiles, the category of each network of the host, and
+  the enabled inbound rules, those that allow and those that block. For Remote Desktop, WinRM, file sharing
+  and a sensitive port that listens, the finding then says one of: let in from any address, let in from
+  these addresses only, no rule names the port, a rule blocks it (not decided for which addresses), the
+  firewall is off on the profile in use, or not known, with the reason. The severity follows: Remote Desktop
+  is medium when any address is let in on a Public network or nothing filters it, low when it is limited or
+  on a private or domain network, and informational when no rule names its port; the SMB signing finding is
+  low when no rule lets port 445 in. Read on real machines (Windows Server 2022, 2025, Windows 11 as GitHub
+  ships them): the network is Public, Remote Desktop and WinRM over HTTPS are let in from any address,
+  WinRM over HTTP from the local subnet only, and no rule lets file sharing in. What is not weighed:
+  a rule with no port, limited to a program, a service or an app package (half the rules of those hosts),
+  so "no rule names this port" is not "blocked"; IPsec rules and edge traversal; and anything outside the
+  host. **Public is how Windows classes the network, not what reaches the host**: a cloud security group or
+  a router in front of it is not seen. An account that is not an administrator reads the profiles and the
+  network, not the rules ("Access is denied"): the findings then say "not known" and keep their level. The
+  "other ports listen publicly" rule of a Linux host is still not applied: a Windows host always listens on
+  every address for RPC and file sharing;
 - how Remote Desktop authenticates and encrypts is read from the class Windows has for it
   (`Win32_TSGeneralSetting`), which gives the effective value and says whether the host, a Group Policy or
   the default sets it: the finding names which. An account that is not an administrator reads it too.

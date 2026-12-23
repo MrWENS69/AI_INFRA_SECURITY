@@ -105,15 +105,20 @@ def test_the_real_machines_as_github_ships_them_have_remote_desktop_on_and_nothi
     inventory whose three firewall profiles are on. On the three real machines the firewall is on, Guest is
     disabled, every enabled account requires a password, and Remote Desktop listens on every address."""
     (finding,) = _findings(windows.parse(_raw(label), "lab", 1)).values()
-    assert finding.rule_id == "host-windows-remote-desktop-enabled" and finding.severity.label == "low"
+    # medium since the rules of the firewall are read (#468): on these machines the network is Public and a rule
+    # lets Remote Desktop in from any address
+    assert finding.rule_id == "host-windows-remote-desktop-enabled" and finding.severity.label == "medium"
     assert finding.location == "port 3389" and finding.public is True and finding.source == "recon-host"
     assert "the registry says Remote Desktop is enabled (fDenyTSConnections is 0)" in finding.description
-    assert "Whether Windows Firewall lets it in from outside is not known: its rules are not read" in finding.description
+    assert ("Windows Firewall lets port 3389 in from any address on the Public profile, the profile in use. Public is "
+            "how Windows classes the network: a filter outside the host is not seen.") in finding.description
+    assert finding.evidence == "fDenyTSConnections: 0; firewall: any-public (rule RemoteDesktop-UserMode-In-TCP)"
 
 
 def test_a_windows_host_set_wrong_is_told_so():
     inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
     inv["windows"]["firewall"][2]["enabled"] = "False"
+    inv["windows"]["firewall_active"][2]["enabled"] = "False"          # the Public profile, in effect too
     for user in inv["windows"]["users"]:
         if user["sid"].endswith("-501"):
             user["enabled"] = True                     # the Guest account; it has never had a password set
@@ -126,11 +131,13 @@ def test_a_windows_host_set_wrong_is_told_so():
     assert "Set-NetFirewallProfile -Profile Public -Enabled True" in firewall.description
     # with a profile off nothing on the host filters Remote Desktop when that profile is active: one level up
     assert found["host-windows-remote-desktop-enabled"].severity.label == "medium"
-    assert "A firewall profile is off" in found["host-windows-remote-desktop-enabled"].description
+    assert ("Windows Firewall is off on the Public profile, the profile in use: nothing on the host filters it there"
+            in found["host-windows-remote-desktop-enabled"].description)
     assert found["host-windows-guest-enabled"].severity.label == "medium" and found["host-windows-guest-enabled"].category == "identity"
     # the rule a Linux host has for a database bound to every address, with what Windows adds
     assert found["host-sensitive-port-public"].title == "Redis listens on a public address (port 6379)"
-    assert "check that Windows Firewall does not let it in" in found["host-sensitive-port-public"].description
+    assert "Windows Firewall is off on the Public profile, the profile in use" in found["host-sensitive-port-public"].description
+    assert found["host-sensitive-port-public"].evidence == "firewall: off"
     # Guest, enabled, not required to have a password, and none was ever set
     account = found["host-windows-account-without-password"]
     assert account.severity.label == "medium" and "No password was ever set for: Guest" in account.description
@@ -166,7 +173,7 @@ def test_a_part_the_rules_need_and_that_was_not_read_is_not_silence():
     assert "could not be read on the host (CimException: Access denied)" in blind.description
     # a profile that is neither on nor off (a value Group Policy leaves aside) is not decided
     odd = windows.parse(_raw("windows-server-2022"), "lab", 1)
-    odd["windows"]["firewall"][0]["enabled"] = "NotConfigured"
+    odd["windows"]["firewall_active"][0]["enabled"] = "NotConfigured"      # the profiles in effect are the ones read
     assert "Domain (NotConfigured) is neither True nor False" in _findings(odd)["not-tested:windows-firewall"].description
     # the port listens although the registry says Remote Desktop is off: reported, and the contradiction is said
     odd["windows"]["remote_desktop"]["fDenyTSConnections"] = 1
@@ -219,8 +226,8 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
     assert "host srv-2022: 5 finding(s)" in printed
-    assert "[low] Remote Desktop is enabled and listens on every address" in printed
-    assert "[medium] The SMB server does not require signing" in printed          # how Windows Server is shipped
+    assert "[medium] Remote Desktop is enabled and listens on every address" in printed   # let in from any address
+    assert "[low] The SMB server does not require signing" in printed     # shipped that way; no rule lets port 445 in
     assert "[low] WinRM accepts Basic authentication" in printed                   # how GitHub's image is set
     assert "[low] The program of the service Apache can be replaced by Authenticated Users" in printed
     assert "[low] The path of the service EpicOnlineServices has a space and no quotes" in printed
@@ -241,6 +248,7 @@ def test_what_a_standard_account_reads_is_the_same_inventory_less_two_command_li
     inv = windows.parse(raw, "srv", 1)
     assert inv["administrator"] is False
     assert [(entry["what"], entry["error"].split(":")[0]) for entry in inv["not_read"]] == [
+        ("firewall_rules", "CimException"),                    # "Access is denied": the rules of the firewall (#468)
         ("winrm_settings", "ItemNotFoundException"), ("winrm_listeners", "ItemNotFoundException")]
     assert inv["os"]["build"] and inv["os"]["name"] == "Windows Server 2025 Datacenter"
     assert inv["listening"] and inv["windows"]["updates"]["installed"] and inv["windows"]["firewall"]
@@ -595,11 +603,16 @@ def test_what_githubs_own_machines_answer_of_their_shares_their_smb_server_and_w
         assert sorted(found) == ([] if signing else ["host-windows-smb-signing-not-required"]) + ["host-windows-winrm-basic-auth"]
         basic = found["host-windows-winrm-basic-auth"]
         assert basic.severity.label == "low" and basic.category == "identity" and basic.location == "WinRM service"
-        assert basic.evidence == "Basic: true; AllowUnencrypted: false; listeners: HTTPS 5986 on *, HTTP 5985 on *"
+        assert basic.evidence == ("Basic: true; AllowUnencrypted: false; listeners: HTTPS 5986 on *, HTTP 5985 on *; "
+                                  "firewall, port 5985: limited; firewall, port 5986: any-public")
+        assert "Windows Firewall lets port 5985 in from LocalSubnet only, on the Public profile" in basic.description
         assert "This host refuses unencrypted traffic" in basic.description
         if not signing:
             unsigned = found["host-windows-smb-signing-not-required"]
-            assert unsigned.severity.label == "medium" and unsigned.evidence == "RequireSecuritySignature: False"
+            # low on these machines: no rule of the firewall names the port of file sharing
+            assert unsigned.severity.label == "low"
+            assert unsigned.evidence == "RequireSecuritySignature: False; firewall, port 445: none"
+            assert "No rule of Windows Firewall names port 445 on the Public profile" in unsigned.description
             assert "It is how Windows Server is shipped" in unsigned.description
             assert "Set-SmbServerConfiguration -RequireSecuritySignature $true" in unsigned.description
 
@@ -632,7 +645,8 @@ def test_the_shares_and_winrm_of_the_machine_set_wrong():
     assert readable.evidence == "Everyone: Allow Read"
     (clear,) = by_rule["host-windows-winrm-unencrypted"]
     assert clear.severity.label == "high" and clear.title == "WinRM accepts unencrypted traffic and Basic authentication"
-    assert clear.evidence == "AllowUnencrypted: true; Basic: true; listeners: HTTPS 5986 on *, HTTP 5985 on *"
+    assert clear.evidence == ("AllowUnencrypted: true; Basic: true; listeners: HTTPS 5986 on *, HTTP 5985 on *; "
+                              "firewall, port 5985: off; firewall, port 5986: off")
     assert "a password can cross the network as it is" in clear.description
     (basic,) = by_rule["host-windows-winrm-basic-auth"]
     assert basic.severity.label == "low" and "This host refuses unencrypted traffic" not in basic.description
@@ -806,3 +820,131 @@ def test_the_comparison_over_ssh_tells_a_host_that_moved_from_a_reading_that_dif
     busy["listening"].append({"proto": "tcp", "address": "0.0.0.0", "port": 50001, "pid": 4})
     code, said = run(remote=busy, local=inv, after=inv)
     assert code == 0 and "not in both: ['tcp/0.0.0.0:50001']" in said
+
+
+# ------------------------------------------------- where the firewall lets a port in from (#468)
+def test_the_firewall_of_githubs_own_machines_as_the_rules_in_effect_read_it():
+    """Read on the three real machines as GitHub ships them: the profiles block by default, the network is Public,
+    Remote Desktop and WinRM over HTTPS are let in from any address, WinRM over HTTP from the local subnet only,
+    and no rule names the port of file sharing. SSH has a rule on Windows Server 2025 only."""
+    for label, ssh in (("windows-server-2022", "none"), ("windows-server-2025", "any-public"), ("windows-11", "none")):
+        inv = windows.parse(_raw(label), "lab", 1)
+        w = inv["windows"]
+        assert inv["not_read"] == []
+        assert w["firewall_active"] == [{"profile": name, "enabled": "True", "default_inbound": "Block",
+                                         "allow_inbound_rules": "True"} for name in ("Domain", "Private", "Public")]
+        assert [n["category"] for n in w["networks"]] == ["Public"]
+        rdp = next(r for r in w["firewall_rules"] if r["name"] == "RemoteDesktop-UserMode-In-TCP")
+        assert rdp == {"name": "RemoteDesktop-UserMode-In-TCP", "group": "Remote Desktop", "action": "Allow",
+                       "profiles": ["Domain", "Private", "Public"], "protocol": "TCP", "ports": ["3389"],
+                       "remote": ["Any"], "program": "C:\\Windows\\system32\\svchost.exe", "service": "termservice",
+                       "store": "Local"}
+        got = {port: host_windows.reach(host_windows.let_in(w, port)) for port in (3389, 5985, 5986, 445, 22)}
+        assert got == {3389: "any-public", 5985: "limited", 5986: "any-public", 445: "none", 22: ssh}
+        assert host_windows.let_in(w, 5985)["limited"] == {"Public": ["LocalSubnet"]}
+        said = host_windows.how_let_in(host_windows.let_in(w, 445), 445)
+        assert said.startswith("No rule of Windows Firewall names port 445 on the Public profile, the profile in use, "
+                               "and the default there is to block (")
+        assert "rule(s) with no port, each limited to a program or a service, are not weighed" in said
+
+
+def test_each_way_a_port_is_let_in_is_told_apart():
+    def verdict(change, port=6379):
+        w = windows.parse(_raw("windows-server-2025"), "lab", 1)["windows"]
+        change(w)
+        return host_windows.let_in(w, port)
+
+    def rule(**values):
+        return {"name": "test", "group": "", "action": "Allow", "profiles": ["Any"], "protocol": "TCP",
+                "ports": ["6379"], "remote": ["Any"], "program": "Any", "service": "Any", "store": "Local", **values}
+
+    # any address, one address, a range of ports, Windows' word for the endpoint mapper
+    assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append(rule()))) == "any-public"
+    one = verdict(lambda w: w["firewall_rules"].append(rule(remote=["192.0.2.10"])))
+    assert host_windows.reach(one) == "limited" and one["limited"] == {"Public": ["192.0.2.10"]}
+    assert "from 192.0.2.10 only, on the Public profile" in host_windows.how_let_in(one, 6379)
+    assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append(rule(ports=["6000-7000"])))) == "any-public"
+    assert host_windows.reach(verdict(lambda w: None, 135)) == "any-public"           # real rules of this host name 135
+    assert host_windows._names_port(rule(ports=["RPCEPMap"]), 135) and not host_windows._names_port(rule(ports=["RPC"]), 135)
+    # a rule that blocks wins over what allows: not decided for which addresses, and said
+    both = verdict(lambda w: w["firewall_rules"].extend([rule(), rule(name="stop", action="Block")]))
+    assert host_windows.reach(both) == "blocked" and "a rule of Windows Firewall blocks port 6379" in host_windows.how_let_in(both, 6379)
+    # a rule for another profile than the one in use, another protocol, another port: none names it here
+    for other in (rule(profiles=["Private"]), rule(protocol="UDP"), rule(ports=["6380"]), rule(ports=["Any"])):
+        assert host_windows.reach(verdict(lambda w, other=other: w["firewall_rules"].append(other))) == "none"
+    # the network on a Private profile: let in from any address, without the word Public
+    private = verdict(lambda w: (w["networks"].__setitem__(0, {"interface": "Ethernet", "category": "Private"}),
+                                 w["firewall_rules"].append(rule())))
+    assert host_windows.reach(private) == "any" and "Public is how Windows" not in host_windows.how_let_in(private, 6379)
+    # a domain network is the Domain profile; two networks are two profiles in use
+    domain = verdict(lambda w: w["networks"].append({"interface": "Ethernet 2", "category": "DomainAuthenticated"}), 3389)
+    assert domain["profiles"] == ["Domain", "Public"] and domain["any"] == ["Domain", "Public"]
+    assert "a profile in use" in host_windows.how_let_in(domain, 3389)
+    # the firewall off on the profile in use, or a profile that allows by default
+    def off(w):
+        w["firewall_active"][2]["enabled"] = "False"
+    assert host_windows.reach(verdict(off)) == "off"
+    def allows(w):
+        w["firewall_active"][2]["default_inbound"] = "Allow"
+    assert host_windows.reach(verdict(allows)) == "any-public"
+
+
+def test_what_cannot_be_told_of_the_firewall_is_said_with_its_reason():
+    # an account that is not an administrator, on a real Windows Server 2025: the profiles and the network are read,
+    # the rules are refused. Nothing is concluded, and the finding says why.
+    standard = windows.parse(_raw("windows-server-2025-standard"), "lab", 1)
+    assert standard["windows"]["firewall_rules"] is None and len(standard["windows"]["firewall_active"]) == 3
+    unread = {e["what"]: e["error"] for e in standard["not_read"]}
+    verdict = host_windows.let_in(standard["windows"], 3389, unread)
+    assert verdict["known"] is False and host_windows.reach(verdict) == "unknown"
+    assert host_windows.how_let_in(verdict, 3389).startswith(
+        "Whether Windows Firewall lets it in is not known: its rules in effect were not read (CimException: Access is denied")
+    desktop = _findings(standard)["host-windows-remote-desktop-enabled"]
+    assert desktop.severity.label == "low" and "is not known: its rules in effect were not read" in desktop.description
+    # ... and the signing finding keeps its level: not known is not "nothing reaches it"
+    assert _sharing(standard)["host-windows-smb-signing-not-required"].severity.label == "medium"
+    # an inventory written before the rules were read
+    old = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    del old["windows"]["firewall_rules"]
+    assert "one written before aisec read them" in host_windows.how_let_in(host_windows.let_in(old["windows"], 3389), 3389)
+    # a category Windows does not document, no network at all, a profile that says neither on nor off
+    for change in (lambda w: w["networks"].__setitem__(0, {"interface": "x", "category": "Other"}),
+                   lambda w: w["networks"].clear(),
+                   lambda w: w["firewall_active"][2].__setitem__("enabled", "NotConfigured")):
+        w = windows.parse(_raw("windows-server-2025"), "lab", 1)["windows"]
+        change(w)
+        assert host_windows.let_in(w, 3389)["known"] is False
+
+
+def test_the_findings_follow_where_the_port_is_let_in_from():
+    def desktop(change):
+        inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+        change(inv["windows"])
+        return _findings(inv)["host-windows-remote-desktop-enabled"]
+
+    def only_from(w):
+        for r in w["firewall_rules"]:
+            if "3389" in r["ports"]:
+                r["remote"] = ["198.51.100.0/24"]
+    limited = desktop(only_from)
+    assert limited.severity.label == "low" and "in from 198.51.100.0/24 only, on the Public profile" in limited.description
+
+    def no_rule(w):
+        w["firewall_rules"] = [r for r in w["firewall_rules"] if "3389" not in r["ports"]]
+    closed = desktop(no_rule)
+    assert closed.severity.label == "info" and closed.evidence == "fDenyTSConnections: 0; firewall: none"
+    assert "No rule of Windows Firewall names port 3389 on the Public profile" in closed.description
+
+    def private(w):
+        w["networks"][0]["category"] = "Private"
+    assert desktop(private).severity.label == "low"                # any address, on a network Windows classes as private
+    # a sensitive port that listens everywhere and that no rule names: at most low; with a rule, its own level
+    inv = windows.parse(_raw("windows-server-2025"), "lab", 1)
+    inv["listening"].append({"proto": "tcp", "address": "0.0.0.0", "port": 6379, "pid": 4})
+    redis = _findings(inv)["host-sensitive-port-public"]
+    assert redis.severity.label == "low" and redis.evidence == "firewall: none"
+    inv["windows"]["firewall_rules"].append({"name": "redis", "action": "Allow", "profiles": ["Any"], "protocol": "TCP",
+                                             "ports": ["6379"], "remote": ["Any"]})
+    opened = _findings(inv)["host-sensitive-port-public"]
+    assert opened.severity > redis.severity and opened.evidence == "firewall: any-public"
+    assert "Windows Firewall lets port 6379 in from any address on the Public profile" in opened.description

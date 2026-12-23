@@ -26,7 +26,8 @@ from pathlib import Path
 
 FORMAT = "aisec-host-inventory"
 RAW_FORMAT = "aisec-windows-raw/1"
-PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall", "shares",
+PARTS = ("version", "system", "updates", "software", "services", "administrators", "users", "firewall",
+         "firewall_active", "networks", "firewall_rules", "shares",
          "share_access", "share_paths", "smb_server", "listening", "remote_desktop", "remote_desktop_settings",
          "service_paths", "winrm", "winrm_settings", "winrm_listeners")
 
@@ -97,6 +98,11 @@ def _rows(part) -> list[dict]:
 def _list(value) -> list:
     """A value ConvertTo-Json may have written as one object, as a list or not at all."""
     return [value] if isinstance(value, dict) else list(value or []) if isinstance(value, list) else []
+
+
+def _texts(value) -> list[str]:
+    """The ports or the addresses of a firewall rule: ConvertTo-Json writes one of them as a text, several as a list."""
+    return [str(item) for item in value] if isinstance(value, list) else [str(value)] if value not in (None, "") else []
 
 
 def _system_name(os_name) -> str | None:
@@ -178,6 +184,21 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
             "firewall": [{"profile": row.get("Name"), "enabled": row.get("Enabled"),
                           "default_inbound": row.get("DefaultInboundAction"),
                           "default_outbound": row.get("DefaultOutboundAction")} for row in _rows(raw.get("firewall"))],
+            # the firewall in effect (#468), from the active store: its profiles, the category of each network of
+            # the host, and the enabled inbound rules, those that allow and those that block. None when not read.
+            "firewall_active": [{"profile": row.get("Name"), "enabled": row.get("Enabled"),
+                                 "default_inbound": row.get("DefaultInboundAction"),
+                                 "allow_inbound_rules": row.get("AllowInboundRules")}
+                                for row in _rows(raw.get("firewall_active"))] if _read(raw, "firewall_active") else None,
+            "networks": [{"interface": row.get("InterfaceAlias"), "category": row.get("NetworkCategory")}
+                         for row in _rows(raw.get("networks"))] if _read(raw, "networks") else None,
+            "firewall_rules": [
+                {"name": row.get("name"), "group": row.get("group"), "action": row.get("action"),
+                 "profiles": [name.strip() for name in str(row.get("profile") or "").split(",") if name.strip()],
+                 "protocol": row.get("protocol"), "ports": _texts(row.get("local_port")),
+                 "remote": _texts(row.get("remote_address")), "program": row.get("program"),
+                 "service": row.get("service"), "store": row.get("store")}
+                for row in _rows(raw.get("firewall_rules"))] if _read(raw, "firewall_rules") else None,
             "shares": [{"name": row.get("Name"), "path": row.get("Path"), "description": row.get("Description"),
                         "special": row.get("Special"), "type": row.get("ShareType")}
                        for row in _rows(raw.get("shares"))],
