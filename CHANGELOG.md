@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Windows hosts: settings that hand out administrator rights.** Four rules: User Account Control turned off,
+  administrators elevated without a prompt, the remote restriction on local accounts lifted
+  (`LocalAccountTokenFilterPolicy` 1: the password or the hash of a local administrator is then enough over the
+  network), and `AlwaysInstallElevated`, high when it is set for the machine and for the account that ran the
+  inventory. GitHub's own images have the second and the third set, which the real runs showed. (#471)
 - **Windows hosts: settings that leave credentials easy to steal.** The inventory reads registry settings, each
   as present or absent, and five rules follow Microsoft's text: WDigest keeping passwords in memory in clear,
   LSASS not run as a protected process, LM hashes stored, a LAN Manager level that still sends LM or NTLM

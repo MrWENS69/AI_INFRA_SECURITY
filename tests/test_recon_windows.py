@@ -239,8 +239,11 @@ def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
-    # 5 before the hardening settings were read; one more with them: LSASS is not a protected process (#470)
-    assert "host srv-2022: 6 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    # 5 before the hardening settings were read. With them: LSASS is not a protected process (#470), and two things
+    # GitHub sets on its images (#471)
+    assert "host srv-2022: 8 finding(s)" in printed and "[low] LSASS does not run as a protected process" in printed
+    assert "[medium] A local administrator who connects over the network gets full rights" in printed
+    assert "[low] Administrators elevate without being asked" in printed
     assert "[medium] Remote Desktop is enabled and listens on every address" in printed   # let in from any address
     assert "[low] The SMB server does not require signing" in printed     # shipped that way; no rule lets port 445 in
     assert "[low] WinRM accepts Basic authentication" in printed                   # how GitHub's image is set
@@ -1106,3 +1109,46 @@ def test_settings_that_were_not_read_are_said_and_decide_nothing():
     found = _hardening(partial)
     assert "lsa.RunAsPPL (SecurityException: denied)" in found["not-tested:windows-settings"].description
     assert "host-windows-lsa-protection-off" not in found
+
+
+ELEVATION = "uac-off|remote-uac|elevation-without|always-install"
+
+
+def test_what_githubs_own_machines_have_set_for_elevation():
+    """Read on the three real machines, and not what Windows ships: GitHub lifts the remote restriction on local
+    accounts (LocalAccountTokenFilterPolicy 1) and lets administrators elevate without a prompt
+    (ConsentPromptBehaviorAdmin 0). User Account Control itself is on, and no Windows Installer policy key exists."""
+    for label in ("windows-server-2022", "windows-server-2025", "windows-11"):
+        inv = windows.parse(_raw(label), "lab", 1)
+        w = inv["windows"]
+        assert [host_windows.setting(w, f"system.{name}") for name in (
+            "EnableLUA", "ConsentPromptBehaviorAdmin", "LocalAccountTokenFilterPolicy", "FilterAdministratorToken")] == ["1", "0", "1", None]
+        assert w["settings"]["installer_machine.AlwaysInstallElevated"]["present"] is False
+        found = _hardening(inv, ELEVATION)
+        assert {rule: f.severity.label for rule, f in found.items()} == {
+            "host-windows-remote-uac-filter-off": "medium", "host-windows-elevation-without-prompt": "low"}
+        remote = found["host-windows-remote-uac-filter-off"]
+        assert remote.evidence == "LocalAccountTokenFilterPolicy: 1" and remote.category == "identity"
+        assert "1 This value builds an elevated token." in remote.description
+        assert "Use this option only in the most constrained environments" in found["host-windows-elevation-without-prompt"].description
+
+
+def test_each_elevation_setting_is_told_apart():
+    # Microsoft's defaults: nothing to report
+    assert _hardening(_with("windows-server-2025", system__ConsentPromptBehaviorAdmin="5", system__LocalAccountTokenFilterPolicy="0"), ELEVATION) == {}
+    assert _hardening(_with("windows-server-2025", system__ConsentPromptBehaviorAdmin=None, system__LocalAccountTokenFilterPolicy=None), ELEVATION) == {}
+    # User Account Control off: said once, not also as "no prompt"
+    off = _hardening(_with("windows-server-2025", system__EnableLUA="0", system__LocalAccountTokenFilterPolicy=None), ELEVATION)
+    assert list(off) == ["host-windows-uac-off"] and off["host-windows-uac-off"].severity.label == "high"
+    assert off["host-windows-uac-off"].evidence == "EnableLUA: 0"
+    # AlwaysInstallElevated is in effect when both sides are 1: high then, half of a setting otherwise
+    both = _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="1", installer_user__AlwaysInstallElevated="1"),
+                      "always-install")["host-windows-always-install-elevated"]
+    assert both.severity.label == "high" and both.title == "Windows Installer installs any package with system rights"
+    assert both.evidence == "machine: 1; user that ran the inventory: 1" and "under both" in both.description
+    half = _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="1"), "always-install")["host-windows-always-install-elevated"]
+    assert half.severity.label == "low" and half.title == "AlwaysInstallElevated is set for the machine (half of the setting)"
+    assert half.evidence == "machine: 1; user that ran the inventory: absent" and "the one of the other accounts is not read" in half.description
+    # the user side alone, or the machine side at 0, is not the setting
+    assert _hardening(_with("windows-server-2025", installer_user__AlwaysInstallElevated="1"), "always-install") == {}
+    assert _hardening(_with("windows-server-2025", installer_machine__AlwaysInstallElevated="0", installer_user__AlwaysInstallElevated="1"), "always-install") == {}

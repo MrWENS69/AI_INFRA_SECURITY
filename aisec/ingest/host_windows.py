@@ -72,6 +72,11 @@ documents of that value; the three real machines of the CI and a machine set wro
   entry is not present" since Windows 8.1 and Windows Server 2012 R2; the LAN Manager level of a server is "Send
   NTLMv2 response only"; "Do not store LAN Manager hash value" and "Limit local account use of blank passwords"
   are Enabled; LSASS runs as a protected process only where it was asked to (a Windows Server ships without it).
+* settings that hand out administrator rights (#471). Read on real machines (GitHub's images): the remote
+  restriction on local accounts is lifted (LocalAccountTokenFilterPolicy 1: "This value builds an elevated
+  token") and administrators elevate without a prompt. AlwaysInstallElevated is "equivalent to granting full
+  administrative rights" when set "under both" the machine key and the user key: the user key read is the one
+  of the account that ran the inventory.
 
 Severities are aisec's own. What the rules cannot see is said, and a part that could not be read gives a
 ``not-tested`` finding.
@@ -176,6 +181,7 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
     _services(windows, add, not_tested, "service_paths" in unread)
     if _settings_read(windows, not_tested, unread):
         _credentials(windows, add)
+        _elevation(windows, add)
     _shares(windows, add, not_tested, unread)
     _smb_server(windows, add, not_tested, unread)
     _winrm(windows, add, not_tested, unread)
@@ -727,3 +733,46 @@ def _credentials(windows: dict, add: Callable) -> None:
             "console logon only\" is Enabled by default: with it, an account that has no password cannot be used "
             "through Remote Desktop, a share or a remote command. Here it can. Set the value to 1.",
             "registry: Lsa", category="identity", evidence=_said(windows, "lsa.LimitBlankPasswordUse"))
+
+
+def _elevation(windows: dict, add: Callable) -> None:
+    """Settings that hand out administrator rights (#471)."""
+    if setting(windows, "system.EnableLUA") == "0":
+        add("host-windows-uac-off", Severity.HIGH, "User Account Control is turned off",
+            "EnableLUA is 0 (\"Run all administrators in Admin Approval Mode\": 0 = Disabled, 1 (Default) = Enabled). "
+            "Every program an administrator starts runs with full rights, with no elevation step for anything to "
+            "stop at. Set EnableLUA to 1 (it takes effect after a restart).",
+            "registry: Policies\\System", category="host", evidence=_said(windows, "system.EnableLUA"))
+    elif setting(windows, "system.ConsentPromptBehaviorAdmin") == "0":
+        add("host-windows-elevation-without-prompt", Severity.LOW, "Administrators elevate without being asked",
+            "ConsentPromptBehaviorAdmin is 0, \"Elevate without prompting: Allows privileged accounts to perform an "
+            "operation that requires elevation without requiring consent or credentials. Use this option only in the "
+            "most constrained environments\" (Microsoft; the default is 5, a prompt for consent). A program run by "
+            "an administrator gets full rights silently. Set it back to 5, or 2 for a prompt on the secure desktop.",
+            "registry: Policies\\System", category="host", evidence=_said(windows, "system.ConsentPromptBehaviorAdmin"))
+    if setting(windows, "system.LocalAccountTokenFilterPolicy") == "1":
+        add("host-windows-remote-uac-filter-off", Severity.MEDIUM,
+            "A local administrator who connects over the network gets full rights",
+            "LocalAccountTokenFilterPolicy is 1. Microsoft: \"0 This value builds a filtered token. It's the default "
+            "value. The administrator credentials are removed. 1 This value builds an elevated token.\" With the "
+            "default, a local account of the Administrators group that connects remotely \"has no elevation "
+            "potential on the remote computer\"; here its password, or its hash taken from another host that shares "
+            "it, is enough to administer this one over the network. Remove the value unless a tool needs it, and "
+            "give each host its own local administrator password.",
+            "registry: Policies\\System", category="identity", evidence=_said(windows, "system.LocalAccountTokenFilterPolicy"))
+    if setting(windows, "installer_machine.AlwaysInstallElevated") == "1":
+        both = setting(windows, "installer_user.AlwaysInstallElevated") == "1"
+        add("host-windows-always-install-elevated", Severity.HIGH if both else Severity.LOW,
+            "Windows Installer installs any package with system rights" if both else
+            "AlwaysInstallElevated is set for the machine (half of the setting)",
+            "Microsoft: \"This option is equivalent to granting full administrative rights, which can pose a massive "
+            "security risk\"; it is in effect when the value is 1 \"under both\" the machine key and the user key. "
+            + ("Both are 1 for the account that ran the inventory: it can install a package of its own that runs as "
+               "SYSTEM. " if both else
+               "The machine side is 1; the user side is not set for the account that ran the inventory, and the one "
+               "of the other accounts is not read. A user whose side is set, by a policy for instance, installs "
+               "any package as SYSTEM. ")
+            + "Remove the value from both keys.",
+            "registry: Policies\\Microsoft\\Windows\\Installer", category="host",
+            evidence=f"machine: {setting(windows, 'installer_machine.AlwaysInstallElevated')}; "
+                     f"user that ran the inventory: {setting(windows, 'installer_user.AlwaysInstallElevated') or 'absent'}")
