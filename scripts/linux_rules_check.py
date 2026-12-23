@@ -7,8 +7,9 @@ Used by the Linux jobs of the CI on real machines (#481 to #485): one as GitHub 
 Only the hardening rules are weighed (accounts, kernel settings, automatic updates, what root runs): the rest of the
 inventory has its own tests. ``--expect`` names a rule that must fire, ``--absent`` one that must not, ``--allow``
 one that may (GitHub's images are not the same on every system). A hardening rule that fired and is none of these
-fails the check. ``--under`` asks that every weak link of the allowed findings on what root runs (services, cron)
-be at or below a folder: on a runner, ``/opt`` is mode 777, and that alone must explain them. ``--expect-evidence`` asks for a finding whose
+fails the check. ``--under`` (repeatable) asks that every weak link of the allowed findings on what root runs
+(services, cron) be at or below one of the folders given: on a runner, ``/opt`` and ``/usr/share`` are mode 777, and
+that alone must explain them. ``--expect-evidence`` asks for a finding whose
 evidence holds a text; ``--forbid-text`` fails when a text is anywhere in the inventory (a password given on the
 command line of a service made for the test).
 """
@@ -32,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("inventory")
     for option in ("--expect", "--allow", "--absent", "--expect-evidence", "--forbid-text"):
         ap.add_argument(option, action="append", default=[])
-    ap.add_argument("--under")
+    ap.add_argument("--under", action="append", default=[])
     args = ap.parse_args(argv)
     text = Path(args.inventory).read_text(encoding="utf-8")
     inv = json.loads(text)
@@ -61,15 +62,15 @@ def main(argv: list[str] | None = None) -> int:
                  if not any(wanted in f.evidence for f in findings)]
     problems += [f'"{secret}" is in the inventory' for secret in args.forbid_text if secret in text]
     if args.under:
-        prefix = args.under.rstrip("/")
+        folders = [folder.rstrip("/") for folder in args.under]
         for f in findings:
             if f.rule_id not in args.allow or not f.rule_id.startswith(WEAK_LINKS):
                 continue
             # each weak link names one path: the last word that starts with a slash, before its mode
             for reason in f.evidence.split("; "):
                 paths = re.findall(r"(?<![\w.-])/[^\s;()]*", reason)
-                if not paths or not all(p == prefix or p.startswith(prefix + "/") for p in paths):
-                    problems.append(f"{f.rule_id}: a weak link that {prefix} does not explain: {reason}")
+                if not paths or not all(any(p == folder or p.startswith(folder + "/") for folder in folders) for p in paths):
+                    problems.append(f"{f.rule_id}: a weak link that {' or '.join(folders)} does not explain: {reason}")
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

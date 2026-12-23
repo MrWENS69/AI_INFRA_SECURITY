@@ -154,9 +154,11 @@ jobs:
           printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
           sudo systemctl enable apt-daily-upgrade.timer
           uv run aisec recon host --local --name ci-updates-on --out out/linux-host-updates-on.json
-          # the four conditions hold: the rule on updates says nothing; the image's /opt may still explain two others
+          # The four conditions hold: the rule on updates says nothing. The image still explains two others: /opt is
+          # mode 777, and so is /usr/share, where the package just installed put the program of a service of root.
+          stat -c '%a %U %G %F | %n' /opt /usr/share
           uv run python scripts/linux_rules_check.py out/linux-host-updates-on.json --absent host-no-automatic-security-updates \
-            --allow host-service-program-writable --allow host-cron-file-writable --under /opt
+            --allow host-service-program-writable --allow host-cron-file-writable --under /opt --under /usr/share
       - name: Set the machine wrong on purpose (a throwaway machine, with sudo)
         run: |
           set -eux

@@ -514,6 +514,9 @@ def test_the_check_of_the_ci_weighs_the_hardening_rules_and_nothing_else(tmp_pat
     assert code == 1 and "a weak link that /opt/aisec-lab/tool does not explain: /opt/aisec-lab/owned/daemon is owned by nobody" in err
     # a prefix is a folder, not the start of a name: /opt/aisec is not above /opt/aisec-lab
     assert _check(tmp_path, wrong, *both, "--under", "/opt/aisec", capsys=capsys)[0] == 1
+    # several folders may each explain a part: on a GitHub runner, /opt and /usr/share are both mode 777
+    assert _check(tmp_path, wrong, *both, "--under", "/opt/aisec-lab/tool", "--under", "/opt/aisec-lab/owned",
+                  "--under", "/opt/aisec-lab/adm", "--under", "/opt/aisec-lab/units", capsys=capsys)[0] == 0
     assert _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by nobody", capsys=capsys)[0] == 0
     code, err = _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by root", "--forbid-text", "aisec-adm", capsys=capsys)
     assert code == 1 and 'no finding whose evidence holds "is owned by root"' in err and '"aisec-adm" is in the inventory' in err
