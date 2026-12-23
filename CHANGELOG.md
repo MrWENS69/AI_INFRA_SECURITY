@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.1 - 2026-12-23 - A local dashboard
+
+Helm chart 0.3.17 (appVersion 0.5.1).
+
+`aisec dashboard` is a local web page to read what aisec knows: the last run, the open findings, the proposed
+fixes and the audit trail. It is read only and answers to the machine it runs on; with `--decide`, a fix that
+waits can be approved or refused from its page, with a key shown in the terminal. Nothing is applied from the
+page. The HTML report has a new layout. On Windows hosts, new rules read how Remote Desktop authenticates and
+which services an account without rights can take over.
+
 ### Added
 
 - `aisec dashboard`: a local web page to read what the knowledge base holds: the last run, the open findings
