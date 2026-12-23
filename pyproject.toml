@@ -52,7 +52,7 @@ build-backend = "setuptools.build_meta"
 include = ["aisec*"]
 
 [tool.setuptools.package-data]
-aisec = ["data/*.yaml", "data/*.ps1"]
+aisec = ["data/*.yaml", "data/*.ps1", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
