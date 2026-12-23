@@ -5,6 +5,19 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.5.2 - 2026-12-23 - Installable as ai-infra-sec
+
+Helm chart 0.3.18 (appVersion 0.5.2).
+
+The distribution is named `ai-infra-sec`; the command and the Python package stay `aisec`. The way to PyPI and
+to Homebrew is in place and waits for the maintainer to turn it on: until then a release is published on GitHub
+only. The dashboard can try and apply a fix that was approved (`aisec dashboard --apply`, off unless asked
+for), and `aisec approvals apply` no longer ends in a traceback when it cannot run.
+
+The files of a release change name with the distribution: `ai_infra_sec-<version>-py3-none-any.whl`,
+`ai_infra_sec-<version>.tar.gz`, `ai_infra_sec-<version>.sigstore.json`, and `ai-infra-sec.rb`, the Homebrew
+formula of that version.
+
 ### Added
 
 - The way to PyPI and to Homebrew, ready for the maintainer to turn on. The release workflow can publish the
