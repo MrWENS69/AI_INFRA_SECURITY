@@ -86,6 +86,34 @@ jobs:
           if ($registry) { "   $(($registry | Select-Object -Property * -ExcludeProperty PS*) | ConvertTo-Json -Compress)" }
           "-- WinRM firewall rules"
           foreach ($rule in @($probe.winrm_firewall.value)) { "   $($rule.Name) | enabled=$($rule.Enabled) | profile=$($rule.Profile) | action=$($rule.Action)" }
+      - name: The firewall rules in effect, read two ways, and the profiles in use (#468)
+        shell: powershell
+        # Read-only. Remote Desktop, WinRM, file sharing and SSH are the ports whose exposure the findings cannot
+        # tell today; "Any" is a rule with no port.
+        run: |
+          $probe = Get-Content probe-${{ matrix.os }}.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($part in "firewall_profiles_active", "connection_profiles", "firewall_com_profiles") {
+            "${part}: ok=$($probe.$part.ok) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+            $probe.$part.value | ForEach-Object { "  $($_ | ConvertTo-Json -Compress)" }
+          }
+          foreach ($part in "firewall_rules_cmdlets", "firewall_rules_com") {
+            "${part}: ok=$($probe.$part.ok) count=$($probe.$part.count) seconds=$($probe.$part.seconds) $($probe.$part.error)"
+          }
+          $rules = @($probe.firewall_rules_cmdlets.value)
+          "cmdlets: rules whose filter was found by InstanceID: $(@($rules | Where-Object { $_.filter_found }).Count) of $($rules.Count)"
+          "cmdlets: by store: $(($rules | Group-Object store | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "cmdlets: by profile: $(($rules | Group-Object profile | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          "cmdlets: remote addresses seen: $(($rules | Group-Object remote_address | Sort-Object Count -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ', ')"
+          $wanted = "3389", "5985", "5986", "445", "139", "135", "22"
+          "--- cmdlets: the rules on the ports that matter"
+          $rules | Where-Object { $ports = "$($_.local_port)" -split ","; @($wanted | Where-Object { $ports -contains $_ }).Count -gt 0 } |
+            ForEach-Object { "  $($_.name) | profile=$($_.profile) | $($_.protocol) $($_.local_port) | from=$($_.remote_address) | program=$($_.program) | edge=$($_.edge) | group=$($_.group)" }
+          "--- cmdlets: the rules with no port (Any), first ten"
+          $rules | Where-Object { "$($_.local_port)" -eq "Any" -and "$($_.protocol)" -in "TCP", "Any" } | Select-Object -First 10 |
+            ForEach-Object { "  $($_.name) | profile=$($_.profile) | $($_.protocol) | from=$($_.remote_address) | program=$($_.program)" }
+          "--- COM: the same ports"
+          @($probe.firewall_rules_com.value) | Where-Object { $ports = "$($_.local_ports)" -split ","; @($wanted | Where-Object { $ports -contains $_ }).Count -gt 0 } |
+            ForEach-Object { "  $($_.name) | profiles=$($_.profiles) | protocol=$($_.protocol) $($_.local_ports) | from=$($_.remote_addresses) | program=$($_.program) | service=$($_.service)" }
       - name: What the WinRM settings read while the service is stopped (#453)
         shell: powershell
         # The machine is thrown away after the job; the service is started again all the same.
