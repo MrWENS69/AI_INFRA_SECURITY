@@ -4,7 +4,9 @@
 #   on the host (#397), then the lookup of its missing security updates against Microsoft's API (#398);
 #   The inventory job also runs on a Windows 11 machine: what a client Windows says of itself (#401);
 # - standard-account: the same script run by an account that is not an administrator, to read what it gets (#400);
-# - misconfigured: a throwaway machine set wrong on purpose, on which every rule of a Windows inventory must fire (#408).
+# - misconfigured: a throwaway machine set wrong on purpose, on which every rule of a Windows inventory must fire (#408);
+# - remote: the machine reached over SSH on its own loopback, with OpenSSH for Windows set up as Microsoft's pages
+#   say, to see what answers and which way of sending the inventory script works (#410).
 # Their outputs are kept as artifacts. Nothing of a runner is committed as it is: names and addresses are cleaned first.
 name: Windows probe
 
@@ -12,6 +14,7 @@ on:
   pull_request:
     paths:
       - "scripts/windows_probe.ps1"
+      - "scripts/windows_remote_probe.py"
       - "scripts/windows_rules_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
@@ -265,3 +268,52 @@ jobs:
           name: windows-misconfigured
           path: out/
           retention-days: 14
+
+  remote:
+    name: A Windows host reached over SSH (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OpenSSH Server, installed and started as Microsoft's page says
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $capability = Get-WindowsCapability -Online -Name "OpenSSH.Server*"
+          "OpenSSH Server on this image: $($capability.State)"
+          if ($capability.State -ne "Installed") { Add-WindowsCapability -Online -Name $capability.Name | Out-String }
+          Start-Service sshd
+          "sshd: $((Get-Service sshd).Status)"
+          $shell = (Get-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -ErrorAction SilentlyContinue).DefaultShell
+          "default shell in the registry: $(if ($shell) { $shell } else { 'not set (cmd.exe)' })"
+      - name: A key made for this run, where the page says the key of an administrator goes
+        shell: powershell
+        # The machine is thrown away after the job; the key never leaves it.
+        run: |
+          $ErrorActionPreference = "Stop"
+          $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
+          cmd /c "ssh-keygen -q -t ed25519 -N `"`" -f `"$key`""
+          $file = Join-Path $env:ProgramData "ssh\administrators_authorized_keys"
+          Add-Content -Force -Path $file -Value (Get-Content "$key.pub")
+          icacls.exe $file /inheritance:r /grant "*S-1-5-32-544:F" /grant "*S-1-5-18:F" | Out-String
+          cmd /c "ssh-keyscan -p 22 127.0.0.1 > `"$env:RUNNER_TEMP\aisec-known-hosts`" 2>nul"
+          "host keys read: $((Get-Content (Join-Path $env:RUNNER_TEMP 'aisec-known-hosts')).Count)"
+      - name: What answers over SSH, and which way of sending the inventory script works
+        shell: powershell
+        run: |
+          python scripts\windows_remote_probe.py --target "$env:USERNAME@127.0.0.1" `
+            --identity (Join-Path $env:RUNNER_TEMP "aisec-remote-key") `
+            --known-hosts (Join-Path $env:RUNNER_TEMP "aisec-known-hosts") `
+            --script aisec\data\windows_inventory.ps1 --out out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-remote-${{ matrix.os }}
+          path: out/remote-probe.json
+          if-no-files-found: warn
