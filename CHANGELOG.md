@@ -7,6 +7,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **The weekly update of `flake.lock` arrives as a pull request.** The job that tells whether nixpkgs moved wrote
+  the new lock in an issue, for someone to apply. It now opens, or updates, one pull request that changes
+  `flake.lock` alone, with the token of the repository's sync GitHub App, so that the Nix workflow builds it on
+  every system the flake lists. It is reviewed and merged like any other. (#488)
 - **After a release, the formula and the PKGBUILD of the repository arrive in a pull request the workflow opens.**
   They were replaced by hand after each release. Once it has published a version, the release workflow now
   starts a workflow that takes the two files the release carries and opens a pull request with them and their

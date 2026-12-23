@@ -152,10 +152,10 @@ def test_a_job_pulls_a_pinned_image_with_the_script_before_it_runs_it():
 
 
 # the jobs that may use the token of the repository's sync GitHub App (#487, #488): workflow file -> job
-SYNC_JOBS = {"sync-packaging.yml": "open"}
+SYNC_JOBS = {"sync-packaging.yml": "open", "nix.yml": "update"}
 
 
-def test_the_token_of_the_sync_app_is_made_in_its_jobs_and_only_opens_a_pull_request():
+def test_the_token_of_the_sync_app_is_made_in_two_jobs_and_only_opens_a_pull_request():
     """#487, #488. The App's private key is a secret of the repository. It is named in the two jobs that open the
     pull request of a synchronisation and nowhere else; those jobs cannot run for a pull request, and only in this
     repository (a fork has no such secret); the token is asked for contents and pull requests, for this repository
