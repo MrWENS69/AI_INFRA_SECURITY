@@ -14,6 +14,10 @@ minor version may change Python import paths, never the command line without a n
   audit trail said a rollback had happened. Any state but an applied one is now refused, and the state and the
   trail are left as they are. (#445)
 
+### Changed
+
+- `Formula/ai-infra-sec.rb` is the formula of v0.5.3, the file attached to that release. (#446)
+
 ## v0.5.3 - 2026-12-23 - A remote Windows host
 
 Helm chart 0.3.19 (appVersion 0.5.3).
