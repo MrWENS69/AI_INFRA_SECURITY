@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -27,16 +28,20 @@ WAYS = {
     # the whole of standard input read first, then run as one script
     "read-then-run": f'{POWERSHELL} -Command "& ([scriptblock]::Create([Console]::In.ReadToEnd()))"',
 }
-QUESTIONS = ("whoami", "echo %OS%", "ver", "uname -s", "echo $PSVersionTable.PSVersion.Major")
+QUESTIONS = ("whoami", "echo %OS%", "ver", "cmd /c ver", "uname -s", "echo $PSVersionTable.PSVersion.Major")
 
 
-def ssh(args, command: str, stdin: bytes | None = None, timeout: int = 300) -> tuple[int, bytes, bytes, float]:
+def ssh(args, command: str, stdin: bytes | None = None, timeout: int = 300,
+        inherit: bool = False) -> tuple[int, bytes, bytes, float]:
+    """`inherit`: the standard input of this process is left to ssh as it is, instead of an empty one."""
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", f"UserKnownHostsFile={args.known_hosts}",
            "-o", "StrictHostKeyChecking=yes", "-i", args.identity, "-o", "IdentitiesOnly=yes", "-p", str(args.port),
            args.target, "--", command]
     start = time.time()
-    proc = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout,
-                          stdin=None if stdin is not None else subprocess.DEVNULL)
+    if stdin is not None:
+        proc = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout)
+    else:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout, stdin=None if inherit else subprocess.DEVNULL)
     return proc.returncode, proc.stdout, proc.stderr, time.time() - start
 
 
@@ -55,6 +60,9 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     script = Path(args.script).read_bytes()
     report: dict = {"script_bytes": len(script), "questions": {}, "ways": {}}
+    client = subprocess.run(["ssh", "-V"], capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+    report["client"] = (client.stderr or client.stdout).decode("utf-8", "replace").strip()[:120]
+    print(f"the ssh that answers on this machine: {shutil.which('ssh')} ({report['client']})")
 
     for question in QUESTIONS:
         code, stdout, stderr, _ = ssh(args, question, timeout=60)
@@ -62,6 +70,15 @@ def main() -> int:
         report["questions"][question] = {"exit": code, "answer": answer[:200],
                                          "error": stderr.decode("utf-8", "replace").strip()[-200:]}
         print(f"{question!r}: exit {code}: {answer[:120]!r}")
+        if stderr.strip():
+            print(f"   standard error: {stderr.decode('utf-8', 'replace').strip()[-300:]!r}")
+    # the same question with the standard input of this process left to ssh as it is: a command that reads nothing
+    # must not depend on it
+    code, stdout, stderr, _ = ssh(args, "cmd /c ver", timeout=60, inherit=True)
+    report["standard_input_left_as_it_is"] = {"exit": code, "answer": stdout.decode("utf-8", "replace").strip()[:200],
+                                              "error": stderr.decode("utf-8", "replace").strip()[-300:]}
+    print(f"'cmd /c ver', standard input left as it is: exit {code}: "
+          f"{stdout.decode('utf-8', 'replace').strip()[:120]!r} {stderr.decode('utf-8', 'replace').strip()[-300:]!r}")
 
     worked = []
     for name, command in WAYS.items():

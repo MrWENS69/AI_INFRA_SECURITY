@@ -150,7 +150,9 @@ class SshRunner:
         return [*cmd, f"{self.user}@{self.host}" if self.user else self.host, "--", command]
 
     def run(self, command: str) -> tuple[int, str]:
-        proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout)
+        # the fixed commands read nothing: ssh is given an empty standard input, not the one of this process
+        proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout,
+                              stdin=subprocess.DEVNULL)
         if proc.returncode == 255:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: {proc.stderr.strip()[-300:]}")
         return proc.returncode, proc.stdout

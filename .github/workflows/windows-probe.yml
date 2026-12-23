@@ -325,7 +325,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $key = Join-Path $env:RUNNER_TEMP "aisec-remote-key"
           $known = Join-Path $env:RUNNER_TEMP "aisec-known-hosts"
-          uv run aisec recon host --target "ssh://$env:USERNAME@127.0.0.1" --identity $key --known-hosts $known --name ci-windows --out out\remote.json
+          $target = "ssh://$env:USERNAME@127.0.0.1"
+          # what the host answers to the one question aisec asks it, through aisec's own runner
+          uv run python -c "import sys; from aisec.collectors.host import linux, windows; r = linux.SshRunner(sys.argv[1], identity=sys.argv[2], known_hosts=sys.argv[3]); print('the question:', windows.ASK_WINDOWS, '->', r.run(windows.ASK_WINDOWS)); print('a Windows host:', windows.is_windows(r))" $target $key $known
+          uv run aisec recon host --target $target --identity $key --known-hosts $known --name ci-windows --out out\remote.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\local.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
