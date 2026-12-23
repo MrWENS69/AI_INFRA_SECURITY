@@ -107,9 +107,26 @@ What to know before turning it on:
 - my opinion, for what it is worth: one command applies a fix as well, and leaves a clearer trace in your shell.
   The page is for reviewing several fixes side by side, with their dry runs in front of you.
 
+### Rolling back from the page
+
+With `--apply`, a fix that was applied and declares how it is undone can be rolled back from its page too. One
+kind of fix does: the quarantine of a pod (a Kubernetes fix). Its page then shows a second form:
+
+- **Dry run of the rollback** asks the cluster what would change (the pod's labels restored, the quarantine
+  NetworkPolicy deleted) and changes nothing; what it found is written in the audit trail and read on the page;
+- **Roll back** asks for the number of the fix, typed again, as applying does, and for the same key. It runs the
+  dry run again, then the rollback, and the fix becomes `rolled-back`.
+
+It is the function `aisec approvals rollback` runs, with its refusals: a plan computed for another cluster, a
+fix that was not applied. For the other kinds of fixes (a Cloud Custodian policy has no rollback) the page says
+so in a sentence and shows no button. Without `--apply`, the page of such a fix names the command.
+
+Run for real: a quarantine applied on the Kubernetes lab, then undone from the page, with the cluster read
+again after it (the labels are back, the policy is gone). The same loop runs in the CI.
+
 ## What it does not do
 
-- roll back from the page. `aisec approvals rollback` is the way; it exists for Kubernetes fixes;
+- roll back a fix that does not declare a rollback: only the quarantine of a pod does;
 - change a decision that was taken. A change of mind, before anything is applied, stays on the command line.
 
 ## The other ways to look at the results

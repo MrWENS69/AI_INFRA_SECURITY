@@ -239,6 +239,9 @@ class KubernetesExecutor:
                                    "rolled back")
         result = {"proposal_id": proposal_id, "executed": False,
                   "dryrun": [self._run(op, dry_run=True) for op in plan["rollback"]]}
+        # written like the dry run of the fix: what it found is read again from the audit trail (the page does)
+        self.kb.log(None, self.name, "kubernetes-rollback-dryrun", {"proposal_id": proposal_id,
+                                                                    "result": result["dryrun"]})
         if execute:
             result["applied"] = [self._run(op, dry_run=False) for op in plan["rollback"]]
             result["executed"] = True

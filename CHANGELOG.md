@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Roll back a Kubernetes fix from its page.** With `aisec dashboard --apply`, the page of a quarantine that was
+  applied shows the dry run of its rollback and the rollback itself, asked with the key and the number of the fix
+  typed again. It is the function `aisec approvals rollback` runs. A fix of a kind that has no rollback is told
+  so in a sentence, with no button. The dry run of a rollback is now written in the audit trail, from the command
+  line too. Run for real on the Kubernetes lab, and in the CI. (#436)
+
 ### Fixed
 
 - **`aisec approvals rollback` no longer ends in a traceback, and only rolls back a fix that was applied.** A
