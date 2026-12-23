@@ -23,7 +23,6 @@ from pathlib import Path
 from aisec.core.kb import KnowledgeBase
 from aisec.core.models import Severity
 from aisec.core.sanitize import terminal
-from aisec.exports.i18n import Words
 from aisec.exports.report import _CSS, SEVERITIES, _badge, _h, _pre, _stats, _table
 
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
@@ -46,74 +45,69 @@ def _when(ts) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else "-"
 
 
-def _page(w: Words, current: str, title: str, body: str) -> str:
-    menu = (("/", w("Overview")), ("/findings", w("Findings")), ("/proposals", w("Proposed fixes")),
-            ("/audit", w("Audit trail")))
+def _page(current: str, title: str, body: str) -> str:
+    menu = (("/", "Overview"), ("/findings", "Findings"), ("/proposals", "Proposed fixes"), ("/audit", "Audit trail"))
     links = "".join(f"<b>{label}</b>" if route == current else f'<a href="{route}">{label}</a>' for route, label in menu)
     return "\n".join((
-        "<!DOCTYPE html>", f'<html lang="{w.lang}"><head><meta charset="utf-8">',
+        "<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>aisec - {title}</title><style>{_CSS}{_NAV_CSS}</style></head><body><main>",
         f'<header><p class="brand">aisec</p><h1>{title}</h1>'
-        f'<p class="readonly">{w("Read only: nothing is changed from this page.")}'
-        + (f" {w.note}" if w.note else "") + "</p></header>",
+        '<p class="readonly">Read only: nothing is changed from this page.</p></header>',
         f'<p class="menu">{links}</p>', body, "</main></body></html>"))
 
 
-def overview(kb: KnowledgeBase, w: Words) -> str:
+def overview(kb: KnowledgeBase) -> str:
     run = kb.last_run()
     if run is None:
-        return _page(w, "/", w("Overview"), "<section><p>" + w("No run has finished yet: nothing to show.") + "</p></section>")
+        return _page("/", "Overview", "<section><p>No run has finished yet: nothing to show.</p></section>")
     s = run["summary"]
     sev = s.get("by_severity") or {}
     priorities = s.get("by_priority") or {}
     drift = s.get("drift") or {}
     proposals = s.get("proposals") or {}
-    body = ('<p class="muted">' + w("Last run: {run}, finished {date}, from: {sources}", run=_h(run["id"]),
-                                    date=_h(_when(run["finished_at"])),
-                                    sources=_h(", ".join(run["sources"])) or w("no sources")) + "</p>"
-            + '<div class="tiles">'
+    body = (f'<p class="muted">Last run: {_h(run["id"])}, finished {_h(_when(run["finished_at"]))}, from: '
+            f'{_h(", ".join(run["sources"])) or "no sources"}</p><div class="tiles">'
             + "".join(f'<div class="tile {k}"><span class="num">{_h(sev.get(k, 0))}</span>'
-                      f'<span class="lab">{_h(w.severity(k).capitalize())}</span></div>' for k in SEVERITIES)
+                      f'<span class="lab">{k.capitalize()}</span></div>' for k in SEVERITIES)
             + f'<div class="tile total"><span class="num">{_h(s.get("total", 0))}</span>'
-              f'<span class="lab">{w("Total")}</span></div></div>'
-            + '<div class="facts">'
-            + f'<div class="fact"><h3>{w("Priorities")}</h3>'
+              '<span class="lab">Total</span></div></div>'
+              '<div class="facts"><div class="fact"><h3>Priorities</h3>'
             + _stats([(k, _h(priorities.get(k, 0))) for k in ("P0", "P1", "P2", "P3")], lead=0) + "</div>"
-            + f'<div class="fact"><h3>{w("Drift")}</h3>'
-            + (f"<p>{w('First run for these sources (baseline).')}</p>" if not drift.get("previous_run") else
-               _stats([(w("New"), _h(drift.get("new", 0))), (w("Resolved"), _h(drift.get("resolved", 0))),
-                       (w("Persisting"), _h(drift.get("persisting", 0)))], lead=0)
-               + f"<p>{w('Since run {run}.', run=_h(drift.get('previous_run')))}</p>") + "</div>"
-            + f'<div class="fact"><h3>{w("Remediations")}</h3>'
-            + _stats([(w("Waiting for approval"), _h(proposals.get("pending_approval", 0))),
-                      (w("Auto-approved"), _h(proposals.get("auto_approved", 0)))]) + "</div></div>")
+              '<div class="fact"><h3>Drift</h3>'
+            + ("<p>First run for these sources (baseline).</p>" if not drift.get("previous_run") else
+               _stats([("New", _h(drift.get("new", 0))), ("Resolved", _h(drift.get("resolved", 0))),
+                       ("Persisting", _h(drift.get("persisting", 0)))], lead=0)
+               + f"<p>Since run {_h(drift.get('previous_run'))}.</p>") + "</div>"
+              '<div class="fact"><h3>Remediations</h3>'
+            + _stats([("Waiting for approval", _h(proposals.get("pending_approval", 0))),
+                      ("Auto-approved", _h(proposals.get("auto_approved", 0)))]) + "</div></div>")
     urgent = [f for f in kb.open_overview() if f["priority"] in ("P0", "P1")][:10]
     if urgent:
-        body += f"<section><h2>{w('Act now (P0 / P1)')}</h2>" + _findings_table(urgent, w) + "</section>"
-    return _page(w, "/", w("Overview"), body)
+        body += "<section><h2>Act now (P0 / P1)</h2>" + _findings_table(urgent) + "</section>"
+    return _page("/", "Overview", body)
 
 
-def _findings_table(rows: list[dict], w: Words) -> str:
+def _findings_table(rows: list[dict]) -> str:
     return _table(
-        [w("Priority"), w("Score"), w("Severity"), w("Title"), w("Resource"), w("Source")],
+        ["Priority", "Score", "Severity", "Title", "Resource", "Source"],
         [f'<tr><td>{_h(f["priority"] or "-")}</td><td class="n">{_h(f["score"] if f["score"] is not None else "-")}</td>'
-         f"<td>{_badge(Severity(f['severity']).label, w)}</td>"
+         f"<td>{_badge(Severity(f['severity']).label)}</td>"
          f'<td><a href="/finding/{f["fingerprint"]}">{_h(f["title"])}</a></td>'
          f"<td><code>{_h(f['resource'])}</code></td><td>{_h(f['source'])}</td></tr>"
          for f in rows if FINGERPRINT.match(str(f["fingerprint"]))], numeric=(1,))
 
 
-def findings(kb: KnowledgeBase, w: Words) -> str:
+def findings(kb: KnowledgeBase) -> str:
     rows = kb.open_overview()
-    body = "<section><h2>" + w("{count} open finding(s)", count=len(rows)) + "</h2>"
-    body += _findings_table(rows[:LISTED], w) if rows else "<p>" + w("No open finding.") + "</p>"
+    body = f"<section><h2>{len(rows)} open finding(s)</h2>"
+    body += _findings_table(rows[:LISTED]) if rows else "<p>No open finding.</p>"
     if len(rows) > LISTED:
-        body += '<p class="muted">' + w("The {listed} most urgent are listed.", listed=LISTED) + "</p>"
-    return _page(w, "/findings", w("Findings"), body + "</section>")
+        body += f'<p class="muted">The {LISTED} most urgent are listed.</p>'
+    return _page("/findings", "Findings", body + "</section>")
 
 
-def finding(kb: KnowledgeBase, w: Words, fingerprint: str) -> str | None:
+def finding(kb: KnowledgeBase, fingerprint: str) -> str | None:
     f = kb.get_finding(fingerprint) if FINGERPRINT.match(fingerprint) else None
     if f is None:
         return None
@@ -121,111 +115,108 @@ def finding(kb: KnowledgeBase, w: Words, fingerprint: str) -> str | None:
     level = f.severity.label if f.severity.label in SEVERITIES else "info"
     body = (f'<section><article class="card {level}"><h3>'
             + (f'<span class="prio">{_h(row["priority"])}</span> ' if row and row["priority"] else "")
-            + f"{_badge(f.severity.label, w)} {_h(f.title)}</h3><dl>"
-            f"<dt>{w('Resource:')}</dt><dd><code>{_h(f.resource)}</code>"
+            + f"{_badge(f.severity.label)} {_h(f.title)}</h3><dl>"
+              f"<dt>Resource:</dt><dd><code>{_h(f.resource)}</code>"
             + (f" ({_h(f.location)})" if f.location and f.location != f.resource else "") + "</dd>"
-            f"<dt>{w('Source / rule:')}</dt><dd>{_h(f.source)} / <code>{_h(f.rule_id)}</code>"
-            + (" &middot; " + w("risk score {score}/100", score=_h(row["score"])) if row and row["score"] is not None else "")
-            + "</dd>")
+              f"<dt>Source / rule:</dt><dd>{_h(f.source)} / <code>{_h(f.rule_id)}</code>"
+            + (f" &middot; risk score {_h(row['score'])}/100" if row and row["score"] is not None else "") + "</dd>")
     if row and row["reasons"]:
         reasons = json.loads(row["reasons"]) if str(row["reasons"]).startswith("[") else [row["reasons"]]
-        body += f"<dt>{w('Why this priority:')}</dt><dd>{_h('; '.join(map(str, reasons)))}</dd>"
+        body += f"<dt>Why this priority:</dt><dd>{_h('; '.join(map(str, reasons)))}</dd>"
     if f.description:
-        body += f"<dt>{w('Risk:')}</dt><dd>{_h(f.description[:2000])}</dd>"
+        body += f"<dt>Risk:</dt><dd>{_h(f.description[:2000])}</dd>"
     if f.remediation:
-        body += f"<dt>{w('Fix:')}</dt><dd>{_h(f.remediation[:2000])}</dd>"
+        body += f"<dt>Fix:</dt><dd>{_h(f.remediation[:2000])}</dd>"
     if row:
-        body += (f"<dt>{w('Seen:')}</dt><dd>" + w("first in run {first}, last in run {last}",
-                                                   first=_h(row["first_seen_run"]), last=_h(row["last_seen_run"])) + "</dd>")
+        body += (f"<dt>Seen:</dt><dd>first in run {_h(row['first_seen_run'])}, last in run "
+                 f"{_h(row['last_seen_run'])}</dd>")
     else:
-        body += f"<dt>{w('State:')}</dt><dd>{w('not open any more')}</dd>"
+        body += "<dt>State:</dt><dd>not open any more</dd>"
     body += "</dl></article>"
     fixes = kb.proposals_of(fingerprint)
     if fixes:
-        body += f"<h2>{w('Proposed fixes')}</h2>" + _proposals_table(fixes, w)
-    return _page(w, "", w("Finding"), body + "</section>")
+        body += "<h2>Proposed fixes</h2>" + _proposals_table(fixes)
+    return _page("", "Finding", body + "</section>")
 
 
-def _proposals_table(rows: list[dict], w: Words) -> str:
+def _proposals_table(rows: list[dict]) -> str:
     return _table(
-        ["#", w("State"), w("Kind"), w("Destructive"), w("Title"), w("Decided by")],
+        ["#", "State", "Kind", "Destructive", "Title", "Decided by"],
         [f'<tr><td class="n"><a href="/proposal/{int(p["id"])}">{int(p["id"])}</a></td><td>{_h(p["status"])}</td>'
-         f"<td>{_h(p['policy_kind'] or w('manual'))}</td><td>{w('yes') if p['destructive'] else w('no')}</td>"
+         f"<td>{_h(p['policy_kind'] or 'manual')}</td><td>{'yes' if p['destructive'] else 'no'}</td>"
          f"<td>{_h(p['title'])}</td><td>{_h(p.get('decided_by') or '-')}</td></tr>" for p in rows], numeric=(0,))
 
 
-def proposals(kb: KnowledgeBase, w: Words) -> str:
+def proposals(kb: KnowledgeBase) -> str:
     rows = kb.proposals()
     waiting = [p for p in rows if p["status"] == "pending-approval"]
-    body = "<section><h2>" + w("{count} waiting for approval", count=len(waiting)) + "</h2>"
-    body += "<p>" + w("Destructive changes are never applied automatically. Review with "
-                      "<code>aisec approvals list</code>.") + "</p>"
-    body += _proposals_table(waiting[:LISTED], w) if waiting else ""
+    body = (f"<section><h2>{len(waiting)} waiting for approval</h2><p>Destructive changes are never applied "
+            "automatically. Review with <code>aisec approvals list</code>.</p>")
+    body += _proposals_table(waiting[:LISTED]) if waiting else ""
     others = [p for p in rows if p["status"] != "pending-approval"]
     body += "</section>"
     if others:
-        body += ("<section><h2>" + w("{count} other proposed fix(es)", count=len(others)) + "</h2>"
-                 + _proposals_table(others[-LISTED:], w) + "</section>")
-    return _page(w, "/proposals", w("Proposed fixes"), body)
+        body += (f"<section><h2>{len(others)} other proposed fix(es)</h2>" + _proposals_table(others[-LISTED:])
+                 + "</section>")
+    return _page("/proposals", "Proposed fixes", body)
 
 
-def proposal(kb: KnowledgeBase, w: Words, number: str) -> str | None:
+def proposal(kb: KnowledgeBase, number: str) -> str | None:
     p = kb.get_proposal(int(number)) if NUMBER.match(number) else None
     if p is None:
         return None
-    approval = w("requires approval (destructive)") if p.get("destructive") else w("safe to apply")
-    body = (f'<section><article class="card"><h3>#{int(p["id"])} {_h(p.get("title"))}</h3><dl>'
-            f"<dt>{w('State:')}</dt><dd>{_h(p.get('status'))} &middot; {approval}</dd>"
-            f"<dt>{w('Kind:')}</dt><dd>{_h(p.get('policy_kind') or w('manual'))}</dd>")
+    number = int(p["id"])
+    approval = "requires approval (destructive)" if p.get("destructive") else "safe to apply"
+    body = (f'<section><article class="card"><h3>#{number} {_h(p.get("title"))}</h3><dl>'
+            f"<dt>State:</dt><dd>{_h(p.get('status'))} &middot; {approval}</dd>"
+            f"<dt>Kind:</dt><dd>{_h(p.get('policy_kind') or 'manual')}</dd>")
     if p.get("summary"):
-        body += f"<dt>{w('Summary:')}</dt><dd>{_h(p['summary'])}</dd>"
+        body += f"<dt>Summary:</dt><dd>{_h(p['summary'])}</dd>"
     if p.get("steps"):
-        body += (f"<dt>{w('Steps:')}</dt><dd><ul>" + "".join(f"<li>{_h(step)}</li>" for step in p["steps"])
-                 + "</ul></dd>")
+        body += "<dt>Steps:</dt><dd><ul>" + "".join(f"<li>{_h(step)}</li>" for step in p["steps"]) + "</ul></dd>"
     if p.get("verify"):
-        body += f"<dt>{w('Verify:')}</dt><dd>{_h(p['verify'])}</dd>"
+        body += f"<dt>Verify:</dt><dd>{_h(p['verify'])}</dd>"
     if p.get("explanation"):
-        body += f"<dt>{w('Explanation (LLM-generated, unverified):')}</dt><dd>{_h(p['explanation'])}</dd>"
+        body += f"<dt>Explanation (LLM-generated, unverified):</dt><dd>{_h(p['explanation'])}</dd>"
     fingerprint = str(p.get("fingerprint") or "")
     if FINGERPRINT.match(fingerprint):
-        body += f'<dt>{w("Finding")}</dt><dd><a href="/finding/{fingerprint}">{fingerprint}</a></dd>'
+        body += f'<dt>Finding</dt><dd><a href="/finding/{fingerprint}">{fingerprint}</a></dd>'
     body += "</dl>"
     if p.get("policy"):
-        body += f"<details open><summary>{w('Proposed policy')}</summary>{_pre(p['policy'])}</details>"
-    body += ('<p class="muted">' + w("To decide: <code>aisec approvals approve {id} --by NAME</code> or "
-                                     "<code>aisec approvals reject {id} --by NAME</code>.", id=int(p["id"])) + "</p>"
-             "</article></section>")
-    return _page(w, "", w("Proposed fix"), body)
+        body += f"<details open><summary>Proposed policy</summary>{_pre(p['policy'])}</details>"
+    body += (f'<p class="muted">To decide: <code>aisec approvals approve {number} --by NAME</code> or '
+             f"<code>aisec approvals reject {number} --by NAME</code>.</p></article></section>")
+    return _page("", "Proposed fix", body)
 
 
-def audit(kb: KnowledgeBase, w: Words) -> str:
+def audit(kb: KnowledgeBase) -> str:
     events = kb.events()
     shown = events[-LISTED:][::-1]
-    body = "<section><h2>" + w("{count} event(s), the latest first", count=len(events)) + "</h2>"
-    body += _table([w("When"), w("Run"), w("Agent"), w("Action"), w("Detail")],
+    body = f"<section><h2>{len(events)} event(s), the latest first</h2>"
+    body += _table(["When", "Run", "Agent", "Action", "Detail"],
                    [f"<tr><td>{_h(_when(e['ts']))}</td><td>{_h(e['run_id'] if e['run_id'] is not None else '-')}</td>"
                     f"<td>{_h(e['agent'])}</td><td>{_h(e['action'])}</td><td>{_h(str(e['detail'] or '')[:300])}</td></tr>"
-                    for e in shown]) if shown else "<p>" + w("Nothing recorded yet.") + "</p>"
+                    for e in shown]) if shown else "<p>Nothing recorded yet.</p>"
     if len(events) > LISTED:
-        body += '<p class="muted">' + w("The {listed} latest are listed.", listed=LISTED) + "</p>"
-    return _page(w, "/audit", w("Audit trail"), body + "</section>")
+        body += f'<p class="muted">The {LISTED} latest are listed.</p>'
+    return _page("/audit", "Audit trail", body + "</section>")
 
 
-def render(kb: KnowledgeBase, w: Words, path: str) -> str | None:
+def render(kb: KnowledgeBase, path: str) -> str | None:
     """The page of a route, or None when there is no such page. The path is the request's, without its query."""
     if path == "/":
-        return overview(kb, w)
+        return overview(kb)
     if path == "/findings":
-        return findings(kb, w)
+        return findings(kb)
     if path == "/proposals":
-        return proposals(kb, w)
+        return proposals(kb)
     if path == "/audit":
-        return audit(kb, w)
+        return audit(kb)
     kind, _, identifier = path[1:].partition("/")
     if kind == "finding":
-        return finding(kb, w, identifier)
+        return finding(kb, identifier)
     if kind == "proposal":
-        return proposal(kb, w, identifier)
+        return proposal(kb, identifier)
     return None
 
 
@@ -234,7 +225,7 @@ def allowed_hosts(port: int) -> set[str]:
     return {f"[{n}]:{port}" if ":" in n else f"{n}:{port}" for n in LOOPBACK}
 
 
-def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, lang: str | None = "en") -> HTTPServer:
+def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765) -> HTTPServer:
     """The server, bound and ready (``serve_forever`` starts it). The knowledge base must exist: it is opened for
     each request, read only, so that a page shows what is there now. It listens on the machine itself only: the page
     has no sign-in, and whoever reaches it reads the findings."""
@@ -242,7 +233,6 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, lang:
         raise ValueError(f"the dashboard listens on the machine itself only ({', '.join(LOOPBACK)}), not {host!r}: "
                          "it has no sign-in")
     KnowledgeBase.read_only(kb_path).close()        # FileNotFoundError now, not at the first request
-    words = Words(lang)
 
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "aisec-dashboard", ""
@@ -264,7 +254,7 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, lang:
             path = self.path.split("?", 1)[0].split("#", 1)[0]
             kb = KnowledgeBase.read_only(kb_path)
             try:
-                page = render(kb, words, path)
+                page = render(kb, path)
             finally:
                 kb.close()
             if page is None:

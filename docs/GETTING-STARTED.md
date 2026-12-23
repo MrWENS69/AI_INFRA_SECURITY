@@ -73,7 +73,6 @@ uv run aisec run -i tests/fixtures/prowler-ocsf.json -i tests/fixtures/trivy.jso
                  -i tests/fixtures/semgrep.json -i out/fuzz-llm.json -i out/fuzz-api.json
 cat out/latest-report.md                                        # prioritized report with fixes
 xdg-open out/latest-report.html                                 # the same, one self-contained HTML file
-#   (add --report-lang fr for both reports in French; see "The report" below)
 #   (from the second run on, with trends: findings per run by severity, new / resolved, time to resolve)
 ls out/proposals/auto out/proposals/pending                     # generated policies
 
@@ -99,19 +98,9 @@ follows the light or dark setting of the reader and prints.
 It holds no script, no image, no font, no link and no address: nothing is fetched, and nothing a scanner wrote
 can become markup. `aisec fuzz self` checks it with hostile findings.
 
-**In French**: `--report-lang fr` (or `AISEC_REPORT_LANG=fr`, or `report_lang: fr` in the configuration file).
-What the report itself says is translated: its title, its sections, the severity levels, the headings and
-labels. The text of a finding (its title, its description, the reasons for its priority, its fix) is written
-in English by the rules and the scanners and is shown as it is: a French report says so under its title. The
-levels a machine reads stay the English words (the JSON summary, SARIF). English is the default.
-
 **In a browser**: `uv run aisec dashboard --kb data/aisec.db` serves a local page that shows the last run, the
 open findings, the proposed fixes and the audit trail from the knowledge base. It is read only and answers to
 this machine only (`docs/DASHBOARDS.md`).
-
-Another language is one file: `aisec/data/report_<lang>.json`, which maps each English sentence of the report
-to its translation, and its code in `LANGUAGES` (`aisec/exports/i18n.py`). A test fails when a sentence of the
-report has no translation, or a translation no sentence.
 
 ## 4. Use it on real scans
 

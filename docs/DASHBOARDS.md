@@ -5,7 +5,7 @@
 A local web page to read what aisec knows, served by aisec itself:
 
 ```bash
-uv run aisec dashboard --kb data/aisec.db          # http://127.0.0.1:8765/  (--port, --lang fr)
+uv run aisec dashboard --kb data/aisec.db          # http://127.0.0.1:8765/  (--port to change it)
 ```
 
 It shows the last run (the findings per severity level, the priorities, what changed since the run before, the
@@ -33,8 +33,7 @@ How it is built, and why:
   answer forbids embedding the page and loading anything from outside;
 - **what a scanner wrote is text**: every value is escaped as in the HTML report, and the links of the page are
   built from its own routes and from an identifier that is checked, never from such text;
-- **the words of the report**: the page uses the style and the language file of the HTML report, so it is in
-  French with `--lang fr`. The text of the findings stays in English, as in the report.
+- **the look of the report**: the page uses the style and the building blocks of the HTML report.
 
 ## What it does not do yet
 

@@ -14,7 +14,6 @@ from aisec.core.kb import KnowledgeBase
 from aisec.core.models import Finding, Severity
 from aisec.core.triage import TriageAgent
 from aisec.exports import dashboard
-from aisec.exports.i18n import Words
 from aisec.remediations.proposals import RemediationAgent
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -63,32 +62,31 @@ def _get(port: int, path: str, method: str = "GET", host: str | None = None) -> 
 
 def test_the_pages_show_what_the_knowledge_base_holds(kb_path):
     kb = KnowledgeBase.read_only(kb_path)
-    w = Words("en")
     run = kb.last_run()
     assert run["id"] == 2 and run["summary"]["total"] > 0
-    home = dashboard.overview(kb, w)
+    home = dashboard.overview(kb)
     for level, count in run["summary"]["by_severity"].items():
         assert f'<div class="tile {level}"><span class="num">{count}</span>' in home
     assert "Read only: nothing is changed from this page." in home
     rows = kb.open_overview()
-    listed = dashboard.findings(kb, w)
+    listed = dashboard.findings(kb)
     assert f"{len(rows)} open finding(s)" in listed and listed.count('<a href="/finding/') == min(len(rows), 200)
     assert [r["priority"] for r in rows] == sorted(r["priority"] for r in rows)        # the most urgent first
     # what `aisec approvals list` shows: the same proposals, in the same state
     waiting = kb.proposals("pending-approval")
-    fixes = dashboard.proposals(kb, w)
+    fixes = dashboard.proposals(kb)
     assert waiting and f"{len(waiting)} waiting for approval" in fixes
     assert all(f'<a href="/proposal/{p["id"]}">{p["id"]}</a>' in fixes for p in waiting)
-    one = dashboard.proposal(kb, w, str(waiting[0]["id"]))
+    one = dashboard.proposal(kb, str(waiting[0]["id"]))
     assert f"aisec approvals approve {waiting[0]['id']} --by NAME" in one and "pending-approval" in one
     first = rows[0]["fingerprint"]
-    detail = dashboard.finding(kb, w, first)
+    detail = dashboard.finding(kb, first)
     assert kb.get_finding(first).rule_id in detail and "first in run" in detail
-    assert f"{len(kb.events())} event(s), the latest first" in dashboard.audit(kb, w)
+    assert f"{len(kb.events())} event(s), the latest first" in dashboard.audit(kb)
     # a route that is not one, an identifier that is not one
     for path in ("/nope", "/finding/", "/finding/zz", "/finding/../../etc/passwd", "/proposal/abc", "/proposal/999999",
                  "/proposal/1;drop", "//", "/findings/"):
-        assert dashboard.render(kb, w, path) is None, path
+        assert dashboard.render(kb, path) is None, path
     kb.close()
 
 
@@ -157,18 +155,15 @@ def test_what_a_scanner_wrote_is_text_and_never_a_link(tmp_path):
     kb.finish_run(run, {"total": 1, "by_severity": {"critical": 1}, "sources": ['<b>semgrep</b>']})
     kb.close()
     kb = KnowledgeBase.read_only(tmp_path / "kb.db")
-    for lang in ("en", "fr"):
-        w = Words(lang)
-        pages = [dashboard.overview(kb, w), dashboard.findings(kb, w), dashboard.finding(kb, w, hostile.fingerprint),
-                 dashboard.proposals(kb, w), dashboard.audit(kb, w)]
-        pages += [dashboard.proposal(kb, w, str(p["id"])) for p in kb.proposals()]
-        for page in pages:
-            assert page and not re.search(r"<(script|img|iframe|object|embed)\b", page, re.I)
-            assert not re.search(r"<[a-z][^>]*\bon[a-z]+\s*=", page, re.I) and page.count("<style>") == 1
-            # every link is one of the page's own routes, with an identifier that is a number or hexadecimal
-            for target in re.findall(r'href="([^"]*)"', page):
-                assert re.fullmatch(r"/|/findings|/proposals|/audit|/finding/[0-9a-f]{8,64}|/proposal/[0-9]+", target), target
-            assert "evil.example" not in "".join(re.findall(r"<a [^>]*>", page))
-        assert "&lt;script&gt;alert(&quot;pwned&quot;)&lt;/script&gt;" in pages[1]
-    assert '<html lang="fr">' in pages[0] and "Lecture seule" in pages[0] and "Vue d'ensemble" in pages[0]
+    pages = [dashboard.overview(kb), dashboard.findings(kb), dashboard.finding(kb, hostile.fingerprint),
+             dashboard.proposals(kb), dashboard.audit(kb)]
+    pages += [dashboard.proposal(kb, str(p["id"])) for p in kb.proposals()]
+    for page in pages:
+        assert page and not re.search(r"<(script|img|iframe|object|embed)\b", page, re.I)
+        assert not re.search(r"<[a-z][^>]*\bon[a-z]+\s*=", page, re.I) and page.count("<style>") == 1
+        # every link is one of the page's own routes, with an identifier that is a number or hexadecimal
+        for target in re.findall(r'href="([^"]*)"', page):
+            assert re.fullmatch(r"/|/findings|/proposals|/audit|/finding/[0-9a-f]{8,64}|/proposal/[0-9]+", target), target
+        assert "evil.example" not in "".join(re.findall(r"<a [^>]*>", page))
+    assert "&lt;script&gt;alert(&quot;pwned&quot;)&lt;/script&gt;" in pages[1]
     kb.close()
