@@ -43,6 +43,11 @@ def held(inv: dict) -> dict:
         "networks": w.get("networks"),
         "firewall_rules": _names(w.get("firewall_rules"), "name", "action", "profiles", "protocol", "ports", "remote", "program",
                                  "package", "package_family", "app_id", "service", "authentication"),
+        "settings": w.get("settings"),
+        # the age of the signatures and their date move by themselves: what is set does not
+        "defender": {key: (w.get("defender") or {}).get(key) for key in ("running_mode", "real_time", "tamper_protected")},
+        "defender_preferences": w.get("defender_preferences"),
+        "tasks": _names(w.get("tasks"), "path", "name", "sid", "run_level", "program"),
         "share_access": _names(w.get("share_access"), "share", "sid", "type", "right"),
         "share_paths": _names(w.get("share_paths"), "path", "kind", "exists", "rules"),
         "smb_server": w.get("smb_server"),
