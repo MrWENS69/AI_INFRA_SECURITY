@@ -136,3 +136,20 @@ def test_an_inventory_written_before_datasets_were_read_still_parses():
         {"repo": "org/m", "revision": None, "pinned": False, "trust_remote_code": False, "call": "from_pretrained",
          "location": "a.py:1"}]}
     assert [f.rule_id for f in parser.parse(old)] == ["hub-model-revision-unpinned"]
+
+
+def test_a_model_published_without_its_restrictions_is_a_finding_pinned_or_not(tmp_path):
+    """#541. The word is read in the model's name, not in its owner's."""
+    (tmp_path / "app.py").write_text(
+        "from transformers import AutoModelForCausalLM as M\n"
+        f'a = M.from_pretrained("org-e/Qwen-7B-abliterated", revision="{SHA}")\n'
+        f'b = M.from_pretrained("org-e/Qwen-7B", revision="{SHA}")\n'
+        'c = M.from_pretrained("org-f/Llama-3-Uncensored-GGUF")\n'
+        f'd = M.from_pretrained("uncensored-labs/bert-base", revision="{SHA}")\n')
+    found = parser.parse(hub_models.scan([tmp_path]))
+    removed = {f.resource: f for f in found if f.rule_id == "hub-model-restrictions-removed"}
+    assert set(removed) == {"hf-model:org-e/Qwen-7B-abliterated", "hf-model:org-f/Llama-3-Uncensored-GGUF"}
+    first = removed["hf-model:org-e/Qwen-7B-abliterated"]
+    assert first.severity.label == "medium" and '"abliterated"' in first.description and "app.py:2" in first.location
+    assert [f.resource for f in found if f.rule_id == "hub-model-revision-unpinned"] == [
+        "hf-model:org-f/Llama-3-Uncensored-GGUF"]

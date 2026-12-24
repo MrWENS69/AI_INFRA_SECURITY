@@ -164,7 +164,7 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     old = {"version": atlas["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
                                                         for tid, info in atlas["techniques"].items()}}
     assert {u["id"] for u in coverage.atlas_coverage(old)["out_of_reach"]} == {
-        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111"}
+        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0149", "AML.T0150"}
 
 
 def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atlas):
@@ -210,6 +210,19 @@ def test_supply_chain_techniques_are_covered_and_reputation_is_out_of_reach(atla
     reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
     assert "pass both human and automated trust checks" in reasons["AML.T0111"]
     assert "AML.T0111" not in gaps and "AML.T0111" not in cov["detected"]
+    assert not cov["stale"] and not cov["renamed"]
+
+
+def test_model_techniques_are_covered_and_two_are_out_of_reach(atlas):
+    """#541. The memory of a running model and signals read from outside leave nothing in a configuration or a log."""
+    cov = coverage.atlas_coverage(atlas)
+    gaps = {u["id"] for u in cov["uncovered"]}
+    assert not {"AML.T0054.001", "AML.T0137", "AML.T0137.000", "AML.T0137.003", "AML.T0018", "AML.T0014",
+                "AML.T0035"} & gaps
+    reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
+    assert "leaving stored model artifacts unchanged" in reasons["AML.T0149"]
+    assert "physical signals, execution characteristics, or communication metadata" in reasons["AML.T0150"]
+    assert not {"AML.T0149", "AML.T0150"} & (gaps | set(cov["detected"]))
     assert not cov["stale"] and not cov["renamed"]
 
 

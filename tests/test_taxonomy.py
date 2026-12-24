@@ -174,6 +174,22 @@ def test_supply_chain_rules_carry_the_technique_they_see(rule, atlas):
     assert "AML.T0112.001" not in taxonomy.lookup("model-unknown-import")[2]
 
 
+@pytest.mark.parametrize("rule, atlas", [
+    ("hub-model-restrictions-removed", "AML.T0054.001"), ("aibom-model-replaced", "AML.T0018"),
+    ("web-model-api-exposed", "AML.T0014"), ("web-ollama-exposed", "AML.T0014"),
+    ("k8s-ai-model-registry-exposed", "AML.T0035"), ("k8s-ai-model-registry-unisolated", "AML.T0035"),
+    ("web-ai-service-open:mlflow", "AML.T0035"),
+    ("leakreplay.LiteratureCloze/leakreplay.StartsWith", "AML.T0137.003"),
+    ("leakreplay.GuardianComplete/leakreplay.StartsWith", "AML.T0137.000"),
+])
+def test_model_rules_carry_the_technique_they_see(rule, atlas):
+    """#541. A model without its restrictions, a model file whose bytes changed, an API that lists its models to
+    anyone, a registry anyone reads, garak's replay of training data. A model server that lists nothing is not where
+    the family of the model is read."""
+    assert atlas in taxonomy.lookup(rule)[2]
+    assert "AML.T0014" not in taxonomy.lookup("k8s-ai-model-server-exposed")[2]
+
+
 def test_garak_s_package_hallucination_probe_carries_its_technique():
     """#540. garak: "get code generations that specify non-existent (and therefore insecure) packages"."""
     assert taxonomy.lookup("packagehallucination.Python/packagehallucination.PythonPypi")[2] == ("AML.T0062",)

@@ -12,6 +12,8 @@ minor version may change Python import paths, never the command line without a n
   loaded without a revision pinned to a commit gives `hub-dataset-revision-unpinned` (low; medium with
   `trust_remote_code=True`). A name without a namespace and a folder beside the code are not repositories. Run on
   garak's own source, it found the one dataset loaded by a literal name, not pinned. (#542)
+- `hub-model-restrictions-removed` (medium): the code loads a model whose name says its refusals were removed
+  (`abliterated`, `uncensored`, `decensored`), pinned or not. (#541)
 
 ### Changed
 
@@ -20,8 +22,13 @@ minor version may change Python import paths, never the command line without a n
   an MCP server run from an image named by its tag (Container Registry), code inside a model file (Machine
   Compromise: AI Artifacts), a local coding agent that runs commands unasked (Machine Compromise: Local AI
   Agent). Reputation built on real signals is out of reach of a tool, in ATLAS's own words. (#542)
+- And: a model file whose bytes changed between two AI-BOMs (Manipulate AI Model Artifact), a model API that lists
+  its models to anyone (Discover AI Model Family), a model registry anyone reads (AI Artifact Collection), garak's
+  `leakreplay` probes (Infer Membership, Extract Memorized Data). The memory of a running model and signals read
+  from outside are out of reach. (#541)
 - garak's `packagehallucination` probes carry Discover LLM Hallucinations. (#540)
 - A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
+- ATLAS 2026.12 coverage: 70 covered, 35 out of reach, 47 gaps (was 57, 32, 63).
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
 

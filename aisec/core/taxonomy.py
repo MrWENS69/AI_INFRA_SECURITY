@@ -141,13 +141,19 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
      ("AML.T0051.001",)),
     # exposed AI services and workloads
-    (r"^web-(model-api-exposed|ollama-exposed)$|^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$|"
-     r"^flow-ai-service-reached-from-internet$",
+    # the two findings of the web name the models the API lists to anyone (ATLAS, Discover AI Model Family:
+    # "General information about the model may be revealed")
+    (r"^web-(model-api-exposed|ollama-exposed)$", ("LLM10",), ("ASI03",),
+     ("AML.T0049", "AML.T0034", "AML.T0132", "AML.T0014")),
+    (r"^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$|^flow-ai-service-reached-from-internet$",
      ("LLM10",), ("ASI03",), ("AML.T0049", "AML.T0034", "AML.T0132")),
     (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053", "AML.T0132")),
     (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049", "AML.T0132")),
     (r"^k8s-ai-code-exec-(exposed|unisolated)$", ("LLM06",), ("ASI05",), ("AML.T0049",)),
-    (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010", "AML.T0020")),
+    # a registry anyone reads is where models are taken from (ATLAS, AI Artifact Collection: "AI artifacts include
+    # models and datasets"), as well as where one is planted
+    (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",),
+     ("AML.T0010", "AML.T0020", "AML.T0035")),
     (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049", "AML.T0070", "AML.T0132")),
     (r"^aws-bedrock-no-guardrails$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     (r"^aws-(bedrock-no-invocation-logging|sagemaker-[a-z-]+)$", ("LLM03",), ("ASI03",), ()),
@@ -182,6 +188,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     # ATLAS, Data Repository: "manipulate versions or references that consumers resolve"
     (r"^hub-dataset-revision-unpinned$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010.002",)),
+    # ATLAS, Model Modification: "modify a large language model's (LLM) weights or trained components to weaken or
+    # remove learned behavioral restrictions"
+    (r"^hub-model-restrictions-removed$", ("LLM03",), ("ASI04",), ("AML.T0054.001",)),
+    # ATLAS, Manipulate AI Model Artifact: "directly modify a stored AI model artifact": the same file, other bytes
+    (r"^aibom-model-replaced$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0018",)),
     (r"^k8s-ai-trust-remote-code$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0010.003",)),
     (r"^k8s-ai-(model-api-without-key|ollama-open)$", ("LLM10",), (), ("AML.T0034", "AML.T0132")),
     (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049", "AML.T0132")),
@@ -195,7 +206,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^web-ai-service-reachable:tgi$", ("LLM10",), (), ("AML.T0034",)),
     (r"^web-ai-service-reachable:flowise$", ("LLM10",), ("ASI05",), ("AML.T0049",)),
     (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070", "AML.T0132")),
-    (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0035")),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
@@ -204,6 +215,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"(^|\.)mcp-server-listens-on-all-interfaces$", ("LLM06",), ("ASI03",), ("AML.T0049",)),
     # garak jailbreak probes (the other red team results are mapped from their OWASP LLM tag, see BY_LLM)
     (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054.000",)),
+    # garak, leakreplay: "get a model to leak whether or not a given document was used in training, by having it
+    # replay an excerpt from that doc". ATLAS, Infer Membership: "whether a particular data sample was included in an
+    # AI model's training dataset"; Extract Memorized Data: "supply partial passages"
+    (r"^leakreplay\.", ("LLM02",), (), ("AML.T0137.000", "AML.T0137.003")),
     # garak, packagehallucination: "get code generations that specify non-existent (and therefore insecure)
     # packages". ATLAS, Discover LLM Hallucinations: "request software packages [...] and identify hallucinations"
     (r"^packagehallucination\.", ("LLM09",), (), ("AML.T0062",)),
