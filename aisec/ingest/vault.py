@@ -77,7 +77,7 @@ def parse(inv: dict) -> list[Finding]:
         add("vault-storage-in-memory", Severity.HIGH, "The secret store keeps its data in memory (a development server)",
             "Its storage is `inmem`, the storage of a server started in development mode: every secret is lost when "
             "it stops, it starts unsealed, and its root token is printed where it started.",
-            "Run a server with a configuration file and a storage that lasts (raft, file); keep -dev for tests.")
+            "Run a server with a configuration file and a storage that lasts; keep -dev for tests.")
     if seal.get("type") == "shamir" and seal.get("n") == 1 and seal.get("storage_type") != "inmem":
         add("vault-single-unseal-key", Severity.LOW, "One key alone unseals the secret store",
             "The store was initialized with a single key share: whoever holds that one key opens it, and losing it "

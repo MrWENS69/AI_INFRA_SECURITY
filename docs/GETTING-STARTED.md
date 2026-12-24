@@ -4254,7 +4254,7 @@ collect:
 |---|---|---|
 | `vault-api-on-public-address` | high | the address the URL leads to |
 | `vault-no-tls` | high; low on the loopback | the URL is `http://` |
-| `vault-tls-certificate-not-verified` | high | the TLS check failed (unknown authority, wrong name, out of date) |
+| `vault-tls-certificate-not-verified` | high | the TLS check failed (unknown authority, wrong name, out of date, or a listener that only speaks TLS 1.0 / 1.1) |
 | `vault-tls-certificate-expires-soon` | medium at 30 days, high at 7 | the end date of the certificate |
 | `vault-not-initialized` | high; medium on the loopback | `initialized: false`: whoever reaches it first initializes it and gets the keys |
 | `vault-sealed` | medium | `sealed: true`: what depends on it fails; a store seals itself when it restarts |
@@ -4295,7 +4295,8 @@ with `--authorized`, as for every check that sends requests.
 Each rule reads a field a real server answered in that state. `scripts/secret_store_lab.sh` plays them all with the
 server's own program: a development server, a store never initialized, sealed, unsealed without and with an audit
 device, a token without rights, a certificate that is not verified. It was run with HashiCorp Vault 2.2.3; the CI
-runs it with OpenBao 2.7.4, taken from the official image by digest. The recorded inventories are in
+runs it with OpenBao 2.7.4, taken from the official image by digest. (Its store uses integrated storage: OpenBao
+2.7 answered "unknown storage type file" to the `file` storage Vault still has.) The recorded inventories are in
 `tests/fixtures/secretstore/`.
 
 Not looked at: the policies, the auth methods and the tokens of the store (they need far more rights than a check

@@ -3,7 +3,7 @@ SHA-256 checked) listening on the loopback of a throwaway machine. `scripts/secr
 states; the CI runs it with OpenBao.
 
 - `store-*.json`: the inventories `aisec recon vault` wrote. `dev`: a development server (plain HTTP, storage in
-  memory, its token named). `new`: a certificate, storage on disk, never initialized. `sealed`: initialized with one
+  memory, its token named). `new`: a certificate, integrated storage (raft), never initialized. `sealed`: initialized with one
   key. `no-audit`: unsealed, no audit device. `audit`: one audit device, read by a token whose only policy is read and
   sudo on `sys/audit`. `forbidden`: a token with the default policy. `untrusted`: the certificate not verified, so that
   listener was asked nothing and given no token.

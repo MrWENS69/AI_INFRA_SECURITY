@@ -5,7 +5,9 @@
 #
 # The first argument is the server's own program (OpenBao's `bao`, or HashiCorp's `vault`: same commands, same API).
 # Everything listens on the loopback and lives in the folder given, which is emptied of its tokens and keys at the
-# end. No token and no key is ever printed. Used by the Linux probe workflow with the pinned OpenBao image.
+# end. No token and no key is printed: the log of a development server holds its root token, so it is never shown
+# and is deleted with the server; when a server does not start, its log is shown without the lines that name a
+# token or a key. Used by the Linux probe workflow with the pinned OpenBao image.
 set -eu
 umask 077
 
@@ -21,16 +23,18 @@ stop() {
     for pidfile in "$lab"/*.pid; do
         [ -f "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null || true
     done
-    rm -f "$lab/init.json" "$lab/tls.key" "$lab"/*.token
+    rm -f "$lab/init.json" "$lab/tls.key" "$lab"/*.token "$lab/dev.log"
 }
 trap stop EXIT
 
-wait_for() {       # the server answers its unauthenticated endpoint, whatever its state
+wait_for() {       # $1: the address, $2: the log of that server, $3: its authority. It answers whatever its state
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-        if curl -s -o /dev/null -m 2 ${2:+--cacert "$2"} "$1/v1/sys/seal-status"; then return 0; fi
+        if curl -s -o /dev/null -m 2 ${3:+--cacert "$3"} "$1/v1/sys/seal-status"; then return 0; fi
         sleep 1
     done
-    echo "$1 did not start" >&2; cat "$lab"/*.log >&2; return 1
+    echo "$1 did not start. The end of its log, without the lines that name a token or a key:" >&2
+    grep -v -i -e token -e 'unseal key' "$2" | tail -n 15 >&2
+    return 1
 }
 cli() {            # the server's own command line, on the store with the certificate; the token comes from a file
     BAO_ADDR=$tls VAULT_ADDR=$tls BAO_CACERT="$lab/tls.crt" VAULT_CACERT="$lab/tls.crt" \
@@ -42,18 +46,19 @@ echo "== 1. a development server: plain HTTP on the loopback, storage in memory"
 python3 -c "import secrets; print('lab-' + secrets.token_hex(12))" > "$lab/dev.token"
 "$server" server -dev -dev-listen-address=127.0.0.1:18200 -dev-root-token-id="$(cat "$lab/dev.token")" > "$lab/dev.log" 2>&1 &
 echo $! > "$lab/dev.pid"
-wait_for "$dev"
+wait_for "$dev" "$lab/dev.log"
 AISEC_LAB_TOKEN="$(cat "$lab/dev.token")" uv run aisec recon vault --url "$dev" --token-env AISEC_LAB_TOKEN --out "$out/store-dev.json"
 check "$out/store-dev.json" --expect vault-no-tls --expect vault-storage-in-memory --expect vault-audit-disabled \
     --absent vault-sealed --absent vault-not-initialized --absent not-tested:vault-audit --absent vault-single-unseal-key
-kill "$(cat "$lab/dev.pid")"; rm -f "$lab/dev.pid" "$lab/dev.token"
+kill "$(cat "$lab/dev.pid")"; rm -f "$lab/dev.pid" "$lab/dev.token" "$lab/dev.log"
 
-echo "== 2. a server with a certificate and storage on disk, never initialized"
+echo "== 2. a server with a certificate and storage that lasts, never initialized"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$lab/tls.key" -out "$lab/tls.crt" -days 90 -subj "/CN=aisec-lab" \
     -addext "subjectAltName=IP:127.0.0.1" > "$lab/openssl.log" 2>&1
 cat > "$lab/server.hcl" <<EOF
-storage "file" {
-  path = "$lab/data"
+storage "raft" {
+  path    = "$lab/data"
+  node_id = "lab"
 }
 listener "tcp" {
   address       = "127.0.0.1:18210"
@@ -62,12 +67,13 @@ listener "tcp" {
 }
 disable_mlock = true
 api_addr      = "$tls"
+cluster_addr  = "https://127.0.0.1:18211"
 ui            = false
 EOF
 start() {
     "$server" server -config="$lab/server.hcl" > "$lab/server.log" 2>&1 &
     echo $! > "$lab/server.pid"
-    wait_for "$tls" "$lab/tls.crt"
+    wait_for "$tls" "$lab/server.log" "$lab/tls.crt"
 }
 start
 uv run aisec recon vault --url "$tls" --ca-cert "$lab/tls.crt" --out "$out/store-new.json"

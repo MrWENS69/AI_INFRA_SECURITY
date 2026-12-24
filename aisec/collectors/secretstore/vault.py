@@ -65,6 +65,7 @@ def certificate(host: str, port: int, ca_cert: str | None, timeout: float = 10) 
     """What the TLS listener presents: verified against the system's authorities (or ``ca_cert``), and until when."""
     try:
         context = ssl.create_default_context(cafile=ca_cert)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2      # a listener that only speaks TLS 1.0 or 1.1 fails the check
         with socket.create_connection((host, port), timeout=timeout) as raw:
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 not_after = int(ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]))
