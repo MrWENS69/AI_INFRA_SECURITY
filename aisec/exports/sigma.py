@@ -29,6 +29,8 @@ from typing import Any
 
 import yaml
 
+from aisec.ingest import cloudtrail
+
 NAMESPACE = uuid.UUID("6f1c2a9e-4b7d-5e3f-9a1b-2c3d4e5f6a7b")
 DATE = "2026-12-21"
 ATLAS_URL = "https://atlas.mitre.org/techniques/"
@@ -105,9 +107,8 @@ RULES: list[dict[str, Any]] = [
      "description": "Someone submitted the model access use case, accepted a model agreement or granted a model "
                     "entitlement. In LLMjacking, stolen keys are used to switch model access on before running "
                     "models at the victim's expense.",
-     "detection": {"selection": {"eventSource": "bedrock.amazonaws.com", "eventName": [
-         "PutUseCaseForModelAccess", "CreateFoundationModelAgreement", "PutFoundationModelEntitlement"]},
-         "condition": "selection"},
+     "detection": {"selection": {"eventSource": cloudtrail.BEDROCK, "eventName": list(cloudtrail.MODEL_ACCESS)},
+                   "condition": "selection"},
      "atlas": ["AML.T0034"], "attack": ["attack.impact", "attack.t1496.004"],
      "references": ["https://www.sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack"],
      "falsepositives": ["An administrator enabling a model for a new project"]},
@@ -115,8 +116,8 @@ RULES: list[dict[str, Any]] = [
      "title": "Amazon Bedrock model invocation logging deleted",
      "description": "The account's model invocation logging was deleted: prompts and answers stop being recorded, "
                     "which hides model abuse (LLMjacking) and leaked data.",
-     "detection": {"selection": {"eventSource": "bedrock.amazonaws.com",
-                                 "eventName": "DeleteModelInvocationLoggingConfiguration"}, "condition": "selection"},
+     "detection": {"selection": {"eventSource": cloudtrail.BEDROCK, "eventName": cloudtrail.LOGGING_DELETED},
+                   "condition": "selection"},
      "atlas": ["AML.T0034"], "attack": ["attack.defense-impairment", "attack.t1685.002"],  # ATT&CK v19+: was T1562.008
      "falsepositives": ["Logging moved to another destination by an administrator"]},
     {"name": "aisec-langflow-code-execution", "level": "high", "logsource": WEB,

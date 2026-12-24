@@ -102,6 +102,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049", "AML.T0070")),
     (r"^aws-bedrock-no-guardrails$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     (r"^aws-(bedrock-no-invocation-logging|sagemaker-[a-z-]+)$", ("LLM03",), ("ASI03",), ()),
+    # what CloudTrail shows of the use of managed models (aisec/ingest/cloudtrail.py): the steps of running models
+    # at the owner's expense, as the Sigma rules for a SIEM tag them
+    (r"^aws-bedrock-(access-probed|invocation-denied|model-access-enabled|invocation-logging-deleted|new-identity|"
+     r"new-region|usage-jump)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     # LLM application code and MCP server code (Semgrep profiles: rule ids may carry the config path as a prefix)
     (r"(^|\.)llm-output-to-(code-execution|shell)$", ("LLM05",), ("ASI05",), ()),
     (r"(^|\.)llm-output-to-(sql|template|html-js)$", ("LLM05",), (), ()),

@@ -23,6 +23,7 @@ Supported:
 """
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -35,7 +36,9 @@ from . import (
     agent_frameworks,
     aws_ai,
     azure,
+    bedrock_logs,
     cisco_mcp,
+    cloudtrail,
     custodian,
     docs,
     falco,
@@ -95,6 +98,8 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("github-posture", github_posture.detect, github_posture.parse),
     ("mcp", mcp.detect, mcp.parse),
     ("cisco-mcp-scanner", cisco_mcp.detect, cisco_mcp.parse),
+    ("cloudtrail", cloudtrail.detect, cloudtrail.parse),
+    ("bedrock-invocation-log", bedrock_logs.detect, bedrock_logs.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
@@ -123,8 +128,19 @@ class UnknownFormatError(ValueError):
 
 
 def read_json_any(path: str | Path) -> Any:
-    """Read JSON, or NDJSON (one object per line) as a list."""
-    text = Path(path).read_text(encoding="utf-8").strip()
+    """Read JSON, or NDJSON (one object per line) as a list. A gzip file is read as what it holds: cloud log files
+    are delivered that way."""
+    path = Path(path)
+    with path.open("rb") as handle:
+        packed = handle.read(2) == b"\x1f\x8b"
+    if packed:
+        with gzip.open(path, "rb") as handle:
+            raw = handle.read(cloudtrail.MAX_BYTES + 1)
+        if len(raw) > cloudtrail.MAX_BYTES:
+            raise ValueError(f"{path.name}: more than {cloudtrail.MAX_BYTES >> 20} MiB once expanded")
+        text = raw.decode("utf-8").strip()
+    else:
+        text = path.read_text(encoding="utf-8").strip()
     if not text:
         return []
     try:
@@ -158,4 +174,8 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
 def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
     if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
         return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
+    if cloudtrail.is_cloudtrail_dir(path):  # a trail delivers a folder of small log files: read together
+        findings = cloudtrail.parse_dir(path)
+        taxonomy.annotate(findings)
+        return findings
     return parse(read_json_any(path), fmt, crown_jewels)

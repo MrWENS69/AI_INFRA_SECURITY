@@ -40,9 +40,13 @@ k8s-ai-code-exec-exposed k8s-ai-code-exec-unisolated k8s-ai-gpu-exposed k8s-ai-m
 k8s-ai-model-registry-unisolated k8s-ai-model-server-exposed k8s-ai-vector-db-exposed container-ai-exposed
 aws-bedrock-no-guardrails aws-bedrock-no-invocation-logging aws-sagemaker-model-no-isolation
 aws-sagemaker-notebook-internet aws-sagemaker-notebook-no-kms aws-sagemaker-notebook-root
+aws-bedrock-access-probed aws-bedrock-invocation-denied aws-bedrock-model-access-enabled
+aws-bedrock-invocation-logging-deleted aws-bedrock-new-identity aws-bedrock-new-region aws-bedrock-usage-jump
+aws-bedrock-guardrail-removed aws-bedrock-guardrail-changed aws-bedrock-guardrail-intervened
 """.split()
 # informational rules: not a risk on their own, so no taxonomy
-NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable"}
+NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable",
+              "bedrock-invocation-log-no-content"}
 
 
 def _finding(rule, tags=(), source="test"):

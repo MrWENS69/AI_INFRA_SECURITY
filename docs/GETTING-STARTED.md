@@ -3694,6 +3694,85 @@ caller is the agent's name (`gen_ai.agent.name`), or the service. Message conten
 (`path`) follows the file between runs. The test fixture was recorded with the OpenTelemetry SDK and its own OTLP
 encoder (`tests/fixtures/otel-genai/record.py`).
 
+### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
+
+For a managed model there is no gateway of yours to read: the cloud's audit log is what says who ran which model.
+CloudTrail records the Bedrock calls that matter here without anything to set up. AWS: "Amazon Bedrock logs Amazon
+Bedrock Runtime API operations (InvokeModel, InvokeModelWithResponseStream, Converse, and ConverseStream) as
+management events", which "CloudTrail logs [...] by default".
+
+```bash
+# the Bedrock calls of one region that CloudTrail keeps without a trail (the last 90 days)
+aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventSource,AttributeValue=bedrock.amazonaws.com \
+  > bedrock-events.json
+uv run aisec ingest bedrock-events.json
+
+# or the log files of a trail, copied from its bucket: a folder is read together
+uv run aisec ingest ./AWSLogs/123456789012/CloudTrail/
+```
+
+A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per line and the output of
+`lookup-events` are recognised. Findings are per identity, so that a busy attacker gives one and not a thousand:
+
+| Rule | What the records show | Severity |
+|---|---|---|
+| `aws-bedrock-access-probed` | a model invoked with a request that cannot run (`ValidationException`): it proves the identity may invoke it, without running it | low for one; medium for several; high across regions or models, or when real invocations follow |
+| `aws-bedrock-invocation-denied` | an identity that may not invoke models tried to | low or medium |
+| `aws-bedrock-invocation-logging-deleted` | model invocation logging was deleted | high |
+| `aws-bedrock-guardrail-removed`, `-changed` | a guardrail was deleted, or updated | high, medium |
+| `aws-bedrock-model-access-enabled` | model access was switched on (use case, agreement, entitlement) | medium |
+| `aws-bedrock-guardrail-intervened` | what a guardrail blocked, counted by kind of policy | low |
+| `aws-bedrock-new-identity` | an identity that never ran a model started to, in the last day of the records | medium |
+| `aws-bedrock-new-region` | models were run in a region the account never used for it | medium |
+| `aws-bedrock-usage-jump` | one identity's invocations in an hour, far above its own busiest earlier hour | medium |
+
+- **The probe is from a real incident.** Sysdig's analysis of stolen cloud keys used to run models
+  ("LLMjacking"): attackers "called InvokeModel with max_tokens_to_sample set to -1 to trigger a
+  ValidationException, confirming model access without an AccessDenied error, and used
+  GetModelInvocationLoggingConfiguration to check whether S3 or CloudWatch logging would expose them". The record
+  it publishes is a fixture of the tests. One such error can be a developer's mistake, and is said so.
+- **What is new is told against the account's own history**: the last day of the records against the days before,
+  which must cover three days. Less than that is said (`not-tested:aws-bedrock-history`) and nothing is called
+  new. Those thresholds, and what makes a jump (five times the busiest earlier hour, and fifty calls), are not
+  calibrated on the logs of a real account yet.
+- **A streamed answer is one invocation.** After a stream Bedrock records a second event of the same name that
+  carries the token counts. AWS: "A stream-completion event isn't an API call". Only `AwsApiCall` records are
+  counted; the tokens are added to the evidence.
+- **Privacy**: CloudTrail holds no prompt and no answer. Of a record, who, when, where from, which operation,
+  which model and which error are kept; an access key is shown by its last four characters.
+- **The same events as the Sigma rules** of `aisec export sigma` (model access switched on, invocation logging
+  deleted), read from one table: aisec reads the log itself, or your SIEM does.
+- Records with no call to Bedrock are said as not judged (`not-tested:aws-bedrock-no-record`).
+- Not read yet: the operations of agents (data events, recorded only when a trail asks for them), and the audit
+  logs of Azure OpenAI and Vertex AI.
+- **Verified on** the three example records of AWS's documentation and on the record of the published incident.
+  No live account was available: the sequences of the tests are built from those records.
+
+### Cloud logs: Amazon Bedrock model invocation logs
+
+CloudTrail says who ran which model and holds no prompt. The content is in the model invocation logs, when the
+account turned them on (AWS: "Model invocation logging is disabled by default"; `aws-bedrock-no-invocation-logging`
+of `aisec recon aws` says when it is off).
+
+```bash
+uv run aisec ingest ./AWSLogs/123456789012/BedrockModelInvocationLogs/us-east-1/2026/12/20/12/batch.json.gz
+aws logs filter-log-events --log-group-name <the log group> > invocations.json && uv run aisec ingest invocations.json
+```
+
+Each entry (`schemaType: ModelInvocationLog`) becomes a record of the LLM gateway reader above, with the identity
+as the caller, so the same findings come out: `llm-prompt-injection`, `llm-indirect-prompt-injection` (in a tool
+result), `llm-high-impact-tool-after-injection`, `llm-secret-in-prompt:*`, `llm-secret-in-answer:*`,
+`llm-unusual-volume`.
+
+- **Three request forms are read**, each as its reference writes it: `Converse` (`text`, `toolResult` and
+  `toolUse` blocks), Anthropic's messages on `InvokeModel` (`text`, `tool_result`, `tool_use`), and a `prompt` with
+  its `completion`. Another form is not guessed at.
+- **An entry without a request body is said** (`bedrock-invocation-log-no-content`): text delivery is off, or the
+  body was over 100 KB and Bedrock stored it as a separate object. Its content was not checked.
+- The sessions of a role are one caller. Message content is never copied into a finding.
+- **Verified on** AWS's example entry and on the entry published with the LLMjacking analysis; the other cases of
+  the tests are built from them. No live account was available.
+
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 
 Every AI finding (MCP, agent settings, gateways, documents, model files, workflows, exposed AI services, LLM and MCP

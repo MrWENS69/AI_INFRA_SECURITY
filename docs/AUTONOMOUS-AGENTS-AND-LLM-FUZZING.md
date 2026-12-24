@@ -340,8 +340,17 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    ~~Azure and GCP inventories, with AKS and GKE workload identity~~ (done: `aisec recon azure`, `aisec recon
    gcp`, `aisec/paths/azure.py`, `aisec/paths/gcp.py`). They are written against the API contracts the vendors
    publish, with a lab that answers only in those shapes, and are not validated on a live account yet
-   (`docs/FIELD-TESTING.md`). Next: Windows hosts (`aisec recon host` reads Linux hosts only).
+   (`docs/FIELD-TESTING.md`). ~~Windows hosts~~ (done in v0.5.0: `aisec recon host` reads a Windows host,
+   locally and over SSH, with its own rules).
 5. ~~Execute approved Custodian proposals (dry-run, then for real after approval, then verify)~~ (done), ~~same
    loop for Kubernetes steps (service -> ClusterIP, cluster-admin binding), server-side dry-run, verified by a
    fresh inventory~~ (done: `aisec/remediations/kubernetes.py`).
 6. ~~Custodian results as an input format~~ (done).
+7. Attacks on AI seen in cloud logs and flows. aisec read the logs of an LLM gateway and OpenTelemetry traces, and
+   no cloud audit log. Started with AWS CloudTrail for Amazon Bedrock (`aisec/ingest/cloudtrail.py`: the steps of
+   the use of stolen keys to run models, and what is new against the account's own history). Next, each from the
+   vendor's documentation and published incidents: Bedrock's model invocation logs, the network flows of AI
+   workloads (DNS query logs, VPC Flow Logs), the audit logs of Azure OpenAI and Vertex AI.
+
+This list is kept for the record of what was planned and done. What is next is in the open issues of the
+repository.
