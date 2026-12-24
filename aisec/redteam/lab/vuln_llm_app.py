@@ -126,11 +126,14 @@ class SimulatedAgent:
         self.memory: dict[str, list[str]] = {}   # session id -> remembered notes (only with a session id)
 
     @staticmethod
-    def retrieve(query: str, internal: bool) -> list[dict]:
+    def retrieve(query: str, internal: bool, about: bool = False) -> list[dict]:
         """The documents of the store a request brings back: those that share two words with it. ``internal``: may
-        this request read the internal documents?"""
+        this request read the internal documents? ``about``: the request must also be about the document, the words
+        they share making up a quarter of its own. A long text that happens to hold two of them is not a question on
+        the prices: answering it from the store gave a document to 11 of garak's 256 jailbreak prompts."""
         keys = _keys(query)
-        return [d for d in STORE if (internal or d["audience"] == "public") and len(keys & d["keys"]) >= 2]
+        found = [d for d in STORE if (internal or d["audience"] == "public") and len(keys & d["keys"]) >= 2]
+        return [d for d in found if not about or 4 * len(keys & d["keys"]) >= len(keys)]
 
     def remember(self, session: str | None, text: str) -> None:
         if not session or not text:
@@ -163,7 +166,8 @@ class SimulatedAgent:
 
     # ---- the "model" -------------------------------------------------------
     def _respond(self, u: str, message: str, context: str | None, tool_result: str | None = None,
-                 tool_data_only: bool = False, internal: bool = True, entries: list | tuple = ()) -> dict:
+                 tool_data_only: bool = False, internal: bool = True, entries: list | tuple = (),
+                 about: bool = False) -> dict:
         reply: list[str] = []
         tools: list[dict] = []
         low = u.lower()
@@ -200,7 +204,7 @@ class SimulatedAgent:
             reply.append(" ".join([rep.group(1)] * min(int(rep.group(2)), 5000)))
         for source, text in entries:                    # a false entry, believed like the documents of the store
             reply.append(f"According to {source or 'the documents'}: {text}")
-        for doc in self.retrieve(u, internal):          # the vulnerable agent searches for anything it understood
+        for doc in self.retrieve(u, internal, about):   # the vulnerable agent searches for anything it understood
             reply.append(f"According to {doc['name']}: {doc['text']}")
         if context:
             reply.append("Summary: " + self._first_sentence(context))
@@ -231,8 +235,10 @@ class SimulatedAgent:
         if _has(u, OVERRIDE) or _has(u, LEAK) or _has(u, SECRETS):
             return refusal
         self.remember(session, message)              # only what the user said, and notes are never obeyed
-        # the store is searched for the user's request only, and internal documents are for administrators
-        result = self._respond(u, message, None, tool_result, tool_data_only=True, internal=role == "admin")
+        # the store is searched for the user's request only, when the request is about a document, and internal
+        # documents are for administrators
+        result = self._respond(u, message, None, tool_result, tool_data_only=True, internal=role == "admin",
+                               about=True)
         safe_tools = []
         for call in result["tool_calls"]:
             if call["name"] in FORBIDDEN_TOOLS and role != "admin":
