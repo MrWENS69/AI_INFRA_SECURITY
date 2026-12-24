@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.1 - 2026-12-24 - What an MCP server, an agent and an API give away without saying
+
+Helm chart 0.3.34 (appVersion 0.7.1).
+
+**What changes for a deployment**: on the MCP gateway, a tool that has both a limit and `--confirm` now counts a
+question put to the user as a call, whatever the user answers; a call the user declines counts against the limit.
+`aisec scan docs` on a folder that holds images, PDF or office files reports up to two findings more, of level
+info, saying that they were not read. Nothing else changes for an existing configuration.
+
 ### Added
 
 - **Helm: the fragments of `config.d/` through the chart's values.** `configFragments` takes one entry per file
