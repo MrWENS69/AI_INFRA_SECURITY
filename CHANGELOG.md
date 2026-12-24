@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.1.
+
 ## v0.6.1 - 2026-12-24 - Linux hosts: who becomes root with sudo, and the folders root's commands are found in
 
 Helm chart 0.3.24 (appVersion 0.6.1).
