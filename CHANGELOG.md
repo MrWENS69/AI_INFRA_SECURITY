@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- **`aisec scan docs` read a long block of text only at its start.** The visible text is cut in pieces at blank
+  lines, and a piece was kept up to its 4,000th character: in a block with no blank line (a log, a CSV export, a
+  transcript), an instruction placed further down was not looked at, and nothing said so. A long block is now cut
+  in pieces that overlap, so every character is read and a sentence across a cut is read whole. The same limit
+  applied to hidden text for one of its two checks (the guard). Measured again on 1,136 real documentation files:
+  no finding, as before. (#626)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.2.
