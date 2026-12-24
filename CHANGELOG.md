@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.4 - 2026-12-24 - PDF files, and the text images show
+
+Helm chart 0.3.37 (appVersion 0.7.4).
+
+**What changes for a deployment**: the server image now holds the PDF reader, so the `scan-docs` collector opens
+the PDF files of the folders it reads: a corpus that gave no finding can give some now, and a PDF it cannot open
+(encrypted, damaged) is reported as not read with the reason. Reading the text images show is not done by
+itself: it takes an image built with `WITH_TESSERACT=1` and `ocr: true` on the collector. Outside the image, PDF
+reading comes with the `docs` extra. Nothing else changes for an existing configuration.
+
 ### Added
 
 - **`aisec scan docs` reads PDF files.** With the `docs` extra (the pypdf package, written in Python: a hostile

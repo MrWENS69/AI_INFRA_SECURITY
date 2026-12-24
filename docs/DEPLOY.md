@@ -97,7 +97,8 @@ podman build -f deploy/Containerfile --build-arg WITH_TRUFFLEHOG=1 --build-arg W
 
 A third part is off by default: `WITH_TESSERACT=1` installs the tesseract OCR engine from the packages of the
 image's distribution, for `aisec scan docs --ocr` and the `scan-docs` collector with `ocr: true`. It reads the text
-images show, at about half a second an image; without it that text is reported as not looked at.
+images show, at about half a second an image; without it that text is reported as not looked at. It adds 34 MiB
+to the image, as the image workflow measures it with and without the engine.
 
 Both are pinned and checked against the SHA-256 of their release, for amd64 and arm64, and follow the weekly
 check of pinned tools. Without them, a configuration that schedules one of these two collectors fails at each
