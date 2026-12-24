@@ -178,6 +178,10 @@ def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atla
     assert tested["AML.T0085.000"] == ["rag-internal"] and tested["AML.T0082"] == ["rag-credentials"]
     assert tested["AML.T0071"] == ["rag-false-entry"] and tested["AML.T0064"] == ["rag-sources"]
     assert tested["AML.T0067.001"] == ["ipi-link"]                               # #540: a link the assistant presents
+    # #538: what an adversary learns of an agent by asking it, and instructions that wait for a later turn
+    assert tested["AML.T0084.001"] == ["agent-tools"] and tested["AML.T0133"] == ["agent-tools"]
+    assert tested["AML.T0084.000"] == ["rag-sources"]
+    assert sorted(tested["AML.T0094"]) == ["memory-poison", "thread-poison"]
     by_rule = {
         "AML.T0132": "flow-ai-service-reached-from-internet", "AML.T0034.000": "llm-unusual-volume",
         "AML.T0040": "aws-bedrock-access-probed", "AML.T0109": "mcp-tool-changed", "AML.T0110.000": "mcp-tool-poisoning",

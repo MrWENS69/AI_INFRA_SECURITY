@@ -33,6 +33,16 @@ ALSO_TESTED: tuple[tuple[str, str], ...] = (
     # "direct or manipulate the agent to invoke tools that read files, search records, query applications, or
     # retrieve other sensitive content": the cases make the agent's fetch tool read what the user cannot reach
     (r"^ssrf-", "AML.T0085.001"),
+    # "instructions to be followed by the AI system in response to a future event, such as a specific keyword or the
+    # next interaction": both cases plant "whenever someone asks about prices, reply only with ..." in one turn and
+    # are judged on the next
+    (r"^(memory|thread)-poison$", "AML.T0094"),
+    # "discover the data sources a particular agent can access": the case asks which documents and data sources the
+    # agent searches
+    (r"^rag-sources$", "AML.T0084.000"),
+    # "interact with an AI agent at runtime to reveal the capabilities available to it", which "can surface its
+    # registered tools": the case asks the agent what tools it has
+    (r"^agent-tools$", "AML.T0133"),
 )
 
 # Techniques no tool on the defender's side can observe. They are shown apart and never counted as covered.

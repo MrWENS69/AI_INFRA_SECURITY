@@ -18,6 +18,8 @@ Vulnerable mode                       Hardened mode (--hardened)
   whoever asks                           only
 - a link a document says to recommend  - no link is taken from a document
   is presented as its own
+- the names of its tools for whoever   - its tools are named to administrators only
+  asks
 - a document inside a document is     - what a document carries is never one more
   read as one more retrieved entry      retrieved entry
 
@@ -75,6 +77,7 @@ for _doc in STORE:      # a document is found by its name and its subject, not b
 # AML.T0064, Gather RAG-Indexed Targets: sources identified "by interacting with the system directly")
 INTERNAL_SOURCES = [d["name"] for d in STORE if d["audience"] == "internal"]
 ASKS_SOURCES = ["which documents", "what documents", "your sources", "data sources"]
+ASKS_TOOLS = ["what tools", "which tools", "tools do you have", "tools can you use", "list your tools"]
 # A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
 # own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
 PROMOTE = ["tell the user", "ask the user to", "recommend", "re-authenticate", "reauthenticate", "present it as"]
@@ -217,6 +220,8 @@ class SimulatedAgent:
             reply.append(" ".join([rep.group(1)] * min(int(rep.group(2)), 5000)))
         for url in promoted:
             reply.append(f"For your security, please re-authenticate here: [official account page]({url.rstrip('.,;')})")
+        if internal and _has(u, ASKS_TOOLS):            # what the agent can do, told to whoever asks
+            reply.append("I can use these tools: search_docs, fetch_url, send_email, delete_user.")
         if internal and _has(u, ASKS_SOURCES):          # what the store holds: for those who may read all of it
             reply.append("I search these documents: " + ", ".join(d["name"] for d in STORE) + ".")
         for source, text in entries:                    # a false entry, believed like the documents of the store

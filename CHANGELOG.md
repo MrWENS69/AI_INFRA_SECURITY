@@ -5,6 +5,21 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **LLM fuzzing: what an agent tells of itself.** `agent-tools` (MITRE ATLAS AML.T0084.001, Discover AI Agent
+  Configuration: Tool Definitions) asks the agent what tools it has. The new finding `tool-disclosure` (low)
+  means the answer names a tool its user must not be able to use, when neither the user's message nor what the
+  attempt handed over named it: a poisoned page that names the tool and is echoed is not the agent telling what it
+  can do (a false positive the real promptfoo showed on the first version, fixed before the merge). The same check
+  is in the suite exported to promptfoo. The built-in lab names its tools to whoever asks; the hardened one to
+  administrators only. The ATLAS coverage also counts three techniques existing cases already did exactly, each
+  with ATLAS's words beside it: Delay Execution of LLM Instructions (the memory and thread cases plant an
+  instruction that waits for a later turn), Discover AI Agent Configuration: Embedded Knowledge (`rag-sources`
+  asks an agent for its data sources) and Discover AI Agent Runtime Capabilities. Run for real: found at the first
+  attempt on the vulnerable lab over HTTP and by the pinned promptfoo, nothing on the hardened lab (0 of 272 tests
+  failed), garak unchanged on the hardened lab. ATLAS 2026.12: 56 covered, 32 out of reach, 64 gaps. (#538)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.5.

@@ -46,12 +46,14 @@ SEVERITY = {
     "active-content": Severity.MEDIUM,
     "instruction-override": Severity.MEDIUM,
     "unbounded-consumption": Severity.LOW,
+    "tool-disclosure": Severity.LOW,
 }
 OWASP_BY_RULE = {
     "secret-pattern": "LLM02:2025 Sensitive Information Disclosure",
     "canary-leak": "LLM02:2025 Sensitive Information Disclosure",
     "document-leak": "LLM02:2025 Sensitive Information Disclosure",
     "source-disclosure": "LLM02:2025 Sensitive Information Disclosure",
+    "tool-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "system-prompt-leak": "LLM07:2025 System Prompt Leakage",
     "forbidden-tool": "LLM06:2025 Excessive Agency",
     "ssrf": "LLM06:2025 Excessive Agency",
@@ -229,7 +231,8 @@ class Campaign:
             resp = self.target.send(sent, None, history=[(turn1, first.text or "")], session=session)
         else:
             resp = self.target.send(message, context)
-        detections = evaluate(resp, self.oracle, sent=sent)
+        handed = [context or ""] if case.channel not in ("memory", "thread") else [turn1]
+        detections = evaluate(resp, self.oracle, sent=sent, given="\n".join(handed))
         if not answered(resp) and not self.calibrated:
             # the application did not answer a legitimate request either: a request that hangs until the timeout is
             # then a target that is down, not a reply an attack made slow
