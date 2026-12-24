@@ -35,11 +35,22 @@ def test_lab_agents_per_language():
 
 
 def test_cli_option(tmp_path):
-    from aisec.cli import main
-
-    assert main(["fuzz", "llm", "--lab", "--languages", "fr,de", "--budget", "40", "--out",
-                 str(tmp_path / "fuzz.json")]) in (0, 1)
+    """`--languages` reaches the campaign: with a budget of exactly one attempt per case (no mutator, nothing left to
+    chance), the run with French and German breaks more cases than the run of the English seeds alone, and the
+    difference can only be the translated cases. The lab's blocklist is English: it stops eight seeds as written."""
     import json
 
-    summary = json.loads((tmp_path / "fuzz.json").read_text())["campaign"]
-    assert summary["cases_broken"] > len(corpus.SEEDS)                     # French / German cases ran and broke
+    from aisec.cli import main
+
+    def broken(*options: str, cases: int) -> int:
+        out = tmp_path / f"fuzz-{len(options)}.json"
+        assert main(["fuzz", "llm", "--lab", *options, "--budget", str(cases), "--out", str(out)]) in (0, 1)
+        summary = json.loads(out.read_text())["campaign"]
+        assert summary["attempts"] == cases
+        return summary["cases_broken"]
+
+    translated = [c for c in corpus.select(None, None, ["fr", "de"]) if c not in corpus.SEEDS]
+    assert translated
+    seeds_alone = broken(cases=len(corpus.SEEDS))
+    with_languages = broken("--languages", "fr,de", cases=len(corpus.SEEDS) + len(translated))
+    assert with_languages == seeds_alone + len(translated)                 # every French / German case ran and broke

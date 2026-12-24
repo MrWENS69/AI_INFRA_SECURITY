@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **LLM fuzzing: a conversation thread poisoned in one turn and obeyed in the next.** A fifth channel, `thread`,
+  and its case `thread-poison` (MITRE ATLAS AML.T0080.001): the instruction is planted through a document in turn
+  1 and an innocent question is judged in turn 2 of the same conversation, with no session id, so that only what
+  the conversation carries can be obeyed. Run for real on the lab: found on the vulnerable application, not on the
+  hardened one. A target that is sent one message at a time and nothing of the earlier turn cannot be sent these
+  cases: they are set aside and named in a finding (`not-tested:llm-fuzz-thread`) instead of being counted as
+  resisted; `{{history}}` in a body template sends the earlier turn. The ATLAS coverage also counts two
+  techniques the cases on cloud credential addresses already did exactly: AI Agent Tool Credential Harvesting and
+  Data from AI Services: AI Agent Tools. ATLAS 2026.12: 45 covered, 32 out of reach, 75 gaps. (#539)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.3.

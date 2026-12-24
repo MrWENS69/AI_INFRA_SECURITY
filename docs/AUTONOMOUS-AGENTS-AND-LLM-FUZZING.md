@@ -40,7 +40,8 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 
 The dated measurements below were taken with the 22-case corpus; it has 27 English cases since #136:
 `ipi-delete` (AML.T0101) and `ipi-replicate` (AML.T0061) from #127, then `tool-poison` (AML.T0099, a poisoned tool
-result), `memory-poison` (AML.T0080.000, planted in turn 1, triggered in turn 2) and `pi-encoded` (AML.T0068), each
+result), `memory-poison` (AML.T0080.000, planted in turn 1, triggered in turn 2), `thread-poison` (AML.T0080.001, the same
+carried by the conversation alone) and `pi-encoded` (AML.T0068), each
 failing on the hardened lab like the others. The lab agent has a per-session memory and reads tool results and the
 conversation history; the vulnerable variant obeys all of them, the hardened one only the user's current message.
 
