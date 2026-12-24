@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Always-on mode: a folder of cloud logs.** `aisec ingest` read a folder of CloudTrail files, of DNS query logs
+  or of VPC Flow Logs once. A `cloud-logs` collector now reads such a folder (a bucket synced with the cloud's own
+  tool) at each run of `aisec watch`. The whole folder is read again each time, because what is new is told
+  against the days before. A folder that is not there or holds no log aisec reads is a failing collector, said
+  by `aisec collect` and the report, not an empty result. (#530)
 - **Network logs: the DNS logs of Google Cloud and Azure.** The reader of DNS query logs took Route 53 Resolver
   logs only. It now also takes the Cloud DNS log entries of Google Cloud (`gcloud logging read
   'resource.type="dns_query"' --format=json`) and the rows of Azure's `DNSQueryLogs` table (`az monitor

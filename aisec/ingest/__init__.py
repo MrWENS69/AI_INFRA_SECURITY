@@ -175,16 +175,30 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
     raise UnknownFormatError(f"unsupported format: {fmt}")
 
 
-def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
-    if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
-        return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
-    # cloud logs are delivered as a folder of small files: read together, what is new is told against all of them
-    for is_folder, read in ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
-                            (dns_query_logs.is_dir, dns_query_logs.parse_dir),
-                            (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir),
-                            (vpc_flow_logs.is_file, vpc_flow_logs.parse_file)):   # flow records are text, not JSON
+# cloud logs are delivered as a folder of small files: read together, what is new is told against all of them
+LOG_FOLDERS = ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
+               (dns_query_logs.is_dir, dns_query_logs.parse_dir),
+               (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir))
+
+
+def load_log_folder(path: str | Path) -> list[Finding] | None:
+    """The findings of a folder of cloud log files, or None when the path is not such a folder."""
+    for is_folder, read in LOG_FOLDERS:
         if is_folder(path):
             findings = read(path)
             taxonomy.annotate(findings)
             return findings
+    return None
+
+
+def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
+    if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
+        return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
+    findings = load_log_folder(path)
+    if findings is not None:
+        return findings
+    if vpc_flow_logs.is_file(path):  # flow records are text, not JSON
+        findings = vpc_flow_logs.parse_file(path)
+        taxonomy.annotate(findings)
+        return findings
     return parse(read_json_any(path), fmt, crown_jewels)
