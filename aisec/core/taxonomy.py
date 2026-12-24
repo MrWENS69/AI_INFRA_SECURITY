@@ -52,6 +52,9 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0081": "Modify AI Agent Configuration",
     "AML.T0084.000": "Discover AI Agent Configuration: Embedded Knowledge",
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
+    "AML.T0084.003": "Discover AI Agent Configuration: Call Chains",
+    "AML.T0011.002": "User Execution: Poisoned AI Agent Tool", "AML.T0154": "Tamper with AI Agent Monitoring",
+    "AML.T0157": "AI Agent Activation",
     "AML.T0094": "Delay Execution of LLM Instructions", "AML.T0133": "Discover AI Agent Runtime Capabilities",
     "AML.T0071": "False RAG Entry Injection", "AML.T0082": "RAG Credential Harvesting",
     "AML.T0085.000": "Data from AI Services: RAG Databases",
@@ -109,7 +112,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^mcp-gateway-tool-withheld$", ("LLM03",), ("ASI04",), ("AML.T0110",)),
     (r"^mcp-gateway-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110", "AML.T0109")),
     # what a tool answers (ATLAS: "returning content intended to influence the model's subsequent reasoning")
-    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080", "AML.T0110.002")),
+    # and, Poisoned AI Agent Tool: "Invocation may expose the agent to poisoned definitions or responses": the gateway
+    # sees the call that was made
+    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"),
+     ("AML.T0051.001", "AML.T0080", "AML.T0110.002", "AML.T0011.002")),
     (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
     (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034.000",)),
@@ -138,8 +144,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # ATLAS: "introduce malformed data into a serialized model file so that a scanner stops analysis"
     (r"^model-(malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010", "AML.T0076")),
     # AI agents in CI workflows
-    (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
-     ("AML.T0051.001",)),
+    # ATLAS, AI Agent Activation: "abuse existing AI workflow activation mechanisms to cause an agent to process
+    # adversary-controlled content": a workflow whose agent anyone starts with an issue, a comment or a pull request
+    (r"^ci-agent-(pwn-request|untrusted-trigger)$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
+     ("AML.T0051.001", "AML.T0157")),
+    (r"^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"), ("AML.T0051.001",)),
     # exposed AI services and workloads
     # the two findings of the web name the models the API lists to anyone (ATLAS, Discover AI Model Family:
     # "General information about the model may be revealed")
@@ -162,20 +171,27 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # ATLAS, AI Model Inference API Access: "gain access to a model via legitimate access to the inference API"
     (r"^aws-bedrock-(access-probed|invocation-denied|model-access-enabled|new-identity)$", ("LLM10",), ("ASI03",),
      ("AML.T0034", "AML.T0040")),
-    (r"^aws-bedrock-(invocation-logging-deleted|new-region)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    # ATLAS, Tamper with AI Agent Monitoring: "disable, modify, or interfere with mechanisms that monitor and record
+    # an AI agent's activity", which "may capture prompts, model responses". Turning the record off is this, and not
+    # Indicator Removal, which is to "delete, alter, or falsify records and artifacts"
+    (r"^aws-bedrock-invocation-logging-deleted$", ("LLM10",), ("ASI03",), ("AML.T0034", "AML.T0154")),
+    (r"^aws-bedrock-new-region$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
     (r"^aws-bedrock-usage-jump$", ("LLM10",), ("ASI03",), ("AML.T0034.000",)),
     (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     # what the Azure Activity log shows of AI accounts (aisec/ingest/azure_activity.py): the same steps, seen from
     # the management side. Taking the keys of an account is how the use of its inference API is gained
     (r"^azure-ai-(keys-listed|key-regenerated|new-identity)$", ("LLM10",), ("ASI03",), ("AML.T0034", "AML.T0040")),
-    (r"^azure-ai-(deployment-created|logging-removed)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    (r"^azure-ai-deployment-created$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    (r"^azure-ai-logging-removed$", ("LLM10",), ("ASI03",), ("AML.T0034", "AML.T0154")),
     (r"^azure-ai-content-filter-(changed|removed)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
     (r"^dns-ai-model-hub-new$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     # LLM application code and MCP server code (Semgrep profiles: rule ids may carry the config path as a prefix)
-    (r"(^|\.)llm-output-to-(code-execution|shell)$", ("LLM05",), ("ASI05",), ()),
+    # ATLAS, Call Chains: "Vulnerable call chains often connect user inputs or LLM outputs to an execution sink
+    # (e.g. exec, eval, os.popen)": the rule finds that chain in the application's code
+    (r"(^|\.)llm-output-to-(code-execution|shell)$", ("LLM05",), ("ASI05",), ("AML.T0084.003",)),
     (r"(^|\.)llm-output-to-(sql|template|html-js)$", ("LLM05",), (), ()),
     (r"(^|\.)llm-(agent-shell-or-repl-tool|dangerous-flag-enabled)$", ("LLM06",), ("ASI05",), ()),
     (r"(^|\.)llm-user-input-in-system-prompt$", ("LLM01", "LLM07"), ("ASI01",), ("AML.T0051.000",)),

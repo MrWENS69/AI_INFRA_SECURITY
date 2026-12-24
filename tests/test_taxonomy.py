@@ -193,3 +193,22 @@ def test_model_rules_carry_the_technique_they_see(rule, atlas):
 def test_garak_s_package_hallucination_probe_carries_its_technique():
     """#540. garak: "get code generations that specify non-existent (and therefore insecure) packages"."""
     assert taxonomy.lookup("packagehallucination.Python/packagehallucination.PythonPypi")[2] == ("AML.T0062",)
+
+
+@pytest.mark.parametrize("rule, atlas", [
+    ("llm-output-to-code-execution", "AML.T0084.003"), ("rules.llm.llm-output-to-shell", "AML.T0084.003"),
+    ("aws-bedrock-invocation-logging-deleted", "AML.T0154"), ("azure-ai-logging-removed", "AML.T0154"),
+    ("ci-agent-untrusted-trigger", "AML.T0157"), ("ci-agent-pwn-request", "AML.T0157"),
+    ("mcp-gateway-result-flagged", "AML.T0011.002"),
+])
+def test_agent_rules_carry_the_technique_they_see(rule, atlas):
+    """#538. A chain from the model's output to an execution sink, the record of prompts and answers turned off, a
+    workflow whose agent anyone starts, a tool whose answer carries instructions when it is called. Logging that was
+    never on is not tampering, a template injection is not an activation, and a chain that ends in SQL is not an
+    execution sink."""
+    assert atlas in taxonomy.lookup(rule)[2]
+    assert "AML.T0154" not in taxonomy.lookup("aws-bedrock-no-invocation-logging")[2]
+    assert "AML.T0154" not in taxonomy.lookup("aws-bedrock-new-region")[2]
+    assert "AML.T0154" not in taxonomy.lookup("azure-ai-deployment-created")[2]
+    assert "AML.T0157" not in taxonomy.lookup("ci-template-injection")[2]
+    assert "AML.T0084.003" not in taxonomy.lookup("llm-output-to-sql")[2]

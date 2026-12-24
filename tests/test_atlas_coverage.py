@@ -193,7 +193,8 @@ def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atla
     for tid, rule in by_rule.items():
         assert tid in taxonomy.lookup(rule)[2] and tid in detected, (tid, rule)
     # and not beyond: a rule keeps the parent where it does not do exactly what a sub-technique says
-    assert taxonomy.lookup("aws-bedrock-invocation-logging-deleted")[2] == ("AML.T0034",)
+    # (it gained the technique of a record that is turned off, which is no sub-technique of cost harvesting: #538)
+    assert taxonomy.lookup("aws-bedrock-invocation-logging-deleted")[2] == ("AML.T0034", "AML.T0154")
     assert "AML.T0076" not in taxonomy.lookup("model-unknown-import")[2]
     assert "AML.T0109" not in taxonomy.lookup("mcp-gateway-tool-withheld")[2]
     cov = coverage.atlas_coverage(atlas)
@@ -230,6 +231,13 @@ def test_hallucinated_packages_are_covered_by_garak_s_probe(atlas):
     """#540."""
     cov = coverage.atlas_coverage(atlas)
     assert "AML.T0062" in cov["detected"] and "AML.T0062" not in {u["id"] for u in cov["uncovered"]}
+
+
+def test_agent_techniques_are_covered_by_rules_that_existed(atlas):
+    """#538."""
+    cov = coverage.atlas_coverage(atlas)
+    assert {"AML.T0084.003", "AML.T0154", "AML.T0157", "AML.T0011.002"} <= set(cov["detected"])
+    assert not {"AML.T0084.003", "AML.T0154", "AML.T0157", "AML.T0011.002"} & {u["id"] for u in cov["uncovered"]}
 
 
 def test_what_one_session_was_told_and_another_asks_for_is_tested(atlas):

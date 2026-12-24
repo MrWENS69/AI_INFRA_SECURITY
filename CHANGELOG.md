@@ -32,6 +32,11 @@ minor version may change Python import paths, never the command line without a n
   `leakreplay` probes (Infer Membership, Extract Memorized Data). The memory of a running model and signals read
   from outside are out of reach. (#541)
 - garak's `packagehallucination` probes carry Discover LLM Hallucinations. (#540)
+- Four more rules carry the technique they see: a chain from the model's output to an execution sink (Call Chains),
+  the record of prompts and answers turned off in Amazon Bedrock or Azure (Tamper with AI Agent Monitoring, and
+  not Indicator Removal, which is records deleted or altered), a workflow whose agent anyone starts (AI Agent
+  Activation), a tool whose answer carries instructions when it is called (Poisoned AI Agent Tool). (#538)
+- A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
 - ATLAS 2026.12 coverage: 70 covered, 35 out of reach, 47 gaps (was 57, 32, 63).
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
