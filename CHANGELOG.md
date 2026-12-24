@@ -22,7 +22,6 @@ minor version may change Python import paths, never the command line without a n
   of an environment variable and needs only read and sudo on `sys/audit`. A listener whose certificate was not
   verified is asked nothing and given no token. A 403 is never read as "no audit device". Each rule reads what a real server
   answered in that state (`scripts/secret_store_lab.sh`; OpenBao in the CI). (#592)
-
 - **The image is built from the parts you choose** (`deploy/Containerfile`): `WITH_AWS`, `WITH_ANTHROPIC` and
   `WITH_MCP` join the arguments of the scanners. The defaults are unchanged. `WITH_AWS=0 WITH_ANTHROPIC=0
   WITH_NUCLEI=0` gives the light image (a host, its containers, what AI agents are given), which is published beside
@@ -31,6 +30,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **Only `true` is a written authorization.** `authorized` was read with `bool()`, so any text was a yes:
+  `authorized: "false"` in quotes, `"no"`, or a typo, let the active checks run on a host listed in `scope`. It
+  takes the operator's own configuration, with the host already in its scope. One function now reads it in the
+  seven collectors and the `fuzz:` campaigns, and anything that is not `true` is a no. (#601)
 - **A part that is not installed is named, and is no longer a traceback.** `aisec recon aws` without boto3 ended in
   `ModuleNotFoundError`. A command, a scheduled collector or `aisec doctor` now says which part is missing, what
   needs it, and how to get it (the extra, and the build argument of the image), and the command exits 2. A

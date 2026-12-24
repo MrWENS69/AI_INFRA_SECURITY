@@ -35,6 +35,7 @@ from urllib.parse import urlparse
 
 from aisec.collectors.base import Context, as_list, register
 from aisec.collectors.host import linux_hardening
+from aisec.core.scope import confirmed
 
 FORMAT = "aisec-host-inventory"
 
@@ -754,7 +755,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     from aisec.collectors.host import windows
 
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
-                       authorized=bool(spec.get("authorized")))
+                       authorized=confirmed(spec.get("authorized")))
     name = spec.get("name") or runner.host
     recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(
         runner, name, private_interfaces=as_list(spec.get("private_interfaces")))

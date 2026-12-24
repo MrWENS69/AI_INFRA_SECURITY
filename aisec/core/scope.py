@@ -34,6 +34,15 @@ def is_lab_host(host: str) -> bool:
         return False
 
 
+def confirmed(value) -> bool:
+    """The written authorization of a configuration entry (``authorized``): only the value ``true`` is a yes.
+
+    It was read with ``bool()``, so any text counted: ``authorized: "false"`` in quotes, ``"no"``, a typo such as
+    ``flase``, all let a host of the scope be tested (#601). A configuration with such a value is refused when it
+    is loaded; read past that check (a collector of another package, a direct call) it is a no."""
+    return value is True
+
+
 def check_target(url: str, extra_hosts: list[str] | tuple[str, ...] = (), authorized: bool = False) -> str:
     """Return the host if the URL may be tested, raise ScopeError otherwise."""
     host = host_of(url)

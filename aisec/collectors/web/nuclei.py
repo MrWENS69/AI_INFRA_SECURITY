@@ -17,7 +17,7 @@ from pathlib import Path
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.collectors.web.recon import NotReached, unreachable
 from aisec.core import components
-from aisec.core.scope import check_target
+from aisec.core.scope import check_target, confirmed
 
 NUCLEI_VERSION = "3.11.1"
 NUCLEI_SHA256 = {"linux_amd64": "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6",
@@ -100,8 +100,8 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     urls = as_list(spec.get("urls") or spec.get("url"))
     allowed = list(ctx.scope) + as_list(spec.get("scope"))
     for url in urls:  # refuse before updating templates or starting anything
-        check_target(url, allowed, bool(spec.get("authorized")))
+        check_target(url, allowed, confirmed(spec.get("authorized")))
     templates = spec.get("templates", "data/nuclei-templates")
     update_templates(templates, spec.get("nuclei"), float(spec.get("templates_max_age_hours", 24)))
-    return scan(urls, ctx.out.with_suffix(".jsonl"), allowed, bool(spec.get("authorized")), templates,
+    return scan(urls, ctx.out.with_suffix(".jsonl"), allowed, confirmed(spec.get("authorized")), templates,
                 spec.get("severity", "low,medium,high,critical"), spec.get("nuclei"))

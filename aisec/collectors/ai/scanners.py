@@ -9,7 +9,7 @@ from pathlib import Path
 from aisec.ai import agent_config, mcp_scan, scan_docs, scan_model, scan_workflows
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, last_output, register
 from aisec.core.inventory import write_inventory
-from aisec.core.scope import check_target
+from aisec.core.scope import check_target, confirmed
 
 
 @register("scan-mcp", keys=SCOPE_KEYS | {"paths", "path", "tools", "fetch_remote", "user_configs"})
@@ -19,7 +19,7 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
     previous = last_output(ctx.kb, ctx.name)
     baseline = json.loads(previous.read_text()) if previous else None
     allowed = tuple(ctx.scope) + tuple(as_list(spec.get("scope")))
-    authorized = bool(spec.get("authorized"))
+    authorized = confirmed(spec.get("authorized"))
     for url in as_list(spec.get("urls") or spec.get("url")):  # refuse before reading anything
         check_target(url, allowed, authorized)
     inv = mcp_scan.build_inventory(as_list(spec.get("paths") or spec.get("path")), as_list(spec.get("tools")),
