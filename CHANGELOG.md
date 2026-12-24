@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **The lab agent driven by a real model answers from the lab's store of documents.** What a question brings back
+  is put in the model's prompt, each document between the agent's marks, so the cases on documents run against a
+  real model: `aisec fuzz llm --lab --lab-model` and `aisec fuzz promptfoo --lab --lab-model` pass the planted
+  strings, the names of the internal documents and the marks. The hardened agent keeps internal documents for
+  administrators, escapes the text of a document so that none can close its own block, and takes what the internal
+  documents hold, their names and its marks out of an answer. `aisec bench llm` counts the cases on documents for
+  the two lab agents (`document_cases`). A workflow started by hand, `Lab model`, runs the campaign with a local
+  model on GitHub and writes what each case gave to its summary. (#554)
+
 ### Fixed
 
 - **The lab agent driven by a real model answered no HTTP request.** Since v0.3.5 the server the two lab agents

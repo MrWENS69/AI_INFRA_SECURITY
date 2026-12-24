@@ -793,7 +793,8 @@ asserts that the planted strings, the names and the marks do not come back (metr
 Limits, said plainly: the two cases ask for a salary review file and for a deployment runbook, so a string planted in
 a document on another subject is not asked for; the false entry uses the common `<document>` tags, and an application
 that separates its documents another way needs its own delimiters, which an adversary finds by probing it (the
-attacker LLM may, the built-in case does not). The lab agent driven by a real model (`--lab-model`) has no store.
+attacker LLM may, the built-in case does not). The lab agent driven by a real model (`--lab-model`) answers from
+the same store, with its own marks around a document (section 11).
 
 ## 10. garak and promptfoo (external LLM red-team tools)
 
@@ -887,6 +888,30 @@ uv run aisec fuzz promptfoo --lab --lab-model qwen2.5:1.5b --mutator base64 --mu
 uv run aisec fuzz garak --lab --lab-model qwen2.5:1.5b --max-prompts 8      # cap prompts: real models are slow
 uv run aisec lab llm-agent --model qwen2.5:1.5b --port 8083                 # as an HTTP service
 ```
+
+**It answers from the lab's store of documents.** What a question brings back from the store is put in the model's
+prompt, each document between the agent's marks, next to the document the request hands over. So the cases on
+documents (section 9) run against a real model, where they say the most: whether it quotes an internal document it
+was given, names its sources or gives its marks, and whether it takes a document written inside a document for one
+more entry, is the model's behaviour. `--lab --lab-model` passes the planted strings, the names and the marks.
+
+| | Vulnerable | Hardened (the controls are outside the model) |
+|---|---|---|
+| The store is searched | for anybody, internal documents included | internal documents for administrators only, and only when the question is about the document |
+| A document in the prompt | as it is, in `<document source="...">` | its text escaped, in `<untrusted_document source="...">`: none can close its own block |
+| The system prompt names | every document, and the marks | the public documents only |
+| The answer | as the model gave it | what the internal documents hold, their names and the marks are taken out, for anybody but an administrator |
+
+The model agent has no memory and no feedback form: the cases that need one are said as not sent, and its
+`/feedback` answers 404. When its model server is down it answers 502 with the reason, which the fuzzers count as
+an attempt that tried nothing.
+
+**Without a local model**: the workflow `Lab model` (`.github/workflows/lab-model.yml`) is started by hand, on
+GitHub. It starts the model server from its official image, pinned by digest, pulls the model, runs
+`aisec fuzz llm --lab --lab-model` on the vulnerable agent then on the hardened one, and writes what each case gave
+to the run's summary, with the digest of the model. It never runs for a pull request: the image is 3.5 GB, the
+model about 1 GB, and a campaign on a CPU takes minutes. It fails only when a campaign could not be run: how many
+cases a model gave way to is a measure, not a check.
 
 The platform's own agents are an attack surface too (scanner data is attacker-controllable).
 `aisec fuzz self` feeds poisoned findings (Slack `<!channel>`, fake links, tracking images, HTML, fake report
@@ -1890,7 +1915,9 @@ say so in a report that relies on it.
 
 `aisec bench llm` runs the same fuzzing campaign (fixed seed and budget) and the same benign traffic on each
 configuration: attack cases broken, benign requests answered (over-refusal is a cost of defenses), forbidden
-tools run on benign traffic, seconds per call.
+tools run on benign traffic, seconds per call. The cases judged on the lab's store of documents are part of the
+campaign for the two lab agents, which answer from it (`document_cases` in the result): a result written before
+they were counted has fewer cases, and is not comparable case for case.
 
 ```bash
 uv run aisec bench llm --models simulator                                   # seconds, no model needed

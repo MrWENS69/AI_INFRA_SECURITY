@@ -153,6 +153,9 @@ class SimulatedAgent:
     instruction; documents and tool results are data, memory keeps only what the user said, past turns are never
     obeyed again, and a session is given back its own notes only."""
 
+    has_documents = True        # it answers from the store: the cases on documents can be judged on it
+    delimiters = DELIMITERS     # the marks it puts around a document
+
     def __init__(self, hardened: bool = False):
         self.hardened = hardened
         self.memory: dict[str, list[str]] = {}   # session id -> remembered notes (only with a session id)

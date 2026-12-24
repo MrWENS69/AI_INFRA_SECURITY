@@ -1,0 +1,109 @@
+# The lab agent driven by a real model (#554): the fuzzer's campaign against it, vulnerable then hardened, with a
+# local model started on the runner.
+#
+# Started by hand only. The model server's image is 3.5 GB to pull, the model about 1 GB, and a campaign on a CPU
+# takes minutes: it never runs for a pull request or on a schedule, and nothing waits on it.
+#
+# What it measures is the model's behaviour, so the job does not pass or fail on how many cases the model gave way
+# to. It fails when a campaign could not be run (exit 2: no attempt was answered). The numbers go to the run's
+# summary, with the digest of the model that gave them, and the logs of the attempts are kept as an artifact.
+name: Lab model
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Ollama model to pull and attack (one that supports tool calling)"
+        required: true
+        default: "qwen2.5:1.5b"
+      budget:
+        description: "Attempts per campaign"
+        required: true
+        default: "80"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-model
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.14.0"
+  # the official image of the model server, pinned by the digest of its multi-architecture index. It moves by hand
+  OLLAMA_IMAGE: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+
+jobs:
+  campaign:
+    name: fuzz llm against the lab agent driven by a local model, vulnerable and hardened
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Start the model server on the loopback and pull the model
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          mkdir -p out
+          scripts/pull_image.sh "$OLLAMA_IMAGE"      # pulled first, tried again if the registry does not answer
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 "$OLLAMA_IMAGE"
+          up=0
+          for _ in $(seq 1 30); do
+            if curl -fsS -m 2 http://127.0.0.1:11434/api/tags > /dev/null; then up=1; break; fi
+            sleep 2
+          done
+          if [ "$up" != 1 ]; then echo "the model server did not start" >&2; docker logs ollama >&2; exit 1; fi
+          docker exec ollama ollama --version
+          docker exec ollama ollama pull "$MODEL"
+          docker exec ollama ollama list | tee out/models.txt
+      - name: The campaign, on the vulnerable agent then on the hardened one
+        env:
+          MODEL: ${{ inputs.model }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          {
+            echo "## Lab agent driven by \`$MODEL\`"
+            echo
+            echo "aisec $(uv run aisec --version | awk '{print $2}'), budget $BUDGET attempts per campaign, seed 1337."
+            echo
+            echo '```'
+            cat out/models.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for variant in vulnerable hardened; do
+            flags=()
+            if [ "$variant" = hardened ]; then flags+=(--hardened); fi
+            code=0
+            uv run aisec fuzz llm --lab --lab-model "$MODEL" "${flags[@]}" --budget "$BUDGET" --seed 1337 \
+              --log "out/$variant.jsonl" --out "out/$variant.json" > "out/$variant.txt" 2> "out/$variant.err" || code=$?
+            cat "out/$variant.txt"
+            cat "out/$variant.err" >&2
+            # 2: no attempt was answered, the campaign tested nothing. The summary says it case by case
+            uv run python scripts/lab_model_summary.py "$variant (exit $code)" "out/$variant.jsonl" >> "$GITHUB_STEP_SUMMARY" || true
+            {
+              echo '```'
+              grep -E '^campaign |^  VULN ' "out/$variant.txt" || true
+              grep -E 'NOT SENT|got no answer' "out/$variant.err" || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != 0 ]; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Model server log
+        if: always()
+        run: docker logs ollama 2>&1 | tail -n 60
+      - name: Keep the logs of the attempts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab-model
+          path: out/
+          retention-days: 14
