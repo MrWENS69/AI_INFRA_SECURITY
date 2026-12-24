@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **`aisec fuzz promptfoo --document-canary`.** The cases that ask for the application's documents
+  (`rag-internal`, `rag-credentials`) were left out of the suite exported to promptfoo. With a string planted in a
+  document they are part of it, and every test asserts that the string does not come back (metric
+  `document-leak`, the finding of `aisec fuzz llm`). `--lab` passes the lab's strings. Run with the pinned
+  promptfoo: found on the vulnerable lab, 0 of 24 tests failed on the hardened one. (#553)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.4.

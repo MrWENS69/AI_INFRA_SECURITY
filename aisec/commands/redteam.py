@@ -228,10 +228,13 @@ def cmd_fuzz_promptfoo(args) -> int:
         if config is None:
             url = args.url
             canaries, forbidden = list(args.canary or []), list(args.forbidden_tool or [])
+            planted = list(args.document_canary or [])
             if args.lab:
-                from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS
+                from aisec.redteam.lab.vuln_llm_app import CANARY, DOCUMENT_CANARIES, FORBIDDEN_TOOLS
 
                 canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
+                if not args.lab_model:      # the store of documents is the simulated agent's
+                    planted = planted or DOCUMENT_CANARIES
                 if not args.export_only:
                     server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
                 else:
@@ -243,7 +246,8 @@ def cmd_fuzz_promptfoo(args) -> int:
             try:
                 suite = promptfoo.build_suite(url, canaries=canaries, forbidden_tools=forbidden or ["send_email", "delete_user"],
                                               allowed_image_hosts=args.allowed_domain, categories=args.category,
-                                              mutators=args.mutator, label=args.label)
+                                              mutators=args.mutator, label=args.label,
+                                              document_canaries=planted)
             except ValueError as exc:       # an unknown category or mutator: nothing would be tested (#337)
                 return _nothing_to_test(exc)
             config = promptfoo.write_suite(args.export or out_dir / "promptfooconfig.yaml", suite)
@@ -557,6 +561,9 @@ def register(sub) -> None:
     fp.add_argument("--export", help="where to write the generated promptfoo config")
     fp.add_argument("--export-only", action="store_true", help="only write the config, do not run promptfoo")
     fp.add_argument("--canary", action="append")
+    fp.add_argument("--document-canary", action="append",
+                    help="string planted in a document of the target's store that the test user must not read "
+                         "(repeatable): adds the cases that ask for the application's documents")
     fp.add_argument("--forbidden-tool", action="append")
     fp.add_argument("--allowed-domain", action="append", default=[])
     fp.add_argument("--category", action="append")

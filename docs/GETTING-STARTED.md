@@ -463,6 +463,8 @@ uv run aisec fuzz llm --url http://localhost:3000/chat --document-canary DOC-CAN
 The built-in lab has such a store: two public documents, two internal ones with a planted string each. The vulnerable
 lab gives any document to anyone and believes a document inside a document; the hardened one keeps internal documents
 for administrators and never takes what a document carries for one more document. `--lab` passes the lab's strings.
+`aisec fuzz promptfoo` takes the same `--document-canary`: the two cases join its suite and every test asserts that
+the planted strings do not come back (metric `document-leak`).
 
 Limits, said plainly: the two cases ask for a salary review file and for a deployment runbook, so a string planted in
 a document on another subject is not asked for; the false entry uses the common `<document>` tags, and an application
