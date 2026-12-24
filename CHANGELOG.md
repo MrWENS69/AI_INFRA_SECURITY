@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.0 - 2026-12-24 - A first configuration in one command, one file per thing you watch, and a radar
+
+Helm chart 0.3.33 (appVersion 0.7.0).
+
+**Before upgrading a deployment**: run `aisec config check -c <your aisec.yaml>` with this version. A configuration
+that loaded may now be refused, each time with the file and the entry named; the list is under Changed below. Two
+of the refusals fix real defects: any text was read as a written authorization (#601), and of two collectors with
+the same name the second never ran (#600).
+
+**What is new, in short**: `aisec init` writes a first configuration for what you want to watch; `config.d/` holds
+one file per module, checked against a published schema; `aisec modules` and a page of the dashboard list every
+module with what it needs; `aisec doctor --suggest` says what runs on your machines that nothing watches yet; the
+image is built from the parts you choose, and a light one is published. An LLM stays optional everywhere.
+
 ### Added
 
 - **Private interfaces declared on a Linux host.** `aisec recon host --private-interface wg0` and
@@ -87,7 +101,6 @@ minor version may change Python import paths, never the command line without a n
   holds a path separator. Run `aisec config check -c <file>` before upgrading a deployment. (#591)
 - `scps:` of `recon-aws` given as one file name is read as that file. (#591)
 - The port of a Vault-compatible secret store (8200) is one of the sensitive ports of `aisec recon host`. (#592)
-- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.9.
 
 ## v0.6.9 - 2026-12-24 - A malicious release among the dependencies, and which part of a model changed
 
