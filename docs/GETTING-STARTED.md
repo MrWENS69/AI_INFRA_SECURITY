@@ -2206,6 +2206,44 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
+### Linux hosts: the interfaces you declare private
+
+By default a listening address is judged by its range: every interface (`0.0.0.0`, `::`) or a public address is
+public, the rest is not. On a server that is reached through a VPN, that says too little: a database bound to the
+address of the machine's own network is not on the internet, and is still open to that whole network. Declare the
+interfaces that are private, and anything sensitive that listens elsewhere is reported:
+
+```bash
+uv run aisec recon host --target ssh://ops@<host> --private-interface wg0 --private-interface 'tailscale*'
+```
+
+```yaml
+collect:
+  - kind: recon-host
+    target: ssh://ops@<host>
+    private_interfaces: [wg0, "tailscale*"]     # names or patterns; lo always is
+```
+
+| A sensitive port that listens... | Without a declaration | With one |
+|---|---|---|
+| on a declared interface, or on `lo` | by its address | nothing |
+| on an address of a private range, on another interface | nothing | `host-sensitive-port-undeclared-interface`, one level lower than a public one |
+| on every interface, or on a public address | `host-sensitive-port-public` | `host-sensitive-port-public` (nothing, when every interface of the host is declared) |
+
+- The interfaces are read with `ip -o addr show`; `ss` names the device of a socket that is bound to one. A host
+  without `ip` gives `not-tested:linux-interfaces`: the declaration was not applied, and the report says so.
+- A declared name that is on no interface of the host gives `host-private-interface-not-found` (low): a typo, or a
+  VPN that is down.
+- The names are only compared with what the host answered: they are never part of a command sent to it.
+- An address of `100.64.0.0/10` (RFC 6598, used by carrier NAT and by mesh VPNs) is no longer taken for a public
+  one, with or without a declaration. Before, PostgreSQL bound to such an address was reported as public.
+- The port of a Vault-compatible secret store (8200) is one of the sensitive ports.
+
+Checked on a real machine by the CI (the job "Private interfaces declared on a Linux host"): an interface made for
+the test with an address of the shared space, declared private, and the ports of PostgreSQL, Redis and
+Elasticsearch bound on it, on the machine's own network and on every interface. Linux only: on a Windows host the
+firewall rules say where a port is let in from (see below).
+
 ### Linux hosts: accounts, kernel settings and what root runs
 
 The same inventory reads a few facts of the host's own hardening, with the same rules: fixed commands, no `sudo`,
@@ -4137,6 +4175,29 @@ What to know:
 - Not included: the settings of an editor (`.vscode/settings.json`), which change for other reasons, and file names
   no vendor page gave when this was written (`.cursorrules`).
 
+**In a scheduled cycle.** Both checks of what agents are given run from the configuration (`aisec collect`,
+`aisec watch`, the timer of `deploy/`):
+
+```yaml
+collect:
+  - kind: scan-agent-config            # the instruction files of one project, against their approved state
+    name: shop-agents
+    path: /code/shop                   # may be mounted read-only
+    baseline: /config/shop-agents.json # written once by: aisec scan agent-config /code/shop --write-baseline <file>
+    exclude: ["tests/fixtures/*"]
+  - kind: scan-mcp                     # the MCP configurations of projects, and the tools of their servers
+    name: shop-mcp
+    paths: [/code/shop]
+```
+
+- They only read the project. Their results go where the cycle keeps its outputs (`out_dir`), never beside what
+  they read, so the project can be a read-only mount of a container. The CI checks it on a mount that refuses
+  writes.
+- A cycle never records an approved state: approving is what a person does, with `--write-baseline`.
+- A `baseline` that is named and cannot be read makes the collector fail (the cycle says which collectors failed
+  and exits 2): compared with nothing, the project would read as one where nothing changed.
+- One `scan-agent-config` collector per project.
+
 ## 37. GitHub repository settings (`aisec recon github`)
 
 A pipeline is only as safe as the repository settings around it: who can push to the default branch, what the Actions
@@ -4168,6 +4229,80 @@ kept: deploy keys lose their key, webhooks their secret and the query string of 
 their secret. The collector `github-posture` (`repos`, `api`) runs it on a schedule; `--api https://host/api/v3`
 reads GitHub Enterprise Server (https only, the token is sent there). Workflow files themselves are better checked by
 [zizmor](https://github.com/zizmorcore/zizmor) (its SARIF goes through `aisec run -i`) and `aisec scan workflows`.
+
+## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
+
+What a Vault-compatible secret store (HashiCorp Vault, OpenBao) says of itself, from three GET requests. No secret
+is read and nothing is written.
+
+```bash
+uv run aisec recon vault --url https://127.0.0.1:8200                       # address, certificate, seal status
+VAULT_AUDIT_TOKEN=... uv run aisec recon vault --url https://127.0.0.1:8200 --token-env VAULT_AUDIT_TOKEN
+uv run aisec recon vault --url https://vault.example.com:8200 --ca-cert ca.pem --scope vault.example.com --authorized
+```
+
+```yaml
+collect:
+  - kind: recon-vault
+    name: secrets
+    url: https://127.0.0.1:8200
+    token_env: VAULT_AUDIT_TOKEN       # the NAME of a variable, never a token
+    ca_cert: /config/vault-ca.pem      # for a certificate signed by your own authority
+```
+
+| Finding | Severity | Read from |
+|---|---|---|
+| `vault-api-on-public-address` | high | the address the URL leads to |
+| `vault-no-tls` | high; low on the loopback | the URL is `http://` |
+| `vault-tls-certificate-not-verified` | high | the TLS check failed (unknown authority, wrong name, out of date, or a listener that only speaks TLS 1.0 / 1.1) |
+| `vault-tls-certificate-expires-soon` | medium at 30 days, high at 7 | the end date of the certificate |
+| `vault-not-initialized` | high; medium on the loopback | `initialized: false`: whoever reaches it first initializes it and gets the keys |
+| `vault-sealed` | medium | `sealed: true`: what depends on it fails; a store seals itself when it restarts |
+| `vault-storage-in-memory` | high | `storage_type: inmem`: a development server |
+| `vault-single-unseal-key` | low | one key share: whoever holds it opens the store |
+| `vault-audit-disabled` | medium | no audit device: nothing records who read which secret |
+| `not-tested:vault-audit` | info | the audit devices were not looked at, and why |
+| `not-tested:vault-state` | info | the certificate was not verified: nothing was asked of that listener |
+
+**The token, and the least it needs.** Whether the store is initialized and sealed needs no token. The audit devices
+do. The token aisec uses needs one policy and nothing else:
+
+```hcl
+path "sys/audit" {
+  capabilities = ["read", "sudo"]
+}
+```
+
+- Measured on a real server: without `sudo` the answer is 403, as it is for a token with no policy and for one that
+  is not a token. So a 403 is never read as "no audit device": the finding is `not-tested:vault-audit`, with the
+  reason.
+- The configuration and the command line take the **name** of an environment variable. A value given in its place
+  is refused, and is not printed back.
+- **A listener whose certificate was not verified is asked nothing.** What it answers proves nothing, so its state
+  is not read from it (`not-tested:vault-state`) and it is given no token: aisec never turns certificate checks
+  off. Give the certificate of your authority with `--ca-cert`. The lab checks in the store's own audit log that
+  the token did not reach it.
+- Over plain HTTP, the token is only sent to the machine itself.
+- A sealed store answers no request that needs a token: the audit devices are not looked at then.
+
+**Where the API listens** is read on the host: its port (8200) is one of the sensitive ports of `aisec recon host`,
+judged with the interfaces you declare private (section 19).
+
+A URL that does not answer as a Vault-compatible API, or does not answer at all, exits 2 and writes nothing: a
+store that was not read is not a store with nothing to report. A store that is not a lab host must be in `--scope`
+with `--authorized`, as for every check that sends requests.
+
+Each rule reads a field a real server answered in that state. `scripts/secret_store_lab.sh` plays them all with the
+server's own program: a development server, a store never initialized, sealed, unsealed without and with an audit
+device, a token without rights, a certificate that is not verified. It was run with HashiCorp Vault 2.2.3; the CI
+runs it with OpenBao 2.7.4, taken from the official image by digest. Two differences between the two servers showed
+there, and the lab handles both: OpenBao 2.7 has no `file` storage (the lab uses integrated storage), and it
+refuses an audit device created through its API, so the lab declares it in the server's configuration, as OpenBao
+asks. The recorded inventories are in
+`tests/fixtures/secretstore/`.
+
+Not looked at: the policies, the auth methods and the tokens of the store (they need far more rights than a check
+should hold), how its unseal keys are kept, and a cluster's other nodes (one URL is one listener).
 
 ## Troubleshooting
 

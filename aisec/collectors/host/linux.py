@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from aisec.collectors.base import Context, register
+from aisec.collectors.base import Context, as_list, register
 from aisec.collectors.host import linux_hardening
 
 FORMAT = "aisec-host-inventory"
@@ -45,6 +45,8 @@ COMMANDS = {
     "boot": "ls -1 /boot",
     "now": "date +%s",
     "listening": "ss -H -tuln",
+    # one line per address of each interface: which interface a listening address belongs to (#592)
+    "interfaces": "ip -o addr show 2>/dev/null",
     "firewall_services": "for s in nftables ufw firewalld netfilter-persistent; do "
                          "printf '%s %s\\n' \"$s\" \"$(systemctl is-active \"$s\" 2>/dev/null)\"; done",
     "nft": "nft list ruleset 2>&1",
@@ -372,10 +374,27 @@ def parse_listening(text: str) -> list[dict]:
             continue
         proto, local = parts[0], parts[4]
         addr, _, port = local.rpartition(":")
-        addr = addr.strip("[]").split("%")[0]
+        addr, _, device = addr.partition("%")     # `127.0.0.53%lo`, `[fe80::1]%eth0`: a socket bound to a device
         if port.isdigit():
-            out.append({"proto": proto, "address": addr, "port": int(port)})
+            entry = {"proto": proto, "address": addr.strip("[]"), "port": int(port)}
+            if device:
+                entry["interface"] = device
+            out.append(entry)
     return out
+
+
+def parse_interfaces(text: str) -> list[dict] | None:
+    """``ip -o addr show``, one line per address (``2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global
+    eth0``): the addresses of each interface. None when the host did not answer (no ``ip`` program): its interfaces
+    are not known, which is not a host without any."""
+    found: dict[str, list[str]] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 4 or not parts[0].rstrip(":").isdigit() or parts[2] not in ("inet", "inet6"):
+            continue
+        name = parts[1].rstrip(":").split("@")[0]        # `eth0@if12` in a container
+        found.setdefault(name, []).append(parts[3].split("/")[0])
+    return [{"name": name, "addresses": addresses} for name, addresses in found.items()] or None
 
 
 def parse_states(text: str) -> dict[str, str]:
@@ -654,8 +673,11 @@ def parse_cert_enddate(text: str) -> int | None:
 
 # ---------------------------------------------------------------- collection
 class HostRecon:
-    def __init__(self, runner, name: str):
+    def __init__(self, runner, name: str, private_interfaces=()):
         self.runner, self.name = runner, name
+        # the interfaces the owner of the host says are private: names or patterns (lo, wg0, tailscale*). Recorded
+        # in the inventory, where the exposure rules read them; never sent to the host (#592)
+        self.private_interfaces = sorted({str(p).strip() for p in private_interfaces if str(p).strip()})
 
     def _out(self, key: str) -> str:
         return self.runner.run(COMMANDS[key])[1]
@@ -695,6 +717,8 @@ class HostRecon:
             "os": os_,
             "kernel": parse_kernels(raw["kernel"], raw["boot"]),
             "listening": parse_listening(raw["listening"]) if raw["listening"].strip() else None,
+            "interfaces": parse_interfaces(raw["interfaces"]),
+            "private_interfaces": self.private_interfaces,
             "firewall": {"services": parse_states(raw["firewall_services"]), "nft": parse_nft(raw["nft"])},
             "sshd": parse_sshd(raw["sshd_main"], raw["sshd_dropins"]) if raw["sshd_main"].strip() else None,
             "apt": {**parse_apt(raw["apt_simulate"]),
@@ -721,15 +745,18 @@ class HostRecon:
         }
 
 
-@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os"})
+@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os", "private_interfaces"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts).
-    ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is)."""
+    ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is).
+    ``private_interfaces``: the interfaces of a Linux host that are private (``[lo, wg0, tailscale*]``); a sensitive
+    service that listens elsewhere is reported."""
     from aisec.collectors.host import windows
 
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=bool(spec.get("authorized")))
     name = spec.get("name") or runner.host
-    recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(runner, name)
+    recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(
+        runner, name, private_interfaces=as_list(spec.get("private_interfaces")))
     ctx.out.write_text(json.dumps(recon.collect(), indent=1))
     return ctx.out

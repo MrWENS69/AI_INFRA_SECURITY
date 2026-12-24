@@ -1,0 +1,91 @@
+{
+ "dev-health": {
+  "initialized": true,
+  "sealed": false,
+  "standby": false,
+  "version": "2.2.3"
+ },
+ "dev-seal-status": {
+  "initialized": true,
+  "sealed": false,
+  "version": "2.2.3",
+  "type": "shamir",
+  "t": 1,
+  "n": 1,
+  "progress": 0,
+  "storage_type": "inmem",
+  "recovery_seal": false
+ },
+ "dev-audit-notoken": {
+  "errors": [
+   "permission denied"
+  ]
+ },
+ "dev-audit-root-none": {
+  "data": {}
+ },
+ "dev-audit-root-file": {
+  "data": {
+   "file/": {
+    "type": "file",
+    "path": "file/"
+   }
+  }
+ },
+ "dev-audit-plain": {
+  "errors": [
+   "1 error occurred:\n\t* permission denied\n\n"
+  ]
+ },
+ "new-health": {
+  "initialized": false,
+  "sealed": true,
+  "standby": true,
+  "version": "2.2.3"
+ },
+ "new-seal-status": {
+  "initialized": false,
+  "sealed": true,
+  "version": "2.2.3",
+  "type": "shamir",
+  "t": 0,
+  "n": 0,
+  "progress": 0,
+  "storage_type": "file",
+  "recovery_seal": false
+ },
+ "sealed-health": {
+  "initialized": true,
+  "sealed": true,
+  "standby": true,
+  "version": "2.2.3"
+ },
+ "sealed-seal-status": {
+  "initialized": true,
+  "sealed": true,
+  "version": "2.2.3",
+  "type": "shamir",
+  "t": 1,
+  "n": 1,
+  "progress": 0,
+  "storage_type": "file",
+  "recovery_seal": false
+ },
+ "unsealed-health": {
+  "initialized": true,
+  "sealed": false,
+  "standby": false,
+  "version": "2.2.3"
+ },
+ "unsealed-seal-status": {
+  "initialized": true,
+  "sealed": false,
+  "version": "2.2.3",
+  "type": "shamir",
+  "t": 1,
+  "n": 1,
+  "progress": 0,
+  "storage_type": "file",
+  "recovery_seal": false
+ }
+}

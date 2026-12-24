@@ -43,6 +43,8 @@ class FixtureRunner:
             return 0, "%OS% :OS\n"
         if command in linux_hardening.COMMANDS.values():   # these hosts were captured before the hardening parts
             return 0, ""                                    # (#481 to #485): they answer none of their commands
+        if command == COMMANDS["interfaces"] and not (self.folder / "interfaces.txt").is_file():
+            return 0, ""        # captured before the interfaces were asked for (#592): no answer, not an empty host
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"
@@ -547,3 +549,117 @@ def test_a_host_that_answers_one_of_the_two_is_read_to_the_end():
 
     inv = HostRecon(NoOsRelease(), "minimal").collect()
     assert inv["kernel"] and set(COMMANDS.values()) <= set(fixture.commands) | {COMMANDS["os"]}
+
+# What `ip -o addr show` and `ss -H -tuln` print on a host with a VPN interface (the format of iproute2; the lines of
+# a real machine are read by the CI job "Private interfaces declared on a Linux host", #592).
+IP_ADDR = """\
+1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever
+1: lo    inet6 ::1/128 scope host noprefixroute \\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.0.0.2/24 metric 100 brd 10.0.0.255 scope global dynamic eth0\\       valid_lft 85789sec preferred_lft 85789sec
+2: eth0    inet6 fe80::1/64 scope link \\       valid_lft forever preferred_lft forever
+3: wg0    inet 100.64.0.7/32 scope global wg0\\       valid_lft forever preferred_lft forever
+4: veth1@if5    inet 172.16.0.1/30 scope global veth1\\       valid_lft forever preferred_lft forever
+"""
+SS = """\
+udp   UNCONN 0      0      127.0.0.53%lo:53         0.0.0.0:*
+tcp   LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*
+tcp   LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
+tcp   LISTEN 0      511       100.64.0.7:5432       0.0.0.0:*
+tcp   LISTEN 0      511         10.0.0.2:6379       0.0.0.0:*
+tcp   LISTEN 0      511          0.0.0.0:9200       0.0.0.0:*
+tcp   LISTEN 0      128    [fe80::1]%eth0:8080         [::]:*
+tcp   LISTEN 0      128             [::]:22            [::]:*
+"""
+
+
+def _exposed(private=(), interfaces=IP_ADDR, listening=SS):
+    from aisec.collectors.host.linux import parse_interfaces, parse_listening
+
+    inv = {"format": host.FORMAT, "host": "vpn-host", "listening": parse_listening(listening),
+           "interfaces": parse_interfaces(interfaces), "private_interfaces": list(private)}
+    # by rule and place, for the rules of this part: {("host-sensitive-port-public", "port 9200"): finding, ...}
+    return {(f.rule_id, f.location): f for f in host.parse(inv)
+            if f.rule_id.startswith(("host-sensitive-port", "host-private-interface", "not-tested:linux-interfaces"))}, inv
+
+
+def test_the_interfaces_of_a_host_and_the_device_of_a_socket_are_read():
+    """#592."""
+    from aisec.collectors.host.linux import parse_interfaces, parse_listening
+
+    assert parse_interfaces(IP_ADDR) == [
+        {"name": "lo", "addresses": ["127.0.0.1", "::1"]}, {"name": "eth0", "addresses": ["10.0.0.2", "fe80::1"]},
+        {"name": "wg0", "addresses": ["100.64.0.7"]}, {"name": "veth1", "addresses": ["172.16.0.1"]}]
+    assert parse_interfaces("") is None and parse_interfaces("sh: ip: not found\n") is None   # not a host without any
+    socks = parse_listening(SS)
+    assert socks[0] == {"proto": "udp", "address": "127.0.0.53", "port": 53, "interface": "lo"}
+    assert {"proto": "tcp", "address": "fe80::1", "port": 8080, "interface": "eth0"} in socks    # no bracket left
+    assert {"proto": "tcp", "address": "100.64.0.7", "port": 5432} in socks
+
+
+def test_an_address_of_the_shared_space_is_not_a_public_address():
+    """#592. 100.64.0.0/10 (RFC 6598) is what carrier NAT and mesh VPNs use: before, PostgreSQL bound to such an
+    address was reported as listening on a public address."""
+    assert host._public("100.64.0.7") is False and host._public(str(host.SHARED.broadcast_address)) is False
+    assert host._public(str(host.SHARED.broadcast_address + 1)) is True     # the first address after the range
+    assert host._public("0.0.0.0") is True
+    found, _ = _exposed()
+    assert set(found) == {("host-sensitive-port-public", "port 9200")}
+
+
+def test_a_sensitive_service_outside_the_declared_private_interfaces_is_reported():
+    """#592. Declared: wg0. PostgreSQL on it says nothing; Redis on the address of eth0 is reported one level lower
+    than a public one; Elasticsearch on every interface stays public."""
+    found, inv = _exposed(private=["wg0"])
+    undeclared = "host-sensitive-port-undeclared-interface"
+    assert set(found) == {("host-sensitive-port-public", "port 9200"), (undeclared, "port 6379 on eth0"),
+                          (undeclared, "port 8080 on eth0")}
+    redis = found[undeclared, "port 6379 on eth0"]
+    assert redis.severity.label == "medium" and redis.title == "Redis listens on eth0, which was not declared private (port 6379)"
+    assert "bound to 10.0.0.2 on eth0" in redis.description and "are: lo, wg0" in redis.description and not redis.public
+    assert found[undeclared, "port 8080 on eth0"].severity.label == "low"          # medium when public
+    assert found["host-sensitive-port-public", "port 9200"].severity.label == "high"
+    verdicts = {s["port"]: host.reach(inv)(s) for s in inv["listening"] if s["proto"] == "tcp" and s["address"] != "::"}
+    assert verdicts[5432] == ("private", "wg0") and verdicts[6379] == ("undeclared", "eth0")
+    assert verdicts[9200] == ("public", "") and verdicts[53] == ("private", "lo")
+    assert verdicts[8080] == ("undeclared", "eth0")       # a link-local address, on the device ss names
+    # a pattern does the same, and the interface of a container (veth1@if5) is known by its own name
+    assert set(_exposed(private=["wg*"])[0]) == set(found)
+
+
+def test_every_interface_declared_private_leaves_nothing_public_and_a_name_on_no_host_is_said():
+    """#592."""
+    found, _ = _exposed(private=["eth0", "wg0", "veth*"])
+    assert found == {}                                    # even what listens on every interface
+    found, _ = _exposed(private=["wg0", "tailscale0"])
+    missing = found["host-private-interface-not-found", ""]
+    assert missing.severity.label == "low" and "tailscale0" in missing.title and "wg0" not in missing.title
+    assert "lo, eth0, wg0, veth1" in missing.description
+
+
+def test_interfaces_that_could_not_be_listed_are_said_and_the_declaration_is_not_applied():
+    """#592. No `ip` program on the host: the addresses are judged by their range alone, and the report says so."""
+    found, _ = _exposed(private=["wg0"], interfaces="")
+    # PostgreSQL on 100.64.0.7 and Redis on 10.0.0.2 are private by their range, as without a declaration; the one
+    # socket ss names the device of (eth0) is still known to be outside the declared interfaces
+    assert set(found) == {("host-sensitive-port-public", "port 9200"), ("not-tested:linux-interfaces", ""),
+                          ("host-sensitive-port-undeclared-interface", "port 8080 on eth0")}
+    said = found["not-tested:linux-interfaces", ""]
+    assert said.severity.label == "info" and "were not applied" in said.description and "not-tested" in said.tags
+    assert ("not-tested:linux-interfaces", "") not in _exposed(interfaces="")[0]    # nothing declared: nothing to say
+
+
+def test_the_declaration_goes_from_the_configuration_and_the_command_line_to_the_inventory():
+    """#592."""
+    import argparse
+
+    from aisec.collectors import base
+    from aisec.commands import recon
+
+    base.check({"kind": "recon-host", "target": "ssh://ops@127.0.0.1", "private_interfaces": ["wg0", "tailscale*"]})
+    inv = HostRecon(FixtureRunner("weak"), "weak", private_interfaces=["wg0", " tailscale* ", "wg0", ""]).collect()
+    assert inv["private_interfaces"] == ["tailscale*", "wg0"] and inv["interfaces"] is None
+    assert HostRecon(FixtureRunner("weak"), "weak").collect()["private_interfaces"] == []
+    parser = argparse.ArgumentParser()
+    recon.register(parser.add_subparsers(dest="cmd"))
+    args = parser.parse_args(["recon", "host", "--local", "--private-interface", "wg0", "--private-interface", "tailscale*"])
+    assert args.private_interface == ["wg0", "tailscale*"]

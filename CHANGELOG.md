@@ -5,8 +5,32 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Private interfaces declared on a Linux host.** `aisec recon host --private-interface wg0` and
+  `private_interfaces:` on the `recon-host` collector name the interfaces that are private (names or patterns). A
+  sensitive service that listens on an address of a private range on another interface is reported
+  (`host-sensitive-port-undeclared-interface`), a declared name that is on no interface too
+  (`host-private-interface-not-found`), and a host whose interfaces cannot be listed says so
+  (`not-tested:linux-interfaces`). Checked on a real machine with an interface and ports set on purpose. (#592)
+- **The agent settings check in a scheduled cycle.** The collector `scan-agent-config` compares the files that
+  instruct coding agents in a project with their approved state. Like `scan-mcp`, it only reads the project, which
+  can be mounted read-only (checked on a mount that refuses writes); a cycle never records an approved state. (#592)
+- **`aisec recon vault`, and the collector `recon-vault`**: the posture of a Vault-compatible secret store (HashiCorp
+  Vault, OpenBao) from three GET requests: the address it is reached at, TLS and its certificate, whether it is
+  initialized and sealed, a development server, a single unseal key, and its audit devices. The token is the name
+  of an environment variable and needs only read and sudo on `sys/audit`. A listener whose certificate was not
+  verified is asked nothing and given no token. A 403 is never read as "no audit device". Each rule reads what a real server
+  answered in that state (`scripts/secret_store_lab.sh`; OpenBao in the CI). (#592)
+
+### Fixed
+
+- An address of `100.64.0.0/10` (RFC 6598: carrier NAT, mesh VPNs) is no longer taken for a public address: a
+  database bound to one was reported as listening on a public address. (#592)
+
 ### Changed
 
+- The port of a Vault-compatible secret store (8200) is one of the sensitive ports of `aisec recon host`. (#592)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.9.
 
 ## v0.6.9 - 2026-12-24 - A malicious release among the dependencies, and which part of a model changed

@@ -1,10 +1,12 @@
-"""Scheduled runs of the AI scanners of ``aisec.ai`` (the same scans as ``aisec scan mcp|docs|workflows|model``)."""
+"""Scheduled runs of the AI scanners of ``aisec.ai`` (the same scans as ``aisec scan
+mcp|agent-config|docs|workflows|model``). They read the paths they are given and write their result where the cycle
+keeps its outputs, never beside what they read: a project can be mounted read-only."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from aisec.ai import mcp_scan, scan_docs, scan_model, scan_workflows
+from aisec.ai import agent_config, mcp_scan, scan_docs, scan_model, scan_workflows
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, last_output, register
 from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_target
@@ -28,6 +30,20 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
         # a server whose tools could not be read: writing what was read of the others would let the findings of
         # that server, from an earlier run, be marked as resolved (#367)
         raise RuntimeError("; ".join(f"{e['server']}: {e['error']}" for e in inv["errors"])[:600])
+    write_inventory(ctx.out, inv)
+    return ctx.out
+
+
+@register("scan-agent-config", keys={"path", "baseline", "exclude"})
+def scheduled_agent_config(spec: dict, ctx: Context) -> Path:
+    """``scan-agent-config``: the files that instruct coding agents in a project (``path``), compared with the state
+    a person approved (``baseline``: the file written by ``aisec scan agent-config --write-baseline``); ``exclude``:
+    paths to leave out. A cycle never records an approved state by itself, and a baseline that is named and cannot
+    be read is a failing collector: compared with nothing, the project would read as one where nothing changed."""
+    if not spec.get("path") or isinstance(spec["path"], list):
+        raise ValueError("scan-agent-config: `path` is the folder of one project (one collector per project)")
+    baseline = agent_config.load_baseline(spec["baseline"]) if spec.get("baseline") else None
+    inv = agent_config.scan(spec["path"], baseline, exclude=tuple(str(e) for e in as_list(spec.get("exclude"))))
     write_inventory(ctx.out, inv)
     return ctx.out
 

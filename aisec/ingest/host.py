@@ -5,6 +5,7 @@ readable without root) produces no finding rather than a guess.
 """
 from __future__ import annotations
 
+import fnmatch
 import ipaddress
 import re
 
@@ -18,6 +19,7 @@ SENSITIVE_PORTS = {  # port -> (service, severity) when reachable from outside
     3306: ("MySQL / MariaDB", Severity.HIGH), 5432: ("PostgreSQL", Severity.HIGH), 6379: ("Redis", Severity.HIGH),
     27017: ("MongoDB", Severity.HIGH), 9200: ("Elasticsearch", Severity.HIGH), 11211: ("Memcached", Severity.HIGH),
     5984: ("CouchDB", Severity.HIGH), 2379: ("etcd", Severity.CRITICAL), 10250: ("kubelet", Severity.HIGH),
+    8200: ("Vault / OpenBao API (secret store)", Severity.HIGH),
     8080: ("HTTP admin / app port", Severity.MEDIUM), 9000: ("admin UI (Portainer, PHP-FPM...)", Severity.HIGH),
     9090: ("Prometheus / Cockpit", Severity.MEDIUM), 3000: ("Grafana / Node app", Severity.MEDIUM),
     10000: ("Webmin", Severity.HIGH), 8000: ("app server / vLLM / Chroma", Severity.MEDIUM), 5000: ("app server", Severity.MEDIUM),
@@ -39,14 +41,49 @@ def detect(data) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
+WILDCARD = ("0.0.0.0", "::", "*")
+# RFC 6598, the shared address space of carrier NAT, which mesh VPNs use too: not routed on the internet. Python's
+# is_private leaves it out on purpose, so it is named here
+SHARED = ipaddress.ip_network("100.64.0.0/10")
+LOWER = {Severity.CRITICAL: Severity.HIGH, Severity.HIGH: Severity.MEDIUM, Severity.MEDIUM: Severity.LOW}
+
+
 def _public(address: str) -> bool:
-    if address in ("0.0.0.0", "::", "*"):
+    if address in WILDCARD:
         return True
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return False
-    return not (ip.is_loopback or ip.is_private or ip.is_link_local)
+    return not (ip.is_loopback or ip.is_private or ip.is_link_local or (ip.version == 4 and ip in SHARED))
+
+
+def reach(inv: dict):
+    """How each listening socket of a Linux host is reached, given the interfaces its owner declared private (#592).
+    Returns ``judge(socket) -> (verdict, interface)`` with verdict ``private``, ``public`` or ``undeclared`` (an
+    address of a private range, on an interface that was not declared private). Without a declaration a socket is
+    judged by its address alone, as before."""
+    declared = [str(p) for p in inv.get("private_interfaces") or []]
+    interfaces = inv.get("interfaces") or []
+    owner = {address: i["name"] for i in interfaces for address in i.get("addresses") or []}
+
+    def private(name: str) -> bool:
+        return name == "lo" or any(fnmatch.fnmatchcase(name, pattern) for pattern in declared)
+
+    def judge(sock: dict) -> tuple[str, str]:
+        address = sock["address"]
+        name = sock.get("interface") or owner.get(address, "")
+        if not declared:
+            return ("public" if _public(address) else "private"), name
+        if address in WILDCARD:    # every interface of the host: private only when each of them was declared so
+            return ("private" if interfaces and all(private(i["name"]) for i in interfaces) else "public"), ""
+        if name and private(name):
+            return "private", name
+        if _public(address):
+            return "public", name
+        return ("undeclared" if name else "private"), name
+
+    return judge
 
 
 def _nginx_version_key(v: str) -> tuple:
@@ -79,13 +116,47 @@ def parse(inv: dict) -> list[Finding]:
 
     # network exposure
     listening = inv.get("listening") or []
-    public_ports = sorted({s["port"] for s in listening if _public(s["address"])})
+    judge = reach(inv)
+    verdicts = [(s, *judge(s)) for s in listening]
+    public_ports = sorted({s["port"] for s, verdict, _ in verdicts if verdict == "public"})
     for port in public_ports:
         if port in SENSITIVE_PORTS:
             name, sev = SENSITIVE_PORTS[port]
             add("host-sensitive-port-public", sev, f"{name} listens on a public address (port {port})",
                 f"Port {port} is bound to all interfaces or a public address. Bind it to 127.0.0.1 or a private "
                 "network, or filter it with the host firewall.", f"port {port}", public=True)
+    declared = [str(p) for p in inv.get("private_interfaces") or []]
+    if declared:
+        said = ", ".join(["lo", *[p for p in declared if p != "lo"]])
+        elsewhere = sorted({(s["port"], iface, s["address"]) for s, verdict, iface in verdicts
+                            if verdict == "undeclared" and s["port"] in SENSITIVE_PORTS
+                            and s["port"] not in public_ports})
+        for port, iface, address in elsewhere:
+            name, sev = SENSITIVE_PORTS[port]
+            add("host-sensitive-port-undeclared-interface", LOWER.get(sev, sev),
+                f"{name} listens on {iface}, which was not declared private (port {port})",
+                f"Port {port} is bound to {address} on {iface}. The interfaces declared private for this host are: "
+                f"{said}. The address is in a private range, so the internet does not reach it by itself, but "
+                f"whoever is on that network does. Bind it to a declared interface or to 127.0.0.1, or declare "
+                f"{iface} private if it is.", f"port {port} on {iface}")
+        if inv.get("interfaces") is None:
+            out.append(Finding(source="recon-host", rule_id="not-tested:linux-interfaces",
+                               title="The interfaces of the host could not be listed",
+                               severity=Severity.INFO,    # not a vulnerability: a check that did not run
+                               resource=res, location="", category="host", cloud="", tags=["host", "not-tested"],
+                               description="`ip -o addr show` gave no answer, so which interface each listening "
+                               f"address belongs to is not known. The private interfaces declared ({said}) were "
+                               "not applied, except to the sockets `ss` names the device of: the other listening "
+                               "addresses were judged by their range alone."))
+        else:
+            names = [i["name"] for i in inv["interfaces"]]
+            missing = [p for p in declared if not any(fnmatch.fnmatchcase(n, p) for n in names)]
+            if missing:
+                add("host-private-interface-not-found", Severity.LOW,
+                    f"{len(missing)} declared private interface(s) not on the host: {', '.join(missing)}",
+                    f"The host has {', '.join(names)}. A name that matches none of them is a typo in the "
+                    "declaration, or a VPN that is down: what was meant to listen there is unreachable, or "
+                    "listens somewhere else.", category="network")
     unexpected = [p for p in public_ports if p not in EXPECTED_PUBLIC and p not in SENSITIVE_PORTS]
     if unexpected:
         add("host-unexpected-public-ports", Severity.LOW, f"{len(unexpected)} other port(s) listen publicly",

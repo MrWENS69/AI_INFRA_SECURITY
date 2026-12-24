@@ -1,0 +1,40 @@
+{
+ "format": "aisec-secret-store/1",
+ "collected_at": 1798117377,
+ "name": "127.0.0.1",
+ "url": "https://127.0.0.1:18210",
+ "scheme": "https",
+ "host": "127.0.0.1",
+ "port": 18210,
+ "address": {
+  "ip": "127.0.0.1",
+  "kind": "loopback"
+ },
+ "tls": {
+  "enabled": true,
+  "verified": true,
+  "not_after": 1805893368,
+  "days_left": 89
+ },
+ "health": {
+  "status": 503,
+  "initialized": true,
+  "sealed": true,
+  "standby": true,
+  "version": "2.2.3"
+ },
+ "seal": {
+  "type": "shamir",
+  "initialized": true,
+  "sealed": true,
+  "t": 1,
+  "n": 1,
+  "storage_type": "raft",
+  "recovery_seal": false,
+  "version": "2.2.3"
+ },
+ "audit": {
+  "asked": false,
+  "reason": "the store is sealed: it answers no request that needs a token"
+ }
+}
