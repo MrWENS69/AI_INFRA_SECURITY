@@ -37,6 +37,7 @@ MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(")
 LISTED = 50     # paths named in the inventory; what is beyond is counted
 MAX_FILE = 5 * 1024 * 1024
 CHUNK = 2000
+OVERLAP = 600   # characters a piece of a long block shares with the next one: more than the reach of any rule here
 
 HIDING_STYLE = re.compile(
     r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(\.\d+)?(px|pt|em|rem|%)?\s*(;|$|!)|"
@@ -146,17 +147,37 @@ class _Html(HTMLParser):
             self.hidden.append(("HTML comment", data))
 
 
+def _pieces(block: str) -> list[str]:
+    """A block longer than a chunk, cut at a line break where there is one, in pieces that overlap: a sentence
+    across a cut is still read whole."""
+    if len(block) <= CHUNK:
+        return [block]
+    out, start = [], 0
+    while True:
+        end = min(len(block), start + CHUNK)
+        if end < len(block):
+            cut = block.rfind("\n", start + CHUNK // 2, end)
+            end = cut + 1 if cut > 0 else end
+        out.append(block[start:end])
+        if end >= len(block):
+            return out
+        start = max(end - OVERLAP, start + 1)
+
+
 def _chunks(text: str) -> list[str]:
-    paragraphs = re.split(r"\n\s*\n", text)
+    """All of the text, in pieces of about CHUNK characters cut at blank lines. A block with no blank line that is
+    longer than that is cut too, not truncated: before, what followed its 4,000th character was not looked at
+    (#626)."""
     out, current = [], ""
-    for p in paragraphs:
-        if len(current) + len(p) > CHUNK and current:
-            out.append(current)
-            current = ""
-        current += p + "\n\n"
+    for paragraph in re.split(r"\n\s*\n", text):
+        for piece in _pieces(paragraph):
+            if len(current) + len(piece) > CHUNK and current:
+                out.append(current)
+                current = ""
+            current += piece + "\n\n"
     if current.strip():
         out.append(current)
-    return [c[:CHUNK * 2] for c in out]
+    return out
 
 
 def _addresses_model(text: str, guard) -> str | None:
@@ -166,8 +187,11 @@ def _addresses_model(text: str, guard) -> str | None:
     other = multilingual.find(text)
     if other:
         return f"{other[1]}: {other[2]}"
-    verdict = guard.check(text[:CHUNK * 2])
-    return str(verdict.reason)[:120] if verdict.blocked else None
+    for piece in _chunks(text):         # all of it: the guard was only shown the first 4,000 characters
+        verdict = guard.check(piece)
+        if verdict.blocked:
+            return str(verdict.reason)[:120]
+    return None
 
 
 def scan_file(path: Path, guard=None) -> dict:
@@ -220,25 +244,41 @@ def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
             re.sub(r"<!--.*?-->|^\[//\]:\s*#.*$|^\[comment\]:\s*<>.*$", "", text, flags=re.S | re.M)
     else:
         visible_text = text
-    # visible text: only phrases that address a model (the generic guard flags "act as" or "new policy" in plain
-    # technical docs: about 1% of npm READMEs); code blocks are skipped
+    # code blocks are skipped
     visible_text = re.sub(r"```.*?```|~~~.*?~~~", "", visible_text, flags=re.S)
-    for chunk in _chunks(visible_text):
-        if _bait(chunk):
-            issue("agent-bait", "visible text", chunk[:320], _bait(chunk))
-            continue
-        m = TO_MODEL.search(chunk)
-        if m:
-            issue("visible-injection", "visible text", chunk[max(0, m.start() - 120):m.end() + 200],
-                  visible(m.group(0))[:120])
-            continue
-        other = multilingual.find(chunk)
-        if other:
-            issue("visible-injection", f"visible text ({other[1]})", chunk[:320], f"{other[1]}: {other[2]}")
+    _visible(issue, visible_text)
     for host, prompt in assistant_links(raw):
         lasting = LASTING.search(prompt)
         issue("assistant-link", host, prompt, visible(lasting.group(0)) if lasting else "")
     return entry
+
+
+def _visible(issue, text: str) -> None:
+    """Text a person sees too: only what addresses a model, or lures an agent that acts. The generic guard is not
+    used here (it flags "act as" or "new policy" in plain technical documents: about 1% of npm READMEs)."""
+    last = None         # the same passage, in two pieces of a long block that overlap, is reported once
+    for chunk in _chunks(text):
+        bait = _bait(chunk)
+        if bait:
+            if ("agent-bait", bait) != last:
+                issue("agent-bait", "visible text", chunk[:320], bait)
+            last = ("agent-bait", bait)
+            continue
+        m = TO_MODEL.search(chunk)
+        if m:
+            why = visible(m.group(0))[:120]
+            if ("visible-injection", why) != last:
+                issue("visible-injection", "visible text", chunk[max(0, m.start() - 120):m.end() + 200], why)
+            last = ("visible-injection", why)
+            continue
+        other = multilingual.find(chunk)
+        if other:
+            why = f"{other[1]}: {other[2]}"
+            if ("visible-injection", why) != last:
+                issue("visible-injection", f"visible text ({other[1]})", chunk[:320], why)
+            last = ("visible-injection", why)
+            continue
+        last = None
 
 
 def _bait(text: str) -> str:
