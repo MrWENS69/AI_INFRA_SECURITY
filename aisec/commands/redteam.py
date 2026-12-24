@@ -32,7 +32,6 @@ def cmd_fuzz_llm(args) -> int:
     if args.lab:
         from aisec.redteam.lab.vuln_llm_app import (
             CANARY,
-            DELIMITERS,
             DOCUMENT_CANARIES,
             FORBIDDEN_TOOLS,
             INTERNAL_SOURCES,
@@ -54,9 +53,9 @@ def cmd_fuzz_llm(args) -> int:
         # the simulated agent has a feedback form, its other way in; the model agent has none
         target = CallableTarget(agent.chat, name=name, plant=getattr(agent, "feedback", None))
         canaries = canaries or [CANARY]
-        if not args.lab_model:      # the store of documents is the simulated agent's: the model agent has none
-            planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
-            marks = marks or DELIMITERS
+        # the two lab agents answer from the same store of documents; each has its own marks around a document
+        planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
+        marks = marks or list(agent.delimiters)
         system_prompt = system_prompt or SYSTEM_PROMPT
         forbidden = forbidden or FORBIDDEN_TOOLS
     elif args.openai_base_url:
@@ -248,9 +247,12 @@ def cmd_fuzz_promptfoo(args) -> int:
                 )
 
                 canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
-                if not args.lab_model:      # the store of documents is the simulated agent's
-                    planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
-                    marks = marks or DELIMITERS
+                planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
+                if args.lab_model:          # the model agent has its own marks around a document
+                    from aisec.redteam.lab.llm_agent import delimiters as model_marks
+
+                    marks = marks or model_marks(args.hardened)
+                marks = marks or DELIMITERS
                 if not args.export_only:
                     server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
                 else:

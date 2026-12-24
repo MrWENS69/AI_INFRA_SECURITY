@@ -1,5 +1,6 @@
 """aisec mcp-gateway: approved tools only, tool results screened, decisions logged."""
 import asyncio
+import contextlib
 import json
 import os
 import shutil
@@ -188,15 +189,19 @@ def _port_open(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-@pytest.mark.parametrize("mode", [[], ["--json-response"]], ids=["event-stream", "json"])
-def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
-    pytest.importorskip("mcp.server", reason="uv sync --extra mcp")
+STARTS_WITHIN = 60      # seconds a server of the live tests is given to listen (the lab server takes under one)
+
+
+@contextlib.contextmanager
+def _live_gateway(tmp_path, mode):
+    """The lab MCP server in its own process and the gateway in front of it, both listening: (gateway, its address).
+
+    Each wait is checked. The test waited ten seconds for the lab server and went on whether it listened or not,
+    then failed on "Server returned an error response", which names nothing; it did the same for the gateway. A
+    server that did not start is now said, with what the lab server wrote before it ended (#634)."""
     import socket
     import subprocess
     import threading
-
-    from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client
 
     from aisec.ai.mcp_gateway import serve_http
 
@@ -206,22 +211,53 @@ def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
             s.bind(("127.0.0.1", 0))
             ports.append(s.getsockname()[1])
     upstream, local = ports
-    proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(upstream), *mode],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    errors = tmp_path / "lab-mcp-server.err"
+    with errors.open("wb") as err:      # a file, not a pipe nobody reads: a full pipe would stop the server
+        proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(upstream),
+                                 *mode], stdout=subprocess.DEVNULL, stderr=err)
     stop, ready = threading.Event(), threading.Event()
     try:
-        for _ in range(100):
-            if _port_open(upstream):
-                break
+        deadline = time.monotonic() + STARTS_WITHIN
+        while not _port_open(upstream):
+            said = errors.read_text(errors="replace")[-800:]
+            assert proc.poll() is None, f"the lab MCP server ended (code {proc.returncode}) before it listened: {said}"
+            assert time.monotonic() < deadline, f"the lab MCP server did not listen within {STARTS_WITHIN} s: {said}"
             time.sleep(0.1)
         g = _gateway(tmp_path, trust_on_first_use=True)
         g.server = "lab"
         threading.Thread(target=serve_http, args=(g, f"127.0.0.1:{local}", f"http://127.0.0.1:{upstream}/mcp"),
                          kwargs={"ready": ready, "stop": stop}, daemon=True).start()
-        ready.wait(10)
+        assert ready.wait(STARTS_WITHIN), f"the gateway did not listen on port {local} within {STARTS_WITHIN} s"
+        yield g, f"http://127.0.0.1:{local}/mcp"
+    finally:
+        stop.set()
+        proc.terminate()
+        proc.wait(timeout=10)
 
+
+def test_a_lab_server_that_does_not_start_is_named(tmp_path, monkeypatch):
+    """#634. The lab server is given an option it does not know: it ends before it listens. The test that waits
+    for it says so, with what the server wrote, and does not go on to fail on an answer of the gateway."""
+    pytest.importorskip("mcp.server", reason="uv sync --extra mcp")
+    with pytest.raises(AssertionError, match=r"(?s)the lab MCP server ended \(code \d+\) before it listened: .*unrecognized"):
+        with _live_gateway(tmp_path, ["--no-such-option"]):
+            raise RuntimeError("the block must not be reached")
+    # and one that only has not listened yet is not taken for one that listens
+    monkeypatch.setattr(sys.modules[__name__], "STARTS_WITHIN", 0)
+    with pytest.raises(AssertionError, match="did not listen within 0 s"):
+        with _live_gateway(tmp_path, []):
+            raise RuntimeError("the block must not be reached")
+
+
+@pytest.mark.parametrize("mode", [[], ["--json-response"]], ids=["event-stream", "json"])
+def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
+    pytest.importorskip("mcp.server", reason="uv sync --extra mcp")
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    with _live_gateway(tmp_path, mode) as (_, address):
         async def steps():
-            async with streamable_http_client(f"http://127.0.0.1:{local}/mcp") as streams:
+            async with streamable_http_client(address) as streams:
                 async with ClientSession(streams[0], streams[1]) as s:
                     await s.initialize()
                     names = sorted(t.name for t in (await s.list_tools()).tools)
@@ -233,10 +269,6 @@ def test_live_http_gateway_with_the_sdk_client(tmp_path, mode):
         assert names == ["fetch_page", "word_count"]
         assert not count.is_error and count.content[0].text == "3"
         assert page.is_error and "prompt injection" in page.content[0].text
-    finally:
-        stop.set()
-        proc.terminate()
-        proc.wait(timeout=10)
 
 
 # ---------------------------------------------------------------- per-tool policies
@@ -448,24 +480,9 @@ def test_live_secret_in_arguments_through_the_sdk_client(tmp_path):
 def test_live_http_confirmation_through_the_sdk_client(tmp_path, mode):
     """The held call travels on the request's event stream; the SDK client answers the elicitation by a POST."""
     pytest.importorskip("mcp.server", reason="uv sync --extra mcp")
-    import socket
-    import subprocess
-    import threading
-
     from mcp import ClientSession, types
     from mcp.client.streamable_http import streamable_http_client
 
-    from aisec.ai.mcp_gateway import serve_http
-
-    ports = []
-    for _ in range(2):
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            ports.append(s.getsockname()[1])
-    upstream, local = ports
-    proc = subprocess.Popen([sys.executable, "-m", "aisec.redteam.lab.vuln_mcp_server", "--port", str(upstream), *mode],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    stop, ready = threading.Event(), threading.Event()
     asked = []
     answers = iter(["accept", "decline"])
 
@@ -474,19 +491,9 @@ def test_live_http_confirmation_through_the_sdk_client(tmp_path, mode):
         action = next(answers)
         return types.ElicitResult(action=action, content={"allow": True} if action == "accept" else None)
 
-    try:
-        for _ in range(100):
-            if _port_open(upstream):
-                break
-            time.sleep(0.1)
-        g = _gateway(tmp_path, trust_on_first_use=True)
-        g.server = "lab"
-        threading.Thread(target=serve_http, args=(g, f"127.0.0.1:{local}", f"http://127.0.0.1:{upstream}/mcp"),
-                         kwargs={"ready": ready, "stop": stop}, daemon=True).start()
-        ready.wait(10)
-
+    with _live_gateway(tmp_path, mode) as (g, address):
         async def steps():
-            async with streamable_http_client(f"http://127.0.0.1:{local}/mcp") as streams:
+            async with streamable_http_client(address) as streams:
                 async with ClientSession(streams[0], streams[1], elicitation_callback=ask_user) as s:
                     await s.initialize()
                     await s.list_tools()
@@ -507,7 +514,3 @@ def test_live_http_confirmation_through_the_sdk_client(tmp_path, mode):
         assert other.is_error and "prompt injection" in other.content[0].text   # screening still applies
         events = [e for e, _ in _events(tmp_path)]
         assert "call-confirmed" in events and "call-declined" in events
-    finally:
-        stop.set()
-        proc.terminate()
-        proc.wait(timeout=10)

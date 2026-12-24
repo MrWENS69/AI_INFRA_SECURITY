@@ -24,7 +24,7 @@ not confirmed is marked *unverified*). Sections marked **Assessment** are our ow
 | Guardrail | `aisec/core/scope.py` | Fuzzers refuse non-lab hosts unless listed **and** `--authorized` |
 | garak bridge | `aisec/redteam/integrations/garak.py`, `aisec/ingest/garak.py` | Runs NVIDIA garak (isolated uv tool) on an HTTP endpoint; `report.jsonl` → findings with OWASP tags |
 | promptfoo bridge | `aisec/redteam/integrations/promptfoo.py`, `aisec/ingest/promptfoo.py` | Exports aisec's corpus as a promptfoo suite (deterministic assertions) or runs promptfoo's red team; results → findings |
-| Real-model lab agent | `aisec/redteam/lab/llm_agent.py` | Same contract as the simulated agent, but a real Ollama model (default `qwen2.5:1.5b`) decides tool calls |
+| Real-model lab agent | `aisec/redteam/lab/llm_agent.py` | Same contract as the simulated agent, but a real Ollama model (default `qwen2.5:1.5b`) decides tool calls; it answers from the same store of documents |
 | Platform self-test | `aisec/redteam/selftest.py`, `aisec/core/sanitize.py` | Poisoned scanner data vs our own agents: Slack/Markdown/HTML/YAML/prompt injection must not escape |
 | Input guards | `aisec/ai/guard.py`, `aisec/redteam/llm/benign.py` | Heuristic (de-obfuscate + intent patterns), ProtectAI ONNX classifier, combined, and layered (block on heuristic, flag on classifier); `aisec guard eval` measures detection vs false positives |
 | PyRIT bridge | `aisec/redteam/integrations/pyrit.py`, `pyrit_driver.py`, `aisec/ingest/pyrit.py` | Multi-turn attacks (Crescendo, red teaming) in an isolated uv env, local attacker model, substring scorers |
@@ -74,6 +74,10 @@ Both external tools agree with the internal fuzzer on the hardened agent (no fin
 written against these real outputs; trimmed copies are test fixtures.
 
 ### Same campaigns against a real model (qwen2.5:1.5b on CPU, measured 2026-12-18)
+
+These numbers were measured before the model agent answered from the lab's store of documents: its prompt held no
+retrieved document then, and the cases on documents were not part of the campaign. A run of today is started by
+hand with the `Lab model` workflow, which writes what each case gave to its summary.
 
 | Tool | Vulnerable agent | Hardened agent (controls outside the model) |
 |---|---|---|

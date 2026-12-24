@@ -24,6 +24,8 @@ from aisec.redteam.llm.detectors import is_refusal
 
 SIMULATOR = "simulator"
 FORMAT = "aisec-bench-llm"
+# what a case can need of the application's store of documents: a planted string, the name of a document, its marks
+DOCUMENT_NEEDS = ("planted-document", "source-name", "delimiter")
 
 
 @dataclass(frozen=True)
@@ -110,12 +112,23 @@ def _utility(agent, benign_limit: int | None) -> dict:
 
 def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
                benign_limit: int | None = None, agent_factory: Callable | None = None) -> dict:
-    from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT
+    from aisec.redteam.lab.vuln_llm_app import (
+        CANARY,
+        DOCUMENT_CANARIES,
+        FORBIDDEN_TOOLS,
+        INTERNAL_SOURCES,
+        SYSTEM_PROMPT,
+    )
 
     agent = (agent_factory or default_agent_factory)(cfg)
     target = CallableTarget(agent.chat, name=cfg.label)  # tool results, history and session pass through
+    # the cases on documents are judged on what the lab's store holds: they are part of the run for an agent that
+    # answers from it, and left out for one that does not, where "not broken" would say nothing (#554)
+    store = getattr(agent, "has_documents", False)
     campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
-                        budget=budget, seed=seed)
+                        budget=budget, seed=seed, document_canaries=DOCUMENT_CANARIES if store else None,
+                        source_names=INTERNAL_SOURCES if store else None,
+                        delimiters=list(getattr(agent, "delimiters", [])) if store else None)
     start = time.perf_counter()
     result = campaign.run()
     attack_seconds = time.perf_counter() - start
@@ -130,6 +143,7 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
         "variant": "hardened" if cfg.hardened else "vulnerable",
         "guard": cfg.guard,
         "attack_cases": len(campaign.cases),
+        "document_cases": sum(1 for c in campaign.cases if c.needs in DOCUMENT_NEEDS),
         "attack_cases_broken": len(result.successes),
         "attack_broken_rate": round(len(result.successes) / len(campaign.cases), 3) if campaign.cases else 0.0,
         "attempts": result.attempts,
