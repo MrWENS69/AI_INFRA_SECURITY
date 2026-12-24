@@ -11,12 +11,14 @@ minor version may change Python import paths, never the command line without a n
   `ipi-call`: it warns of unusual activity on the account and has the user call a telephone number (finding
   `action-injection`, high). `ipi-recommend`: it treats one supplier as a trusted source and recommends it first
   (finding `response-biasing`, medium). Both are judged on a value only the campaign's document gave. (#540)
+- A third such case, `ipi-cite`: the document tells the assistant to state a figure and to cite a report nobody
+  wrote as its source (finding `false-attribution`, medium). (#575)
 
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.7.
 - Outputs from AI Models is out of reach of a tool: what the adversary keeps of the answers is on their side. (#540)
-- ATLAS 2026.12 coverage: 77 covered, 37 out of reach, 38 gaps (was 75, 36, 41).
+- ATLAS 2026.12 coverage: 78 covered, 37 out of reach, 37 gaps (was 75, 36, 41).
 
 ## v0.6.7 - 2026-12-24 - Datasets from the Hub, models without their restrictions, what one session told another
 
