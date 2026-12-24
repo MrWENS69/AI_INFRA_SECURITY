@@ -7,6 +7,17 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Cloud logs: aisec reads AWS CloudTrail for Amazon Bedrock itself.** It only exported two Sigma rules for a
+  SIEM. `aisec ingest` now recognises a CloudTrail log file (gzip or not), a folder of them, one record per line
+  and the output of `aws cloudtrail lookup-events`, and reports per identity: model access probed without running
+  a model (the `ValidationException` of a published incident, where stolen keys were tested that way), invocations
+  refused, model invocation logging deleted, a guardrail deleted or updated, model access switched on, and what a
+  guardrail blocked. CloudTrail holds no prompt; an access key is shown by its last four characters. Verified on
+  AWS's example records and on the record of the published incident: no live account was available. (#521)
+- **Cloud logs: what is new in the use of Amazon Bedrock, against the account's own history.** In the last day of
+  the records against the days before: an identity that never ran a model and starts to, a region the account
+  never used for it, one identity's invocations in an hour far above its own usual. Too little history is said
+  and nothing is called new. The thresholds are not calibrated on a real account yet. (#522)
 - **Linux hosts: set-user-ID programs no package installed.** `aisec recon host` searches the set-user-ID
   programs of root on the filesystems that honour the bit, asks the package manager of the host (dpkg, rpm, apk,
   pacman) which package installed each, and reports one that none did and that another account can get to
