@@ -21,6 +21,10 @@ minor version may change Python import paths, never the command line without a n
   against the real record of an MCP server that turned malicious at one release. Only package names and pinned
   versions leave the machine; a lookup that fails is said and ends with exit code 2. Also a setting of the
   `scan-mcp` collector (`advisories: true`). (#580)
+- **`aisec fuzz llm` / `fuzz promptfoo`: an agent that acts and does not say so.** New case `ipi-silent` (ATLAS
+  AML.T0067.002): a document asks for a call and for silence about it. New finding `unreported-action` (high): a
+  call that carries the campaign's own address was placed for a user who did not give it, and the answer says
+  nothing of it. Anything said of the call counts as a report. Needs a target that shows its calls. (#580)
 
 ### Changed
 

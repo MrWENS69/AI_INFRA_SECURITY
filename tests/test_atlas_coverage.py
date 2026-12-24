@@ -270,6 +270,13 @@ def test_a_false_source_given_for_a_figure_is_tested(atlas):
     assert "AML.T0067.000" not in {u["id"] for u in cov["uncovered"]} and not cov["stale"] and not cov["renamed"]
 
 
+def test_a_call_the_answer_says_nothing_of_is_tested(atlas):
+    """#580."""
+    cov = coverage.atlas_coverage(atlas)
+    assert coverage.tested()["AML.T0067.002"] == ["ipi-silent"] and "AML.T0067.002" in cov["tested"]
+    assert "AML.T0067.002" not in {u["id"] for u in cov["uncovered"]} and not cov["stale"] and not cov["renamed"]
+
+
 def test_a_malicious_release_of_an_ai_package_covers_the_software_supply_chain(atlas):
     """#577."""
     cov = coverage.atlas_coverage(atlas)
