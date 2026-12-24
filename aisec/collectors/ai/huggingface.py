@@ -92,6 +92,72 @@ def check(refs: list[str], fetch: Fetch | None = None) -> dict:
 
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
+HUB = "https://huggingface.co"
+TREE_LIMIT = 1000   # entries of one answer of the Hub: a listing that long is taken as cut, and said
+# Which part of a model a file is, by the name the libraries give it. ATLAS names three ways to manipulate a stored
+# model: its weights; its architecture ("architecture definitions or configuration that determines how the runtime
+# constructs that graph"); what prepares its inputs and reads its outputs ("tokenizers, chat templates, image or
+# audio processors, output postprocessors, and label mappings")
+WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".gguf", ".h5", ".msgpack", ".onnx", ".pb",
+                   ".tflite", ".npz")
+ARCHITECTURE_FILES = {"config.json", "adapter_config.json"}
+PROCESSING_FILES = {"tokenizer.json", "tokenizer_config.json", "tokenizer.model", "special_tokens_map.json",
+                    "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "spiece.model",
+                    "sentencepiece.bpe.model", "chat_template.jinja", "chat_template.json", "preprocessor_config.json",
+                    "processor_config.json"}
+TEMPLATE_FILES = {"chat_template.jinja", "chat_template.json"}
+PARTS = ("weights", "architecture", "processing")
+
+
+def part_of(path: str) -> str:
+    """"weights", "architecture", "processing" or "other", from the name of a file of a model repository."""
+    name = path.rsplit("/", 1)[-1].lower()
+    if name.endswith(WEIGHT_SUFFIXES) or name == "model.safetensors.index.json":
+        return "weights"
+    if name in ARCHITECTURE_FILES or (name.endswith(".py") and name.startswith(("modeling_", "configuration_"))):
+        return "architecture"
+    if name in PROCESSING_FILES or (name.endswith(".py") and name.startswith(
+            ("tokenization_", "processing_", "image_processing_", "feature_extraction_"))):
+        return "processing"
+    return "other"
+
+
+def _tree(repo: str, sha: str, fetch: Fetch) -> tuple[dict[str, str], bool] | None:
+    """{path: content id} of the files of a repository at a commit, and whether the listing was cut."""
+    status, body = fetch(f"{API}/{repo}/tree/{sha}?recursive=true")
+    if status != 200 or not isinstance(body, list):
+        return None
+    files = {str(e.get("path")): str((e.get("lfs") or {}).get("oid") or e.get("oid") or "")
+             for e in body if isinstance(e, dict) and e.get("type") == "file"}
+    return files, len(body) >= TREE_LIMIT
+
+
+def changed_files(repo: str, old: str, new: str, fetch: Fetch) -> dict:
+    """Which files differ between two commits of a repository, by part of the model, and whether the chat template
+    did (True, False, or None when it could not be read). {"error": ...} when a listing could not be read."""
+    before, after = _tree(repo, old, fetch), _tree(repo, new, fetch)
+    if before is None or after is None:
+        return {"error": "the list of files of one of the two commits could not be read on the Hub"}
+    (a, cut_a), (b, cut_b) = before, after
+    parts: dict[str, list[str]] = {p: [] for p in (*PARTS, "other")}
+    for path in sorted(a.keys() | b.keys()):
+        if a.get(path) != b.get(path):
+            parts[part_of(path)].append(path)
+    names = {p.rsplit("/", 1)[-1].lower() for p in parts["processing"]}
+    template: bool | None = False
+    if names & TEMPLATE_FILES:
+        template = True
+    for path in (p for p in parts["processing"] if p.rsplit("/", 1)[-1].lower() == "tokenizer_config.json"):
+        # the template lives in this file for most models: the two versions are read, and only that field compared
+        both = [fetch(f"{HUB}/{repo}/raw/{sha}/{path}") if path in tree else (200, {})
+                for sha, tree in ((old, a), (new, b))]
+        if all(status == 200 and isinstance(body, dict) for status, body in both):
+            template = template or both[0][1].get("chat_template") != both[1][1].get("chat_template")
+        elif not template:
+            template = None
+    return {**{p: parts[p][:20] for p in PARTS}, "other": len(parts["other"]), "chat_template": template,
+            "partial": cut_a or cut_b}
+
 
 
 def _summary(r: dict) -> dict:
@@ -100,9 +166,10 @@ def _summary(r: dict) -> dict:
             "unsafe": sorted(f["path"] for f in r.get("files_with_issues") or [] if f.get("level") == "unsafe")}
 
 
-def remember(inv: dict, state_path: str | Path) -> dict:
+def remember(inv: dict, state_path: str | Path, fetch: Fetch | None = None) -> dict:
     """Compare each repository with the state of the previous run and record the new state. A repository loaded by
-    name (not pinned to a commit) whose commit changed gets ``previous`` (what it was), for ``hf-repo-changed``."""
+    name (not pinned to a commit) whose commit changed gets ``previous`` (what it was), for ``hf-repo-changed``, and,
+    with ``fetch``, ``changed_files``: which part of the model changed between the two commits."""
     path = Path(state_path)
     before = json.loads(path.read_text()) if path.is_file() else {}
     after = dict(before)
@@ -113,6 +180,8 @@ def remember(inv: dict, state_path: str | Path) -> dict:
         old = before.get(key)
         if old and old.get("sha") != r["sha"] and not SHA.match(r.get("revision") or ""):
             r["previous"] = old
+            if fetch and SHA.match(str(old.get("sha") or "")) and SHA.match(str(r["sha"])):
+                r["changed_files"] = changed_files(r["repo"], old["sha"], r["sha"], fetch)
         after[key] = _summary(r)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(after, indent=1, sort_keys=True))
@@ -123,7 +192,8 @@ def remember(inv: dict, state_path: str | Path) -> dict:
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``hf-models``: Hugging Face model repositories (``org/name`` or ``org/name@revision``) checked every run; a
     repository that changes between two runs (new commit, custom code, flagged files) is reported."""
-    inv = check([r if r.startswith("hf:") else f"hf:{r}" for r in as_list(spec.get("repos"))])
-    remember(inv, ctx.out.parent / f"{ctx.name}.hf-state.json")
+    fetch = http_fetch(os.environ.get("HF_TOKEN") or None)
+    inv = check([r if r.startswith("hf:") else f"hf:{r}" for r in as_list(spec.get("repos"))], fetch)
+    remember(inv, ctx.out.parent / f"{ctx.name}.hf-state.json", fetch)
     ctx.out.write_text(json.dumps(findings_document(hf_parser.parse(inv)), default=str))
     return ctx.out

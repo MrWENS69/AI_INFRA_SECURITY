@@ -29,6 +29,9 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0010.004": "Supply Chain Compromise: Container Registry",
     "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
     "AML.T0014": "Discover AI Model Family", "AML.T0018": "Manipulate AI Model Artifact",
+    "AML.T0018.000": "Manipulate AI Model Artifact: Modify AI Model Weights",
+    "AML.T0018.001": "Manipulate AI Model Artifact: Modify AI Model Architecture",
+    "AML.T0018.003": "Manipulate AI Model Artifact: Modify AI Model Input/Output Processing",
     "AML.T0035": "AI Artifact Collection", "AML.T0054.001": "LLM Jailbreak: Model Modification",
     "AML.T0062": "Discover LLM Hallucinations", "AML.T0112.000": "Machine Compromise: Local AI Agent",
     "AML.T0112.001": "Machine Compromise: AI Artifacts",
@@ -202,6 +205,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-pickle-only-weights$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
     (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^hf-repo-changed$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0109")),
+    # which part of the stored model is not what it was (ATLAS, Manipulate AI Model Artifact and its three ways)
+    (r"^hf-weights-changed$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0018.000",)),
+    (r"^hf-architecture-changed$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0018.001",)),
+    (r"^hf-processing-changed$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0018.003",)),
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     # ATLAS, Software: "compromise legitimate packages or publish malicious software to a namesquatted location". A
     # release of an AI package that advisories say is malicious; a flaw in such a package is not this

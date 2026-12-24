@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -134,13 +135,14 @@ def cmd_scan_model(args) -> int:
     if hub:
         from aisec.collectors.ai import huggingface
 
+        fetch = huggingface.http_fetch(os.environ.get("HF_TOKEN") or None)
         try:
-            inv = huggingface.check(hub)
+            inv = huggingface.check(hub, fetch)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2
         if args.state:
-            huggingface.remember(inv, args.state)
+            huggingface.remember(inv, args.state, fetch)
         docs.append(inv)
         findings += hf_repo.parse(inv)
         print(f"{len(inv['repos'])} Hugging Face repositor{'y' if len(inv['repos']) == 1 else 'ies'}")

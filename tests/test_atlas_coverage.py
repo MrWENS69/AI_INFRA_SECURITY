@@ -275,3 +275,11 @@ def test_a_malicious_release_of_an_ai_package_covers_the_software_supply_chain(a
     cov = coverage.atlas_coverage(atlas)
     assert "AML.T0010.001" in cov["detected"] and "AML.T0010.001" not in {u["id"] for u in cov["uncovered"]}
     assert not cov["stale"] and not cov["renamed"]
+
+
+def test_the_three_ways_to_change_a_stored_model_are_covered(atlas):
+    """#578."""
+    cov = coverage.atlas_coverage(atlas)
+    assert {"AML.T0018.000", "AML.T0018.001", "AML.T0018.003"} <= set(cov["detected"])
+    assert not {"AML.T0018.000", "AML.T0018.001", "AML.T0018.003"} & {u["id"] for u in cov["uncovered"]}
+    assert not cov["stale"] and not cov["renamed"]
