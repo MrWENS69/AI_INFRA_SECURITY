@@ -20,6 +20,7 @@ import subprocess
 from pathlib import Path
 
 from aisec.collectors.base import Context, as_list, register
+from aisec.core import components
 from aisec.core.models import findings_document
 from aisec.ingest import trivy as trivy_parser
 
@@ -30,8 +31,8 @@ BAD_VERSIONS = {"0.69.4", "0.69.5", "0.69.6"}
 def binary() -> str:
     path = shutil.which("trivy")
     if not path:
-        raise RuntimeError(f"trivy is not on the PATH: use the aisec server image, or install Trivy {TRIVY_VERSION} "
-                           "from its GitHub release and check its SHA-256 (docs/GETTING-STARTED.md)")
+        raise RuntimeError(f"{components.missing('trivy')} Outside the image: Trivy {TRIVY_VERSION} from its GitHub "
+                           "release, with its SHA-256 checked (docs/GETTING-STARTED.md)")
     out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60).stdout
     m = re.search(r"Version:\s*v?([\d.]+)", out)
     if m and m.group(1) in BAD_VERSIONS:

@@ -27,13 +27,61 @@ podman build -f deploy/Containerfile -t localhost/aisec:latest .
 podman run --rm localhost/aisec:latest doctor          # what is available inside the image
 ```
 
-The image: pinned base images (digests), uv and the locked dependencies (`--extra aws --extra anthropic`), Trivy
-pinned and checked against its SHA-256 for amd64 and arm64 (`--build-arg WITH_TRIVY=0` to leave it out), nuclei
-pinned the same way (`WITH_NUCLEI=0`; its templates live in the data volume, `/data/nuclei-templates`), an SSH
+The image: pinned base images (digests), uv and the locked dependencies, Trivy and nuclei pinned and checked against
+their SHA-256 for amd64 and arm64 (nuclei's templates live in the data volume, `/data/nuclei-templates`), an SSH
 client and OpenSSL for `recon-host` / `recon-web`, a non-root user (uid 10001). Semgrep runs through `uvx` when
 `aisec sast` needs it.
 
-Two scanners are optional and off by default, so the published image does not carry them:
+**What goes into it is yours to choose.** Each optional part has a build argument:
+
+| Argument | Default | What it brings | Needed by |
+|---|---|---|---|
+| `WITH_AWS` | 1 | boto3 (the `aws` extra) | `aisec recon aws`, the `recon-aws` collector |
+| `WITH_ANTHROPIC` | 1 | the Claude client (the `anthropic` extra) | explanations and fixes written by Claude (`AISEC_LLM=anthropic`) |
+| `WITH_MCP` | 0 | the MCP SDK (the `mcp` extra) | the lab MCP server, the live tests of the gateway |
+| `WITH_TRIVY` | 1 | Trivy | `aisec scan image`, the `sbom` collector on images and lockfiles |
+| `WITH_NUCLEI` | 1 | nuclei | `aisec scan nuclei`, the `scan-nuclei` collector |
+| `WITH_TRUFFLEHOG` | 0 | TruffleHog | `aisec scan secrets`, the `scan-secrets` collector |
+| `WITH_KUBESCAPE` | 0 | Kubescape | `aisec scan kubescape`, the `scan-kubescape` collector |
+
+The defaults are what the published image has always held: nothing changes for a deployment that uses it.
+
+Common combinations:
+
+```bash
+# a host, its containers and what AI agents are given (the "light" image): no AWS, no Claude client, no nuclei
+podman build -f deploy/Containerfile --build-arg WITH_AWS=0 --build-arg WITH_ANTHROPIC=0 --build-arg WITH_NUCLEI=0 \
+  -t localhost/aisec:light .
+# cloud and web: the default
+podman build -f deploy/Containerfile -t localhost/aisec:latest .
+# everything, the optional scanners included
+podman build -f deploy/Containerfile --build-arg WITH_MCP=1 --build-arg WITH_TRUFFLEHOG=1 --build-arg WITH_KUBESCAPE=1 \
+  -t localhost/aisec:full .
+```
+
+What the light image still does: `recon-host` (Linux and Windows), the images and packages of the containers it
+finds (`sbom`, with Trivy), `scan-mcp`, `scan-agent-config`, `scan-docs`, `scan-model`, `recon-web`, `recon-vault`,
+`recon-k8s`, the Semgrep profiles, the threat intelligence, reports and notifications. What it does not: the AWS
+inventory, Claude's explanations (the proposed fixes then come from the catalogue), nuclei.
+
+**The light image is published too**, under the same name with tags that end in `-light`:
+`ghcr.io/mrwens69/aisec:<version>-light`, `:latest-light`, and `:light` for the latest release. It is built, scanned,
+signed and attested like the other one, for amd64 and arm64; verify it the same way.
+
+**A part that is not there is named.** A command that needs one says which, and how to get it, and exits 2:
+
+```text
+$ aisec recon aws
+nothing was looked at: boto3 is not installed, and this needs it: the AWS inventory and its attack paths (aisec
+recon aws, the recon-aws collector). To get it: `uv sync --extra aws` in a checkout, or `uv tool install
+'ai-infra-sec[aws]'`; in the server image, `--build-arg WITH_AWS=1` (it is built in unless the image was built with 0).
+```
+
+A scheduled collector that needs one fails at each cycle with the same sentence, and `aisec doctor` (which the
+image runs as `podman run --rm <image> doctor`) lists it as a failing check when the configuration schedules that
+collector: a configuration and an image that do not go together are said before the first cycle, not found in a log.
+
+Two scanners are off by default, so the published images do not carry them:
 
 ```bash
 podman build -f deploy/Containerfile --build-arg WITH_TRUFFLEHOG=1 --build-arg WITH_KUBESCAPE=1 -t localhost/aisec:scanners .

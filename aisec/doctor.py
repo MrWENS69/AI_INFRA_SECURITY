@@ -19,6 +19,8 @@ from pathlib import Path
 import requests
 import yaml
 
+from aisec.core import components
+
 
 @dataclass
 class Check:
@@ -83,8 +85,9 @@ def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--ve
 
 def _extra(module: str, extra: str, area: str, what: str) -> Check:
     ok = importlib.util.find_spec(module) is not None
+    part = components.get(module)
     return Check(area, f"{module} ({what})", ok, "installed" if ok else "missing",
-                 "" if ok else f"uv sync --extra {extra}")
+                 "" if ok else components.how_to_get(part) if part else f"uv sync --extra {extra}")
 
 
 def _http(url: str, timeout: float = 3) -> bool:
@@ -110,6 +113,18 @@ def collector_needs(config_path: str | Path) -> list[tuple[str, str, str]]:
     specs = data.get("collect") if isinstance(data, dict) else None
     return [(str(s.get("name") or s.get("kind")), s["kind"], COLLECTOR_TOOLS[s["kind"]])
             for s in specs or [] if isinstance(s, dict) and s.get("kind") in COLLECTOR_TOOLS]
+
+
+def collector_packages(config_path: str | Path) -> list[tuple[str, str, str]]:
+    """(collector name, kind, Python package) for the collectors a configuration schedules that need an optional
+    package (#590): in an image built without it, such a collector fails at every cycle."""
+    try:
+        data = yaml.safe_load(Path(config_path).read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    specs = data.get("collect") if isinstance(data, dict) else None
+    return [(str(s.get("name") or s.get("kind")), s["kind"], components.COLLECTOR_PACKAGES[s["kind"]])
+            for s in specs or [] if isinstance(s, dict) and s.get("kind") in components.COLLECTOR_PACKAGES]
 
 
 def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) -> list[Check]:
@@ -187,6 +202,13 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
                             found or "not on PATH: this collector fails at every cycle, and what it covers is not tested",
                             "" if found else "install it (the tools above say how), or remove the collector from the "
                             "configuration", required=True))
+    for name, kind, package in collector_packages(cfg):
+        there = importlib.util.find_spec(package) is not None
+        checks.append(Check("collectors", f"{package} for collector {name} ({kind})", there,
+                            "installed" if there else
+                            "not installed: this collector fails at every cycle, and what it covers is not tested",
+                            "" if there else f"{components.how_to_get(components.COMPONENTS[package])}, or remove the "
+                            "collector from the configuration", required=True))
     return checks
 
 

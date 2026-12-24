@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 from aisec.collectors.base import Context, as_list, register
+from aisec.core import components
 from aisec.core.models import findings_document
 from aisec.ingest import kubescape as kubescape_parser
 from aisec.ingest import read_json_any
@@ -26,7 +27,7 @@ FRAMEWORKS = ("nsa", "mitre", "cis-v1.10.0", "allcontrols")
 def _binary(name: str, hint: str) -> str:
     path = shutil.which(name)
     if not path:
-        raise RuntimeError(f"{name} is not on the PATH: {hint}")
+        raise RuntimeError(f"{components.missing(name) or name + ' is not on the PATH.'} Outside the image: {hint}")
     return path
 
 

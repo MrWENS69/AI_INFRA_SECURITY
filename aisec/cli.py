@@ -9,6 +9,7 @@ import sys
 
 from aisec import __version__
 from aisec.commands import exports, gateway, loop, recon, redteam, scan
+from aisec.core import components
 from aisec.core.targets import NothingThere
 
 
@@ -43,6 +44,14 @@ def main(argv: list[str] | None = None) -> int:
         # a path given to a scanner that is not there, or a folder with nothing in it: said in a line, and the exit
         # code is not the one of a scan with nothing to report (#367)
         print(f"nothing was looked at: {exc}", file=sys.stderr)
+        return 2
+    except ModuleNotFoundError as exc:
+        # an optional part that this installation or this image was built without: a sentence that says which one
+        # and how to get it (#590). Any other missing package is a defect, and fails as it does.
+        said = components.missing(exc.name)
+        if said is None:
+            raise
+        print(f"nothing was looked at: {said}", file=sys.stderr)
         return 2
 
 

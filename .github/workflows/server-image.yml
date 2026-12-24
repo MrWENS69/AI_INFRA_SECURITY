@@ -61,3 +61,62 @@ jobs:
           docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
             -v "$PWD/tests/fixtures/host:/scan:ro" aisec:ci-scanners \
             scan secrets --no-verification /scan --out /tmp/secrets.json
+
+  # The image as published and the light one (no AWS, no Claude client, no nuclei), each on amd64 and on arm64 (#590):
+  # each builds, `aisec doctor` runs in it, it holds what it should and nothing else, and its size is written down.
+  variants:
+    name: Image ${{ matrix.variant }} on ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: default, arch: amd64, runner: ubuntu-24.04, args: "" }
+          - { variant: default, arch: arm64, runner: ubuntu-24.04-arm, args: "" }
+          - { variant: light, arch: amd64, runner: ubuntu-24.04, args: "--build-arg WITH_AWS=0 --build-arg WITH_ANTHROPIC=0 --build-arg WITH_NUCLEI=0" }
+          - { variant: light, arch: arm64, runner: ubuntu-24.04-arm, args: "--build-arg WITH_AWS=0 --build-arg WITH_ANTHROPIC=0 --build-arg WITH_NUCLEI=0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        env:
+          BUILD_ARGS: ${{ matrix.args }}
+        run: |
+          # shellcheck disable=SC2086  # the arguments are several words on purpose
+          docker build -f deploy/Containerfile $BUILD_ARGS -t aisec:variant .
+          docker run --rm --entrypoint uname aisec:variant -m
+      - name: aisec doctor runs in it, and it holds what this variant should
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          docker run --rm aisec:variant doctor | tee doctor.txt
+          has() { docker run --rm --entrypoint python aisec:variant -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('$1') else 1)"; }
+          on_path() { docker run --rm --entrypoint sh aisec:variant -c "command -v $1 > /dev/null"; }
+          on_path trivy && on_path ssh
+          if has mcp; then echo "::error::the mcp extra is in an image built without WITH_MCP=1"; exit 1; fi
+          if [ "$VARIANT" = "default" ]; then
+            has boto3 && has anthropic && on_path nuclei
+          else
+            if has boto3 || has anthropic || on_path nuclei; then echo "::error::the light image holds a part it was built without"; exit 1; fi
+            # a command that needs a part this image was built without says which one and which argument builds it in
+            if docker run --rm aisec:variant recon aws --out /tmp/inventory.json > missing.txt 2>&1; then
+              echo "::error::aisec recon aws ran in an image without boto3"; exit 1
+            fi
+            cat missing.txt
+            grep -q "boto3 is not installed" missing.txt && grep -q -- "--build-arg WITH_AWS=1" missing.txt
+            if grep -q Traceback missing.txt; then echo "::error::a traceback for a part that is not built in"; exit 1; fi
+          fi
+          # what both do: one cycle on recorded scanner outputs, in a read-only container with no capability
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/fixtures:/fixtures:ro" aisec:variant \
+            run -i /fixtures/trivy.json -i /fixtures/semgrep-php.json --kb /tmp/kb.db --out /tmp/out
+      - name: Size
+        env:
+          VARIANT: ${{ matrix.variant }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          bytes=$(docker image inspect -f '{{.Size}}' aisec:variant)
+          echo "image $VARIANT on $ARCH: $((bytes / 1000000)) MB ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+

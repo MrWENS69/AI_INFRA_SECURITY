@@ -41,13 +41,22 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON_DOWNLOADS=never \
     PATH=/app/.venv/bin:$PATH
 WORKDIR /app
+# The optional Python parts, one argument each (docs/DEPLOY.md, aisec/core/components.py). The defaults are what the
+# published image has always held; WITH_AWS=0 WITH_ANTHROPIC=0 WITH_NUCLEI=0 gives the light image: a host, its
+# containers and what AI agents are given. A part that is left out is named by the command that needs it.
+ARG WITH_AWS=1
+ARG WITH_ANTHROPIC=1
+ARG WITH_MCP=0
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-install-project --no-dev --extra aws --extra anthropic
+RUN { [ "$WITH_AWS" = "1" ] && printf '%s\n' --extra aws; \
+      [ "$WITH_ANTHROPIC" = "1" ] && printf '%s\n' --extra anthropic; \
+      [ "$WITH_MCP" = "1" ] && printf '%s\n' --extra mcp; true; } > /tmp/extras \
+ && xargs -a /tmp/extras uv sync --locked --no-install-project --no-dev
 COPY aisec ./aisec
 COPY .semgrep ./.semgrep
 COPY policies ./policies
 COPY config ./config
-RUN uv sync --locked --no-dev --extra aws --extra anthropic \
+RUN xargs -a /tmp/extras uv sync --locked --no-dev && rm /tmp/extras \
  && useradd --uid 10001 --create-home --shell /usr/sbin/nologin aisec \
  && mkdir -p /data /config /ssh && chown aisec:aisec /data
 # Optional scanners, off by default: TruffleHog (aisec scan secrets, the scan-secrets collector; AGPL-3.0, run as a
