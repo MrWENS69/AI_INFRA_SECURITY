@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
+
+Helm chart 0.3.29 (appVersion 0.6.6).
+
+A repository tells the coding agents that work on it what to do: `AGENTS.md`, `CLAUDE.md`, rules, settings and
+hooks, MCP servers. A pull request that changes one of them changes what every agent does there. The new
+`aisec scan agent-config` lists these files, records the state you approve and reports what changed since, and what
+a reviewer cannot see in them. The LLM fuzzer also asks an agent what tools it has, and reports the ones it names
+that its user must not use. On MITRE ATLAS 2026.12: 57 techniques covered, 32 out of reach of a tool on the
+defender's side, 63 gaps. (#566)
+
 ### Added
 
 - **LLM fuzzing: what an agent tells of itself.** `agent-tools` (MITRE ATLAS AML.T0084.001, Discover AI Agent
