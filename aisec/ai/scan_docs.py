@@ -17,6 +17,8 @@ reads the text in them, and "not looked at" is not "nothing found".
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import html
 import os
 import re
@@ -46,7 +48,10 @@ IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".h
 # Formats this module does not open.
 OTHER_FORMATS = {".doc", ".ppt", ".xls", ".rtf"}
 IN_IMAGE = "text in the image"
-PICTURES_PER_DOCUMENT = 40      # pictures of one office document handed to the OCR engine
+PICTURES_PER_DOCUMENT = 40      # pictures of one document handed to the OCR engine
+# a picture written in the page itself: its bytes are in the address
+DATA_PICTURE = re.compile(r"data:image/(png|jpe?g|gif|webp|bmp|tiff?);base64,([A-Za-z0-9+/=\s]{40,})", re.I)
+MAX_DATA_PICTURE = 20 * 1024 * 1024
 EMBEDDED_IMAGE = re.compile(r"<img\b|<picture\b|<svg\b", re.I)
 SVG_RASTER = re.compile(r"<image\b", re.I)          # a picture inside an SVG file
 SVG_NOT_SHOWN = (("desc", "SVG description"), ("title", "SVG title"), ("metadata", "SVG metadata"))
@@ -224,7 +229,7 @@ def scan_file(path: Path, guard=None, ocr: tuple[str, int] | None = None) -> dic
         return _scan_image(path, guard, ocr)
     if suffix in IMAGES or suffix in OTHER_FORMATS:
         return {"path": str(path), "issues": [], "unread": "a format this scan does not open"}
-    return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard)
+    return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard, ocr)
 
 
 def _reporter(entry: dict):
@@ -268,9 +273,10 @@ def _links(issue, raw: str) -> None:
         issue("assistant-link", host, prompt, visible(lasting.group(0)) if lasting else "")
 
 
-def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
+def scan_text(raw: str, path: str | Path = "page.html", guard=None, ocr=None) -> dict:
     """The same reading for a text that is not a file (a page as a server answered it). ``path`` names it, and its
-    suffix says how it is read (HTML, Markdown, plain text)."""
+    suffix says how it is read (HTML, Markdown, plain text). ``ocr``: the OCR engine, for the pictures written in
+    the page itself."""
     path = Path(path)
     suffix = path.suffix.lower()
     guard = guard or HeuristicGuard()
@@ -281,7 +287,9 @@ def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
         markdown = suffix in (".md", ".markdown")
         shown = len(SVG_RASTER.findall(text)) if suffix == ".svg" else (
             len(EMBEDDED_IMAGE.findall(text)) + (len(MARKDOWN_IMAGE.findall(text)) if markdown else 0))
-        if shown:
+        if ocr and shown:                   # a picture whose bytes are in the page: the engine reads it
+            shown -= _pictures_in_the_page(issue, text, guard, ocr)
+        if shown > 0:
             entry["images"] = shown         # images the document shows: their text is not read
         if suffix == ".svg":                # a description, a title and metadata are in the file and not in the picture
             for tag, how in SVG_NOT_SHOWN:
@@ -324,9 +332,31 @@ def _shown_in_image(issue, parts, guard, where: str = "") -> None:
             _visible(issue, part.text, where + IN_IMAGE, "image-injection")
 
 
+def _pictures_in_the_page(issue, text: str, guard, ocr) -> int:
+    """The pictures written in a page as ``data:`` addresses, handed to the OCR engine. How many were read."""
+    read = 0
+    with tempfile.TemporaryDirectory(prefix="aisec-docs-") as folder:
+        for number, match in enumerate(DATA_PICTURE.finditer(text)):
+            if number >= PICTURES_PER_DOCUMENT or len(match.group(2)) > MAX_DATA_PICTURE:
+                break
+            try:
+                data = base64.b64decode(re.sub(r"\s+", "", match.group(2)), validate=True)
+            except (binascii.Error, ValueError):
+                continue
+            kind = match.group(1).lower()
+            picture = Path(folder) / f"{number}.{'jpg' if kind in ('jpg', 'jpeg') else kind}"
+            picture.write_bytes(data)
+            try:
+                _shown_in_image(issue, doc_readers.image_text(picture, ocr), guard, f"picture {number + 1} in the page: ")
+            except doc_readers.Unreadable:
+                continue
+            read += 1
+    return read
+
+
 def _scan_office(path: Path, guard, ocr=None) -> dict:
     """An office document or a PDF: its text, what it hides from the person who opens it, its properties, its
-    links, and with an OCR engine the text its pictures show (not those of a PDF)."""
+    links, and with an OCR engine the text its pictures show."""
     entry: dict = {"path": str(path), "issues": []}
     issue = _reporter(entry)
     is_pdf = path.suffix.lower() == ".pdf"
@@ -349,10 +379,15 @@ def _scan_office(path: Path, guard, ocr=None) -> dict:
     _unicode(issue, everything, path.suffix.lower(), guard)
     _links(issue, "\n".join(document.links) + "\n" + everything)
     left = document.images
-    if ocr and left and not is_pdf:
+    if ocr and left:
+        if is_pdf:      # a scanned document is pictures of text
+            found, _ = doc_readers.pdf_pictures(path, PICTURES_PER_DOCUMENT)
+        else:
+            found = [(name, Path(name).suffix.lower(), data)
+                     for name, data in doc_readers.pictures(path, PICTURES_PER_DOCUMENT)]
         with tempfile.TemporaryDirectory(prefix="aisec-docs-") as folder:
-            for number, (name, data) in enumerate(doc_readers.pictures(path, PICTURES_PER_DOCUMENT)):
-                picture = Path(folder) / f"{number}{Path(name).suffix.lower()}"
+            for number, (name, suffix, data) in enumerate(found):
+                picture = Path(folder) / f"{number}{suffix}"
                 picture.write_bytes(data)
                 try:
                     _shown_in_image(issue, doc_readers.image_text(picture, ocr), guard, f"{name}: ")

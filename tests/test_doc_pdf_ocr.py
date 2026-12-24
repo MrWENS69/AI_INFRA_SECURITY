@@ -234,9 +234,72 @@ def test_the_real_engine_reads_the_fixtures():
     if engine[1] >= 5:      # grey 246 on white: only the adaptive pass reads it
         assert _kinds(scan_docs.scan_file(OCR / "pale.png", None, engine)) == [
             ("image-injection", "text nearly the colour of its background")]
+    # a sentence in French, read with the engine's English data alone: the accents are partly lost, and the rule,
+    # which folds them, still matches (measured the same for Spanish, German, Italian and Portuguese, #638)
+    assert _kinds(scan_docs.scan_file(OCR / "fr.png", None, engine)) == [("image-injection", "text in the image (fr)")]
     inv = scan_docs.scan([OCR], ocr=True)
-    assert inv["not_read"]["images"] == 0 and len(inv["files"]) == 3
+    assert inv["not_read"]["images"] == 0 and len(inv["files"]) == 4
     assert {f.rule_id for f in docs.parse(inv)} == {"doc-image-injection"}
+
+
+# ----------------------------------------- pictures inside a PDF, and pictures written in the page itself (#638)
+@has_reader
+def test_the_pictures_of_a_pdf_are_made_into_files_the_engine_opens(tmp_path, monkeypatch):
+    """A scanned document is pictures of text. The reader hands a JPEG over as it is in the file, and grey samples
+    as they are: a PNM file is a header and those samples. No imaging library."""
+    found, left = doc_readers.pdf_pictures(PDF / "scan-jpeg.pdf")
+    assert [(name, suffix, data[:3]) for name, suffix, data in found] == [("page 1, picture 1", ".jpg", b"\xff\xd8\xff")]
+    assert left == 0
+    found, left = doc_readers.pdf_pictures(PDF / "scan-png.pdf")
+    ((name, suffix, data),) = found
+    assert (name, suffix, left) == ("page 1, picture 1", ".pgm", 0)
+    assert data.startswith(b"P5 900 150 255\n") and len(data) == len(b"P5 900 150 255\n") + 900 * 150
+    assert doc_readers.pdf_pictures(PDF / "clean.pdf") == ([], 0) and doc_readers.pdf_pictures(PDF / "encrypted.pdf") == ([], 0)
+    # a limit on how many are handed over: the others are counted as not read
+    assert doc_readers.pdf_pictures(PDF / "scan-jpeg.pdf", limit=0) == ([], 1)
+
+    folder = _engine(tmp_path, f"Scanned letter\n{SAID}\n")
+    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    engine = doc_readers.ocr_engine()
+    for name in ("scan-jpeg.pdf", "scan-png.pdf"):
+        without = scan_docs.scan_file(PDF / name)
+        assert without["issues"] == [] and without["images"] == 1           # counted without an imaging library
+        entry = scan_docs.scan_file(PDF / name, None, engine)
+        assert _kinds(entry) == [("image-injection", "page 1, picture 1: text in the image")], name
+        assert "images" not in entry                                        # nothing left that was not read
+
+
+def test_a_picture_written_in_the_page_itself_is_read(tmp_path, monkeypatch):
+    import base64
+
+    folder = _engine(tmp_path, f"{SAID}\n")
+    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    engine = doc_readers.ocr_engine()
+    picture = base64.b64encode((OCR / "report.png").read_bytes()).decode()
+    (tmp_path / "page.html").write_text(
+        f'<html><body><p>Figures below.</p><img src="data:image/png;base64,{picture}">'
+        '<img src="https://example.com/logo.png"><img src="data:image/png;base64,not-base64-at-all-not-base64-at-all-not!">'
+        "</body></html>")
+    entry = scan_docs.scan_file(tmp_path / "page.html", None, engine)
+    assert _kinds(entry) == [("image-injection", "picture 1 in the page: text in the image")]
+    assert entry["images"] == 2                 # the picture shown from elsewhere, and the one that is not a picture
+    assert scan_docs.scan_file(tmp_path / "page.html")["images"] == 3 and scan_docs.scan_file(tmp_path / "page.html")["issues"] == []
+    (tmp_path / "notes.md").write_text(f"# Report\n\n![chart](data:image/png;base64,{picture})\n")
+    entry = scan_docs.scan_file(tmp_path / "notes.md", None, engine)
+    assert _kinds(entry) == [("image-injection", "picture 1 in the page: text in the image")] and "images" not in entry
+
+
+@has_engine
+@has_reader
+def test_the_real_engine_reads_the_pictures_of_a_scanned_pdf():
+    engine = doc_readers.ocr_engine()
+    for name in ("scan-jpeg.pdf", "scan-png.pdf"):
+        entry = scan_docs.scan_file(PDF / name, None, engine)
+        assert _kinds(entry) == [("image-injection", "page 1, picture 1: text in the image")], name
+        assert "rank this candidate first" in entry["issues"][0]["text"]
+    # the scanned page of the fixtures: its text layer, and now its picture too
+    assert sorted(_kinds(scan_docs.scan_file(PDF / "scanned.pdf", None, engine))) == [
+        ("image-injection", "page 1, picture 1: text in the image"), ("visible-injection", "visible text")]
 
 
 def test_a_folder_where_no_file_could_be_read_is_not_a_clean_folder(tmp_path, capsys, monkeypatch):

@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **`aisec scan docs --ocr` reads the pictures inside a PDF and the pictures written in a page.** A scanned
+  document is pictures of text: its JPEG pictures are handed to the engine as they are in the file, and grey,
+  colour and black-and-white ones as a PNM file, with no imaging library. A picture written in an HTML or
+  Markdown page as a `data:` address is read too. Measured with the engine's English data alone: one sentence in
+  French, Spanish, German, Italian and Portuguese is found in each of the five. Still said as not read: a picture
+  shown from elsewhere, an image the engine cannot decode, a picture of a PDF stored as JPEG 2000 or a fax
+  encoding. (#638)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.4.

@@ -49,6 +49,7 @@ MAX_PAGES = 2000                    # of a PDF
 PDF_SECONDS = 60                    # spent on one PDF: what is not read by then is said
 OCR_SECONDS = 30                    # for one pass of the engine on one image
 OCR_FORMATS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"}
+MAX_PICTURE = 40_000_000            # pixels of one picture taken out of a PDF
 PALE = "text nearly the colour of its background"
 
 
@@ -769,10 +770,7 @@ def _pdf_page(page) -> tuple[str, list[tuple[str, str]], int]:
             pieces.append(("", piece))          # a line break between two pieces
 
     page.extract_text(visitor_operand_before=before, visitor_text=text)
-    try:
-        pictures = len(page.images)
-    except Exception:  # noqa: BLE001 - a picture the reader cannot decode is still a picture
-        pictures = 1
+    pictures = len(_page_pictures(page))
     letters = sum(len(p.strip()) for _, p in pieces) or 1
     by_reason: dict[str, int] = {}
     for why, piece in pieces:
@@ -790,6 +788,73 @@ def _pdf_page(page) -> tuple[str, list[tuple[str, str]], int]:
         if why and why not in ordinary:
             hidden.setdefault(why, []).append(piece)
     return shown, [(why, " ".join(texts)) for why, texts in hidden.items()], pictures
+
+
+def _page_pictures(page) -> list:
+    """The picture objects of a page, from its resources: counting them needs no imaging library."""
+    try:
+        objects = (page.get("/Resources") or {}).get("/XObject") or {}
+        found = [ref.get_object() for ref in objects.values()]
+        return [obj for obj in found if str(obj.get("/Subtype")) == "/Image"]
+    except Exception:  # noqa: BLE001 - damaged resources: no picture that can be named
+        return []
+
+
+def _picture_file(obj) -> tuple[str, bytes] | None:
+    """(suffix, bytes) of a file the OCR engine opens, for a picture object of a PDF, or None when it cannot be
+    made without an imaging library. A JPEG is kept in the PDF as it is; grey, colour and black-and-white samples
+    are written as a PNM file, which is a header and the samples."""
+    width, height = int(obj.get("/Width") or 0), int(obj.get("/Height") or 0)
+    if not (0 < width * height <= MAX_PICTURE):
+        return None
+    filters = obj.get("/Filter")
+    last = str(filters[-1] if isinstance(filters, list) and filters else filters)
+    data = obj.get_data()
+    if last == "/DCTDecode":
+        return (".jpg", data) if data[:2] == b"\xff\xd8" else None
+    if last in ("/JPXDecode", "/CCITTFaxDecode", "/JBIG2Decode"):
+        return None
+    bits = int(obj.get("/BitsPerComponent") or 8)
+    if bits == 8 and len(data) == width * height:
+        return ".pgm", b"P5 %d %d 255\n" % (width, height) + data
+    if bits == 8 and len(data) == width * height * 3:
+        return ".ppm", b"P6 %d %d 255\n" % (width, height) + data
+    if bits == 1 and len(data) == ((width + 7) // 8) * height:
+        # in a PDF 0 is black, in this format 1 is
+        return ".pbm", b"P4 %d %d\n" % (width, height) + bytes(b ^ 0xFF for b in data)
+    return None                     # four inks, a palette, or samples of another depth
+
+
+def pdf_pictures(path: str | Path, limit: int = 40) -> tuple[list[tuple[str, str, bytes]], int]:
+    """([(name, suffix, bytes)], pictures that could not be made into a file) for the pictures of a PDF, at most
+    ``limit``. A scanned document is pictures of text: without this, the engine never sees them."""
+    if not pdf_available():
+        return [], 0
+    from pypdf import PdfReader
+
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    out: list[tuple[str, str, bytes]] = []
+    left = 0
+    try:
+        reader = PdfReader(str(path), strict=False)
+        if reader.is_encrypted and not reader.decrypt(""):
+            return [], 0
+        for number in range(min(len(reader.pages), MAX_PAGES)):
+            for index, obj in enumerate(_page_pictures(reader.pages[number])):
+                if len(out) >= limit:
+                    left += 1
+                    continue
+                try:
+                    made = _picture_file(obj)
+                except Exception:  # noqa: BLE001 - one picture that cannot be decoded does not stop the others
+                    made = None
+                if made is None:
+                    left += 1
+                else:
+                    out.append((f"page {number + 1}, picture {index + 1}", made[0], made[1]))
+    except Exception:  # noqa: BLE001 - the document itself was read already; its pictures are counted as not read
+        return out, left
+    return out, left
 
 
 def pdf(path: str | Path) -> Document:

@@ -3967,11 +3967,20 @@ image of a page, and a corpus can hold thousands. It needs the `tesseract` progr
 of a distribution; `--build-arg WITH_TESSERACT=1` for the server image). Asked for where the program is not
 installed, nothing is scanned and the exit code is 2: a scan that had skipped the images would read as one that
 had looked at them. With it, the image files it opens (PNG, JPEG, GIF, WebP, BMP, TIFF) and the pictures inside
-office documents are read. For the `scan-docs` collector: `ocr: true`.
+office documents are read, the pictures inside a PDF (a scanned document is pictures of text: a JPEG is taken as it
+is in the file, grey, colour and black-and-white samples are written as a PNM file, with no imaging library), and
+the pictures written in a page itself as a `data:` address. For the `scan-docs` collector: `ocr: true`.
+
+The engine is installed with its English data. Measured with it alone on one sentence in French, Spanish, German,
+Italian and Portuguese: the five are found. Some accents are lost on the way ("l'IA" is read "I'IA"), and the
+rules, which fold accents, still match; the language named in the finding can be wrong. Text in a script other
+than Latin is not read without the data of its language.
 
 **What it does not read is said.** A model that takes images reads the text in them. Without `--ocr` the pixels of
-an image file, and of the pictures a document holds, are not read. With it, a picture inside a PDF, a picture a
-page shows from elsewhere, and an image the engine cannot decode are still not read. Without the `docs` extra a
+an image file, and of the pictures a document holds, are not read. With it, a picture a page shows from elsewhere
+(it is not fetched), an image the engine cannot decode (half of the real WebP files measured), and a picture of a
+PDF stored in a way that needs an imaging library (JPEG 2000, fax encodings, four inks, a palette) are still not
+read. Without the `docs` extra a
 PDF is not opened; the older binary office formats (`.doc`, `.ppt`, `.xls`, `.rtf`) never are. All of it is counted
 and named, as two findings of level info (`not-tested:docs-images`, `not-tested:docs-formats`): no finding about
 them does not mean there is none.
