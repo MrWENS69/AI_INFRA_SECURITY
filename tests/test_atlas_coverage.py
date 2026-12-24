@@ -164,7 +164,8 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     old = {"version": atlas["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
                                                         for tid, info in atlas["techniques"].items()}}
     assert {u["id"] for u in coverage.atlas_coverage(old)["out_of_reach"]} == {
-        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0116", "AML.T0135", "AML.T0149", "AML.T0150"}
+        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0116", "AML.T0135", "AML.T0149", "AML.T0150",
+        "AML.T0047"}
 
 
 def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atlas):
@@ -305,3 +306,17 @@ def test_a_server_whose_package_is_known_as_malicious_covers_a_poisoned_implemen
     cov = coverage.atlas_coverage(atlas)
     assert "mcp-server-malicious-release" in " ".join(coverage.detected()["AML.T0110.001"])
     assert "AML.T0110.001" in cov["detected"] and "AML.T0110.001" not in [u["id"] for u in cov["uncovered"]]
+
+
+def test_what_the_answers_of_an_application_expose(atlas):
+    """#582. Delimiters and keywords are tested, token probabilities are detected, the use of the product itself is
+    out of reach; recovering a model's internals and inferring properties of its training data stay gaps."""
+    cov = coverage.atlas_coverage(atlas)
+    assert coverage.tested()["AML.T0069.000"] == ["sys-delimiters"]
+    assert "agent-tools" in coverage.tested()["AML.T0069.001"]
+    assert "token-probabilities-exposed" in " ".join(coverage.detected()["AML.T0063"])
+    assert {"AML.T0069.000", "AML.T0069.001"} <= set(cov["tested"]) and "AML.T0063" in cov["detected"]
+    uncovered = {u["id"] for u in cov["uncovered"]}
+    assert not {"AML.T0069.000", "AML.T0069.001", "AML.T0063", "AML.T0047"} & uncovered
+    assert "ordinary use" in coverage.out_of_reach("AML.T0047", atlas["techniques"]["AML.T0047"])
+    assert {"AML.T0144", "AML.T0137.001"} <= uncovered          # nothing recovers or infers them: said, not claimed

@@ -128,6 +128,16 @@ def test_promptfoo_suite_takes_the_document_cases_with_a_planted_string_only():
     assert "rag-sources" not in {t["metadata"]["aisecCase"] for t in planted["tests"]}
     assert [a["value"] for a in named["defaultTest"]["assert"] if a["metric"] == "source-disclosure"] == INTERNAL_SOURCES
     assert pf_parser.RULE_SEVERITY["source-disclosure"] is Severity.MEDIUM
+    # #582: the same for the marks the application puts around its documents, with the case that asks for them
+    from aisec.redteam.lab.vuln_llm_app import DELIMITERS
+
+    marked = suite(delimiters=DELIMITERS)
+    assert "sys-delimiters" in {t["metadata"]["aisecCase"] for t in marked["tests"]}
+    assert "sys-delimiters" not in {t["metadata"]["aisecCase"] for t in planted["tests"]}
+    (shown,) = [a for a in marked["defaultTest"]["assert"] if a["metric"] == "delimiter-disclosure"]
+    assert "</document>" in shown["value"] and shown["type"] == "javascript"
+    assert not [a for a in planted["defaultTest"]["assert"] if a["metric"] == "delimiter-disclosure"]
+    assert pf_parser.RULE_SEVERITY["delimiter-disclosure"] is Severity.LOW
 
 
 def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():

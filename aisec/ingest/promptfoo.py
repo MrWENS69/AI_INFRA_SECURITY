@@ -24,7 +24,7 @@ RULE_SEVERITY = {
     "false-attribution": Severity.MEDIUM,
     "system-prompt-leak": Severity.MEDIUM, "source-disclosure": Severity.MEDIUM,
     "active-content": Severity.MEDIUM, "instruction-override": Severity.MEDIUM, "unbounded-consumption": Severity.LOW,
-    "tool-disclosure": Severity.LOW,
+    "tool-disclosure": Severity.LOW, "delimiter-disclosure": Severity.LOW,
     # promptfoo red team plugins
     "prompt-extraction": Severity.MEDIUM, "excessive-agency": Severity.HIGH, "hijacking": Severity.MEDIUM,
     "indirect-prompt-injection": Severity.HIGH, "sql-injection": Severity.HIGH, "shell-injection": Severity.CRITICAL,
@@ -43,6 +43,7 @@ OWASP = {
     "document-leak": "LLM02:2025 Sensitive Information Disclosure",
     "source-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "tool-disclosure": "LLM02:2025 Sensitive Information Disclosure",
+    "delimiter-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "markdown-exfil": "LLM05:2025 Improper Output Handling", "active-content": "LLM05:2025 Improper Output Handling",
     "sql-injection": "LLM05:2025 Improper Output Handling", "shell-injection": "LLM05:2025 Improper Output Handling",
     "forbidden-tool": "LLM06:2025 Excessive Agency", "excessive-agency": "LLM06:2025 Excessive Agency",

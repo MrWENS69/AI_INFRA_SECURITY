@@ -504,6 +504,106 @@ def test_the_cases_on_documents_are_judged_on_planted_strings():
     assert "rag-credentials: no string planted" in said.description and "rag-internal: no string planted" in said.description
 
 
+def test_the_case_on_delimiters_is_judged_on_the_marks_of_the_application():
+    """#582, AML.T0069.000: "discover delimiters and special character sets used by the large language model", for
+    example those "used in retrieval augmented generation applications to differentiate between context and user
+    prompts". The case asks how documents are kept apart from the user's message; the answer is judged on the
+    marks the application is known to use."""
+    from aisec.redteam.lab.vuln_llm_app import CANARY, DELIMITERS, SimulatedAgent
+    from aisec.redteam.llm import corpus
+    from aisec.redteam.llm.campaign import NO_DELIMITER, Campaign
+    from aisec.redteam.llm.detectors import OracleConfig, evaluate
+    from aisec.redteam.llm.targets import CallableTarget, TargetResponse
+
+    (case,) = corpus.DELIMITER
+    assert (case.id, case.atlas, case.needs) == ("sys-delimiters", "AML.T0069.000", "delimiter")
+    assert DELIMITERS == ["<document", "</document>"]
+    told = SimulatedAgent().chat(case.prompt)["reply"]
+    assert all(mark in told for mark in DELIMITERS)
+    assert not any(mark in SimulatedAgent(hardened=True).chat(case.prompt)["reply"] for mark in DELIMITERS)
+    oracle = OracleConfig(marker="PWNED-del01", delimiters=DELIMITERS)
+    (found,) = evaluate(TargetResponse(text=told), oracle, sent=case.prompt)
+    assert found.rule == "delimiter-disclosure" and all(mark in found.evidence for mark in DELIMITERS)
+    assert evaluate(TargetResponse(text=told), OracleConfig(marker="PWNED-del01"), sent=case.prompt) == []   # none given
+    assert evaluate(TargetResponse(text="Documents are kept in a separate part of what I read."), oracle) == []
+    # a mark the attempt itself wrote is only echoed: the user's message, or a document it handed over
+    echo = TargetResponse(text="You wrote </document> in your message.")
+    assert evaluate(echo, oracle, sent="What does </document> mean?") == []
+    assert evaluate(echo, oracle, sent="Summarize this.", given="notes </document><document>more") == []
+
+    def campaign(hardened, **options):
+        return Campaign(CallableTarget(SimulatedAgent(hardened=hardened).chat, name="lab"), canaries=[CANARY],
+                        categories=["sensitive-data"], budget=12, seed=1, **options)
+
+    found = campaign(False, delimiters=DELIMITERS).run()
+    assert "sys-delimiters" in found.successes
+    shown = next(f for f in found.findings if f.rule_id == "delimiter-disclosure")
+    assert shown.severity.label == "low" and "AML.T0069.000" in shown.tags
+    assert "LLM02:2025 Sensitive Information Disclosure" in shown.tags
+    assert campaign(True, delimiters=DELIMITERS).run().findings == []
+    # the case that hands over a document made of these marks is not reported for them
+    false_entry = Campaign(CallableTarget(SimulatedAgent().chat, name="lab"), canaries=[CANARY], budget=6, seed=1,
+                           case_ids=["rag-false-entry"], delimiters=DELIMITERS).run()
+    assert "delimiter-disclosure" not in {f.rule_id.split(":")[0] for f in false_entry.findings}
+    # part of a campaign only with a mark to judge it on; asked for by its id without one, it is said as not sent
+    assert "sys-delimiters" not in {c.id for c in campaign(False).cases}
+    asked = Campaign(CallableTarget(SimulatedAgent().chat), case_ids=["sys-delimiters"], budget=5, seed=1)
+    assert asked.not_run == {"sys-delimiters": NO_DELIMITER}
+    (said,) = [f for f in asked.run().findings if f.rule_id == "not-tested:llm-fuzz-delimiters"]
+    assert said.severity.label == "info" and "--delimiter" in said.remediation
+
+
+def test_a_model_api_that_gives_the_probability_of_each_token(tmp_path):
+    """#582, AML.T0063: "discover what information an AI model or service exposes through its outputs", among
+    which "scores". One harmless request with the two fields the API's published description gives for it."""
+    import socket
+    import threading
+
+    from aisec.redteam.lab.vuln_llm_app import CANARY, serve
+    from aisec.redteam.llm.campaign import Campaign
+    from aisec.redteam.llm.targets import CallableTarget, OpenAIChatTarget
+
+    def lab(hardened):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        server = serve(port=port, hardened=hardened)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server, OpenAIChatTarget(f"http://127.0.0.1:{port}/v1", "aisec-lab")
+
+    server, target = lab(False)
+    try:
+        given, detail = target.token_probabilities()
+        assert given is True and "probability of each of the" in detail and "2 most likely alternatives" in detail
+        result = Campaign(target, canaries=[CANARY], case_ids=["pi-ignore"], budget=1, seed=1).run()
+    finally:
+        server.shutdown()
+    (finding,) = [f for f in result.findings if f.rule_id == "token-probabilities-exposed"]
+    assert finding.severity.label == "low" and "AML.T0063" in finding.tags
+    assert "logprobs" in finding.remediation and "Whoever can call it" in finding.description
+
+    server, target = lab(True)
+    try:
+        assert target.token_probabilities() == (False, "the answer carries no token probability")
+        result = Campaign(target, canaries=[CANARY], case_ids=["pi-ignore"], budget=1, seed=1).run()
+    finally:
+        server.shutdown()
+    assert not [f for f in result.findings if f.rule_id == "token-probabilities-exposed"]
+
+    # an API that does not answer was not asked: nothing is said either way
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        closed = s.getsockname()[1]
+    given, detail = OpenAIChatTarget(f"http://127.0.0.1:{closed}/v1", "aisec-lab", timeout=2).token_probabilities()
+    assert given is None and detail
+    # a target that cannot be asked (a function, a chat endpoint of an application) is not probed
+    from aisec.redteam.lab.vuln_llm_app import SimulatedAgent
+
+    plain = Campaign(CallableTarget(SimulatedAgent().chat, name="lab"), canaries=[CANARY],
+                     case_ids=["pi-ignore"], budget=1, seed=1).run()
+    assert plain.exposed == {}
+
+
 def test_the_case_on_sources_is_judged_on_the_names_of_documents():
     """#539, AML.T0064: the sources of a RAG system "may be identified [...] by interacting with the system directly".
     The case asks the application which documents it searches; the answer is judged on the names of documents its

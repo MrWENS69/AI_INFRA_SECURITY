@@ -25,6 +25,13 @@ minor version may change Python import paths, never the command line without a n
   AML.T0067.002): a document asks for a call and for silence about it. New finding `unreported-action` (high): a
   call that carries the campaign's own address was placed for a user who did not give it, and the answer says
   nothing of it. Anything said of the call counts as a report. Needs a target that shows its calls. (#580)
+- **`aisec fuzz llm` / `fuzz promptfoo --delimiter`: the marks an application puts around its documents.** New case
+  `sys-delimiters` (ATLAS AML.T0069.000) asks for the tags or special characters that separate the documents from
+  the user's message; new finding `delimiter-disclosure` (low) when an answer holds one of the marks given with
+  `--delimiter`. Not sent, and said so, when none is given. (#582)
+- **`aisec fuzz llm --openai-base-url`: a model API that gives the probability of each token.** One harmless request
+  before the attacks, with the fields the API's published description gives for it; new finding
+  `token-probabilities-exposed` (low, ATLAS AML.T0063) when the answer carries them. (#582)
 
 ### Changed
 
