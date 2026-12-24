@@ -347,7 +347,9 @@ def test_a_page_that_answers_ai_agents_differently_is_detected(atlas):
 
 
 def test_instructions_in_the_metadata_of_a_file_are_detected(atlas):
-    """#625. ATLAS AML.T0129 covers more than this: text in the pixels of an image is not read (no OCR engine)."""
+    """#625, #609. ATLAS AML.T0129: instructions "placed in an image", or "carried in file metadata". The metadata
+    is always read; the text a picture shows, where an OCR engine is installed and asked for."""
     cov = coverage.atlas_coverage(atlas)
     assert "doc-metadata-injection" in " ".join(coverage.detected()["AML.T0129"])
+    assert "doc-image-injection" in " ".join(coverage.detected()["AML.T0129"])
     assert "AML.T0129" in cov["detected"] and "AML.T0129" not in {u["id"] for u in cov["uncovered"]}

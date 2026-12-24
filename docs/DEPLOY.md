@@ -39,12 +39,15 @@ client and OpenSSL for `recon-host` / `recon-web`, a non-root user (uid 10001). 
 | `WITH_AWS` | 1 | boto3 (the `aws` extra) | `aisec recon aws`, the `recon-aws` collector |
 | `WITH_ANTHROPIC` | 1 | the Claude client (the `anthropic` extra) | explanations and fixes written by Claude (`AISEC_LLM=anthropic`) |
 | `WITH_MCP` | 0 | the MCP SDK (the `mcp` extra) | the lab MCP server, the live tests of the gateway |
+| `WITH_DOCS` | 1 | the PDF reader (the `docs` extra) | PDF files in `aisec scan docs` and the `scan-docs` collector |
 | `WITH_TRIVY` | 1 | Trivy | `aisec scan image`, the `sbom` collector on images and lockfiles |
 | `WITH_NUCLEI` | 1 | nuclei | `aisec scan nuclei`, the `scan-nuclei` collector |
 | `WITH_TRUFFLEHOG` | 0 | TruffleHog | `aisec scan secrets`, the `scan-secrets` collector |
 | `WITH_KUBESCAPE` | 0 | Kubescape | `aisec scan kubescape`, the `scan-kubescape` collector |
+| `WITH_TESSERACT` | 0 | the tesseract OCR engine | `aisec scan docs --ocr`, the `scan-docs` collector with `ocr: true` |
 
-The defaults are what the published image has always held: nothing changes for a deployment that uses it.
+The defaults are what the published image has always held, and the PDF reader since v0.7.4 (pure Python, about
+4 MB): nothing else changes for a deployment that uses it.
 
 Common combinations:
 
@@ -91,6 +94,10 @@ podman build -f deploy/Containerfile --build-arg WITH_TRUFFLEHOG=1 --build-arg W
   aisec runs it as a separate program. The image you build then contains it.
 - `WITH_KUBESCAPE=1`: Kubescape, for `aisec scan kubescape` and the `scan-kubescape` collector. Its binary is
   about 300 MB.
+
+A third part is off by default: `WITH_TESSERACT=1` installs the tesseract OCR engine from the packages of the
+image's distribution, for `aisec scan docs --ocr` and the `scan-docs` collector with `ocr: true`. It reads the text
+images show, at about half a second an image; without it that text is reported as not looked at.
 
 Both are pinned and checked against the SHA-256 of their release, for amd64 and arm64, and follow the weekly
 check of pinned tools. Without them, a configuration that schedules one of these two collectors fails at each

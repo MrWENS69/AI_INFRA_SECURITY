@@ -58,10 +58,18 @@ def _paths(spec: dict) -> list:
     return as_list(spec.get("paths") or spec.get("path"))
 
 
-@register("scan-docs", keys={"paths", "path"})
+@register("scan-docs", keys={"paths", "path", "ocr"})
 def scheduled_docs(spec: dict, ctx: Context) -> Path:
-    """``scan-docs``: hidden prompt injections in documents meant for a RAG pipeline or an agent."""
-    ctx.out.write_text(json.dumps(scan_docs.scan(_paths(spec))))
+    """``scan-docs``: hidden prompt injections in documents meant for a RAG pipeline or an agent. ``ocr: true``
+    also reads the text images show, with the tesseract program (about half a second an image)."""
+    try:
+        inventory = scan_docs.scan(_paths(spec), ocr=spec.get("ocr") is True)
+    except scan_docs.NoEngine as exc:       # the cycle says it: a scan without the images would read as one with them
+        from aisec.core import components
+
+        raise RuntimeError(f"{exc}. {components.missing('tesseract')} Outside the image: the package of your "
+                           "system (tesseract-ocr).") from exc
+    ctx.out.write_text(json.dumps(inventory))
     return ctx.out
 
 

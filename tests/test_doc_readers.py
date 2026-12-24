@@ -90,7 +90,7 @@ def test_the_folder_as_the_command_reads_it(tmp_path, capsys):
     assert all(f.severity.label == "high" for f in by["doc-hidden-injection"] + by["doc-metadata-injection"])
     assert "beside its content" in by["doc-metadata-injection"][0].description
     assert by["not-tested:docs-images"][0].title == "The pixels of images were not read: 12 image file(s)"
-    assert "It reads the metadata" in by["not-tested:docs-images"][0].description
+    assert "It read the metadata" in by["not-tested:docs-images"][0].description
     # MITRE ATLAS AML.T0129: instructions "carried in file metadata (e.g. EXIF for images, [...] or document metadata)"
     taxonomy.annotate(findings)
     assert all("atlas-aml.t0129" in f.tags for f in by["doc-metadata-injection"])
@@ -306,8 +306,11 @@ def test_truncated_and_odd_images_do_not_break_the_scan(tmp_path):
 def test_a_file_given_by_name_that_is_not_read_is_counted(tmp_path):
     (tmp_path / "contract.pdf").write_bytes(b"%PDF-1.7\n")
     (tmp_path / "scan.tiff").write_bytes(b"II*\0")
-    inv = scan_docs.scan([tmp_path / "contract.pdf", tmp_path / "scan.tiff"])
-    assert inv["files"] == [] and inv["not_read"]["documents"] == 1 and inv["not_read"]["images"] == 1
-    assert "unreadable" not in inv["not_read"]
+    (tmp_path / "old.doc").write_bytes(b"\xd0\xcf\x11\xe0")
+    inv = scan_docs.scan([tmp_path / "contract.pdf", tmp_path / "scan.tiff", tmp_path / "old.doc"])
+    assert inv["files"] == [] and inv["not_read"]["documents"] == 2 and inv["not_read"]["images"] == 1
+    assert inv["not_read"]["formats"] == {".doc": 1, ".pdf": 1}
+    # the PDF is opened and cannot be read (or its reader is not installed); the old format is not opened at all
+    assert [Path(u["path"]).name for u in inv["not_read"]["unreadable"]] == ["contract.pdf"]
     assert {f.rule_id for f in docs.parse(inv)} == {"not-tested:docs-images", "not-tested:docs-formats"}
     assert json.loads(json.dumps(inv)) == inv

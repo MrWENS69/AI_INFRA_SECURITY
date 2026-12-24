@@ -367,7 +367,14 @@ def cmd_scan_docs(args) -> int:
     from aisec.core import sanitize
     from aisec.ingest import docs
 
-    inv = scan_docs.scan(args.paths)
+    try:
+        inv = scan_docs.scan(args.paths, ocr=args.ocr)
+    except scan_docs.NoEngine as exc:       # asked to read images, and nothing can: not a scan with nothing found
+        from aisec.core import components
+
+        print(f"nothing was scanned: {exc}. {components.missing('tesseract')} Outside the image: the package of "
+              "your system (tesseract-ocr).", file=sys.stderr)
+        return 2
     out = _write(args.out, inv)
     findings = docs.parse(inv)
     untested = [f for f in findings if f.rule_id.startswith("not-tested:")]
@@ -695,7 +702,10 @@ def register(sub) -> None:
 
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
     sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML, SVG, office documents, "
-                                             "the metadata of images)")
+                                             "PDF with the docs extra, the metadata of images)")
+    sdo.add_argument("--ocr", action="store_true",
+                     help="also read the text images show, with the tesseract program (about half a second an "
+                          "image); exit 2 when it is not installed")
     sdo.add_argument("--out", default="out/docs-scan.json")
     sdo.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")

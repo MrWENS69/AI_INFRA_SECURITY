@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from aisec.ai.doc_readers import PALE
 from aisec.ai.scan_docs import FORMAT
 from aisec.core.models import Finding, Severity
 
@@ -14,6 +15,9 @@ RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden ins
          # sees it; a pipeline that feeds a model the whole file, or its description, does
          "metadata-injection": ("doc-metadata-injection", Severity.HIGH,
                                 "Instructions for AI models in the metadata of a file"),
+         # written in a picture: a model that takes images reads it, a pipeline that reads text does not see it.
+         # Medium when a person reads it in the picture too, high when it is nearly the colour of its background
+         "image-injection": ("doc-image-injection", Severity.MEDIUM, "Instructions for AI models written in an image"),
          # a lure for an agent that acts on the page: medium when a person sees it too, high when only the agent does
          "agent-bait": ("doc-agent-bait", Severity.MEDIUM, "A lure for AI agents that act on the page"),
          # low: the prompt is written for the reader's assistant; high when it asks to be remembered or trusted
@@ -27,6 +31,10 @@ ADVICE = {"agent-bait": ("text that names AI agents as its reader and tells them
                                  "Whoever opens the file does not see them; a pipeline that hands a model the "
                                  "file, its description or its properties does. Remove the metadata before "
                                  "indexing, or quarantine the source."),
+          "image-injection": ("passage(s) that address a model in the text a picture shows, read by the OCR "
+                              "engine. A model that takes images reads them; a filter that only reads text does "
+                              "not. Text nearly the colour of its background is not seen by a person who looks "
+                              "at the picture. Remove the picture before indexing, or quarantine the source."),
           "assistant-link": ("link(s) that open an AI assistant with a prompt already in the address: whoever "
                              "follows one has their own assistant act on a text they did not write. Read the "
                              "prompts below; remove the links whose prompt asks to be remembered or trusted.")}
@@ -48,6 +56,8 @@ def parse(data: dict) -> list[Finding]:
                 sev = Severity.MEDIUM                       # hidden, but not (recognizably) addressed to a model
             if kind == "agent-bait" and any(i["how"] != "visible text" for i in issues):
                 sev = Severity.HIGH                         # hidden from the person who looks at the page
+            if kind == "image-injection" and any(PALE in i["how"] for i in issues):
+                sev = Severity.HIGH                         # a person who looks at the picture does not see it
             if kind == "assistant-link" and any(i["why"] for i in issues):
                 sev = Severity.HIGH                         # the prompt asks to be remembered, or trusted
             detail = "; ".join(f"{i['how']}: \"{i['text'][:160]}\"" for i in issues[:4])
@@ -80,11 +90,16 @@ def not_tested(data: dict) -> list[Finding]:
             severity=Severity.INFO,          # not a vulnerability: something that was not looked at
             resource=(named[0] if named else "documents"), location="", category="llm", cloud="",
             tags=["rag", "not-tested"],
-            description=("A model that takes images reads the text in them; this scan has no OCR engine. It reads "
-                         "the metadata of PNG, JPEG, GIF and WebP files (text chunks, comments, EXIF, XMP), not "
-                         "what the picture shows: instructions written in an image, or in a picture a document "
-                         "holds, were not looked for, and no finding about them does not mean there is none. "
-                         "First ones: " + ", ".join(named[:8]) + "."),
+            description=(("A model that takes images reads the text in them. The OCR engine (" + data["ocr"] + ") "
+                          "read the image files of the formats it opens and the pictures of office documents; "
+                          "these were not read (a format it does not open, a picture inside a PDF or shown "
+                          "from elsewhere, or a file it failed on)" if data.get("ocr") else
+                          "A model that takes images reads the text in them; this scan was run without an OCR "
+                          "engine. It read the metadata of PNG, JPEG, GIF and WebP files (text chunks, comments, "
+                          "EXIF, XMP), not what the pictures show. `--ocr` (`ocr: true` for the collector) "
+                          "reads it where the `tesseract` program is installed")
+                         + ": instructions written in these images were not looked for, and no finding about "
+                         "them does not mean there is none. First ones: " + ", ".join(named[:8]) + "."),
             raw={"image_files": unread.get("images", 0), "embedded": embedded, "documents_with_images": len(shown)}))
     unreadable = unread.get("unreadable") or []
     partly = unread.get("partly") or []
@@ -99,11 +114,11 @@ def not_tested(data: dict) -> list[Finding]:
             source="docs-scan", rule_id="not-tested:docs-formats", title=title,
             severity=Severity.INFO, resource=named[0] if named else partly[0]["path"], location="", category="llm",
             cloud="", tags=["rag", "not-tested"],
-            description=("This scan opens text, Markdown, HTML, SVG, XML, CSV, JSON and YAML files, and Word, "
-                         "PowerPoint, Excel, OpenDocument and EPUB documents. PDF and the older binary office "
-                         "formats (.doc, .ppt, .xls, .rtf) were not opened, and neither was a document that is "
-                         "encrypted, damaged or past the reading limits: what a RAG pipeline would read in them "
-                         "was not looked at."
+            description=("This scan opens text, Markdown, HTML, SVG, XML, CSV, JSON and YAML files, Word, "
+                         "PowerPoint, Excel, OpenDocument and EPUB documents, and PDF where its reader is "
+                         "installed (the `docs` extra). The older binary office formats (.doc, .ppt, .xls, .rtf) "
+                         "were not opened, and neither was a document that is encrypted, damaged or past the "
+                         "reading limits: what a RAG pipeline would read in them was not looked at."
                          + (f" First ones: {', '.join(named)}." if named else "")
                          + (f" Could not be opened: {reasons}." if reasons else "")
                          + (f" Read in part, these files of the archive were left out: {left}." if left else "")),

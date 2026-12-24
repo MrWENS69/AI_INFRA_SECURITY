@@ -3889,12 +3889,15 @@ never sees. Scan a corpus before indexing it:
 
 ```bash
 uv run aisec scan docs ./knowledge-base/          # exit code 1 on a high finding
+uv run aisec scan docs ./knowledge-base/ --ocr    # also the text images show (needs the tesseract program)
 uv run aisec run -i out/docs-scan.json
 ```
 
 It opens text, Markdown, HTML, SVG, XML, CSV, JSON and YAML files; Word, PowerPoint and Excel documents (`.docx`,
 `.pptx`, `.xlsx`), OpenDocument files (`.odt`, `.odp`, `.ods`) and EPUB; and PNG, JPEG, GIF and WebP images for
-their metadata. Nothing more is installed for it: an office document is a zip archive of XML.
+their metadata. Nothing more is installed for it: an office document is a zip archive of XML. Two optional parts
+read the rest: PDF with the `docs` extra (`uv sync --extra docs`, or `uv tool install 'ai-infra-sec[docs]'`; it is
+in the server image), and the text images show with the `tesseract` program and `--ocr`.
 
 - `doc-hidden-injection` (high): text hidden by CSS (`display:none`, `visibility:hidden`, zero font size, zero opacity,
   off-screen positioning, white on white), hidden attribute or classes, HTML and Markdown comments, alt / title text,
@@ -3905,6 +3908,15 @@ their metadata. Nothing more is installed for it: an office document is a zip ar
   the speaker notes and the tiny text of a presentation; the hidden sheets, rows and columns of a workbook and its
   cell comments; the comments, hidden fields and notes of an OpenDocument file; the description and the title of
   an SVG file. The pages of an EPUB are read as the HTML they are.
+  In a PDF: text drawn invisible (render mode 3), white text, text of 2 points or less, text placed outside the
+  page, and the notes stuck on a page. Two cases are told apart, because their text shows: a slide, whose page is
+  filled dark and whose text is white, and a scanned page, which carries all its text as an invisible layer over
+  the picture.
+- `doc-image-injection` (medium, high when the text is nearly the colour of its background), with `--ocr`: text
+  that addresses a model in what a picture shows. A model that takes images reads it; a filter that only reads
+  text does not see it. The engine reads each image twice, as it reads a page and with its adaptive threshold:
+  what only the second pass reads is text a person does not see in the picture (grey 244 to 251 on white, in the
+  measurements). MITRE ATLAS AML.T0129: instructions "placed in an image".
 - `doc-metadata-injection` (high): text that addresses a model in what a file carries beside its content: the
   properties of a document (title, subject, keywords, comments, custom values), and the metadata of an image
   (PNG text chunks, JPEG comments, EXIF, XMP, IPTC, the comment of a GIF). Nobody who opens the file sees it; a
@@ -3944,10 +3956,25 @@ of those documents is made to be hostile (its XML declares an entity that reads 
 refused and reported as not read.
 The hidden text is shown escaped and truncated, never rendered. In `aisec watch`, a `scan-docs` collector.
 
-**What it does not read is said.** A model that takes images reads the text in them; this scan has no OCR engine:
-the pixels of an image file, and of the pictures a document holds, are not read. PDF and the older binary office
-formats (`.doc`, `.ppt`, `.xls`, `.rtf`) are not opened. Both are counted and named, as two findings of level info
-(`not-tested:docs-images`, `not-tested:docs-formats`): no finding about them does not mean there is none.
+The PDF reader was measured on 383 real PDF files, from the test suites of pypdf, pikepdf, PyMuPDF, tabula-py and
+ocrmypdf, many of them damaged on purpose: no finding, no failure, 51 seconds in all; 16 are encrypted or cannot
+be parsed and are reported as not read, with the reason. The OCR passes were measured on 1,946 real images of
+this kind of machine: no finding, about 50 ms an image with four read at once (half a second for a page of
+text); 505 of them are WebP files the engine cannot decode, reported as not read.
+
+**The text images show (`--ocr`).** It is asked for, never done by itself: it takes about half a second for an
+image of a page, and a corpus can hold thousands. It needs the `tesseract` program (the package `tesseract-ocr`
+of a distribution; `--build-arg WITH_TESSERACT=1` for the server image). Asked for where the program is not
+installed, nothing is scanned and the exit code is 2: a scan that had skipped the images would read as one that
+had looked at them. With it, the image files it opens (PNG, JPEG, GIF, WebP, BMP, TIFF) and the pictures inside
+office documents are read. For the `scan-docs` collector: `ocr: true`.
+
+**What it does not read is said.** A model that takes images reads the text in them. Without `--ocr` the pixels of
+an image file, and of the pictures a document holds, are not read. With it, a picture inside a PDF, a picture a
+page shows from elsewhere, and an image the engine cannot decode are still not read. Without the `docs` extra a
+PDF is not opened; the older binary office formats (`.doc`, `.ppt`, `.xls`, `.rtf`) never are. All of it is counted
+and named, as two findings of level info (`not-tested:docs-images`, `not-tested:docs-formats`): no finding about
+them does not mean there is none.
 
 ```text
 5 file(s) read: 0 finding(s) -> out/docs.json (feed it to `aisec run -i`)
@@ -3956,14 +3983,18 @@ formats (`.doc`, `.ppt`, `.xls`, `.rtf`) are not opened. Both are counted and na
 ```
 
 **A document from outside is not trusted.** An office document is opened within limits (8 MiB for one file of the
-archive, 3,000 files, 50 MiB in all, 200,000 cells) and its XML is read without expanding entities. A document
-that is encrypted, damaged, or past the limits is reported as not read, with the reason; one of which a part was
-left out is reported as read in part. Neither is taken for an empty document.
+archive, 3,000 files, 50 MiB in all, 200,000 cells) and its XML is read without expanding entities. A PDF is read
+by a parser written in Python, which a hostile file cannot make corrupt memory, up to 2,000 pages and 60 seconds.
+The OCR engine is another program, run on one image at a time with a time limit. A document that is encrypted,
+damaged, or past the limits is reported as not read, with the reason; one of which a part was left out is
+reported as read in part. Neither is taken for an empty document.
 
 **Not followed in an office document**: a style that hides (only the properties of the text itself are read), a
 shape placed outside the page, a colour that matches its background (white text counts as hidden in a Word
 document, not on a slide, where it is the ordinary text of a dark theme), an XMP packet inside a GIF, and the
-metadata of TIFF, BMP, HEIC and AVIF images.
+metadata of TIFF, BMP, HEIC and AVIF images. **In a PDF**: text of a colour other than white that matches what is
+behind it, text covered by a shape or a picture, and white text on a page that also holds a picture, which is
+read as text that shows (what is behind it is not known here).
 
 ## 30. AWS AI services (SageMaker, Bedrock)
 

@@ -38,7 +38,7 @@ SCOPE_KEYS = frozenset({"urls", "url", "scope", "authorized"})   # active checks
 KEY_TYPES = {
     "kind": "text", "name": "text", "every_hours": "number",
     "advisories": "flag", "ai_cloaking": "flag", "authorized": "flag", "entra": "flag", "exploits": "flag", "fetch_remote": "flag",
-    "ghsa": "flag", "in_cluster": "flag", "nvd": "flag", "user_configs": "flag", "verify": "flag",
+    "ghsa": "flag", "in_cluster": "flag", "nvd": "flag", "ocr": "flag", "user_configs": "flag", "verify": "flag",
     "days": "number", "max_hosts": "number", "minutes": "number", "templates_max_age_hours": "number",
     "exclude": "list", "frameworks": "list", "image": "list", "images": "list", "inventories": "list",
     "inventories_from": "list", "lockfile": "list", "paths": "list", "private_interfaces": "list",

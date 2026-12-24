@@ -61,6 +61,31 @@ jobs:
           docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
             -v "$PWD/tests/fixtures/host:/scan:ro" aisec:ci-scanners \
             scan secrets --no-verification /scan --out /tmp/secrets.json
+      # the two parts of `aisec scan docs` (#609): the PDF reader is in the image built above, the OCR engine only in
+      # the one built with its argument. The size the engine adds is written in the summary of the run
+      - name: The image reads PDF, and with WITH_TESSERACT=1 the text of images; the engine is not in the default image
+        run: |
+          if docker run --rm --entrypoint sh aisec:ci -c 'command -v tesseract'; then
+            echo "::error::the default image carries the OCR engine, which is meant to be optional"; exit 1
+          fi
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/fixtures:/fixtures:ro" aisec:ci \
+            scan docs /fixtures/pdf --out /tmp/docs.json > docs-pdf.txt || [ $? -eq 1 ]
+          cat docs-pdf.txt
+          grep -F 'pdf/white.pdf (white text)' docs-pdf.txt
+          docker build -f deploy/Containerfile --build-arg WITH_TESSERACT=1 -t aisec:ci-ocr .
+          docker run --rm --entrypoint tesseract aisec:ci-ocr --version | head -1
+          docker run --rm aisec:ci-ocr doctor | tee doctor-ocr.txt
+          grep -E '^ +ok +ai agents +tesseract' doctor-ocr.txt
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/fixtures:/fixtures:ro" aisec:ci-ocr \
+            scan docs /fixtures/ocr --ocr --out /tmp/docs.json > docs-ocr.txt || [ $? -eq 1 ]
+          cat docs-ocr.txt
+          grep -F 'ocr/plain.png (text in the image)' docs-ocr.txt
+          grep -F 'ocr/pale.png (text nearly the colour of its background)' docs-ocr.txt
+          base=$(docker image inspect aisec:ci --format '{{.Size}}')
+          ocr=$(docker image inspect aisec:ci-ocr --format '{{.Size}}')
+          echo "The OCR engine adds $(( (ocr - base) / 1048576 )) MiB to the image: $(( base / 1048576 )) MiB without it, $(( ocr / 1048576 )) MiB with it." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The image as published and the light one (no AWS, no Claude client, no nuclei), each on amd64 and on arm64 (#590):
   # each builds, `aisec doctor` runs in it, it holds what it should and nothing else, and its size is written down.
