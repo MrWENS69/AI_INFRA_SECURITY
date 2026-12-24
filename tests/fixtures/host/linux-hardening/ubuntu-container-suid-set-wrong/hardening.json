@@ -202,8 +202,9 @@
  },
  "suid": {
   "usual": true,
-  "finished": true,
-  "seconds": 24,
+  "libraries": true,
+  "finished": false,
+  "seconds": 20,
   "found": 14,
   "managers": [
    "dpkg-query",
@@ -247,6 +248,10 @@
     "package": "mount"
    },
    {
+    "path": "/usr/local/bin/aisec-lab-suid",
+    "package": null
+   },
+   {
     "path": "/usr/lib/polkit-1/polkit-agent-helper-1",
     "package": "polkitd"
    },
@@ -257,10 +262,6 @@
    {
     "path": "/usr/lib/dbus-1.0/dbus-daemon-launch-helper",
     "package": "dbus"
-   },
-   {
-    "path": "/usr/local/bin/aisec-lab-suid",
-    "package": null
    },
    {
     "path": "/opt/aisec-lab/hidden-suid",

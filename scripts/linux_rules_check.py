@@ -54,8 +54,9 @@ def main(argv: list[str] | None = None) -> int:
     for source in paths.get("sources") or []:
         print(f"PATH of {source['source']}: {':'.join(entry['folder'] for entry in source['folders'])}")
     suid = hardening.get("suid") or {}
-    print(f"set-user-ID programs of root: {suid.get('found')} found, usual folders searched: {suid.get('usual')}, "
-          f"whole search finished: {suid.get('finished')} (ended after {suid.get('seconds')} s), "
+    print(f"set-user-ID programs of root: {suid.get('found')} found, folders of the PATH searched: {suid.get('usual')}, "
+          f"library folders searched: {suid.get('libraries')}, whole search finished: {suid.get('finished')} "
+          f"(ended after {suid.get('seconds')} s), "
           f"package managers: {suid.get('managers')}, installed by no package: "
           f"{[p['path'] for p in suid.get('programs') or [] if p.get('package') is None]}")
     print(f"files looked at: {len(hardening.get('files') or {})} | groups: {hardening.get('groups')} | over the limit: "

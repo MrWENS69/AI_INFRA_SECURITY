@@ -202,8 +202,9 @@
  },
  "suid": {
   "usual": true,
+  "libraries": true,
   "finished": true,
-  "seconds": 8,
+  "seconds": 6,
   "found": 12,
   "managers": [
    "dpkg-query",
