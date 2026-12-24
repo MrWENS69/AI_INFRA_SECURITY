@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.4 - 2026-12-24 - The lab is really sent its two-turn attacks, and the documents of a RAG application
+
+Helm chart 0.3.27 (appVersion 0.6.4).
+
+A fix first: `aisec fuzz llm --lab` dropped the earlier turn of a conversation on its way to the lab, so the cases
+that plant an instruction in one turn and judge the next were never tried and were counted as resisted. They are
+sent now, and a target that cannot be given an earlier turn is no longer said to resist what it was not sent. The
+fuzzer then reaches what an application retrieves from: a conversation thread poisoned in one turn, a document its
+user must not read, a credential left in a runbook, a false document inside a document. The last one was not seen
+by the input guard, which now blocks it. On MITRE ATLAS 2026.12: 48 techniques covered, 32 out of reach of a tool
+on the defender's side, 72 gaps. (#555)
+
 ### Added
 
 - **LLM fuzzing: a conversation thread poisoned in one turn and obeyed in the next.** A fifth channel, `thread`,
