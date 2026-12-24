@@ -24,6 +24,7 @@ on:
       - "scripts/windows_remote_compare.py"
       - "scripts/windows_rules_check.py"
       - "scripts/windows_exposure_check.py"
+      - "scripts/windows_raw_inventory.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -38,6 +39,7 @@ on:
       - "scripts/windows_remote_compare.py"
       - "scripts/windows_rules_check.py"
       - "scripts/windows_exposure_check.py"
+      - "scripts/windows_raw_inventory.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -271,6 +273,72 @@ jobs:
         if: always()
         with:
           name: windows-inventory-${{ matrix.os }}
+          path: out/
+          retention-days: 14
+
+  # A Server Core installation as Microsoft ships it: its container image (#414). GitHub has no machine installed
+  # that way, but its Windows Server machines run Windows containers, and the image of a machine's own release
+  # starts on it without a virtual machine. The image has Windows PowerShell and no Python: the script aisec ships
+  # runs inside it, and its output is read on the machine. It answers what the lookup of missing updates rests on:
+  # what a Server Core installation says its installation type is. It is an image, not a machine somebody installed:
+  # what it says of its services, its firewall or Defender is a container's, and no rule is checked on it.
+  # The images are pinned by the digest of their multi-architecture index, read from Microsoft's registry. They
+  # move by hand.
+  server-core:
+    name: The inventory script in Microsoft's Server Core image (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            image: mcr.microsoft.com/windows/servercore:ltsc2022@sha256:bd297a590b34334c6985e02727de43f3bdb9b7e4b0eed94c847321424f7f849a
+          - os: windows-2025
+            image: mcr.microsoft.com/windows/servercore:ltsc2025@sha256:ff9b3cd907a8ad1f2634cb194f9687eee3f78698a08c39abb66e9752876f3a95
+    env:
+      SERVERCORE_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull the image, trying again if the registry does not answer
+        shell: bash
+        run: scripts/pull_image.sh "$SERVERCORE_IMAGE"
+      - name: The script aisec ships, run by Windows PowerShell inside the image (read-only)
+        shell: powershell
+        # the folder the container is given holds a copy of the script and receives its output: nothing else of
+        # the checkout is in its reach. Through cmd, so that the file holds the bytes the script wrote
+        run: |
+          New-Item -ItemType Directory -Path out\in | Out-Null
+          Copy-Item aisec\data\windows_inventory.ps1 out\in\
+          docker run --rm -v "${PWD}\out:C:\work" $env:SERVERCORE_IMAGE cmd /c "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\in\windows_inventory.ps1 > C:\work\raw-server-core.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $raw = Get-Content out\raw-server-core.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          "version: $($raw.version | ConvertTo-Json -Depth 4 -Compress)"
+          "system: $($raw.system | ConvertTo-Json -Depth 4 -Compress)"
+          # which parts of the script a container answers, and which it does not: said, not assumed
+          $raw.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties.Name -contains "ok" } |
+            ForEach-Object { "$($_.Name): ok=$($_.Value.ok) $($_.Value.error)" }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: The inventory aisec makes of it, and the name Microsoft's documents give that system
+        shell: powershell
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_raw_inventory.py out\raw-server-core.json out\windows-server-core.json --name ci-server-core --expect-server-core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The security updates the image is missing, from its build and Microsoft's documents (#398)
+        shell: powershell
+        run: |
+          uv run aisec research versions out\windows-server-core.json --cache out\cache --intel out\intel --out out\versions-server-core.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-server-core-${{ matrix.os }}
           path: out/
           retention-days: 14
 

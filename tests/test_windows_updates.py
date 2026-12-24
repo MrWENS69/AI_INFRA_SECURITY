@@ -8,7 +8,7 @@ on both, the build the registry gives is the fixed build of the newest update Mi
 import json
 
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, ROOT
 
 from aisec.cli import main
 from aisec.collectors.host import windows
@@ -377,3 +377,28 @@ def test_a_month_cached_by_an_older_reduction_is_read_again(tmp_path):
     again = Published()
     month = msrc.MsrcClient(cache_dir=tmp_path, get=again).month(entry)
     assert [u.rsplit("/", 1)[-1] for u in again.asked] == ["2026-Dec"] and "20437" in month["products"]
+
+
+def test_the_raw_output_of_the_script_becomes_an_inventory_that_names_its_system(tmp_path, capsys):
+    """scripts/windows_raw_inventory.py, for a system where the script runs and aisec does not: Microsoft's Server
+    Core image has Windows PowerShell and no Python (#414)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("windows_raw_inventory", ROOT / "scripts" / "windows_raw_inventory.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    raw = ROOT / "tests" / "fixtures" / "host" / "windows-server-2022-windows-raw.json"
+    out = tmp_path / "inventory.json"
+    assert script.main([str(raw), str(out), "--name", "lab"]) == 0
+    printed = capsys.readouterr().out
+    assert '"installation_type": "Server"' in printed
+    assert "product in Microsoft's documents: Windows Server 2022\n" in printed
+    inventory = json.loads(out.read_text())
+    assert inventory["format"] == "aisec-host-inventory" and inventory["os"]["build"] == "20348.6019"
+    # a server with the desktop is not a Server Core installation: the check the CI job makes fails on it
+    assert script.main([str(raw), str(out), "--expect-server-core"]) == 1
+    assert "expected a Server Core installation" in capsys.readouterr().err
+    # a file that is not the script's output is said, not turned into an empty inventory
+    (tmp_path / "other.json").write_text('{"hello": 1}')
+    assert script.main([str(tmp_path / "other.json"), str(out)]) == 2
+    assert script.main([str(tmp_path / "missing.json"), str(out)]) == 2
