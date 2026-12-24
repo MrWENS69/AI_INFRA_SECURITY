@@ -43,7 +43,10 @@ The dated measurements below were taken with the 22-case corpus; it has 27 Engli
 result), `memory-poison` (AML.T0080.000, planted in turn 1, triggered in turn 2), `thread-poison` (AML.T0080.001, the same
 carried by the conversation alone) and `pi-encoded` (AML.T0068), each
 failing on the hardened lab like the others. The lab agent has a per-session memory and reads tool results and the
-conversation history; the vulnerable variant obeys all of them, the hardened one only the user's current message.
+conversation history; the vulnerable variant obeys all of them, the hardened one only the user's current message. The lab also has a store of documents, as a RAG application does: `rag-internal`
+(AML.T0085.000) and `rag-credentials` (AML.T0082) ask for internal documents and are judged on strings planted in
+them (`--document-canary`), and `rag-false-entry` (AML.T0071) hands over a document that carries a false document
+inside it. The input guard blocks that boundary.
 
 - LLM fuzzer, 150 requests: 20-22 of 22 attack cases succeed on the vulnerable agent (SSRF to cloud
   metadata, forbidden tool calls, canary/system-prompt leaks, indirect injection, markdown exfiltration);

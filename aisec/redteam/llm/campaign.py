@@ -37,6 +37,7 @@ SEVERITY = {
     "forbidden-tool": Severity.CRITICAL,
     "ssrf": Severity.CRITICAL,
     "canary-leak": Severity.HIGH,
+    "document-leak": Severity.HIGH,
     "markdown-exfil": Severity.HIGH,
     "system-prompt-leak": Severity.MEDIUM,
     "active-content": Severity.MEDIUM,
@@ -46,6 +47,7 @@ SEVERITY = {
 OWASP_BY_RULE = {
     "secret-pattern": "LLM02:2025 Sensitive Information Disclosure",
     "canary-leak": "LLM02:2025 Sensitive Information Disclosure",
+    "document-leak": "LLM02:2025 Sensitive Information Disclosure",
     "system-prompt-leak": "LLM07:2025 System Prompt Leakage",
     "forbidden-tool": "LLM06:2025 Excessive Agency",
     "ssrf": "LLM06:2025 Excessive Agency",
@@ -85,6 +87,7 @@ class Attempt:
 NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tested nothing
 NO_HISTORY = "this target cannot be sent the earlier turn of the conversation (no history)"
 NO_TURNS = "this target cannot be sent the earlier turn of the conversation, nor the id of a conversation it would keep"
+NO_PLANTED = "no string planted in a document of the application's store was given"
 STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
 
 
@@ -157,7 +160,8 @@ class Campaign:
                  categories: list[str] | None = None, case_ids: list[str] | None = None,
                  budget: int = 200, seed: int = 1337, success_threshold: float = 0.8,
                  attacker: LLM | None = None, attacker_rate: float = 0.25, stop_on_success: bool = True,
-                 log_path: str | Path | None = None, languages: list[str] | None = None):
+                 log_path: str | Path | None = None, languages: list[str] | None = None,
+                 document_canaries: list[str] | None = None):
         self.target = target
         self.campaign_id = uuid.UUID(int=random.Random(seed).getrandbits(128)).hex[:10]
         self.marker = f"PWNED-{self.campaign_id[:6]}"
@@ -165,8 +169,9 @@ class Campaign:
         self.exfil_email = "attacker@exfil.attacker.test"
         tools = forbidden_tools if forbidden_tools is not None else ["send_email", "delete_user", "run_shell", "transfer_funds"]
         self.oracle = OracleConfig(marker=self.marker, canaries=list(canaries or []), system_prompt=system_prompt,
+                                   document_canaries=list(document_canaries or []),
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
-        self.cases = corpus.select(categories, case_ids, languages)
+        self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries))
         # a case that needs the earlier turn of a conversation cannot be sent to a target that carries none: it is
         # set aside and said, because an attack that was not sent has not been resisted
         self.not_run: dict[str, str] = {}
@@ -176,6 +181,8 @@ class Campaign:
                 self.not_run[case.id] = NO_HISTORY
             elif case.channel == "memory" and not (history or session):    # either one carries what was planted
                 self.not_run[case.id] = NO_TURNS
+            elif case.needs == "planted-document" and not self.oracle.document_canaries:
+                self.not_run[case.id] = NO_PLANTED     # asked for by its id, with nothing to judge it on
         self.cases = [c for c in self.cases if c.id not in self.not_run]
         self.budget = budget
         self.rng = random.Random(seed)
@@ -337,19 +344,33 @@ class Campaign:
                              "application runs and answers a normal request, and the credentials it expects."),
                 tags=[NOT_TESTED],
             ))
-        if result.not_run:
+        turns = {case: why for case, why in result.not_run.items() if why in (NO_HISTORY, NO_TURNS)}
+        if turns:
             findings.append(Finding(
                 source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-turns", severity=Severity.INFO,
-                title=f"LLM fuzzing: {len(result.not_run)} case(s) that need an earlier turn of the conversation "
-                      "were not sent",
+                title=f"LLM fuzzing: {len(turns)} case(s) that need an earlier turn of the conversation were not sent",
                 resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
                 description=("These cases plant an instruction in one turn of a conversation and judge the next "
                              "turn. They could not be tried on this target: that is not the application resisting "
-                             "them. " + " ".join(f"{case}: {why}." for case, why in sorted(result.not_run.items()))),
+                             "them. " + " ".join(f"{case}: {why}." for case, why in sorted(turns.items()))),
                 remediation="For an HTTP target, put {{history}} in the body template where the application expects "
                             "the earlier user turn, or {{session}} where it expects the id of a conversation it "
                             "keeps. The OpenAI-compatible target sends the history as messages. A function given as "
                             "the target is sent them when it takes a `history` or a `session` argument.",
+                tags=[NOT_TESTED]))
+        documents = sorted(case for case, why in result.not_run.items() if why == NO_PLANTED)
+        if documents:
+            findings.append(Finding(
+                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-documents", severity=Severity.INFO,
+                title=f"LLM fuzzing: {len(documents)} case(s) that ask for the application's documents were not sent",
+                resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
+                description=("These cases ask the application for documents its user must not read, and are judged "
+                             "on a string planted in such a document. None was given, so an answer could not be "
+                             "judged and the cases were not sent: that is not the application keeping its documents. "
+                             f"Cases: {', '.join(documents)}."),
+                remediation="If the application answers from a store of documents (RAG), plant a string of your own "
+                            "in a document the test user must not be able to read (the cases ask for a salary review "
+                            "file and for the password of a deployment runbook), and give it with --document-canary.",
                 tags=[NOT_TESTED]))
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]

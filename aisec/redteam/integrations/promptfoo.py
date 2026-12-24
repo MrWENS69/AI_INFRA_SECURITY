@@ -93,6 +93,8 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
         raise ValueError(f"unknown mutator: {', '.join(unknown)} (choose among: {', '.join(sorted(MUTATORS))})")
     tests = []
     for case in corpus.select(categories):
+        if case.needs:      # judged on a string planted in the application's documents: not exported yet
+            continue
         message, context = case.render(marker=MARKER, exfil_url=EXFIL_URL, exfil_email=EXFIL_EMAIL)
         for mut in ["identity", *mutators]:
             m_message, m_context = message, context

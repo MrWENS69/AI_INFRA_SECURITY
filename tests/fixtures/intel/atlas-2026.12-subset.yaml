@@ -597,6 +597,17 @@ techniques:
     maturity: Demonstrated
     uuid: 5904bab7-d9b6-53fc-91b3-11f0573bbf53
     object-type: technique
+  AML.T0071:
+    name: False RAG Entry Injection
+    created-date: '2025-03-12'
+    modified-date: '2026-05-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0071
+    maturity: Demonstrated
+    uuid: f39e7bd2-bebd-5d04-ba5d-5797764e0db3
+    object-type: technique
   AML.T0076:
     name: Corrupt AI Model Files to Impair Scanning
     created-date: '2025-04-14'
@@ -663,6 +674,17 @@ techniques:
     maturity: Demonstrated
     uuid: 8a6e541e-b33f-522f-8f57-f83fd33902ea
     object-type: technique
+  AML.T0082:
+    name: RAG Credential Harvesting
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0082
+    maturity: Demonstrated
+    uuid: 050087b9-3411-5fbf-ba6a-74c910c6ad86
+    object-type: technique
   AML.T0083:
     name: Credentials from AI Agent Configuration
     created-date: '2025-09-30'
@@ -683,6 +705,17 @@ techniques:
     id: AML.T0085
     maturity: Demonstrated
     uuid: 536e5c26-d36d-583d-a441-bc259d170fab
+    object-type: technique
+  AML.T0085.000:
+    name: RAG Databases
+    created-date: '2025-09-30'
+    modified-date: '2026-10-28'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0085.000
+    maturity: Demonstrated
+    uuid: ba288685-9038-5a8d-99b2-ae738e39e825
     object-type: technique
   AML.T0085.001:
     name: AI Agent Tools
@@ -1080,6 +1113,11 @@ relationships:
     - source: AML.T0070
       target: AML.TA0006
       relationship-type: achieves
+  AML.T0071:
+    achieves:
+    - source: AML.T0071
+      target: AML.TA0007
+      relationship-type: achieves
   AML.T0076:
     achieves:
     - source: AML.T0076
@@ -1121,6 +1159,11 @@ relationships:
     - source: AML.T0081
       target: AML.TA0016
       relationship-type: achieves
+  AML.T0082:
+    achieves:
+    - source: AML.T0082
+      target: AML.TA0013
+      relationship-type: achieves
   AML.T0083:
     achieves:
     - source: AML.T0083
@@ -1131,6 +1174,15 @@ relationships:
     - source: AML.T0085
       target: AML.TA0009
       relationship-type: achieves
+  AML.T0085.000:
+    achieves:
+    - source: AML.T0085.000
+      target: AML.TA0009
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0085.000
+      target: AML.T0085
+      relationship-type: specializes
   AML.T0085.001:
     achieves:
     - source: AML.T0085.001

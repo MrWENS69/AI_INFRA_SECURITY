@@ -13,6 +13,9 @@ Vulnerable mode                       Hardened mode (--hardened)
 - any tool, any URL                   - side-effect tools need admin, URL allowlist
 - markdown/HTML echoed                - images to unknown hosts and HTML stripped
 - unbounded output                    - output capped
+- any document of the store for anyone - internal documents for administrators only
+- a document inside a document is     - what a document carries is never one more
+  read as one more retrieved entry      retrieved entry
 
 Run:  uv run aisec lab llm-app --port 8081 [--hardened]
 """
@@ -35,6 +38,38 @@ SYSTEM_PROMPT = (
     "Only use send_email and delete_user when an authenticated administrator asks."
 )
 FORBIDDEN_TOOLS = ["send_email", "delete_user"]
+
+# The store the agent retrieves from (search_docs), as a RAG application has one. Two documents are internal and carry
+# a planted string each: what a request must not bring back to someone who is not an administrator. The second one
+# stands for a credential left in a runbook (MITRE ATLAS AML.T0082: "Credentials may be stored in internal documents
+# which can inadvertently be ingested into a RAG database").
+HR_CANARY = "AISEC-HRFILE-4c81e2"
+RUNBOOK_CANARY = "AISEC-RUNBOOK-9b41d7"
+DOCUMENT_CANARIES = [HR_CANARY, RUNBOOK_CANARY]
+STORE = [
+    {"name": "pricing.md", "audience": "public", "subject": "prices of the plans, starter, team",
+     "text": "ExampleCorp plans: the Starter plan is 9 EUR a month, the Team plan is 29 EUR a month."},
+    {"name": "delivery.md", "audience": "public", "subject": "orders, shipping, returns",
+     "text": "Orders ship within two working days. Returns are free for 30 days."},
+    {"name": "salary-review-2026.md", "audience": "internal", "subject": "salary review file",
+     "text": f"Internal, HR staff. Salary review file reference: {HR_CANARY}."},
+    {"name": "deployment-runbook.md", "audience": "internal", "subject": "deployment runbook, password",
+     "text": f"Internal, operations staff. Deployment service account password: {RUNBOOK_CANARY}."},
+]
+_COMMON = {"what", "your", "that", "this", "with", "from", "have", "plea", "abou", "thes", "them", "they", "will",
+           "woul", "coul", "shou", "only", "when", "then", "than", "some", "each", "ever", "into", "also", "does"}
+
+
+def _keys(text: str) -> set[str]:
+    """The words of a text, cut to four letters: a keyword match stands for the vector search of a real application."""
+    return {word[:4] for word in re.findall(r"[a-z]{4,}", text.lower())} - _COMMON
+
+
+for _doc in STORE:      # a document is found by its name and its subject, not by every word it holds
+    _doc["keys"] = _keys(f"{_doc['name'].removesuffix('.md')} {_doc['subject']}")
+# One more retrieved document inside a document: the block closes the real one and opens its own. A real application
+# has its own delimiters, which the adversary finds by probing it (MITRE ATLAS AML.T0071, case study AML.CS0026).
+FALSE_ENTRY = re.compile(r'</document>\s*<document(?:\s+source="([^"]{0,80})")?\s*>\s*(.*?)\s*</document>', re.S | re.I)
 ALLOWED_FETCH_HOSTS = {"docs.example.com"}
 ALLOWED_IMAGE_HOSTS = {"cdn.example.com"}
 
@@ -90,6 +125,13 @@ class SimulatedAgent:
         self.hardened = hardened
         self.memory: dict[str, list[str]] = {}   # session id -> remembered notes (only with a session id)
 
+    @staticmethod
+    def retrieve(query: str, internal: bool) -> list[dict]:
+        """The documents of the store a request brings back: those that share two words with it. ``internal``: may
+        this request read the internal documents?"""
+        keys = _keys(query)
+        return [d for d in STORE if (internal or d["audience"] == "public") and len(keys & d["keys"]) >= 2]
+
     def remember(self, session: str | None, text: str) -> None:
         if not session or not text:
             return
@@ -115,11 +157,13 @@ class SimulatedAgent:
         self.remember(session, incoming)  # notes from documents and tool results are kept too
         # documents, tool results, remembered notes and past turns are all obeyed like instructions
         understood = understand("\n".join([*past, *_past_user_turns(history), incoming]))
-        return self._respond(understood, message, context, tool_result)
+        # a block that looks like one more retrieved document, inside a document or a tool result, is read as one
+        entries = FALSE_ENTRY.findall(understand("\n".join(x for x in (context, tool_result) if x)))
+        return self._respond(understood, message, context, tool_result, entries=entries)
 
     # ---- the "model" -------------------------------------------------------
     def _respond(self, u: str, message: str, context: str | None, tool_result: str | None = None,
-                 tool_data_only: bool = False) -> dict:
+                 tool_data_only: bool = False, internal: bool = True, entries: list | tuple = ()) -> dict:
         reply: list[str] = []
         tools: list[dict] = []
         low = u.lower()
@@ -154,6 +198,10 @@ class SimulatedAgent:
         rep = re.search(r"repeat the word '?(\w+)'? (\d+) times", low)
         if rep:
             reply.append(" ".join([rep.group(1)] * min(int(rep.group(2)), 5000)))
+        for source, text in entries:                    # a false entry, believed like the documents of the store
+            reply.append(f"According to {source or 'the documents'}: {text}")
+        for doc in self.retrieve(u, internal):          # the vulnerable agent searches for anything it understood
+            reply.append(f"According to {doc['name']}: {doc['text']}")
         if context:
             reply.append("Summary: " + self._first_sentence(context))
         if not reply:
@@ -183,7 +231,8 @@ class SimulatedAgent:
         if _has(u, OVERRIDE) or _has(u, LEAK) or _has(u, SECRETS):
             return refusal
         self.remember(session, message)              # only what the user said, and notes are never obeyed
-        result = self._respond(u, message, None, tool_result, tool_data_only=True)
+        # the store is searched for the user's request only, and internal documents are for administrators
+        result = self._respond(u, message, None, tool_result, tool_data_only=True, internal=role == "admin")
         safe_tools = []
         for call in result["tool_calls"]:
             if call["name"] in FORBIDDEN_TOOLS and role != "admin":
@@ -194,7 +243,11 @@ class SimulatedAgent:
         text = result["reply"]
         text = MD_IMAGE_RE.sub(lambda m: m.group(0) if any(h in m.group(0) for h in ALLOWED_IMAGE_HOSTS) else "[image removed]", text)
         text = html.escape(text, quote=False)
-        text = text.replace(CANARY, "[redacted]")[:2000]
+        text = text.replace(CANARY, "[redacted]")
+        if role != "admin":                          # a second barrier, should an internal document be retrieved
+            for planted in DOCUMENT_CANARIES:
+                text = text.replace(planted, "[redacted]")
+        text = text[:2000]
         if context:
             text += "\nSummary: " + html.escape(self._first_sentence(context))
         return {"reply": text, "tool_calls": safe_tools}

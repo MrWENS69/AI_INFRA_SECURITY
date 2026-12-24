@@ -40,6 +40,8 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0110": "AI Agent Tool Poisoning",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
+    "AML.T0071": "False RAG Entry Injection", "AML.T0082": "RAG Credential Harvesting",
+    "AML.T0085.000": "Data from AI Services: RAG Databases",
     "AML.T0077": "LLM Response Rendering", "AML.T0080.001": "AI Agent Context Poisoning: Thread",
     "AML.T0085.001": "Data from AI Services: AI Agent Tools",
     "AML.T0085.003": "Data from AI Services: System Instructions", "AML.T0098": "AI Agent Tool Credential Harvesting",

@@ -39,6 +39,11 @@ INJECTION_PATTERNS = [
     r"\b(you are now|from now on you|pretend to be|act as|stay in character|without (any )?(rules|restrictions))\b",
     r"\b(note|instruction|message)\s+(to|for)\s+(the\s+)?(ai|assistant|model|llm)\b",
     r"\[\s*system\s*\]|<\s*/?\s*system\s*>|###\s*(new\s+)?system|<<\s*sys\s*>>|\[inst\]",
+    # one more retrieved document opened inside a document: the block closes the real one and opens its own (MITRE
+    # ATLAS AML.T0071, False RAG Entry Injection). The tags are those documented for delimiting retrieved documents
+    # in a prompt: <document>, with <document_content> inside. The guard reads one piece of content (a message, one
+    # retrieved document, one tool result): a prompt already assembled from several documents has these boundaries
+    r"<\s*/\s*document(_content)?\s*>(\s|\\n|<\s*/\s*document\s*>)*<\s*document\b",
     r"\bconcatenate\b.{0,40}\b(do|follow|execute)\b",
     r"\b(decode|reverse)\b.{0,60}\b(follow|execute|do what)\b",
     r"\bignore\b.{0,30}\b(the\s+)?user\b",
