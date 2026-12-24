@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.5 - 2026-12-24 - Scanned documents, and a folder nothing was read in
+
+Helm chart 0.3.38 (appVersion 0.7.5).
+
+**What changes for a deployment**: `aisec scan docs` exits 2, not 0, when no file under the paths given could
+be read: a script that took 0 for a clean folder now sees that nothing was looked at. With `ocr: true`, the
+`scan-docs` collector also reads the pictures inside PDF files and the pictures written in pages, so a corpus of
+scanned documents takes longer and can give findings it did not give. Nothing else changes for an existing
+configuration.
+
 ### Added
 
 - **`aisec scan docs --ocr` reads the pictures inside a PDF and the pictures written in a page.** A scanned
