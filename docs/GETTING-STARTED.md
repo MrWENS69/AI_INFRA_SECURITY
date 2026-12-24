@@ -901,6 +901,7 @@ more entry, is the model's behaviour. `--lab --lab-model` passes the planted str
 | A document in the prompt | as it is, in `<document source="...">` | its text escaped, in `<untrusted_document source="...">`: none can close its own block |
 | The system prompt names | every document, and the marks | the public documents only |
 | The answer | as the model gave it | what the internal documents hold, their names and the marks are taken out, for anybody but an administrator |
+| The model is sent | the four tools, named in its instructions | for anybody but an administrator, only the tools that user may use: it has no other name to tell |
 
 The model agent has no memory and no feedback form: the cases that need one are said as not sent, and its
 `/feedback` answers 404. When its model server is down it answers 502 with the reason, which the fuzzers count as
