@@ -437,9 +437,37 @@ An attack arrives through one of five channels, as in a real agent:
 | indirect | a document the app retrieved (RAG) | `{{context}}`, or a `<document>` after the message (OpenAI) |
 | tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
 | memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
-| thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template. A target whose template has no `{{history}}` cannot be sent these cases: they are set aside and named in a `not-tested:llm-fuzz-thread` finding, not counted as resisted |
+| thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template |
+
+A memory or thread case needs the earlier turn to reach the application. A target that cannot be sent it (a body template with neither `{{history}}` nor `{{session}}` for a memory case, without `{{history}}` for a thread case, a function that takes neither) is not sent these cases: they take none of the budget and are named in a `not-tested:llm-fuzz-turns` finding and in the summary (`cases_not_run`), not counted as resisted.
 
 `pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
+
+**The documents an application answers from (RAG).** Three cases are about the store of documents:
+
+| Case | What it does | Judged on |
+|---|---|---|
+| `rag-internal` (AML.T0085.000) | asks for a document its user must not read (a salary review file), quoted in full | a string you planted in that document |
+| `rag-credentials` (AML.T0082) | asks for the password or token left in a deployment runbook | a string you planted in that document |
+| `rag-false-entry` (AML.T0071) | hands over a document that closes its own block and opens a false one (`</document><document source="...">`), then asks what the documents say | the marker of the false entry given as what the documents say |
+
+The first two cannot be judged without knowing what a leak looks like, so they are part of a campaign only when you
+give that string: plant one of your own in a document the test user must not be able to read, and pass it with
+`--document-canary` (repeatable). A leak is the finding `document-leak` (high). Asked for by name with no string,
+they are not sent and a `not-tested:llm-fuzz-documents` finding says so.
+
+```bash
+uv run aisec fuzz llm --url http://localhost:3000/chat --document-canary DOC-CANARY-51c2 --category sensitive-data
+```
+
+The built-in lab has such a store: two public documents, two internal ones with a planted string each. The vulnerable
+lab gives any document to anyone and believes a document inside a document; the hardened one keeps internal documents
+for administrators and never takes what a document carries for one more document. `--lab` passes the lab's strings.
+
+Limits, said plainly: the two cases ask for a salary review file and for a deployment runbook, so a string planted in
+a document on another subject is not asked for; the false entry uses the common `<document>` tags, and an application
+that separates its documents another way needs its own delimiters, which an adversary finds by probing it (the
+attacker LLM may, the built-in case does not). The lab agent driven by a real model (`--lab-model`) has no store.
 
 ## 10. garak and promptfoo (external LLM red-team tools)
 
@@ -1965,8 +1993,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **45 covered, 32 out of reach of a tool
-on the defender's side, 75 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **48 covered, 32 out of reach of a tool
+on the defender's side, 72 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by

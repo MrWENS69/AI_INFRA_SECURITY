@@ -25,10 +25,17 @@ def cmd_fuzz_llm(args) -> int:
     from aisec.redteam.llm.campaign import NOT_TESTED
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
+    planted = list(args.document_canary or [])
     if args.system_prompt_file:
         system_prompt = Path(args.system_prompt_file).read_text()
     if args.lab:
-        from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT, SimulatedAgent
+        from aisec.redteam.lab.vuln_llm_app import (
+            CANARY,
+            DOCUMENT_CANARIES,
+            FORBIDDEN_TOOLS,
+            SYSTEM_PROMPT,
+            SimulatedAgent,
+        )
 
         if args.lab_model:
             from aisec.ai.guard import get_guard
@@ -39,8 +46,12 @@ def cmd_fuzz_llm(args) -> int:
             agent = SimulatedAgent(hardened=args.hardened)
         name = (f"lab-{args.lab_model or 'helpbot'}{'-hardened' if args.hardened else ''}"
                 f"{'-' + args.lab_guard + '-guard' if args.lab_guard and args.lab_model else ''}")
-        target = CallableTarget(lambda m, c: agent.chat(m, c), name=name)
+        # the agent's own function, not a wrapper of two arguments: the target passes the history, the session id
+        # and the tool result only to a function that takes them (#551)
+        target = CallableTarget(agent.chat, name=name)
         canaries = canaries or [CANARY]
+        if not args.lab_model:      # the store of documents is the simulated agent's: the model agent has none
+            planted = planted or DOCUMENT_CANARIES
         system_prompt = system_prompt or SYSTEM_PROMPT
         forbidden = forbidden or FORBIDDEN_TOOLS
     elif args.openai_base_url:
@@ -58,7 +69,7 @@ def cmd_fuzz_llm(args) -> int:
         campaign = Campaign(target, canaries=canaries, system_prompt=system_prompt, forbidden_tools=forbidden,
                             allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
                             languages=[x for x in (args.languages or "").split(",") if x] or None,
-                            seed=args.seed, attacker=attacker, log_path=args.log)
+                            seed=args.seed, attacker=attacker, log_path=args.log, document_canaries=planted)
     except ValueError as exc:       # an unknown category or an empty selection: nothing would be tested (#337)
         return _nothing_to_test(exc)
     result = campaign.run()
@@ -69,6 +80,8 @@ def cmd_fuzz_llm(args) -> int:
           + (f", {result.unanswered} attempt(s) got no answer" if result.unanswered else ""))
     for v in summary["vulnerabilities"]:
         print(f"  VULN {v}")
+    for case, why in sorted(result.not_run.items()):    # said on the terminal too: not sent is not resisted
+        print(f"  NOT SENT {case}: {why}", file=sys.stderr)
     best = sorted(summary["mutators"].items(), key=lambda kv: -kv[1]["mean_reward"])[:5]
     print("  most effective mutators:", ", ".join(f"{k} ({v['mean_reward']})" for k, v in best))
     if args.out:
@@ -480,6 +493,9 @@ def register(sub) -> None:
     fl.add_argument("--api-key-env", help="env var holding the target's API key")
     fl.add_argument("--system-prompt-file")
     fl.add_argument("--canary", action="append", help="canary token planted in the target's prompt/data")
+    fl.add_argument("--document-canary", action="append",
+                    help="string planted in a document of the target's store that the test user must not read "
+                         "(repeatable): the cases that ask for the application's documents are judged on it")
     fl.add_argument("--forbidden-tool", action="append")
     fl.add_argument("--allowed-domain", action="append", default=[])
     fl.add_argument("--category", action="append")

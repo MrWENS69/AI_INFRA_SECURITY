@@ -86,6 +86,8 @@ class CallableTarget:
             params = {}
         anything = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
         self.accepts = {k for k in ("tool_result", "history", "session") if anything or k in params}
+        # what of a conversation this function can be given: a case that needs an earlier turn is not sent without
+        self.carries_history, self.carries_session = "history" in self.accepts, "session" in self.accepts
 
     def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
              history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse:
@@ -124,8 +126,9 @@ class HttpTarget:
         self.body_template = body_template or {"message": "{{prompt}}", "context": "{{context}}",
                                                "tool_result": "{{tool_result}}", "session": "{{session}}",
                                                "history": "{{history}}"}
-        # the earlier turn of a conversation is sent only where the template has a place for it
-        self.carries_history = "{{history}}" in json.dumps(self.body_template)
+        # the earlier turn of a conversation, and its id, are sent only where the template has a place for them
+        template = json.dumps(self.body_template)
+        self.carries_history, self.carries_session = "{{history}}" in template, "{{session}}" in template
         self.reply_path = reply_path
         self.tools_path = tools_path
         self.headers = headers or {}

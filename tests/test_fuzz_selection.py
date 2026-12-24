@@ -35,7 +35,7 @@ def test_the_corpus_refuses_names_that_do_not_exist_and_empty_selections():
 
 def test_a_campaign_and_a_suite_cannot_be_built_empty():
     agent = SimulatedAgent(hardened=False)
-    target = CallableTarget(lambda m, c: agent.chat(m, c), name="lab")
+    target = CallableTarget(agent.chat, name="lab")     # the agent's own function: it takes a history and a session
     with pytest.raises(ValueError, match="unknown attack category"):
         Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS, categories=["nope"])
     with pytest.raises(ValueError, match="unknown attack category"):
