@@ -55,7 +55,8 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     write("agent_config", instructed, "files that instruct coding agents (AGENTS.md, CLAUDE.md, rules, settings)",
           len(instructed["files"]))
     loads = hub_models.scan([root], exclude)
-    write("hub_models", loads, "Hugging Face models loaded by the code", len(loads["models"]))
+    write("hub_models", loads, "Hugging Face models and datasets loaded by the code",
+          len(loads["models"]) + len(loads["datasets"]))
     if hub and loads["models"]:  # network: the Hub's API, only with --hub
         from aisec.collectors.ai import huggingface
 

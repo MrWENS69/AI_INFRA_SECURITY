@@ -2011,8 +2011,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **57 covered, 32 out of reach of a tool
-on the defender's side, 63 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **70 covered, 35 out of reach of a tool
+on the defender's side, 47 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -2021,7 +2021,8 @@ on the defender's side, 63 gaps.**
   counted as covered, and it is not a gap to fill. Two reasons, both in ATLAS's own words: the adversary's own
   preparation (a technique all of whose tactics are Resource Development, "trying to establish resources they can
   use to support operations", or AI Attack Adaptation), and a few techniques named one by one with their reason
-  (harms "external to that system", the physical world, hardware). The summary lists each with its reason.
+  (harms "external to that system", the physical world, hardware, trust signals that are real, the memory of a
+  running model, signals read from outside). The summary lists each with its reason.
 - **Gaps** are what a tool could see and aisec does not. They are the honest measure of what is left.
 
 ### Container images and infrastructure as code (`aisec scan image`, `aisec scan iac`)
@@ -3419,9 +3420,24 @@ repositories as above. `aisec audit ai --hub` does the same in the audit, and th
 loads of 12 repositories in their code, docs and tests, none pinned.
 
 ```bash
-uv run aisec scan model --from-code ~/code/rag-app            # offline: which models, pinned or not
-uv run aisec scan model --from-code ~/code/rag-app --hub      # and what their repositories would bring in
+uv run aisec scan model --from-code ~/code/rag-app            # offline: which models and datasets, pinned or not
+uv run aisec scan model --from-code ~/code/rag-app --hub      # and what the models' repositories would bring in
 ```
+
+The same pass reads two more things in the code:
+
+- **Datasets.** `load_dataset("org/name")`, `load_dataset_builder(...)`, and `hf_hub_download` /
+  `snapshot_download` with `repo_type="dataset"`. One loaded without `revision=` pinned to a commit gives
+  `hub-dataset-revision-unpinned` (low; medium with `trust_remote_code=True`): the library's default is the main
+  branch, so the data a training, an evaluation or an index reads is whatever the repository holds that day. Two
+  limits, on purpose: a dataset named without a namespace (`"squad"`, `"csv"`) is not looked at, because the same
+  argument names a builder that reads local files; and `"data/train"` that is a folder beside the code is that
+  folder, as it is for the library. A repository whose name sits in a variable is not seen: only literals are.
+- **Models published without their restrictions.** A model whose name says `abliterated`, `uncensored` or
+  `decensored` gives `hub-model-restrictions-removed` (medium), pinned or not: that is how publishers on the Hub
+  mark a model whose refusals were removed from its weights. It answers what the original refuses with no jailbreak
+  prompt, so whatever the application counted on the model to refuse is no longer refused. The word is read in the
+  model's name, not in its owner's. A model modified the same way under a plain name is not seen.
 ## 28. AI agents in GitHub Actions (`aisec scan workflows`)
 
 An agent in a workflow that reacts to issues, comments or pull requests reads attacker-written text as

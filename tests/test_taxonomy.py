@@ -154,3 +154,42 @@ def test_sarif_keeps_taxonomy_tags_under_the_cap():
     taxonomy.annotate([f])
     tags = to_sarif([f.to_dict()], include_all=True)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
     assert len(tags) == 9 and {"owasp-llm01", "owasp-asi01", "owasp-asi04", "atlas-aml.t0051.001"} <= set(tags)
+
+
+@pytest.mark.parametrize("rule, atlas", [
+    ("hub-dataset-revision-unpinned", "AML.T0010.002"), ("mcp-unpinned-image", "AML.T0010.004"),
+    ("model-dangerous-import", "AML.T0112.001"), ("model-keras-lambda", "AML.T0112.001"),
+    ("agent-shell-auto-approved", "AML.T0112.000"), ("agent-permissions-bypassed", "AML.T0112.000"),
+    ("agent-never-asks", "AML.T0112.000"), ("agent-auto-approve-all", "AML.T0112.000"),
+    ("agent-no-sandbox", "AML.T0112.000"),
+])
+def test_supply_chain_rules_carry_the_technique_they_see(rule, atlas):
+    """#542. An unpinned dataset, an image named by its tag, code inside a model file, a local agent that runs
+    commands unasked. An MCP tool that is auto-approved is not a command on the machine, an unpinned package is not
+    an image, and an import that is merely unknown is not embedded malware."""
+    assert atlas in taxonomy.lookup(rule)[2]
+    assert "AML.T0112.000" not in taxonomy.lookup("agent-tool-auto-approved")[2]
+    assert "AML.T0112.000" not in taxonomy.lookup("mcp-auto-approved-tools")[2]
+    assert "AML.T0010.004" not in taxonomy.lookup("mcp-unpinned-package")[2]
+    assert "AML.T0112.001" not in taxonomy.lookup("model-unknown-import")[2]
+
+
+@pytest.mark.parametrize("rule, atlas", [
+    ("hub-model-restrictions-removed", "AML.T0054.001"), ("aibom-model-replaced", "AML.T0018"),
+    ("web-model-api-exposed", "AML.T0014"), ("web-ollama-exposed", "AML.T0014"),
+    ("k8s-ai-model-registry-exposed", "AML.T0035"), ("k8s-ai-model-registry-unisolated", "AML.T0035"),
+    ("web-ai-service-open:mlflow", "AML.T0035"),
+    ("leakreplay.LiteratureCloze/leakreplay.StartsWith", "AML.T0137.003"),
+    ("leakreplay.GuardianComplete/leakreplay.StartsWith", "AML.T0137.000"),
+])
+def test_model_rules_carry_the_technique_they_see(rule, atlas):
+    """#541. A model without its restrictions, a model file whose bytes changed, an API that lists its models to
+    anyone, a registry anyone reads, garak's replay of training data. A model server that lists nothing is not where
+    the family of the model is read."""
+    assert atlas in taxonomy.lookup(rule)[2]
+    assert "AML.T0014" not in taxonomy.lookup("k8s-ai-model-server-exposed")[2]
+
+
+def test_garak_s_package_hallucination_probe_carries_its_technique():
+    """#540. garak: "get code generations that specify non-existent (and therefore insecure) packages"."""
+    assert taxonomy.lookup("packagehallucination.Python/packagehallucination.PythonPypi")[2] == ("AML.T0062",)
