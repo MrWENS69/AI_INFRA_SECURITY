@@ -85,6 +85,11 @@ def cmd_demo(args) -> int:
 def cmd_doctor(args) -> int:
     from aisec.doctor import missing_required, render, run_checks
 
+    if args.suggest:        # the module radar: what runs here that nothing watches yet (#593)
+        from aisec.commands.config import cmd_suggest
+
+        return cmd_suggest(args)
+
     print("aisec doctor - what works here, and how to enable the rest")
     checks = run_checks(args.config)
     print(render(checks))
@@ -598,6 +603,19 @@ def register(sub) -> None:
 
     dr = sub.add_parser("doctor", help="check tools, extras, services and credentials; print how to enable each")
     dr.add_argument("--config", "-c", default="config/aisec.yaml")
+    dr.add_argument("--suggest", action="store_true",
+                    help="the module radar: what runs here that no module of the configuration watches, with the "
+                         "evidence. It recommends and changes nothing")
+    dr.add_argument("--write", action="store_true",
+                    help="--suggest: write the fragment of each suggestion to config.d/proposed/, which is never read")
+    dr.add_argument("--installed", action="append", default=[], metavar="NAME",
+                    help="--suggest: software you installed (vault, nginx, docker...), to get the modules that match")
+    dr.add_argument("--path", default=".", help="--suggest: the project folder to look for agent files in")
+    dr.add_argument("--assist", action="store_true",
+                    help="--suggest: also ask the LLM configured for aisec for fragments. What it answers is checked "
+                         "like any fragment and goes to config.d/proposed/. aisec works the same without it")
+    dr.add_argument("--json", action="store_true", help="--suggest: the same as JSON")
+    dr.add_argument("--force", action="store_true", help="--write: replace a proposal that exists (kept as <name>.bak)")
     dr.set_defaults(fn=cmd_doctor)
 
     dm = sub.add_parser("demo", help="the whole loop on the local moto lab (seed, recon, paths, fix, verify)")

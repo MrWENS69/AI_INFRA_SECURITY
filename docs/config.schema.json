@@ -119,6 +119,15 @@
         "null"
       ]
     },
+    "radar": {
+      "enum": [
+        "off",
+        "suggest",
+        "enable-read-only",
+        "",
+        null
+      ]
+    },
     "scope": {
       "type": [
         "array",

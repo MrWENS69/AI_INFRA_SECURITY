@@ -44,6 +44,16 @@ minor version may change Python import paths, never the command line without a n
   reads or sends requests to a target, what it needs, and its fragment. `aisec modules` shows the state of each in
   your configuration and on the machine, `aisec modules show <id>` its details, `aisec modules enable <id>` writes
   its fragment. Nothing is installed by aisec: what is missing is named, with how to get it. (#591)
+- **The module radar** (`aisec doctor --suggest`, and a section of each cycle's report): what runs here that no
+  module of the configuration watches yet, with the evidence. It reads this machine, the last inventory of each
+  `recon-host` collector (containers, listening ports) and what is declared with `--installed`. Supervised by
+  default: it recommends, lists what each module needs (programs, variables by name with the least permission
+  of each, set or not), and `--write` puts the fragments in `config.d/proposed/`, which is never read. With
+  `radar: enable-read-only` in `aisec.yaml`, a cycle turns on by itself the modules the table marks as safe
+  (`known-vulnerabilities`, `runtime-falco`) and those only, each logged in the audit trail. (#593)
+- **An optional LLM for the setup** (`--assist` on `aisec init` and `aisec doctor --suggest`): what it proposes is
+  checked like any fragment (never `authorized: true`, no credential) and written to `config.d/proposed/`. aisec
+  is the same without one. (#591)
 - **A type for every collector setting, and a schema generated from it.** `aisec config schema` (and `--fragment`)
   prints the JSON Schema of the configuration, kept in `docs/config.schema.json` and `docs/config.d.schema.json`
   for an editor. A test keeps the schema, the check and the settings of the collectors in step. (#591)

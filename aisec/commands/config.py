@@ -76,6 +76,9 @@ def register(sub) -> None:
     i.add_argument("--module", action="append", default=[], help="one module by its id (repeatable; `aisec modules`)")
     i.add_argument("--data", help="the folder of the knowledge base and the reports (the image: /data)")
     i.add_argument("--force", action="store_true", help="replace files that exist; each is kept as <name>.bak")
+    i.add_argument("--assist", action="store_true",
+                   help="also ask the LLM configured for aisec for fragments; what it answers is checked like any "
+                        "fragment and goes to config.d/proposed/, which is never read. Optional: init is the same without")
     i.set_defaults(fn=cmd_init)
 
     m = sub.add_parser("modules", help="what aisec can watch: every module, its state here, what it needs")
@@ -220,6 +223,102 @@ def cmd_modules_enable(args) -> int:
     return 0
 
 
+def _assist(main: Path, found: dict, suggestions, force: bool) -> None:
+    """The optional LLM: fragments it proposes, checked like any fragment, written where nothing reads them."""
+    from aisec import catalogue, radar
+    from aisec.core.llm import get_llm
+
+    llm = get_llm()
+    if llm.name == "none":
+        print("--assist: no LLM is configured (AISEC_LLM=ollama or anthropic). Nothing was asked; everything above "
+              "works without one.")
+        return
+    kept, dropped = radar.assist(llm, found, suggestions)
+    for why in dropped:
+        print(f"  dropped, not written: {why}")
+    try:
+        for path in radar.propose_assisted(main, kept, force=force):
+            print(f"  proposed by the LLM ({llm.name}), not read until you move it up a folder: {path}")
+    except catalogue.Exists as exc:
+        _refused(exc)
+
+
+def cmd_suggest(args) -> int:
+    """`aisec doctor --suggest`: the module radar. It recommends; with --write it writes proposals nothing reads."""
+    from aisec import catalogue, radar, settings
+    from aisec.core.kb import KnowledgeBase
+
+    main = Path(args.config)
+    loaded = settings.load(main, placeholders=True) if main.is_file() else None
+    kb = None
+    if loaded and Path(str(loaded.data.get("kb_path", "data/aisec.db"))).is_file():
+        kb = KnowledgeBase.read_only(str(loaded.data.get("kb_path", "data/aisec.db")))
+    found = catalogue.discover(args.path)
+    try:
+        inventories = radar.host_inventories(loaded, kb)
+    finally:
+        if kb is not None:
+            kb.close()
+    suggestions = radar.scan(loaded, found, inventories, declared=args.installed, root=args.path)
+    not_known = radar.unknown(args.installed)
+    needs = radar.prerequisites(loaded)
+    if args.json:
+        print(json.dumps({
+            "suggestions": [{"module": s.module.id, "title": s.module.title, "mode": s.module.mode, "why": s.why,
+                             "left": s.left, "missing": s.missing, "safe": s.safe, "fragment": s.fragment,
+                             "variables": [{"name": n, "set": is_set, "why": why, "permission": perm}
+                                           for n, is_set, why, perm in s.variables]} for s in suggestions],
+            "declared_not_known": not_known, "prerequisites": needs,
+            "looked_at": {"machine": found, "host_inventories": sorted(inventories)}}, indent=2))
+    else:
+        print("aisec doctor --suggest - what runs here that no module watches yet")
+        print(f"  looked at: this machine ({len(found['programs'])} program(s), {len(found['files'])} file(s), "
+              + ("listening ports not read" if found["ports"] is None else f"{len(found['ports'])} listening port(s)")
+              + f"), {len(inventories)} host inventory(ies)" + (f", declared: {', '.join(args.installed)}" if args.installed else ""))
+        if not main.is_file():
+            print(f"  no configuration at {main}: every module is new (`aisec init` writes one)")
+        for name in not_known:
+            print(f"  !! no module is known for {name!r}: nothing is suggested for it (`aisec modules` lists them all)")
+        if not suggestions:
+            print("nothing to add: every module that fits what was found is in the configuration")
+        for s in suggestions:
+            print(f"\n++ {s.module.id}: {s.module.title} ({s.module.mode})")
+            for why in s.why:
+                print(f"     because {why}")
+            if s.module.mode == "active":
+                print("     it sends requests to a target: `authorized: true` stays yours to write, for a target you own")
+            for lack in s.missing:
+                print(f"     !! this installation lacks {lack}")
+            for name, is_set, why, permission in s.variables:
+                print(f"     reads {name} ({'set' if is_set else 'not set'}): {why}. Least permission: {permission}.")
+            print("     to fill: " + (", ".join(s.left) if s.left else "nothing, the evidence fills its fragment"))
+            print(f"     to review it: --write puts this fragment, filled as above, in config.d/proposed/{s.module.file}; "
+                  "move it up a folder to turn it on" + ("" if main.is_file() else " (after `aisec init`)"))
+        if needs:
+            print("\nprerequisites of what is already turned on:")
+            for need in needs:
+                for lack in need["missing"]:
+                    print(f"  !! {need['module']}: this installation lacks {lack}")
+                if need["unset"]:
+                    print(f"     {need['module']}: not set: {', '.join(need['unset'])} (`aisec modules show {need['module']}` "
+                          "says what each is for)")
+    if args.write and suggestions:
+        if not main.is_file():
+            print(f"nothing was written: {main} is not there (`aisec init --dir {main.parent}` writes it)", file=sys.stderr)
+            return 2
+        try:
+            for path in radar.propose(main, suggestions, force=args.force):
+                print(f"  proposal written, not read until you move it up a folder: {path}")
+        except catalogue.Exists as exc:
+            return _refused(exc)
+    if args.assist:
+        if not main.is_file():
+            print(f"--assist: {main} is not there, so there is nowhere to write a proposal", file=sys.stderr)
+            return 2
+        _assist(main, found, suggestions, args.force)
+    return 0
+
+
 def _ask(found: dict, reasons: dict[str, str]) -> list[str] | None:
     """The profiles to set up, asked on a terminal. None: the answer was to stop."""
     from aisec.core import modules
@@ -282,4 +381,7 @@ def cmd_init(args) -> int:
     if any(m.variables for m in picked):
         print(f"the variables these modules read are named in {directory / 'aisec.env'}, with the least permission of each")
     print(f"then: aisec config check -c {directory / 'aisec.yaml'}  |  other modules: aisec modules")
+    if args.assist:
+        found = catalogue.discover()
+        _assist(directory / "aisec.yaml", found, [], args.force)
     return 0

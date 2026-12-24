@@ -45,6 +45,9 @@ SINGLE = {
     "accepted_risks": "text", "llm_model": "text", "notify": "flag",
     "fail_on": tuple(s.name.lower() for s in sorted(Severity, reverse=True)),
     "llm_provider": ("none", "ollama", "anthropic"),
+    # the module radar (aisec/radar.py): suggest is the default; enable-read-only lets it turn on, by itself, the
+    # modules the table marks autonomous. A fragment cannot set it: a file cannot give the radar that right
+    "radar": ("off", "suggest", "enable-read-only"),
 }
 # the lists, which the main file and every fragment may hold: name -> what an entry is
 LISTS = {"collect": "collector", "fuzz": "campaign", "scope": "text", "vex": "text", "crown_jewels": "text"}
