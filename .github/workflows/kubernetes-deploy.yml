@@ -127,18 +127,22 @@ jobs:
           done
           scenario | kubectl apply -f - > /dev/null
           AISEC_KIND_KUBECONFIG="$RUNNER_TEMP/kind.kubeconfig" uv run pytest -q tests/test_kind_cluster.py
-      - name: Install the chart (cycle mode, recon of this cluster only) and run one cycle
+      - name: Install the chart (cycle mode, recon of this cluster, one fragment of config.d/) and run one cycle
         run: |
           helm install aisec deploy/helm/aisec --namespace aisec --create-namespace \
             --set image.repository=aisec --set image.tag=ci --set image.pullPolicy=Never \
             --set mode=cycle --set verbose=true \
-            --set-json 'config.collect=[{"kind":"recon-k8s","in_cluster":true}]'
+            --set-json 'config.collect=[{"kind":"recon-k8s","in_cluster":true}]' \
+            --set-json 'configFragments={"20-docs.yaml":{"collect":[{"kind":"scan-docs","name":"fragment-docs","paths":["/config"]}]}}'
           kubectl -n aisec create job --from=cronjob/aisec aisec-now
           kubectl -n aisec wait --for=condition=complete job/aisec-now --timeout=600s || {
             kubectl -n aisec describe job/aisec-now; kubectl -n aisec logs job/aisec-now; exit 1; }
           kubectl -n aisec logs job/aisec-now | tee job.log
           grep -q "collector recon-k8s done" job.log
           ! grep -q "collector recon-k8s failed" job.log
+          # the fragment given through `configFragments` is a file of /config/config.d/ in the pod, and its
+          # collector ran: the chart's fragments reach aisec on a real cluster (#602)
+          grep -q "collector fragment-docs done" job.log
       # KubeHound (DataDog) on the same cluster: its attack paths as JSON, the real input the ingest is written
       # against (#125). A third-party stack (JanusGraph, MongoDB): its failure must not fail the chart job.
       - name: KubeHound attack paths of the lab cluster

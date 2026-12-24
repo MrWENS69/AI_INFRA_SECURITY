@@ -122,7 +122,7 @@ podman run --rm -v ~/.config/aisec:/config:Z localhost/aisec:latest init --dir /
 
 The same folder can hold `config.d/`, one file per thing that is watched (`~/.config/aisec/config.d/10-host.yaml`):
 the mount above gives it to the container, and it is read after `aisec.yaml` (docs/GETTING-STARTED.md, section 5).
-The Helm chart gives the pod the main file only: list every collector under `config:` in its values.
+With the Helm chart, the fragments are the values of `configFragments` (section 6).
 
 The module radar (`aisec doctor --suggest`, and a section of each report) says what runs on the hosts aisec inspects
 that no module watches yet. This mount is read-only, so the radar never changes the configuration from inside the
@@ -195,6 +195,7 @@ helm install aisec deploy/helm/aisec -n aisec --set mode=cycle --set schedule="1
 |---|---|---|
 | `mode` | `watch`: a Deployment running `aisec watch` | `cycle`: a CronJob running one cycle on `schedule` (one writer of the knowledge base either way) |
 | `config` | `intel` and `recon-k8s` with `in_cluster: true` | the whole `aisec.yaml` (see `config/aisec.example.yaml`), mounted read-only; paths under `/data` |
+| `configFragments` | none | the files of `config.d/`, beside `aisec.yaml` in the pod: one entry per file, its name and its content (`20-agents.yaml: {collect: [...]}`). `aisec modules show <id>` and docs/MODULES.md give the fragment of each module. A change restarts the pod |
 | pods | non-root (uid 10001), read-only root filesystem, no capabilities, seccomp `RuntimeDefault`, no privilege escalation | passes the restricted Pod Security profile and this repository's Kyverno policies (`policies/kubernetes/high-priority-kyverno.yml` for Kyverno 1.20 and later, `policies/kubernetes/legacy/` for 1.19 and older) |
 | `rbac` | a ClusterRole with get / list / watch on what the attack graph needs, nothing else (of ConfigMaps: only the one named `kyverno`, to know what Kyverno does not check; of Gatekeeper's configuration: only its `Config` named `config`) | `rbac.secretNames=true` adds `list secrets` so paths can end at the secrets a pod reads. Kubernetes cannot limit that to metadata: it also lets the service account read secret data (aisec only asks for names) |
 | `networkPolicy` | no ingress; egress to DNS and TCP 443 / 6443 | narrow `networkPolicy.egress` to your API server and proxy |

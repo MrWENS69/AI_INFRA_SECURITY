@@ -8,3 +8,13 @@ metadata:
 data:
   aisec.yaml: |
     {{- toYaml .Values.config | nindent 4 }}
+  {{- range $name, $fragment := .Values.configFragments }}
+  {{- if not (regexMatch "^[0-9A-Za-z][-._0-9A-Za-z]*\\.ya?ml$" $name) }}
+  {{- fail (printf "configFragments: %q is not a file name of config.d/ (letters, digits, - . _, ending in .yaml)" $name) }}
+  {{- end }}
+  {{- if not (kindIs "map" $fragment) }}
+  {{- fail (printf "configFragments: %q must be a mapping (collect, scope, vex, crown_jewels, fuzz), as a file of config.d/ is" $name) }}
+  {{- end }}
+  {{ printf "config.d__%s" $name }}: |
+    {{- toYaml $fragment | nindent 4 }}
+  {{- end }}

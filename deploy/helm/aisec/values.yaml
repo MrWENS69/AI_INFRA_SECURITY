@@ -28,6 +28,18 @@ config:
       in_cluster: true
       every_hours: 6
 
+# Fragments of config.d/, beside aisec.yaml in the pod: one entry per file, its name (as in config.d/, two digits
+# first: the files are read in the byte order of their names) and its content. A fragment holds entries of the lists
+# only (collect, scope, vex, crown_jewels, fuzz); docs/MODULES.md gives the fragment of each module, and
+# `aisec modules show <id>` prints it. Example:
+#   configFragments:
+#     20-agents.yaml:
+#       collect:
+#         - kind: scan-mcp
+#           name: agents-mcp
+#           paths: [/data/projects]
+configFragments: {}
+
 # Notifications and keys: environment variables from a Secret you create (SLACK_WEBHOOK_URL, AISEC_WEBHOOK_URL,
 # SMTP settings, NVD_API_KEY, ANTHROPIC_API_KEY...). Never put their values in this file.
 existingSecret: ""

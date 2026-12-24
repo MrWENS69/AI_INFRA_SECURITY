@@ -95,6 +95,47 @@ def test_the_rendered_configuration_loads(tmp_path):
     assert [c["kind"] for c in cfg.collect] == ["intel", "recon-k8s"] and cfg.collect[1]["in_cluster"] is True
 
 
+def test_the_fragments_of_the_values_are_files_of_config_d_that_aisec_reads(tmp_path):
+    """`configFragments` (#602): each entry is a file of /config/config.d/, read after aisec.yaml."""
+    values = tmp_path / "values.yaml"
+    values.write_text(yaml.safe_dump({"configFragments": {
+        "20-agents.yaml": {"collect": [{"kind": "scan-mcp", "name": "agents-mcp", "paths": ["/data/projects"]}]},
+        "9-last.yaml": {"scope": ["lab.example.com"], "collect": [{"kind": "scan-docs", "name": "docs", "paths": "/data/docs"}]}}}))
+    out = subprocess.run(["helm", "template", "t", str(CHART), "-f", str(values)], capture_output=True, text=True, check=True).stdout
+    docs = kinds([d for d in yaml.safe_load_all(out) if d])
+    data = docs["ConfigMap"]["data"]
+    assert sorted(data) == ["aisec.yaml", "config.d__20-agents.yaml", "config.d__9-last.yaml"]
+    volume = next(v for v in pod_spec(docs["Deployment"])["volumes"] if v["name"] == "config")
+    assert volume["configMap"]["items"] == [
+        {"key": "aisec.yaml", "path": "aisec.yaml"},
+        {"key": "config.d__20-agents.yaml", "path": "config.d/20-agents.yaml"},
+        {"key": "config.d__9-last.yaml", "path": "config.d/9-last.yaml"}]
+    for item in volume["configMap"]["items"]:                   # the files, as the pod sees them
+        target = tmp_path / "config" / item["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(data[item["key"]])
+    cfg = Config.load(tmp_path / "config" / "aisec.yaml")
+    assert [c.get("name") or c["kind"] for c in cfg.collect] == ["intel", "recon-k8s", "agents-mcp", "docs"]
+    assert cfg.scope == ["lab.example.com"]
+    # a change of a fragment restarts the pod, and without fragments the volume is the whole ConfigMap, as before
+    plain = kinds(render())
+    annotation = lambda d: d["Deployment"]["spec"]["template"]["metadata"]["annotations"]["checksum/config"]  # noqa: E731
+    assert annotation(docs) != annotation(plain)
+    assert "items" not in next(v for v in pod_spec(plain["Deployment"])["volumes"] if v["name"] == "config")["configMap"]
+    assert sorted(plain["ConfigMap"]["data"]) == ["aisec.yaml"]
+
+
+@pytest.mark.parametrize("fragments,said", [
+    ('{"bad/name.yaml":{"collect":[]}}', "is not a file name of config.d/"),
+    ('{"notes.txt":{"scope":[]}}', "is not a file name of config.d/"),
+    ('{"10-a.yaml":["x"]}', "must be a mapping"),
+])
+def test_a_fragment_of_the_values_that_cannot_be_a_file_is_refused(fragments, said):
+    result = subprocess.run(["helm", "template", "t", str(CHART), "--set-json", f"configFragments={fragments}"],
+                            capture_output=True, text=True)
+    assert result.returncode != 0 and said in result.stderr
+
+
 def test_secret_digest_and_volume_options():
     docs = kinds(render("existingSecret=aisec-env", "image.digest=sha256:" + "0" * 64, "persistence.enabled=false"))
     c = pod_spec(docs["Deployment"])["containers"][0]

@@ -102,6 +102,14 @@ volumes:
   - name: config
     configMap:
       name: {{ include "aisec.fullname" . }}
+      {{- if .Values.configFragments }}
+      # the fragments are files of /config/config.d/, where aisec reads them after aisec.yaml
+      items:
+        - {key: aisec.yaml, path: aisec.yaml}
+        {{- range $name, $fragment := .Values.configFragments }}
+        - {key: {{ printf "config.d__%s" $name | quote }}, path: {{ printf "config.d/%s" $name | quote }}}
+        {{- end }}
+      {{- end }}
   - name: data
     {{- if .Values.persistence.enabled }}
     persistentVolumeClaim:
