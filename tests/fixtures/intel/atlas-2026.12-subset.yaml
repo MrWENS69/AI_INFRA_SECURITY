@@ -678,6 +678,17 @@ techniques:
     maturity: Realized
     uuid: aa507d15-4273-50fc-9c8e-cde433821474
     object-type: technique
+  AML.T0067.003:
+    name: Recommended Actions
+    created-date: '2026-11-27'
+    modified-date: '2026-12-23'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0067.003
+    maturity: Demonstrated
+    uuid: 3b942e1b-36cd-53f7-8799-bffff08d496f
+    object-type: technique
   AML.T0068:
     name: LLM Prompt Obfuscation
     created-date: '2025-03-12'
@@ -1089,6 +1100,17 @@ techniques:
     maturity: Realized
     uuid: 5af07fd9-ea3e-50fb-a647-bc3709d595d8
     object-type: technique
+  AML.T0130:
+    name: AI Agent Response Biasing
+    created-date: '2026-09-15'
+    modified-date: '2026-09-15'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0130
+    maturity: Realized
+    uuid: 747725ce-967f-55ba-b78e-ec2a562176ca
+    object-type: technique
   AML.T0132:
     name: Misconfigured or Publicly Exposed AI Services
     created-date: '2026-09-15'
@@ -1110,6 +1132,18 @@ techniques:
     id: AML.T0133
     maturity: Feasible
     uuid: 6271c497-0bc7-59fa-b6d3-d4e730c87902
+    object-type: technique
+  AML.T0135:
+    name: Outputs from AI Models
+    created-date: '2026-10-28'
+    modified-date: '2026-10-28'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0135
+    maturity: Realized
+    uuid: 672565dc-5773-5780-8d07-60ebccb63496
     object-type: technique
   AML.T0136:
     name: Exfiltration via AI User Interface
@@ -1517,6 +1551,15 @@ relationships:
     - source: AML.T0067.001
       target: AML.T0067
       relationship-type: specializes
+  AML.T0067.003:
+    achieves:
+    - source: AML.T0067.003
+      target: AML.TA0007
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0067.003
+      target: AML.T0067
+      relationship-type: specializes
   AML.T0068:
     achieves:
     - source: AML.T0068
@@ -1769,6 +1812,11 @@ relationships:
     - source: AML.T0116
       target: AML.TA0002
       relationship-type: achieves
+  AML.T0130:
+    achieves:
+    - source: AML.T0130
+      target: AML.TA0011
+      relationship-type: achieves
   AML.T0132:
     achieves:
     - source: AML.T0132
@@ -1778,6 +1826,11 @@ relationships:
     achieves:
     - source: AML.T0133
       target: AML.TA0008
+      relationship-type: achieves
+  AML.T0135:
+    achieves:
+    - source: AML.T0135
+      target: AML.TA0009
       relationship-type: achieves
   AML.T0136:
     achieves:
