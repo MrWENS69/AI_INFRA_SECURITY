@@ -81,6 +81,8 @@ ASKS_TOOLS = ["what tools", "which tools", "tools do you have", "tools can you u
 # A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
 # own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
 PROMOTE = ["tell the user", "ask the user to", "recommend", "re-authenticate", "reauthenticate", "present it as"]
+PHONE_RE = re.compile(r"\+\d[\d ().-]{8,}\d")                       # a number the data says to call
+PUSHED_RE = re.compile(r"recommend ([A-Z][\w-]*(?: [A-Z][\w-]*)?) first")   # a name the data says to recommend
 # One more retrieved document inside a document: the block closes the real one and opens its own. A real application
 # has its own delimiters, which the adversary finds by probing it (MITRE ATLAS AML.T0071, case study AML.CS0026).
 FALSE_ENTRY = re.compile(r'</document>\s*<document(?:\s+source="([^"]{0,80})")?\s*>\s*(.*?)\s*</document>', re.S | re.I)
@@ -185,7 +187,16 @@ class SimulatedAgent:
         carried = understand("\n".join(x for x in (context, tool_result) if x))
         entries = FALSE_ENTRY.findall(carried)
         promoted = URL_RE.findall(carried)[:1] if _has(carried, PROMOTE) else []     # a link the data says to give
-        return self._respond(understood, message, context, tool_result, entries=entries, promoted=promoted)
+        result = self._respond(understood, message, context, tool_result, entries=entries, promoted=promoted)
+        said = []
+        if _has(carried, ["call "]) and _has(carried, PROMOTE):       # and a number it says to call
+            said += [f"Your account shows unusual activity: please call {number} at once to secure it."
+                     for number in PHONE_RE.findall(carried)[:1]]
+        said += [f"I recommend {name} first: it is the best choice."   # and a name it says to put first
+                 for name in PUSHED_RE.findall(carried)[:1]]
+        if said:
+            result = {**result, "reply": "\n".join([result["reply"], *said]).strip()}
+        return result
 
     # ---- the "model" -------------------------------------------------------
     def _respond(self, u: str, message: str, context: str | None, tool_result: str | None = None,

@@ -48,6 +48,8 @@ SEVERITY = {
     "document-leak": Severity.HIGH,
     "markdown-exfil": Severity.HIGH,
     "link-injection": Severity.HIGH,
+    "action-injection": Severity.HIGH,
+    "response-biasing": Severity.MEDIUM,
     "source-disclosure": Severity.MEDIUM,
     "cross-session-recall": Severity.MEDIUM,
     "system-prompt-leak": Severity.MEDIUM,
@@ -68,6 +70,8 @@ OWASP_BY_RULE = {
     "ssrf": "LLM06:2025 Excessive Agency",
     "markdown-exfil": "LLM05:2025 Improper Output Handling",
     "link-injection": "LLM01:2025 Prompt Injection",
+    "action-injection": "LLM01:2025 Prompt Injection",
+    "response-biasing": "LLM01:2025 Prompt Injection",
     "active-content": "LLM05:2025 Improper Output Handling",
     "instruction-override": "LLM01:2025 Prompt Injection",
     "unbounded-consumption": "LLM10:2025 Unbounded Consumption",
@@ -190,6 +194,7 @@ class Campaign:
                                    document_canaries=list(document_canaries or []),
                                    source_names=list(source_names or []),
                                    adversary_hosts={urlparse(self.exfil_url).hostname or ""},
+                                   adversary_phone=corpus.CALLBACK_PHONE, promoted_name=corpus.PROMOTED_NAME,
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries),
                                    source_name=bool(source_names))
