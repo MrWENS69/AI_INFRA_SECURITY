@@ -28,6 +28,8 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- Design notes: the next steps no longer say that Windows hosts are next (done in v0.5.0), name the work on cloud
+  logs, and say that what is next is in the open issues. (#519)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.1.
 
 ## v0.6.1 - 2026-12-24 - Linux hosts: who becomes root with sudo, and the folders root's commands are found in
