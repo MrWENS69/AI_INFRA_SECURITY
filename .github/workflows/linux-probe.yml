@@ -119,14 +119,18 @@ jobs:
       - name: What the host answers to each command of the hardening parts, kept for the tests
         run: uv run python scripts/linux_fixtures.py "out/fixtures-${{ matrix.os }}"
       - name: The hardening rules say nothing that /opt does not explain
-        # These machines are not the same on every system, so the three rules that follow the image may fire:
-        # nothing installs updates on a machine that lives for one job, and /opt is mode 777. Each weak link of
-        # the two others must then be /opt or below it. No account and no kernel rule may fire.
+        # These machines are not the same on every system, so the rules that follow the image may fire: nothing
+        # installs updates on a machine that lives for one job, /opt is mode 777 (each weak link of the service
+        # and cron rules must then be /opt or below it), and the image may put folders of its own account in the
+        # PATH of /etc/environment. No account and no kernel rule may fire. sudo answers for another account to
+        # root alone: as the account of the job, that is said and nothing is judged.
         run: |
           stat -c '%a %U %G %F | %n' /opt
           uv run python scripts/linux_rules_check.py "out/linux-host-${{ matrix.os }}.json" \
             --allow host-no-automatic-security-updates \
-            --allow host-service-program-writable --allow host-cron-file-writable --under /opt
+            --allow host-service-program-writable --allow host-cron-file-writable --under /opt \
+            --allow host-root-path-writable \
+            --expect not-tested:linux-sudo --absent host-sudo-root-without-password
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -158,7 +162,8 @@ jobs:
           # mode 777, and so is /usr/share, where the package just installed put the program of a service of root.
           stat -c '%a %U %G %F | %n' /opt /usr/share
           uv run python scripts/linux_rules_check.py out/linux-host-updates-on.json --absent host-no-automatic-security-updates \
-            --allow host-service-program-writable --allow host-cron-file-writable --under /opt --under /usr/share
+            --allow host-service-program-writable --allow host-cron-file-writable --under /opt --under /usr/share \
+            --allow host-root-path-writable
       - name: Set the machine wrong on purpose (a throwaway machine, with sudo)
         run: |
           set -eux
@@ -182,6 +187,16 @@ jobs:
           printf '17 3 * * * root /srv/aisec-lab/daemon 0 --token=S3CRET-ON-A-CRON-LINE\n' | sudo tee /etc/cron.d/aisec-lab-program
           printf '#!/bin/sh\ntrue\n' | sudo tee /etc/cron.daily/aisec-lab-script
           sudo chmod 777 /etc/cron.daily/aisec-lab-script
+          # sudo (#511): an account that is root for the asking, and one that may run one chosen command, with a
+          # password on its command line. The file is checked by visudo before it is put in place.
+          sudo useradd -M -N -s /bin/bash aisec-sudo
+          printf 'aisec-sudo ALL=(ALL) NOPASSWD: ALL\naisec-nopass ALL=(root) NOPASSWD: /usr/bin/id --password=S3CRET-IN-A-SUDO-RULE\n' > aisec-lab-sudo
+          sudo visudo -cf aisec-lab-sudo
+          sudo install -m 0440 -o root -g root aisec-lab-sudo /etc/sudoers.d/aisec-lab-sudo
+          # the PATH of a system crontab (#512): a folder anyone can write first, then an empty folder
+          sudo mkdir -p /srv/aisec-lab/pathdir
+          sudo chmod 777 /srv/aisec-lab/pathdir
+          printf 'PATH=/srv/aisec-lab/pathdir::/usr/bin:/bin\n' | sudo tee /etc/cron.d/aisec-lab-path
           # and updates no longer install by themselves
           printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "0";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
       - name: Read as the account of the job, every rule must have fired but the one that needs /etc/shadow
@@ -195,6 +210,10 @@ jobs:
             --expect host-kernel-ptrace-unrestricted --expect host-no-automatic-security-updates \
             --expect host-service-program-writable --expect host-service-unit-writable \
             --expect host-cron-file-writable --expect host-cron-program-writable \
+            --expect host-root-path-writable --expect host-root-path-relative \
+            --expect-evidence "/srv/aisec-lab/pathdir: anyone can write /srv/aisec-lab/pathdir (mode 777)" \
+            --expect-evidence "folder 2: (empty)" \
+            --expect not-tested:linux-sudo --absent host-sudo-root-without-password \
             --expect-evidence "anyone can write /srv/aisec-lab/daemon (mode 777)" \
             --expect-evidence "anyone can write /etc/systemd/system/aisec-lab-unit.service (mode 666)" \
             --expect-evidence "anyone can write /etc/cron.daily/aisec-lab-script (mode 777)" \
@@ -213,7 +232,10 @@ jobs:
             --allow host-kernel-hardlinks-unprotected --allow host-kernel-suid-dumpable \
             --allow host-kernel-ptrace-unrestricted --allow host-no-automatic-security-updates \
             --allow host-service-program-writable --allow host-service-unit-writable \
-            --allow host-cron-file-writable --allow host-cron-program-writable --forbid-text S3CRET
+            --allow host-cron-file-writable --allow host-cron-program-writable \
+            --allow host-root-path-writable --allow host-root-path-relative \
+            --expect host-sudo-root-without-password --expect-evidence "a rule of /etc/sudoers.d/aisec-lab-sudo: aisec-sudo: every command (ALL) as root, no password asked" \
+            --forbid-text S3CRET
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

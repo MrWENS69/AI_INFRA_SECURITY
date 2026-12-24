@@ -1,0 +1,15 @@
+secure_path|root|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|root|/etc/sudoers|ALL|password|ALL|0
+secure_path|daemon|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|daemon|/etc/sudoers.d/aisec-lab-sudo|root|no-password|2|0
+secure_path|games|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|games|/etc/sudoers.d/aisec-lab-sudo|ALL|no-password|ALL|0
+secure_path|lp|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|lp|/etc/sudoers.d/aisec-lab-sudo|www-data|no-password|ALL|0
+secure_path|mail|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|mail|/etc/sudoers.d/aisec-lab-sudo|ALL|no-password|ALL|0
+secure_path|news|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|news|/etc/sudoers.d/aisec-lab-sudo|ALL|password|ALL|0
+secure_path|uucp|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|uucp|/etc/sudoers.d/aisec-lab-sudo|ALL|no-password|ALL|1
+asked|58

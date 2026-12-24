@@ -6,7 +6,8 @@ Runs the collector on this machine, as the account that starts it, and writes in
 fixed command (``<part>.txt``), the answers to the commands built from them (``built.json``, command -> answer), and
 the hardening part of the inventory (``hardening.json``). The tests replay these files
 (``tests/fixtures/host/linux-hardening``). The commands only read; what they answer holds no password field, no
-command line of a service and no line of a crontab: read ``aisec/collectors/host/linux_hardening.py``.
+command line of a service, no line of a crontab and no command of a sudo rule: read
+``aisec/collectors/host/linux_hardening.py``.
 """
 from __future__ import annotations
 

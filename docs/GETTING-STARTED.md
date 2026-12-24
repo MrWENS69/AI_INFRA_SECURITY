@@ -2181,6 +2181,46 @@ and root's own crontab where each account has a file (`/etc/crontabs/root`):
 - A GitHub runner as shipped has the finding on Ubuntu 24.04, and it is true there: a script of `/etc/cron.daily`
   is a link to a file under `/opt`, which is mode 777 on these machines.
 
+**Who becomes root by asking (sudo).** An account that may run every command as root with sudo, and is asked no
+password for it, is root for whoever holds its session:
+
+| Rule | What it says | Severity |
+|---|---|---|
+| `host-sudo-root-without-password` | an account other than root runs every command (`ALL`) as root with no password asked | medium |
+
+- **sudo itself is asked**, for each account of `/etc/passwd` (`sudo -ll -U account`): its parser reads the rules,
+  the files they include and the groups, not aisec's. A rule given to a group is reported for its members.
+- **Root alone can ask.** The files of sudo are readable by root alone, and sudo answers for another account to
+  root alone. An inventory that did not run as root says so (`not-tested:linux-sudo`) and judges nothing. A host
+  without sudo has nothing to say.
+- **Not reported**: a rule that asks for the password, one that runs as another account than root, and one that
+  gives chosen commands (some of them are a way to root, which is not judged: the rules are in
+  `hardening.sudo.rules` with the number of commands of each).
+- **Excluded commands do not count.** sudoers(5): "It is generally not effective to “subtract” commands from ALL
+  using the ‘!’ operator": a rule that gives `ALL` but a few commands is reported, with their number.
+- **Privacy**: of a rule the inventory holds the account, the file of the rule, who it runs as, whether a password
+  is asked, and `ALL` or a number of commands. A command line, which can hold a password, never leaves the host.
+- The image of a cloud provider gives its first account such a rule, and so do GitHub's machines: the finding is
+  true there, and it is one to decide about, not noise.
+
+**The folders root's commands are found in.** A command root runs by its name alone is looked for in the folders
+of a PATH, in their order. Four are read: the superuser's at login (`ENV_SUPATH` of `/etc/login.defs`), the one of
+every command run through sudo (`secure_path`, as root), the one a system crontab sets for its jobs (a `PATH=`
+line of `/etc/crontab` or of a file of `/etc/cron.d`), and `/etc/environment`, which `pam_env` reads for every
+session:
+
+| Rule | What that PATH holds | Severity |
+|---|---|---|
+| `host-root-path-writable` | a folder another account can write, or below a folder it can write | high or medium |
+| `host-root-path-relative` | an empty or relative folder: the folder root happens to be in | high or medium |
+
+- The same weak links as for services and cron, on the folder and on each folder above it; a symbolic link is
+  followed. A folder that does not exist is a finding only when another account can create it.
+- **High when it comes before the first folder root alone can write**: it is searched first, for every command.
+  **Medium after**: only for the commands found nowhere before it.
+- Only a line that sets `PATH` is read from those files. A PATH that root's own shell files build
+  (`/root/.profile`) is not read.
+
 **Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
 
 | Rule | Setting and value | Severity |

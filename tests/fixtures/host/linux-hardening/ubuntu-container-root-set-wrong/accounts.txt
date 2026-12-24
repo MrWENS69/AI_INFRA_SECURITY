@@ -1,0 +1,3 @@
+shadow-read
+account	root	0	set	/bin/bash
+count	58
