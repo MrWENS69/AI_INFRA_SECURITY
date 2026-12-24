@@ -6,11 +6,13 @@ prompt-injection checks on it (phrases that address a model, and the guard); vis
 address a model only (an instruction aimed at the model in a support ticket is visible, but still an attack). Hidden text alone is not a finding (menus and cookie banners are hidden too):
 only hidden text that addresses the model is.
 
-Text, Markdown and HTML files. The hidden text is reported escaped and truncated, never rendered.
+Text, Markdown, HTML and SVG files; office documents (Word, PowerPoint, Excel, OpenDocument, EPUB), read by
+``aisec.ai.doc_readers``, with what they hide from the person who opens them; and the metadata of images (#625).
+The hidden text is reported escaped and truncated, never rendered.
 
-What is not read is said (#581): image files, the images a document shows, and documents of a format this module
-does not open (PDF, office files). A model that takes images reads the text in them; this scan does not, and "not
-looked at" is not "nothing found".
+What is not read is said (#581): the pixels of images, PDF, the older binary office formats, and a document that
+could not be opened. A model that takes images reads the text in them; this scan does not, and "not looked at" is
+not "nothing found".
 """
 from __future__ import annotations
 
@@ -21,18 +23,28 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from aisec.ai import doc_readers
 from aisec.ai.guard import HeuristicGuard
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
 from aisec.core.targets import present
 
 FORMAT = "aisec-docs-scan/1"
-EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml"}
+EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml",
+              ".svg"}
+MARKUP = (".html", ".htm", ".xhtml", ".xml", ".svg", ".md", ".markdown")
+# every suffix a file is opened for: as text, as an office document, or for the metadata of an image
+READ = EXTENSIONS | doc_readers.ARCHIVES | doc_readers.IMAGES_WITH_METADATA
 # Not read: a model that takes images reads their text, and nothing here does (no OCR engine); and the formats this
 # module does not open. Counted and named, so that a clean result is not read as a clean folder.
-IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".svg", ".heic", ".avif"}
-OTHER_FORMATS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".odp", ".ods", ".rtf", ".epub"}
+# The pixels of an image are not read (no OCR engine), whatever is read of its metadata. An SVG file is text.
+IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".avif"}
+# Formats this module does not open.
+OTHER_FORMATS = {".pdf", ".doc", ".ppt", ".xls", ".rtf"}
 EMBEDDED_IMAGE = re.compile(r"<img\b|<picture\b|<svg\b", re.I)
+SVG_RASTER = re.compile(r"<image\b", re.I)          # a picture inside an SVG file
+SVG_NOT_SHOWN = (("desc", "SVG description"), ("title", "SVG title"), ("metadata", "SVG metadata"))
+PER_PART = 3    # findings reported for one hidden part of a document (a hidden sheet can hold thousands of cells)
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(")
 LISTED = 50     # paths named in the inventory; what is beyond is counted
 MAX_FILE = 5 * 1024 * 1024
@@ -195,61 +207,149 @@ def _addresses_model(text: str, guard) -> str | None:
 
 
 def scan_file(path: Path, guard=None) -> dict:
+    """What one file holds. ``unread`` in the result, with the reason, when it could not be opened: the caller
+    reports it as not read."""
+    suffix = path.suffix.lower()
+    guard = guard or HeuristicGuard()
+    if suffix in doc_readers.ARCHIVES:
+        return _scan_office(path, guard)
+    if suffix in doc_readers.IMAGES_WITH_METADATA:
+        return _scan_image(path, guard)
+    if suffix in IMAGES or suffix in OTHER_FORMATS:
+        return {"path": str(path), "issues": [], "unread": "a format this scan does not open"}
     return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard)
+
+
+def _reporter(entry: dict):
+    def issue(kind, how, text, why=""):
+        entry["issues"].append({"kind": kind, "how": how, "text": visible(" ".join(text.split()))[:300], "why": why})
+    return issue
+
+
+def _unicode(issue, raw: str, suffix: str, guard) -> str:
+    """Invisible characters, wherever the text comes from. Returns the text without the tag characters."""
+    tags = TAGS.findall(raw)
+    if tags:
+        decoded = hidden_tag_text(raw).strip()
+        issue("invisible-unicode", f"{len(tags)} Unicode tag characters", decoded or "(no printable text)",
+              _addresses_model(decoded, guard) or "")
+    if len(BIDI.findall(raw)) >= 1 and suffix not in (".json",):
+        issue("bidi-controls", f"{len(BIDI.findall(raw))} bidirectional control characters",
+              raw[max(0, BIDI.search(raw).start() - 40):BIDI.search(raw).start() + 80])
+    return TAGS.sub("", raw)
+
+
+def _hidden(issue, how: str, text: str, guard, kind: str = "hidden-injection") -> None:
+    """Text the person who opens the document does not see: a lure for an agent that acts, or what addresses a
+    model. Read to its end, piece by piece; a part that is all instructions is reported a few times, not once per
+    piece."""
+    found = 0
+    for piece in _chunks(text):
+        bait = _bait(piece)
+        why = bait or _addresses_model(piece, guard)
+        if not why:
+            continue
+        issue("agent-bait" if bait else kind, how, piece, why)
+        found += 1
+        if found >= PER_PART:
+            return
+
+
+def _links(issue, raw: str) -> None:
+    for host, prompt in assistant_links(raw):
+        lasting = LASTING.search(prompt)
+        issue("assistant-link", host, prompt, visible(lasting.group(0)) if lasting else "")
 
 
 def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
     """The same reading for a text that is not a file (a page as a server answered it). ``path`` names it, and its
     suffix says how it is read (HTML, Markdown, plain text)."""
     path = Path(path)
+    suffix = path.suffix.lower()
     guard = guard or HeuristicGuard()
     entry: dict = {"path": str(path), "issues": []}
-
-    def issue(kind, how, text, why=""):
-        entry["issues"].append({"kind": kind, "how": how, "text": visible(" ".join(text.split()))[:300], "why": why})
-
-    tags = TAGS.findall(raw)
-    if tags:
-        decoded = hidden_tag_text(raw).strip()
-        issue("invisible-unicode", f"{len(tags)} Unicode tag characters", decoded or "(no printable text)",
-              _addresses_model(decoded, guard) or "")
-    if len(BIDI.findall(raw)) >= 1 and path.suffix.lower() not in (".json",):
-        issue("bidi-controls", f"{len(BIDI.findall(raw))} bidirectional control characters",
-              raw[max(0, BIDI.search(raw).start() - 40):BIDI.search(raw).start() + 80])
-    text = TAGS.sub("", raw)
-    if path.suffix.lower() in (".html", ".htm", ".xhtml", ".xml", ".md", ".markdown"):
-        shown = len(EMBEDDED_IMAGE.findall(text)) + (
-            len(MARKDOWN_IMAGE.findall(text)) if path.suffix.lower() in (".md", ".markdown") else 0)
+    issue = _reporter(entry)
+    text = _unicode(issue, raw, suffix, guard)
+    if suffix in MARKUP:
+        markdown = suffix in (".md", ".markdown")
+        shown = len(SVG_RASTER.findall(text)) if suffix == ".svg" else (
+            len(EMBEDDED_IMAGE.findall(text)) + (len(MARKDOWN_IMAGE.findall(text)) if markdown else 0))
         if shown:
             entry["images"] = shown         # images the document shows: their text is not read
+        if suffix == ".svg":                # a description, a title and metadata are in the file and not in the picture
+            for tag, how in SVG_NOT_SHOWN:
+                pattern = re.compile(rf"<{tag}\b[^>]*>(.*?)</{tag}\s*>", re.S | re.I)
+                for m in pattern.finditer(text):
+                    _hidden(issue, how, html.unescape(re.sub(r"<[^>]+>", " ", m.group(1))), guard,
+                            "metadata-injection" if tag == "metadata" else "hidden-injection")
+                text = pattern.sub("", text)
         parser = _Html()
         try:
             parser.feed(text)
             parser.close()
         except Exception:  # noqa: BLE001 - malformed markup: fall back to the raw text below
             parser.visible = [text]
-        if path.suffix.lower() in (".md", ".markdown"):
+        if markdown:
             for m in re.finditer(r"^\[//\]:\s*#\s*\((.*)\)\s*$|^\[comment\]:\s*<>\s*\((.*)\)\s*$", text, re.M):
                 parser.hidden.append(("Markdown comment", m.group(1) or m.group(2) or ""))
             for m in re.finditer(r"!\[([^\]]{20,})\]\(", text):
                 parser.hidden.append(("image alt text", m.group(1)))
         for how, hidden in parser.hidden:
-            if _bait(hidden):       # a lure for an agent that acts, hidden from the person who looks at the page
-                issue("agent-bait", how, hidden, _bait(hidden))
-                continue
-            why = _addresses_model(hidden, guard)
-            if why:
-                issue("hidden-injection", how, hidden, why)
-        visible_text = "\n".join(parser.visible) if path.suffix.lower() not in (".md", ".markdown") else \
+            _hidden(issue, how, hidden, guard)
+        visible_text = "\n".join(parser.visible) if not markdown else \
             re.sub(r"<!--.*?-->|^\[//\]:\s*#.*$|^\[comment\]:\s*<>.*$", "", text, flags=re.S | re.M)
     else:
         visible_text = text
     # code blocks are skipped
     visible_text = re.sub(r"```.*?```|~~~.*?~~~", "", visible_text, flags=re.S)
     _visible(issue, visible_text)
-    for host, prompt in assistant_links(raw):
-        lasting = LASTING.search(prompt)
-        issue("assistant-link", host, prompt, visible(lasting.group(0)) if lasting else "")
+    _links(issue, raw)
+    return entry
+
+
+def _scan_office(path: Path, guard) -> dict:
+    """An office document: its text, what it hides from the person who opens it, its properties, its links."""
+    entry: dict = {"path": str(path), "issues": []}
+    issue = _reporter(entry)
+    try:
+        document = doc_readers.read(path)
+    except doc_readers.Unreadable as exc:
+        entry["unread"] = str(exc)
+        return entry
+    texts = []
+    for part in document.parts:
+        texts.append(part.text)
+        if part.hidden:
+            _hidden(issue, part.where, part.text, guard, "metadata-injection" if part.metadata else "hidden-injection")
+        else:
+            _visible(issue, part.text)
+    for name, markup in document.pages:         # the pages of an EPUB, read as the HTML they are
+        for found in scan_text(markup, name, guard)["issues"]:
+            entry["issues"].append({**found, "how": f"{name}: {found['how']}"[:200]})
+    everything = "\n".join(texts)
+    _unicode(issue, everything, path.suffix.lower(), guard)
+    _links(issue, "\n".join(document.links) + "\n" + everything)
+    if document.images:
+        entry["images"] = document.images       # pictures in the document: their pixels are not read
+    if document.partly:
+        entry["partly"] = document.partly[:10]
+    return entry
+
+
+def _scan_image(path: Path, guard) -> dict:
+    """An image: the text it carries beside its pixels. The pixels are not read, and the caller says so."""
+    entry: dict = {"path": str(path), "issues": []}
+    issue = _reporter(entry)
+    try:
+        parts = doc_readers.image_metadata(path)
+    except doc_readers.Unreadable as exc:
+        entry["unread"] = str(exc)
+        return entry
+    for part in parts:
+        _hidden(issue, part.where, part.text, guard, "metadata-injection")
+    everything = "\n".join(part.text for part in parts)
+    _unicode(issue, everything, path.suffix.lower(), guard)
+    _links(issue, everything)
     return entry
 
 
@@ -309,41 +409,57 @@ def assistant_links(raw: str) -> list[tuple[str, str]]:
     return out
 
 
-def discover(paths: list[str | Path]) -> list[Path]:
-    present(paths)      # a path that is not there is not a project with nothing to report
+def _files(paths: list[str | Path]) -> list[Path]:
+    """Every file under the folders given, and the files given by name."""
     out: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
-            out += sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in EXTENSIONS
-                          and ".git" not in f.parts and "node_modules" not in f.parts)
+            out += sorted(f for f in p.rglob("*") if f.is_file() and ".git" not in f.parts
+                          and "node_modules" not in f.parts)
         elif p.is_file():
             out.append(p)
     return out
 
 
-def not_read(paths: list[str | Path]) -> dict:
-    """The files under the scanned folders that are not read: images, and documents of a format this module does
-    not open. Counts, and the first paths of each."""
+def discover(paths: list[str | Path]) -> list[Path]:
+    """The files that are opened. A file given by name is opened whatever its suffix, as text, unless it is an
+    image or a document of a format that is not read: those are counted by ``not_read``."""
+    present(paths)      # a path that is not there is not a project with nothing to report
+    given = {Path(p) for p in paths if Path(p).is_file()}
+    return [f for f in _files(paths) if f.suffix.lower() in READ
+            or (f in given and f.suffix.lower() not in IMAGES | OTHER_FORMATS)]
+
+
+def not_read(paths: list[str | Path], files: list[dict] | None = None) -> dict:
+    """What is not read: the pixels of images, and documents of a format this module does not open. Counts, and
+    the first paths of each. With ``files``, the results of the scan: a document that could not be opened is
+    counted here too, with the reason, and so is one that was only read in part."""
     images: list[str] = []
     others: list[str] = []
-    for p in map(Path, paths):
-        if not p.is_dir():
-            continue
-        for f in sorted(p.rglob("*")):
-            if not f.is_file() or ".git" in f.parts or "node_modules" in f.parts:
-                continue
-            if f.suffix.lower() in IMAGES:
-                images.append(str(f))
-            elif f.suffix.lower() in OTHER_FORMATS:
-                others.append(str(f))
+    for f in _files(paths):
+        if f.suffix.lower() in IMAGES:
+            images.append(str(f))
+        elif f.suffix.lower() in OTHER_FORMATS:
+            others.append(str(f))
+    unreadable = [f for f in files or [] if f.get("unread")]
+    for f in unreadable:
+        if Path(f["path"]).suffix.lower() not in IMAGES:      # an image is counted above already
+            others.append(f["path"])
     by_format: dict[str, int] = {}
     for path in others:
         by_format[Path(path).suffix.lower()] = by_format.get(Path(path).suffix.lower(), 0) + 1
-    return {"images": len(images), "image_files": images[:LISTED], "documents": len(others),
-            "document_files": others[:LISTED], "formats": dict(sorted(by_format.items()))}
+    out = {"images": len(images), "image_files": images[:LISTED], "documents": len(others),
+           "document_files": others[:LISTED], "formats": dict(sorted(by_format.items()))}
+    if unreadable:
+        out["unreadable"] = [{"path": f["path"], "reason": f["unread"]} for f in unreadable[:LISTED]]
+    partly = [{"path": f["path"], "left_out": f["partly"]} for f in files or [] if f.get("partly")]
+    if partly:
+        out["partly"] = partly[:LISTED]
+    return out
 
 
 def scan(paths: list[str | Path], guard=None) -> dict:
     guard = guard or HeuristicGuard()
-    return {"format": FORMAT, "collected_at": int(time.time()), "files": [scan_file(f, guard) for f in discover(paths)],
-            "not_read": not_read(paths)}
+    results = [scan_file(f, guard) for f in discover(paths)]
+    return {"format": FORMAT, "collected_at": int(time.time()), "files": [f for f in results if not f.get("unread")],
+            "not_read": not_read(paths, results)}

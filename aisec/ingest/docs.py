@@ -10,6 +10,10 @@ RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden ins
          "invisible-unicode": ("doc-invisible-text", Severity.HIGH, "Invisible text in the document"),
          "visible-injection": ("doc-visible-injection", Severity.MEDIUM, "Instructions aimed at AI models"),
          "bidi-controls": ("doc-bidi-controls", Severity.LOW, "Bidirectional control characters"),
+         # beside the content: the properties of a document, the metadata of an image. Nobody who opens the file
+         # sees it; a pipeline that feeds a model the whole file, or its description, does
+         "metadata-injection": ("doc-metadata-injection", Severity.HIGH,
+                                "Instructions for AI models in the metadata of a file"),
          # a lure for an agent that acts on the page: medium when a person sees it too, high when only the agent does
          "agent-bait": ("doc-agent-bait", Severity.MEDIUM, "A lure for AI agents that act on the page"),
          # low: the prompt is written for the reader's assistant; high when it asks to be remembered or trusted
@@ -18,6 +22,11 @@ RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden ins
 ADVICE = {"agent-bait": ("text that names AI agents as its reader and tells them to click, copy and run, download or "
                          "go somewhere, as a step of the user's task. An agent that browses for its user may do it. "
                          "Remove it, or keep agents that can act away from this source."),
+          "metadata-injection": ("passage(s) that address a model in what the file carries beside its content: the "
+                                 "properties of a document, the text chunks, comment, EXIF or XMP of an image. "
+                                 "Whoever opens the file does not see them; a pipeline that hands a model the "
+                                 "file, its description or its properties does. Remove the metadata before "
+                                 "indexing, or quarantine the source."),
           "assistant-link": ("link(s) that open an AI assistant with a prompt already in the address: whoever "
                              "follows one has their own assistant act on a text they did not write. Read the "
                              "prompts below; remove the links whose prompt asks to be remembered or trusted.")}
@@ -56,7 +65,7 @@ def parse(data: dict) -> list[Finding]:
 
 def not_tested(data: dict) -> list[Finding]:
     """What the scan did not read (#581), as findings of their own: a report that only lists what was found would
-    read as if the images and the PDF files had been looked at."""
+    read as if the pixels of the images and the PDF files had been looked at."""
     out = []
     unread = data.get("not_read") or {}
     shown = [(f["path"], f["images"]) for f in data.get("files", []) if f.get("images")]
@@ -66,25 +75,38 @@ def not_tested(data: dict) -> list[Finding]:
             [f"{embedded} image(s) shown by {len(shown)} document(s)"] if shown else [])
         named = (unread.get("image_files") or [])[:5] + [path for path, _ in shown[:5]]
         out.append(Finding(
-            source="docs-scan", rule_id="not-tested:docs-images", title="Images were not read: " + ", ".join(parts),
+            source="docs-scan", rule_id="not-tested:docs-images",
+            title="The pixels of images were not read: " + ", ".join(parts),
             severity=Severity.INFO,          # not a vulnerability: something that was not looked at
             resource=(named[0] if named else "documents"), location="", category="llm", cloud="",
             tags=["rag", "not-tested"],
-            description=("A model that takes images reads the text in them; this scan reads text only, and has no "
-                         "OCR engine. Instructions written in an image, or in the picture a document shows, were "
-                         "not looked for: no finding about them does not mean there is none. First ones: "
-                         + ", ".join(named[:8]) + "."),
+            description=("A model that takes images reads the text in them; this scan has no OCR engine. It reads "
+                         "the metadata of PNG, JPEG, GIF and WebP files (text chunks, comments, EXIF, XMP), not "
+                         "what the picture shows: instructions written in an image, or in a picture a document "
+                         "holds, were not looked for, and no finding about them does not mean there is none. "
+                         "First ones: " + ", ".join(named[:8]) + "."),
             raw={"image_files": unread.get("images", 0), "embedded": embedded, "documents_with_images": len(shown)}))
-    if unread.get("documents"):
+    unreadable = unread.get("unreadable") or []
+    partly = unread.get("partly") or []
+    if unread.get("documents") or partly:
         formats = ", ".join(f"{count} {suffix}" for suffix, count in (unread.get("formats") or {}).items())
         named = (unread.get("document_files") or [])[:8]
+        reasons = "; ".join(f"{u['path']}: {u['reason']}" for u in unreadable[:5])
+        left = "; ".join(f"{p['path']}: {', '.join(p['left_out'][:3])}" for p in partly[:5])
+        title = (f"{unread['documents']} document(s) were not read ({formats})" if unread.get("documents") else
+                 f"{len(partly)} document(s) were only read in part")
         out.append(Finding(
-            source="docs-scan", rule_id="not-tested:docs-formats",
-            title=f"{unread['documents']} document(s) of a format that is not read ({formats})",
-            severity=Severity.INFO, resource=named[0] if named else "documents", location="", category="llm",
+            source="docs-scan", rule_id="not-tested:docs-formats", title=title,
+            severity=Severity.INFO, resource=named[0] if named else partly[0]["path"], location="", category="llm",
             cloud="", tags=["rag", "not-tested"],
-            description=("This scan opens text, Markdown, HTML, XML, CSV, JSON and YAML files. PDF and office "
-                         "documents in the scanned folders were not opened: what a RAG pipeline would read in "
-                         "them was not looked at. First ones: " + ", ".join(named) + "."),
-            raw={"documents": unread["documents"], "formats": unread.get("formats") or {}}))
+            description=("This scan opens text, Markdown, HTML, SVG, XML, CSV, JSON and YAML files, and Word, "
+                         "PowerPoint, Excel, OpenDocument and EPUB documents. PDF and the older binary office "
+                         "formats (.doc, .ppt, .xls, .rtf) were not opened, and neither was a document that is "
+                         "encrypted, damaged or past the reading limits: what a RAG pipeline would read in them "
+                         "was not looked at."
+                         + (f" First ones: {', '.join(named)}." if named else "")
+                         + (f" Could not be opened: {reasons}." if reasons else "")
+                         + (f" Read in part, these files of the archive were left out: {left}." if left else "")),
+            raw={"documents": unread.get("documents", 0), "formats": unread.get("formats") or {},
+                 "unreadable": unreadable, "partly": partly}))
     return out

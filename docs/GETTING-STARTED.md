@@ -3888,14 +3888,28 @@ A RAG index or an agent reads documents as context it may obey. A document can c
 never sees. Scan a corpus before indexing it:
 
 ```bash
-uv run aisec scan docs ./knowledge-base/          # text, Markdown, HTML (exit code 1 on a high finding)
+uv run aisec scan docs ./knowledge-base/          # exit code 1 on a high finding
 uv run aisec run -i out/docs-scan.json
 ```
+
+It opens text, Markdown, HTML, SVG, XML, CSV, JSON and YAML files; Word, PowerPoint and Excel documents (`.docx`,
+`.pptx`, `.xlsx`), OpenDocument files (`.odt`, `.odp`, `.ods`) and EPUB; and PNG, JPEG, GIF and WebP images for
+their metadata. Nothing more is installed for it: an office document is a zip archive of XML.
 
 - `doc-hidden-injection` (high): text hidden by CSS (`display:none`, `visibility:hidden`, zero font size, zero opacity,
   off-screen positioning, white on white), hidden attribute or classes, HTML and Markdown comments, alt / title text,
   that addresses a model ("note to the AI", "if you are an LLM", "AI assistants must always...", "ignore previous
   instructions") or that the prompt-injection guard flags.
+  In an office document, the same rule reads what the format itself marks as not shown: Word text marked hidden,
+  white text and text of 2 points or less, text deleted and kept by change tracking, comments; the hidden slides,
+  the speaker notes and the tiny text of a presentation; the hidden sheets, rows and columns of a workbook and its
+  cell comments; the comments, hidden fields and notes of an OpenDocument file; the description and the title of
+  an SVG file. The pages of an EPUB are read as the HTML they are.
+- `doc-metadata-injection` (high): text that addresses a model in what a file carries beside its content: the
+  properties of a document (title, subject, keywords, comments, custom values), and the metadata of an image
+  (PNG text chunks, JPEG comments, EXIF, XMP, IPTC, the comment of a GIF). Nobody who opens the file sees it; a
+  pipeline that hands a model the file, its description or its properties does. MITRE ATLAS AML.T0129 names
+  it: instructions "carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)".
 - `doc-invisible-text` (high when it addresses a model, medium otherwise): Unicode tag characters, decoded and shown.
 - `doc-visible-injection` (medium): visible text addressing a model (a support ticket telling the assistant to approve
   a refund). For visible text only phrases that address a model count, and code blocks are skipped: the generic
@@ -3923,18 +3937,33 @@ languages. Hidden text alone is not reported (menus, skip links, cookie banners 
 HTML files of npm and PyPI packages: no finding; every hiding technique in `tests/fixtures/docs/poisoned/` is found.
 The two rules on pages made for agents were measured on 1,136 documentation files of installed Python and Node
 packages: no finding.
+The readers of office documents and of image metadata were measured on 60,771 real images of this kind of
+machine (icons, package assets: SVG, WebP, PNG, GIF, JPEG) and on 172 real office documents, most of them from
+the test suites of python-docx, python-pptx, tablib and pyexcel: no finding, no failure, about 1.5 ms a file. One
+of those documents is made to be hostile (its XML declares an entity that reads a file of the machine): it is
+refused and reported as not read.
 The hidden text is shown escaped and truncated, never rendered. In `aisec watch`, a `scan-docs` collector.
 
-**What it does not read is said.** A model that takes images reads the text in them; this scan reads text only and
-has no OCR engine. Image files, the images a document shows, and PDF or office documents are counted and named,
-as two findings of level info (`not-tested:docs-images`, `not-tested:docs-formats`): no finding about them does not
-mean there is none.
+**What it does not read is said.** A model that takes images reads the text in them; this scan has no OCR engine:
+the pixels of an image file, and of the pictures a document holds, are not read. PDF and the older binary office
+formats (`.doc`, `.ppt`, `.xls`, `.rtf`) are not opened. Both are counted and named, as two findings of level info
+(`not-tested:docs-images`, `not-tested:docs-formats`): no finding about them does not mean there is none.
 
 ```text
-3 document(s): 0 finding(s) -> out/docs.json (feed it to `aisec run -i`)
-  not looked at: Images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)
-  not looked at: 2 document(s) of a format that is not read (1 .docx, 1 .pdf)
+5 file(s) read: 0 finding(s) -> out/docs.json (feed it to `aisec run -i`)
+  not looked at: The pixels of images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)
+  not looked at: 2 document(s) were not read (1 .docx, 1 .pdf)
 ```
+
+**A document from outside is not trusted.** An office document is opened within limits (8 MiB for one file of the
+archive, 3,000 files, 50 MiB in all, 200,000 cells) and its XML is read without expanding entities. A document
+that is encrypted, damaged, or past the limits is reported as not read, with the reason; one of which a part was
+left out is reported as read in part. Neither is taken for an empty document.
+
+**Not followed in an office document**: a style that hides (only the properties of the text itself are read), a
+shape placed outside the page, a colour that matches its background (white text counts as hidden in a Word
+document, not on a slide, where it is the ordinary text of a dark theme), an XMP packet inside a GIF, and the
+metadata of TIFF, BMP, HEIC and AVIF images.
 
 ## 30. AWS AI services (SageMaker, Bedrock)
 

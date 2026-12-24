@@ -5,6 +5,26 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **`aisec scan docs` reads office documents, SVG files and the metadata of images.** Word, PowerPoint and Excel
+  documents, OpenDocument files and EPUB are opened (they are zip archives of XML: nothing more to install), with
+  what they hide from the person who opens them: hidden, white or tiny text, text kept by change tracking,
+  comments, hidden slides and speaker notes, hidden sheets, rows and columns. A new finding,
+  `doc-metadata-injection` (high, ATLAS AML.T0129), is for instructions in what a file carries beside its
+  content: the properties of a document, the text chunks, comments, EXIF and XMP of an image. On 27 files made by
+  real libraries, 20 of them with one sentence out of sight, the scan read none and found nothing; it now reads
+  the 27 and finds the 20. On 60,771 real images and 172 real office documents: no finding, no failure. An
+  archive from outside is opened within limits, and a document that cannot be opened is reported as not read,
+  never taken for an empty one. The pixels of images and PDF are still not read, and still said. (#625)
+
+### Changed
+
+- The output of `aisec scan docs` counts the files it read ("5 file(s) read"), and its two "not looked at"
+  findings are worded for what is read now: "The pixels of images were not read", "N document(s) were not
+  read". Their rule ids are unchanged. (#625)
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.2.
+
 ### Fixed
 
 - **`aisec scan docs` read a long block of text only at its start.** The visible text is cut in pieces at blank
@@ -13,10 +33,6 @@ minor version may change Python import paths, never the command line without a n
   in pieces that overlap, so every character is read and a sentence across a cut is read whole. The same limit
   applied to hidden text for one of its two checks (the guard). Measured again on 1,136 real documentation files:
   no finding, as before. (#626)
-
-### Changed
-
-- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.2.
 
 ## v0.7.2 - 2026-12-24 - Pages and inputs made to be read by an AI agent, not by a person
 
