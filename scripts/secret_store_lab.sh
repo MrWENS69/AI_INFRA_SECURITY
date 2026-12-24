@@ -41,6 +41,14 @@ cli() {            # the server's own command line, on the store with the certif
         BAO_TOKEN="$(cat "$lab/root.token")" VAULT_TOKEN="$(cat "$lab/root.token")" "$server" "$@"
 }
 check() { uv run python scripts/secret_store_check.py "$@"; }
+unseal() {         # with the one key of the lab, then wait until the store answers requests (health: 200)
+    cli operator unseal "$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['unseal_keys_b64'][0])" "$lab/init.json")" > "$lab/unseal.log"
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        if [ "$(curl -s -o /dev/null -m 2 -w '%{http_code}' --cacert "$lab/tls.crt" "$tls/v1/sys/health")" = "200" ]; then return 0; fi
+        sleep 1
+    done
+    echo "the store did not become active after it was unsealed" >&2; return 1
+}
 
 echo "== 1. a development server: plain HTTP on the loopback, storage in memory"
 python3 -c "import secrets; print('lab-' + secrets.token_hex(12))" > "$lab/dev.token"
@@ -90,13 +98,29 @@ check "$out/store-sealed.json" --expect vault-sealed --expect vault-single-unsea
     --audit-reason "the store is sealed" --absent vault-not-initialized
 
 echo "== 4. unsealed, no audit device"
-cli operator unseal "$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['unseal_keys_b64'][0])" "$lab/init.json")" > "$lab/unseal.log"
+unseal
 AISEC_LAB_TOKEN="$(cat "$lab/root.token")" uv run aisec recon vault --url "$tls" --ca-cert "$lab/tls.crt" \
     --token-env AISEC_LAB_TOKEN --out "$out/store-no-audit.json"
 check "$out/store-no-audit.json" --expect vault-audit-disabled --absent vault-sealed --absent not-tested:vault-audit
 
 echo "== 5. an audit device, read by a token that has one policy: read and sudo on sys/audit"
-cli audit enable file file_path="$lab/audit.log" > "$lab/audit-enable.log"
+if ! cli audit enable file file_path="$lab/audit.log" > "$lab/audit-enable.log" 2>&1; then
+    # OpenBao (2.3.2 and later) refuses an audit device created through its API: it is declared in the server's
+    # configuration. Any other refusal stops the lab.
+    grep -q "config-based audit device" "$lab/audit-enable.log" || { cat "$lab/audit-enable.log" >&2; exit 1; }
+    echo "this server takes its audit devices from its configuration: one is declared there, and it is restarted"
+    cat >> "$lab/server.hcl" <<EOF
+audit "file" "to-file" {
+  description = "aisec lab"
+  options {
+    file_path = "$lab/audit.log"
+  }
+}
+EOF
+    kill "$(cat "$lab/server.pid")"; sleep 1
+    start
+    unseal
+fi
 printf 'path "sys/audit" {\n  capabilities = ["read", "sudo"]\n}\n' > "$lab/audit-read.hcl"
 cli policy write aisec-audit-read "$lab/audit-read.hcl" > "$lab/policy.log"
 cli token create -policy=aisec-audit-read -ttl=20m -field=token > "$lab/least.token"

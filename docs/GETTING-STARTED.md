@@ -4295,8 +4295,10 @@ with `--authorized`, as for every check that sends requests.
 Each rule reads a field a real server answered in that state. `scripts/secret_store_lab.sh` plays them all with the
 server's own program: a development server, a store never initialized, sealed, unsealed without and with an audit
 device, a token without rights, a certificate that is not verified. It was run with HashiCorp Vault 2.2.3; the CI
-runs it with OpenBao 2.7.4, taken from the official image by digest. (Its store uses integrated storage: OpenBao
-2.7 answered "unknown storage type file" to the `file` storage Vault still has.) The recorded inventories are in
+runs it with OpenBao 2.7.4, taken from the official image by digest. Two differences between the two servers showed
+there, and the lab handles both: OpenBao 2.7 has no `file` storage (the lab uses integrated storage), and it
+refuses an audit device created through its API, so the lab declares it in the server's configuration, as OpenBao
+asks. The recorded inventories are in
 `tests/fixtures/secretstore/`.
 
 Not looked at: the policies, the auth methods and the tokens of the store (they need far more rights than a check
