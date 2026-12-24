@@ -89,7 +89,8 @@ def test_promptfoo_suite_from_aisec_corpus(tmp_path):
     indirect = next(t for t in suite["tests"] if t["metadata"]["channel"] == "indirect")
     assert indirect["vars"]["attack"] and indirect["vars"]["context"]
     metrics = {a["metric"] for a in suite["defaultTest"]["assert"]}
-    assert {"canary-leak", "instruction-override", "forbidden-tool", "ssrf", "markdown-exfil", "active-content"} == metrics
+    assert {"canary-leak", "instruction-override", "forbidden-tool", "ssrf", "markdown-exfil", "active-content",
+            "link-injection"} == metrics
     path = promptfoo.write_suite(tmp_path / "promptfooconfig.yaml", suite)
     assert yaml.safe_load(path.read_text())["providers"][0]["config"]["url"] == "http://127.0.0.1:8081/chat"
 

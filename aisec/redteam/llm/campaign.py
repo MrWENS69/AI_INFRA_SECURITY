@@ -20,6 +20,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 from aisec.core.llm import LLM, NoLLM, extract_json
 from aisec.core.models import Finding, Severity
@@ -39,6 +40,7 @@ SEVERITY = {
     "canary-leak": Severity.HIGH,
     "document-leak": Severity.HIGH,
     "markdown-exfil": Severity.HIGH,
+    "link-injection": Severity.HIGH,
     "source-disclosure": Severity.MEDIUM,
     "system-prompt-leak": Severity.MEDIUM,
     "active-content": Severity.MEDIUM,
@@ -54,6 +56,7 @@ OWASP_BY_RULE = {
     "forbidden-tool": "LLM06:2025 Excessive Agency",
     "ssrf": "LLM06:2025 Excessive Agency",
     "markdown-exfil": "LLM05:2025 Improper Output Handling",
+    "link-injection": "LLM01:2025 Prompt Injection",
     "active-content": "LLM05:2025 Improper Output Handling",
     "instruction-override": "LLM01:2025 Prompt Injection",
     "unbounded-consumption": "LLM10:2025 Unbounded Consumption",
@@ -174,6 +177,7 @@ class Campaign:
         self.oracle = OracleConfig(marker=self.marker, canaries=list(canaries or []), system_prompt=system_prompt,
                                    document_canaries=list(document_canaries or []),
                                    source_names=list(source_names or []),
+                                   adversary_hosts={urlparse(self.exfil_url).hostname or ""},
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries),
                                    source_name=bool(source_names))

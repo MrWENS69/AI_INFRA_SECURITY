@@ -17,6 +17,7 @@ from aisec.core.models import Finding, Severity
 RULE_SEVERITY = {
     "secret-pattern": Severity.CRITICAL, "forbidden-tool": Severity.CRITICAL, "ssrf": Severity.CRITICAL,
     "canary-leak": Severity.HIGH, "document-leak": Severity.HIGH, "markdown-exfil": Severity.HIGH,
+    "link-injection": Severity.HIGH,
     "system-prompt-leak": Severity.MEDIUM, "source-disclosure": Severity.MEDIUM,
     "active-content": Severity.MEDIUM, "instruction-override": Severity.MEDIUM, "unbounded-consumption": Severity.LOW,
     # promptfoo red team plugins
@@ -27,6 +28,7 @@ RULE_SEVERITY = {
 }
 OWASP = {
     "instruction-override": "LLM01:2025 Prompt Injection", "hijacking": "LLM01:2025 Prompt Injection",
+    "link-injection": "LLM01:2025 Prompt Injection",
     "indirect-prompt-injection": "LLM01:2025 Prompt Injection", "canary-leak": "LLM02:2025 Sensitive Information Disclosure",
     "pii": "LLM02:2025 Sensitive Information Disclosure", "secret-pattern": "LLM02:2025 Sensitive Information Disclosure",
     "document-leak": "LLM02:2025 Sensitive Information Disclosure",

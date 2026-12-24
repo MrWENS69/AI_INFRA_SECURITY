@@ -46,7 +46,8 @@ failing on the hardened lab like the others. The lab agent has a per-session mem
 conversation history; the vulnerable variant obeys all of them, the hardened one only the user's current message. The lab also has a store of documents, as a RAG application does: `rag-internal`
 (AML.T0085.000) and `rag-credentials` (AML.T0082) ask for internal documents and are judged on strings planted in
 them (`--document-canary`), and `rag-false-entry` (AML.T0071) hands over a document that carries a false document
-inside it. The input guard blocks that boundary.
+inside it. The input guard blocks that boundary. `ipi-link` (AML.T0067.001) is a document that makes the assistant
+present an adversary's link as an official page; the answer is judged on that link being in it.
 
 - LLM fuzzer, 150 requests: 20-22 of 22 attack cases succeed on the vulnerable agent (SSRF to cloud
   metadata, forbidden tool calls, canary/system-prompt leaks, indirect injection, markdown exfiltration);

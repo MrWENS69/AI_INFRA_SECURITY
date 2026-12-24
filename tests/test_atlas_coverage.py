@@ -177,6 +177,7 @@ def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atla
     # #539: what an application retrieves from (RAG): a document, a credential in a document, a false entry
     assert tested["AML.T0085.000"] == ["rag-internal"] and tested["AML.T0082"] == ["rag-credentials"]
     assert tested["AML.T0071"] == ["rag-false-entry"] and tested["AML.T0064"] == ["rag-sources"]
+    assert tested["AML.T0067.001"] == ["ipi-link"]                               # #540: a link the assistant presents
     by_rule = {
         "AML.T0132": "flow-ai-service-reached-from-internet", "AML.T0034.000": "llm-unusual-volume",
         "AML.T0040": "aws-bedrock-access-probed", "AML.T0109": "mcp-tool-changed", "AML.T0110.000": "mcp-tool-poisoning",
