@@ -1,0 +1,1911 @@
+{
+ "accounts": {
+  "count": 39,
+  "shadow_read": false,
+  "listed": [
+   {
+    "name": "root",
+    "uid": 0,
+    "password": "set",
+    "shell": "/bin/bash"
+   }
+  ]
+ },
+ "sysctl": {
+  "kernel.randomize_va_space": 2,
+  "fs.protected_symlinks": 1,
+  "fs.protected_hardlinks": 1,
+  "fs.suid_dumpable": 2,
+  "kernel.yama.ptrace_scope": 1
+ },
+ "systemd": true,
+ "updates": {
+  "apt": {
+   "periodic": {},
+   "unattended_upgrades": false
+  },
+  "dnf": null,
+  "timers": {
+   "apt-daily-upgrade.timer": "disabled",
+   "dnf-automatic.timer": "not-found",
+   "dnf-automatic-install.timer": "not-found"
+  }
+ },
+ "services": {
+  "count": 64,
+  "as_root": 58,
+  "not_absolute": 5,
+  "not_judged": 0,
+  "units": [
+   {
+    "unit": "systemd-udevd.service",
+    "programs": [
+     "/usr/bin/udevadm"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-udevd.service",
+     "/usr/lib/systemd/system/systemd-udevd.service.d/syscall-architecture.conf"
+    ]
+   },
+   {
+    "unit": "systemd-tmpfiles-setup.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-tmpfiles-setup.service"
+    ]
+   },
+   {
+    "unit": "multipathd.service",
+    "programs": [
+     "/usr/sbin/multipathd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/multipathd.service"
+    ]
+   },
+   {
+    "unit": "plymouth-quit.service",
+    "programs": [
+     "/usr/bin/plymouth"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/plymouth-quit.service"
+    ]
+   },
+   {
+    "unit": "systemd-remount-fs.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-remount-fs"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-remount-fs.service"
+    ]
+   },
+   {
+    "unit": "cloud-init-local.service",
+    "programs": [
+     "/usr/bin/cloud-init"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/cloud-init-local.service"
+    ]
+   },
+   {
+    "unit": "cloud-config.service",
+    "programs": [
+     "/usr/bin/cloud-init"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/cloud-config.service"
+    ]
+   },
+   {
+    "unit": "ufw.service",
+    "programs": [
+     "/usr/lib/ufw/ufw-init"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/ufw.service"
+    ]
+   },
+   {
+    "unit": "systemd-fsck@dev-disk-by\\x2dlabel-UEFI.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-fsck"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-fsck@.service"
+    ]
+   },
+   {
+    "unit": "systemd-modules-load.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-modules-load"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-modules-load.service"
+    ]
+   },
+   {
+    "unit": "apparmor.service",
+    "programs": [
+     "/usr/lib/apparmor/apparmor.systemd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/apparmor.service"
+    ]
+   },
+   {
+    "unit": "finalrd.service",
+    "programs": [
+     "/usr/bin/true"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/finalrd.service"
+    ]
+   },
+   {
+    "unit": "systemd-random-seed.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-random-seed"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-random-seed.service"
+    ]
+   },
+   {
+    "unit": "podman-restart.service",
+    "programs": [
+     "/usr/bin/podman"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/podman-restart.service"
+    ]
+   },
+   {
+    "unit": "sysstat.service",
+    "programs": [
+     "/usr/lib/sysstat/sa1"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/sysstat.service"
+    ]
+   },
+   {
+    "unit": "snapd.seeded.service",
+    "programs": [
+     "/usr/lib/snapd/snapd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/snapd.seeded.service"
+    ]
+   },
+   {
+    "unit": "systemd-tmpfiles-setup-dev.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-tmpfiles-setup-dev.service"
+    ]
+   },
+   {
+    "unit": "cloud-final.service",
+    "programs": [
+     "/usr/bin/cloud-init"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/cloud-final.service"
+    ]
+   },
+   {
+    "unit": "systemd-networkd-wait-online.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-networkd-wait-online"
+    ],
+    "unit_files": [
+     "/run/systemd/system/systemd-networkd-wait-online.service.d/10-netplan.conf",
+     "/usr/lib/systemd/system/systemd-networkd-wait-online.service"
+    ]
+   },
+   {
+    "unit": "containerd.service",
+    "programs": [
+     "/usr/bin/containerd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/containerd.service"
+    ]
+   },
+   {
+    "unit": "acpid.service",
+    "programs": [
+     "/usr/sbin/acpid"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/acpid.service"
+    ]
+   },
+   {
+    "unit": "ModemManager.service",
+    "programs": [
+     "/usr/sbin/ModemManager"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/ModemManager.service"
+    ]
+   },
+   {
+    "unit": "primer.service",
+    "programs": [
+     "/opt/primer/primer"
+    ],
+    "unit_files": [
+     "/etc/systemd/system/primer.service"
+    ]
+   },
+   {
+    "unit": "serial-getty@ttyS0.service",
+    "programs": [
+     "/usr/sbin/agetty"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/serial-getty@.service"
+    ]
+   },
+   {
+    "unit": "sphinxsearch.service",
+    "programs": [
+     "/etc/init.d/sphinxsearch"
+    ],
+    "unit_files": [
+     "/run/systemd/generator.late/sphinxsearch.service"
+    ]
+   },
+   {
+    "unit": "systemd-update-utmp.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-update-utmp"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-update-utmp.service"
+    ]
+   },
+   {
+    "unit": "console-setup.service",
+    "programs": [
+     "/usr/lib/console-setup/console-setup.sh"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/console-setup.service"
+    ]
+   },
+   {
+    "unit": "systemd-logind.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-logind"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-logind.service",
+     "/usr/lib/systemd/system/systemd-logind.service.d/dbus.conf"
+    ]
+   },
+   {
+    "unit": "networkd-dispatcher.service",
+    "programs": [
+     "/usr/bin/networkd-dispatcher"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/networkd-dispatcher.service"
+    ]
+   },
+   {
+    "unit": "getty@tty1.service",
+    "programs": [
+     "/usr/sbin/agetty"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/getty@.service"
+    ]
+   },
+   {
+    "unit": "haveged.service",
+    "programs": [
+     "/usr/sbin/haveged"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/haveged.service"
+    ]
+   },
+   {
+    "unit": "php8.3-fpm.service",
+    "programs": [
+     "/usr/sbin/php-fpm8.3"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/php8.3-fpm.service"
+    ]
+   },
+   {
+    "unit": "systemd-journal-flush.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-journal-flush.service"
+    ]
+   },
+   {
+    "unit": "systemd-sysctl.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-sysctl"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-sysctl.service"
+    ]
+   },
+   {
+    "unit": "plymouth-quit-wait.service",
+    "programs": [
+     "/usr/bin/plymouth"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/plymouth-quit-wait.service"
+    ]
+   },
+   {
+    "unit": "systemd-tmpfiles-setup-dev-early.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-tmpfiles-setup-dev-early.service"
+    ]
+   },
+   {
+    "unit": "systemd-journald.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-journald"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-journald.service",
+     "/usr/lib/systemd/system/systemd-journald.service.d/nice.conf"
+    ]
+   },
+   {
+    "unit": "user-runtime-dir@1001.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-user-runtime-dir"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/user-runtime-dir@.service"
+    ]
+   },
+   {
+    "unit": "udisks2.service",
+    "programs": [
+     "/usr/libexec/udisks2/udisksd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/udisks2.service"
+    ]
+   },
+   {
+    "unit": "dbus.service",
+    "programs": [
+     "/usr/bin/dbus-daemon"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/dbus.service"
+    ]
+   },
+   {
+    "unit": "systemd-fsck@dev-disk-by\\x2dlabel-BOOT.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-fsck"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-fsck@.service"
+    ]
+   },
+   {
+    "unit": "cron.service",
+    "programs": [
+     "/usr/sbin/cron"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/cron.service"
+    ]
+   },
+   {
+    "unit": "lvm2-monitor.service",
+    "programs": [
+     "/usr/sbin/lvm"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/lvm2-monitor.service"
+    ]
+   },
+   {
+    "unit": "systemd-binfmt.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-binfmt"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-binfmt.service"
+    ]
+   },
+   {
+    "unit": "rsyslog.service",
+    "programs": [
+     "/usr/sbin/rsyslogd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/rsyslog.service"
+    ]
+   },
+   {
+    "unit": "kmod-static-nodes.service",
+    "programs": [
+     "/usr/bin/kmod"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/kmod-static-nodes.service"
+    ]
+   },
+   {
+    "unit": "snapd.service",
+    "programs": [
+     "/usr/lib/snapd/snapd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/snapd.service"
+    ]
+   },
+   {
+    "unit": "snapd.apparmor.service",
+    "programs": [
+     "/usr/lib/snapd/snapd-tool-wrap"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/snapd.apparmor.service"
+    ]
+   },
+   {
+    "unit": "systemd-udev-trigger.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-udev-trigger.service"
+    ]
+   },
+   {
+    "unit": "initialize-volume.service",
+    "programs": [
+     "/opt/volume-initializer/initialize-volume.sh"
+    ],
+    "unit_files": [
+     "/etc/systemd/system/initialize-volume.service"
+    ]
+   },
+   {
+    "unit": "docker.service",
+    "programs": [
+     "/usr/bin/dockerd"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/docker.service"
+    ]
+   },
+   {
+    "unit": "systemd-user-sessions.service",
+    "programs": [
+     "/usr/lib/systemd/systemd-user-sessions"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/systemd-user-sessions.service"
+    ]
+   },
+   {
+    "unit": "setvtrgb.service",
+    "programs": [
+     "/usr/sbin/setvtrgb"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/setvtrgb.service"
+    ]
+   },
+   {
+    "unit": "cloud-init.service",
+    "programs": [
+     "/usr/bin/cloud-init"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/cloud-init.service"
+    ]
+   },
+   {
+    "unit": "irqbalance.service",
+    "programs": [
+     "/usr/sbin/irqbalance"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/irqbalance.service"
+    ]
+   },
+   {
+    "unit": "blk-availability.service",
+    "programs": [],
+    "unit_files": [
+     "/usr/lib/systemd/system/blk-availability.service"
+    ]
+   },
+   {
+    "unit": "plymouth-read-write.service",
+    "programs": [
+     "/usr/bin/plymouth"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/plymouth-read-write.service"
+    ]
+   },
+   {
+    "unit": "keyboard-setup.service",
+    "programs": [
+     "/usr/lib/console-setup/keyboard-setup.sh"
+    ],
+    "unit_files": [
+     "/usr/lib/systemd/system/keyboard-setup.service"
+    ]
+   }
+  ]
+ },
+ "cron": {
+  "files": [
+   {
+    "path": "/etc/crontab",
+    "real": "/etc/crontab",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d",
+    "real": "/etc/cron.d",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/e2scrub_all",
+    "real": "/etc/cron.d/e2scrub_all",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/php",
+    "real": "/etc/cron.d/php",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/sphinxsearch",
+    "real": "/etc/cron.d/sphinxsearch",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/sysstat",
+    "real": "/etc/cron.d/sysstat",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.hourly",
+    "real": "/etc/cron.hourly",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily",
+    "real": "/etc/cron.daily",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/apache2",
+    "real": "/etc/cron.daily/apache2",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/apport",
+    "real": "/etc/cron.daily/apport",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/apt-compat",
+    "real": "/etc/cron.daily/apt-compat",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/dpkg",
+    "real": "/etc/cron.daily/dpkg",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/logrotate",
+    "real": "/etc/cron.daily/logrotate",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/man-db",
+    "real": "/etc/cron.daily/man-db",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/microsoft-edge",
+    "real": "/opt/microsoft/msedge/cron/microsoft-edge",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/sysstat",
+    "real": "/etc/cron.daily/sysstat",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.weekly",
+    "real": "/etc/cron.weekly",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.weekly/man-db",
+    "real": "/etc/cron.weekly/man-db",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.monthly",
+    "real": "/etc/cron.monthly",
+    "link_uid": 0
+   }
+  ],
+  "programs": [],
+  "lines": 9,
+  "not_judged": 9,
+  "files_not_judged": 0
+ },
+ "files": {
+  "/usr/bin/true": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.d/e2scrub_all": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.d/php": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.d/sphinxsearch": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.d/sysstat": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.daily/apache2": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/apport": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/apt-compat": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/dpkg": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/logrotate": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/man-db": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/opt/microsoft/msedge/cron/microsoft-edge": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/opt/microsoft/msedge/cron": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt/microsoft/msedge": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt/microsoft": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.daily/sysstat": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.hourly": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.monthly": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.weekly": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.weekly/man-db": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/crontab": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/init.d/sphinxsearch": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/init.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/systemd/system/initialize-volume.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/systemd/system": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/systemd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/systemd/system/primer.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/apparmor/apparmor.systemd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/apparmor": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/console-setup/console-setup.sh": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/console-setup": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/console-setup/keyboard-setup.sh": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-networkd-wait-online": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt/primer/primer": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/opt/primer": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt/volume-initializer/initialize-volume.sh": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/opt/volume-initializer": {
+   "mode": "777",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/run/systemd/generator.late/sphinxsearch.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/run/systemd/generator.late": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/run/systemd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/run": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/run/systemd/system/systemd-networkd-wait-online.service.d/10-netplan.conf": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/run/systemd/system/systemd-networkd-wait-online.service.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/run/systemd/system": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/sbin/agetty": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/sbin/multipathd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/setvtrgb": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/cloud-init": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/containerd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/dbus-daemon": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/dockerd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/kmod": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/networkd-dispatcher": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/plymouth": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/podman": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/snapd/snapd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/snapd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/snapd/snapd-tool-wrap": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/sysstat/sa1": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/sysstat": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/systemd/system/ModemManager.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/systemd/system/acpid.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/apparmor.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/blk-availability.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/cloud-config.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/cloud-final.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/cloud-init-local.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/cloud-init.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/console-setup.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/containerd.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/cron.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/dbus.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/docker.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/finalrd.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/getty@.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/haveged.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/irqbalance.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/keyboard-setup.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/kmod-static-nodes.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/lvm2-monitor.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/multipathd.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/networkd-dispatcher.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/php8.3-fpm.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/plymouth-quit-wait.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/plymouth-quit.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/plymouth-read-write.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/podman-restart.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/rsyslog.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/serial-getty@.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/setvtrgb.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/snapd.apparmor.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/snapd.seeded.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/snapd.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/sysstat.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-binfmt.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-fsck@.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-journal-flush.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-journald.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-journald.service.d/nice.conf": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-journald.service.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/systemd/system/systemd-logind.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-logind.service.d/dbus.conf": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-logind.service.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/systemd/system/systemd-modules-load.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-networkd-wait-online.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-random-seed.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-remount-fs.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-sysctl.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-tmpfiles-setup-dev-early.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-tmpfiles-setup-dev.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-tmpfiles-setup.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-udev-trigger.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-udevd.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-udevd.service.d/syscall-architecture.conf": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-udevd.service.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/systemd/system/systemd-update-utmp.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/systemd-user-sessions.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/udisks2.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/ufw.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/system/user-runtime-dir@.service": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-binfmt": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-fsck": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-journald": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-logind": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-modules-load": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-random-seed": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-remount-fs": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-sysctl": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/udevadm": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-update-utmp": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-user-runtime-dir": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/systemd/systemd-user-sessions": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/ufw/ufw-init": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/ufw": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/libexec/udisks2/udisksd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/libexec/udisks2": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/libexec": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/sbin/ModemManager": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/acpid": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/cron": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/haveged": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/irqbalance": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/lvm": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/php-fpm8.3": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/sbin/rsyslogd": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  }
+ },
+ "groups": {},
+ "over_limit": 0
+}

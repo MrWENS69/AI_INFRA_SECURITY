@@ -1,0 +1,5 @@
+apt
+unattended-upgrades=un 
+apt-daily-upgrade.timer=disabled
+dnf-automatic.timer=
+dnf-automatic-install.timer=

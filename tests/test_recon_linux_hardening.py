@@ -8,8 +8,13 @@ systems, one folder per system:
 - ``ubuntu-container-set-wrong``: the same, set wrong on purpose and read as root; ``-standard-account``: read as an
   account without rights. The accounts made for that are named ``aisec-*``; they were removed and the kernel
   settings put back;
-- ``github-ubuntu-24.04``: what GitHub's Ubuntu 24.04 machine answered to the read-only probe
-  (``scripts/linux_probe.sh``), which asks the same files and prints the same lines;
+- ``github-ubuntu-24.04`` and ``github-ubuntu-22.04``: what GitHub's Ubuntu machines answered, as they are shipped,
+  recorded by ``scripts/linux_fixtures.py`` in the CI (#494): a real systemd with more than sixty services, and a
+  folder ``/opt`` anyone can write, which explains every finding on them;
+- ``github-ubuntu-24.04-set-wrong``: the same machine set wrong on purpose by the CI (a second account with the
+  identifier 0, the kernel protections off, a service and cron files made for that under ``/srv/aisec-lab`` and
+  named ``aisec-lab*``), read as the account of the job, which cannot read ``/etc/shadow``. Each of these folders
+  also holds ``hardening.json``, the inventory that machine built from those answers;
 - ``ubuntu-container-services``: the same small virtual machine, where systemd does not run: the list of services
   is written by hand (services named ``aisec-*``), and every command built from it was run for real on a tree of
   real files made for that under ``/opt/aisec-lab`` (a program anyone can write, one owned by another account,
@@ -24,6 +29,7 @@ as ``scripts/linux_fixtures.py`` records them.
 """
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -486,6 +492,71 @@ def test_of_a_cron_line_only_the_user_and_a_plain_path_leave_the_host(tmp_path):
     out = subprocess.run(["sh", "-c", f"awk -v f=/etc/crontabs/root {program} {own}"], capture_output=True, text=True,
                          check=True).stdout
     assert out == "/etc/crontabs/root|root|-\n/etc/crontabs/root|root|/usr/local/bin/nightly\n"
+
+
+
+# ---------------------------------------------------------------- GitHub's own machines, as recorded (#494)
+GITHUB = ("github-ubuntu-24.04", "github-ubuntu-22.04", "github-ubuntu-24.04-set-wrong")
+UNDER_OPT = re.compile(r"anyone can write /opt(/\S+)? \(mode 777\)")
+
+
+@pytest.mark.parametrize("case", GITHUB)
+def test_the_recorded_answers_of_a_github_machine_give_back_the_inventory_that_machine_built(case):
+    """Each folder holds what the machine answered to every command, the fixed ones and those built from their
+    answers, and the inventory it built from them. Replaying the answers gives that inventory back, key for key:
+    a change of the parsing that would read a real machine differently shows here."""
+    replayed = json.loads(json.dumps(linux_hardening.collect(Answers(case))))
+    assert replayed == json.loads((FIX / case / "hardening.json").read_text())
+
+
+@pytest.mark.parametrize("case, services, programs", [
+    ("github-ubuntu-24.04", (64, 58, 5), {"primer.service", "initialize-volume.service"}),
+    ("github-ubuntu-22.04", (66, 62, 7), {"primer.service"}),
+])
+def test_on_a_github_machine_as_shipped_every_weak_link_is_under_the_folder_anyone_can_write(case, services, programs):
+    hardening = _inventory(case)["hardening"]
+    listed = hardening["services"]
+    # the services as a real systemd lists them: all of them judged, none left over
+    assert (listed["count"], listed["as_root"], listed["not_absolute"]) == services and listed["not_judged"] == 0
+    assert hardening["over_limit"] == 0 and hardening["cron"]["files_not_judged"] == 0
+    findings = _findings(case)
+    assert set(findings) == {"host-service-program-writable", "host-cron-file-writable",
+                             "host-no-automatic-security-updates"}
+    # /opt is mode 777 on these machines: every link named, of every finding, is under it
+    for rule in ("host-service-program-writable", "host-cron-file-writable"):
+        for finding in findings[rule]:
+            assert all(UNDER_OPT.fullmatch(link) for link in finding.evidence.split("; ")), finding.evidence
+    assert {finding.title.rsplit(" ", 1)[1] for finding in findings["host-service-program-writable"]} == programs
+    (cron,) = findings["host-cron-file-writable"]       # a symbolic link, followed to the file it points to
+    assert cron.title.endswith("/etc/cron.daily/microsoft-edge -> /opt/microsoft/msedge/cron/microsoft-edge")
+
+
+def test_on_a_github_machine_set_wrong_on_purpose_every_rule_an_account_without_rights_can_judge_fires():
+    case = "github-ubuntu-24.04-set-wrong"
+    accounts = _inventory(case)["hardening"]["accounts"]
+    assert accounts["shadow_read"] is False and accounts["count"] == 41
+    findings = _findings(case)
+    assert set(findings) == {
+        "host-account-second-uid0", "host-kernel-aslr-weakened", "host-kernel-symlinks-unprotected",
+        "host-kernel-hardlinks-unprotected", "host-kernel-suid-dumpable", "host-kernel-ptrace-unrestricted",
+        "host-no-automatic-security-updates", "host-service-program-writable", "host-service-unit-writable",
+        "host-cron-file-writable", "host-cron-program-writable"}
+    # the one rule that needs /etc/shadow says nothing: that account could not read it
+    assert "host-account-empty-password" not in findings
+    assert findings["host-account-second-uid0"][0].evidence == "account aisec-uid0, uid 0, shell /bin/bash"
+    # what the job made is found, next to what the machine already had
+    services = {finding.title.rsplit(" ", 1)[1]: finding.evidence for finding in findings["host-service-program-writable"]}
+    assert services["aisec-lab.service"] == ("anyone can write /srv/aisec-lab/daemon (mode 777); "
+                                             "anyone can write /srv/aisec-lab (mode 777)")
+    assert services["unattended-upgrades.service"] == "anyone can write /usr/share (mode 777)" and "primer.service" in services
+    (unit,) = findings["host-service-unit-writable"]
+    assert unit.evidence == "anyone can write /etc/systemd/system/aisec-lab-unit.service (mode 666)"
+    (program,) = findings["host-cron-program-writable"]
+    assert "/srv/aisec-lab/daemon (run by /etc/cron.d/aisec-lab-program" in program.title
+    assert any(f.title.endswith("/etc/cron.daily/aisec-lab-script") for f in findings["host-cron-file-writable"])
+    # the job wrote a password on the command line of that service and on that cron line: none of it was recorded
+    for path in sorted((FIX / case).iterdir()):
+        assert "S3CRET" not in path.read_text(), path.name
 
 
 # ---------------------------------------------------------------- the check the CI runs on real machines

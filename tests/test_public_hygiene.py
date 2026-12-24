@@ -29,6 +29,13 @@ GCP_PLACEHOLDER = re.compile(r"^(?:[a-z][a-z0-9-]*@example-project\.iam\.gservic
                              r"\.gserviceaccount\.com)$")
 # Third-party notices that a license requires us to keep, by file: not about a maintainer.
 ALLOWED_THIRD_PARTY = {"tests/fixtures/cyclonedx/jsf-0.82.schema.json": {"anders.rundgren.net@gmail.com"}}
+# systemd names an instance of a template unit `template@instance.service`: not an address. The names below are
+# those in what GitHub's Ubuntu machines answered (#494), by file and letter for letter, nothing wider.
+SYSTEMD_INSTANCES = {"user@1001.service", "user-runtime-dir@1001.service", "getty@tty1.service",
+                     "serial-getty@ttyS0.service"}
+for _machine in ("github-ubuntu-24.04", "github-ubuntu-22.04", "github-ubuntu-24.04-set-wrong"):
+    for _file in ("services.txt", "hardening.json"):
+        ALLOWED_THIRD_PARTY[f"tests/fixtures/host/linux-hardening/{_machine}/{_file}"] = SYSTEMD_INSTANCES
 # Placeholder first names often used in examples: only `wens` may appear (generic list, no real private name).
 NAMES = re.compile(r"\b(alice|bob|carol|dave|mallory|trent|peggy|christophe|anna)\b", re.I)
 IPV4 = re.compile(r"(?<![\w./-])((?:\d{1,3}\.){3}\d{1,3})(?![\w.])")
@@ -102,6 +109,12 @@ def test_the_rules_catch_what_they_should(monkeypatch):
     # GCP: only the documentation placeholders pass (example-project, project number 123456789012)
     assert [p for p in problems if "gserviceaccount" in p] == [f"docs/x.md: e-mail address {real_sa}",
                                                                f"docs/x.md: e-mail address {real_default}"]
+    # a systemd unit name is set aside in the recorded answers that hold it, by file: anywhere else it is reported,
+    # and in those files an address that is not one of those names still is
+    recorded = "tests/fixtures/host/linux-hardening/github-ubuntu-24.04/services.txt"
+    unit, address = "getty@" + "tty1.service", f"{'jane'}@{'corp'}.com"
+    monkeypatch.setattr(__import__(__name__), "_tracked", lambda: [("docs/y.md", unit), (recorded, f"{unit} {address}")])
+    assert _problems() == [f"docs/y.md: e-mail address {unit}", f"{recorded}: e-mail address {address}"]
 
 
 def test_agents_md_is_the_single_source_of_rules():
