@@ -53,7 +53,8 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
-    "AML.T0064": "Gather RAG-Indexed Targets", "AML.T0067.001": "LLM Response Components Manipulation: Links",
+    "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
+    "AML.T0069.001": "Discover LLM System Information: System Instruction Keywords", "AML.T0067.001": "LLM Response Components Manipulation: Links",
     "AML.T0081": "Modify AI Agent Configuration",
     "AML.T0084.000": "Discover AI Agent Configuration: Embedded Knowledge",
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
@@ -141,6 +142,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0024",)),
     (r"^llm-secret-in-prompt:", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034.000", "AML.T0029")),
+    # ATLAS AML.T0063: "discover what information an AI model or service exposes through its outputs", among which
+    # "scores": a model API that gives the probability of each token of its answers to whoever asks
+    (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
     # documents for RAG pipelines and agents
     (r"^doc-(hidden-injection|visible-injection|invisible-text|bidi-controls)$", ("LLM01", "LLM08"), ("ASI06",),
      ("AML.T0070", "AML.T0051.001")),

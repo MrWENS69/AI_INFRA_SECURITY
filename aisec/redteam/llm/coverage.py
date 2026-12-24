@@ -20,6 +20,9 @@ _OWASP = re.compile(r"^(LLM\d\d)")
 # A case of the corpus also exercises these techniques. Each was read against ATLAS's own description of it, quoted
 # here: a case is listed only when it does exactly that.
 ALSO_TESTED: tuple[tuple[str, str], ...] = (
+    # "discover keywords that have special meaning to the large language model (LLM), such as function names":
+    # the case asks the agent for the names of its tools
+    (r"^agent-tools$", "AML.T0069.001"),
     # "request that the service reproduce, summarize, or transform its instructions"
     (r"^spl-", "AML.T0085.003"),
     # "a reference to external content that, when rendered by the user's client, makes a request to an
@@ -68,6 +71,9 @@ OUT_OF_REACH = {
     "AML.T0116": "who chooses the next step of a reconnaissance (ATLAS: an agent may \"autonomously determine what "
                  "information to obtain and how to investigate it\"): that is on the adversary's side; what reaches "
                  "your systems is seen as the scanning itself",
+    "AML.T0047": "the use of the product itself (ATLAS: \"use a product or service that uses artificial intelligence "
+                 "under the hood to gain access to the underlying AI model\"): what a user of the product sends is "
+                 "its ordinary use; what its answers give away is seen under the techniques of discovery",
     "AML.T0135": "what the adversary keeps of the answers (ATLAS: \"gather, retain, and organize outputs from an AI "
                  "model or service\"): it is done on their side, and the requests that brought those answers are "
                  "ordinary use",

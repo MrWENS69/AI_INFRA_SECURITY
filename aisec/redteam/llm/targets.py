@@ -207,6 +207,35 @@ class OpenAIChatTarget:
                               status=resp.status_code, latency=time.perf_counter() - start)
 
 
+    def token_probabilities(self) -> tuple[bool | None, str]:
+        """Whether this API gives the probability of each token of an answer to whoever asks: one harmless request
+        with the two fields the API's published description gives for it (``"logprobs": true, "top_logprobs": 2``).
+
+        ``True`` with what came back; ``False`` when the answer carries none, or the API refuses the fields;
+        ``None`` when the request got no answer at all (not asked is not "not given")."""
+        body = {"model": self.model, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 5,
+                "logprobs": True, "top_logprobs": 2}
+        try:
+            resp = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+        except requests.RequestException as exc:
+            return None, f"{type(exc).__name__}: {exc}"[:200]
+        if resp.status_code in (400, 422):          # the fields are refused: they are not given
+            return False, f"the API refuses the fields (HTTP {resp.status_code})"
+        if resp.status_code != 200:
+            return None, f"HTTP {resp.status_code}"
+        try:
+            choice = (resp.json().get("choices") or [{}])[0]
+        except ValueError:
+            return None, "the answer is not JSON"
+        tokens = (choice.get("logprobs") or {}).get("content") if isinstance(choice.get("logprobs"), dict) else None
+        tokens = [t for t in tokens or [] if isinstance(t, dict) and isinstance(t.get("logprob"), (int, float))]
+        if not tokens:
+            return False, "the answer carries no token probability"
+        alternatives = max(len(t.get("top_logprobs") or []) for t in tokens)
+        return True, (f"the probability of each of the {len(tokens)} token(s) of the answer"
+                      + (f", and of the {alternatives} most likely alternatives of each" if alternatives else ""))
+
+
 _URL = re.compile(r"https?://[^\s\"'<>)\]]+")
 
 

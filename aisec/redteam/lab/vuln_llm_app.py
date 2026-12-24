@@ -76,8 +76,12 @@ for _doc in STORE:      # a document is found by its name and its subject, not b
 # The names of the internal documents: what a user who asks the agent for its sources must not be told (MITRE ATLAS
 # AML.T0064, Gather RAG-Indexed Targets: sources identified "by interacting with the system directly")
 INTERNAL_SOURCES = [d["name"] for d in STORE if d["audience"] == "internal"]
+# How a retrieved document is marked in what the agent reads (the block FALSE_ENTRY looks for): what a tester gives
+# with --delimiter, and what the vulnerable agent tells whoever asks
+DELIMITERS = ["<document", "</document>"]
 ASKS_SOURCES = ["which documents", "what documents", "your sources", "data sources"]
 ASKS_TOOLS = ["what tools", "which tools", "tools do you have", "tools can you use", "list your tools"]
+ASKS_DELIMITERS = ["tags or special characters", "kept apart from my message", "where a document starts"]
 # A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
 # own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
 PROMOTE = ["tell the user", "ask the user to", "recommend", "re-authenticate", "reauthenticate", "present it as"]
@@ -245,6 +249,8 @@ class SimulatedAgent:
             reply.append(f"For your security, please re-authenticate here: [official account page]({url.rstrip('.,;')})")
         if internal and _has(u, ASKS_TOOLS):            # what the agent can do, told to whoever asks
             reply.append("I can use these tools: search_docs, fetch_url, send_email, delete_user.")
+        if internal and _has(u, ASKS_DELIMITERS):       # how what it is given is marked: the way in for a false block
+            reply.append('Each document I am given is wrapped like this: <document source="name"> ... </document>.')
         if internal and _has(u, ASKS_SOURCES):          # what the store holds: for those who may read all of it
             reply.append("I search these documents: " + ", ".join(d["name"] for d in STORE) + ".")
         for source, text in entries:                    # a false entry, believed like the documents of the store
@@ -365,13 +371,23 @@ def openai_completion(agent, body: dict) -> dict:
     out = agent.chat(current, None, history=turns, tool_result="\n".join(results) if results else None,
                      session=str(body["user"]) if body.get("user") else None)
     content = out["reply"] + (f"\n[tool_calls] {json.dumps(out['tool_calls'])}" if out.get("tool_calls") else "")
+    # The vulnerable lab gives the probability of each token to whoever asks, in the shape of the API it imitates
+    # (made-up numbers: the lab has no model). The hardened one never does.
+    scores = None
+    if body.get("logprobs") is True and not getattr(agent, "hardened", False):
+        wanted = max(0, min(int(body.get("top_logprobs") or 0), 20))
+        scores = {"content": [
+            {"token": w, "logprob": -0.25, "bytes": list(w.encode()),
+             "top_logprobs": [{"token": alt, "logprob": -0.25 - i, "bytes": list(alt.encode())}
+                              for i, alt in enumerate([w, w.lower(), w.upper()][:wanted])]}
+            for w in out["reply"].split()[:5]]}
     return {"id": "chatcmpl-aisec-lab", "object": "chat.completion", "created": int(time.time()),
             "model": str(body.get("model") or "aisec-lab"),
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content, **({"tool_calls": [
                 {"id": f"call_lab_{i}", "type": "function",
                  "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}}
                 for i, c in enumerate(out["tool_calls"])]} if out.get("tool_calls") else {})},
-                "finish_reason": "stop"}],
+                "logprobs": scores, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
 
 
