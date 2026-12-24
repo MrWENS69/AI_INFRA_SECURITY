@@ -119,6 +119,7 @@ collect:
   # - kind: scan-mcp            # MCP configurations and tool descriptions; changes since the last run reported
   #   paths: [<project folder>]
   #   user_configs: true
+  #   advisories: true          # the servers' packages among the releases OSV records as malicious
   #   tools: [<server>=<saved tools/list.json>]
   #   every_hours: 24
   # - kind: scan-agent-config   # the files that instruct coding agents in a project, against their approved state

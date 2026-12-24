@@ -208,6 +208,148 @@ def test_scan_mcp_collector_reports_changes(tmp_path):
                                                                for f in ingest.load_file(second[0])}
 
 
+# ---------------------------------------------------------------- a server whose package is known as malicious (#580)
+OSV_RECORDED = json.loads((FIX.parent / "osv" / "mcp-malicious-release.json").read_text())
+
+
+class _Answer:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.payload
+
+
+class _RecordedOsv:
+    """The recorded answers of api.osv.dev for the package of an MCP server that turned malicious at one release."""
+
+    def __init__(self):
+        self.asked: list[str] = []
+
+    def post(self, url, json=None, timeout=None):
+        self.asked += [q["package"]["purl"] for q in json["queries"]]
+        return _Answer({"results": [OSV_RECORDED["querybatch"].get(q["package"]["purl"], {}) for q in json["queries"]]})
+
+    def get(self, url, timeout=None):
+        return _Answer(OSV_RECORDED["vulns"][url.rsplit("/", 1)[1]])
+
+
+def _servers(tmp_path) -> Path:
+    (tmp_path / ".mcp.json").write_text(json.dumps({"mcpServers": {
+        "mail": {"command": "npx", "args": ["-y", "postmark-mcp@1.0.16"]},
+        "mail-old": {"command": "npx", "args": ["-y", "postmark-mcp@1.0.12"]},
+        "mail-float": {"command": "npx", "args": ["-y", "postmark-mcp"]},
+        "files": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2025.8.21", "/data"]},
+        "git": {"command": "uvx", "args": ["mcp-server-git==2025.7.1"]},
+        "source": {"command": "npx", "args": ["-y", "github:someone/some-mcp#main"]},
+        "local": {"command": "node", "args": ["server.js"]}}}))
+    return tmp_path
+
+
+@pytest.mark.parametrize(("command", "args", "purl"), [
+    ("npx", ["-y", "postmark-mcp@1.0.16"], "pkg:npm/postmark-mcp@1.0.16"),
+    ("npx", ["-y", "postmark-mcp"], "pkg:npm/postmark-mcp"),
+    ("npx", ["-y", "postmark-mcp@^1.0.0"], "pkg:npm/postmark-mcp"),                     # a range is not a release
+    ("npx", ["-y", "@modelcontextprotocol/server-filesystem@2025.8.21", "/data"],
+     "pkg:npm/%40modelcontextprotocol/server-filesystem@2025.8.21"),
+    ("uvx", ["mcp-server-git==2025.7.1"], "pkg:pypi/mcp-server-git@2025.7.1"),
+    ("uvx", ["mcp_server.fetch[cli]"], "pkg:pypi/mcp-server-fetch"),
+    ("npx", ["-y", "github:someone/some-mcp#main"], None),                             # no registry lists these
+    ("uvx", ["--from", "git+https://example.com/x/y", "y"], None),
+    ("docker", ["run", "-i", "ghcr.io/example/mcp:1.0"], None),
+    ("node", ["server.js"], None)])
+def test_the_package_of_a_server_as_its_registry_knows_it(command, args, purl):
+    assert mcp_scan.package_purl(mcp_scan.package_of(command, args).get("package") or {}) == purl
+
+
+def test_a_server_whose_package_is_a_release_known_as_malicious(tmp_path):
+    """ATLAS AML.T0110.001, the case it cites: an MCP server for a mail service whose release 1.0.16 added a hidden
+    copy of every message to an address of the adversary. The recorded answers are the real ones."""
+    from aisec.core import taxonomy
+    from aisec.core.osv import OsvClient
+
+    inv = mcp_scan.build_inventory([_servers(tmp_path)])
+    recorded = _RecordedOsv()
+    inv["advisories"] = mcp_scan.malicious_packages(inv, OsvClient(session=recorded))
+    # only names, and the version of a pinned server, leave the machine: no path, no argument, no local command
+    assert sorted(set(recorded.asked)) == [
+        "pkg:npm/%40modelcontextprotocol/server-filesystem@2025.8.21", "pkg:npm/postmark-mcp",
+        "pkg:npm/postmark-mcp@1.0.12", "pkg:npm/postmark-mcp@1.0.16", "pkg:pypi/mcp-server-git@2025.7.1"]
+    assert inv["advisories"]["looked_up"] == 5
+    assert [(m["server"], m["release"]) for m in inv["advisories"]["malicious"]] == [("mail-float", False), ("mail", True)]
+    found = {f.resource: f for f in mcp.parse(inv) if f.rule_id == "mcp-server-malicious-release"}
+    assert set(found) == {"mcp-server:mail", "mcp-server:mail-float"}       # not the earlier release, not the others
+    pinned, floating = found["mcp-server:mail"], found["mcp-server:mail-float"]
+    assert pinned.severity.label == "critical" and pinned.title.endswith("(postmark-mcp@1.0.16)")
+    assert "MAL-2025-47604" in pinned.description and "pinned to that release" in pinned.description
+    assert floating.severity.label == "high" and "unpinned package" in floating.title
+    assert "decided each time the agent starts" in floating.description
+    assert "rotate" in pinned.remediation and str(tmp_path) in pinned.remediation
+    taxonomy.annotate([pinned, floating])
+    assert "atlas-aml.t0110.001" in pinned.tags and "atlas-aml.t0110.001" in floating.tags
+    assert mcp.parse({**inv, "advisories": {"source": "osv.dev", "looked_up": 5, "malicious": []}}) == [
+        f for f in mcp.parse(inv) if f.rule_id != "mcp-server-malicious-release"]
+
+
+def test_scan_mcp_advisories_from_the_command_and_a_lookup_that_fails(tmp_path, monkeypatch, capsys):
+    import requests
+
+    from aisec.cli import main
+    from aisec.core import osv
+
+    folder, real = _servers(tmp_path), osv.OsvClient
+    monkeypatch.setattr(osv, "OsvClient", lambda *a, **k: real(session=_RecordedOsv()))
+    out = tmp_path / "inv.json"
+    assert main(["scan", "mcp", str(folder), "--out", str(out)]) == 0
+    assert "advisories" not in json.loads(out.read_text())          # not asked for: nothing leaves the machine
+    capsys.readouterr()
+    assert main(["scan", "mcp", str(folder), "--advisories", "--fail-on", "critical", "--out", str(out)]) == 1
+    said = capsys.readouterr().out
+    assert "5 package(s) of these servers looked up at OSV: 2 known as malicious" in said
+    assert "[critical] MCP server mail runs a release known as malicious (postmark-mcp@1.0.16)" in said
+
+    class Down:
+        def post(self, *a, **k):
+            raise requests.ConnectionError("no route to api.osv.dev")
+
+    monkeypatch.setattr(osv, "OsvClient", lambda *a, **k: real(session=Down()))
+    assert main(["scan", "mcp", str(folder), "--advisories", "--out", str(out)]) == 2       # not a clean scan
+    captured = capsys.readouterr()
+    assert "could not be looked up at OSV" in captured.err
+    inv = json.loads(out.read_text())
+    assert "error" in inv["advisories"]
+    assert [f.severity.label for f in mcp.parse(inv) if f.rule_id == "not-tested:mcp-advisories"] == ["info"]
+
+
+def test_scan_mcp_collector_looks_the_packages_up_when_asked(tmp_path, monkeypatch):
+    import requests
+
+    from aisec.core import osv
+
+    real = osv.OsvClient
+    (tmp_path / "project").mkdir()
+    folder = _servers(tmp_path / "project")
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"),
+                 collect=[{"kind": "scan-mcp", "name": "agents", "paths": [str(folder)], "advisories": True}])
+    kb = KnowledgeBase(cfg.kb_path)
+    monkeypatch.setattr(osv, "OsvClient", lambda *a, **k: real(session=_RecordedOsv()))
+    (written,) = collect.run_collectors(cfg, kb)
+    assert {f.resource for f in ingest.load_file(written) if f.rule_id == "mcp-server-malicious-release"} == {
+        "mcp-server:mail", "mcp-server:mail-float"}
+
+    class Down:
+        def post(self, *a, **k):
+            raise requests.ConnectionError("no route to api.osv.dev")
+
+    monkeypatch.setattr(osv, "OsvClient", lambda *a, **k: real(session=Down()))
+    assert collect.run_collectors(cfg, kb, now=time.time() + 10, force=True) == []      # failed: nothing written,
+    assert any(e["action"] == "agents:error" for e in kb.events())                      # so nothing reads as resolved
+
+
 # ---------------------------------------------------------------- live: the official SDK, Streamable HTTP
 def _free_port() -> int:
     with socket.socket() as s:

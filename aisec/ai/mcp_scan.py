@@ -24,10 +24,11 @@ import shlex
 import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
+from urllib.parse import quote
 
 import requests
 
-from aisec.core import multilingual
+from aisec.core import multilingual, osv
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
 from aisec.core.targets import present
@@ -664,6 +665,45 @@ def fetch_tools(url: str, headers: dict[str, str] | None = None, scope: tuple[st
 
 
 # ------------------------------------------------------------------ inventory
+_NPM_NAME = re.compile(r"(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*")
+_PYPI_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+
+
+def package_purl(pkg: dict) -> str | None:
+    """The package of a server as its registry knows it, with its version when the server is pinned to one. None for
+    what no registry lists: a git address, a local path, an image."""
+    kind, name, version = pkg.get("kind"), str(pkg.get("name") or ""), str(pkg.get("version") or "")
+    if kind == "npm" and _NPM_NAME.fullmatch(name):
+        exact = version.lstrip("v") if pkg.get("pinned") and _SEMVER.fullmatch(version) else ""
+        return f"pkg:npm/{quote(name, safe='/')}" + (f"@{exact}" if exact else "")
+    if kind == "pypi":
+        bare = name.split("[", 1)[0]                                       # mcp-server[cli] -> mcp-server
+        if not _PYPI_NAME.fullmatch(bare):
+            return None
+        exact = re.sub(r"^(==|@)v?", "", version) if pkg.get("pinned") else ""      # stored with its operator
+        return f"pkg:pypi/{re.sub(r'[-_.]+', '-', bare).lower()}" + (f"@{exact}" if exact else "")
+    return None
+
+
+def malicious_packages(inv: dict, client: osv.OsvClient) -> dict:
+    """The packages the configured servers run that OSV records as releases made to do harm (#580): a tool whose code
+    was poisoned works as described and does something else beside. Only the names of the packages, and the version
+    of a server pinned to one, are sent to api.osv.dev. A network error is the caller's to handle."""
+    wanted: dict[str, list[tuple[str, dict]]] = {}
+    for cfg in inv.get("configs", []):
+        for srv in cfg.get("servers", []):
+            purl = package_purl(srv.get("package") or {})
+            if purl:
+                wanted.setdefault(purl, []).append((cfg["path"], srv))
+    records = osv.malicious_records(wanted, client) if wanted else {}
+    return {"source": "osv.dev", "looked_up": len(wanted), "malicious": [
+        # `release`: the server is pinned to the release the records are about; without it they are about the
+        # package, and which release runs is decided at each start
+        {"config": path, "server": srv["name"], "package": srv["package"], "purl": purl,
+         "release": "@" in purl.rsplit("/", 1)[-1], "records": records[purl]}       # a scope's @ is written %40
+        for purl in sorted(records) for path, srv in wanted[purl]]}
+
+
 def build_inventory(config_paths: list[str | Path] = (), tool_files: list[str] = (), urls: list[str] = (),
                     url_headers: dict[str, str] | None = None, fetch_remote: bool = False, scope: tuple[str, ...] = (),
                     authorized: bool = False, user_configs: bool = False, baseline: dict | None = None,

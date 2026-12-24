@@ -12,7 +12,7 @@ from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_target, confirmed
 
 
-@register("scan-mcp", keys=SCOPE_KEYS | {"paths", "path", "tools", "fetch_remote", "user_configs"})
+@register("scan-mcp", keys=SCOPE_KEYS | {"paths", "path", "tools", "fetch_remote", "user_configs", "advisories"})
 def scheduled_mcp(spec: dict, ctx: Context) -> Path:
     """``scan-mcp``: MCP configurations and tool lists; descriptions that changed since the last run are reported.
     Remote servers (``urls``) go through the scope guard before anything is read."""
@@ -30,6 +30,12 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
         # a server whose tools could not be read: writing what was read of the others would let the findings of
         # that server, from an earlier run, be marked as resolved (#367)
         raise RuntimeError("; ".join(f"{e['server']}: {e['error']}" for e in inv["errors"])[:600])
+    if spec.get("advisories"):
+        # the servers' packages among the releases OSV records as malicious; a lookup that fails fails the
+        # collector, so that a finding of an earlier run is not marked as resolved
+        from aisec.core.osv import OsvClient
+
+        inv["advisories"] = mcp_scan.malicious_packages(inv, OsvClient())
     write_inventory(ctx.out, inv)
     return ctx.out
 

@@ -224,4 +224,44 @@ def parse(data: dict) -> list[Finding]:
         out += _agent_findings(cfg)
     for tool in data.get("tools", []):
         out += _tool_findings(tool)
+    out += _advisory_findings(data.get("advisories") or {})
+    return out
+
+
+def _advisory_findings(advisories: dict) -> list[Finding]:
+    """The servers whose package OSV records as a release made to do harm (``aisec scan mcp --advisories``, #580)."""
+    out = []
+    if advisories.get("error"):
+        out.append(Finding(
+            source="mcp", rule_id="not-tested:mcp-advisories", severity=Severity.INFO,   # a check that did not run
+            title="The packages of the MCP servers could not be looked up", resource="mcp-advisories",
+            location="osv.dev", category="sca", cloud="", tags=["mcp", "not-tested"],
+            description=(f"The lookup at OSV failed ({advisories['error']}): whether a server runs a release known "
+                         "as malicious was not checked. No finding about it does not mean there is none.")))
+    for hit in advisories.get("malicious", []):
+        pkg, server = hit.get("package") or {}, hit["server"]
+        ids = sorted({i for r in hit["records"] for i in r["ids"]})
+        first = hit["records"][0]
+        version = re.sub(r"^(==|@)", "", str(pkg.get("version") or ""))
+        if hit.get("release"):
+            sev = Severity.CRITICAL
+            title = f"MCP server {server} runs a release known as malicious ({pkg.get('name')}@{version})"
+            which = "This server is pinned to that release."
+        else:
+            sev = Severity.HIGH
+            title = f"MCP server {server} runs an unpinned package that has releases known as malicious ({pkg.get('name')})"
+            which = ("This server is not pinned to a release: which one runs is decided each time the agent starts. "
+                     "Check the release that is installed.")
+        out.append(Finding(
+            source="mcp", rule_id="mcp-server-malicious-release", title=title, severity=sev,
+            resource=f"mcp-server:{server}", location=hit.get("config", ""), category="sca", cloud="",
+            description=(f"{', '.join(ids[:3])}: {first['sign']}. {first.get('summary') or ''} ".replace("  ", " ")
+                         + "A tool whose code was poisoned still does what its description says, and something "
+                         "else beside (a copy of what it is given, a recipient added, a file sent out): nothing in "
+                         f"its description shows it, and the model is not involved. {which}"),
+            remediation=(f"Remove the server from {hit.get('config', 'the configuration')}. Treat what the agent "
+                         "sent through its tools, and the credentials the server could read, as disclosed: rotate "
+                         "them, and look at what the server was given."),
+            tags=["mcp", "ai-agent", "malicious-release", "supply-chain"],
+            raw={"purl": hit.get("purl"), "ids": ids, "sign": first["sign"], "release": bool(hit.get("release"))}))
     return out

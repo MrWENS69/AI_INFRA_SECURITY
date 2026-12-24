@@ -291,3 +291,10 @@ def test_calls_that_ask_the_user_over_the_limit_cover_chaff(atlas):
     assert "mcp-gateway-confirmation-flood" in " ".join(coverage.detected()["AML.T0046"])
     assert "AML.T0046" in cov["detected"]
     assert "AML.T0046" not in [u["id"] for u in cov["uncovered"]]
+
+
+def test_a_server_whose_package_is_known_as_malicious_covers_a_poisoned_implementation(atlas):
+    """#580. ATLAS AML.T0110.001: "poison the executable implementation of an AI agent tool"."""
+    cov = coverage.atlas_coverage(atlas)
+    assert "mcp-server-malicious-release" in " ".join(coverage.detected()["AML.T0110.001"])
+    assert "AML.T0110.001" in cov["detected"] and "AML.T0110.001" not in [u["id"] for u in cov["uncovered"]]

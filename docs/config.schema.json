@@ -1935,6 +1935,12 @@
           },
           "then": {
             "properties": {
+              "advisories": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "authorized": {
                 "type": [
                   "boolean",

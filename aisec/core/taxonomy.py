@@ -51,7 +51,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
-    "AML.T0110": "AI Agent Tool Poisoning",
+    "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
     "AML.T0064": "Gather RAG-Indexed Targets", "AML.T0067.001": "LLM Response Components Manipulation: Links",
     "AML.T0081": "Modify AI Agent Configuration",
@@ -114,6 +114,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
      ("LLM06",), ("ASI05",), ("AML.T0053",)),
     (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0110",)),
     # MCP gateway decisions
+    # ATLAS AML.T0110.001: "poison the executable implementation of an AI agent tool so that normal tool invocation
+    # produces unauthorized behavior or hidden side effects", "through a malicious update after users have adopted a
+    # benign version": the package of a configured server that is recorded as a release made to do harm
+    (r"^mcp-server-malicious-release$", ("LLM03",), ("ASI04",), ("AML.T0110.001",)),
     (r"^mcp-gateway-tool-withheld$", ("LLM03",), ("ASI04",), ("AML.T0110",)),
     (r"^mcp-gateway-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110", "AML.T0109")),
     # what a tool answers (ATLAS: "returning content intended to influence the model's subsequent reasoning")
