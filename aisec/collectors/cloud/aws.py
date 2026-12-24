@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from aisec.collectors.base import Context, register
+from aisec.collectors.base import Context, as_list, register
 from aisec.core.inventory import write_inventory
 from aisec.paths import FORMAT
 
@@ -474,6 +474,6 @@ class AwsRecon:
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-aws``: read-only AWS inventory -> attack paths (``endpoint`` for the moto lab, ``scps`` files)."""
     inv = AwsRecon(region=spec.get("region", "eu-west-1"), endpoint=spec.get("endpoint"),
-                   scps=[json.loads(Path(f).read_text()) for f in spec.get("scps", [])]).collect()
+                   scps=[json.loads(Path(f).read_text()) for f in as_list(spec.get("scps"))]).collect()
     write_inventory(ctx.out, inv)
     return ctx.out

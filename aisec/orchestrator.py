@@ -19,13 +19,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-import yaml
-
-from aisec import ingest
+from aisec import ingest, settings
 from aisec import paths as attack_path
 from aisec.collect import health as collector_health
 from aisec.collect import run_collectors
-from aisec.collectors import base as collectors
 from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
@@ -63,20 +60,12 @@ class Config:
     crown_jewels: list[str] = field(default_factory=list)  # assets that matter most: globs / namespace:<glob> (paths)
 
     @classmethod
-    def load(cls, path: str | Path | None) -> "Config":
+    def load(cls, path: str | Path | None, placeholders: bool = False) -> "Config":
+        """The configuration of a main file and of the fragments of ``config.d/`` beside it (aisec/settings.py):
+        a typo, a value of the wrong type or a collector named twice is an error, never a collector turned off."""
         if not path:
             return cls()
-        data = yaml.safe_load(Path(path).read_text()) or {}
-        known = set(cls.__dataclass_fields__)
-        unknown = set(data) - known
-        if unknown:
-            raise ValueError(f"unknown config keys: {sorted(unknown)}")
-        for spec in data.get("collect") or []:   # a typo must not silently turn a collector off
-            collectors.check(spec)
-        jewels = data.get("crown_jewels") or []
-        if not isinstance(jewels, list) or not all(isinstance(j, str) and j for j in jewels):
-            raise ValueError("crown_jewels: a list of globs (name / ARN) or namespace:<glob>")
-        return cls(**data)
+        return cls(**settings.load(path, placeholders).data)
 
 
 @dataclass

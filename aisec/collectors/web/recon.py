@@ -31,7 +31,7 @@ import requests
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.core.models import findings_document
-from aisec.core.scope import check_target
+from aisec.core.scope import check_target, confirmed
 from aisec.ingest import web as web_parser
 
 FORMAT = "aisec-web-inventory"
@@ -406,9 +406,9 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     findings = []
     for url in as_list(spec.get("urls") or spec.get("url")):
         allowed = list(ctx.scope) + as_list(spec.get("scope"))
-        check_target(url, allowed, bool(spec.get("authorized")))
+        check_target(url, allowed, confirmed(spec.get("authorized")))
         inv = WebRecon(url, http_url=spec.get("http_url"), scope=tuple(allowed),
-                       authorized=bool(spec.get("authorized"))).collect()
+                       authorized=confirmed(spec.get("authorized"))).collect()
         if spec.get("advisories"):
             add_advisories(inv, Path(ctx.intel_dir) / "cms")
         findings += web_parser.parse(inv)

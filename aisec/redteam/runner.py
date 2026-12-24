@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aisec.core.llm import get_llm
 from aisec.core.models import Finding
+from aisec.core.scope import confirmed
 
 log = logging.getLogger(__name__)
 
@@ -129,7 +130,7 @@ def run_configured(config) -> list[Finding]:
     findings: list[Finding] = []
     out = Path(config.out_dir)
     for c in config.fuzz:
-        authorized = bool(c.get("authorized", False))
+        authorized = confirmed(c.get("authorized"))
         try:
             if c.get("kind") == "llm":
                 findings += run_llm_campaign(c, config.scope, authorized, out)

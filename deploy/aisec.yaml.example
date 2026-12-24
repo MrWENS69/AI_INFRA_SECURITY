@@ -1,5 +1,7 @@
 # aisec configuration for the container (deploy/Containerfile): copy to ~/.config/aisec/aisec.yaml and edit.
 # Placeholders only: <...> values are yours, secrets go in aisec.env (variable names in deploy/aisec.env.example).
+# aisec does not start while a <...> is left: `aisec config check -c <this file>` says which one.
+# A folder config.d/ beside this file can hold one file per thing you watch (docs/GETTING-STARTED.md, section 5).
 kb_path: /data/aisec.db
 out_dir: /data/out
 inbox: /data/inbox

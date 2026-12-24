@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
-import yaml
 
+from aisec import settings
 from aisec.core import components
 
 
@@ -104,27 +104,24 @@ COLLECTOR_TOOLS = {"scan-nuclei": "nuclei", "scan-secrets": "trufflehog", "scan-
 
 
 def collector_needs(config_path: str | Path) -> list[tuple[str, str, str]]:
-    """(collector name, kind, program) for the collectors a configuration schedules that need a program. A file
-    that is missing or cannot be read gives none: the configuration has its own check."""
+    """(collector name, kind, program) for the collectors a configuration schedules that need a program, the
+    fragments of config.d/ included. A configuration that is missing or not valid gives none: it has its own check."""
+    return [(name, spec["kind"], COLLECTOR_TOOLS[spec["kind"]])
+            for name, spec, _ in _scheduled(config_path) if spec["kind"] in COLLECTOR_TOOLS]
+
+
+def _scheduled(config_path: str | Path) -> list[tuple[str, dict, str]]:
     try:
-        data = yaml.safe_load(Path(config_path).read_text()) or {}
-    except (OSError, yaml.YAMLError):
+        return settings.load(config_path).collectors() if Path(config_path).is_file() else []
+    except settings.ConfigError:
         return []
-    specs = data.get("collect") if isinstance(data, dict) else None
-    return [(str(s.get("name") or s.get("kind")), s["kind"], COLLECTOR_TOOLS[s["kind"]])
-            for s in specs or [] if isinstance(s, dict) and s.get("kind") in COLLECTOR_TOOLS]
 
 
 def collector_packages(config_path: str | Path) -> list[tuple[str, str, str]]:
     """(collector name, kind, Python package) for the collectors a configuration schedules that need an optional
     package (#590): in an image built without it, such a collector fails at every cycle."""
-    try:
-        data = yaml.safe_load(Path(config_path).read_text()) or {}
-    except (OSError, yaml.YAMLError):
-        return []
-    specs = data.get("collect") if isinstance(data, dict) else None
-    return [(str(s.get("name") or s.get("kind")), s["kind"], components.COLLECTOR_PACKAGES[s["kind"]])
-            for s in specs or [] if isinstance(s, dict) and s.get("kind") in components.COLLECTOR_PACKAGES]
+    return [(name, spec["kind"], components.COLLECTOR_PACKAGES[spec["kind"]])
+            for name, spec, _ in _scheduled(config_path) if spec["kind"] in components.COLLECTOR_PACKAGES]
 
 
 def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) -> list[Check]:
@@ -184,6 +181,14 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
     cfg = Path(config_path)
     checks.append(Check("config", str(cfg), cfg.exists(), "found" if cfg.exists() else "missing",
                         f"cp config/aisec.example.yaml {cfg}"))
+    if cfg.is_file():      # with the fragments of config.d/: what `aisec watch` would refuse to start on
+        try:
+            loaded = settings.load(cfg)
+            checks.append(Check("config", "configuration", True, f"valid: {len(loaded.files)} file(s), "
+                                f"{len(loaded.collectors())} collector(s)"))
+        except settings.ConfigError as exc:
+            checks.append(Check("config", "configuration", False, f"not valid: {exc}",
+                                f"fix it, then `aisec config check -c {cfg}`", required=True))
     kev = Path("data/intel/kev.json")
     age = (time.time() - kev.stat().st_mtime) / 86400 if kev.exists() else None
     checks.append(Check("threat intel", "CISA KEV cache", age is not None and age < 7,

@@ -29,7 +29,7 @@ import requests
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.core.inventory import write_inventory
-from aisec.core.scope import check_target
+from aisec.core.scope import check_target, confirmed
 
 FORMAT = "aisec-secret-store/1"
 VARIABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
@@ -168,7 +168,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     urls = as_list(spec.get("url") or spec.get("urls"))
     if len(urls) != 1:
         raise ValueError("recon-vault: `url` is the address of one store (one collector per store)")
-    check_target(urls[0], tuple(ctx.scope) + tuple(as_list(spec.get("scope"))), bool(spec.get("authorized")))
+    check_target(urls[0], tuple(ctx.scope) + tuple(as_list(spec.get("scope"))), confirmed(spec.get("authorized")))
     inv = inspect(urls[0], name=spec.get("name"), token_env=spec.get("token_env"), ca_cert=spec.get("ca_cert"))
     write_inventory(ctx.out, inv)
     return ctx.out

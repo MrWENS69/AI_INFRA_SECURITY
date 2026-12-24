@@ -15,7 +15,7 @@ from pathlib import Path
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.collectors.web.recon import NotReached, unreachable
 from aisec.core.models import findings_document
-from aisec.core.scope import check_target
+from aisec.core.scope import check_target, confirmed
 from aisec.ingest import zap as zap_parser
 
 # ZAP 2.17.1 (ghcr.io/zaproxy/zaproxy:2.17.1, digest of the published multi-arch image)
@@ -73,7 +73,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     findings = []
     scope = tuple(ctx.scope) + tuple(as_list(spec.get("scope")))
     for url in as_list(spec.get("urls") or spec.get("url")):
-        report = scan(url, ctx.out.parent / f"{ctx.name}-zap", scope, bool(spec.get("authorized")),
+        report = scan(url, ctx.out.parent / f"{ctx.name}-zap", scope, confirmed(spec.get("authorized")),
                       int(spec.get("minutes", 1)))
         findings += zap_parser.parse(report)
     ctx.out.write_text(json.dumps(findings_document(findings), default=str))

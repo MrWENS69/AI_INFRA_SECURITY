@@ -32,7 +32,7 @@ From the bottom up. "May import" lists the other packages a package may use; it 
 | `aisec/remediations/` | `proposals` (catalog `aisec/data/remediations.yaml` and attack-path fixes), `custodian` and `kubernetes` (executors behind the approval gate) | `core`, `ai`, `paths` |
 | `aisec/exports/` | `report` (Markdown / HTML report) and `trends`, `sarif`, `ocsf`, `aibom` (CycloneDX 1.6), `bloodhound` (OpenGraph for BloodHound CE) | `core`, `ai`, `paths`, `ingest` |
 | `aisec/redteam/` | lab-only: `llm/` and `api/` fuzzers, `runner`, `integrations/` (garak, promptfoo, PyRIT), `lab/` (vulnerable targets), `selftest`, `bench`, `guard_eval` | every package above |
-| top-level modules and `aisec/commands/` | `cli` (parser assembly), `commands/` (one module per area: loop, recon, scan, exports, gateway, redteam), `orchestrator`, `collect`, `audit`, `demo`, `doctor`: the application layer that wires the packages together | anything |
+| top-level modules and `aisec/commands/` | `cli` (parser assembly), `commands/` (one module per area: loop, config, recon, scan, exports, gateway, redteam), `orchestrator`, `settings` (the configuration: the main file and the fragments of `config.d/`, their checks, their schema), `collect`, `audit`, `demo`, `doctor`: the application layer that wires the packages together | anything |
 
 Rules that follow from the table:
 

@@ -1,4 +1,6 @@
 # aisec configuration - copy to config/aisec.yaml and adapt.
+# A folder config.d/ beside it can hold one file per thing you watch (docs/GETTING-STARTED.md, section 5).
+#   uv run aisec config check -c config/aisec.yaml     # what is read, in which order, and what is wrong
 #   uv run aisec run -c config/aisec.yaml -i semgrep.json -i trivy.json
 #   uv run aisec watch -c config/aisec.yaml --interval 3600
 

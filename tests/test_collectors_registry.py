@@ -42,7 +42,14 @@ def test_a_typo_is_a_configuration_error(tmp_path):
 
 @pytest.mark.parametrize("path", ["config/aisec.example.yaml", "deploy/aisec.yaml.example"])
 def test_the_shipped_configurations_load(path):
-    assert Config.load(ROOT / path).collect
+    """With the ``<...>`` of the deployment example let through: they are what its reader replaces."""
+    assert Config.load(ROOT / path, placeholders=True).collect
+
+
+def test_the_deployment_example_does_not_run_until_its_placeholders_are_replaced():
+    with pytest.raises(ValueError, match=r"`name` still holds the placeholder <server name>"):
+        Config.load(ROOT / "deploy/aisec.yaml.example")
+    Config.load(ROOT / "config/aisec.example.yaml")      # the lab example has none: it runs as it is
 
 
 def test_the_commented_examples_are_valid_too():
