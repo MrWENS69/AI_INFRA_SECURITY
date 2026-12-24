@@ -22,6 +22,16 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **MITRE ATLAS coverage: three numbers instead of one.** `aisec intel update --atlas` said "29 of 152 covered" and
+  listed the other 123 as not covered, mixing what a tool could see with what none can. It now tells them apart:
+  on ATLAS 2026.12, 42 covered, 32 out of reach of a tool on the defender's side (the adversary's own preparation,
+  by the tactics ATLAS gives each technique, and a few named with their reason: harms outside the system, the
+  physical world, hardware), 78 gaps. What is out of reach is never counted as covered and opens no gap issue.
+  Thirteen techniques became covered because a rule or a case already did exactly that and was mapped to the
+  parent only (exposed AI services, excessive queries, inference API access, jailbreak by prompt, rug pull, tool
+  poisoning by definition and by response, code embedded in a model file, a model file corrupted to stop a
+  scanner, response rendering, system instructions): each is named in the taxonomy with ATLAS's words. Findings
+  that carried `atlas-aml.t0054` or `atlas-aml.t0110` for those rules now carry the sub-technique. (#526)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.2.
 
 ## v0.6.2 - 2026-12-24 - Attacks on AI seen in cloud logs and network flows

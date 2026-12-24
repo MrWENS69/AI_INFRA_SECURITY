@@ -22,12 +22,14 @@ OWASP_AGENTIC = {
     "ASI06": "Memory and Context Poisoning", "ASI07": "Insecure Inter-Agent Communication",
     "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
 }
-ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded release
+ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded release
     "AML.T0010": "Supply Chain Compromise", "AML.T0010.003": "Supply Chain Compromise: Model Repository",
     "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
     "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
     "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
-    "AML.T0034": "Cost Harvesting", "AML.T0034.002": "Cost Harvesting: Agentic Resource Consumption",
+    "AML.T0034": "Cost Harvesting", "AML.T0034.000": "Cost Harvesting: Excessive Queries",
+    "AML.T0034.001": "Cost Harvesting: Resource-Intensive Queries",
+    "AML.T0034.002": "Cost Harvesting: Agentic Resource Consumption", "AML.T0040": "AI Model Inference API Access",
     "AML.T0049": "Exploit Public-Facing Application", "AML.T0051.000": "LLM Prompt Injection: Direct",
     "AML.T0051.001": "LLM Prompt Injection: Indirect", "AML.T0053": "AI Agent Tool Invocation",
     "AML.T0054": "LLM Jailbreak", "AML.T0055": "Unsecured Credentials",
@@ -37,6 +39,12 @@ ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded re
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0110": "AI Agent Tool Poisoning",
+    "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
+    "AML.T0077": "LLM Response Rendering", "AML.T0085.003": "Data from AI Services: System Instructions",
+    "AML.T0109": "AI Supply Chain Rug Pull",
+    "AML.T0110.000": "AI Agent Tool Poisoning: Definition and Instructions",
+    "AML.T0110.002": "AI Agent Tool Poisoning: Runtime Response",
+    "AML.T0132": "Misconfigured or Publicly Exposed AI Services", "AML.T0148": "Embed Malicious Code in AI Artifacts",
 }
 
 # (rule id regex, OWASP LLM ids, OWASP agentic ids, ATLAS ids); the first match wins, so specific rules come first
@@ -54,60 +62,70 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^mcp-(unpinned-package|unpinned-image)$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
     (r"^mcp-remote-plaintext$", ("LLM02",), ("ASI07",), ()),
     (r"^mcp-(broad-filesystem|container-escape)$", ("LLM06",), ("ASI03", "ASI05"), ()),
+    # what a tool says of itself to the model (ATLAS: "tool descriptions, docstrings, parameter names, help text")
     (r"^mcp-tool-(poisoning|invisible-text|shadowing|flagged|exfiltration|sensitive-file)$", ("LLM01",),
-     ("ASI01", "ASI04"), ("AML.T0110", "AML.T0051.001")),
-    (r"^mcp-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110",)),  # changed after approval (rug pull)
+     ("ASI01", "ASI04"), ("AML.T0110.000", "AML.T0051.001")),
+    # changed after approval (ATLAS, rug pull: "gain user adoption, then push an update with a malicious variant")
+    (r"^mcp-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110", "AML.T0109")),
     (r"^mcp-tool-new$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
     (r"^mcp-tool-command-execution$", ("LLM06",), ("ASI05",), ("AML.T0053",)),
     # Cisco AI Defense MCP Scanner threats (YARA, LLM-as-judge): tool, prompt and resource texts
     (r"^cisco-mcp-(prompt-injection|coercive-injection)$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0051.001",)),
-    (r"^cisco-mcp-(tool-poisoning|tool-shadowing)$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0110", "AML.T0051.001")),
+    (r"^cisco-mcp-(tool-poisoning|tool-shadowing)$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0110.000", "AML.T0051.001")),
     (r"^cisco-mcp-data-exfiltration$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^cisco-mcp-credential-harvesting$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"^cisco-mcp-[a-z-]*(code-execution|command-injection|system-manipulation|script-injection|sql-injection)",
      ("LLM06",), ("ASI05",), ("AML.T0053",)),
     (r"^cisco-mcp-", ("LLM03",), ("ASI04",), ("AML.T0110",)),
     # MCP gateway decisions
-    (r"^mcp-gateway-(tool-withheld|tool-changed)$", ("LLM03",), ("ASI04",), ("AML.T0110",)),
-    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080")),
+    (r"^mcp-gateway-tool-withheld$", ("LLM03",), ("ASI04",), ("AML.T0110",)),
+    (r"^mcp-gateway-tool-changed$", ("LLM03",), ("ASI04",), ("AML.T0110", "AML.T0109")),
+    # what a tool answers (ATLAS: "returning content intended to influence the model's subsequent reasoning")
+    (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080", "AML.T0110.002")),
     (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
-    (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034",)),
+    (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034.000",)),
     # LLM gateway traffic
-    (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080")),
-    (r"^llm-prompt-injection$", ("LLM01",), ("ASI01",), ("AML.T0051.000", "AML.T0054")),
+    (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080", "AML.T0110.002")),
+    (r"^llm-prompt-injection$", ("LLM01",), ("ASI01",), ("AML.T0051.000", "AML.T0054.000")),
     (r"^llm-high-impact-tool-after-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI02"),
      ("AML.T0051.001", "AML.T0053")),
     (r"^llm-high-impact-tool$", ("LLM06",), ("ASI02",), ("AML.T0053",)),
     (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0024",)),
     (r"^llm-secret-in-prompt:", ("LLM02",), ("ASI03",), ("AML.T0055",)),
-    (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034", "AML.T0029")),
+    (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034.000", "AML.T0029")),
     # documents for RAG pipelines and agents
     (r"^doc-(hidden-injection|visible-injection|invisible-text|bidi-controls)$", ("LLM01", "LLM08"), ("ASI06",),
      ("AML.T0070", "AML.T0051.001")),
     # model files
-    (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
-    (r"^model-keras-lambda$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000")),
+    # ATLAS: "embed executable payloads in AI artifacts [...] to run when the artifacts are deserialized, loaded"
+    (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000", "AML.T0148")),
+    (r"^model-keras-lambda$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000", "AML.T0148")),
     (r"^model-archive-path-traversal$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
-    (r"^model-(unknown-import|malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
+    (r"^model-unknown-import$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
+    # ATLAS: "introduce malformed data into a serialized model file so that a scanner stops analysis"
+    (r"^model-(malformed|decode-incomplete)$", ("LLM03",), ("ASI04",), ("AML.T0010", "AML.T0076")),
     # AI agents in CI workflows
     (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
      ("AML.T0051.001",)),
     # exposed AI services and workloads
     (r"^web-(model-api-exposed|ollama-exposed)$|^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$|"
      r"^flow-ai-service-reached-from-internet$",
-     ("LLM10",), ("ASI03",), ("AML.T0049", "AML.T0034")),
-    (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053")),
-    (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049",)),
+     ("LLM10",), ("ASI03",), ("AML.T0049", "AML.T0034", "AML.T0132")),
+    (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053", "AML.T0132")),
+    (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049", "AML.T0132")),
     (r"^k8s-ai-code-exec-(exposed|unisolated)$", ("LLM06",), ("ASI05",), ("AML.T0049",)),
     (r"^k8s-ai-model-registry-(exposed|unisolated)$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010", "AML.T0020")),
-    (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049", "AML.T0070")),
+    (r"^k8s-ai-vector-db-exposed$", ("LLM08",), ("ASI06",), ("AML.T0049", "AML.T0070", "AML.T0132")),
     (r"^aws-bedrock-no-guardrails$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     (r"^aws-(bedrock-no-invocation-logging|sagemaker-[a-z-]+)$", ("LLM03",), ("ASI03",), ()),
     # what CloudTrail shows of the use of managed models (aisec/ingest/cloudtrail.py): the steps of running models
     # at the owner's expense, as the Sigma rules for a SIEM tag them
-    (r"^aws-bedrock-(access-probed|invocation-denied|model-access-enabled|invocation-logging-deleted|new-identity|"
-     r"new-region|usage-jump)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    # ATLAS, AI Model Inference API Access: "gain access to a model via legitimate access to the inference API"
+    (r"^aws-bedrock-(access-probed|invocation-denied|model-access-enabled|new-identity)$", ("LLM10",), ("ASI03",),
+     ("AML.T0034", "AML.T0040")),
+    (r"^aws-bedrock-(invocation-logging-deleted|new-region)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    (r"^aws-bedrock-usage-jump$", ("LLM10",), ("ASI03",), ("AML.T0034.000",)),
     (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
@@ -122,30 +140,31 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"(^|\.)llm-trust-remote-code$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^hf-file-flagged-(unsafe|caution)$", ("LLM03",), ("ASI04",), ("AML.T0011.000", "AML.T0010.003")),
     (r"^hf-pickle-only-weights$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
-    (r"^hf-(custom-code(-from-another-repo)?|repo-changed)$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    (r"^hf-repo-changed$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0109")),
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^k8s-ai-trust-remote-code$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0010.003",)),
-    (r"^k8s-ai-(model-api-without-key|ollama-open)$", ("LLM10",), (), ("AML.T0034",)),
-    (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049",)),
+    (r"^k8s-ai-(model-api-without-key|ollama-open)$", ("LLM10",), (), ("AML.T0034", "AML.T0132")),
+    (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049", "AML.T0132")),
     (r"(^|\.)tf-bedrock-agent-without-guardrail$", ("LLM01",), ("ASI01",), ()),
     # AI services open to anyone (aisec recon web)
-    (r"^web-ai-service-open:(jupyter|ray|open-webui|comfyui)$", (), ("ASI05",), ("AML.T0049",)),
+    (r"^web-ai-service-open:(jupyter|ray|open-webui|comfyui)$", (), ("ASI05",), ("AML.T0049", "AML.T0132")),
     (r"^web-ai-service-manager-open:comfyui$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0049", "AML.T0010")),
-    (r"^web-ai-service-unclaimed:", (), ("ASI03", "ASI05"), ("AML.T0049",)),
-    (r"^web-ai-service-signup-open:", (), ("ASI03",), ("AML.T0049",)),
-    (r"^web-ai-service-open:(litellm|vllm|triton|localai)$", ("LLM10",), (), ("AML.T0034",)),
+    (r"^web-ai-service-unclaimed:", (), ("ASI03", "ASI05"), ("AML.T0049", "AML.T0132")),
+    (r"^web-ai-service-signup-open:", (), ("ASI03",), ("AML.T0049", "AML.T0132")),
+    (r"^web-ai-service-open:(litellm|vllm|triton|localai)$", ("LLM10",), (), ("AML.T0034", "AML.T0132")),
     (r"^web-ai-service-reachable:tgi$", ("LLM10",), (), ("AML.T0034",)),
     (r"^web-ai-service-reachable:flowise$", ("LLM10",), ("ASI05",), ("AML.T0049",)),
-    (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070",)),
+    (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070", "AML.T0132")),
     (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),
     (r"(^|\.)mcp-secret-in-tool-result$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
-    (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0110",)),
+    (r"(^|\.)mcp-tool-description-not-constant$", ("LLM01",), ("ASI04",), ("AML.T0110.000",)),
     (r"(^|\.)mcp-server-listens-on-all-interfaces$", ("LLM06",), ("ASI03",), ("AML.T0049",)),
     # garak jailbreak probes (the other red team results are mapped from their OWASP LLM tag, see BY_LLM)
-    (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054",)),
+    (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054.000",)),
 ]
 # Red team results (garak, promptfoo, PyRIT) already carry an OWASP LLM tag ("LLM01:2025 Prompt Injection"):
 # the agentic and ATLAS ids follow from it; ":indirect" rules are indirect prompt injection
