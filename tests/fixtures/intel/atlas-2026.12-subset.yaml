@@ -381,6 +381,42 @@ techniques:
     maturity: Realized
     uuid: 0bbf1c2c-1dd0-5376-8119-1ee01b910f69
     object-type: technique
+  AML.T0018.000:
+    name: Modify AI Model Weights
+    created-date: '2021-05-13'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0018.000
+    maturity: Demonstrated
+    uuid: a1494aa9-35bb-52b4-bd73-15444dc04706
+    object-type: technique
+  AML.T0018.001:
+    name: Modify AI Model Architecture
+    created-date: '2021-05-13'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0018.001
+    maturity: Demonstrated
+    uuid: 04641d66-7ecd-5b83-a3da-938e11a81254
+    object-type: technique
+  AML.T0018.003:
+    name: Modify AI Model Input/Output Processing
+    created-date: '2026-07-31'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0018.003
+    maturity: Demonstrated
+    uuid: 426f6a20-2362-5c03-97cb-84019ca850f5
+    object-type: technique
   AML.T0020:
     name: Training Data Poisoning
     created-date: '2021-05-13'
@@ -1409,6 +1445,42 @@ relationships:
     - source: AML.T0018
       target: AML.TA0006
       relationship-type: achieves
+  AML.T0018.000:
+    achieves:
+    - source: AML.T0018.000
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0018.000
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0018.000
+      target: AML.T0018
+      relationship-type: specializes
+  AML.T0018.001:
+    achieves:
+    - source: AML.T0018.001
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0018.001
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0018.001
+      target: AML.T0018
+      relationship-type: specializes
+  AML.T0018.003:
+    achieves:
+    - source: AML.T0018.003
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0018.003
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0018.003
+      target: AML.T0018
+      relationship-type: specializes
   AML.T0020:
     achieves:
     - source: AML.T0020

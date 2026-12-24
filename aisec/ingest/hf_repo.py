@@ -13,6 +13,14 @@ def detect(data: Any) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
+PARTS = ("weights", "architecture", "processing")
+LABEL = {"weights": "weights", "architecture": "architecture or configuration", "processing": "tokenizer or input processing"}
+
+
+def _names(files: list[str]) -> str:
+    return ", ".join(files[:4]) + (f" and {len(files) - 4} more" if len(files) > 4 else "")
+
+
 def parse(inv: dict) -> list[Finding]:
     out: list[Finding] = []
     for r in inv.get("repos") or []:
@@ -79,13 +87,47 @@ def parse(inv: dict) -> list[Finding]:
             what = [x for x in (new_code and "it now needs custom code (trust_remote_code)",
                                 new_remote and f"it now loads code from {', '.join(new_remote)}",
                                 new_unsafe and f"new files flagged unsafe: {', '.join(new_unsafe)}") if x]
+            files = r.get("changed_files") or {}
+            said = ""
+            if files.get("error"):
+                said = f" Which files changed was not looked at: {files['error']}."
+            elif files:
+                kinds = [f"{LABEL[p]} ({_names(files[p])})" for p in PARTS if files.get(p)]
+                said = (" Changed: " + "; ".join(kinds) if kinds else " None of the files of the model itself changed")
+                said += f"; {files['other']} other file(s)." if files.get("other") else "."
+                if files.get("partial"):
+                    said += " The Hub cut the list of files: this comparison is partial."
             add("hf-repo-changed", f"changed since the last check ({before['sha'][:12]} -> {str(r.get('sha'))[:12]})",
                 Severity.HIGH if what else Severity.MEDIUM,
                 f"The repository moved from commit {before['sha']} to {r.get('sha')}. Code that loads it by name gets "
                 "the new revision on its next start" + (": " + "; ".join(what) + "." if what else
-                                                        "; nothing risky was added, but check what changed."),
+                                                        "; nothing risky was added, but check what changed.") + said,
                 "Review the change on the Hub (compare the two commits), then pin revision= to the commit you "
                 "accept.", tags=["drift"])
+            span = f"{before['sha'][:12]} -> {str(r.get('sha'))[:12]}"
+            review = "Compare the two commits on the Hub, then pin revision= to the commit you accept."
+            if files.get("weights"):
+                add("hf-weights-changed", f"its weights changed ({span})", Severity.LOW,
+                    f"The parameters of the model are not the ones of the last check: {_names(files['weights'])}. "
+                    "A new training is the usual reason; edited weights look the same from here.", review,
+                    tags=["drift"])
+            if files.get("architecture"):
+                add("hf-architecture-changed", f"its architecture or its configuration changed ({span})", Severity.LOW,
+                    f"What tells the library how to build the model changed: {_names(files['architecture'])}.", review,
+                    tags=["drift"])
+            if files.get("processing"):
+                template, alone = files.get("chat_template"), not files.get("weights")
+                add("hf-processing-changed",
+                    ("its chat template changed" if template else "its tokenizer or its input processing changed")
+                    + (", and its weights did not" if alone else "") + f" ({span})",
+                    Severity.HIGH if template and alone else Severity.MEDIUM,
+                    f"What prepares the model's inputs changed: {_names(files['processing'])}. "
+                    + ("The chat template is not the same: every conversation is written through it before the "
+                       "model reads it, so a changed template changes what the model is told, roles and added text "
+                       "included. " if template else
+                       "Whether the chat template changed could not be read. " if template is None else "")
+                    + ("The weights did not change: this is not a new training of the model." if alone else ""),
+                    review + " Read the new template before you load it.", tags=["drift"])
         if r.get("scans_done") is False:
             add("hf-scans-not-done", "the Hub has not finished scanning the files", Severity.LOW,
                 "The Hub's security scans are not complete for this revision: no verdict on its files yet.",

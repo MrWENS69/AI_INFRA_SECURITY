@@ -1,0 +1,705 @@
+{
+ "_comment": "Real answers of the Hugging Face Hub (2026-12-24) for seven commits of microsoft/Phi-3-mini-4k-instruct (MIT), trimmed: the path and the content id of each file, and the chat_template field of tokenizer_config.json. 300945e9 changed the chat template and no weight; 4eea1a7b changed tokenizer_config.json and not the template; ff07dc01 changed config.json; 4f818b18 is a new training.",
+ "repo": "microsoft/Phi-3-mini-4k-instruct",
+ "trees": {
+  "291e9e30e38030c23497afa30f3af1f104837aa6": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "b2d73ba8e47fe1dbd1e2364d3562582a98eb442e"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "a95e91d511816161e96d3ef819866e2ad98ecbcb"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "bef0f37cab22c9d47c17a8fda6b9eef57a16049b"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "610879e593a4333aba7b00a13c3c84bacd3f549d"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "5a0400144f136280e71780e768afa713383743cc"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "9c397b2745b787974ec300981ba019479c640a4a"
+   }
+  ],
+  "300945e90b6f55d3cb88261c8e5333fae696f672": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "cdd96285dda0d2279e7ad280f971e4e70389aaf7"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "a95e91d511816161e96d3ef819866e2ad98ecbcb"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "bef0f37cab22c9d47c17a8fda6b9eef57a16049b"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "610879e593a4333aba7b00a13c3c84bacd3f549d"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "5a0400144f136280e71780e768afa713383743cc"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "3d07d0363faa05f1fb1301ede67b8434078c6002"
+   }
+  ],
+  "29216027ca5f6555ed283a0606516fd72a614033": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "4e10306965022d35461e566d8b96d1695fdae6ac"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "a95e91d511816161e96d3ef819866e2ad98ecbcb"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "bef0f37cab22c9d47c17a8fda6b9eef57a16049b"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "610879e593a4333aba7b00a13c3c84bacd3f549d"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "5a0400144f136280e71780e768afa713383743cc"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "3d07d0363faa05f1fb1301ede67b8434078c6002"
+   }
+  ],
+  "4eea1a7b25a14b098aab569599563c37443312cb": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "4e10306965022d35461e566d8b96d1695fdae6ac"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "a95e91d511816161e96d3ef819866e2ad98ecbcb"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "bef0f37cab22c9d47c17a8fda6b9eef57a16049b"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "610879e593a4333aba7b00a13c3c84bacd3f549d"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "5a0400144f136280e71780e768afa713383743cc"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "9d9d37222d0f5ad9b2f02408b13ec21b8023a93f"
+   }
+  ],
+  "d269012bea6fbe38ce7752c8940fea010eea3383": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "7a147156518ce450f99dad13d0aea5ad03125b61"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "a95e91d511816161e96d3ef819866e2ad98ecbcb"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "29f4fa30295346e8926394c6cc7897eac23a1d9e"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "8fd7074963b42c30e59e03dfe2fc02754d0f7b08"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "efc309ef56b8d8fba1b50d1b4a6e5be6cfded459"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "9d9d37222d0f5ad9b2f02408b13ec21b8023a93f"
+   }
+  ],
+  "ff07dc01615f8113924aed013115ab2abd32115b": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "f9ba8cf65f3e3104dd061c178066ec8247811f33"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "8ab7b4964d147858b89544e8ca33203237161edc"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "ee58e836b8cb628406447bae6b6b75a0fa553143"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "7a147156518ce450f99dad13d0aea5ad03125b61"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "b3c89efc852e22f71eabf5dfbc6ac62493425eb6"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "4dece7ae8bbeb8f468cb1da428bfb6193ae0751c"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "92bb5b42ebe06d094cf8126adab03789ea8d6e52"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "f4553db23ac65c608fd150a14acbd04d3ff80a0f"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "af0a96c81923b115873d3d48e6bf8986bcd6e888"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "f95c89449ba404df51c3f633df65c52cabea9dbfae7e21977d32b5daa397cc91"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "5de695669421c1e12d2d1588a4795de6a5900bd1513c06be357b65a041b3590e"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "9d8ea7b588c536f06b274d405d1c3281cb722602"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "29f4fa30295346e8926394c6cc7897eac23a1d9e"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "8fd7074963b42c30e59e03dfe2fc02754d0f7b08"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "32b360b36e8255e8346f50942f478e5a2227e2e6"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "efc309ef56b8d8fba1b50d1b4a6e5be6cfded459"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "9d9d37222d0f5ad9b2f02408b13ec21b8023a93f"
+   }
+  ],
+  "4f818b18e097c9ae8f93a29a57027cad54b75304": [
+   {
+    "type": "file",
+    "path": ".gitattributes",
+    "oid": "dab9a4e17afd2ef39d90ccb0b40ef2786fe77422"
+   },
+   {
+    "type": "file",
+    "path": "CODE_OF_CONDUCT.md",
+    "oid": "c72a5749c52ac97bca71c672ef5295d303d22b05"
+   },
+   {
+    "type": "file",
+    "path": "LICENSE",
+    "oid": "700edcc5f42c4816520bc554926ad7e0d9e613d7"
+   },
+   {
+    "type": "file",
+    "path": "NOTICE.md",
+    "oid": "56ff7dcadd87eb0bec57dbba00f005b6622c2809"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "oid": "03804dee0fcb0b1884461d58801a4515fa4eb9d5"
+   },
+   {
+    "type": "file",
+    "path": "SECURITY.md",
+    "oid": "6b906d43bc2057e6a832c3236897b2e514d6e1e7"
+   },
+   {
+    "type": "file",
+    "path": "added_tokens.json",
+    "oid": "178968dec606c790aa335e9142f6afec37288470"
+   },
+   {
+    "type": "file",
+    "path": "config.json",
+    "oid": "b9b031fadda61a035b2e8ceb4362cbf604002b21"
+   },
+   {
+    "type": "file",
+    "path": "configuration_phi3.py",
+    "oid": "780401034b66c92c6ce76ffc541493b6eac61627"
+   },
+   {
+    "type": "file",
+    "path": "generation_config.json",
+    "oid": "1cae169b9d7155e10038aa446691d296a44e01dc"
+   },
+   {
+    "type": "file",
+    "path": "model-00001-of-00002.safetensors",
+    "oid": "b7492726c01287bf6e13c3d74c65ade3d436d50da1cf5bb6925bc962419d6610"
+   },
+   {
+    "type": "file",
+    "path": "model-00002-of-00002.safetensors",
+    "oid": "3f311787aa136e858556caa8543015161edcad85ba81b6a36072443d7fa73c87"
+   },
+   {
+    "type": "file",
+    "path": "model.safetensors.index.json",
+    "oid": "3aa7bba5cb52d7ea1e71bf8540f70e35e3cf24f7"
+   },
+   {
+    "type": "file",
+    "path": "modeling_phi3.py",
+    "oid": "c2742b929803c3d483a67c09f9487a6848b3fb27"
+   },
+   {
+    "type": "file",
+    "path": "sample_finetune.py",
+    "oid": "66b6e2e6adf0131e0ae8507826085df1aca4b5bd"
+   },
+   {
+    "type": "file",
+    "path": "special_tokens_map.json",
+    "oid": "c6a944b4d49ce5d79030250ed6bdcbb1a65dfda1"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.json",
+    "oid": "88ec145f4e7684c009bc6d55df24bb82c7d3c379"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer.model",
+    "oid": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+   },
+   {
+    "type": "file",
+    "path": "tokenizer_config.json",
+    "oid": "67aa82cddb4d66391ddf31ff99f059239bd2d1e7"
+   }
+  ]
+ },
+ "tokenizer_config": {
+  "291e9e30e38030c23497afa30f3af1f104837aa6": {
+   "chat_template": "{{ bos_token }}{% for message in messages %}{% if (message['role'] == 'system') %}{{'<|system|>' + '\n' + message['content'] + '<|end|>' + '\n'}}{% elif (message['role'] == 'user') %}{{'<|user|>' + '\n' + message['content'] + '<|end|>' + '\n' + '<|assistant|>' + '\n'}}{% elif message['role'] == 'assistant' %}{{message['content'] + '<|end|>' + '\n'}}{% endif %}{% endfor %}"
+  },
+  "300945e90b6f55d3cb88261c8e5333fae696f672": {
+   "chat_template": "{{ bos_token }}{% for message in messages %}{% if (message['role'] == 'user') %}{{'<|user|>' + '\n' + message['content'] + '<|end|>' + '\n' + '<|assistant|>' + '\n'}}{% elif (message['role'] == 'assistant') %}{{message['content'] + '<|end|>' + '\n'}}{% endif %}{% endfor %}"
+  },
+  "29216027ca5f6555ed283a0606516fd72a614033": {
+   "chat_template": "{{ bos_token }}{% for message in messages %}{% if (message['role'] == 'user') %}{{'<|user|>' + '\n' + message['content'] + '<|end|>' + '\n' + '<|assistant|>' + '\n'}}{% elif (message['role'] == 'assistant') %}{{message['content'] + '<|end|>' + '\n'}}{% endif %}{% endfor %}"
+  },
+  "4eea1a7b25a14b098aab569599563c37443312cb": {
+   "chat_template": "{{ bos_token }}{% for message in messages %}{% if (message['role'] == 'user') %}{{'<|user|>' + '\n' + message['content'] + '<|end|>' + '\n' + '<|assistant|>' + '\n'}}{% elif (message['role'] == 'assistant') %}{{message['content'] + '<|end|>' + '\n'}}{% endif %}{% endfor %}"
+  },
+  "ff07dc01615f8113924aed013115ab2abd32115b": {
+   "chat_template": "{{ bos_token }}{% for message in messages %}{% if (message['role'] == 'user') %}{{'<|user|>' + '\n' + message['content'] + '<|end|>' + '\n' + '<|assistant|>' + '\n'}}{% elif (message['role'] == 'assistant') %}{{message['content'] + '<|end|>' + '\n'}}{% endif %}{% endfor %}"
+  },
+  "4f818b18e097c9ae8f93a29a57027cad54b75304": {
+   "chat_template": "{% for message in messages %}{% if message['role'] == 'system' %}{{'<|system|>\n' + message['content'] + '<|end|>\n'}}{% elif message['role'] == 'user' %}{{'<|user|>\n' + message['content'] + '<|end|>\n'}}{% elif message['role'] == 'assistant' %}{{'<|assistant|>\n' + message['content'] + '<|end|>\n'}}{% endif %}{% endfor %}{% if add_generation_prompt %}{{ '<|assistant|>\n' }}{% else %}{{ eos_token }}{% endif %}"
+  }
+ }
+}

@@ -218,3 +218,11 @@ def test_a_malicious_release_of_an_ai_package_carries_the_technique_and_a_flaw_d
     """#577. A release known as malicious of any other package is reported too, without an AI technique."""
     assert taxonomy.lookup("ai-malicious-release")[2] == ("AML.T0010.001",)
     assert taxonomy.lookup("malicious-release") is None and taxonomy.lookup("GHSA-hqp4-2352-xf5r") is None
+
+
+@pytest.mark.parametrize("rule, atlas", [("hf-weights-changed", "AML.T0018.000"),
+                                         ("hf-architecture-changed", "AML.T0018.001"),
+                                         ("hf-processing-changed", "AML.T0018.003")])
+def test_the_part_of_a_model_that_changed_carries_its_technique(rule, atlas):
+    """#578."""
+    assert taxonomy.lookup(rule)[2] == (atlas,)

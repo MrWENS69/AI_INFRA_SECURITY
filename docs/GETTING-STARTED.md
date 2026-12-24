@@ -2046,8 +2046,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **79 covered, 37 out of reach of a tool
-on the defender's side, 36 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **82 covered, 37 out of reach of a tool
+on the defender's side, 33 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -3446,6 +3446,32 @@ remembers each repository's commit: a repository loaded by name that moved to a 
 (medium; high when the new revision adds custom code, code from another repository or files flagged unsafe), and a
 reference pinned to a commit never does (`aisec scan model hf:... --state <file>` does the same outside `aisec watch`); `aisec sast --profile llm` flags `trust_remote_code=True` in the code that loads
 them (section 20).
+
+**Which part of the model changed.** When a repository moved, aisec asks the Hub for its files at the two commits
+and says which part is not what it was, with a finding per part:
+
+| Finding | What changed | Severity |
+|---|---|---|
+| `hf-weights-changed` | the parameters (`.safetensors`, `.bin`, `.gguf`, `.onnx`...) | low |
+| `hf-architecture-changed` | `config.json`, an adapter's configuration, `modeling_*.py`, `configuration_*.py` | low |
+| `hf-processing-changed` | the tokenizer, the chat template, the processors of images or audio | medium; high when the chat template changed and the weights did not |
+
+A new training changes the three at once, and is the usual reason: those findings are there to be read, not to
+alarm. The one to stop on is a chat template that changed alone. Every conversation is written through it before the
+model reads it, so whoever changes it changes what the model is told, and nothing else in the repository moves. The
+template is compared for real: `tokenizer_config.json` is read at both commits and only that field is compared, so a
+commit that touches the file and leaves the template alone is not reported as a template change.
+
+Measured on the history of a real repository (`microsoft/Phi-3-mini-4k-instruct`, recorded in
+`tests/fixtures/huggingface/phi3-commits.json`): the commit that made the template treat a system message as a user
+message is reported high, with no weight changed; the commit after it, which changed the same file and not the
+template, medium; a commit that changed `config.json` alone, architecture only; the next training, the three parts.
+From a commit to the head two documentation commits later: "None of the files of the model itself changed".
+
+Limits: files are sorted by the name the libraries give them, so a file named otherwise falls under "other" and is
+only counted; a GGUF file holds its template inside the weights, so its change is a change of weights; edited
+weights and a new training look the same from here; a listing the Hub cuts (1000 entries) is said as partial; and
+when the listing cannot be read, the finding says that the files were not looked at, never that nothing changed.
 
 The models a project loads are usually named in its code. `--from-code` finds them (Python parsed with `ast`, literal
 arguments of `from_pretrained`, `pipeline(model=...)`, `SentenceTransformer`, `CrossEncoder`, `hf_hub_download`,

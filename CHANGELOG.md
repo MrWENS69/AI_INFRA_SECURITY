@@ -13,13 +13,18 @@ minor version may change Python import paths, never the command line without a n
   wordings used for a package that was taken over. On real answers: `ultralytics` 8.3.41, `ctx` 0.2.2,
   `event-stream` 3.3.6, `fabrice` and `flatmap-stream` are found, and none of 451 advisories of eleven ordinary
   releases is. `aisec research sbom` says them apart and its plan says to remove the release. (#577)
+- A Hugging Face repository that moved now says which part of the model changed: `hf-weights-changed` (low),
+  `hf-architecture-changed` (low), `hf-processing-changed` (medium; high when the chat template changed and the
+  weights did not). aisec asks the Hub for the files at the two commits, and reads the chat template at both, so a
+  commit that touches `tokenizer_config.json` without changing the template is not taken for one. Measured on the
+  real history of a public model. When the files cannot be listed, the finding says they were not looked at. (#578)
 
 ### Changed
 
 - The table of the packages aisec counts as AI software moved to `aisec/core/ai_packages.py`, and knows
   `ultralytics`. (#577)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.8.
-- ATLAS 2026.12 coverage: 79 covered, 37 out of reach, 36 gaps (was 78, 37, 37).
+- ATLAS 2026.12 coverage: 82 covered, 37 out of reach, 33 gaps (was 78, 37, 37).
 
 ## v0.6.8 - 2026-12-24 - Three documents that make an assistant mislead its own user
 
