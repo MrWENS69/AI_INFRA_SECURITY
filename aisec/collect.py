@@ -11,7 +11,10 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
   kubelet identity)
 * ``recon-host`` read-only host inventory over SSH, Linux or Windows with OpenSSH Server (``target:
   ssh://user@host``, optional ``identity``, ``known_hosts``, ``os: linux | windows``, asked to the host by default;
-  ``authorized: true`` for hosts that are not lab hosts) -> host findings
+  ``authorized: true`` for hosts that are not lab hosts; ``private_interfaces``: the interfaces of a Linux host that
+  are private, so that a sensitive service listening elsewhere is reported) -> host findings
+* ``recon-vault`` the posture of a Vault-compatible secret store (``url``; ``token_env``: the NAME of the variable
+  that holds a token allowed to read the audit devices; ``ca_cert``; ``scope`` / ``authorized`` as recon-web)
 * ``recon-web``  external checks of sites (``urls``, optional ``http_url``; hosts that are not lab hosts must be in
   ``scope`` with ``authorized: true``) -> TLS, headers, exposed files
 * ``scan-nuclei`` nuclei on in-scope sites (``urls``, ``scope`` / ``authorized`` as recon-web, ``templates``: a
@@ -21,6 +24,9 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
   (composer.lock, package-lock.json, or any format trivy fs reads), ``image`` (scanned with Trivy; optional
   ``platform: linux/arm64``), ``images_from: <recon-host collector>`` (every container it found)
 * ``intel``      CISA KEV + EPSS update; alerts on open findings whose risk changed
+* ``scan-mcp``   MCP configurations of projects (``paths``) and the tools of their servers
+* ``scan-agent-config`` the files that instruct coding agents in a project (``path``) against their approved state
+  (``baseline``); both read projects that may be mounted read-only
 * ``cloud-logs`` a folder a bucket of cloud logs is synced to (``path``): AWS CloudTrail for Amazon Bedrock, the
   DNS query logs of a network, VPC Flow Logs. Read whole at each run; a folder that is not there or holds no such
   log is a failing collector, not an empty result

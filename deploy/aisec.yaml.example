@@ -16,6 +16,7 @@ collect:
     identity: /ssh/id_ed25519
     known_hosts: /ssh/known_hosts
     authorized: true
+    # private_interfaces: [wg0, "tailscale*"]   # a sensitive service that listens elsewhere is reported (lo always is)
     every_hours: 24
   - kind: recon-web             # what the internet sees of your sites
     name: <site name>
@@ -39,4 +40,18 @@ collect:
   #   name: shop-code
   #   path: /code/<project>
   #   profile: php
+  #   every_hours: 24
+  # - kind: scan-agent-config   # the files that instruct coding agents in a project, against their approved state
+  #   name: <project>-agents
+  #   path: /code/<project>     # mounted read-only
+  #   baseline: /config/<project>-agents.json   # aisec scan agent-config /code/<project> --write-baseline <file>
+  #   every_hours: 24
+  # - kind: scan-mcp            # MCP configurations of projects mounted read-only, and the tools of their servers
+  #   name: <project>-mcp
+  #   paths: [/code/<project>]
+  #   every_hours: 24
+  # - kind: recon-vault         # a Vault-compatible secret store (Vault, OpenBao): TLS, seal status, audit devices
+  #   name: secrets
+  #   url: https://127.0.0.1:8200
+  #   token_env: VAULT_AUDIT_TOKEN   # the NAME of a variable of aisec.env: read and sudo on sys/audit, nothing else
   #   every_hours: 24

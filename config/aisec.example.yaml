@@ -87,6 +87,13 @@ collect:
   #   authorized: true          # ...and confirmed (you own them or have written permission)
   #   advisories: true          # known vulnerabilities of the CMS / AI service versions seen (WPVulnerability, OSV)
   #   every_hours: 24
+  # - kind: recon-vault         # a Vault-compatible secret store (Vault, OpenBao): address, TLS, seal status, audit
+  #   url: https://127.0.0.1:8200
+  #   token_env: VAULT_AUDIT_TOKEN   # the NAME of a variable; its token needs read and sudo on sys/audit, no more
+  #   ca_cert: <authority.pem>  # for a certificate signed by your own authority
+  #   scope: [<store host>]     # a store that is not a lab host: listed here...
+  #   authorized: true          # ...and confirmed
+  #   every_hours: 24
   # - kind: zap-baseline        # OWASP ZAP's passive scan in its pinned image (Docker or Podman)
   #   urls: [https://<site>/]
   #   scope: [<site host>]
@@ -111,6 +118,11 @@ collect:
   #   paths: [<project folder>]
   #   user_configs: true
   #   tools: [<server>=<saved tools/list.json>]
+  #   every_hours: 24
+  # - kind: scan-agent-config   # the files that instruct coding agents in a project, against their approved state
+  #   path: <project folder>    # only read: it can be mounted read-only
+  #   baseline: <approved state>   # the file `aisec scan agent-config <project folder> --write-baseline` wrote
+  #   exclude: ["tests/fixtures/*"]
   #   every_hours: 24
   # - kind: scan-model          # model files that would run code when loaded (never loaded by aisec)
   #   paths: [<models folder>]
@@ -176,6 +188,7 @@ collect:
   #   os: linux                 # optional: linux or windows; by default the host is asked what it is
   #   known_hosts: <path>       # optional; host keys are always checked
   #   authorized: true          # required for anything that is not a lab host: you own it or may inspect it
+  #   private_interfaces: [wg0, "tailscale*"]   # Linux: a sensitive service that listens elsewhere is reported
   #   every_hours: 24
 
 # OpenVEX documents or folders: vulnerabilities declared not_affected / fixed are set aside (never a CISA KEV one)

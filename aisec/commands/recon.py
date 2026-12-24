@@ -210,7 +210,7 @@ def cmd_recon_host(args) -> int:
         recon = WindowsRecon(runner, args.name or runner.host)
     elif args.local:
         runner = LocalRunner()
-        recon = HostRecon(runner, args.name or runner.host)
+        recon = HostRecon(runner, args.name or runner.host, private_interfaces=args.private_interface)
     else:
         runner = SshRunner(args.target, identity=args.identity, known_hosts=args.known_hosts,
                            authorized=args.authorized)
@@ -219,7 +219,8 @@ def cmd_recon_host(args) -> int:
         if recon is None:           # a remote host: Linux, or Windows with its own SSH server (#410)
             from aisec.collectors.host import windows
 
-            recon = windows.remote(runner, args.name, args.os) or HostRecon(runner, args.name or runner.host)
+            recon = windows.remote(runner, args.name, args.os) or HostRecon(
+                runner, args.name or runner.host, private_interfaces=args.private_interface)
         inv = recon.collect()
     except ConnectionError as exc:      # the host does not answer, or answers something else: a line, not a traceback
         print(f"nothing was read: {exc}", file=sys.stderr)
@@ -227,6 +228,30 @@ def cmd_recon_host(args) -> int:
     write_inventory(args.out, inv)
     findings = host.parse(inv)
     print(f"host {inv['host']}: {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: -int(f.severity)):
+        print(f"  [{f.severity.label}] {f.title}")
+    return 0
+
+
+def cmd_recon_vault(args) -> int:
+    from aisec.collectors.secretstore import vault as store
+    from aisec.core.scope import ScopeError, check_target
+    from aisec.ingest import vault
+
+    try:
+        check_target(args.url, args.scope, args.authorized)
+        inv = store.inspect(args.url, name=args.name, token_env=args.token_env, ca_cert=args.ca_cert)
+    except (ScopeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except ConnectionError as exc:      # nothing answered as a store: a line, not a traceback, and not a pass
+        print(f"nothing was read: {exc}", file=sys.stderr)
+        return 2
+    write_inventory(args.out, inv)
+    findings = vault.parse(inv)
+    state = inv["seal"] or inv["health"] or {}
+    print(f"secret store {inv['name']} ({inv['url']}, {inv['address']['kind']} address, version "
+          f"{state.get('version', 'unknown')}): {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity)):
         print(f"  [{f.severity.label}] {f.title}")
     return 0
@@ -484,6 +509,19 @@ def register(sub) -> None:
     rw.add_argument("--out", default="out/web-inventory.json")
     rw.set_defaults(fn=cmd_recon_web)
 
+    rv = rcs.add_parser("vault", help="a Vault-compatible secret store (HashiCorp Vault, OpenBao): address, TLS, "
+                                      "seal status, audit devices (three GET requests, no secret read)")
+    rv.add_argument("--url", required=True, help="the address of its API, e.g. https://127.0.0.1:8200")
+    rv.add_argument("--name", help="name in reports (default: the host of the URL)")
+    rv.add_argument("--token-env", metavar="NAME",
+                    help="the NAME of the environment variable that holds a token with read and sudo on sys/audit, "
+                         "to list the audit devices; never the token itself")
+    rv.add_argument("--ca-cert", help="certificate of the authority that signed the store's certificate (PEM)")
+    rv.add_argument("--scope", action="append", default=[], help="non-lab host you may inspect (needs --authorized)")
+    rv.add_argument("--authorized", action="store_true", help="you own this store or have written permission")
+    rv.add_argument("--out", default="out/vault-inventory.json")
+    rv.set_defaults(fn=cmd_recon_vault)
+
     rg = rcs.add_parser("github", help="GitHub repository settings: branch rules, Actions token, deploy keys, "
                                        "webhooks, open alerts (read-only; token from GITHUB_TOKEN / GH_TOKEN)")
     rg.add_argument("--repo", action="append", required=True, help="owner/name (repeatable)")
@@ -498,6 +536,9 @@ def register(sub) -> None:
     rh.add_argument("--identity", help="SSH private key file")
     rh.add_argument("--known-hosts", help="known_hosts file to use (default: yours; host keys are checked)")
     rh.add_argument("--authorized", action="store_true", help="you own this host or may inspect it (non-lab hosts)")
+    rh.add_argument("--private-interface", action="append", default=[], metavar="NAME",
+                    help="an interface of a Linux host that is private (lo always is): a name or a pattern such as "
+                         "wg0 or 'tailscale*'; repeatable. A sensitive service that listens elsewhere is reported")
     rh.add_argument("--os", choices=["auto", "linux", "windows"], default="auto",
                     help="what the remote host is. auto (default) asks it one question (`echo %%OS%% $env:OS`): a "
                          "Windows host answers Windows_NT, and gets the PowerShell inventory on its standard input")
