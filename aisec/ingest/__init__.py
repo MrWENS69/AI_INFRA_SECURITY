@@ -70,6 +70,7 @@ from . import (
     snyk,
     trivy,
     trufflehog,
+    vpc_flow_logs,
     web,
     workflows,
     zap,
@@ -102,6 +103,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("cloudtrail", cloudtrail.detect, cloudtrail.parse),
     ("bedrock-invocation-log", bedrock_logs.detect, bedrock_logs.parse),
     ("dns-query-log", dns_query_logs.detect, dns_query_logs.parse),
+    ("vpc-flow-log", vpc_flow_logs.detect, vpc_flow_logs.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
@@ -178,7 +180,9 @@ def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] 
         return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
     # cloud logs are delivered as a folder of small files: read together, what is new is told against all of them
     for is_folder, read in ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
-                            (dns_query_logs.is_dir, dns_query_logs.parse_dir)):
+                            (dns_query_logs.is_dir, dns_query_logs.parse_dir),
+                            (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir),
+                            (vpc_flow_logs.is_file, vpc_flow_logs.parse_file)):   # flow records are text, not JSON
         if is_folder(path):
             findings = read(path)
             taxonomy.annotate(findings)

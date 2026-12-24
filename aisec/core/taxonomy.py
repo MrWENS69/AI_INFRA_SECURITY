@@ -94,7 +94,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^ci-agent-(pwn-request|untrusted-trigger)$|^ci-template-injection$", ("LLM01", "LLM06"), ("ASI01", "ASI03"),
      ("AML.T0051.001",)),
     # exposed AI services and workloads
-    (r"^web-(model-api-exposed|ollama-exposed)$|^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$",
+    (r"^web-(model-api-exposed|ollama-exposed)$|^k8s-ai-(model-server|gpu)-exposed$|^container-ai-exposed$|"
+     r"^flow-ai-service-reached-from-internet$",
      ("LLM10",), ("ASI03",), ("AML.T0049", "AML.T0034")),
     (r"^web-mcp-exposed$", ("LLM06",), ("ASI02", "ASI03"), ("AML.T0049", "AML.T0053")),
     (r"^web-agent-card-no-auth$", ("LLM06",), ("ASI07",), ("AML.T0049",)),
@@ -156,7 +157,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
-AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|dns-ai-|"
+AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|dns-ai-|flow-ai-|"
                      r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
 
 
