@@ -3808,10 +3808,43 @@ Read: Route 53 Resolver query logs (a file, gzip or not, a folder of them, an ex
   three days. Less is said (`not-tested:dns-history`) and nothing is called new. Not calibrated on a real network.
 - **Privacy**: a name is kept only when it is a provider's, a hub's or one the firewall matched. The other names
   your network asks for are counted, never kept.
-- Not read yet: VPC Flow Logs (#528), and the DNS logs of Azure and Google Cloud (#529). `aisec watch` does not
-  follow such a folder yet (#530).
+- Not read yet: the DNS logs of Azure and Google Cloud (#529). `aisec watch` does not follow such a folder yet
+  (#530).
 - **Verified on** the example record of AWS's documentation; the other cases of the tests are built from it. No
   live network was available.
+
+### Network logs: VPC Flow Logs (an AI service that an address outside the network talked to)
+
+A flow record has no name, only addresses and ports. It says what no other log says: that a model server, a vector
+database or a notebook inside the network took a connection from outside. A configuration can be open for months
+before anyone comes: the flows say whether someone did.
+
+```bash
+uv run aisec ingest ./AWSLogs/123456789012/vpcflowlogs/us-east-1/2026/12/20/      # the files of a day, read together
+uv run aisec ingest flows.log.gz                                                  # or one file
+```
+
+Read: the default format, a custom format (its first line names the fields), gzip or not, a folder of files, and
+an export of CloudWatch Logs. Parquet files are not read.
+
+| Rule | What the records show | Severity |
+|---|---|---|
+| `flow-ai-service-reached-from-internet` | accepted records from an address outside the private ranges to the usual port of an AI service (Ollama, LM Studio, Qdrant, Milvus, Gradio, Streamlit, Jupyter), per interface | high when the records go both ways (the service answered); medium when only the way in is there |
+| `not-tested:flow-skipped` | intervals AWS marks `SKIPDATA`: some of their records were not written | info |
+| `not-tested:flow-fields` | a custom format without the addresses, the ports or the action | info |
+
+- **Refused attempts are counted, never alarmed on**: every public address is scanned all day. They appear in the
+  evidence of a finding.
+- **Who opened the connection.** With the `tcp-flags` field the records say it (AWS: SYN is 2, SYN-ACK is 18): a
+  SYN in and a SYN-ACK back is a connection opened from outside and accepted by the service. The default format has
+  no such field: there the answer of a server to a connection the workload opened itself is told apart by its
+  port only, and the finding says so. Add `tcp-flags` and `flow-direction` to the format of your flow logs.
+- **What a flow record cannot say.** The port is the service's usual one: check what listens on it. A service
+  published through a load balancer shows the balancer's address, not the client's: it is not seen here (the
+  balancer's own logs hold the clients).
+- **Verified on** the example records of AWS's documentation, among them its own example of a connection opened
+  from outside and answered; the cases of an AI service are built from them by changing the port. No live network
+  was available.
 
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 

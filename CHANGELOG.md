@@ -7,6 +7,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Network logs: an AI service inside the network that an address outside it talked to.** `aisec ingest` reads
+  VPC Flow Logs (the default format, a custom format, gzip or not, a folder of files, an export of CloudWatch
+  Logs) and reports, per interface, the accepted flows from outside the private ranges to the usual port of a
+  model server, a vector database or a notebook: high when the service answered (with `tcp-flags`, a connection
+  opened from outside and accepted), medium when only the way in is in the records. Refused attempts are counted,
+  not alarmed on; intervals whose records were skipped are said. Verified on the example records of AWS's
+  documentation: no live network was available. (#528)
 - **Network logs: which workloads talk to model providers, and which one started to.** `aisec ingest` reads the
   DNS query logs of a cloud network (Route 53 Resolver: a file, a folder of them, an export of CloudWatch Logs).
   It gives the inventory of the workloads that ask for model providers and public model hubs, and reports a
