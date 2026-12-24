@@ -1120,6 +1120,16 @@ techniques:
     maturity: Feasible
     uuid: 7330bae1-3905-5446-838f-c9476ef52978
     object-type: technique
+  AML.T0100:
+    name: AI Agent Clickbait
+    created-date: '2025-11-25'
+    modified-date: '2026-11-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0100
+    maturity: Demonstrated
+    uuid: bd74bd28-20ce-5f69-972e-0afe627b7147
+    object-type: technique
   AML.T0101:
     name: Data Destruction via AI Agent Tool Invocation
     created-date: '2025-11-25'
@@ -1252,6 +1262,17 @@ techniques:
     maturity: Realized
     uuid: 747725ce-967f-55ba-b78e-ec2a562176ca
     object-type: technique
+  AML.T0131:
+    name: Crafted AI Assistant Links
+    created-date: '2026-09-15'
+    modified-date: '2026-09-15'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0131
+    maturity: Realized
+    uuid: 509cf97c-489d-57a6-ad7e-b23471d36d72
+    object-type: technique
   AML.T0132:
     name: Misconfigured or Publicly Exposed AI Services
     created-date: '2026-09-15'
@@ -1273,6 +1294,16 @@ techniques:
     id: AML.T0133
     maturity: Feasible
     uuid: 6271c497-0bc7-59fa-b6d3-d4e730c87902
+    object-type: technique
+  AML.T0134:
+    name: AI Targeted Cloaking
+    created-date: '2026-09-15'
+    modified-date: '2026-09-15'
+    platforms:
+    - Agentic AI
+    id: AML.T0134
+    maturity: Feasible
+    uuid: 27a1319d-d531-58fb-8b72-a3cc4abe1e02
     object-type: technique
   AML.T0135:
     name: Outputs from AI Models
@@ -2006,6 +2037,11 @@ relationships:
     - source: AML.T0099
       target: AML.TA0006
       relationship-type: achieves
+  AML.T0100:
+    achieves:
+    - source: AML.T0100
+      target: AML.TA0005
+      relationship-type: achieves
   AML.T0101:
     achieves:
     - source: AML.T0101
@@ -2086,6 +2122,11 @@ relationships:
     - source: AML.T0130
       target: AML.TA0011
       relationship-type: achieves
+  AML.T0131:
+    achieves:
+    - source: AML.T0131
+      target: AML.TA0004
+      relationship-type: achieves
   AML.T0132:
     achieves:
     - source: AML.T0132
@@ -2095,6 +2136,11 @@ relationships:
     achieves:
     - source: AML.T0133
       target: AML.TA0008
+      relationship-type: achieves
+  AML.T0134:
+    achieves:
+    - source: AML.T0134
+      target: AML.TA0007
       relationship-type: achieves
   AML.T0135:
     achieves:

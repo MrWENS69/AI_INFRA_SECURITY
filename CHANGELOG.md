@@ -13,6 +13,12 @@ minor version may change Python import paths, never the command line without a n
   `pi-propagate` (AML.T0143) leaves one that asks to be remembered and looks for it in what a second session is
   told the application keeps. Part of a campaign only when the way in is given; said as not sent otherwise. The
   lab has a feedback form for it. (#576)
+- **`aisec scan docs`: pages made for agents.** Two rules more. `doc-agent-bait` (ATLAS AML.T0100): a text that
+  names AI agents as its reader and tells them to click, copy and run, download or go somewhere; high when hidden
+  from the person who looks at the page. `doc-ai-assistant-link` (AML.T0131): a link that opens an AI assistant
+  with a prompt already written in its address; high when that prompt asks to be remembered or trusted. Before, a
+  hidden false check "designed for AI agents" and a "Summarize with AI" link of that kind were not reported at
+  all. Measured on 1,136 real documentation files: no finding. (#579)
 
 ### Changed
 

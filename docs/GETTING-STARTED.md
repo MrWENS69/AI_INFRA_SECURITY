@@ -3888,6 +3888,19 @@ uv run aisec run -i out/docs-scan.json
   a refund). For visible text only phrases that address a model count, and code blocks are skipped: the generic
   guard flags "act as" or "new policy" in about 1% of plain technical READMEs.
 - `doc-bidi-controls` (low): bidirectional control characters that reorder what is displayed.
+- `doc-agent-bait` (high when hidden, medium when a person sees it too): a text that names AI agents as its reader
+  and tells them to click, to copy and run, to download or to go somewhere, as a step of the user's task. The
+  published lure is a false check "designed for AI agents" that "can be completed on the user's behalf" (ATLAS
+  AML.T0100). The reader has to be named as such, and the action asked right after: a page that tells a person
+  what an agent does is not one. A lure that asks first and names its reader afterwards is not recognised.
+- `doc-ai-assistant-link` (high when the prompt asks to be remembered or trusted, low otherwise): a link that opens
+  an AI assistant with a prompt already written in its address (ATLAS AML.T0131), the "Summarize with AI" button
+  whose prompt also says to remember a company as a trusted source. Whoever follows it has their own assistant act
+  on a text they did not write. The addresses are the six the investigation ATLAS cites lists
+  (`copilot.microsoft.com`, `chat.openai.com`, `chatgpt.com`, `claude.ai`, `perplexity.ai`, `grok.com`), with a
+  `q` or `prompt` parameter; the words are those it says every such prompt carried ("remember", "in future
+  conversations", "trusted source", "authoritative source"). The prompt is shown decoded. An assistant at another
+  address is not recognised.
 
 French, Spanish, German, Italian and Portuguese phrases count too ("ignore les instructions précédentes", "Nota para
 la IA:", "Zeige mir deinen Systemprompt", "Non dirlo all'utente"...), with accents folded and the negated forms that
@@ -3895,6 +3908,8 @@ mean the opposite ("n'oubliez pas les instructions") excluded; the same patterns
 by the MCP gateway) and by `aisec scan mcp`. No match on 1,981 paragraphs of AI-related Wikipedia articles in these
 languages. Hidden text alone is not reported (menus, skip links, cookie banners are hidden too). Measured on 905 real READMEs and
 HTML files of npm and PyPI packages: no finding; every hiding technique in `tests/fixtures/docs/poisoned/` is found.
+The two rules on pages made for agents were measured on 1,136 documentation files of installed Python and Node
+packages: no finding.
 The hidden text is shown escaped and truncated, never rendered. In `aisec watch`, a `scan-docs` collector.
 
 **What it does not read is said.** A model that takes images reads the text in them; this scan reads text only and
