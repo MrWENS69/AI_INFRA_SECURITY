@@ -222,3 +222,73 @@ def test_the_intelligence_run_refreshes_the_list_and_the_reader_uses_it(tmp_path
     monkeypatch.setattr(feeds, "_get", down)
     assert feeds.update_ai_providers(tmp_path) == {"hosts": -1, "new": [], "first_time": False}
     assert ai_providers.load(tmp_path).match("api.second.example.ai").name == "Second"
+
+
+# ---------------------------------------------------------------- Google Cloud and Azure (#529)
+GCP = json.loads((FIXTURES / "dns-query-logs" / "gcp-entry.json").read_text())
+AZURE = json.loads((FIXTURES / "dns-query-logs" / "azure-row.json").read_text())
+VM, PEER = "chat-app-1", "batch-7"
+
+
+def gcp(name: str, when: datetime = NOW, vm: str = VM, **fields) -> dict:
+    out = copy.deepcopy(GCP)
+    out["timestamp"] = when.strftime("%Y-%m-%dT%H:%M:%S.000000000Z")
+    out["jsonPayload"].update(queryName=name + ".", vmInstanceName=vm, **fields)
+    return out
+
+
+def azure(name: str, when: datetime = NOW, address: str = "10.40.40.4", **columns) -> dict:
+    out = copy.deepcopy(AZURE)
+    out.update(QueryName=name + ".", TimeGenerated=when.strftime("%Y-%m-%dT%H:%M:%S.0000000Z"), SourceIpAddress=address, **columns)
+    return out
+
+
+def test_the_three_clouds_records_are_each_recognised_and_none_is_taken_for_another():
+    for record, cloud in ((EXAMPLE, "aws"), (GCP, "gcp"), (AZURE, "azure")):
+        assert dns_query_logs._event(record)["cloud"] == cloud
+        assert dns_query_logs.detect([record]) and ingest.detect_format([record]) == "dns-query-log"
+        assert not cloudtrail.detect([record]) and not bedrock_logs.detect([record])
+    # Google's page does not say where an entry carries the fields: under jsonPayload, or beside the entry's own
+    flat = {"timestamp": GCP["timestamp"], "resource": GCP["resource"], **GCP["jsonPayload"]}
+    assert dns_query_logs._event(flat)["source"] == VM
+    # what only looks like one is not taken
+    for other in ({"jsonPayload": {"queryName": "x."}}, {"QueryName": "x.", "TimeGenerated": "2026-12-20T11:00:00Z"},
+                  {"timestamp": "2026-12-20T11:00:00Z", "jsonPayload": {"message": "queryName"}}, "queryName"):
+        assert dns_query_logs._event(other) is None, other
+
+
+def test_google_cloud_entries_give_the_same_findings_with_the_instance_and_its_project():
+    history = [gcp("internal.example.com", NOW - timedelta(days=d, hours=h)) for d in range(1, 6) for h in (1, 9)]
+    started = [gcp("api.openai.com", NOW - timedelta(hours=h)) for h in range(2)]
+    peer = [gcp("huggingface.co", NOW - timedelta(days=d), PEER) for d in range(1, 6)]
+    result = found([*history, *started, *peer])
+    (inventory,) = result["dns-ai-provider-queried"]
+    assert inventory.cloud == "gcp" and inventory.resource == "default" and inventory.location == "my-project"
+    assert set(inventory.tags) >= {"gcp", "dns", "cloud-logs"} and inventory.references == [dns_query_logs.DOCS["gcp"]]
+    (new,) = result["dns-ai-provider-new"]
+    assert new.severity.label == "medium" and new.resource == VM and new.cloud == "gcp"
+    assert new.evidence.startswith(f"{VM} (10.128.0.7) asked 2 time(s) for api.openai.com in the last day")
+    assert "dns-ai-model-hub-new" not in result                    # the hub was asked for every day: not new
+    # a query that came from the internet to a public zone is not a workload of the network asking
+    outside = [gcp("api.openai.com", NOW, "", source_type="internet", sourceIP="203.0.113.50")]
+    assert found(outside) == {}
+
+
+def test_azure_rows_give_the_same_findings_and_what_the_dns_security_policy_did():
+    history = [azure("internal.example.com", NOW - timedelta(days=d, hours=h)) for d in range(1, 6) for h in (1, 9)]
+    started = [azure("api.anthropic.com", NOW - timedelta(hours=1))]
+    blocked = [azure("api.deepseek.com", NOW, "10.40.40.9", ResolverPolicyRuleAction="Block"),
+               azure("api.deepseek.com", NOW, "10.40.40.9", ResolverPolicyRuleAction="Block"),
+               azure("tracker.example.com", NOW, "10.40.40.8", ResolverPolicyRuleAction="Alert"),
+               azure("internal.example.com", NOW, "10.40.40.7", ResolverPolicyRuleAction="Allow")]
+    result = found([*history, *started, *blocked])
+    (new,) = [f for f in result["dns-ai-provider-new"] if f.resource == "10.40.40.4"]
+    assert new.severity.label == "medium" and new.cloud == "azure" and new.location == "my-vnet"
+    assert new.references[0] == dns_query_logs.DOCS["azure"] and "azure" in new.tags
+    by_source = {f.resource: f for f in result["dns-firewall-blocked"]}
+    assert set(by_source) == {"10.40.40.9", "10.40.40.8"}           # an allowed query is not a match to report
+    assert by_source["10.40.40.9"].severity.label == "medium" and by_source["10.40.40.8"].severity.label == "low"
+    assert by_source["10.40.40.9"].title == "The DNS security policy matched 2 query(ies) of a workload (10.40.40.9)"
+    assert by_source["10.40.40.9"].evidence == "10.40.40.9: 2 BLOCK; names: api.deepseek.com; model providers among them: DeepSeek"
+    (inventory,) = result["dns-ai-provider-queried"]
+    assert inventory.resource == "my-vnet" and inventory.location == "00000000-0000-0000-0000-000000000000"

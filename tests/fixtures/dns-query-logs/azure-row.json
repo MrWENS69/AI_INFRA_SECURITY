@@ -1,0 +1,18 @@
+{
+ "TimeGenerated": "2026-12-20T11:00:00.1234567Z",
+ "Type": "DNSQueryLogs",
+ "OperationName": "RESPONSE_SUCCESS",
+ "QueryName": "api.openai.com.",
+ "QueryType": "A",
+ "QueryClass": "IN",
+ "ResponseCode": 0,
+ "Transport": "UDP",
+ "SourceIpAddress": "10.40.40.4",
+ "SourcePort": 56067,
+ "Region": "eastus",
+ "Version": "1.0",
+ "VirtualNetworkId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Network/virtualNetworks/my-vnet",
+ "ResolverPolicyId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Network/dnsResolverPolicies/my-policy",
+ "ResolverPolicyRuleAction": "Allow",
+ "ResolverPolicyDomainListId": ""
+}

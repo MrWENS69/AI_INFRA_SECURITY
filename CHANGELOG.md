@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Network logs: the DNS logs of Google Cloud and Azure.** The reader of DNS query logs took Route 53 Resolver
+  logs only. It now also takes the Cloud DNS log entries of Google Cloud (`gcloud logging read
+  'resource.type="dns_query"' --format=json`) and the rows of Azure's `DNSQueryLogs` table (`az monitor
+  log-analytics query`), with the same findings: which workloads ask for model providers, which one started to,
+  and on Azure what the DNS security policy blocked or alerted on. Neither vendor publishes an example record:
+  the two readers are checked against the documented names of the fields, and a real export that differs is not
+  recognised instead of guessed at. (#529)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.2.

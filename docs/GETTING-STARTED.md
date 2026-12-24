@@ -3780,19 +3780,27 @@ An audit log says which API an identity called. It says nothing of a workload th
 your cloud with a key of its own. The network does: before it talks to a provider, a workload asks for its name.
 
 ```bash
-# the query logs of a VPC, copied from the bucket they are delivered to: a folder is read together
+# AWS: the query logs of a VPC, copied from the bucket they are delivered to (a folder is read together)
 uv run aisec ingest ./AWSLogs/123456789012/vpcdnsquerylogs/vpc-0abc/
+# Google Cloud: the Cloud DNS entries of Cloud Logging
+gcloud logging read 'resource.type="dns_query"' --freshness=7d --format=json > dns.json && uv run aisec ingest dns.json
+# Azure: the rows of the DNSQueryLogs table (a DNS security policy sends them to a Log Analytics workspace)
+az monitor log-analytics query -w <workspace-id> --analytics-query "DNSQueryLogs" -t P7D > dns.json && uv run aisec ingest dns.json
+
 uv run aisec intel update --ai-providers      # refresh the names of model providers (once a day is plenty)
 ```
 
-Read: Route 53 Resolver query logs (a file, gzip or not, a folder of them, an export of CloudWatch Logs).
+Read: Route 53 Resolver query logs (a file, gzip or not, a folder of them, an export of CloudWatch Logs), the
+Cloud DNS log entries of Google Cloud, and the rows of Azure's `DNSQueryLogs` table. The three give the same
+findings; the workload is an instance id on AWS, an instance name on Google Cloud and an address on Azure, whose
+table names no instance.
 
 | Rule | What the records show | Severity |
 |---|---|---|
 | `dns-ai-provider-queried` | which workloads of a network ask for model providers or public model hubs: the inventory of what talks to models, as the network saw it | info |
 | `dns-ai-provider-new` | a workload asked for no model provider in the days before, and does in the last day | medium for a workload that was already there; low for one that is itself new, or for one more provider |
 | `dns-ai-model-hub-new` | the same for a public model hub: the workload now runs what the hub serves | medium, low |
-| `dns-firewall-blocked` | the names DNS Firewall blocked or alerted on, per workload | medium (block), low (alert) |
+| `dns-firewall-blocked` | the names the network's DNS policy blocked or alerted on, per workload (DNS Firewall on AWS, a DNS security policy on Azure) | medium (block), low (alert) |
 
 - **Why a new provider matters.** When its owner does not know of it, it is a feature that goes around the
   approved gateway, data sent to a provider nobody approved, or a compromised host that uses a model provider's
@@ -3808,10 +3816,13 @@ Read: Route 53 Resolver query logs (a file, gzip or not, a folder of them, an ex
   three days. Less is said (`not-tested:dns-history`) and nothing is called new. Not calibrated on a real network.
 - **Privacy**: a name is kept only when it is a provider's, a hub's or one the firewall matched. The other names
   your network asks for are counted, never kept.
-- Not read yet: the DNS logs of Azure and Google Cloud (#529). `aisec watch` does not follow such a folder yet
-  (#530).
-- **Verified on** the example record of AWS's documentation; the other cases of the tests are built from it. No
-  live network was available.
+- On Google Cloud, a query that came from the internet to a public zone is left out: it is not one of your
+  workloads asking. What a response policy did there is not read.
+- `aisec watch` does not follow such a folder yet (#530).
+- **Verified on** the example record of AWS's documentation; the other cases of the tests are built from it. For
+  Google Cloud and Azure neither vendor publishes an example record: their readers are checked against the
+  documented names of the fields, with entries built from those tables. A real export that differs from the
+  documentation is not recognised, and aisec says so instead of guessing. No live network was available.
 
 ### Network logs: VPC Flow Logs (an AI service that an address outside the network talked to)
 

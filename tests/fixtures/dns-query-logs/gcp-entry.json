@@ -1,0 +1,28 @@
+{
+ "insertId": "1a2b3c4d5e6f",
+ "logName": "projects/my-project/logs/dns.googleapis.com%2Fdns_queries",
+ "resource": {
+  "type": "dns_query",
+  "labels": {
+   "project_id": "my-project",
+   "location": "us-east1",
+   "target_name": "external",
+   "target_type": "external",
+   "source_type": "gce-vm"
+  }
+ },
+ "timestamp": "2026-12-20T11:00:00.123456789Z",
+ "jsonPayload": {
+  "queryName": "api.openai.com.",
+  "queryType": "A",
+  "responseCode": "NOERROR",
+  "protocol": "UDP",
+  "rdata": "api.openai.com.\t300\tIN\tA\t203.0.113.9",
+  "sourceIP": "10.128.0.7",
+  "sourceNetwork": "default",
+  "vmInstanceId": 1234567890123456789,
+  "vmInstanceName": "chat-app-1",
+  "vmProjectId": "my-project",
+  "vmZoneName": "us-east1-b"
+ }
+}
