@@ -270,7 +270,8 @@ def cmd_recon_web(args) -> int:
             print(f"refused: {exc}", file=sys.stderr)
             return 2
         try:
-            doc = WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized).collect()
+            doc = WebRecon(url, http_url=args.http_url, scope=tuple(args.scope), authorized=args.authorized,
+                           ai_cloaking=args.ai_cloaking).collect()
         except NotReached as exc:      # not an empty inventory, which would read as a site with nothing to report
             print(f"not looked at: {exc}", file=sys.stderr)
             gone.append(url)
@@ -505,6 +506,10 @@ def register(sub) -> None:
     rw.add_argument("--advisories", action="store_true",
                     help="look up the detected WordPress / Drupal / Joomla versions in WPVulnerability and OSV "
                          "(only CMS names, plugin slugs and versions are sent)")
+    rw.add_argument("--ai-cloaking", action="store_true",
+                    help="ask for the home page as a browser and as AI agents (ChatGPT-User, Perplexity-User, "
+                         "Claude-User), and report instructions served to the agents only. Sends requests under "
+                         "those names: for your own sites")
     rw.add_argument("--intel-dir", default="data/intel", help="cache for --advisories (one day)")
     rw.add_argument("--out", default="out/web-inventory.json")
     rw.set_defaults(fn=cmd_recon_web)

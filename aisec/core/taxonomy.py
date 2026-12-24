@@ -52,6 +52,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
+    "AML.T0134": "AI Targeted Cloaking",
     "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
     "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
@@ -147,6 +148,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # "scores": a model API that gives the probability of each token of its answers to whoever asks
     (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
     # documents for RAG pipelines and agents
+    # ATLAS AML.T0134: "identify AI browsers or agents via user-agent strings and condition the server response so
+    # that AI-based clients receive prompt injections or misleading content": a page that holds, asked as an AI
+    # agent, text aimed at a model that it does not hold asked as a browser
+    (r"^web-ai-cloaking$", ("LLM01",), ("ASI01",), ("AML.T0134",)),
     # ATLAS AML.T0100: "bait computer-using AI agents or AI web browsers and tools into taking unintended actions,
     # such as clicking buttons, copying code, downloading files, or navigating to specific web pages": a text that
     # names AI agents as its reader and asks for one of these

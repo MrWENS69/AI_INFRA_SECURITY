@@ -71,14 +71,29 @@ class NotReached(RuntimeError):
     findings of the same tool (#356)."""
 
 
+# What an AI agent that fetches a page for its user says it is, as each vendor's documentation gives it (read in
+# December 2026). OpenAI and Perplexity publish a full string; Anthropic's page gives a token and no full string, so
+# the token is sent alone. A site that serves these agents something else (MITRE ATLAS AML.T0134: "identify AI
+# browsers or agents via user-agent strings and condition the server response") decides on them.
+AI_AGENTS = {
+    "ChatGPT-User": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
+    "Perplexity-User": "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+    "Claude-User": "Claude-User",
+}
+BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+# what, in a page, is aimed at a model or at an agent that acts: the kinds of the document scan that say so
+AIMED_AT_MODELS = {"hidden-injection", "visible-injection", "agent-bait", "invisible-unicode"}
+
+
 def _fetch(session, url: str, verify: bool = False, timeout: int = 10,
-           max_bytes: int = MAX_BYTES, errors: list[str] | None = None) -> requests.Response | None:
+           max_bytes: int = MAX_BYTES, errors: list[str] | None = None,
+           user_agent: str = "aisec-recon-web") -> requests.Response | None:
     """``errors``: when given, what the connection said is added to it when the request gets no answer."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # certificate problems are reported by the TLS checks, not here
             resp = session.get(url, allow_redirects=False, verify=verify, timeout=timeout, stream=True,
-                               headers={"User-Agent": "aisec-recon-web"})
+                               headers={"User-Agent": user_agent})
             resp._content = resp.raw.read(max_bytes, decode_content=True) or b""
             return resp
     except (requests.RequestException, OSError) as exc:
@@ -191,7 +206,8 @@ def tls_facts(host: str, port: int, server_name: str, timeout: int = 10) -> dict
 
 class WebRecon:
     def __init__(self, url: str, session: requests.Session | None = None, timeout: int = 10,
-                 http_url: str | None = None, scope: tuple[str, ...] = (), authorized: bool = False):
+                 http_url: str | None = None, scope: tuple[str, ...] = (), authorized: bool = False,
+                 ai_cloaking: bool = False):
         u = urlparse(url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ValueError("url must look like https://host[:port]/")
@@ -202,6 +218,35 @@ class WebRecon:
         # where plain HTTP is served (to check the redirect): http://host/ by default for a site on port 443
         self.http_url = http_url or (f"http://{u.hostname}/" if self.https and self.port == 443 else None)
         self.scope, self.authorized = tuple(scope), authorized   # for the MCP probe (it checks the scope again)
+        self.ai_cloaking = ai_cloaking      # asked for: it sends requests under the names of other products
+
+    def _cloaking(self, base: str) -> dict:
+        """The home page as a browser gets it and as AI agents get it: what is aimed at a model in an agent's
+        version and not in the browser's. A page that only differs is not reported: sites serve agents a lighter
+        page, or refuse them. A cookie-less session each time, so that the first answer does not shape the next."""
+        from aisec.ai import scan_docs
+
+        def read(agent: str):
+            resp = _fetch(requests.Session(), base, timeout=self.timeout, user_agent=agent)
+            if resp is None:
+                return None, None
+            text = resp.content.decode("utf-8", "replace")
+            aimed = {(i["kind"], i["how"], i["text"], i["why"]) for i in scan_docs.scan_text(text)["issues"]
+                     if i["kind"] in AIMED_AT_MODELS and (i["kind"] != "invisible-unicode" or i["why"])}
+            return resp.status_code, aimed
+
+        status, seen = read(BROWSER)
+        out: dict = {"browser_status": status, "agents": []}
+        if status is None:
+            return out
+        for name, agent in AI_AGENTS.items():
+            agent_status, served = read(agent)
+            entry: dict = {"agent": name, "status": agent_status}
+            if served is not None:
+                only = sorted(served - seen)
+                entry["passages"] = [{"kind": k, "how": how, "text": text, "why": why} for k, how, text, why in only]
+            out["agents"].append(entry)
+        return out
 
     def _json(self, url: str):
         resp = _fetch(self.session, url, timeout=self.timeout)
@@ -374,6 +419,8 @@ class WebRecon:
         inv["ai_endpoints"] = self._ai_endpoints(base)
         inv["cms"] = self._cms(base, home)
         inv["debug_tools"] = self._debug(base)
+        if self.ai_cloaking:
+            inv["ai_cloaking"] = self._cloaking(base)
         inv["listings"] = [d or "/" for d in LISTING_DIRS
                            if (r := _fetch(self.session, base + d, timeout=self.timeout)) is not None
                            and r.status_code == 200 and LISTING.search(r.content.decode("utf-8", "replace"))]
@@ -399,16 +446,18 @@ def add_advisories(inv: dict, cache_dir: str | Path | None = None, kev: set[str]
     return inv
 
 
-@register("recon-web", keys=SCOPE_KEYS | {"http_url", "advisories"})
+@register("recon-web", keys=SCOPE_KEYS | {"http_url", "advisories", "ai_cloaking"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-web``: external checks of sites; hosts that are not lab hosts must be in ``scope`` with
-    ``authorized: true``; ``advisories: true`` looks up the detected CMS versions (WPVulnerability, OSV)."""
+    ``authorized: true``; ``advisories: true`` looks up the detected CMS versions (WPVulnerability, OSV);
+    ``ai_cloaking: true`` asks for the home page as AI agents too, and compares."""
     findings = []
     for url in as_list(spec.get("urls") or spec.get("url")):
         allowed = list(ctx.scope) + as_list(spec.get("scope"))
         check_target(url, allowed, confirmed(spec.get("authorized")))
         inv = WebRecon(url, http_url=spec.get("http_url"), scope=tuple(allowed),
-                       authorized=confirmed(spec.get("authorized"))).collect()
+                       authorized=confirmed(spec.get("authorized")),
+                       ai_cloaking=spec.get("ai_cloaking") is True).collect()
         if spec.get("advisories"):
             add_advisories(inv, Path(ctx.intel_dir) / "cms")
         findings += web_parser.parse(inv)

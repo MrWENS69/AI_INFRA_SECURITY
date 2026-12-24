@@ -3193,8 +3193,21 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
 
 ```bash
 uv run aisec recon web --url https://<site>/ --scope <site host> --authorized   # your own site
+uv run aisec recon web --url https://<site>/ --scope <site host> --authorized --ai-cloaking
 uv run aisec run -i out/web-inventory.json
 ```
+
+`--ai-cloaking` asks for the home page once as a browser and once as each AI agent that fetches a page because a
+user asked its assistant, then reads both the way `aisec scan docs` reads a document. A text aimed at a model that
+an agent is served and the browser is not is the finding `web-ai-cloaking` (high, ATLAS AML.T0134): an assistant
+that reads the site for its user is told something the people who visit it never see. A site does not do this by
+itself, so the finding says where to look (a plugin, a rule of the web server or of the CDN, a template that was
+changed). The agents are `ChatGPT-User` and `Perplexity-User`, with the full user-agent string their vendors
+publish, and `Claude-User`, for which the vendor's page gives a token and no full string: the token is sent alone.
+It is an option because it sends requests under the names of other products: use it on your own sites. A page that
+only differs between a browser and an agent is not reported (sites serve agents a lighter page); an agent that is
+refused or redirected is noted with its status in the inventory, and a redirection is not followed. Only the home
+page is compared.
 
 It sends requests to the site: lab hosts are allowed by default, anything else must be listed with `--scope` (or
 `scope:` in the collector config) and confirmed with `--authorized`. A `recon-web` collector runs it in
