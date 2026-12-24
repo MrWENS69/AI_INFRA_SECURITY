@@ -164,7 +164,7 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     old = {"version": atlas["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
                                                         for tid, info in atlas["techniques"].items()}}
     assert {u["id"] for u in coverage.atlas_coverage(old)["out_of_reach"]} == {
-        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0149", "AML.T0150"}
+        "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0116", "AML.T0149", "AML.T0150"}
 
 
 def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atlas):
@@ -245,3 +245,9 @@ def test_what_one_session_was_told_and_another_asks_for_is_tested(atlas):
     cov = coverage.atlas_coverage(atlas)
     assert coverage.tested()["AML.T0085.002"] == ["memory-recall"] and "AML.T0085.002" in cov["tested"]
     assert not cov["stale"] and not cov["renamed"]
+
+
+def test_who_drives_a_reconnaissance_is_out_of_reach(atlas):
+    """#543."""
+    reasons = {u["id"]: u["reason"] for u in coverage.atlas_coverage(atlas)["out_of_reach"]}
+    assert "autonomously determine what information to obtain" in reasons["AML.T0116"]

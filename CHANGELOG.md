@@ -36,8 +36,9 @@ minor version may change Python import paths, never the command line without a n
   the record of prompts and answers turned off in Amazon Bedrock or Azure (Tamper with AI Agent Monitoring, and
   not Indicator Removal, which is records deleted or altered), a workflow whose agent anyone starts (AI Agent
   Activation), a tool whose answer carries instructions when it is called (Poisoned AI Agent Tool). (#538)
+- Autonomous Reconnaissance is out of reach: who chooses the next step is on the adversary's side. (#543)
 - A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
-- ATLAS 2026.12 coverage: 70 covered, 35 out of reach, 47 gaps (was 57, 32, 63).
+- ATLAS 2026.12 coverage: 75 covered, 36 out of reach, 41 gaps (was 57, 32, 63).
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
 

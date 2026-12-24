@@ -65,6 +65,9 @@ OUT_OF_REACH = {
     "AML.T0111": "trust signals that are real (ATLAS: \"authentic history and usage patterns\" that \"pass both human "
                  "and automated trust checks\"): nothing tells them from an honest project's; what they prepare is "
                  "seen when it happens, as a component that changed (AML.T0109)",
+    "AML.T0116": "who chooses the next step of a reconnaissance (ATLAS: an agent may \"autonomously determine what "
+                 "information to obtain and how to investigate it\"): that is on the adversary's side; what reaches "
+                 "your systems is seen as the scanning itself",
     "AML.T0149": "the memory of the running model (ATLAS: \"write to model data in CPU or GPU memory\", \"leaving "
                  "stored model artifacts unchanged\"): out of sight of a tool that reads configurations and logs",
     "AML.T0150": "signals read from outside (ATLAS: \"physical signals, execution characteristics, or communication "

@@ -2020,8 +2020,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **70 covered, 35 out of reach of a tool
-on the defender's side, 47 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **75 covered, 36 out of reach of a tool
+on the defender's side, 41 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -2030,8 +2030,8 @@ on the defender's side, 47 gaps.**
   counted as covered, and it is not a gap to fill. Two reasons, both in ATLAS's own words: the adversary's own
   preparation (a technique all of whose tactics are Resource Development, "trying to establish resources they can
   use to support operations", or AI Attack Adaptation), and a few techniques named one by one with their reason
-  (harms "external to that system", the physical world, hardware, trust signals that are real, the memory of a
-  running model, signals read from outside). The summary lists each with its reason.
+  (harms "external to that system", the physical world, hardware, trust signals that are real, who drives a
+  reconnaissance, the memory of a running model, signals read from outside). The summary lists each with its reason.
 - **Gaps** are what a tool could see and aisec does not. They are the honest measure of what is left.
 
 ### Container images and infrastructure as code (`aisec scan image`, `aisec scan iac`)
