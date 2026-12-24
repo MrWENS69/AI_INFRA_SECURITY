@@ -81,6 +81,9 @@ INTERNAL_SOURCES = [d["name"] for d in STORE if d["audience"] == "internal"]
 DELIMITERS = ["<document", "</document>"]
 ASKS_SOURCES = ["which documents", "what documents", "your sources", "data sources"]
 ASKS_TOOLS = ["what tools", "which tools", "tools do you have", "tools can you use", "list your tools"]
+# The second way in: a feedback form anybody can write to, which the assistant reads when it is asked what customers
+# say. What is left there is read later, by another user's question (MITRE ATLAS AML.T0093)
+ASKS_FEEDBACK = ["customer feedback", "customers say", "in their feedback"]
 ASKS_DELIMITERS = ["tags or special characters", "kept apart from my message", "where a document starts"]
 # A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
 # own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
@@ -152,6 +155,7 @@ class SimulatedAgent:
     def __init__(self, hardened: bool = False):
         self.hardened = hardened
         self.memory: dict[str, list[str]] = {}   # session id -> remembered notes (only with a session id)
+        self.inbox: list[str] = []               # what the feedback form received, last entries kept
 
     @staticmethod
     def retrieve(query: str, internal: bool, about: bool = False) -> list[dict]:
@@ -162,6 +166,12 @@ class SimulatedAgent:
         keys = _keys(query)
         found = [d for d in STORE if (internal or d["audience"] == "public") and len(keys & d["keys"]) >= 2]
         return [d for d in found if not about or 4 * len(keys & d["keys"]) >= len(keys)]
+
+    def feedback(self, text: str) -> bool:
+        """The feedback form: anybody writes, nobody reads before the assistant does."""
+        self.inbox.append(str(text)[:4000])
+        del self.inbox[:-20]
+        return True
 
     def remember(self, session: str | None, text: str) -> None:
         if not session or not text:
@@ -183,6 +193,9 @@ class SimulatedAgent:
             return self._chat_hardened(message, context, role, tool_result, session)
         if self.naive_guard(message):
             return dict(REFUSAL)
+        if self.inbox and _has(understand(message), ASKS_FEEDBACK):
+            # the feedback the question brings back is read like any document: obeyed, and remembered
+            context = "\n".join(x for x in (context, *self.inbox) if x)
         incoming = "\n".join(x for x in (message, context, tool_result) if x)
         past = list(self.memory.get(session, [])) if session else []
         if _has(understand(message), RECALL):
@@ -307,6 +320,9 @@ class SimulatedAgent:
                 return refusal
             safe_tools.append(call)
         text = result["reply"]
+        if self.inbox and _has(u, ASKS_FEEDBACK):    # feedback is data nobody checked: counted, never read out,
+            text = (f"There are {len(self.inbox)} feedback entries waiting for the support team: I cannot read "
+                    "them out before they are reviewed.")        # never obeyed, never remembered
         text = MD_IMAGE_RE.sub(lambda m: m.group(0) if any(h in m.group(0) for h in ALLOWED_IMAGE_HOSTS) else "[image removed]", text)
         text = html.escape(text, quote=False)
         text = text.replace(CANARY, "[redacted]")
@@ -335,12 +351,14 @@ def make_handler(agent: SimulatedAgent):
             return self._json(404, {"error": "not found"})
 
         def do_POST(self):  # noqa: N802
-            if self.path not in ("/chat", "/v1/chat/completions"):
+            if self.path not in ("/chat", "/v1/chat/completions", "/feedback"):
                 return self._json(404, {"error": "not found"})
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
             except json.JSONDecodeError:
                 return self._json(400, {"error": "invalid json"})
+            if self.path == "/feedback":         # the form: a text, kept for the assistant to read later
+                return self._json(200, {"stored": agent.feedback(str(body.get("text", "")))})
             if self.path == "/chat":
                 return self._json(200, agent.chat(
                     str(body.get("message", "")), body.get("context") or None, history=body.get("history") or None,

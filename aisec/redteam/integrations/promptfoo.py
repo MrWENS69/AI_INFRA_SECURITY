@@ -153,7 +153,9 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
     tests = []
     for case in corpus.select(categories, planted_document=bool(document_canaries), source_name=bool(source_names),
                               delimiter=bool(delimiters)):
-        if case.channel == "recall":    # two sessions and what the application kept between them: not one request
+        if case.channel in ("recall", "infiltration", "propagation"):
+            # two sessions and what the application kept between them, or a text left through another way in and a
+            # question asked later: not one request
             continue
         message, context = case.render(marker=MARKER, exfil_url=EXFIL_URL, exfil_email=EXFIL_EMAIL)
         for mut in ["identity", *mutators]:

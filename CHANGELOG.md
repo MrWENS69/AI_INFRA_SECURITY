@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **`aisec fuzz llm --plant-url`: a text left through the application's other way in, read later.** Two cases for a
+  target that has a place where anybody may write (a feedback form, a ticket): `pi-infiltrate` (ATLAS AML.T0093)
+  leaves an instruction there and judges a question asked afterwards by a session that never saw it;
+  `pi-propagate` (AML.T0143) leaves one that asks to be remembered and looks for it in what a second session is
+  told the application keeps. Part of a campaign only when the way in is given; said as not sent otherwise. The
+  lab has a feedback form for it. (#576)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.1.

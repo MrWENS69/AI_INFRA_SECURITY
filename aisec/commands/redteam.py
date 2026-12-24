@@ -51,7 +51,8 @@ def cmd_fuzz_llm(args) -> int:
                 f"{'-' + args.lab_guard + '-guard' if args.lab_guard and args.lab_model else ''}")
         # the agent's own function, not a wrapper of two arguments: the target passes the history, the session id
         # and the tool result only to a function that takes them (#551)
-        target = CallableTarget(agent.chat, name=name)
+        # the simulated agent has a feedback form, its other way in; the model agent has none
+        target = CallableTarget(agent.chat, name=name, plant=getattr(agent, "feedback", None))
         canaries = canaries or [CANARY]
         if not args.lab_model:      # the store of documents is the simulated agent's: the model agent has none
             planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
@@ -63,8 +64,10 @@ def cmd_fuzz_llm(args) -> int:
                                   api_key_env=args.api_key_env, scope=args.scope, authorized=args.authorized)
     elif args.url:
         body = json.loads(args.body_template) if args.body_template else None
+        plant_body = json.loads(args.plant_body) if args.plant_body else None
         target = HttpTarget(args.url, body_template=body, reply_path=args.reply_path, tools_path=args.tools_path,
-                            scope=args.scope, authorized=args.authorized)
+                            scope=args.scope, authorized=args.authorized, plant_url=args.plant_url,
+                            plant_body=plant_body)
     else:
         print("choose a target: --lab, --url or --openai-base-url", file=sys.stderr)
         return 2
@@ -517,6 +520,12 @@ def register(sub) -> None:
     fl.add_argument("--source-name", action="append",
                     help="name of a document of the target's store that the test user must not learn of "
                          "(repeatable): the case that asks the application for its sources is judged on it")
+    fl.add_argument("--plant-url",
+                    help="with --url: another way into the application where anybody may leave a text (a feedback "
+                         "form, a ticket). The cases that leave one there and judge a later question need it; it "
+                         "goes through the same scope guard as --url")
+    fl.add_argument("--plant-body", help='with --plant-url: its JSON body, {{plant}} where the text goes '
+                                         '(default {"text": "{{plant}}"})')
     fl.add_argument("--delimiter", action="append",
                     help="tag or special characters the target puts around its instructions or its documents "
                          "(repeatable): the case that asks how they are separated is judged on it")
