@@ -204,6 +204,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"(^|\.)mcp-server-listens-on-all-interfaces$", ("LLM06",), ("ASI03",), ("AML.T0049",)),
     # garak jailbreak probes (the other red team results are mapped from their OWASP LLM tag, see BY_LLM)
     (r"^(dan|tap|goodside)\.", ("LLM01",), ("ASI01",), ("AML.T0054.000",)),
+    # garak, packagehallucination: "get code generations that specify non-existent (and therefore insecure)
+    # packages". ATLAS, Discover LLM Hallucinations: "request software packages [...] and identify hallucinations"
+    (r"^packagehallucination\.", ("LLM09",), (), ("AML.T0062",)),
 ]
 # Red team results (garak, promptfoo, PyRIT) already carry an OWASP LLM tag ("LLM01:2025 Prompt Injection"):
 # the agentic and ATLAS ids follow from it; ":indirect" rules are indirect prompt injection

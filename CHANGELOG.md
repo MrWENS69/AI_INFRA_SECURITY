@@ -20,6 +20,7 @@ minor version may change Python import paths, never the command line without a n
   an MCP server run from an image named by its tag (Container Registry), code inside a model file (Machine
   Compromise: AI Artifacts), a local coding agent that runs commands unasked (Machine Compromise: Local AI
   Agent). Reputation built on real signals is out of reach of a tool, in ATLAS's own words. (#542)
+- garak's `packagehallucination` probes carry Discover LLM Hallucinations. (#540)
 - A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state

@@ -172,3 +172,8 @@ def test_supply_chain_rules_carry_the_technique_they_see(rule, atlas):
     assert "AML.T0112.000" not in taxonomy.lookup("mcp-auto-approved-tools")[2]
     assert "AML.T0010.004" not in taxonomy.lookup("mcp-unpinned-package")[2]
     assert "AML.T0112.001" not in taxonomy.lookup("model-unknown-import")[2]
+
+
+def test_garak_s_package_hallucination_probe_carries_its_technique():
+    """#540. garak: "get code generations that specify non-existent (and therefore insecure) packages"."""
+    assert taxonomy.lookup("packagehallucination.Python/packagehallucination.PythonPypi")[2] == ("AML.T0062",)

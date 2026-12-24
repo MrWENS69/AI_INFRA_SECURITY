@@ -211,3 +211,9 @@ def test_supply_chain_techniques_are_covered_and_reputation_is_out_of_reach(atla
     assert "pass both human and automated trust checks" in reasons["AML.T0111"]
     assert "AML.T0111" not in gaps and "AML.T0111" not in cov["detected"]
     assert not cov["stale"] and not cov["renamed"]
+
+
+def test_hallucinated_packages_are_covered_by_garak_s_probe(atlas):
+    """#540."""
+    cov = coverage.atlas_coverage(atlas)
+    assert "AML.T0062" in cov["detected"] and "AML.T0062" not in {u["id"] for u in cov["uncovered"]}
