@@ -166,7 +166,7 @@ def test_what_a_scanner_wrote_is_text_and_never_a_link(tmp_path):
         assert not re.search(r"<[a-z][^>]*\bon[a-z]+\s*=", page, re.I) and page.count("<style>") == 1
         # every link is one of the page's own routes, with an identifier that is a number or hexadecimal
         for target in re.findall(r'href="([^"]*)"', page):
-            assert re.fullmatch(r"/|/findings|/proposals|/audit|/finding/[0-9a-f]{8,64}|/proposal/[0-9]+", target), target
+            assert re.fullmatch(r"/|/findings|/proposals|/audit|/modules|/finding/[0-9a-f]{8,64}|/proposal/[0-9]+", target), target
         assert "evil.example" not in "".join(re.findall(r"<a [^>]*>", page))
     assert "&lt;script&gt;alert(&quot;pwned&quot;)&lt;/script&gt;" in pages[1]
     kb.close()

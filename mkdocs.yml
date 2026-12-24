@@ -42,6 +42,7 @@ nav:
   - Guides:
       - First steps (15 minutes): FIRST-STEPS.md
       - Getting started (every command): GETTING-STARTED.md
+      - Modules (what aisec can watch): MODULES.md
       - Deploy on a server or in a cluster: DEPLOY.md
       - Notifications: NOTIFICATIONS.md
       - Dashboards: DASHBOARDS.md

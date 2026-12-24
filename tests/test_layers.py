@@ -21,7 +21,7 @@ ALLOWED = {
     "exports": {*LOWER, "ingest", "exports"},
     "redteam": {*LOWER, "collectors", "ingest", "remediations", "exports", "redteam"},
 }
-APP = {"cli", "orchestrator", "collect", "settings", "audit", "demo", "doctor", "__main__"}
+APP = {"cli", "orchestrator", "collect", "settings", "catalogue", "audit", "demo", "doctor", "__main__"}
 APP_PACKAGES = {"commands"}   # the commands of each area, assembled by aisec.cli
 
 

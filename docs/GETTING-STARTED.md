@@ -353,6 +353,81 @@ another has one: it is reported as failing by itself.
 
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
+### Start from `aisec init`
+
+Instead of copying the example, `aisec init` writes a first configuration for what you want to watch:
+
+```bash
+uv run aisec init --profile host --profile containers      # into config/ (--dir to change it)
+```
+
+```text
+aisec init: 3 module(s) in config/ (intel, host, containers)
+  wrote config/aisec.yaml
+  wrote config/config.d/05-intel.yaml
+  wrote config/config.d/10-host.yaml
+  wrote config/config.d/20-containers.yaml
+  wrote config/aisec.env
+to fill before aisec starts (it does not start while a <...> is left):
+  10-host.yaml: <server name>
+  10-host.yaml: <user>
+  10-host.yaml: <host>
+  10-host.yaml: <path to a private key file>
+  10-host.yaml: <path to a known_hosts file>
+  20-containers.yaml: <server name>
+this installation lacks:
+  containers: trivy: install it and put it on the PATH; in the server image, `--build-arg WITH_TRIVY=1` (it is built in unless the image was built with 0)
+the variables these modules read are named in config/aisec.env, with the least permission of each
+then: aisec config check -c config/aisec.yaml  |  other modules: aisec modules
+```
+
+- **Profiles** are named sets of modules: `host`, `containers`, `ai-agents`, `web`, `k8s`, `cloud`, `code`. They
+  combine, and `--module <id>` adds one module by its id ([Modules](MODULES.md) lists them all).
+- **Without `--profile`, on a terminal**, it takes a quick read-only look at the machine (programs on the PATH, a few
+  files, the listening ports, the names of the variables that are set), shows the profiles that fit and why, and
+  asks. No LLM is involved, nothing is installed and nothing is sent anywhere. Without a terminal and without a
+  profile it writes nothing and exits 2: it never waits for an answer in a container or a pipeline.
+- **What it writes**: `aisec.yaml` (the single values), one fragment per module in `config.d/`, and `aisec.env`
+  with the NAMES of the variables those modules read, each with the least permission it needs, no value, mode 600.
+- **It never replaces a file.** When one it would write exists, it writes nothing, lists them and exits 2.
+  `--force` replaces them and keeps each previous file as `<name>.bak`.
+- **It never authorizes a target.** A module that sends requests to a site or a range is written with `authorized:
+  false`: setting it to `true` says you own the target or have written permission, and that is yours to say.
+- **What it wrote does not start until it is filled**: every `<...>` is listed, and `aisec config check` says which
+  one is left.
+
+In the server image the knowledge base and the reports live in `/data`: `aisec init --dir /config --data /data`
+(docs/DEPLOY.md).
+
+### Modules: what else aisec can watch
+
+```bash
+uv run aisec modules                       # every module, its state in your configuration and on this machine
+uv run aisec modules show containers       # what it covers and needs, and its fragment
+uv run aisec modules enable secret-store   # writes config.d/15-secret-store.yaml (never over a file that exists)
+```
+
+`aisec modules` marks each module: `on` it is in your configuration, `++` it is worth adding on this machine (and
+why: a program that is installed, a file that is here, a port something listens on), `!!` this installation lacks
+something it needs (and how to get it). `--json` gives the same for a program. Nothing is installed by aisec: a
+module that needs Trivy or boto3 says the command or the build argument of the image that brings it.
+
+```text
+containers: Running containers
+  covers: known vulnerabilities of the images that run on a host, and of lockfiles (OSV, Trivy)
+  collectors: sbom
+  mode: read-only
+  profiles: containers
+  state: enabled, cannot run (runtime)
+  !! missing here: trivy: install it and put it on the PATH; in the server image, `--build-arg WITH_TRIVY=1` (it is built in unless the image was built with 0)
+  needs the program trivy
+  It reads the containers found by a `recon-host` collector: add the module `host` first.
+```
+
+The same catalogue is a page of the dashboard (`aisec dashboard`, "Modules"), which only reads, and
+[Modules](MODULES.md) is generated from the same table, with the fragment of each module and the rules for writing
+one by hand or with a tool.
+
 ### One file per thing you watch: `config.d/`
 
 `aisec.yaml` can stay small. A folder `config.d/` beside it holds fragments, one per thing that is watched; they

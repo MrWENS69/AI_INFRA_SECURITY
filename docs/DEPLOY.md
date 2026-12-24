@@ -113,6 +113,13 @@ not start on a configuration that still holds a placeholder, and says which one 
 podman run --rm -v ~/.config/aisec:/config:ro,Z localhost/aisec:latest config check -c /config/aisec.yaml
 ```
 
+Or let the image write a first configuration for you, the same way as on a host (`aisec init`, docs/GETTING-STARTED.md
+section 5): it writes `aisec.yaml`, `config.d/` and `aisec.env` (names only), and never replaces a file.
+
+```bash
+podman run --rm -v ~/.config/aisec:/config:Z localhost/aisec:latest init --dir /config --data /data --profile host --profile containers
+```
+
 The same folder can hold `config.d/`, one file per thing that is watched (`~/.config/aisec/config.d/10-host.yaml`):
 the mount above gives it to the container, and it is read after `aisec.yaml` (docs/GETTING-STARTED.md, section 5).
 The Helm chart gives the pod the main file only: list every collector under `config:` in its values.

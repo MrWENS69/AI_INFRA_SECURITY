@@ -1,0 +1,460 @@
+# The modules of aisec: what can be watched, what each one brings, and what it needs.
+#
+# One table for `aisec init`, `aisec modules`, the "Modules" page of the dashboard and docs/MODULES.md (which is
+# generated from it). A test keeps it true: every collector kind belongs to exactly one module, every kind named
+# here exists, every fragment loads and passes the schema, and what a module needs agrees with what the code checks.
+#
+#   id, title, covers   what it is
+#   collectors          the collector kinds it brings
+#   mode                read-only: reads files, an API or a host with read commands
+#                       active: sends requests to a target you name; it needs `scope` and `authorized: true`, which
+#                       stays your decision (no fragment is ever written with it)
+#   profiles            the profiles of `aisec init --profile` that write it; none: it is added by its id
+#   order               two digits: its fragment is config.d/<order>-<id>.yaml, and collectors run in that order
+#                       (an inventory before what reads it)
+#   needs               programs (a|b: one of them), the Python package, and the NAMES of the environment variables
+#                       it reads, each with the least permission it needs
+#   suggest_when        what on a machine makes it worth proposing: a program on the PATH, a file, a listening
+#                       port, a variable that is set
+#   fragment            its configuration, with <...> for what is yours: aisec does not start while one is left
+
+profiles:
+  host: "A server: its services, accounts, updates and what it exposes"
+  containers: "The container images that run, and their known vulnerabilities"
+  ai-agents: "What AI agents are given: MCP servers, instructions, models, documents"
+  web: "Your sites, seen from outside"
+  k8s: "A Kubernetes cluster and its attack paths"
+  cloud: "AWS, GCP and Azure accounts and their attack paths"
+  code: "Source code, infrastructure as code and repository settings"
+
+modules:
+  - id: intel
+    title: Threat intelligence
+    covers: "CISA KEV, EPSS and public exploits; an alert when an open finding's CVE becomes exploited"
+    collectors: [intel]
+    mode: read-only
+    profiles: [host, containers, ai-agents, web, k8s, cloud, code]
+    order: 5
+    needs:
+      variables:
+        - {name: NVD_API_KEY, why: "optional, with `nvd: true`: the NVD answers faster", permission: "a free key, no right on anything"}
+        - {name: GITHUB_TOKEN, why: "optional, with `ghsa: true`: more than 60 requests an hour to the GitHub advisories", permission: "none: the advisories are public"}
+    fragment: |
+      collect:
+        - kind: intel
+          every_hours: 24
+          # nvd: true           # + CVE records (CVSS, CWE) of open findings
+          # ghsa: true          # + GitHub reviewed advisories
+
+  - id: host
+    title: Linux and Windows hosts
+    covers: "read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers"
+    collectors: [recon-host]
+    mode: read-only
+    profiles: [host]
+    order: 10
+    needs:
+      programs: [ssh]
+      notes: "On the host: an unprivileged user with your public key. No sudo, nothing is written on it."
+    suggest_when: {programs: [sshd]}
+    fragment: |
+      collect:
+        - kind: recon-host
+          name: <server name>
+          target: ssh://<user>@<host>
+          identity: <path to a private key file>     # or leave out: keys of the SSH agent
+          known_hosts: <path to a known_hosts file>  # host keys are always checked
+          authorized: false     # true once you own this host or may inspect it (not needed for a lab host)
+          # private_interfaces: [wg0, "tailscale*"]  # a sensitive service that listens elsewhere is reported
+          every_hours: 24
+
+  - id: secret-store
+    title: Vault-compatible secret store
+    covers: "HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices"
+    collectors: [recon-vault]
+    mode: active
+    profiles: []
+    order: 15
+    needs:
+      variables:
+        - {name: VAULT_AUDIT_TOKEN, why: "optional: to list the audit devices", permission: "read and sudo on sys/audit, nothing else"}
+    suggest_when: {programs: [vault, bao], ports: [8200]}
+    fragment: |
+      collect:
+        - kind: recon-vault
+          name: <store name>
+          url: https://127.0.0.1:8200
+          token_env: VAULT_AUDIT_TOKEN   # the NAME of the variable, never the token
+          # ca_cert: <authority.pem>     # for a certificate signed by your own authority
+          # scope: [<store host>]        # a store that is not on this machine: listed here...
+          # authorized: false            # ...and true once you may inspect it
+          every_hours: 24
+
+  - id: containers
+    title: Running containers
+    covers: "known vulnerabilities of the images that run on a host, and of lockfiles (OSV, Trivy)"
+    collectors: [sbom]
+    mode: read-only
+    profiles: [containers]
+    order: 20
+    needs:
+      programs: [trivy]
+      notes: "It reads the containers found by a `recon-host` collector: add the module `host` first."
+    suggest_when: {programs: [podman, docker]}
+    fragment: |
+      collect:
+        - kind: sbom
+          name: runtime
+          images_from: <server name>    # the name of your recon-host collector: every container it found
+          # platform: linux/arm64       # on arm64 servers
+          every_hours: 24
+
+  - id: images
+    title: Container images by name
+    covers: "Trivy on the images you list: vulnerabilities, secrets, misconfigurations"
+    collectors: [scan-image]
+    mode: read-only
+    profiles: []
+    order: 25
+    needs:
+      programs: [trivy]
+    fragment: |
+      collect:
+        - kind: scan-image
+          images: [<registry>/<image>:<tag>]
+          every_hours: 24
+
+  - id: ai-agents
+    title: What AI agents are given
+    covers: "MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI"
+    collectors: [scan-mcp, scan-agent-config, scan-workflows]
+    mode: read-only
+    profiles: [ai-agents]
+    order: 30
+    needs:
+      notes: "The project can be mounted read-only. The approved state of the agent files is written once, by you: `aisec scan agent-config <project folder> --write-baseline <file>`."
+    suggest_when: {files: [AGENTS.md, CLAUDE.md, .mcp.json, .cursor/mcp.json, .claude/settings.json]}
+    fragment: |
+      collect:
+        - kind: scan-mcp
+          name: agents-mcp
+          paths: [<project folder>]
+          every_hours: 24
+        - kind: scan-agent-config
+          name: agents-settings
+          path: <project folder>
+          baseline: <approved state file>
+          every_hours: 24
+        - kind: scan-workflows
+          name: agents-ci
+          paths: [<project folder>]
+          every_hours: 24
+
+  - id: ai-data
+    title: Models and documents given to AI
+    covers: "model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents"
+    collectors: [scan-model, hf-models, scan-docs]
+    mode: read-only
+    profiles: [ai-agents]
+    order: 32
+    needs:
+      variables:
+        - {name: HF_TOKEN, why: "optional: gated or private Hugging Face repositories", permission: "read"}
+    fragment: |
+      collect:
+        - kind: scan-model
+          name: models
+          paths: [<models folder>]
+          every_hours: 24
+        - kind: hf-models
+          name: hub-models
+          repos: [<org>/<name>]
+          every_hours: 24
+        - kind: scan-docs
+          name: rag-documents
+          paths: [<documents folder>]
+          every_hours: 24
+
+  - id: ai-traffic
+    title: AI gateways and traces
+    covers: "logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces: injections, secrets, tools"
+    collectors: [mcp-gateway-log, llm-gateway-log, otel-genai-log]
+    mode: read-only
+    profiles: []
+    order: 34
+    fragment: |
+      collect:
+        - kind: mcp-gateway-log
+          path: <mcp gateway log>.jsonl
+          every_hours: 1
+        - kind: llm-gateway-log
+          path: <llm gateway log>.jsonl
+          every_hours: 1
+        - kind: otel-genai-log
+          path: <traces>.jsonl
+          every_hours: 1
+
+  - id: web
+    title: Sites seen from outside
+    covers: "TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only)"
+    collectors: [recon-web]
+    mode: active
+    profiles: [web]
+    order: 40
+    fragment: |
+      collect:
+        - kind: recon-web
+          name: <site name>
+          urls: [https://<site>/]
+          scope: [<site host>]
+          authorized: false     # true once you own this site or have written permission to test it
+          advisories: true      # known vulnerabilities of the CMS and AI service versions seen
+          every_hours: 24
+
+  - id: web-nuclei
+    title: nuclei templates on your sites
+    covers: "the community's templates for known flaws and exposures, without the intrusive ones"
+    collectors: [scan-nuclei]
+    mode: active
+    profiles: [web]
+    order: 42
+    needs:
+      programs: [nuclei]
+    fragment: |
+      collect:
+        - kind: scan-nuclei
+          name: nuclei
+          urls: [https://<site>/]
+          scope: [<site host>]
+          authorized: false     # true once you own this site or have written permission to test it
+          # templates: data/nuclei-templates   # a writable folder, updated at most once a day (this is the default)
+          every_hours: 24
+
+  - id: web-zap
+    title: OWASP ZAP baseline
+    covers: "ZAP's passive scan of a site, in its pinned image"
+    collectors: [zap-baseline]
+    mode: active
+    profiles: []
+    order: 44
+    needs:
+      programs: [docker|podman]
+    fragment: |
+      collect:
+        - kind: zap-baseline
+          name: zap
+          urls: [https://<site>/]
+          scope: [<site host>]
+          authorized: false     # true once you own this site or have written permission to test it
+          minutes: 1
+          every_hours: 24
+
+  - id: network
+    title: What really answers on your ranges
+    covers: "a TCP connect scan of the ranges you own; ports that answer though the cloud says they are closed"
+    collectors: [scan-network]
+    mode: active
+    profiles: []
+    order: 46
+    fragment: |
+      collect:
+        - kind: scan-network
+          name: network
+          targets: [<CIDR or host>]
+          scope: [<CIDR or host>]
+          authorized: false     # true once these ranges are yours or you have written permission to scan them
+          max_hosts: 256
+          every_hours: 24
+
+  - id: k8s
+    title: Kubernetes cluster
+    covers: "read-only inventory of a cluster and its attack paths; admission policies that do not hold"
+    collectors: [recon-k8s]
+    mode: read-only
+    profiles: [k8s]
+    order: 50
+    needs:
+      variables:
+        - {name: KUBECONFIG, why: "optional: the kubeconfig to use when the fragment names none", permission: "get and list; secrets are read as names only"}
+    suggest_when: {programs: [kubectl], files: ["~/.kube/config"], variables: [KUBERNETES_SERVICE_HOST]}
+    fragment: |
+      collect:
+        - kind: recon-k8s
+          name: <cluster name>
+          kubeconfig: <path to a kubeconfig>   # or `in_cluster: true` when aisec runs in the cluster
+          every_hours: 6
+
+  - id: k8s-kubescape
+    title: Kubescape frameworks
+    covers: "the NSA and CIS frameworks on a cluster, results kept on this machine"
+    collectors: [scan-kubescape]
+    mode: read-only
+    profiles: []
+    order: 52
+    needs:
+      programs: [kubescape]
+    fragment: |
+      collect:
+        - kind: scan-kubescape
+          frameworks: [nsa]
+          kubeconfig: <path to a kubeconfig>
+          every_hours: 24
+
+  - id: runtime-falco
+    title: Falco runtime alerts
+    covers: "the new lines of a Falco JSON log at each cycle"
+    collectors: [falco-log]
+    mode: read-only
+    profiles: []
+    order: 54
+    suggest_when: {programs: [falco], files: [/var/log/falco/events.json]}
+    fragment: |
+      collect:
+        - kind: falco-log
+          path: /var/log/falco/events.json
+          every_hours: 1
+
+  - id: cloud-aws
+    title: AWS account
+    covers: "read-only inventory of an AWS account and the paths to its administrators and data"
+    collectors: [recon-aws]
+    mode: read-only
+    profiles: [cloud]
+    order: 60
+    needs:
+      package: boto3
+      variables:
+        - {name: AWS_PROFILE, why: "or any other source of the AWS credential chain (SSO, OIDC, an instance role)", permission: "the SecurityAudit managed policy (read-only)"}
+    suggest_when: {programs: [aws], files: ["~/.aws/config"], variables: [AWS_PROFILE, AWS_ACCESS_KEY_ID, AWS_WEB_IDENTITY_TOKEN_FILE]}
+    fragment: |
+      collect:
+        - kind: recon-aws
+          name: <account name>
+          region: <region>
+          every_hours: 24
+
+  - id: cloud-gcp
+    title: GCP project
+    covers: "read-only inventory of a GCP project and its attack paths"
+    collectors: [recon-gcp]
+    mode: read-only
+    profiles: [cloud]
+    order: 62
+    needs:
+      variables:
+        - {name: AISEC_GCP_TOKEN, why: "an access token; without it the gcloud CLI, when it is installed, is asked for one", permission: "Viewer and Security Reviewer on the project"}
+    suggest_when: {programs: [gcloud], variables: [AISEC_GCP_TOKEN, GOOGLE_APPLICATION_CREDENTIALS]}
+    fragment: |
+      collect:
+        - kind: recon-gcp
+          name: <project name>
+          project: <project id>
+          every_hours: 24
+
+  - id: cloud-azure
+    title: Azure subscription
+    covers: "read-only inventory of an Azure subscription, Microsoft Entra ID included, and its attack paths"
+    collectors: [recon-azure]
+    mode: read-only
+    profiles: [cloud]
+    order: 64
+    needs:
+      variables:
+        - {name: AISEC_AZURE_TOKEN, why: "an access token for Azure management; without it the Azure CLI, when it is installed, is asked for one", permission: "Reader on the subscription"}
+        - {name: AISEC_GRAPH_TOKEN, why: "optional: a token for Microsoft Graph, to read Microsoft Entra ID (`entra: false` leaves it out)", permission: "Application.Read.All and RoleManagement.Read.Directory"}
+    suggest_when: {programs: [az], variables: [AISEC_AZURE_TOKEN, AZURE_SUBSCRIPTION_ID]}
+    fragment: |
+      collect:
+        - kind: recon-azure
+          name: <subscription name>
+          subscription: <subscription id>
+          every_hours: 24
+
+  - id: cloud-logs
+    title: Cloud logs
+    covers: "AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd"
+    collectors: [cloud-logs]
+    mode: read-only
+    profiles: []
+    order: 66
+    needs:
+      notes: "A folder that a bucket of logs is synced to. Keep at least four days of files: what is new is told against the days before."
+    fragment: |
+      collect:
+        - kind: cloud-logs
+          name: <trail name>
+          path: <folder the logs are synced to>
+          every_hours: 6
+
+  - id: code
+    title: Source code and infrastructure as code
+    covers: "Semgrep profiles on a project, Trivy on Dockerfiles, Kubernetes manifests, Helm charts and Terraform"
+    collectors: [sast, scan-iac]
+    mode: read-only
+    profiles: [code]
+    order: 70
+    needs:
+      programs: [uvx, trivy]
+    suggest_when: {files: [.git]}
+    fragment: |
+      collect:
+        - kind: sast
+          name: code
+          path: <project folder>
+          profile: auto         # or php, js, go, java, shell, llm, mcp, terraform, docker
+          every_hours: 24
+        - kind: scan-iac
+          name: iac
+          paths: [<project folder>]
+          every_hours: 24
+
+  - id: code-secrets
+    title: Secrets in the git history
+    covers: "TruffleHog on every commit of a repository; a raw secret is never kept"
+    collectors: [scan-secrets]
+    mode: read-only
+    profiles: []
+    order: 72
+    needs:
+      programs: [trufflehog]
+    fragment: |
+      collect:
+        - kind: scan-secrets
+          paths: [<repository>]
+          verify: false         # true: ask the providers whether a credential still works (it goes online)
+          every_hours: 24
+
+  - id: github
+    title: GitHub repository settings
+    covers: "branch rules, the Actions token, deploy keys, webhooks, security alerts"
+    collectors: [github-posture]
+    mode: read-only
+    profiles: [code]
+    order: 74
+    needs:
+      variables:
+        - {name: GITHUB_TOKEN, why: "the settings of a repository are not public (`GH_TOKEN` is read too); without a token, what a public repository shows to anyone", permission: "fine-grained, read access to Administration, Webhooks, and the secret scanning, Dependabot and code scanning alerts"}
+    fragment: |
+      collect:
+        - kind: github-posture
+          repos: [<owner>/<name>]
+          every_hours: 24
+
+  - id: known-vulnerabilities
+    title: Known vulnerabilities of what the inventories show
+    covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"
+    collectors: [version-match, kev-match]
+    mode: read-only
+    profiles: []
+    order: 90
+    needs:
+      notes: "It reads the last inventories of the collectors you name (recon-host, recon-k8s, recon-web): it comes last."
+    fragment: |
+      collect:
+        - kind: version-match
+          inventories_from: [<names of your inventory collectors>]
+          every_hours: 24
+        - kind: kev-match
+          inventories_from: [<names of your inventory collectors>]
+          days: 30
+          every_hours: 24

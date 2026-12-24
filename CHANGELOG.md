@@ -34,6 +34,16 @@ minor version may change Python import paths, never the command line without a n
 - **`aisec config check`** shows the files read and their order, each collector with the file that declares it,
   and the environment variables the configuration names, set or not (never a value). Exit 1 when the
   configuration is not valid, 2 when it is not there. `aisec doctor` runs the same check. (#591)
+- **`aisec init`** writes a first configuration: `aisec.yaml`, one fragment per module in `config.d/`, and
+  `aisec.env` with the names of the variables to provide (no value, mode 600, the least permission of each).
+  `--profile host|containers|ai-agents|web|k8s|cloud|code` (they combine), `--module <id>`, or, on a terminal, a
+  read-only look at the machine and a question. It never replaces a file (`--force` keeps the previous one as
+  `<name>.bak`), never writes `authorized: true`, and uses no LLM. (#591)
+- **Modules: `aisec modules`, a page of the dashboard, and `docs/MODULES.md`.** One table
+  (`aisec/data/modules.yaml`) says, for each of the 23 modules, what it covers, its collectors, whether it only
+  reads or sends requests to a target, what it needs, and its fragment. `aisec modules` shows the state of each in
+  your configuration and on the machine, `aisec modules show <id>` its details, `aisec modules enable <id>` writes
+  its fragment. Nothing is installed by aisec: what is missing is named, with how to get it. (#591)
 - **A type for every collector setting, and a schema generated from it.** `aisec config schema` (and `--fragment`)
   prints the JSON Schema of the configuration, kept in `docs/config.schema.json` and `docs/config.d.schema.json`
   for an editor. A test keeps the schema, the check and the settings of the collectors in step. (#591)
