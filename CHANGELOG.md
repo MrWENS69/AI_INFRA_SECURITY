@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.3 - 2026-12-24 - Documents read to their end, and the documents a RAG corpus is really made of
+
+Helm chart 0.3.36 (appVersion 0.7.3).
+
+**What changes for a deployment**: `aisec scan docs`, and the `scan-docs` collector, read more of the same
+folder: every character of a long block of text (before, only its first 4,000), office documents, SVG files and
+the metadata of images. A corpus that gave no finding can give some now. The two "not looked at" findings are
+worded for what is read (their rule ids are unchanged), and the command prints "N file(s) read". Nothing else
+changes for an existing configuration, and nothing more is installed.
+
 ### Added
 
 - **`aisec scan docs` reads office documents, SVG files and the metadata of images.** Word, PowerPoint and Excel
