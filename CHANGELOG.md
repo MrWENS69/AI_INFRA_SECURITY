@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.2 - 2026-12-24 - Attacks on AI seen in cloud logs and network flows
+
+Helm chart 0.3.25 (appVersion 0.6.2).
+
+aisec read the logs of an LLM gateway and OpenTelemetry traces, and no cloud log. It now reads four, each from the
+vendor's documentation and from published incidents. AWS CloudTrail for Amazon Bedrock: model access probed
+without running a model (how stolen keys were tested in a published incident), invocations refused, logging or a
+guardrail removed, and what is new against the account's own history. Bedrock's model invocation logs, with the
+content checks of the gateway reader. The DNS query logs of a network: which workloads talk to model providers and
+which one started to, from a list of provider names the daily intelligence run keeps up to date. And VPC Flow
+Logs: an AI service inside the network that an address outside it talked to. No live cloud account was available:
+all of it is verified on the vendors' example records and on published ones, and each section of the guide says
+so. Also in this release: set-user-ID programs no package installed, on Linux hosts. (#533)
+
 ### Added
 
 - **Network logs: an AI service inside the network that an address outside it talked to.** `aisec ingest` reads
