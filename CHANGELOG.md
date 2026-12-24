@@ -8,9 +8,11 @@ minor version may change Python import paths, never the command line without a n
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.6.
-- CI: the Windows inventory script is run inside Microsoft's Server Core container image, on GitHub's Windows
-  Server 2022 and 2025 machines, to read what a Server Core installation says of itself. The lookup of missing
-  security updates rested on the wording of Microsoft's documents for it. (#414)
+- A Server Core installation is read for real: the Windows inventory script runs inside Microsoft's Server Core
+  container image, on GitHub's Windows Server 2022 and 2025 machines. Its registry gives the installation type
+  "Server Core", and the lookup of missing security updates names it as Microsoft's documents do; that match rested
+  on the documents' wording until now. The image's firewall, shares and Defender do not answer the script: they
+  are reported as not looked at. (#414)
 
 ## v0.7.6 - 2026-12-24 - The lab agent driven by a real model: it answers again, and from documents
 

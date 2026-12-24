@@ -3,7 +3,8 @@
     uv run python scripts/windows_fixtures.py <folder of the workflow's artifacts> tests/fixtures/host
 
 The outputs come from the "Windows probe" workflow, which runs the script on GitHub's Windows machines: three as
-they are shipped, one as an account that is not an administrator, one set wrong on purpose. Each artifact is
+they are shipped, one as an account that is not an administrator, one set wrong on purpose, and inside Microsoft's
+Server Core container image of two releases. Each artifact is
 unpacked in a folder of its name. Nothing of a machine stays in a fixture: its name, its accounts, the machine part
 of its identifiers and its addresses are replaced, and the lists are cut to a few entries. Values are not changed.
 """
@@ -30,6 +31,9 @@ SOURCES = (  # (artifact, file, fixture, keep the two system services)
     ("windows-standard-account-windows-2025", "raw.json", "windows-server-2025-standard", True),
     ("windows-misconfigured", "raw-misconfigured.json", "windows-server-2025-misconfigured", True),
     ("windows-firewall", "raw-firewall.json", "windows-server-2025-firewall", False),
+    # Microsoft's Server Core container image, where the script runs and aisec does not (#414)
+    ("windows-server-core-windows-2022", "raw-server-core.json", "windows-server-2022-core", False),
+    ("windows-server-core-windows-2025", "raw-server-core.json", "windows-server-2025-core", False),
 )
 
 

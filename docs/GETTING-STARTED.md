@@ -2984,8 +2984,10 @@ What the build alone does not tell is said, not guessed:
 - a host that matches no product of the documents is reported as not looked up. Matched: Windows Server
   ("Windows Server 2022", and its Server Core installation) and client Windows 10 and 11, whose product is
   told from the name, the version and the architecture the host gives ("Windows 11 Version 25H2 for
-  ARM64-based Systems"). Checked on a real Windows 11 machine. A 32-bit Windows has not been seen: its
-  wording follows the documents;
+  ARM64-based Systems"). Checked on a real Windows 11 machine, and for Server Core in Microsoft's container
+  image of Windows Server 2022 and 2025, whose registry gives the installation type "Server Core" (an image, not
+  an installed machine: its firewall, its shares and Defender do not answer, and are reported as not looked at).
+  Windows 10 and a 32-bit Windows have not been seen: their wording follows the documents;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
 - when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on

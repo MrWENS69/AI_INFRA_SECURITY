@@ -1,0 +1,804 @@
+{
+ "format": "aisec-windows-raw/1",
+ "powershell": "5.1.26100.34029",
+ "administrator": true,
+ "collected_at": "2026-12-24T23:54:34Z",
+ "version": {
+  "value": [
+   {
+    "ProductName": "Windows Server 2025 Datacenter",
+    "DisplayVersion": "24H2",
+    "CurrentBuild": "26100",
+    "UBR": 34034,
+    "EditionID": "ServerDatacenter",
+    "InstallationType": "Server Core"
+   }
+  ],
+  "ok": true
+ },
+ "system": {
+  "value": [
+   {
+    "OsName": "Microsoft Windows Server 2025 Datacenter",
+    "OsVersion": "10.0.26100",
+    "OsArchitecture": "64-bit",
+    "CsPartOfDomain": false,
+    "OsProductType": "Server",
+    "CsDomainRole": "StandaloneServer"
+   }
+  ],
+  "ok": true
+ },
+ "updates": {
+  "value": [
+   {
+    "HotFixID": "KB5137282",
+    "Description": "Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5143580",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   },
+   {
+    "HotFixID": "KB5134634",
+    "Description": "Security Update",
+    "InstalledOn": "2026-12-09T00:00:00Z"
+   }
+  ],
+  "ok": true
+ },
+ "software": {
+  "value": [],
+  "ok": true
+ },
+ "services": {
+  "value": [
+   {
+    "Name": "Dhcp",
+    "DisplayName": "DHCP Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "Dnscache",
+    "DisplayName": "DNS Client",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "EventLog",
+    "DisplayName": "Windows Event Log",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted -p"
+   },
+   {
+    "Name": "LanmanServer",
+    "DisplayName": "Server",
+    "State": "Stopped",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k smbsvcs"
+   },
+   {
+    "Name": "LanmanWorkstation",
+    "DisplayName": "Workstation",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "mpssvc",
+    "DisplayName": "Windows Defender Firewall",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "NT Authority\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetworkFirewall -p"
+   },
+   {
+    "Name": "RemoteRegistry",
+    "DisplayName": "Remote Registry",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k localService -p"
+   },
+   {
+    "Name": "Schedule",
+    "DisplayName": "Task Scheduler",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   },
+   {
+    "Name": "sshd",
+    "DisplayName": "OpenSSH SSH Server",
+    "State": "Stopped",
+    "StartMode": "Manual",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\System32\\OpenSSH\\sshd.exe"
+   },
+   {
+    "Name": "TermService",
+    "DisplayName": "Remote Desktop Services",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "NT Authority\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k termsvcs"
+   },
+   {
+    "Name": "W32Time",
+    "DisplayName": "Windows Time",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "NT AUTHORITY\\LocalService",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k LocalService"
+   },
+   {
+    "Name": "WinRM",
+    "DisplayName": "Windows Remote Management (WS-Management)",
+    "State": "Running",
+    "StartMode": "Auto",
+    "StartName": "NT AUTHORITY\\NetworkService",
+    "PathName": "C:\\Windows\\System32\\svchost.exe -k NetworkService -p"
+   },
+   {
+    "Name": "wuauserv",
+    "DisplayName": "Windows Update",
+    "State": "Stopped",
+    "StartMode": "Disabled",
+    "StartName": "LocalSystem",
+    "PathName": "C:\\Windows\\system32\\svchost.exe -k netsvcs -p"
+   }
+  ],
+  "ok": true
+ },
+ "administrators": {
+  "value": [
+   {
+    "Name": "WIN-LAB\\Administrator",
+    "ObjectClass": "User",
+    "PrincipalSource": "Local",
+    "SID": "S-1-5-21-0-0-0-500"
+   }
+  ],
+  "ok": true
+ },
+ "users": {
+  "value": [
+   {
+    "Name": "Administrator",
+    "Enabled": true,
+    "PasswordRequired": true,
+    "PasswordLastSet": "2026-12-10T04:38:55Z",
+    "PasswordExpires": "2027-01-21T04:38:55Z",
+    "LastLogon": "2026-12-10T04:39:02Z",
+    "SID": "S-1-5-21-0-0-0-500"
+   },
+   {
+    "Name": "DefaultAccount",
+    "Enabled": false,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-503"
+   },
+   {
+    "Name": "Guest",
+    "Enabled": false,
+    "PasswordRequired": false,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-501"
+   },
+   {
+    "Name": "WDAGUtilityAccount",
+    "Enabled": false,
+    "PasswordRequired": true,
+    "PasswordLastSet": null,
+    "PasswordExpires": null,
+    "LastLogon": null,
+    "SID": "S-1-5-21-0-0-0-504"
+   }
+  ],
+  "ok": true
+ },
+ "firewall": {
+  "error": "CimException: There are no more endpoints available from the endpoint mapper. ",
+  "ok": false
+ },
+ "firewall_active": {
+  "error": "CimException: There are no more endpoints available from the endpoint mapper. ",
+  "ok": false
+ },
+ "networks": {
+  "error": "CimException: A general error occurred that is not covered by a more specific error code.",
+  "ok": false
+ },
+ "firewall_rules": {
+  "error": "CimException: There are no more endpoints available from the endpoint mapper. ",
+  "ok": false
+ },
+ "shares": {
+  "error": "CimException: The Server service is not started. ",
+  "ok": false
+ },
+ "share_access": {
+  "error": "CimException: The Server service is not started. ",
+  "ok": false
+ },
+ "share_paths": {
+  "error": "CimException: The Server service is not started. ",
+  "ok": false
+ },
+ "smb_server": {
+  "error": "CimException: The file name is too long. ",
+  "ok": false
+ },
+ "listening": {
+  "value": [
+   {
+    "LocalAddress": "0.0.0.0",
+    "LocalPort": 135,
+    "OwningProcess": 8256
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 135,
+    "OwningProcess": 8256
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 5985,
+    "OwningProcess": 4
+   },
+   {
+    "LocalAddress": "::",
+    "LocalPort": 47001,
+    "OwningProcess": 4
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop": {
+  "value": [
+   {
+    "fDenyTSConnections": 0
+   }
+  ],
+  "ok": true
+ },
+ "remote_desktop_settings": {
+  "value": [
+   {
+    "TerminalName": "RDP-Tcp",
+    "UserAuthenticationRequired": 0,
+    "SecurityLayer": 2,
+    "MinEncryptionLevel": 2,
+    "PolicySourceUserAuthenticationRequired": 0,
+    "PolicySourceSecurityLayer": 0,
+    "PolicySourceMinEncryptionLevel": 0
+   }
+  ],
+  "ok": true
+ },
+ "service_paths": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-1-0",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 2,
+      "rights_text": "CreateFiles",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\OpenSSH\\sshd.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\svchost.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "settings": {
+  "value": [
+   {
+    "id": "wdigest",
+    "name": "UseLogonCredential",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "RunAsPPL",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "NoLMHash",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "LmCompatibilityLevel",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "lsa",
+    "name": "LimitBlankPasswordUse",
+    "key_found": true,
+    "present": true,
+    "value": "0",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "EnableLUA",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "ConsentPromptBehaviorAdmin",
+    "key_found": true,
+    "present": true,
+    "value": "5",
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "LocalAccountTokenFilterPolicy",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "system",
+    "name": "FilterAdministratorToken",
+    "key_found": true,
+    "present": true,
+    "value": "0",
+    "error": null
+   },
+   {
+    "id": "installer_machine",
+    "name": "AlwaysInstallElevated",
+    "key_found": false,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "installer_user",
+    "name": "AlwaysInstallElevated",
+    "key_found": false,
+    "present": false,
+    "value": null,
+    "error": null
+   },
+   {
+    "id": "winlogon",
+    "name": "AutoAdminLogon",
+    "key_found": true,
+    "present": true,
+    "value": "1",
+    "error": null
+   },
+   {
+    "id": "winlogon",
+    "name": "DefaultPassword",
+    "key_found": true,
+    "present": false,
+    "value": null,
+    "error": null
+   }
+  ],
+  "ok": true
+ },
+ "defender_status": {
+  "error": "CommandNotFoundException: The term 'Get-MpComputerStatus' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.",
+  "ok": false
+ },
+ "defender_preferences": {
+  "error": "CommandNotFoundException: The term 'Get-MpPreference' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.",
+  "ok": false
+ },
+ "defender_exclusions": {
+  "error": "CommandNotFoundException: The term 'Get-MpPreference' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.",
+  "ok": false
+ },
+ "tasks": {
+  "value": [
+   {
+    "path": "\\Microsoft\\Windows\\Application Experience\\",
+    "name": "SdbinstMergeDbTask",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%windir%\\system32\\sdbinst.exe",
+    "program": "C:\\Windows\\system32\\sdbinst.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\",
+    "name": "Consolidator",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%SystemRoot%\\System32\\wsqmcons.exe",
+    "program": "C:\\Windows\\System32\\wsqmcons.exe",
+    "resolved": true
+   },
+   {
+    "path": "\\Microsoft\\Windows\\Device Information\\",
+    "name": "Device",
+    "user": "SYSTEM",
+    "sid": "S-1-5-18",
+    "group": "",
+    "run_level": "Limited",
+    "execute": "%windir%\\system32\\devicecensus.exe",
+    "program": "C:\\Windows\\system32\\devicecensus.exe",
+    "resolved": true
+   }
+  ],
+  "ok": true
+ },
+ "task_paths": {
+  "value": [
+   {
+    "path": "C:\\",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-1-0",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 4,
+      "rights_text": "AppendData",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "None"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 2,
+      "rights_text": "CreateFiles",
+      "inherited": false,
+      "inheritance": "ContainerInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32",
+    "kind": "folder",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": -1610612736,
+      "rights_text": "-1610612736",
+      "inherited": false,
+      "inheritance": "ContainerInherit, ObjectInherit",
+      "propagation": "InheritOnly"
+     },
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\devicecensus.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\system32\\sdbinst.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   },
+   {
+    "path": "C:\\Windows\\System32\\wsqmcons.exe",
+    "kind": "file",
+    "exists": true,
+    "error": null,
+    "rules": [
+     {
+      "sid": "S-1-5-32-545",
+      "type": "Allow",
+      "rights": 1179817,
+      "rights_text": "ReadAndExecute, Synchronize",
+      "inherited": false,
+      "inheritance": "None",
+      "propagation": "None"
+     }
+    ]
+   }
+  ],
+  "ok": true
+ },
+ "winrm": {
+  "value": [
+   {
+    "Name": "WinRM",
+    "Status": "Running",
+    "StartType": "Automatic"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_settings": {
+  "value": [
+   {
+    "AllowUnencrypted": "false",
+    "AllowRemoteAccess": "true",
+    "Basic": "false",
+    "Kerberos": "true",
+    "Negotiate": "true",
+    "Certificate": "false",
+    "CredSSP": "false",
+    "CbtHardeningLevel": "Relaxed"
+   }
+  ],
+  "ok": true
+ },
+ "winrm_listeners": {
+  "value": [
+   {
+    "Transport": "HTTP",
+    "Address": "*",
+    "Port": "5985",
+    "Enabled": "true"
+   }
+  ],
+  "ok": true
+ }
+}
