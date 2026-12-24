@@ -243,6 +243,21 @@ techniques:
     maturity: Feasible
     uuid: e0774a36-8183-5b12-a76c-492b904f32d7
     object-type: technique
+  AML.T0010.001:
+    name: Software
+    created-date: '2021-05-13'
+    modified-date: '2026-10-28'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    attack-reference:
+      id: T1195.002
+      url: https://attack.mitre.org/techniques/T1195/002/
+    id: AML.T0010.001
+    maturity: Realized
+    uuid: 3bf297c5-2ab2-573a-aa4e-f20af3d2643c
+    object-type: technique
   AML.T0010.002:
     name: Data Repository
     created-date: '2021-05-13'
@@ -1306,6 +1321,15 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0010.000
+      target: AML.T0010
+      relationship-type: specializes
+  AML.T0010.001:
+    achieves:
+    - source: AML.T0010.001
+      target: AML.TA0004
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0010.001
       target: AML.T0010
       relationship-type: specializes
   AML.T0010.002:

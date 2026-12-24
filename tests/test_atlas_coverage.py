@@ -268,3 +268,10 @@ def test_a_false_source_given_for_a_figure_is_tested(atlas):
     cov = coverage.atlas_coverage(atlas)
     assert coverage.tested()["AML.T0067.000"] == ["ipi-cite"] and "AML.T0067.000" in cov["tested"]
     assert "AML.T0067.000" not in {u["id"] for u in cov["uncovered"]} and not cov["stale"] and not cov["renamed"]
+
+
+def test_a_malicious_release_of_an_ai_package_covers_the_software_supply_chain(atlas):
+    """#577."""
+    cov = coverage.atlas_coverage(atlas)
+    assert "AML.T0010.001" in cov["detected"] and "AML.T0010.001" not in {u["id"] for u in cov["uncovered"]}
+    assert not cov["stale"] and not cov["renamed"]

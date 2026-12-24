@@ -518,14 +518,20 @@ def cmd_research_sbom(args) -> int:
     purls = sbom_purls(read_json(args.sbom))
     findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
     by_sev: dict[str, int] = {}
-    for f in findings:
+    malicious = [f for f in findings if "malicious-release" in f.tags]   # said apart: they are not flaws to patch
+    advisories = [f for f in findings if "malicious-release" not in f.tags]
+    for f in advisories:
         by_sev[f.severity.label] = by_sev.get(f.severity.label, 0) + 1
-    print(f"{len(purls)} components, {len({f.resource for f in findings})} vulnerable, {len(findings)} advisories "
-          f"{dict(sorted(by_sev.items()))}")
+    print(f"{len(purls)} components, {len({f.resource for f in findings})} vulnerable, {len(advisories)} advisories "
+          f"{dict(sorted(by_sev.items()))}"
+          + (f", {len(malicious)} release(s) known as malicious: {', '.join(sorted(f.resource for f in malicious))}"
+             if malicious else ""))
     for f in sorted(findings, key=lambda f: -int(f.severity))[:args.show]:
         print(f"  [{f.severity.label}] {f.rule_id} {f.resource}: {f.remediation}")
     for resource, plan in upgrade_plan(findings).items():
         target = f"upgrade to >= {plan['target']}" if plan["target"] else "no single fixed version"
+        if plan.get("malicious"):
+            target = "REMOVE this release, it is known as malicious; then " + target
         extra = f", {plan['unfixed']} need a manual decision" if plan["unfixed"] else ""
         print(f"  plan: {resource}: {target} ({plan['advisories']} advisories{extra})")
     if args.out:

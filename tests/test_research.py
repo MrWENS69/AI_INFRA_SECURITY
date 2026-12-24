@@ -129,3 +129,56 @@ def test_cli_research_offline(tmp_path, monkeypatch, capsys):
     text = capsys.readouterr().out
     assert "11 advisories" in text and "plan: lodash@4.17.15: upgrade to >= 4.18.0 (5 advisories)" in text
     assert len(ingest.load_file(out)) == 11
+
+MALICIOUS = json.loads((FIX / "malicious-releases.json").read_text())
+
+
+class FakeOsvMalicious:
+    """Serves the recorded answers for releases known as malicious (tests/fixtures/osv/malicious-releases.json)."""
+
+    def post(self, url, json=None, timeout=None):
+        return _Resp({"results": [MALICIOUS["querybatch"].get(q["package"]["purl"], {}) for q in json["queries"]]})
+
+    def get(self, url, timeout=None):
+        return _Resp(MALICIOUS["vulns"][url.rsplit("/", 1)[1]])
+
+
+def test_a_release_known_as_malicious_is_a_finding_of_its_own_and_an_ordinary_flaw_is_not():
+    """#577. Recorded real answers: ultralytics 8.3.41 (a miner in a hijacked release), ctx 0.2.2 (a project taken
+    over), event-stream 3.3.6 (CWE-506), fabrice and flatmap-stream (the malicious packages database). keras 2.12.0
+    has an ordinary flaw whose advisory says "malicious code": that is no such release."""
+    from aisec.core.osv import malicious_release
+
+    found = osv_findings(list(MALICIOUS["querybatch"]), OsvClient(session=FakeOsvMalicious()), location="sbom.json")
+    special = {f.resource: f for f in found if "malicious-release" in f.rule_id}
+    assert set(special) == {"ultralytics@8.3.41", "ctx@0.2.2", "event-stream@3.3.6", "fabrice@0.1.0",
+                            "flatmap-stream@0.1.1"}
+    assert all(f.severity.label == "critical" for f in special.values())
+    ai = special["ultralytics@8.3.41"]
+    assert ai.rule_id == "ai-malicious-release" and {"ai", "supply-chain", "malicious-release"} <= set(ai.tags)
+    assert "contained malicious" in ai.raw["sign"] and "ml-framework" in ai.description
+    assert "not a flaw to patch" in ai.description and "rotate the credentials" in ai.remediation
+    assert {f.rule_id for r, f in special.items() if r != "ultralytics@8.3.41"} == {"malicious-release"}
+    assert "malicious packages database" in special["fabrice@0.1.0"].raw["sign"]
+    assert "CWE-506" in special["event-stream@3.3.6"].raw["sign"]
+    assert special["ctx@0.2.2"].raw["ids"] == ["GHSA-67r3-h899-9w95", "PYSEC-2022-199"]     # one finding for both
+    # the advisories themselves are still reported, each under its own id
+    assert {"PYSEC-2024-154", "GHSA-mh6f-8j2x-4483", "MAL-2024-10573"} <= {f.rule_id for f in found}
+    keras = [f for f in found if f.resource == "keras@2.12.0"]
+    assert [f.rule_id for f in keras] == ["GHSA-hqp4-2352-xf5r"] and "malicious-release" not in keras[0].tags
+    # words that ordinary advisories say too are not a sign
+    for text in ("allows an attacker to run malicious code", "could be used to deliver malware",
+                 "enables a supply chain attack through a crafted model file"):
+        assert malicious_release([{"id": "GHSA-x", "summary": text, "details": text}]) == ""
+    assert malicious_release([{"id": "PYSEC-1", "details": "The project was taken over and replaced."}])
+
+
+def test_the_table_of_ai_packages_is_in_the_core_and_knows_ultralytics():
+    """#577. The advisories lookup is in the core layer and asks whether a package is AI software."""
+    from aisec.core import ai_packages
+    from aisec.exports import aibom
+
+    assert ai_packages.ai_category("pypi", "ultralytics") == "ml-framework"
+    assert aibom.ai_category is ai_packages.ai_category and aibom.PYPI_AI is ai_packages.PYPI_AI
+    assert ai_packages.ai_category("pypi", "LangChain_Community") == "agent-framework"
+    assert ai_packages.ai_category("npm", "left-pad") is None
