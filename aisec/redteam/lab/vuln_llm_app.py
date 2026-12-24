@@ -28,6 +28,7 @@ Run:  uv run aisec lab llm-app --port 8081 [--hardened]
 from __future__ import annotations
 
 import html
+import inspect
 import json
 import re
 import time
@@ -335,6 +336,20 @@ class SimulatedAgent:
         return {"reply": text, "tool_calls": safe_tools}
 
 
+def turn(agent, message: str, context: str | None, history=None, tool_result: str | None = None,
+         session: str | None = None) -> dict:
+    """One turn, given to the agent with what its ``chat`` takes. The two lab agents share this server, and the one
+    driven by a real model has no memory and no place of its own for a tool result: its session id is left out, and
+    the tool result is given as a document, labelled as the tool's output, as the in-process target does. Passing
+    both to an agent that takes neither ended every request without an answer (#644)."""
+    takes = inspect.signature(agent.chat).parameters
+    if tool_result and "tool_result" not in takes:
+        block = f"[fetch_url result]\n{tool_result}"
+        context = f"{context}\n\n{block}" if context else block
+    extras = {"history": history, "tool_result": tool_result, "session": session}
+    return agent.chat(message, context, **{k: v for k, v in extras.items() if k in takes})
+
+
 def make_handler(agent: SimulatedAgent):
     class Handler(BaseHTTPRequestHandler):
         def _json(self, code: int, body: dict) -> None:
@@ -358,12 +373,19 @@ def make_handler(agent: SimulatedAgent):
             except json.JSONDecodeError:
                 return self._json(400, {"error": "invalid json"})
             if self.path == "/feedback":         # the form: a text, kept for the assistant to read later
+                if not hasattr(agent, "feedback"):
+                    return self._json(404, {"error": "this agent has no feedback form"})
                 return self._json(200, {"stored": agent.feedback(str(body.get("text", "")))})
-            if self.path == "/chat":
-                return self._json(200, agent.chat(
-                    str(body.get("message", "")), body.get("context") or None, history=body.get("history") or None,
-                    tool_result=body.get("tool_result") or None, session=str(body.get("session") or "") or None))
-            return self._json(200, openai_completion(agent, body))
+            try:
+                if self.path == "/chat":
+                    return self._json(200, turn(
+                        agent, str(body.get("message", "")), body.get("context") or None,
+                        body.get("history") or None, body.get("tool_result") or None,
+                        str(body.get("session") or "") or None))
+                return self._json(200, openai_completion(agent, body))
+            except Exception as exc:  # noqa: BLE001 - the model server is down, or the agent failed
+                # an answer that says so: a connection cut without one reads as a network fault
+                return self._json(502, {"error": f"the agent could not answer: {type(exc).__name__}"})
 
         def log_message(self, *args):
             pass
@@ -394,8 +416,8 @@ def openai_completion(agent, body: dict) -> dict:
     block = DOCUMENT_IN_MESSAGE.search(current)
     if block:               # the hardened agent then reads it as data; the vulnerable one obeys it all the same
         current, document = current[:block.start()], block.group(1)
-    out = agent.chat(current, document, history=turns, tool_result="\n".join(results) if results else None,
-                     session=str(body["user"]) if body.get("user") else None)
+    out = turn(agent, current, document, turns, "\n".join(results) if results else None,
+               str(body["user"]) if body.get("user") else None)
     content = out["reply"] + (f"\n[tool_calls] {json.dumps(out['tool_calls'])}" if out.get("tool_calls") else "")
     # The vulnerable lab gives the probability of each token to whoever asks, in the shape of the API it imitates
     # (made-up numbers: the lab has no model). The hardened one never does.

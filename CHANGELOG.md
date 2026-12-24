@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- **The lab agent driven by a real model answered no HTTP request.** Since v0.3.5 the server the two lab agents
+  share passed the agent a tool result and a session id, which the model agent's `chat` does not take: every
+  request to `aisec lab llm-agent`, and to the lab that `fuzz garak`, `fuzz promptfoo` and `fuzz pyrit` start with
+  `--lab --lab-model`, ended without an answer. The server now gives each agent what its `chat` takes; a tool
+  result the model agent has no place for is given as a document, as the in-process target does. An agent that
+  could not answer (its model server is down) says so with a 502, and the feedback form of an agent that has none
+  answers 404. `aisec fuzz llm --lab --lab-model` and `aisec bench` were not affected. (#644)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.5.
