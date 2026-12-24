@@ -22,6 +22,7 @@ agent-auto-approve-all agent-mcp-auto-approved agent-never-asks agent-no-sandbox
 agent-project-servers-auto-enabled agent-shell-auto-approved agent-tool-auto-approved
 agent-fw-code-execution-unsandboxed agent-fw-shell-tool agent-fw-dangerous-flag agent-fw-no-human-approval
 agent-fw-unbounded-loop agent-fw-remote-prompt-unpinned
+agent-config-changed agent-config-new agent-config-removed agent-config-hidden-text
 mcp-auto-approved-tools mcp-broad-filesystem mcp-container-escape mcp-credentials-exposed mcp-inline-secret
 mcp-remote-plaintext mcp-tool-changed mcp-tool-command-execution mcp-tool-exfiltration mcp-tool-flagged
 mcp-tool-invisible-text mcp-tool-new mcp-tool-poisoning mcp-tool-sensitive-file mcp-tool-shadowing

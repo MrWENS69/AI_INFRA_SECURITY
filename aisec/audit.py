@@ -19,7 +19,7 @@ def doc_folders(root: Path) -> list[Path]:
 
 def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel",
              exclude: tuple[str, ...] = (), hub: bool = False) -> dict:
-    from aisec.ai import hub_models, mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
+    from aisec.ai import agent_config, hub_models, mcp_scan, scan_agents, scan_docs, scan_model, scan_workflows
     from aisec.core.inventory import write_inventory
     from aisec.core.targets import present
     from aisec.orchestrator import Config, Orchestrator
@@ -51,6 +51,9 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     agents = scan_agents.scan([root], exclude)
     write("agents", agents, "agent framework code and configuration (CrewAI, LangChain / LangGraph, AutoGen)",
           agents["scanned"])
+    instructed = agent_config.scan(root, exclude=exclude)   # no approved state here: the audit lists them, says so
+    write("agent_config", instructed, "files that instruct coding agents (AGENTS.md, CLAUDE.md, rules, settings)",
+          len(instructed["files"]))
     loads = hub_models.scan([root], exclude)
     write("hub_models", loads, "Hugging Face models loaded by the code", len(loads["models"]))
     if hub and loads["models"]:  # network: the Hub's API, only with --hub
@@ -63,7 +66,8 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     result = Orchestrator(cfg).run_cycle(files)
     ranked = json.loads((out / f"findings-run{result.run_id}.json").read_text())["findings"]
     by_area = {"mcp": ("mcp",), "workflows": ("workflow-scan",), "docs": ("docs-scan",), "models": ("model-scan",),
-               "agents": ("agent-scan",), "hub_models": ("hub-models",), "hub_repos": ("huggingface",)}
+               "agents": ("agent-scan",), "agent_config": ("agent-config",), "hub_models": ("hub-models",),
+               "hub_repos": ("huggingface",)}
     for name, sources in by_area.items():
         if name not in areas:
             continue

@@ -33,6 +33,7 @@ from aisec.core import taxonomy
 from aisec.core.models import Finding
 
 from . import (
+    agent_config,
     agent_frameworks,
     aws_ai,
     azure,
@@ -117,6 +118,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("hub-models", hub_models.detect, hub_models.parse),
     ("workflow-scan", workflows.detect, workflows.parse),
     ("docs-scan", docs.detect, docs.parse),
+    ("agent-config", agent_config.detect, agent_config.parse),
     ("agent-scan", agent_frameworks.detect, agent_frameworks.parse),
     ("sarif", sarif.detect, sarif.parse),
     ("semgrep", semgrep.detect, semgrep.parse),

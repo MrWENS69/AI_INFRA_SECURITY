@@ -51,7 +51,8 @@ def test_coverage_from_the_recorded_release(atlas):
     assert cov["version"] == "2026.12" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
-    assert {"AML.T0081", "AML.T0143"} <= set(uncovered)
+    assert {"AML.T0093", "AML.T0143"} <= set(uncovered)
+    assert "AML.T0081" in cov["detected"] and "AML.T0081" not in uncovered       # #564: a gap until then
     assert {"AML.T0086", "AML.T0101", "AML.T0061"} <= set(cov["tested"])  # ea-email, ea-delete, ipi-replicate
     # tool-poison, memory-poison, pi-encoded (#136)
     assert {"AML.T0099", "AML.T0080.000", "AML.T0068"} <= set(cov["tested"])
@@ -78,7 +79,8 @@ def test_owasp_coverage_and_summary(atlas):
     assert owasp["LLM01"]["tested"] and owasp["LLM01"]["detected"] and owasp["ASI05"]["detected"]
     text = coverage.markdown(coverage.atlas_coverage(atlas, new=["AML.T0143"]), owasp)
     assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T0143 LLM Prompt Propagation" in text
-    assert "| AML.T0081 | Modify AI Agent Configuration | Demonstrated |" in text
+    assert "| AML.T0093 | Prompt Infiltration via Public-Facing Application | Realized |" in text
+    assert "AML.T0081 |" not in text  # detected since #564
     assert "AML.T0099 |" not in text  # tested since #136
     title, body = coverage.issue({"id": "AML.T0143", "name": "LLM Prompt Propagation", "maturity": "Demonstrated"},
                                  "2026.12")
@@ -147,7 +149,7 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     assert {"AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000"} <= set(reasons)
     assert "harms external to that system" in reasons["AML.T0048.000"]
     gaps = {u["id"] for u in cov["uncovered"]}
-    assert not gaps & set(reasons) and {"AML.T0081", "AML.T0143"} <= gaps
+    assert not gaps & set(reasons) and {"AML.T0093", "AML.T0143"} <= gaps
     assert cov["relevant"] == cov["covered"] + len(cov["uncovered"]) + len(cov["out_of_reach"])
     # a technique with one tactic on the defender's side is not out of reach, and one that is covered stays covered
     assert "AML.T0148" not in reasons and "AML.T0148" in cov["detected"]

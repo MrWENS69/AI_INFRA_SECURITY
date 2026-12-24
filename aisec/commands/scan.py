@@ -310,6 +310,36 @@ def cmd_scan_agents(args) -> int:
     return _status(findings, args.fail_on, 0)
 
 
+def cmd_scan_agent_config(args) -> int:
+    from aisec.ai import agent_config
+    from aisec.core import sanitize
+    from aisec.ingest import agent_config as parser
+
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = agent_config.load_baseline(args.baseline)
+        except ValueError as exc:       # compared with nothing, the project would read as one where nothing changed
+            print(f"nothing was compared: {exc}", file=sys.stderr)
+            return 2
+    inv = agent_config.scan(args.path, baseline, exclude=tuple(args.exclude or ()))
+    out = _write(args.out, inv)
+    findings = parser.parse(inv)
+    reached = [f for f in findings if parser.NOT_TESTED not in f.tags]
+    print(f"{len(inv['files'])} file(s) that instruct coding agents"
+          + (f", compared with {args.baseline}" if baseline is not None else ", compared with nothing")
+          + f": {len(reached)} finding(s) -> {out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    if args.write_baseline:
+        target = Path(args.write_baseline)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(agent_config.baseline_of(inv), indent=1) + "\n")
+        print(f"approved state recorded: {target} ({len(inv['files'])} file(s)). Keep it where a pull request cannot "
+              "change it unseen.")
+    return _status(reached, args.fail_on, 0)
+
+
 def cmd_scan_docs(args) -> int:
     from aisec.ai import scan_docs
     from aisec.core import sanitize
@@ -616,6 +646,18 @@ def register(sub) -> None:
                      help="exit 1 when a finding reaches this severity")
     sag.set_defaults(fn=cmd_scan_agents)
 
+    sac = scs.add_parser("agent-config", help="the files that instruct coding agents (AGENTS.md, CLAUDE.md, rules, "
+                                              "settings, MCP): what changed since an approved state")
+    sac.add_argument("path", nargs="?", default=".", help="the project (default: the current folder)")
+    sac.add_argument("--baseline", help="the approved state to compare with (written by --write-baseline)")
+    sac.add_argument("--write-baseline", metavar="FILE", help="record the state found as the approved one")
+    sac.add_argument("--exclude", action="append", metavar="GLOB",
+                     help="paths to leave out, relative to the project (e.g. 'tests/fixtures/*'); repeatable")
+    sac.add_argument("--out", default="out/agent-config.json")
+    sac.add_argument("--fail-on", choices=[s.label for s in Severity],
+                     help="exit 1 when a finding reaches this severity")
+    sac.set_defaults(fn=cmd_scan_agent_config)
+
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
     sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML)")
     sdo.add_argument("--out", default="out/docs-scan.json")
@@ -644,7 +686,8 @@ def register(sub) -> None:
     aai.add_argument("--out", default="out/audit-ai", help="folder for the inventories, knowledge base and report")
     aai.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 if a finding reaches this severity")
     aai.add_argument("--exclude", action="append", metavar="GLOB",
-                     help="paths to leave out of the model file and agent framework scans, relative to the project "
+                     help="paths to leave out of the model file, agent framework and agent configuration scans, "
+                          "relative to the project "
                           "(e.g. 'tests/fixtures/*'); repeatable")
     aai.add_argument("--hub", action="store_true",
                      help="check the Hugging Face repositories of the models the code loads (the Hub's API)")
