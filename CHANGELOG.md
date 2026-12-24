@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.3.
+
 ## v0.6.3 - 2026-12-24 - Cloud logs of the three clouds, in the always-on mode, and an honest ATLAS number
 
 Helm chart 0.3.26 (appVersion 0.6.3).
