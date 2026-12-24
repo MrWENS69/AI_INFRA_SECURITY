@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.1.
+
 ## v0.7.1 - 2026-12-24 - What an MCP server, an agent and an API give away without saying
 
 Helm chart 0.3.34 (appVersion 0.7.1).
