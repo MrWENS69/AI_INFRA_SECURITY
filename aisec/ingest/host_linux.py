@@ -1,4 +1,4 @@
-"""Findings from the hardening parts of a Linux host inventory (#481 to #485, #511, #512).
+"""Findings from the hardening parts of a Linux host inventory (#481 to #485, #511 to #513).
 
 The parts are read by ``aisec.collectors.host.linux_hardening``. Each rule stands on the manual page or the kernel
 documentation it quotes, and on what real systems answered (GitHub's Ubuntu machines and the official images of five
@@ -46,6 +46,7 @@ def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
     _cron(hardening.get("cron"), files, groups, add)
     _sudo(hardening.get("sudo"), add, not_looked_at)
     _root_paths(hardening.get("root_paths"), files, groups, add)
+    _suid(hardening.get("suid"), files, add, not_looked_at)
 
 
 def _accounts(accounts: dict | None, add: Callable) -> None:
@@ -382,4 +383,58 @@ def _root_paths(root_paths: dict | None, files: dict, groups: dict, add: Callabl
                                    "It comes after a folder root alone can write: it is searched for the commands "
                                    "found nowhere before it.") + f" {fix}",
                 where, category="host", evidence=evidence)
+
+
+def reachable(path: str, files: dict) -> bool:
+    """Can an account that is not root get to this file: every folder above it lets the others through (their
+    search bit). A folder whose mode was not read is taken as open: what is not known is not a reason to say less."""
+    folder = posixpath.dirname(path)
+    while True:
+        entry = files.get(folder)
+        if entry is not None and not int(entry["mode"], 8) & 0o001:
+            return False
+        if folder == "/":
+            return True
+        folder = posixpath.dirname(folder)
+
+
+def _suid(suid: dict | None, files: dict, add: Callable, not_looked_at: Callable) -> None:
+    """#513. A program that has the set-user-ID bit and belongs to root runs as root for whoever starts it. The
+    package manager installed those of the system and knows each; one it does not know is a tool put there by hand,
+    by an installer outside the packages, or by someone who wanted a way back. Not reported: a program only root
+    can get to (a folder above it does not let the others through), which is no way to root for another account.
+    The search has a time limit and leaves out the filesystems mounted nosuid, where the bit has no effect
+    (mount(8): "Do not honor set-user-ID and set-group-ID bits")."""
+    if suid is None:
+        return
+    title = "Linux host: the set-user-ID programs were not all looked at"
+    if not suid.get("finished"):
+        not_looked_at("suid", title, "The search for set-user-ID programs did not finish (its time limit, or a host "
+                      f"without find or timeout): {suid.get('found') or 0} program(s) were seen before it stopped, "
+                      "and others may exist.")
+    if not suid.get("managers"):
+        if suid.get("programs"):
+            not_looked_at("suid-packages", "Linux host: which package installed the set-user-ID programs was not "
+                          "looked at", "The host has none of the package managers that can be asked (dpkg, rpm, apk, "
+                          "pacman).")
+        return
+    outside = [program["path"] for program in suid.get("programs") or []
+               if program.get("package") is None and reachable(program["path"], files)]
+    if not outside:
+        return
+
+    def shown(path: str) -> str:
+        entry = files.get(path)
+        return f"{path} (mode {entry['mode']}, {entry['owner']}:{entry['group']})" if entry else path
+
+    evidence = "; ".join(shown(path) for path in outside[:10])
+    one = len(outside) == 1
+    add("host-suid-outside-packages", Severity.MEDIUM,
+        (f"A set-user-ID program of root was installed by no package: {outside[0]}" if one
+         else f"{len(outside)} set-user-ID programs of root were installed by no package"),
+        f"{evidence}. " + ("It runs" if one else "Each runs") + " as root for whoever starts it, and the package "
+        "manager does not know where it comes from: a tool put there by hand, by an installer outside the packages, "
+        "or left by someone. Check " + ("it" if one else "each") + ": take the bit off what does not need it (chmod "
+        "u-s), remove what nobody knows." + (f" {len(outside) - 10} more are in the inventory." if len(outside) > 10 else ""),
+        outside[0], category="host", evidence=evidence)
 

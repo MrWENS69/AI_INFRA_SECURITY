@@ -129,7 +129,7 @@ jobs:
           uv run python scripts/linux_rules_check.py "out/linux-host-${{ matrix.os }}.json" \
             --allow host-no-automatic-security-updates \
             --allow host-service-program-writable --allow host-cron-file-writable --under /opt \
-            --allow host-root-path-writable \
+            --allow host-root-path-writable --allow host-suid-outside-packages \
             --expect not-tested:linux-sudo --absent host-sudo-root-without-password
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -163,7 +163,7 @@ jobs:
           stat -c '%a %U %G %F | %n' /opt /usr/share
           uv run python scripts/linux_rules_check.py out/linux-host-updates-on.json --absent host-no-automatic-security-updates \
             --allow host-service-program-writable --allow host-cron-file-writable --under /opt --under /usr/share \
-            --allow host-root-path-writable
+            --allow host-root-path-writable --allow host-suid-outside-packages
       - name: Set the machine wrong on purpose (a throwaway machine, with sudo)
         run: |
           set -eux
@@ -197,6 +197,11 @@ jobs:
           sudo mkdir -p /srv/aisec-lab/pathdir
           sudo chmod 777 /srv/aisec-lab/pathdir
           printf 'PATH=/srv/aisec-lab/pathdir::/usr/bin:/bin\n' | sudo tee /etc/cron.d/aisec-lab-path
+          # set-user-ID programs no package installed (#513): one any account can start, one under a folder only
+          # root can enter, which is no way to root for another account and must not be reported
+          sudo install -m 4755 -o root -g root /bin/true /usr/local/bin/aisec-lab-suid
+          sudo mkdir -m 700 /srv/aisec-lab-closed
+          sudo install -m 4755 -o root -g root /bin/true /srv/aisec-lab-closed/hidden-suid
           # and updates no longer install by themselves
           printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "0";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
       - name: Read as the account of the job, every rule must have fired but the one that needs /etc/shadow
@@ -214,6 +219,8 @@ jobs:
             --expect-evidence "/srv/aisec-lab/pathdir: anyone can write /srv/aisec-lab/pathdir (mode 777)" \
             --expect-evidence "folder 2: (empty)" \
             --expect not-tested:linux-sudo --absent host-sudo-root-without-password \
+            --expect host-suid-outside-packages \
+            --expect-evidence "/usr/local/bin/aisec-lab-suid (mode 4755, root:root)" --forbid-evidence hidden-suid \
             --expect-evidence "anyone can write /srv/aisec-lab/daemon (mode 777)" \
             --expect-evidence "anyone can write /etc/systemd/system/aisec-lab-unit.service (mode 666)" \
             --expect-evidence "anyone can write /etc/cron.daily/aisec-lab-script (mode 777)" \
@@ -235,6 +242,8 @@ jobs:
             --allow host-cron-file-writable --allow host-cron-program-writable \
             --allow host-root-path-writable --allow host-root-path-relative \
             --expect host-sudo-root-without-password --expect-evidence "a rule of /etc/sudoers.d/aisec-lab-sudo: aisec-sudo: every command (ALL) as root, no password asked" \
+            --expect host-suid-outside-packages \
+            --expect-evidence "/usr/local/bin/aisec-lab-suid (mode 4755, root:root)" --forbid-evidence hidden-suid \
             --forbid-text S3CRET
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

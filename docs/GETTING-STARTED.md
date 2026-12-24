@@ -2221,6 +2221,28 @@ session:
 - Only a line that sets `PATH` is read from those files. A PATH that root's own shell files build
   (`/root/.profile`) is not read.
 
+**Set-user-ID programs no package installed.** A program that has the set-user-ID bit and belongs to root runs
+as root for whoever starts it. The package manager installed those of the system and knows each:
+
+| Rule | What it says | Severity |
+|---|---|---|
+| `host-suid-outside-packages` | a set-user-ID program of root that no package installed, and that another account can get to | medium |
+
+- **Which package** is asked of the manager the host has: `dpkg` (also under the name without `/usr`, as a package
+  lists a file of a merged `/usr`), `rpm`, `apk`, `pacman`. A host with none of them is said as not looked at
+  (`not-tested:linux-suid-packages`).
+- **Not reported**: a program only root can get to (a folder above it does not let the others through). It is
+  still in the inventory (`hardening.suid.programs`).
+- **Where it looks**: the disks and memory filesystems that honour the bit, without crossing into another one.
+  Left out: a filesystem mounted `nosuid`, where the bit has no effect; the images of snaps; and the stores of
+  container images (`/var/lib/docker`, `containerd`, `containers`, `kubelet`, `lxc`, `lxd`, `snapd`, `flatpak`),
+  whose files are those of images, not of the host.
+- **A time limit of 45 seconds.** Measured on a small machine: 80 seconds for a whole disk read for the first
+  time, 3 to 27 once it had been read. A search that did not finish is said (`not-tested:linux-suid`): what it
+  saw is judged, and it is never taken for a search that found nothing.
+- An account without rights sees less: `find` cannot enter the folders closed to it, which are those it could not
+  start a program from either.
+
 **Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
 
 | Rule | Setting and value | Severity |

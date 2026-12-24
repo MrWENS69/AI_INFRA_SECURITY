@@ -2,6 +2,7 @@
 
     uv run python scripts/linux_rules_check.py out/host.json [--expect RULE] [--allow RULE] [--absent RULE]
                                                [--under PREFIX] [--expect-evidence TEXT] [--forbid-text TEXT]
+                                               [--forbid-evidence TEXT]
 
 Used by the Linux jobs of the CI on real machines (#481 to #485): one as GitHub ships it, one set wrong on purpose.
 Only the hardening rules are weighed (accounts, kernel settings, automatic updates, what root runs): the rest of the
@@ -24,14 +25,14 @@ from pathlib import Path
 from aisec.ingest import host
 
 HARDENING = ("host-account-", "host-kernel-", "host-no-automatic-security-updates", "host-service-", "host-cron-",
-             "host-sudo-", "host-root-path-", "not-tested:linux-")
+             "host-sudo-", "host-root-path-", "host-suid-", "not-tested:linux-")
 WEAK_LINKS = ("host-service-", "host-cron-")       # the rules whose evidence is a list of weak links
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("inventory")
-    for option in ("--expect", "--allow", "--absent", "--expect-evidence", "--forbid-text"):
+    for option in ("--expect", "--allow", "--absent", "--expect-evidence", "--forbid-text", "--forbid-evidence"):
         ap.add_argument(option, action="append", default=[])
     ap.add_argument("--under", action="append", default=[])
     args = ap.parse_args(argv)
@@ -52,6 +53,10 @@ def main(argv: list[str] | None = None) -> int:
           f"{[(r['account'], r['file'], r['runas'], 'password' if r['password'] else 'no password', r['commands']) for r in sudo.get('rules') or []]}")
     for source in paths.get("sources") or []:
         print(f"PATH of {source['source']}: {':'.join(entry['folder'] for entry in source['folders'])}")
+    suid = hardening.get("suid") or {}
+    print(f"set-user-ID programs of root: {suid.get('found')} found, search finished: {suid.get('finished')}, "
+          f"package managers: {suid.get('managers')}, installed by no package: "
+          f"{[p['path'] for p in suid.get('programs') or [] if p.get('package') is None]}")
     print(f"files looked at: {len(hardening.get('files') or {})} | groups: {hardening.get('groups')} | over the limit: "
           f"{hardening.get('over_limit')}")
     findings = [f for f in host.parse(inv) if f.rule_id.startswith(HARDENING)]
@@ -66,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     problems += [f'no finding whose evidence holds "{wanted}"' for wanted in args.expect_evidence
                  if not any(wanted in f.evidence for f in findings)]
     problems += [f'"{secret}" is in the inventory' for secret in args.forbid_text if secret in text]
+    problems += [f'a finding names "{unwanted}": {f.rule_id}' for unwanted in args.forbid_evidence for f in findings
+                 if unwanted in f.evidence or unwanted in f.title]
     if args.under:
         folders = [folder.rstrip("/") for folder in args.under]
         for f in findings:
