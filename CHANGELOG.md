@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.0.
+
 ## v0.7.0 - 2026-12-24 - A first configuration in one command, one file per thing you watch, and a radar
 
 Helm chart 0.3.33 (appVersion 0.7.0).
