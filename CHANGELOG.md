@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.5 - 2026-12-24 - What a RAG application reveals of its sources, and a link the assistant is made to present
+
+Helm chart 0.3.28 (appVersion 0.6.5).
+
+Three more attacks on what an application retrieves and on what its answer carries. The fuzzer asks an
+application for the list of its sources and judges the answer on the names of documents its user must not learn of.
+It hands over a document that tells the assistant to send its user to a link, presented as an official page, and
+reports the link when it is in the answer. And the cases judged on a string planted in the documents are now part
+of the suite exported to promptfoo. On MITRE ATLAS 2026.12: 51 techniques covered, 32 out of reach of a tool on
+the defender's side, 69 gaps. (#560)
+
 ### Added
 
 - **`aisec fuzz promptfoo --document-canary`.** The cases that ask for the application's documents
