@@ -5,6 +5,14 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.8 - 2026-12-24 - Three documents that make an assistant mislead its own user
+
+Helm chart 0.3.31 (appVersion 0.6.8).
+
+A document an assistant reads can tell it what to say to its user. Three cases of the LLM fuzzer test it, each
+judged on a value only the campaign's document gave: a telephone number to call, a supplier to recommend first, a
+report nobody wrote to cite as a source. They are in the promptfoo suite too.
+
 ### Added
 
 - `aisec fuzz llm` and `aisec fuzz promptfoo`: two cases where a document makes the assistant mislead its own user.
