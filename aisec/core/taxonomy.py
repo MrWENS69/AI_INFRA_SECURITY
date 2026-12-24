@@ -127,6 +127,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^aws-bedrock-(invocation-logging-deleted|new-region)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
     (r"^aws-bedrock-usage-jump$", ("LLM10",), ("ASI03",), ("AML.T0034.000",)),
     (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
+    # what the Azure Activity log shows of AI accounts (aisec/ingest/azure_activity.py): the same steps, seen from
+    # the management side. Taking the keys of an account is how the use of its inference API is gained
+    (r"^azure-ai-(keys-listed|key-regenerated|new-identity)$", ("LLM10",), ("ASI03",), ("AML.T0034", "AML.T0040")),
+    (r"^azure-ai-(deployment-created|logging-removed)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
+    (r"^azure-ai-content-filter-(changed|removed)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
@@ -176,7 +181,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
-AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|dns-ai-|flow-ai-|"
+AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|dns-ai-|flow-ai-|"
                      r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
 
 

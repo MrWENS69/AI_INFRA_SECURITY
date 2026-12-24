@@ -3758,13 +3758,54 @@ A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per
   deleted), read from one table: aisec reads the log itself, or your SIEM does.
 - Records with no call to Bedrock are said as not judged (`not-tested:aws-bedrock-no-record`).
 - Not read yet: the operations of agents (data events, recorded only when a trail asks for them), and the audit
-  logs of Azure OpenAI and Vertex AI.
+  logs of Vertex AI (#545). The Azure side is below.
 - **Verified on** the three example records of AWS's documentation and on the record of the published incident.
   No live account was available: the sequences of the tests are built from those records.
 
+### Cloud audit logs: the Azure Activity log, for Azure OpenAI and the other AI accounts
+
+The Activity log is what Azure records, with nothing to set up, of what is done to a resource through its
+management interface. It holds no prompt and no call to a model. It says who took the keys of an AI account, who
+deployed a model on it, and who changed or removed what filters its content or what logs it: the steps of someone
+using an account that is not theirs, seen from the management side.
+
+```bash
+az monitor activity-log list --namespace Microsoft.CognitiveServices --offset 7d > activity.json
+uv run aisec ingest activity.json
+uv run aisec ingest ./insights-activity-logs/        # or the folder a diagnostic setting exports to a storage account
+```
+
+Both forms Microsoft documents are read: the one of the REST API, the CLI and the portal, and the one sent to a
+storage account or an event hub (`{"records": [...]}`).
+
+| Rule | What the entries show | Severity |
+|---|---|---|
+| `azure-ai-keys-listed` | the keys of an AI account were listed (`listKeys/action`) | low |
+| `azure-ai-key-regenerated` | a key was regenerated (`regenerateKey/action`) | medium |
+| `azure-ai-deployment-created` | a model was deployed (`deployments/write`) | medium |
+| `azure-ai-content-filter-changed` | a content filter policy or a blocklist was written | medium |
+| `azure-ai-content-filter-removed` | a content filter policy or a blocklist was deleted | high |
+| `azure-ai-logging-removed` | a diagnostic setting of the account was deleted | high |
+| `azure-ai-new-identity` | an identity that did none of this in the days before does it in the last day | medium |
+
+- **Findings are per identity and per account**, so that a pipeline that lists keys a hundred times is one line.
+- **Only what was done is counted.** An operation is recorded when it starts and when it ends: only an end that
+  succeeded counts. And Microsoft says what the log does not hold: "Requests rejected during authentication or
+  authorization before the operation starts aren't recorded". Nothing here says who tried and was refused.
+- **Listing keys is low on purpose**: it is what the portal does when an administrator opens the keys page. It
+  matters with who did it, which `azure-ai-new-identity` says against the log's own history (three days needed;
+  less is said, `not-tested:azure-ai-history`). Not calibrated on a real subscription.
+- **Privacy**: of an entry, the operation, the caller, the address, the time and the resource are kept. The claims
+  of the caller's token, which hold names, are never copied.
+- Not read: the resource logs of the account (requests and answers), which a diagnostic setting must send
+  somewhere first.
+- **Verified on** the two example entries of Microsoft's schema page, neither of which is about an AI account: the
+  cases are built from them with the operations of Microsoft's own list. No live subscription was available.
+
 **In the always-on mode.** A bucket of cloud logs is synced to a folder with the cloud's own tool, and a
-`cloud-logs` collector reads that folder at each run. It takes a folder of CloudTrail files, of DNS query logs or
-of VPC Flow Logs (the network logs are described below), one kind of log per folder:
+`cloud-logs` collector reads that folder at each run. It takes a folder of CloudTrail files, of DNS query logs, of
+VPC Flow Logs (the network logs are described below) or of exported Azure Activity log files, one kind of log per
+folder:
 
 ```bash
 aws s3 sync s3://<bucket>/AWSLogs/123456789012/CloudTrail/ /var/lib/aisec/logs/cloudtrail/     # from a timer or cron

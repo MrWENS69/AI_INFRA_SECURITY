@@ -7,6 +7,15 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Cloud audit logs: the Azure Activity log, for Azure OpenAI and the other AI accounts.** `aisec ingest` reads
+  the Activity log (the form of `az monitor activity-log list` and the one exported to a storage account) and
+  reports, per identity and per account: keys listed, a key regenerated, a model deployed, content filtering
+  changed or removed, the account's logging removed, and an identity that never touched the AI accounts and starts
+  to. Only the end of an operation that succeeded counts; the log does not record what was refused, and that is
+  said. The claims of the caller's token are never copied. Verified on the two example entries of Microsoft's
+  schema page, with the operations of Microsoft's own list: no live subscription was available. Vertex AI is not
+  read yet: the method names of its real audit entries are not documented where they were looked for (#545).
+  (#525)
 - **Always-on mode: a folder of cloud logs.** `aisec ingest` read a folder of CloudTrail files, of DNS query logs
   or of VPC Flow Logs once. A `cloud-logs` collector now reads such a folder (a bucket synced with the cloud's own
   tool) at each run of `aisec watch`. The whole folder is read again each time, because what is new is told

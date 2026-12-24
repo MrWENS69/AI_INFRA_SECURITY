@@ -36,6 +36,7 @@ from . import (
     agent_frameworks,
     aws_ai,
     azure,
+    azure_activity,
     bedrock_logs,
     cisco_mcp,
     cloudtrail,
@@ -104,6 +105,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("bedrock-invocation-log", bedrock_logs.detect, bedrock_logs.parse),
     ("dns-query-log", dns_query_logs.detect, dns_query_logs.parse),
     ("vpc-flow-log", vpc_flow_logs.detect, vpc_flow_logs.parse),
+    ("azure-activity-log", azure_activity.detect, azure_activity.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
@@ -178,7 +180,8 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
 # cloud logs are delivered as a folder of small files: read together, what is new is told against all of them
 LOG_FOLDERS = ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
                (dns_query_logs.is_dir, dns_query_logs.parse_dir),
-               (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir))
+               (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir),
+               (azure_activity.is_dir, azure_activity.parse_dir))
 
 
 def load_log_folder(path: str | Path) -> list[Finding] | None:

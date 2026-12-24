@@ -1,0 +1,53 @@
+{
+ "authorization": {
+  "action": "Microsoft.Network/networkSecurityGroups/write",
+  "scope": "/subscriptions/<subscription ID>/resourcegroups/myResourceGroup/providers/Microsoft.Network/networkSecurityGroups/myNSG"
+ },
+ "caller": "admin@example.com",
+ "channels": "Operation",
+ "correlationId": "aaaa0000-bb11-2222-33cc-444444dddddd",
+ "eventDataId": "aaaa0a0a-bb1b-cc2c-dd3d-eeeeee4e4e4e",
+ "eventName": {
+  "value": "EndRequest",
+  "localizedValue": "End request"
+ },
+ "category": {
+  "value": "Administrative",
+  "localizedValue": "Administrative"
+ },
+ "eventTimestamp": "2018-01-29T20:42:31.3810679Z",
+ "id": "/subscriptions/<subscription ID>/resourcegroups/myResourceGroup/providers/Microsoft.Network/networkSecurityGroups/myNSG/events/aaaa0a0a-bb1b-cc2c-dd3d-eeeeee4e4e4e/ticks/636528553513810679",
+ "level": "Informational",
+ "operationId": "eeee4444-ff55-6666-77aa-888888bbbbbb",
+ "operationName": {
+  "value": "Microsoft.Network/networkSecurityGroups/write",
+  "localizedValue": "Microsoft.Network/networkSecurityGroups/write"
+ },
+ "resourceGroupName": "myResourceGroup",
+ "resourceProviderName": {
+  "value": "Microsoft.Network",
+  "localizedValue": "Microsoft.Network"
+ },
+ "resourceType": {
+  "value": "Microsoft.Network/networkSecurityGroups",
+  "localizedValue": "Microsoft.Network/networkSecurityGroups"
+ },
+ "resourceId": "/subscriptions/<subscription ID>/resourcegroups/myResourceGroup/providers/Microsoft.Network/networkSecurityGroups/myNSG",
+ "status": {
+  "value": "Succeeded",
+  "localizedValue": "Succeeded"
+ },
+ "subStatus": {
+  "value": "",
+  "localizedValue": ""
+ },
+ "submissionTimestamp": "2018-01-29T20:42:50.0724829Z",
+ "subscriptionId": "<subscription ID>",
+ "properties": {
+  "statusCode": "Created",
+  "serviceRequestId": "ffff5555-aa66-7777-88bb-999999cccccc",
+  "responseBody": "",
+  "requestbody": ""
+ },
+ "relatedEvents": []
+}
