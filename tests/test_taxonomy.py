@@ -154,3 +154,21 @@ def test_sarif_keeps_taxonomy_tags_under_the_cap():
     taxonomy.annotate([f])
     tags = to_sarif([f.to_dict()], include_all=True)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
     assert len(tags) == 9 and {"owasp-llm01", "owasp-asi01", "owasp-asi04", "atlas-aml.t0051.001"} <= set(tags)
+
+
+@pytest.mark.parametrize("rule, atlas", [
+    ("hub-dataset-revision-unpinned", "AML.T0010.002"), ("mcp-unpinned-image", "AML.T0010.004"),
+    ("model-dangerous-import", "AML.T0112.001"), ("model-keras-lambda", "AML.T0112.001"),
+    ("agent-shell-auto-approved", "AML.T0112.000"), ("agent-permissions-bypassed", "AML.T0112.000"),
+    ("agent-never-asks", "AML.T0112.000"), ("agent-auto-approve-all", "AML.T0112.000"),
+    ("agent-no-sandbox", "AML.T0112.000"),
+])
+def test_supply_chain_rules_carry_the_technique_they_see(rule, atlas):
+    """#542. An unpinned dataset, an image named by its tag, code inside a model file, a local agent that runs
+    commands unasked. An MCP tool that is auto-approved is not a command on the machine, an unpinned package is not
+    an image, and an import that is merely unknown is not embedded malware."""
+    assert atlas in taxonomy.lookup(rule)[2]
+    assert "AML.T0112.000" not in taxonomy.lookup("agent-tool-auto-approved")[2]
+    assert "AML.T0112.000" not in taxonomy.lookup("mcp-auto-approved-tools")[2]
+    assert "AML.T0010.004" not in taxonomy.lookup("mcp-unpinned-package")[2]
+    assert "AML.T0112.001" not in taxonomy.lookup("model-unknown-import")[2]

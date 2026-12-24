@@ -62,6 +62,9 @@ OUT_OF_REACH = {
                  "tool that reads configurations and logs",
     "AML.T0010.000": "hardware (ATLAS: \"malicious logic into accelerator designs or third-party hardware "
                      "components\"): out of sight of a tool that reads configurations and logs",
+    "AML.T0111": "trust signals that are real (ATLAS: \"authentic history and usage patterns\" that \"pass both human "
+                 "and automated trust checks\"): nothing tells them from an honest project's; what they prepare is "
+                 "seen when it happens, as a component that changed (AML.T0109)",
 }
 
 

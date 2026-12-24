@@ -73,3 +73,66 @@ def test_aibom_lists_hub_models(tmp_path):
     assert "pkg:huggingface/zai-org/chatglm2-6b" in models
     props = {p["name"]: p["value"] for p in models[f"pkg:huggingface/openai-community/gpt2@{SHA}"]["properties"]}
     assert props["aisec:pinned"] in (True, "true")
+
+
+DATA = f'''
+from datasets import load_dataset, load_dataset_builder
+from huggingface_hub import hf_hub_download, snapshot_download
+from transformers import AutoModel
+
+train = load_dataset("org-a/reviews", split="train")
+pinned = load_dataset("org-a/pinned", revision="{SHA}")
+branch = load_dataset(path="org-a/on-a-branch", revision="main", trust_remote_code=True)
+info = load_dataset_builder("org-b/builder")
+one = hf_hub_download(repo_id="org-c/files", filename="a.parquet", repo_type="dataset")
+whole = snapshot_download("org-c/snapshot", repo_type="dataset", revision="{SHA}")
+space = hf_hub_download(repo_id="org-d/demo", filename="app.py", repo_type="space")   # neither a model nor data
+squad = load_dataset("squad")                         # no namespace: may be a builder reading local files
+csv = load_dataset("csv", data_files="rows.csv")
+mine = load_dataset("data/train")                     # a folder beside the code
+other = load_dataset(name_from_config)                # not a literal: unknown
+model = AutoModel.from_pretrained("org-e/encoder", revision="{SHA}")
+'''
+
+
+def test_datasets_loaded_from_the_hub_are_found_apart_from_models(tmp_path):
+    """#542. The calls of the datasets library and the two download calls told to fetch a dataset; a Space is
+    neither; a name without a namespace and a folder beside the code are not repositories."""
+    (tmp_path / "data" / "train").mkdir(parents=True)
+    (tmp_path / "train.py").write_text(DATA)
+    inv = hub_models.scan([tmp_path])
+    data = {m["repo"]: m for m in inv["datasets"]}
+    assert set(data) == {"org-a/reviews", "org-a/pinned", "org-a/on-a-branch", "org-b/builder", "org-c/files",
+                         "org-c/snapshot"}
+    assert data["org-a/pinned"]["pinned"] and data["org-c/snapshot"]["pinned"]
+    assert not data["org-a/on-a-branch"]["pinned"] and data["org-a/on-a-branch"]["trust_remote_code"]
+    assert data["org-c/files"]["call"] == "hf_hub_download" and data["org-b/builder"]["call"] == "load_dataset_builder"
+    assert [m["repo"] for m in inv["models"]] == ["org-e/encoder"]
+    assert hub_models.refs(inv) == [f"hf:org-e/encoder@{SHA}"]              # only models are scanned as models
+    # without the folder, the same line names a repository
+    (tmp_path / "data" / "train").rmdir()
+    assert "data/train" in {m["repo"] for m in hub_models.scan([tmp_path])["datasets"]}
+
+
+def test_an_unpinned_dataset_is_a_finding(tmp_path):
+    """#542."""
+    (tmp_path / "data" / "train").mkdir(parents=True)
+    (tmp_path / "train.py").write_text(DATA)
+    found = parser.parse(hub_models.scan([tmp_path]))
+    by = {f.resource: f for f in found}
+    assert set(by) == {"hf-dataset:org-a/reviews", "hf-dataset:org-a/on-a-branch", "hf-dataset:org-b/builder",
+                       "hf-dataset:org-c/files"}
+    assert {f.rule_id for f in found} == {"hub-dataset-revision-unpinned"}
+    low = by["hf-dataset:org-a/reviews"]
+    assert low.severity.label == "low" and "train.py:" in low.location and "main branch" in low.description
+    assert "https://huggingface.co/datasets/org-a/reviews" in low.references
+    script = by["hf-dataset:org-a/on-a-branch"]
+    assert script.severity.label == "medium" and "loading script" in script.description
+
+
+def test_an_inventory_written_before_datasets_were_read_still_parses():
+    """#542. The format did not change: an older inventory has no ``datasets`` key."""
+    old = {"format": "aisec-hub-models/1", "scanned": 1, "models": [
+        {"repo": "org/m", "revision": None, "pinned": False, "trust_remote_code": False, "call": "from_pretrained",
+         "location": "a.py:1"}]}
+    assert [f.rule_id for f in parser.parse(old)] == ["hub-model-revision-unpinned"]

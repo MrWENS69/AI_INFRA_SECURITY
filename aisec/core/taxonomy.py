@@ -23,8 +23,16 @@ OWASP_AGENTIC = {
     "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
 }
 ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded release
-    "AML.T0010": "Supply Chain Compromise", "AML.T0010.003": "Supply Chain Compromise: Model Repository",
+    "AML.T0010": "Supply Chain Compromise", "AML.T0010.002": "Supply Chain Compromise: Data Repository",
+    "AML.T0010.003": "Supply Chain Compromise: Model Repository",
+    "AML.T0010.004": "Supply Chain Compromise: Container Registry",
     "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
+    "AML.T0014": "Discover AI Model Family", "AML.T0018": "Manipulate AI Model Artifact",
+    "AML.T0035": "AI Artifact Collection", "AML.T0054.001": "LLM Jailbreak: Model Modification",
+    "AML.T0062": "Discover LLM Hallucinations", "AML.T0112.000": "Machine Compromise: Local AI Agent",
+    "AML.T0112.001": "Machine Compromise: AI Artifacts",
+    "AML.T0137.000": "Training Data Information from AI Models: Infer Membership",
+    "AML.T0137.003": "Training Data Information from AI Models: Extract Memorized Data",
     "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
     "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
     "AML.T0034": "Cost Harvesting", "AML.T0034.000": "Cost Harvesting: Excessive Queries",
@@ -67,11 +75,19 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034.002",)),
     (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010.005",)),
     # agent settings and MCP client configurations
-    (r"^agent-no-sandbox$", ("LLM06",), ("ASI05",), ()),
-    (r"^agent-(auto-approve-all|mcp-auto-approved|never-asks|permissions-bypassed|project-servers-auto-enabled|"
-     r"shell-auto-approved|tool-auto-approved)$|^mcp-auto-approved-tools$", ("LLM06",), ("ASI02", "ASI09"), ()),
+    # ATLAS, Local AI Agent: "If an adversary is able to take control of an AI agent's behavior, they effectively gain
+    # the same level of access as the agent." These settings are that level of access: commands on the machine, with
+    # nobody asked
+    (r"^agent-no-sandbox$", ("LLM06",), ("ASI05",), ("AML.T0112.000",)),
+    (r"^agent-(auto-approve-all|never-asks|permissions-bypassed|shell-auto-approved)$", ("LLM06",),
+     ("ASI02", "ASI09"), ("AML.T0112.000",)),
+    (r"^agent-(mcp-auto-approved|project-servers-auto-enabled|tool-auto-approved)$|^mcp-auto-approved-tools$",
+     ("LLM06",), ("ASI02", "ASI09"), ()),
     (r"^mcp-(inline-secret|credentials-exposed)$", ("LLM02",), ("ASI03",), ("AML.T0083", "AML.T0055")),
-    (r"^mcp-(unpinned-package|unpinned-image)$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
+    (r"^mcp-unpinned-package$", ("LLM03",), ("ASI04",), ("AML.T0010.005",)),
+    # ATLAS, Container Registry: "pushing a manipulated container image and overwriting an existing container name
+    # and/or tag": an image named by its tag is the one that gets replaced
+    (r"^mcp-unpinned-image$", ("LLM03",), ("ASI04",), ("AML.T0010.005", "AML.T0010.004")),
     (r"^mcp-remote-plaintext$", ("LLM02",), ("ASI07",), ()),
     (r"^mcp-(broad-filesystem|container-escape)$", ("LLM06",), ("ASI03", "ASI05"), ()),
     # what a tool says of itself to the model (ATLAS: "tool descriptions, docstrings, parameter names, help text")
@@ -111,8 +127,12 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
      ("AML.T0070", "AML.T0051.001")),
     # model files
     # ATLAS: "embed executable payloads in AI artifacts [...] to run when the artifacts are deserialized, loaded"
-    (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000", "AML.T0148")),
-    (r"^model-keras-lambda$", ("LLM03", "LLM04"), ("ASI04", "ASI05"), ("AML.T0010", "AML.T0011.000", "AML.T0148")),
+    # and, AI Artifacts: "malicious AI artifacts [...] executed as a result of unsafe serialization formats (e.g.
+    # Python pickle)"
+    (r"^model-dangerous-import$", ("LLM03", "LLM04"), ("ASI04", "ASI05"),
+     ("AML.T0010", "AML.T0011.000", "AML.T0148", "AML.T0112.001")),
+    (r"^model-keras-lambda$", ("LLM03", "LLM04"), ("ASI04", "ASI05"),
+     ("AML.T0010", "AML.T0011.000", "AML.T0148", "AML.T0112.001")),
     (r"^model-archive-path-traversal$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
     (r"^model-unknown-import$", ("LLM03",), ("ASI04",), ("AML.T0010",)),
     # ATLAS: "introduce malformed data into a serialized model file so that a scanner stops analysis"
@@ -160,6 +180,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^hf-repo-changed$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0109")),
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    # ATLAS, Data Repository: "manipulate versions or references that consumers resolve"
+    (r"^hub-dataset-revision-unpinned$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010.002",)),
     (r"^k8s-ai-trust-remote-code$", ("LLM03",), ("ASI04", "ASI05"), ("AML.T0010.003",)),
     (r"^k8s-ai-(model-api-without-key|ollama-open)$", ("LLM10",), (), ("AML.T0034", "AML.T0132")),
     (r"^k8s-ai-(jupyter-without-token|ray-dashboard-open)$", (), ("ASI05",), ("AML.T0049", "AML.T0132")),

@@ -5,9 +5,22 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec scan model --from-code` and `aisec audit ai` now read the **datasets** a project loads from the Hugging
+  Face Hub (`load_dataset`, `load_dataset_builder`, and the two download calls with `repo_type="dataset"`): one
+  loaded without a revision pinned to a commit gives `hub-dataset-revision-unpinned` (low; medium with
+  `trust_remote_code=True`). A name without a namespace and a folder beside the code are not repositories. Run on
+  garak's own source, it found the one dataset loaded by a literal name, not pinned. (#542)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.6.
+- Rules that already existed now carry the ATLAS technique they see, each read against ATLAS's own description:
+  an MCP server run from an image named by its tag (Container Registry), code inside a model file (Machine
+  Compromise: AI Artifacts), a local coding agent that runs commands unasked (Machine Compromise: Local AI
+  Agent). Reputation built on real signals is out of reach of a tool, in ATLAS's own words. (#542)
+- A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
 

@@ -122,7 +122,8 @@ def cmd_scan_model(args) -> int:
         found = hub_models.scan([args.from_code])
         docs.append(found)
         findings += hub_models_parser.parse(found)
-        print(f"{len(found['models'])} Hub model load(s) in {found['scanned']} Python file(s)")
+        print(f"{len(found['models'])} Hub model load(s) and {len(found['datasets'])} dataset load(s) in "
+              f"{found['scanned']} Python file(s)")
         if args.hub:
             hub += [r for r in hub_models.refs(found) if r not in hub]
     if local:
