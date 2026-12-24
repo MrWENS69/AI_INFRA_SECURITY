@@ -1,0 +1,3 @@
+/etc/login.defs|PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+/etc/environment|"/opt/aisec-lab/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin::/usr/games:relative/bin:/opt/aisec-lab/late:/snap/bin"
+/etc/cron.d/aisec-lab-path|/srv/aisec-lab/cronbin:/usr/bin:/bin

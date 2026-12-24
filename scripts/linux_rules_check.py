@@ -24,7 +24,7 @@ from pathlib import Path
 from aisec.ingest import host
 
 HARDENING = ("host-account-", "host-kernel-", "host-no-automatic-security-updates", "host-service-", "host-cron-",
-             "not-tested:linux-")
+             "host-sudo-", "host-root-path-", "not-tested:linux-")
 WEAK_LINKS = ("host-service-", "host-cron-")       # the rules whose evidence is a list of weak links
 
 
@@ -47,6 +47,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"cron: {len(cron.get('files') or [])} file(s), {cron.get('lines')} line(s) as root, {cron.get('not_judged')} "
           f"without a program to judge, {len(cron.get('programs') or [])} program(s)")
     print(f"updates: {hardening.get('updates')}")
+    sudo, paths = hardening.get("sudo") or {}, hardening.get("root_paths") or {}
+    print(f"sudo: installed {sudo.get('installed')}, asked {sudo.get('asked')}, {sudo.get('accounts')} account(s), rules: "
+          f"{[(r['account'], r['file'], r['runas'], 'password' if r['password'] else 'no password', r['commands']) for r in sudo.get('rules') or []]}")
+    for source in paths.get("sources") or []:
+        print(f"PATH of {source['source']}: {':'.join(entry['folder'] for entry in source['folders'])}")
     print(f"files looked at: {len(hardening.get('files') or {})} | groups: {hardening.get('groups')} | over the limit: "
           f"{hardening.get('over_limit')}")
     findings = [f for f in host.parse(inv) if f.rule_id.startswith(HARDENING)]

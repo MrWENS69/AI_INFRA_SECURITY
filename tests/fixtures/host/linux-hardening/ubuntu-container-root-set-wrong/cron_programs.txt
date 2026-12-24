@@ -1,0 +1,4 @@
+/etc/cron.d/aisec-lab-path|root|-
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/php|root|-

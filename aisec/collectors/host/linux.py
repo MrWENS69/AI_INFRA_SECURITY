@@ -1,6 +1,6 @@
 """Read-only inventory of a Linux host over SSH (``aisec recon host``, collector kind ``recon-host``).
 
-What it reads (a fixed allowlist of commands, nothing written, no sudo):
+What it reads (a fixed allowlist of commands, nothing written, nothing run through sudo):
 - network exposure: listening sockets (``ss``), firewall services, the nftables ruleset when readable;
 - SSH daemon settings (``/etc/ssh/sshd_config`` and its ``sshd_config.d`` drop-ins, first value wins);
 - patching: pending updates and security updates (``apt-get -s``, a simulation), age of the package lists,
@@ -11,8 +11,9 @@ What it reads (a fixed allowlist of commands, nothing written, no sudo):
 - services: failed systemd units, application runtimes running as root;
 - installed packages (dpkg, apk): source package names and versions, for ``aisec research versions``;
 - hardening (``linux_hardening``): accounts with the identifier 0 or no password, kernel protections, whether
-  anything installs security updates by itself, and who may write what root runs: the programs and unit files of
-  its services, the files and programs of cron.
+  anything installs security updates by itself, who may write what root runs (the programs and unit files of its
+  services, the files and programs of cron, the folders of the PATHs its commands are found with), and, when the
+  inventory is root, which accounts sudo makes root without a password.
 
 The output is an inventory (format ``aisec-host-inventory``) of facts, no secrets: ``aisec.ingest.host`` turns it
 into findings. Targets come from the config or the command line; credentials come from the SSH agent or an

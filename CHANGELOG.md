@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Linux hosts: an account that becomes root with sudo without a password.** `aisec recon host`, run as root,
+  asks sudo itself for each account (`sudo -ll -U account`) and reports an account other than root that runs
+  every command as root with no password asked (`host-sudo-root-without-password`), with the file of the rule; a
+  rule given to a group is reported for its members, and excluded commands do not count, as sudoers(5) says. Not
+  run as root, it says so and judges nothing. Of a rule, a command line never leaves the host: only `ALL` or a
+  number of commands. (#511)
+- **Linux hosts: the folders root's commands are found in.** The PATH of the superuser at login
+  (`/etc/login.defs`), of sudo (`secure_path`), of each system crontab and of `/etc/environment` is read, and a
+  folder of it another account can write (`host-root-path-writable`), or that is empty or relative
+  (`host-root-path-relative`), is reported: high when it comes before the first folder root alone can write,
+  medium after. (#512)
+
 ### Changed
 
 - **Tests: the Linux hardening rules are replayed on what GitHub's own Ubuntu machines answered.** The answers

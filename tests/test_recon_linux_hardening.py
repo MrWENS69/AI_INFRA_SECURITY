@@ -20,6 +20,11 @@ systems, one folder per system:
   real files made for that under ``/opt/aisec-lab`` (a program anyone can write, one owned by another account,
   one in a folder of a group with a member, one in a folder of a group nobody is in, one in a sticky folder, one
   behind a symbolic link, a unit file anyone can write);
+- ``ubuntu-container-root`` and ``ubuntu-container-root-set-wrong`` (#511, #512): the same machine as it is, then
+  with a sudo file checked by ``visudo`` (rules for the system accounts ``games``, ``daemon``, ``news``, ``lp``,
+  ``uucp`` and the group ``mail``), a PATH set wrong in ``/etc/environment`` and a crontab ``aisec-lab-path`` with a
+  PATH of its own, the folders made for that under ``/opt/aisec-lab`` and ``/srv/aisec-lab``. All of it was removed
+  and the files put back. The lines sudo answered for the machine's own two accounts are not kept;
 - ``ubuntu-container-cron``: the same machine with cron files made on purpose under ``/etc/cron.d`` and
   ``/etc/cron.daily`` (named ``aisec-lab*``, removed afterwards): a crontab anyone can write, a script anyone can
   write, a symbolic link to a program anyone can write, and a crontab whose lines hold a password.
@@ -495,6 +500,158 @@ def test_of_a_cron_line_only_the_user_and_a_plain_path_leave_the_host(tmp_path):
 
 
 
+# ---------------------------------------------------------------- who becomes root by asking (#511)
+def test_on_a_machine_as_it_is_sudo_and_the_paths_of_root_are_not_a_finding():
+    hardening = _inventory("ubuntu-container-root")["hardening"]
+    sudo = hardening["sudo"]
+    assert sudo["installed"] and sudo["asked"] and sudo["accounts"] == 58
+    assert sudo["rules"] == [{"account": "root", "file": "/etc/sudoers", "runas": ["ALL"], "password": True,
+                              "commands": "ALL", "excluded": 0}]
+    # the three PATHs this machine has: the superuser's at login, pam_env's, and the one sudo runs commands with
+    sources = {source["source"]: [entry["folder"] for entry in source["folders"]] for source in hardening["root_paths"]["sources"]}
+    assert list(sources) == ["/etc/login.defs", "/etc/environment", "sudo secure_path"]
+    assert sources["/etc/login.defs"] == ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
+    assert sources["sudo secure_path"][-1] == "/snap/bin" and sources["/etc/environment"][-3:-1] == ["/usr/games", "/usr/local/games"]
+    assert not [rule for rule in _findings("ubuntu-container-root") if rule.startswith(("host-sudo-", "host-root-path-"))]
+    assert "not-tested:linux-sudo" not in _findings("ubuntu-container-root")
+
+
+def test_an_account_that_becomes_root_without_a_password_is_reported_and_only_that():
+    """What sudo answered for rules made on purpose. Reported: every command, as root, no password (given to an
+    account, to a group for its member, and with one command excluded). Not reported: a password is asked (news),
+    the rule runs as another account than root (lp), or it gives two chosen commands (daemon)."""
+    rules = {rule["account"]: rule for rule in _inventory("ubuntu-container-root-set-wrong")["hardening"]["sudo"]["rules"]}
+    assert rules["daemon"] == {"account": "daemon", "file": "/etc/sudoers.d/aisec-lab-sudo", "runas": ["root"],
+                               "password": False, "commands": 2, "excluded": 0}
+    assert rules["lp"]["runas"] == ["www-data"] and rules["news"]["password"] is True and rules["uucp"]["excluded"] == 1
+    (finding,) = _findings("ubuntu-container-root-set-wrong")["host-sudo-root-without-password"]
+    assert finding.severity.label == "medium" and finding.category == "iam"
+    assert finding.title == "3 accounts become root with sudo without a password"
+    assert finding.evidence == ("a rule of /etc/sudoers.d/aisec-lab-sudo: games, mail, uucp (less 1 excluded command(s)): "
+                                "every command (ALL) as root, no password asked")
+    assert "generally not effective to subtract commands from ALL" in finding.description
+    assert finding.location == "/etc/sudoers.d/aisec-lab-sudo"
+
+
+def _sudo(text: str) -> dict:
+    found: dict[str, list] = {}
+    host_linux._sudo(linux_hardening.parse_sudo(text), lambda rule, *rest, **more: found.setdefault(rule, []).append(rest),
+                     lambda what, title, why: found.setdefault(f"not-tested:linux-{what}", []).append(why))
+    return found
+
+
+def test_an_inventory_that_did_not_run_as_root_says_so_and_a_host_without_sudo_says_nothing():
+    (why,) = _sudo("not-root\n")["not-tested:linux-sudo"]
+    assert "to root alone" in why
+    assert _sudo("no-sudo\n") == {} and linux_hardening.parse_sudo("no-sudo\n") == {"installed": False}
+    # no answer at all, and an answer cut before its last line: nothing is known, nothing is judged
+    assert linux_hardening.parse_sudo("") is None and _sudo("") == {}
+    assert linux_hardening.parse_sudo("rule|games|/etc/sudoers|ALL|no-password|ALL|0\n") is None
+    # one account, one rule: named in the title
+    (one,) = _sudo("rule|deploy|/etc/sudoers.d/90-deploy|root|no-password|ALL|0\nasked|3\n")["host-sudo-root-without-password"]
+    assert one[1] == "The account deploy becomes root with sudo without a password"
+    # root itself, and an older sudo that does not name the file of a rule
+    assert _sudo("rule|root|/etc/sudoers|ALL|no-password|ALL|0\nasked|1\n") == {}
+    (old,) = _sudo("rule|deploy||ALL|no-password|ALL|0\nasked|1\n")["host-sudo-root-without-password"]
+    assert "a rule of sudo: deploy" in old[2]
+
+
+def test_of_a_sudo_rule_no_command_line_leaves_the_host(tmp_path):
+    """The reduction the fixed command does on the host, run for real on what `sudo -ll -U account` prints (the
+    answer of sudo 1.9.15 for rules made on purpose, with a password added on a command line): of the commands only
+    ALL or their number is in its output."""
+    answer = tmp_path / "answer.txt"
+    answer.write_text(
+        "Matching Defaults entries for daemon on vm:\n"
+        "    env_reset, mail_badpass, secure_path=/usr/local/sbin\\:/usr/local/bin\\:/usr/sbin\\:/usr/bin\\:/sbin\\:/bin\\:/snap/bin, use_pty\n"
+        "\n"
+        "User daemon may run the following commands on vm:\n"
+        "\n"
+        "Sudoers entry: /etc/sudoers.d/aisec-lab-sudo\n"
+        "    RunAsUsers: root\n"
+        "    Options: !authenticate\n"
+        "    Commands:\n"
+        "\t/usr/bin/id\n"
+        "\t/usr/bin/backup --password=S3CRET --to=host\n"
+        "\n"
+        "Sudoers entry: /etc/sudoers.d/aisec-lab-sudo\n"
+        "    RunAsUsers: ALL\n"
+        "    RunAsGroups: ALL\n"
+        "    Commands:\n"
+        "\tALL\n"
+        "\t!/usr/bin/su\n")
+    command = linux_hardening.COMMANDS["sudo"]
+    head, pipe, rest = command.partition(" | awk -v u=\"$u\" ")
+    program, end, tail = rest.partition("; done; ")
+    assert 'sudo -n -ll -U "$u" 2>/dev/null' in head and pipe and end and tail.startswith('echo "asked|$n"')
+    out = subprocess.run(["sh", "-c", f"cat {answer} | awk -v u=daemon {program}"], capture_output=True, text=True, check=True).stdout
+    assert out == ("secure_path|daemon|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin\n"
+                   "rule|daemon|/etc/sudoers.d/aisec-lab-sudo|root|no-password|2|0\n"
+                   "rule|daemon|/etc/sudoers.d/aisec-lab-sudo|ALL|password|ALL|1\n")
+    assert "S3CRET" not in out and "backup" not in out and "/usr/bin/su" not in out
+    # sudo is asked for another account by root alone, and an account name is used only when it is a plain one
+    assert command.startswith('if ! command -v sudo >/dev/null 2>&1; then echo no-sudo; elif [ "$(id -u)" != 0 ]; then echo not-root;')
+    assert "$1 ~ /^[A-Za-z0-9._-]+$/" in command
+
+
+# ---------------------------------------------------------------- the folders root's commands are found in (#512)
+def test_a_folder_of_a_path_of_root_that_another_account_can_write_or_that_is_relative_is_reported():
+    findings = _findings("ubuntu-container-root-set-wrong")
+    writable = {finding.location: finding for finding in findings["host-root-path-writable"]}
+    assert set(writable) == {"/etc/environment", "/etc/cron.d/aisec-lab-path"}
+    # the folder anyone can write comes first in that PATH: it is searched before every other
+    env = writable["/etc/environment"]
+    assert env.severity.label == "high" and "It comes before the first folder root alone can write" in env.description
+    assert env.evidence == ("/opt/aisec-lab/bin: anyone can write /opt/aisec-lab/bin (mode 777); "
+                            "/opt/aisec-lab/late: anyone can write /opt/aisec-lab/late (mode 777)")
+    assert writable["/etc/cron.d/aisec-lab-path"].evidence == "/srv/aisec-lab/cronbin: /srv/aisec-lab/cronbin is owned by games"
+    # an empty folder and a relative one, after the system's own: the folder root happens to be in
+    (relative,) = findings["host-root-path-relative"]
+    assert relative.severity.label == "medium" and relative.evidence == "folder 8: (empty), folder 10: relative/bin"
+    assert relative.location == "/etc/environment"
+    # the superuser's PATH at login and sudo's are as shipped: nothing on them
+    assert all(f.location not in ("/etc/login.defs", "sudo secure_path") for group in findings.values() for f in group)
+
+
+def test_what_a_weak_folder_shadows_depends_on_where_it_is_in_the_path():
+    files = {"/usr/bin": {"mode": "755", "uid": 0, "owner": "root", "gid": 0, "group": "root", "type": "directory"},
+             "/usr": {"mode": "755", "uid": 0, "owner": "root", "gid": 0, "group": "root", "type": "directory"},
+             "/": {"mode": "755", "uid": 0, "owner": "root", "gid": 0, "group": "root", "type": "directory"},
+             "/data/tools": {"mode": "777", "uid": 0, "owner": "root", "gid": 0, "group": "root", "type": "directory"},
+             "/data": {"mode": "755", "uid": 0, "owner": "root", "gid": 0, "group": "root", "type": "directory"}}
+
+    def judged(folders: list[str]) -> dict:
+        found = {}
+        host_linux._root_paths({"sources": [{"source": "/etc/environment", "folders": [
+            {"folder": folder, "real": folder if folder.startswith("/") else None} for folder in folders]}]}, files, {},
+            lambda rule, severity, *rest, **more: found.__setitem__(rule, severity.label))
+        return found
+
+    assert judged(["/usr/bin", "/data/tools"]) == {"host-root-path-writable": "medium"}
+    assert judged(["/data/tools", "/usr/bin"]) == {"host-root-path-writable": "high"}
+    assert judged([".", "/usr/bin"]) == {"host-root-path-relative": "high"}
+    assert judged(["/usr/bin", ""]) == {"host-root-path-relative": "medium"}
+    # a folder that does not exist under folders of root alone: nobody but root can make it
+    assert judged(["/usr/bin", "/usr/missing"]) == {}
+    assert judged(["/usr/bin"]) == {} and judged([]) == {}
+
+
+def test_each_path_is_read_as_its_file_writes_it():
+    """login.defs(5) of ENV_SUPATH: the value "can be preceded by PATH=". crontab(5): "the white spaces around the
+    equal-sign (=) are optional", and "The value string may be placed in quotes (single or double, but matching)"."""
+    sources = linux_hardening.parse_path_sources(
+        "/etc/login.defs|PATH=/usr/sbin:/usr/bin\n/etc/login.defs|/sbin:/bin\n"
+        '/etc/environment|"/usr/local/bin:/usr/bin"\n/etc/crontab| /usr/bin:/bin\n'
+        "/etc/cron.d/job|'/opt/job/bin::bin'\n/etc/cron.d/empty|\nnot a line\n", ["/usr/sbin:/snap/bin"])
+    assert [(source["source"], source["folders"]) for source in sources] == [
+        ("/etc/login.defs", ["/usr/sbin", "/usr/bin"]), ("/etc/login.defs", ["/sbin", "/bin"]),
+        ("/etc/environment", ["/usr/local/bin", "/usr/bin"]), ("/etc/crontab", ["/usr/bin", "/bin"]),
+        ("/etc/cron.d/job", ["/opt/job/bin", "", "bin"]), ("sudo secure_path", ["/usr/sbin", "/snap/bin"])]
+    # only a line that sets PATH is read from those files, and nothing else of them
+    command = linux_hardening.COMMANDS["path_sources"]
+    assert command.count("PATH") == 2 and "ENV_SUPATH" in command and "cat " not in command
+
+
 # ---------------------------------------------------------------- GitHub's own machines, as recorded (#494)
 GITHUB = ("github-ubuntu-24.04", "github-ubuntu-22.04", "github-ubuntu-24.04-set-wrong")
 UNDER_OPT = re.compile(r"anyone can write /opt(/\S+)? \(mode 777\)")
@@ -506,7 +663,10 @@ def test_the_recorded_answers_of_a_github_machine_give_back_the_inventory_that_m
     answers, and the inventory it built from them. Replaying the answers gives that inventory back, key for key:
     a change of the parsing that would read a real machine differently shows here."""
     replayed = json.loads(json.dumps(linux_hardening.collect(Answers(case))))
-    assert replayed == json.loads((FIX / case / "hardening.json").read_text())
+    recorded = json.loads((FIX / case / "hardening.json").read_text())
+    # a part added after the recording was not asked of that machine: it is not in what it built
+    assert {part: replayed[part] for part in recorded} == recorded
+    assert {part: replayed[part] for part in set(replayed) - set(recorded)} in ({}, {"sudo": None, "root_paths": None})
 
 
 @pytest.mark.parametrize("case, services, programs", [

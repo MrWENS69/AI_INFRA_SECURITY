@@ -1,8 +1,10 @@
-"""What a Linux host shows of its own hardening (#481 to #485), part of ``aisec recon host``.
+"""What a Linux host shows of its own hardening (#481 to #485, #511, #512), part of ``aisec recon host``.
 
-Read like the rest of the inventory: fixed commands, no ``sudo``, nothing written. Each part is reduced on the host,
-so that only what a rule needs leaves it: of an account its name, its identifier and its shell, never its password
-field or its comment field (it holds people's names). A part the host did not answer is ``None``: it was not read,
+Read like the rest of the inventory: fixed commands, nothing run with more rights than the inventory has, nothing
+written. One part asks sudo a question, and only when the inventory is root already: which rules it has for each
+account (``sudo -l``, which lists and runs nothing). Each part is reduced on the host, so that only what a rule
+needs leaves it: of an account its name, its identifier and its shell, never its password field or its comment
+field (it holds people's names); of a sudo rule, never a command. A part the host did not answer is ``None``: it was not read,
 which is not the same as nothing to report. ``aisec.ingest.host_linux`` turns the parts into findings.
 """
 from __future__ import annotations
@@ -69,6 +71,31 @@ COMMANDS = {
                      "{ at = ($1 ~ /^@/); user = own ? \"root\" : (at ? $2 : $6); "
                      "word = own ? (at ? $2 : $6) : (at ? $3 : $7); if (user == \"\" || word == \"\") next; "
                      "print f \"|\" user \"|\" ((word ~ /^\\/[A-Za-z0-9._\\/@+:-]+$/) ? word : \"-\") }' \"$f\" 2>/dev/null; done",
+    # sudo (#511): who becomes root by asking. sudo itself is asked, as root, for each account of /etc/passwd
+    # (`sudo -ll -U account`): its parser, not ours, and a rule given to a group is answered for its members. Of a
+    # rule only this leaves the host: the account, the file of the rule, who it runs as, whether a password is asked,
+    # and whether the commands are ALL or how many they are (and how many are excluded). Never a command line.
+    # Root alone may ask for another account; asked by anyone else, sudo would also report the attempt.
+    "sudo": "if ! command -v sudo >/dev/null 2>&1; then echo no-sudo; elif [ \"$(id -u)\" != 0 ]; then echo not-root; else "
+            "awk -F: '$3 ~ /^[0-9]+$/ && $1 ~ /^[A-Za-z0-9._-]+$/ { print $1 }' /etc/passwd 2>/dev/null | head -n 300 | "
+            "{ n=0; while IFS= read -r u; do n=$((n+1)); sudo -n -ll -U \"$u\" 2>/dev/null | awk -v u=\"$u\" '"
+            "function flush() { if (open) print \"rule|\" u \"|\" file \"|\" runas \"|\" (nopass ? \"no-password\" : \"password\") "
+            "\"|\" (all ? \"ALL\" : n) \"|\" neg; open = 0 } "
+            "/^Sudoers entry:/ { flush(); open = 1; file = $3; runas = \"\"; nopass = all = n = neg = cmds = 0; next } "
+            "/^    RunAsUsers:/ { runas = substr($0, index($0, \":\") + 2); next } "
+            "/^    Options:/ { if ($0 ~ /!authenticate/) nopass = 1; next } "
+            "/^    Commands:/ { cmds = 1; next } "
+            "cmds && /^\\t/ { if ($1 == \"ALL\") all = 1; else if (substr($1, 1, 1) == \"!\") neg++; else n++; next } "
+            "/secure_path=/ { if (match($0, /secure_path=[^,]+/)) { v = substr($0, RSTART + 12, RLENGTH - 12); "
+            "gsub(/\\\\:/, \":\", v); print \"secure_path|\" u \"|\" v } } "
+            "END { flush() }'; done; echo \"asked|$n\"; }; fi",
+    # the PATHs root's commands are found with (#512), each as its file gives it: the PATH of the superuser at login
+    # (login.defs(5), ENV_SUPATH), the one pam_env gives every session (/etc/environment), and the PATH line of each
+    # system crontab (crontab(5)). Only a line that sets PATH is read. sudo's secure_path comes with the part above.
+    "path_sources": "awk '$1 == \"ENV_SUPATH\" { print \"/etc/login.defs|\" $2 }' /etc/login.defs 2>/dev/null; "
+                    "for f in /etc/environment /etc/crontab /etc/cron.d/*; do [ -f \"$f\" ] && "
+                    "awk -v f=\"$f\" '/^[ \\t]*(export[ \\t]+)?PATH[ \\t]*=/ { print f \"|\" substr($0, index($0, \"=\") + 1) }' "
+                    "\"$f\" 2>/dev/null; done",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
@@ -201,6 +228,54 @@ def parse_cron_programs(text: str) -> list[dict]:
     return lines
 
 
+def parse_sudo(text: str) -> dict | None:
+    """What sudo answered: None when the command answered nothing, ``installed`` False when the host has no sudo,
+    ``asked`` False when the inventory did not run as root. Otherwise the number of accounts asked, the rules sudo
+    listed for them and the values of ``secure_path`` it applies."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    if lines[0] == "no-sudo":
+        return {"installed": False}
+    if lines[0] == "not-root":
+        return {"installed": True, "asked": False}
+    rules, secure, accounts = [], [], None
+    for line in lines:
+        cells = line.split("|")
+        if cells[0] == "rule" and len(cells) == 7:
+            rules.append({"account": cells[1], "file": cells[2],
+                          "runas": [who.strip() for who in cells[3].split(",") if who.strip()],
+                          "password": cells[4] != "no-password",
+                          "commands": "ALL" if cells[5] == "ALL" else int(cells[5]) if cells[5].isdigit() else 0,
+                          "excluded": int(cells[6]) if cells[6].isdigit() else 0})
+        elif cells[0] == "secure_path" and len(cells) >= 3:
+            value = "|".join(cells[2:]).strip().strip('"')
+            if value and value not in secure:
+                secure.append(value)
+        elif cells[0] == "asked" and len(cells) == 2 and cells[1].isdigit():
+            accounts = int(cells[1])
+    if accounts is None:        # the answer was cut before its last line: not a list to judge
+        return None
+    return {"installed": True, "asked": True, "accounts": accounts, "rules": rules, "secure_path": secure}
+
+
+def parse_path_sources(text: str, secure_path: list[str]) -> list[dict]:
+    """Each PATH with where it is set and its folders in order. A value keeps its empty and relative folders: they
+    mean the folder root happens to be in. Quotes around a value are those of the file, not of the PATH."""
+    sources = []
+    for line in text.splitlines():
+        where, _, value = line.partition("|")
+        value = value.strip()
+        if where == "/etc/login.defs":      # ENV_SUPATH is written `PATH=...`
+            value = value.removeprefix("PATH=")
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if where.startswith("/") and value:
+            sources.append({"source": where, "folders": value.split(":")})
+    sources += [{"source": "sudo secure_path", "folders": value.split(":")} for value in secure_path]
+    return sources
+
+
 def owners(run: Callable[[str], str], paths: list[str]) -> dict:
     """Who may write each of these paths and the folders above them: ``resolved``, ``files`` and ``groups`` as the
     parsers give them, and ``not_judged``, the number of paths left out (not a plain absolute path, or past the
@@ -258,6 +333,19 @@ def collect(run: Callable[[str], str]) -> dict | None:
         "files_not_judged": sum(1 for p in set(cron_files) if not SAFE_PATH.fullmatch(p))}
     if cron:
         cron["programs"] = [{"file": file, "program": program} for file, program in cron["programs"]]
+    # who becomes root by asking, and the folders root's commands are found in: asked for apart from the paths
+    # above, so that what an older inventory asked the host stays what it asked
+    sudo = parse_sudo(raw["sudo"])
+    sources = parse_path_sources(raw["path_sources"], (sudo or {}).get("secure_path") or [])
+    folders = [folder for source in sources for folder in source["folders"] if folder.startswith("/")]
+    found = owners(run, folders) if folders else {"resolved": {}, "files": {}, "groups": {}, "not_judged": 0}
+    root_paths = None if not sources else {
+        "sources": [{"source": source["source"],
+                     "folders": [{"folder": folder, "real": (found["resolved"].get(folder) or {}).get("real")}
+                                 for folder in source["folders"]]} for source in sources],
+        "not_judged": found["not_judged"]}
     return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
             "systemd": systemd, "updates": parse_updates(raw["updates"]), "services": services, "cron": cron,
-            "files": looked["files"], "groups": looked["groups"], "over_limit": max(0, len(set(paths)) - MAX_PATHS)}
+            "sudo": sudo, "root_paths": root_paths,
+            "files": looked["files"] | found["files"], "groups": looked["groups"] | found["groups"],
+            "over_limit": max(0, len(set(paths)) - MAX_PATHS)}

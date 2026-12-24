@@ -1,4 +1,4 @@
-"""Findings from the hardening parts of a Linux host inventory (#481 to #485).
+"""Findings from the hardening parts of a Linux host inventory (#481 to #485, #511, #512).
 
 The parts are read by ``aisec.collectors.host.linux_hardening``. Each rule stands on the manual page or the kernel
 documentation it quotes, and on what real systems answered (GitHub's Ubuntu machines and the official images of five
@@ -44,6 +44,8 @@ def rules(inv: dict, add: Callable, not_looked_at: Callable) -> None:
     files, groups = hardening.get("files") or {}, hardening.get("groups") or {}
     _services(hardening.get("services"), hardening.get("systemd"), files, groups, add, not_looked_at)
     _cron(hardening.get("cron"), files, groups, add)
+    _sudo(hardening.get("sudo"), add, not_looked_at)
+    _root_paths(hardening.get("root_paths"), files, groups, add)
 
 
 def _accounts(accounts: dict | None, add: Callable) -> None:
@@ -299,3 +301,85 @@ def _cron(cron: dict | None, files: dict, groups: dict, add: Callable) -> None:
             "at the next run. Give the file and each folder above it to root, writable by root alone."
             + (f" Concerned: {', '.join(names[:10])}." if len(names) > 1 else ""),
             names[0].split(" (")[0], category="host", evidence="; ".join(reasons[:6]))
+
+
+def _sudo(sudo: dict | None, add: Callable, not_looked_at: Callable) -> None:
+    """#511. An account that may run every command as root with sudo, and is asked no password for it, is root for
+    whoever holds its session. sudo itself listed the rules (`sudo -ll -U account`); of a rule the inventory holds
+    the account, the file, who it runs as, whether a password is asked, and ALL or a number of commands.
+    Of exclusions, sudoers(5), SECURITY NOTES: "It is generally not effective to “subtract” commands from ALL using
+    the ‘!’ operator. A user can trivially circumvent this by copying the desired command to a different name and
+    then executing that.": a rule that gives ALL but a few commands gives ALL."""
+    if not sudo or not sudo.get("installed"):       # not asked, or a host without sudo: nothing to say
+        return
+    if not sudo.get("asked"):
+        not_looked_at("sudo", "Linux host: who becomes root with sudo was not looked at",
+                      "The rules of sudo are readable by root alone, and sudo answers for another account to root "
+                      "alone: the inventory did not run as root.")
+        return
+    by_file: dict[str, list[dict]] = {}
+    for rule in sudo.get("rules") or []:
+        as_root = any(who in ("ALL", "root") for who in rule.get("runas") or [])
+        if rule["account"] != "root" and not rule["password"] and rule["commands"] == "ALL" and as_root:
+            by_file.setdefault(rule.get("file") or "", []).append(rule)
+    for file, rules in by_file.items():
+        excluded = {rule["account"]: rule.get("excluded") or 0 for rule in rules}
+        names = list(excluded)
+        where = f"a rule of {file}" if file else "a rule of sudo"
+        listed = ", ".join(name + (f" (less {excluded[name]} excluded command(s))" if excluded[name] else "")
+                           for name in names[:10])
+        evidence = f"{where}: {listed}: every command (ALL) as root, no password asked"
+        excluded = any(excluded.values())
+        title = (f"The account {names[0]} becomes" if len(names) == 1 else f"{len(names)} accounts become")
+        add("host-sudo-root-without-password", Severity.MEDIUM, f"{title} root with sudo without a password",
+            f"{evidence}. Whoever holds a session of that account (a stolen key, a compromised service running as "
+            "it) is root on this host: sudo asks nothing more."
+            + (" The excluded commands do not change that: sudoers(5) says it is generally not effective to "
+               "subtract commands from ALL, a user copies the command to another name." if excluded else "")
+            + " Ask for the password (remove NOPASSWD), or give that account the few commands it needs instead of "
+            "ALL." + (f" Accounts concerned: {', '.join(names[:20])}." if len(names) > 1 else ""),
+            file or "sudo", category="iam", evidence=evidence)
+
+
+def _root_paths(root_paths: dict | None, files: dict, groups: dict, add: Callable) -> None:
+    """#512. A command root runs by its name alone is looked for in the folders of a PATH, in their order. A folder
+    of that PATH another account can write, or an empty or relative folder (the folder root happens to be in), lets
+    that account choose what root runs. The PATHs read are the superuser's at login (login.defs(5), ENV_SUPATH: "If
+    set, it will be used to define the PATH environment variable when the superuser login."), the one of every
+    command run through sudo (sudoers(5), secure_path: "If set, sudo will use this value in place of the user's PATH
+    environment variable."), the one a system crontab sets for its jobs (crontab(5): "An environment setting is of
+    the form: name = value"), and /etc/environment, which pam_env(8) reads for every session.
+    A weak folder placed before the first folder root alone can write shadows every command; placed after, only the
+    commands that are found nowhere before it."""
+    for source in (root_paths or {}).get("sources") or []:
+        where, weak, relative, first_safe = source["source"], [], [], None
+        for position, entry in enumerate(source.get("folders") or []):
+            folder = entry["folder"]
+            if not folder.startswith("/"):
+                relative.append((position, folder or "(empty)"))
+                continue
+            reasons = weak_links(entry.get("real") or folder, files, groups)
+            if reasons:
+                weak.append((position, folder, reasons))
+            elif first_safe is None and (entry.get("real") or folder) in files:
+                first_safe = position
+        for rule, found, what in (("host-root-path-writable", weak, "a folder another account can write"),
+                                  ("host-root-path-relative", relative, "a folder that is empty or relative")):
+            if not found:
+                continue
+            before = first_safe is None or found[0][0] < first_safe
+            if rule == "host-root-path-writable":
+                evidence = "; ".join(f"{folder}: {'; '.join(reasons[:3])}" for _, folder, reasons in found[:4])
+                fix = ("Give each of these folders and the folders above them to root, writable by root alone, or "
+                       "take them out of that PATH.")
+            else:
+                evidence = ", ".join(f"folder {position + 1}: {folder}" for position, folder in found[:6])
+                fix = "Write every folder of that PATH as an absolute path, and remove the empty ones (a doubled colon)."
+            add(rule, Severity.HIGH if before else Severity.MEDIUM,
+                f"The PATH root's commands are found with holds {what} ({where})",
+                f"{evidence}. " + ("It comes before the first folder root alone can write: it is searched first, for "
+                                   "every command root runs by its name." if before else
+                                   "It comes after a folder root alone can write: it is searched for the commands "
+                                   "found nowhere before it.") + f" {fix}",
+                where, category="host", evidence=evidence)
+
