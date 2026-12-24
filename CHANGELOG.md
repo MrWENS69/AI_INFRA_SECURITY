@@ -5,6 +5,20 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.3 - 2026-12-24 - Cloud logs of the three clouds, in the always-on mode, and an honest ATLAS number
+
+Helm chart 0.3.26 (appVersion 0.6.3).
+
+What v0.6.2 started for AWS reaches the two other clouds. The reader of DNS query logs takes the Cloud DNS entries
+of Google Cloud and Azure's `DNSQueryLogs` table, with the same findings. The Azure Activity log is read for the
+accounts that run models: keys taken, a model deployed, content filtering or logging removed, an identity that
+never touched them and starts to. And `aisec watch` now reads a folder a bucket of cloud logs is synced to, where
+`aisec ingest` had to be run by hand. The MITRE ATLAS coverage is no longer one number: on ATLAS 2026.12, 42
+techniques covered, 32 out of reach of a tool on the defender's side, 78 gaps, each gap in a ticket. No live cloud
+account was available: the readers are verified on the vendors' example records where they publish some, and on
+entries built from the documented fields where they do not, which each section of the guide says. Vertex AI audit
+logs are not read: the method names of real entries are not documented where they were looked for. (#547)
+
 ### Added
 
 - **Cloud audit logs: the Azure Activity log, for Azure OpenAI and the other AI accounts.** `aisec ingest` reads
