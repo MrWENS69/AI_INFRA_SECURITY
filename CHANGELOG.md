@@ -19,6 +19,11 @@ minor version may change Python import paths, never the command line without a n
   with a prompt already written in its address; high when that prompt asks to be remembered or trusted. Before, a
   hidden false check "designed for AI agents" and a "Summarize with AI" link of that kind were not reported at
   all. Measured on 1,136 real documentation files: no finding. (#579)
+- **`aisec recon web --ai-cloaking`: a site that serves AI agents instructions a browser does not get.** The home
+  page is asked once as a browser and once as each AI agent that fetches a page for its user (`ChatGPT-User`,
+  `Perplexity-User`, `Claude-User`, as their vendors document them); a text aimed at a model that only an agent is
+  served is `web-ai-cloaking` (high, ATLAS AML.T0134). An option, because it sends requests under the names of
+  other products; also a setting of the `recon-web` collector (`ai_cloaking: true`). (#579)
 
 ### Changed
 

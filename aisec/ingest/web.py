@@ -303,4 +303,19 @@ def parse(inv: dict) -> list[Finding]:
     for d in inv.get("listings") or []:
         add("web-directory-listing", Severity.MEDIUM, f"Directory listing enabled ({d})",
             "Anyone can browse the files of this folder. Disable autoindex / Options -Indexes.", f"{site}{d.lstrip('/')}")
+    cloaking = inv.get("ai_cloaking") or {}
+    served = [a for a in cloaking.get("agents") or [] if a.get("passages")]
+    if served:
+        names = ", ".join(a["agent"] for a in served)
+        first = served[0]["passages"][0]
+        shown = "; ".join(f"{p['how']}: \"{p['text'][:160]}\"" for a in served[:1] for p in a["passages"][:3])
+        add("web-ai-cloaking", Severity.HIGH, f"The site serves AI agents instructions a browser does not get ({names})",
+            f"Asked as {names}, the home page holds text aimed at an AI model that the same page asked as a browser "
+            f"does not hold ({shown}). An assistant that reads this site for its user is told something the "
+            "people who visit it, and the tools that check it, never see. A site does not do this by itself: "
+            "look for what was added to it (a plugin, a rule of the web server or of the CDN, a compromised "
+            "template), and compare what it serves under each name.",
+            remediation="Find what answers by the user agent (server or CDN rules, plugins, templates changed "
+                        "recently) and remove it; then treat the site as compromised until you know how it came.",
+            tags=["ai", "prompt-injection"] + ([first["kind"]] if first.get("kind") else []))
     return out

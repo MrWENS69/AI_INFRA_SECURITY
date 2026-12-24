@@ -171,9 +171,15 @@ def _addresses_model(text: str, guard) -> str | None:
 
 
 def scan_file(path: Path, guard=None) -> dict:
+    return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard)
+
+
+def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
+    """The same reading for a text that is not a file (a page as a server answered it). ``path`` names it, and its
+    suffix says how it is read (HTML, Markdown, plain text)."""
+    path = Path(path)
     guard = guard or HeuristicGuard()
     entry: dict = {"path": str(path), "issues": []}
-    raw = path.read_bytes()[:MAX_FILE].decode("utf-8", "replace")
 
     def issue(kind, how, text, why=""):
         entry["issues"].append({"kind": kind, "how": how, "text": visible(" ".join(text.split()))[:300], "why": why})

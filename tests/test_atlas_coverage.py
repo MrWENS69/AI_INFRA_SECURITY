@@ -337,3 +337,10 @@ def test_pages_made_for_agents_are_detected(atlas):
     assert "doc-ai-assistant-link" in " ".join(coverage.detected()["AML.T0131"])
     assert {"AML.T0100", "AML.T0131"} <= set(cov["detected"])
     assert not {"AML.T0100", "AML.T0131"} & {u["id"] for u in cov["uncovered"]}
+
+
+def test_a_page_that_answers_ai_agents_differently_is_detected(atlas):
+    """#579."""
+    cov = coverage.atlas_coverage(atlas)
+    assert "web-ai-cloaking" in " ".join(coverage.detected()["AML.T0134"])
+    assert "AML.T0134" in cov["detected"] and "AML.T0134" not in {u["id"] for u in cov["uncovered"]}
