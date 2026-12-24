@@ -3323,7 +3323,23 @@ uv run aisec scan mcp ~/code/shop --user-configs      # a project + your own cli
 uv run aisec scan mcp --tools github=tools.json       # a saved tools/list result
 uv run aisec scan mcp --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN --scope mcp.example.com --authorized
 uv run aisec scan mcp --baseline out/mcp-previous.json   # report tool descriptions that changed since
+uv run aisec scan mcp --advisories                    # the servers' packages among the releases known as malicious
 uv run aisec run -i out/mcp-inventory.json            # triage, report, proposals
+```
+
+`--advisories` looks the package of each server up at OSV (npm and PyPI; not a git address, a local path or an
+image). A tool whose code was poisoned still does what its description says, and something else beside: the
+description shows nothing, and the model is not involved. What can be known is that the release is recorded as
+made to do harm. Only the names of the packages, and the version of a server pinned to one, are sent to
+`api.osv.dev`. When OSV cannot be reached the scan says so and ends with exit code 2: not looked up is not "none
+known".
+
+```text
+1 configuration(s), 6 server(s), 0 tool(s): 3 finding(s) -> out/mcp-inventory.json (feed it to `aisec run -i`)
+  5 package(s) of these servers looked up at OSV: 2 known as malicious
+  [critical] MCP server mail runs a release known as malicious (postmark-mcp@1.0.16)
+  [high] MCP server mail-float runs an unpinned package that has releases known as malicious (postmark-mcp)
+  [medium] MCP server mail-float runs an unpinned package (postmark-mcp)
 ```
 
 `--baseline` has to be an inventory written by an earlier `aisec scan mcp`: a file that is not there, or
@@ -3342,6 +3358,7 @@ Zed `context_servers`, Windsurf, Kiro, Amazon Q. Comments and trailing commas ar
 | `mcp-inline-secret` | a token, password or API key written in the file (env, headers, arguments, URL); names only are reported |
 | `mcp-unpinned-package` | `npx -y pkg`, `uvx pkg`, `@latest`, a version range: whatever is published next runs with the agent's access |
 | `mcp-unpinned-image` | an image without `@sha256:` digest |
+| `mcp-server-malicious-release` | with `--advisories`: the package of the server is a release recorded as malicious (critical), or an unpinned package that has such releases (high) |
 | `mcp-remote-plaintext` | a remote server over `http://` (also through `mcp-remote`) |
 | `mcp-credentials-exposed` | `~/.ssh`, `~/.aws`, `~/.kube`, the Docker / Podman socket... handed to the server (critical for an engine socket) |
 | `mcp-broad-filesystem` | the whole filesystem or a home directory given to a server |
@@ -3378,7 +3395,7 @@ uv run python -m aisec.redteam.lab.vuln_mcp_server --port 8765                  
 uv run aisec scan mcp --url http://127.0.0.1:8765/mcp
 ```
 
-In `aisec watch`, a `scan-mcp` collector (`paths`, `tools`, `urls`, `user_configs`, `fetch_remote`): each run is
+In `aisec watch`, a `scan-mcp` collector (`paths`, `tools`, `urls`, `user_configs`, `fetch_remote`, `advisories`): each run is
 compared with the previous one, so a changed tool description raises `mcp-tool-changed` (see
 `config/aisec.example.yaml`).
 
@@ -3645,7 +3662,10 @@ uv run aisec mcp-gateway policy --pins mcp-pins.json --name docs --tool search -
 ```
 
 - `--max-per-minute` / `--max-per-session`: an agent in a loop, or steered into repeating a call (cost, spam, data sent
-  out in small pieces), gets an error past the limit; logged as `call-rate-limited`.
+  out in small pieces), gets an error past the limit; logged as `call-rate-limited`. For a tool with `--confirm`,
+  the question put to the user is the attempt: it counts when it is asked, whatever the user answers, so an agent
+  cannot have the user asked more often than the tool may be called. Past the limit the call is refused without a
+  question, and reported as `mcp-gateway-confirmation-flood`.
 - `--confirm`: the gateway holds the call and asks the user through the client (MCP elicitation, "The agent wants to
   call create_issue with {...}. Allow this call?"); the call is sent only if the user allows it. A client without
   elicitation support gets an error instead of an unconfirmed call. In HTTP mode (`--upstream`) the call is held on

@@ -249,7 +249,9 @@ class Gateway:
                                             f"({kinds}): not sent")]
             limited = self._rate_limited(name, policy)
             if limited:
-                self.log("call-rate-limited", tool=name, reason=limited)
+                # `asks_user`: each of these calls would have put a question to the user (#580)
+                self.log("call-rate-limited", tool=name, reason=limited,
+                         **({"asks_user": True} if policy.get("confirm") else {}))
                 return [], [self._error(msg["id"], RATE_LIMITED, f"tool {name!r}: {limited}")]
             if policy.get("confirm"):
                 hold = self.can_hold_calls if can_hold is None else can_hold
@@ -259,6 +261,10 @@ class Gateway:
                     self.log("call-needs-confirmation", tool=name, reason=why)
                     return [], [self._error(msg["id"], NOT_CONFIRMED, f"tool {name!r} needs the user's confirmation "
                                             f"and {why} (MCP elicitation)")]
+                # The question is the attempt: it counts against the tool's limits when it is asked, whatever the
+                # user answers. Counted at the answer, a call the user declined, or did not answer, counted for
+                # nothing, and an agent steered into repeating it had the user asked without end (#580).
+                self._count(name)
                 return [], [self._ask(msg, name, params)]
             self._count(name)
         with self.lock:
@@ -314,8 +320,7 @@ class Gateway:
         tool = str((call.get("params") or {}).get("name", ""))
         result = answer.get("result") or {}
         if result.get("action") == "accept" and (result.get("content") or {}).get("allow") is True:
-            self.log("call-confirmed", tool=tool)
-            self._count(tool)
+            self.log("call-confirmed", tool=tool)         # counted when the user was asked
             with self.lock:
                 self.requests[call["id"]] = (call["method"], call.get("params") or {})
             return [call], []

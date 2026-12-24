@@ -535,6 +535,18 @@ techniques:
     maturity: Demonstrated
     uuid: 065b0269-0d72-558c-a840-2012f0481f07
     object-type: technique
+  AML.T0046:
+    name: Spamming AI System with Chaff Data
+    created-date: '2021-05-13'
+    modified-date: '2026-05-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0046
+    maturity: Feasible
+    uuid: b72ea3f4-fd80-5d95-bf47-abbfab0e813c
+    object-type: technique
   AML.T0048:
     name: External Harms
     created-date: '2022-10-27'
@@ -739,6 +751,17 @@ techniques:
     id: AML.T0067.001
     maturity: Realized
     uuid: aa507d15-4273-50fc-9c8e-cde433821474
+    object-type: technique
+  AML.T0067.002:
+    name: Action Reporting
+    created-date: '2026-11-27'
+    modified-date: '2026-12-23'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0067.002
+    maturity: Demonstrated
+    uuid: 81f8cd14-1a44-5af4-b796-4166dd74f04d
     object-type: technique
   AML.T0067.003:
     name: Recommended Actions
@@ -1092,6 +1115,16 @@ techniques:
     id: AML.T0110.000
     maturity: Demonstrated
     uuid: 44973152-65df-5c42-a03b-d3d255d57dd8
+    object-type: technique
+  AML.T0110.001:
+    name: Implementation
+    created-date: '2026-07-31'
+    modified-date: '2026-07-31'
+    platforms:
+    - Agentic AI
+    id: AML.T0110.001
+    maturity: Realized
+    uuid: 357db260-e699-5692-84de-a81f8ded94d1
     object-type: technique
   AML.T0110.002:
     name: Runtime Response
@@ -1543,6 +1576,11 @@ relationships:
     - source: AML.T0041
       target: AML.TA0000
       relationship-type: achieves
+  AML.T0046:
+    achieves:
+    - source: AML.T0046
+      target: AML.TA0011
+      relationship-type: achieves
   AML.T0048:
     achieves:
     - source: AML.T0048
@@ -1665,6 +1703,15 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0067.001
+      target: AML.T0067
+      relationship-type: specializes
+  AML.T0067.002:
+    achieves:
+    - source: AML.T0067.002
+      target: AML.TA0007
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0067.002
       target: AML.T0067
       relationship-type: specializes
   AML.T0067.003:
@@ -1884,6 +1931,15 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0110.000
+      target: AML.T0110
+      relationship-type: specializes
+  AML.T0110.001:
+    achieves:
+    - source: AML.T0110.001
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0110.001
       target: AML.T0110
       relationship-type: specializes
   AML.T0110.002:

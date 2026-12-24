@@ -153,6 +153,27 @@ def malicious_release(group: list[dict]) -> str:
     return ""
 
 
+def malicious_records(purls: Iterable[str], client: OsvClient) -> dict[str, list[dict]]:
+    """purl -> the advisories that say the release itself is malicious, as ``{"ids", "sign", "summary"}``. A purl with
+    a version asks for that release; one without asks for every advisory of the package."""
+    purls = sorted(set(purls))
+    hits = client.querybatch(purls)
+    out: dict[str, list[dict]] = {}
+    for purl in purls:
+        ids = list(dict.fromkeys(hits.get(purl) or []))
+        if not ids:
+            continue
+        details = {vid: client.vuln(vid) for vid in ids}
+        for group in _groups(ids, details):
+            sign = malicious_release(group)
+            if sign:
+                lead = group[0]
+                out.setdefault(purl, []).append({
+                    "ids": sorted({d["id"] for d in group}), "sign": sign,
+                    "summary": (lead.get("summary") or (lead.get("details") or "").split("\n")[0])[:300]})
+    return out
+
+
 def _groups(ids: list[str], details: dict[str, dict]) -> list[list[dict]]:
     """Merge ids that alias each other (GHSA-x, PYSEC-y and CVE-z are one vulnerability)."""
     groups: list[tuple[set[str], list[dict]]] = []

@@ -15,10 +15,25 @@ minor version may change Python import paths, never the command line without a n
   documents were left out in silence, so a clean result read as a clean folder. They are now counted and named:
   `not-tested:docs-images` and `not-tested:docs-formats` (info), in the command's output and in the report. A model
   that takes images reads the text in them; this scan has no OCR engine. (#581)
+- **`aisec scan mcp --advisories`: an MCP server whose package is a release known as malicious.** The package of
+  each configured server (npm, PyPI) is looked up at OSV: `mcp-server-malicious-release`, critical when the server
+  is pinned to such a release, high when it runs an unpinned package that has some (ATLAS AML.T0110.001). Checked
+  against the real record of an MCP server that turned malicious at one release. Only package names and pinned
+  versions leave the machine; a lookup that fails is said and ends with exit code 2. Also a setting of the
+  `scan-mcp` collector (`advisories: true`). (#580)
 
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.0.
+
+### Fixed
+
+- **MCP gateway: a tool that asks the user could have them asked without end.** The limits of a tool
+  (`--max-per-minute`, `--max-per-session`) counted a call that needs a confirmation once the user had allowed it:
+  a call that was declined, or left unanswered, counted for nothing. Measured: with a limit of 3 a minute, 20 calls
+  in a minute put 20 questions to the user. The question is now the attempt: 3 questions, then 17 refusals without
+  a question. Those refusals are a finding of their own, `mcp-gateway-confirmation-flood` (ATLAS AML.T0046). A
+  call the user declines now counts against the limits of its tool. (#580)
 
 ## v0.7.0 - 2026-12-24 - A first configuration in one command, one file per thing you watch, and a radar
 

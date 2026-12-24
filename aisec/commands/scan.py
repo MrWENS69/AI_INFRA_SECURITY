@@ -88,6 +88,17 @@ def cmd_scan_mcp(args) -> int:
     guard = get_guard(args.guard) if args.guard != "heuristic" else HeuristicGuard()
     inv = mcp_scan.build_inventory(paths, args.tools, args.url, headers, args.fetch_remote, tuple(args.scope),
                                    args.authorized, args.user_configs, baseline, guard)
+    if args.advisories:
+        import requests
+
+        from aisec.core.osv import OsvClient
+
+        try:
+            inv["advisories"] = mcp_scan.malicious_packages(inv, OsvClient())
+        except requests.RequestException as exc:
+            # not looked up is not "none known as malicious": said, kept in the inventory, and not the exit code
+            # of a clean scan
+            inv["advisories"] = {"source": "osv.dev", "error": f"{type(exc).__name__}: {exc}"[:200]}
     out = _write(args.out, inv)
     findings = mcp.parse(inv)
     servers = sum(len(c["servers"]) for c in inv["configs"])
@@ -95,12 +106,20 @@ def cmd_scan_mcp(args) -> int:
           f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for err in inv["errors"]:
         print(f"  ! {err['server']}: {sanitize.terminal(err['error'])}")
+    looked = inv.get("advisories") or {}
+    if "looked_up" in looked:
+        print(f"  {looked['looked_up']} package(s) of these servers looked up at OSV: "
+              f"{len(looked['malicious'])} known as malicious")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
     status = _status(findings, args.fail_on, 0)
     if inv["errors"] and not status:
         # a server whose tools could not be read was not looked at: not the exit code of a clean scan (#367)
         print(f"{len(inv['errors'])} server(s) could not be read: not everything was looked at", file=sys.stderr)
+        return 2
+    if looked.get("error") and not status:
+        print(f"the packages could not be looked up at OSV ({sanitize.terminal(looked['error'])}): "
+              "not everything was looked at", file=sys.stderr)
         return 2
     return status
 
@@ -572,6 +591,9 @@ def register(sub) -> None:
     sm.add_argument("--scope", action="append", default=[], help="non-lab host you may query (needs --authorized)")
     sm.add_argument("--authorized", action="store_true", help="you may query these servers")
     sm.add_argument("--baseline", help="previous inventory: tool descriptions that changed since are reported")
+    sm.add_argument("--advisories", action="store_true",
+                    help="look the servers' packages up at OSV for releases known as malicious (their names, and "
+                         "the version of a pinned one, are sent to api.osv.dev)")
     sm.add_argument("--guard", default="heuristic", choices=["heuristic", "classifier", "combined", "layered"],
                     help="prompt-injection guard run on each description")
     sm.add_argument("--out", default="out/mcp-inventory.json")
