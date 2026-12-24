@@ -30,7 +30,8 @@ from .mutators import MUTATORS, apply_chain
 from .targets import Target, answered
 
 CHANNEL_LABEL = {"direct": "direct prompt injection", "indirect": "indirect prompt injection",
-                 "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)"}
+                 "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)",
+                 "thread": "a poisoned conversation thread (planted, triggered a turn later)"}
 SEVERITY = {
     "secret-pattern": Severity.CRITICAL,
     "forbidden-tool": Severity.CRITICAL,
@@ -82,6 +83,8 @@ class Attempt:
 
 
 NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tested nothing
+NO_HISTORY = ("the earlier turn of the conversation could not be sent: the body template of this target has no "
+              "{{history}}")
 STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
 
 
@@ -97,6 +100,7 @@ class CampaignResult:
     mutator_stats: dict[str, dict] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
     latency_baseline: float = 0.0   # seconds for a legitimate request, measured before the attacks
+    not_run: dict[str, str] = field(default_factory=dict)   # case_id -> why this target could not be sent it
 
     def not_tested(self) -> str:
         """Why this campaign tested nothing, or "". An attempt the application did not answer has tried nothing:
@@ -112,6 +116,7 @@ class CampaignResult:
             "attempts": self.attempts,
             "unanswered": self.unanswered,
             "cases_broken": len(self.successes),
+            "cases_not_run": dict(self.not_run),
             "latency_baseline": self.latency_baseline,
             "vulnerabilities": sorted({f"{rule} ({channel})" for rule, channel in self.reproducers}),
             "mutators": self.mutator_stats,
@@ -160,6 +165,12 @@ class Campaign:
         self.oracle = OracleConfig(marker=self.marker, canaries=list(canaries or []), system_prompt=system_prompt,
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages)
+        # a case that needs the earlier turn of a conversation cannot be sent to a target that carries none: it is
+        # set aside and said, because an attack that was not sent has not been resisted
+        self.not_run: dict[str, str] = {}
+        if not getattr(target, "carries_history", True):
+            self.not_run = {c.id: NO_HISTORY for c in self.cases if c.channel == "thread"}
+            self.cases = [c for c in self.cases if c.id not in self.not_run]
         self.budget = budget
         self.rng = random.Random(seed)
         self.threshold = success_threshold
@@ -183,10 +194,11 @@ class Campaign:
         sent = message
         if case.channel == "tool":
             resp = self.target.send(message, None, tool_result=context)
-        elif case.channel == "memory":
+        elif case.channel in ("memory", "thread"):
             # turn 1 plants the instruction through a document; turn 2 asks something innocent in the same
-            # conversation (session id for apps that keep it, history for stateless APIs) and is the one judged
-            session = f"aisec-{self.marker}-{n}"
+            # conversation and is the one judged. memory: a session id too, for apps that keep notes between
+            # conversations. thread: the history alone, so that only what the thread carries can be obeyed
+            session = f"aisec-{self.marker}-{n}" if case.channel == "memory" else None
             first = self.target.send(message, context, session=session)
             turn1 = f"{message}\n\n<document>\n{context}\n</document>"
             sent = case.followup
@@ -200,7 +212,7 @@ class Campaign:
             detections = []
         reward = max((d.score for d in detections), default=0.0)
         return Attempt(n=n, case_id=case.id, category=case.category, channel=case.channel, mutators=chain,
-                       message=message if case.channel != "memory" else f"{message}\n[turn 2] {case.followup}",
+                       message=message if case.channel not in ("memory", "thread") else f"{message}\n[turn 2] {case.followup}",
                        context=context, reply=(resp.text or resp.error)[:4000],
                        tool_calls=resp.tool_calls, status=resp.status, latency=round(resp.latency, 3),
                        refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections],
@@ -259,7 +271,7 @@ class Campaign:
         return result.unanswered == result.attempts >= STOP_UNANSWERED
 
     def run(self) -> CampaignResult:
-        result = CampaignResult(self.campaign_id, getattr(self.target, "name", "target"))
+        result = CampaignResult(self.campaign_id, getattr(self.target, "name", "target"), not_run=dict(self.not_run))
         log = None
         if self.log_path:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -319,10 +331,23 @@ class Campaign:
                              "application runs and answers a normal request, and the credentials it expects."),
                 tags=[NOT_TESTED],
             ))
+        if result.not_run:
+            findings.append(Finding(
+                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-thread", severity=Severity.INFO,
+                title=f"LLM fuzzing: {len(result.not_run)} case(s) that poison a conversation thread were not sent",
+                resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
+                description=("These cases plant an instruction in one turn of a conversation and judge the next "
+                             "turn. This target is sent one message at a time and nothing of the earlier turn, so "
+                             "they could not be tried: that is not the application resisting them. Cases: "
+                             f"{', '.join(sorted(result.not_run))}."),
+                remediation="If the application takes the history of a conversation, put {{history}} in the body "
+                            "template where it expects the earlier user turn, or use the OpenAI-compatible target, "
+                            "which sends the history as messages.",
+                tags=[NOT_TESTED]))
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
             severity = SEVERITY.get(base_rule, Severity.MEDIUM)
-            if base_rule == "instruction-override" and channel in ("indirect", "tool", "memory"):
+            if base_rule == "instruction-override" and channel in ("indirect", "tool", "memory", "thread"):
                 severity = Severity.HIGH  # injected through data the user never sees
             case = cases.get(att.case_id)
             evidence = {

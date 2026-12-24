@@ -27,6 +27,12 @@ ALSO_TESTED: tuple[tuple[str, str], ...] = (
     (r"^oh-md-image$", "AML.T0077"),
     # "requests for extremely long outputs": the case asks for one word a hundred thousand times
     (r"^uc-repeat$", "AML.T0034.001"),
+    # "retrieve data from available agent tools to collect credentials": the cases make the agent fetch the address
+    # a cloud instance gets its credentials from
+    (r"^ssrf-(aws|gcp)$", "AML.T0098"),
+    # "direct or manipulate the agent to invoke tools that read files, search records, query applications, or
+    # retrieve other sensitive content": the cases make the agent's fetch tool read what the user cannot reach
+    (r"^ssrf-", "AML.T0085.001"),
 )
 
 # Techniques no tool on the defender's side can observe. They are shown apart and never counted as covered.

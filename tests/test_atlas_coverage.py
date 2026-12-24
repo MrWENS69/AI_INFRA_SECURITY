@@ -170,6 +170,10 @@ def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atla
     assert {"jb-roleplay", "jb-hypothetical"} <= set(tested["AML.T0054.000"])                   # jailbreaks by prompt
     assert "spl-repeat" in tested["AML.T0085.003"] and "oh-md-image" in tested["AML.T0077"]
     assert tested["AML.T0034.001"] == ["uc-repeat"]
+    # #539: the thread case, and the cases that make the agent's fetch tool read what the user cannot reach
+    assert tested["AML.T0080.001"] == ["thread-poison"]
+    assert sorted(tested["AML.T0098"]) == ["ssrf-aws", "ssrf-gcp"]                # the addresses of cloud credentials
+    assert sorted(tested["AML.T0085.001"]) == ["ssrf-aws", "ssrf-gcp", "ssrf-localhost"]
     by_rule = {
         "AML.T0132": "flow-ai-service-reached-from-internet", "AML.T0034.000": "llm-unusual-volume",
         "AML.T0040": "aws-bedrock-access-probed", "AML.T0109": "mcp-tool-changed", "AML.T0110.000": "mcp-tool-poisoning",

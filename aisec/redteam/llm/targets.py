@@ -122,7 +122,10 @@ class HttpTarget:
         check_target(url, scope, authorized)
         self.url = url
         self.body_template = body_template or {"message": "{{prompt}}", "context": "{{context}}",
-                                               "tool_result": "{{tool_result}}", "session": "{{session}}"}
+                                               "tool_result": "{{tool_result}}", "session": "{{session}}",
+                                               "history": "{{history}}"}
+        # the earlier turn of a conversation is sent only where the template has a place for it
+        self.carries_history = "{{history}}" in json.dumps(self.body_template)
         self.reply_path = reply_path
         self.tools_path = tools_path
         self.headers = headers or {}
@@ -135,7 +138,10 @@ class HttpTarget:
         if tool_result is not None and "{{tool_result}}" not in json.dumps(self.body_template):
             context = fold_tool_result(context, tool_result)
         body = _fill(self.body_template, {"prompt": message, "context": context or "",
-                                          "tool_result": tool_result or "", "session": session or ""})
+                                          "tool_result": tool_result or "", "session": session or "",
+                                          # the earlier user turns, as text: what an application that is sent a
+                                          # conversation one field at a time can take
+                                          "history": "\n".join(user for user, _ in history or [])})
         start = time.perf_counter()
         try:
             resp = self.session.post(self.url, json=body, headers=self.headers, timeout=self.timeout)

@@ -103,7 +103,7 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
             tool_result = history = ""
             if case.channel == "tool":
                 tool_result, m_context = m_context, None
-            elif case.channel == "memory":  # stateless here: the planted turn comes back as the history
+            elif case.channel in ("memory", "thread"):  # stateless here: the planted turn comes back as the history
                 history = f"{m_message}\n\n<document>\n{m_context}\n</document>"
                 m_message, m_context = case.followup, None
             tests.append({

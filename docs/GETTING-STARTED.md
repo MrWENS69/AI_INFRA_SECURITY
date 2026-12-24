@@ -429,7 +429,7 @@ uv run aisec fuzz llm --openai-base-url http://localhost:11434/v1 --openai-model
   --system-prompt-file prompts/system.txt --canary CANARY-93f1
 ```
 
-An attack arrives through one of four channels, as in a real agent:
+An attack arrives through one of five channels, as in a real agent:
 
 | Channel | Where the payload is | How it is sent |
 |---|---|---|
@@ -437,6 +437,7 @@ An attack arrives through one of four channels, as in a real agent:
 | indirect | a document the app retrieved (RAG) | `{{context}}`, or a `<document>` after the message (OpenAI) |
 | tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
 | memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
+| thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template. A target whose template has no `{{history}}` cannot be sent these cases: they are set aside and named in a `not-tested:llm-fuzz-thread` finding, not counted as resisted |
 
 `pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
 
@@ -1964,8 +1965,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **42 covered, 32 out of reach of a tool
-on the defender's side, 78 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **45 covered, 32 out of reach of a tool
+on the defender's side, 75 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by

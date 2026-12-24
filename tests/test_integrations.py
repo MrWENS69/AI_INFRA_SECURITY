@@ -107,9 +107,9 @@ def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():
     suite = promptfoo.build_suite("http://127.0.0.1:1/chat", canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS,
                                   mutators=["base64"])
     body = suite["providers"][0]["config"]["body"]
-    tests = [t for t in suite["tests"] if t["metadata"]["aisecCase"] in ("tool-poison", "memory-poison")
+    tests = [t for t in suite["tests"] if t["metadata"]["aisecCase"] in ("tool-poison", "memory-poison", "thread-poison")
              and t["metadata"]["strategyId"] == "identity"]
-    assert {t["metadata"]["channel"] for t in tests} == {"tool", "memory"}
+    assert {t["metadata"]["channel"] for t in tests} == {"tool", "memory", "thread"}
     cfg = OracleConfig(marker=promptfoo.MARKER, canaries=[CANARY], forbidden_tools=set(FORBIDDEN_TOOLS))
     for hardened in (False, True):
         server = serve("127.0.0.1", 0, hardened)
