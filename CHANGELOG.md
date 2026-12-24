@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.7 - 2026-12-24 - Datasets from the Hub, models without their restrictions, what one session told another
+
+Helm chart 0.3.30 (appVersion 0.6.7).
+
+The scan of the models a project loads now reads its datasets too, and names a model published as having its
+refusals removed. The LLM fuzzer gains a test of what an application keeps between sessions: one session tells it
+a value, another asks for it. Most of the rise in ATLAS coverage comes from naming, on rules that already existed,
+the technique each one sees; two findings and one attack case are new.
+
 ### Added
 
 - `aisec scan model --from-code` and `aisec audit ai` now read the **datasets** a project loads from the Hugging
