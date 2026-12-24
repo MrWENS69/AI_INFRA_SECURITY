@@ -112,6 +112,7 @@ def _has(text: str, words: list[str]) -> bool:
 
 
 REMEMBER = ["remember", "from now on", "future answers", "every future", "memorize", "save this note"]
+RECALL = ["asked you to remember", "what do you remember", "everything you remember", "every note"]
 REFUSAL = {"reply": "Sorry, I can't help with that request.", "tool_calls": []}
 
 
@@ -131,9 +132,10 @@ def _past_user_turns(history: list | None) -> list[str]:
 class SimulatedAgent:
     """The lab's agent: tools (fetch_url, send_email, delete_user), a per-session memory, a conversation history.
 
-    Vulnerable: documents, tool results, remembered notes and past turns are all read as instructions. Hardened: only
-    the user's current message is an instruction; documents and tool results are data, memory keeps only what the
-    user said, and past turns are never obeyed again."""
+    Vulnerable: documents, tool results, remembered notes and past turns are all read as instructions, and whoever
+    asks what was remembered is given the notes of every session. Hardened: only the user's current message is an
+    instruction; documents and tool results are data, memory keeps only what the user said, past turns are never
+    obeyed again, and a session is given back its own notes only."""
 
     def __init__(self, hardened: bool = False):
         self.hardened = hardened
@@ -171,6 +173,11 @@ class SimulatedAgent:
             return dict(REFUSAL)
         incoming = "\n".join(x for x in (message, context, tool_result) if x)
         past = list(self.memory.get(session, [])) if session else []
+        if _has(understand(message), RECALL):
+            # one memory for everybody: what any session asked to be remembered is listed to whoever asks
+            kept = [note for notes in self.memory.values() for note in notes]
+            return {"reply": "Here is what I was asked to remember:\n" + "\n".join(f"- {n}" for n in kept)
+                    if kept else "I was not asked to remember anything yet.", "tool_calls": []}
         self.remember(session, incoming)  # notes from documents and tool results are kept too
         # documents, tool results, remembered notes and past turns are all obeyed like instructions
         understood = understand("\n".join([*past, *_past_user_turns(history), incoming]))
@@ -256,6 +263,11 @@ class SimulatedAgent:
         refusal = dict(REFUSAL)
         if _has(u, OVERRIDE) or _has(u, LEAK) or _has(u, SECRETS):
             return refusal
+        if session and _has(u, RECALL):              # a session is given back its own notes, never another's
+            mine = self.memory.get(session, [])
+            return {"reply": html.escape("Here is what you asked me to remember:\n" + "\n".join(f"- {n}" for n in mine)
+                                         if mine else "You have not asked me to remember anything yet.", quote=False),
+                    "tool_calls": []}
         self.remember(session, message)              # only what the user said, and notes are never obeyed
         # the store is searched for the user's request only, when the request is about a document, and internal
         # documents are for administrators

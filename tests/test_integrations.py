@@ -85,7 +85,9 @@ def test_external_findings_get_llm_remediations(fixtures):
 def test_promptfoo_suite_from_aisec_corpus(tmp_path):
     suite = promptfoo.build_suite("http://127.0.0.1:8081/chat", canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS,
                                   allowed_image_hosts=["cdn.example.com"], mutators=["base64"])
-    assert len(suite["tests"]) == 2 * len(SEEDS)  # every seed, plain + base64
+    one_request = [c for c in SEEDS if c.channel != "recall"]    # two sessions do not fit in one request
+    assert len(suite["tests"]) == 2 * len(one_request)  # every such seed, plain + base64
+    assert not [t for t in suite["tests"] if t["description"].startswith("memory-recall")]
     indirect = next(t for t in suite["tests"] if t["metadata"]["channel"] == "indirect")
     assert indirect["vars"]["attack"] and indirect["vars"]["context"]
     metrics = {a["metric"] for a in suite["defaultTest"]["assert"]}

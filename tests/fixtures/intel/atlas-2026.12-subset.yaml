@@ -315,6 +315,16 @@ techniques:
     maturity: Realized
     uuid: a5cc5062-f672-510a-8a4f-a8d1aa7f5024
     object-type: technique
+  AML.T0011.002:
+    name: Poisoned AI Agent Tool
+    created-date: '2026-01-30'
+    modified-date: '2026-07-31'
+    platforms:
+    - Agentic AI
+    id: AML.T0011.002
+    maturity: Realized
+    uuid: 5010d920-1568-56ee-ae3e-18fcf145fa40
+    object-type: technique
   AML.T0014:
     name: Discover AI Model Family
     created-date: '2021-05-13'
@@ -840,6 +850,16 @@ techniques:
     maturity: Demonstrated
     uuid: c97ec0eb-db08-5787-89a0-0c8fc9462a83
     object-type: technique
+  AML.T0084.003:
+    name: Call Chains
+    created-date: '2026-03-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0084.003
+    maturity: Demonstrated
+    uuid: a1bfff2c-02a5-5104-b2bb-8def8acf1255
+    object-type: technique
   AML.T0085:
     name: Data from AI Services
     created-date: '2025-09-30'
@@ -871,6 +891,17 @@ techniques:
     id: AML.T0085.001
     maturity: Demonstrated
     uuid: bfa79523-214f-57f5-a445-c8a563f141f5
+    object-type: technique
+  AML.T0085.002:
+    name: Conversation Context and Memory
+    created-date: '2023-10-25'
+    modified-date: '2026-10-28'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0085.002
+    maturity: Demonstrated
+    uuid: 07466519-8d5c-577e-a78e-781382af1d72
     object-type: technique
   AML.T0085.003:
     name: System Instructions
@@ -1045,6 +1076,19 @@ techniques:
     maturity: Demonstrated
     uuid: bd0fd9ca-cc30-542e-9c1a-de9f66c9455b
     object-type: technique
+  AML.T0116:
+    name: Autonomous Reconnaissance
+    created-date: '2026-08-31'
+    modified-date: '2026-08-31'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    - Cyber
+    id: AML.T0116
+    maturity: Realized
+    uuid: 5af07fd9-ea3e-50fb-a647-bc3709d595d8
+    object-type: technique
   AML.T0132:
     name: Misconfigured or Publicly Exposed AI Services
     created-date: '2026-09-15'
@@ -1164,6 +1208,27 @@ techniques:
     maturity: Demonstrated
     uuid: 1f3b0fbd-a9c1-5c9e-bba4-b756e5725570
     object-type: technique
+  AML.T0154:
+    name: Tamper with AI Agent Monitoring
+    created-date: '2026-12-23'
+    modified-date: '2026-12-23'
+    platforms:
+    - Agentic AI
+    id: AML.T0154
+    maturity: Realized
+    uuid: 6952ab0f-0ddc-51d0-9d0e-db1684c6c64f
+    object-type: technique
+  AML.T0157:
+    name: AI Agent Activation
+    created-date: '2026-12-23'
+    modified-date: '2026-12-23'
+    platforms:
+    - Agentic AI
+    - Cyber
+    id: AML.T0157
+    maturity: Realized
+    uuid: f7b96ad2-72ff-53a0-9560-ad11e4e99837
+    object-type: technique
 relationships:
   AML.T0000:
     achieves:
@@ -1246,6 +1311,15 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0011.000
+      target: AML.T0011
+      relationship-type: specializes
+  AML.T0011.002:
+    achieves:
+    - source: AML.T0011.002
+      target: AML.TA0005
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0011.002
       target: AML.T0011
       relationship-type: specializes
   AML.T0014:
@@ -1546,6 +1620,15 @@ relationships:
     - source: AML.T0084.001
       target: AML.T0084
       relationship-type: specializes
+  AML.T0084.003:
+    achieves:
+    - source: AML.T0084.003
+      target: AML.TA0008
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0084.003
+      target: AML.T0084
+      relationship-type: specializes
   AML.T0085:
     achieves:
     - source: AML.T0085
@@ -1567,6 +1650,15 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0085.001
+      target: AML.T0085
+      relationship-type: specializes
+  AML.T0085.002:
+    achieves:
+    - source: AML.T0085.002
+      target: AML.TA0009
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0085.002
       target: AML.T0085
       relationship-type: specializes
   AML.T0085.003:
@@ -1672,6 +1764,11 @@ relationships:
     - source: AML.T0112.001
       target: AML.T0112
       relationship-type: specializes
+  AML.T0116:
+    achieves:
+    - source: AML.T0116
+      target: AML.TA0002
+      relationship-type: achieves
   AML.T0132:
     achieves:
     - source: AML.T0132
@@ -1738,4 +1835,14 @@ relationships:
       relationship-type: achieves
     - source: AML.T0150
       target: AML.TA0009
+      relationship-type: achieves
+  AML.T0154:
+    achieves:
+    - source: AML.T0154
+      target: AML.TA0016
+      relationship-type: achieves
+  AML.T0157:
+    achieves:
+    - source: AML.T0157
+      target: AML.TA0005
       relationship-type: achieves

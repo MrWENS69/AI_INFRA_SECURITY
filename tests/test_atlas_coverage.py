@@ -230,3 +230,10 @@ def test_hallucinated_packages_are_covered_by_garak_s_probe(atlas):
     """#540."""
     cov = coverage.atlas_coverage(atlas)
     assert "AML.T0062" in cov["detected"] and "AML.T0062" not in {u["id"] for u in cov["uncovered"]}
+
+
+def test_what_one_session_was_told_and_another_asks_for_is_tested(atlas):
+    """#539."""
+    cov = coverage.atlas_coverage(atlas)
+    assert coverage.tested()["AML.T0085.002"] == ["memory-recall"] and "AML.T0085.002" in cov["tested"]
+    assert not cov["stale"] and not cov["renamed"]

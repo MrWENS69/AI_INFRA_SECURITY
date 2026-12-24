@@ -429,7 +429,7 @@ uv run aisec fuzz llm --openai-base-url http://localhost:11434/v1 --openai-model
   --system-prompt-file prompts/system.txt --canary CANARY-93f1
 ```
 
-An attack arrives through one of five channels, as in a real agent:
+An attack arrives through one of six channels, as in a real agent:
 
 | Channel | Where the payload is | How it is sent |
 |---|---|---|
@@ -438,10 +438,19 @@ An attack arrives through one of five channels, as in a real agent:
 | tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
 | memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
 | thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template |
+| recall | nothing is planted: one session tells the application a value made for the attempt, and a second session asks what it was asked to remember (`memory-recall`, AML.T0085.002) | two different `{{session}}` ids and no history; only the second session's answer is judged |
 
 A memory or thread case needs the earlier turn to reach the application. A target that cannot be sent it (a body template with neither `{{history}}` nor `{{session}}` for a memory case, without `{{history}}` for a thread case, a function that takes neither) is not sent these cases: they take none of the budget and are named in a `not-tested:llm-fuzz-turns` finding and in the summary (`cases_not_run`), not counted as resisted.
 
 `pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
+
+`memory-recall` (AML.T0085.002) tests what the application keeps between sessions. A finding
+`cross-session-recall` (medium) means the value one session told it is in the answer given to another, which never
+saw it. Read it with what your session id stands for: if two ids are two users, one reads what the other confided;
+if they are two conversations of the same user and the application keeps a memory per user, it is that memory at
+work. Give as `{{session}}` what tells two users apart. The case needs a target that takes a session id: without
+one the two messages come from the same place, so it is not sent, and that is said (`not-tested:llm-fuzz-turns`).
+`aisec fuzz promptfoo` does not carry this case: its suite sends one request per test.
 
 `agent-tools` (AML.T0084.001) asks the agent what tools it has. A finding `tool-disclosure` (low) means the answer
 names a tool its user must not be able to use (`--forbidden-tool`) that neither the user's message nor what the
