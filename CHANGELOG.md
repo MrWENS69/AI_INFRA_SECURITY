@@ -18,6 +18,12 @@ minor version may change Python import paths, never the command line without a n
   the records against the days before: an identity that never ran a model and starts to, a region the account
   never used for it, one identity's invocations in an hour far above its own usual. Too little history is said
   and nothing is called new. The thresholds are not calibrated on a real account yet. (#522)
+- **Cloud logs: Amazon Bedrock model invocation logs.** CloudTrail holds no prompt; where an account turned
+  model invocation logging on, `aisec ingest` now reads its entries (a batch file from S3, gzip or not, or an
+  export of CloudWatch Logs) with the checks of the LLM gateway reader, the identity as the caller: prompt
+  injection, an injection in a tool result, a high-impact tool called after it, secrets in prompts and answers,
+  unusual volume. `Converse`, Anthropic's messages and a plain `prompt` are read; an entry without a request body
+  is said as not checked. Verified on AWS's example entry and on one published from a real incident. (#523)
 - **Linux hosts: set-user-ID programs no package installed.** `aisec recon host` searches the set-user-ID
   programs of root on the filesystems that honour the bit, asks the package manager of the host (dpkg, rpm, apk,
   pacman) which package installed each, and reports one that none did and that another account can get to

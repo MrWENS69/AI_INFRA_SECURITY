@@ -45,7 +45,8 @@ aws-bedrock-invocation-logging-deleted aws-bedrock-new-identity aws-bedrock-new-
 aws-bedrock-guardrail-removed aws-bedrock-guardrail-changed aws-bedrock-guardrail-intervened
 """.split()
 # informational rules: not a risk on their own, so no taxonomy
-NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable"}
+NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable",
+              "bedrock-invocation-log-no-content"}
 
 
 def _finding(rule, tags=(), source="test"):

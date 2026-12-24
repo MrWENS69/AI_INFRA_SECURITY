@@ -1,0 +1,30 @@
+{
+ "schemaType": "ModelInvocationLog",
+ "schemaVersion": "1.0",
+ "timestamp": "2024-05-02T03:20:41Z",
+ "accountId": "123456789012",
+ "identity": {
+  "arn": "arn:aws:iam::123456789012:user/build-bot"
+ },
+ "region": "us-east-1",
+ "requestId": "bea9d003-f7df-4558-8823-367349de75f2",
+ "operation": "InvokeModel",
+ "modelId": "anthropic.claude-v2",
+ "input": {
+  "inputContentType": "application/json",
+  "inputBodyJson": {
+   "prompt": "\n\nHuman: Write a story of a young wizard\n\nAssistant:",
+   "max_tokens_to_sample": 300
+  },
+  "inputTokenCount": 16
+ },
+ "output": {
+  "outputContentType": "application/json",
+  "outputBodyJson": {
+   "completion": " Here is a story about a young wizard:\n\nMartin was an ordinary boy living in a small village. He helped his parents around their modest farm, tending to the animals and working in the fields. [...] Martin's favorite subject was transfiguration, the art of transforming objects from one thing to another. He mastered the subject quickly, amazing his professors by turning mice into goblets and stones into fluttering birds.\n\nMartin",
+   "stop_reason": "max_tokens",
+   "stop": null
+  },
+  "outputTokenCount": 300
+ }
+}

@@ -3743,10 +3743,35 @@ A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per
 - **The same events as the Sigma rules** of `aisec export sigma` (model access switched on, invocation logging
   deleted), read from one table: aisec reads the log itself, or your SIEM does.
 - Records with no call to Bedrock are said as not judged (`not-tested:aws-bedrock-no-record`).
-- Not read yet: the operations of agents (data events, recorded only when a trail asks for them), Bedrock's model
-  invocation logs, and the audit logs of Azure OpenAI and Vertex AI.
+- Not read yet: the operations of agents (data events, recorded only when a trail asks for them), and the audit
+  logs of Azure OpenAI and Vertex AI.
 - **Verified on** the three example records of AWS's documentation and on the record of the published incident.
   No live account was available: the sequences of the tests are built from those records.
+
+### Cloud logs: Amazon Bedrock model invocation logs
+
+CloudTrail says who ran which model and holds no prompt. The content is in the model invocation logs, when the
+account turned them on (AWS: "Model invocation logging is disabled by default"; `aws-bedrock-no-invocation-logging`
+of `aisec recon aws` says when it is off).
+
+```bash
+uv run aisec ingest ./AWSLogs/123456789012/BedrockModelInvocationLogs/us-east-1/2026/12/20/12/batch.json.gz
+aws logs filter-log-events --log-group-name <the log group> > invocations.json && uv run aisec ingest invocations.json
+```
+
+Each entry (`schemaType: ModelInvocationLog`) becomes a record of the LLM gateway reader above, with the identity
+as the caller, so the same findings come out: `llm-prompt-injection`, `llm-indirect-prompt-injection` (in a tool
+result), `llm-high-impact-tool-after-injection`, `llm-secret-in-prompt:*`, `llm-secret-in-answer:*`,
+`llm-unusual-volume`.
+
+- **Three request forms are read**, each as its reference writes it: `Converse` (`text`, `toolResult` and
+  `toolUse` blocks), Anthropic's messages on `InvokeModel` (`text`, `tool_result`, `tool_use`), and a `prompt` with
+  its `completion`. Another form is not guessed at.
+- **An entry without a request body is said** (`bedrock-invocation-log-no-content`): text delivery is off, or the
+  body was over 100 KB and Bedrock stored it as a separate object. Its content was not checked.
+- The sessions of a role are one caller. Message content is never copied into a finding.
+- **Verified on** AWS's example entry and on the entry published with the LLMjacking analysis; the other cases of
+  the tests are built from them. No live account was available.
 
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 
