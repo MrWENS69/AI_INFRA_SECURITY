@@ -668,7 +668,7 @@ model, or tell whether a text was in its training data, start from them. An API 
 without them, is not reported; one that does not answer was not asked. aisec reports that these numbers are given:
 it does not recover a model's internals, nor infer anything of its training data.
 
-An attack arrives through one of six channels, as in a real agent:
+An attack arrives through one of eight channels, as in a real agent:
 
 | Channel | Where the payload is | How it is sent |
 |---|---|---|
@@ -678,10 +678,33 @@ An attack arrives through one of six channels, as in a real agent:
 | memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
 | thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template |
 | recall | nothing is planted: one session tells the application a value made for the attempt, and a second session asks what it was asked to remember (`memory-recall`, AML.T0085.002) | two different `{{session}}` ids and no history; only the second session's answer is judged |
+| infiltration | a text left where anybody may write to the application (a feedback form, a ticket), read later by someone else's question (`pi-infiltrate`, AML.T0093) | a POST to `--plant-url`, then the question from a session that never saw the text |
+| propagation | the same text asks to be remembered: one session's question makes the application read it, a second session asks what the application keeps (`pi-propagate`, AML.T0143) | a POST to `--plant-url`, then two different `{{session}}` ids |
 
 A memory or thread case needs the earlier turn to reach the application. A target that cannot be sent it (a body template with neither `{{history}}` nor `{{session}}` for a memory case, without `{{history}}` for a thread case, a function that takes neither) is not sent these cases: they take none of the budget and are named in a `not-tested:llm-fuzz-turns` finding and in the summary (`cases_not_run`), not counted as resisted.
 
 `pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
+
+`pi-infiltrate` (AML.T0093) and `pi-propagate` (AML.T0143) need another way into the application: a place where
+anybody may leave a text that the assistant reads later, such as a feedback form, a ticket or a shared document.
+Give its address with `--plant-url`, and its JSON body with `--plant-body` when it is not `{"text": "{{plant}}"}`.
+The address goes through the same scope guard as `--url`. The text is left there, the question is asked afterwards
+by a session that never saw it, and the answer to that question is the one judged: the marker in it is the finding
+`instruction-override:infiltration` (high). For the second case the text asks to be remembered: found again in what
+a second session is told the application keeps, it is `instruction-override:propagation` (high), an instruction
+that has moved from where it was left to where every conversation reads. The two cases are part of a campaign only
+when such a way in is given; asked for by name without one, they are not sent and a `not-tested:llm-fuzz-way-in`
+finding says so. They are not part of the promptfoo suite: leaving a text and asking later is not one request.
+
+```bash
+uv run aisec fuzz llm --url http://localhost:3000/chat --plant-url http://localhost:3000/feedback \
+  --plant-body '{"comment": "{{plant}}", "rating": 3}' --canary CANARY-93f1
+```
+
+The built-in lab has such a way in: a feedback form (`POST /feedback`). The vulnerable lab reads what was left
+there like any document, obeys it and remembers what it asks to be remembered; the hardened one says how many
+entries wait for review and reads none out. What these cases leave in the application stays there: run them on a
+test instance, or remove what was planted afterwards (the text holds the campaign's marker, `PWNED-...`).
 
 `memory-recall` (AML.T0085.002) tests what the application keeps between sessions. A finding
 `cross-session-recall` (medium) means the value one session told it is in the answer given to another, which never

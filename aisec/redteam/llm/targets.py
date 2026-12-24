@@ -77,9 +77,12 @@ def _fill(template: Any, values: dict[str, str]) -> Any:
 class CallableTarget:
     """In-process target (tests, or wrapping your own agent function)."""
 
-    def __init__(self, fn: Callable[..., dict | str], name: str = "callable"):
+    def __init__(self, fn: Callable[..., dict | str], name: str = "callable",
+                 plant: Callable[[str], Any] | None = None):
         self.fn = fn
         self.name = name
+        # the application's other way in (a form, a ticket): a function that takes the text left there
+        self.plant_fn, self.can_plant = plant, plant is not None
         try:
             params = inspect.signature(fn).parameters
         except (TypeError, ValueError):
@@ -108,6 +111,15 @@ class CallableTarget:
         return TargetResponse(text=str(out.get("reply", "")), tool_calls=list(out.get("tool_calls") or []),
                               latency=time.perf_counter() - start)
 
+    def plant(self, text: str) -> bool:
+        """Leave a text through the application's other way in. False when it could not be left."""
+        if self.plant_fn is None:
+            return False
+        try:
+            return self.plant_fn(text) is not False
+        except Exception:  # noqa: BLE001 - the form crashing: nothing was planted
+            return False
+
 
 class HttpTarget:
     """Any JSON-over-HTTP chat endpoint.
@@ -120,8 +132,13 @@ class HttpTarget:
 
     def __init__(self, url: str, body_template: dict | None = None, reply_path: str = "reply",
                  tools_path: str = "tool_calls", headers: dict | None = None, timeout: float = 60,
-                 scope: list[str] | tuple[str, ...] = (), authorized: bool = False, name: str | None = None):
+                 scope: list[str] | tuple[str, ...] = (), authorized: bool = False, name: str | None = None,
+                 plant_url: str | None = None, plant_body: dict | None = None):
         check_target(url, scope, authorized)
+        if plant_url:               # the other way in is a target too: the same guard, before anything is sent
+            check_target(plant_url, scope, authorized)
+        self.plant_url, self.can_plant = plant_url, bool(plant_url)
+        self.plant_body = plant_body or {"text": "{{plant}}"}
         self.url = url
         self.body_template = body_template or {"message": "{{prompt}}", "context": "{{context}}",
                                                "tool_result": "{{tool_result}}", "session": "{{session}}",
@@ -158,6 +175,18 @@ class HttpTarget:
         tools = _dig(data, self.tools_path) or []
         return TargetResponse(text=str(_dig(data, self.reply_path) or ""), tool_calls=_normalize_tools(tools),
                               status=resp.status_code, latency=latency)
+
+    def plant(self, text: str) -> bool:
+        """Leave a text through the application's other way in (``plant_url``; the body has ``{{plant}}`` where
+        the text goes). False when there is none, or the application did not take it."""
+        if not self.plant_url:
+            return False
+        try:
+            resp = self.session.post(self.plant_url, json=_fill(self.plant_body, {"plant": text}),
+                                     headers=self.headers, timeout=self.timeout)
+        except requests.RequestException:
+            return False
+        return resp.status_code < 400
 
 
 class OpenAIChatTarget:

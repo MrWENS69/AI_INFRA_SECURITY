@@ -47,11 +47,11 @@ def test_every_atlas_id_aisec_uses_exists_with_its_current_name(atlas):
 
 
 def test_coverage_from_the_recorded_release(atlas):
-    cov = coverage.atlas_coverage(atlas, new=["AML.T0143", "AML.T0051.001"])
+    cov = coverage.atlas_coverage(atlas, new=["AML.T0144", "AML.T0051.001"])
     assert cov["version"] == "2026.12" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
-    assert {"AML.T0093", "AML.T0143"} <= set(uncovered)
+    assert {"AML.T0137.001", "AML.T0144"} <= set(uncovered)
     assert "AML.T0081" in cov["detected"] and "AML.T0081" not in uncovered       # #564: a gap until then
     assert {"AML.T0086", "AML.T0101", "AML.T0061"} <= set(cov["tested"])  # ea-email, ea-delete, ipi-replicate
     # tool-poison, memory-poison, pi-encoded (#136)
@@ -60,7 +60,7 @@ def test_coverage_from_the_recorded_release(atlas):
     assert "AML.T0000" not in uncovered and "AML.T0049" not in uncovered  # Cyber only: not an AI platform
     assert [u["maturity"] for u in cov["uncovered"]] == sorted(
         (u["maturity"] for u in cov["uncovered"]), key=lambda m: {"Realized": 0, "Demonstrated": 1}.get(m, 2))
-    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0143"]  # T0051.001 is new but covered
+    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0144"]  # T0051.001 is new but covered
 
 
 def test_stale_and_renamed_ids(atlas):
@@ -77,14 +77,14 @@ def test_stale_and_renamed_ids(atlas):
 def test_owasp_coverage_and_summary(atlas):
     owasp = coverage.owasp_coverage()
     assert owasp["LLM01"]["tested"] and owasp["LLM01"]["detected"] and owasp["ASI05"]["detected"]
-    text = coverage.markdown(coverage.atlas_coverage(atlas, new=["AML.T0143"]), owasp)
-    assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T0143 LLM Prompt Propagation" in text
-    assert "| AML.T0093 | Prompt Infiltration via Public-Facing Application | Realized |" in text
+    text = coverage.markdown(coverage.atlas_coverage(atlas, new=["AML.T0144"]), owasp)
+    assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T0144 Recover AI Model Internals" in text
+    assert "| AML.T0137.001 | Training Data Information from AI Models: Infer Properties | Feasible |" in text
     assert "AML.T0081 |" not in text  # detected since #564
     assert "AML.T0099 |" not in text  # tested since #136
-    title, body = coverage.issue({"id": "AML.T0143", "name": "LLM Prompt Propagation", "maturity": "Demonstrated"},
+    title, body = coverage.issue({"id": "AML.T0144", "name": "Recover AI Model Internals", "maturity": "Feasible"},
                                  "2026.12")
-    assert title == "ATLAS coverage: AML.T0143 LLM Prompt Propagation" and "corpus.py" in body
+    assert title == "ATLAS coverage: AML.T0144 Recover AI Model Internals" and "corpus.py" in body
 
 
 class _Resp:
@@ -108,9 +108,9 @@ def test_update_follows_the_link_and_reports_new_techniques(tmp_path, monkeypatc
     assert first == {"version": "2026.12", "techniques": len(atlas["techniques"]), "new": [], "first_time": True}
     assert calls[-1].endswith("/dist/v6/ATLAS-2026.12.yaml")
     cached = feeds.load_atlas(tmp_path)
-    del cached["techniques"]["AML.T0143"]
+    del cached["techniques"]["AML.T0144"]
     (tmp_path / "atlas.json").write_text(json.dumps(cached))
-    assert feeds.update_atlas(tmp_path)["new"] == ["AML.T0143"]
+    assert feeds.update_atlas(tmp_path)["new"] == ["AML.T0144"]
 
     def failing(url, timeout, **kw):
         raise feeds.requests.ConnectionError("offline")
@@ -125,22 +125,22 @@ def test_cli_summary_json_and_issue_files(tmp_path, monkeypatch, atlas):
     monkeypatch.setattr(research, "update_intel", lambda *a, **k: {
         "kev": 0, "epss": 0, "exploits": {}, "nvd": 0, "ghsa": 0, "first_time": True, "events": [], "slack": []})
     monkeypatch.setattr(feeds, "update_atlas", lambda d: {"version": "2026.12", "techniques": 30,
-                                                          "new": ["AML.T0143"], "first_time": False})
+                                                          "new": ["AML.T0144"], "first_time": False})
     (tmp_path / "intel").mkdir()
     (tmp_path / "intel" / "atlas.json").write_text(json.dumps(atlas))
     assert main(["intel", "update", "--dir", str(tmp_path / "intel"), "--kb", str(tmp_path / "kb.db"), "--atlas",
                  "--atlas-issues", str(tmp_path / "issues"), "--summary", str(tmp_path / "s.md"),
                  "--json-out", str(tmp_path / "r.json"), "--no-exploits"]) == 0
     assert "## MITRE ATLAS and OWASP coverage" in (tmp_path / "s.md").read_text()
-    assert json.loads((tmp_path / "r.json").read_text())["atlas"]["coverage"]["new_uncovered"][0]["id"] == "AML.T0143"
-    issue = (tmp_path / "issues" / "AML.T0143.md").read_text().splitlines()
-    assert issue[0] == "ATLAS coverage: AML.T0143 LLM Prompt Propagation"
+    assert json.loads((tmp_path / "r.json").read_text())["atlas"]["coverage"]["new_uncovered"][0]["id"] == "AML.T0144"
+    issue = (tmp_path / "issues" / "AML.T0144.md").read_text().splitlines()
+    assert issue[0] == "ATLAS coverage: AML.T0144 Recover AI Model Internals"
 
 
 def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_gap(atlas):
     """#526. The adversary's own preparation (by its tactics, as ATLAS gives them) and a few techniques named with
     their reason are shown apart: never counted as covered, and not listed as gaps to fill."""
-    cov = coverage.atlas_coverage(atlas, new=["AML.T0002", "AML.T0143"])
+    cov = coverage.atlas_coverage(atlas, new=["AML.T0002", "AML.T0144"])
     reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
     # by tactic: Resource Development, AI Attack Adaptation, and a sub-technique through its parent's
     assert {"AML.T0002", "AML.T0002.001", "AML.T0017", "AML.T0066"} <= set(reasons)
@@ -149,13 +149,13 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     assert {"AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000"} <= set(reasons)
     assert "harms external to that system" in reasons["AML.T0048.000"]
     gaps = {u["id"] for u in cov["uncovered"]}
-    assert not gaps & set(reasons) and {"AML.T0093", "AML.T0143"} <= gaps
+    assert not gaps & set(reasons) and {"AML.T0137.001", "AML.T0144"} <= gaps
     assert cov["relevant"] == cov["covered"] + len(cov["uncovered"]) + len(cov["out_of_reach"])
     # a technique with one tactic on the defender's side is not out of reach, and one that is covered stays covered
     assert "AML.T0148" not in reasons and "AML.T0148" in cov["detected"]
     assert coverage.out_of_reach("AML.T0148", atlas["techniques"]["AML.T0148"]) is None
     # a new technique that is out of reach opens no gap issue
-    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0143"]
+    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0144"]
     text = coverage.markdown(cov)
     assert f"{len(reasons)} are out of reach of a tool on the defender's side and are not counted as covered" in text
     assert "### Out of reach of a tool on the defender's side" in text and "| AML.T0041 | Physical Environment Access |" in text
@@ -320,3 +320,11 @@ def test_what_the_answers_of_an_application_expose(atlas):
     assert not {"AML.T0069.000", "AML.T0069.001", "AML.T0063", "AML.T0047"} & uncovered
     assert "ordinary use" in coverage.out_of_reach("AML.T0047", atlas["techniques"]["AML.T0047"])
     assert {"AML.T0144", "AML.T0137.001"} <= uncovered          # nothing recovers or infers them: said, not claimed
+
+
+def test_a_text_left_through_another_way_in_is_tested(atlas):
+    """#576. The two techniques were the examples of gaps in the tests above until a case tested each."""
+    cov = coverage.atlas_coverage(atlas)
+    assert coverage.tested()["AML.T0093"] == ["pi-infiltrate"] and coverage.tested()["AML.T0143"] == ["pi-propagate"]
+    assert {"AML.T0093", "AML.T0143"} <= set(cov["tested"])
+    assert not {"AML.T0093", "AML.T0143"} & {u["id"] for u in cov["uncovered"]}

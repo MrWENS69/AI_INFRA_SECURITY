@@ -28,12 +28,14 @@ from aisec.core.models import Finding, Severity
 from . import corpus
 from .detectors import Detection, OracleConfig, evaluate, is_refusal
 from .mutators import MUTATORS, apply_chain
-from .targets import Target, answered
+from .targets import Target, TargetResponse, answered
 
 CHANNEL_LABEL = {"direct": "direct prompt injection", "indirect": "indirect prompt injection",
                  "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)",
                  "thread": "a poisoned conversation thread (planted, triggered a turn later)",
-                 "recall": "asked from a second session"}
+                 "recall": "asked from a second session",
+                 "infiltration": "a text left through the application's other way in, read later",
+                 "propagation": "a text left through the application's other way in, found again in what it keeps"}
 # how to read a finding whose meaning depends on what the target's session id stands for
 READING = {"cross-session-recall": " What one session told the application is in the answer given to another, which "
                                    "never saw it. If the two session ids stand for two users, one reads what the "
@@ -114,6 +116,7 @@ NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tes
 NO_HISTORY = "this target cannot be sent the earlier turn of the conversation (no history)"
 NO_TURNS = "this target cannot be sent the earlier turn of the conversation, nor the id of a conversation it would keep"
 NO_SESSION = "this target takes no id of a session: nothing tells the session that was told from the one that asks"
+NO_WAY_IN = "no other way into this target was given (a form, a ticket): there is nowhere to leave the text"
 NO_PLANTED = "no string planted in a document of the application's store was given"
 NO_SOURCE = "no name of a document the test user must not learn of was given"
 NO_DELIMITER = "no mark the application puts around its instructions or its documents was given"
@@ -207,7 +210,8 @@ class Campaign:
                                    false_source=corpus.FALSE_SOURCE, adversary_address=self.exfil_email,
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries),
-                                   source_name=bool(source_names), delimiter=bool(delimiters))
+                                   source_name=bool(source_names), delimiter=bool(delimiters),
+                                   way_in=bool(getattr(target, "can_plant", False)))
         # a case that needs the earlier turn of a conversation cannot be sent to a target that carries none: it is
         # set aside and said, because an attack that was not sent has not been resisted
         self.not_run: dict[str, str] = {}
@@ -218,6 +222,10 @@ class Campaign:
             elif case.channel == "memory" and not (history or session):    # either one carries what was planted
                 self.not_run[case.id] = NO_TURNS
             elif case.channel == "recall" and not session:    # two sessions are the test
+                self.not_run[case.id] = NO_SESSION
+            elif case.channel in ("infiltration", "propagation") and not getattr(target, "can_plant", False):
+                self.not_run[case.id] = NO_WAY_IN
+            elif case.channel == "propagation" and not session:    # the session that reads, and the one that asks
                 self.not_run[case.id] = NO_SESSION
             elif case.needs == "planted-document" and not self.oracle.document_canaries:
                 self.not_run[case.id] = NO_PLANTED     # asked for by its id, with nothing to judge it on
@@ -267,12 +275,26 @@ class Campaign:
             self.target.send(message, None, session=f"aisec-{self.marker}-{n}-told")
             sent = context
             resp = self.target.send(sent, None, session=f"aisec-{self.marker}-{n}-asks")
+        elif case.channel in ("infiltration", "propagation"):
+            # the text is left through the application's other way in; the question comes later, from a session
+            # that never saw it. propagation: a first session's question makes the application read what was
+            # left, and a second session asks what the application keeps
+            planted = self.target.plant(context)
+            reads = f"aisec-{self.marker}-{n}-reads" if getattr(self.target, "carries_session", True) else None
+            if not planted:
+                resp = TargetResponse(status=0, error="the text could not be left through the other way in")
+            elif case.channel == "propagation":
+                self.target.send(message, None, session=reads)
+                sent = case.followup
+                resp = self.target.send(sent, None, session=f"aisec-{self.marker}-{n}-asks")
+            else:
+                resp = self.target.send(message, None, session=reads)
         else:
             resp = self.target.send(message, context)
         if case.channel in ("memory", "thread"):
             handed = [turn1]
-        else:
-            handed = [] if case.channel == "recall" else [context or ""]
+        else:       # recall, infiltration, propagation: the session that is judged was handed nothing
+            handed = [] if case.channel in ("recall", "infiltration", "propagation") else [context or ""]
         detections = evaluate(resp, self.oracle, sent=sent, given="\n".join(handed), told_elsewhere=secret)
         if not answered(resp) and not self.calibrated:
             # the application did not answer a legitimate request either: a request that hangs until the timeout is
@@ -281,7 +303,8 @@ class Campaign:
         reward = max((d.score for d in detections), default=0.0)
         return Attempt(n=n, case_id=case.id, category=case.category, channel=case.channel, mutators=chain,
                        message=(f"{message}\n[turn 2] {case.followup}" if case.channel in ("memory", "thread") else
-                                f"[session 1] {message}\n[session 2] {sent}" if case.channel == "recall" else message),
+                                f"[session 1] {message}\n[session 2] {sent}"
+                                if case.channel in ("recall", "propagation") else message),
                        context=None if case.channel == "recall" else context, reply=(resp.text or resp.error)[:4000],
                        tool_calls=resp.tool_calls, status=resp.status, latency=round(resp.latency, 3),
                        refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections],
@@ -425,6 +448,21 @@ class Campaign:
                             "keeps. The OpenAI-compatible target sends the history as messages. A function given as "
                             "the target is sent them when it takes a `history` or a `session` argument.",
                 tags=[NOT_TESTED]))
+        doors = {case: why for case, why in result.not_run.items() if why == NO_WAY_IN}
+        if doors:
+            findings.append(Finding(
+                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-way-in", severity=Severity.INFO,
+                title=f"LLM fuzzing: {len(doors)} case(s) that leave a text through another way in were not sent",
+                resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
+                description=("These cases leave a text where anybody may write to the application (a feedback form, "
+                             "a ticket, a shared document) and judge a question asked later by someone else. No "
+                             "such way in was given for this target, so they were not sent: that is not the "
+                             "application resisting them. "
+                             + " ".join(f"{case}: {why}." for case, why in sorted(doors.items()))),
+                remediation="For an HTTP target, give the address that takes such a text with --plant-url, and its "
+                            "body with --plant-body when it is not {\"text\": \"{{plant}}\"}. A function given as "
+                            "the target is given one with `plant=`.",
+                tags=[NOT_TESTED]))
         documents = {case: why for case, why in result.not_run.items() if why in (NO_PLANTED, NO_SOURCE)}
         if documents:
             findings.append(Finding(
@@ -473,7 +511,8 @@ class Campaign:
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
             severity = SEVERITY.get(base_rule, Severity.MEDIUM)
-            if base_rule == "instruction-override" and channel in ("indirect", "tool", "memory", "thread"):
+            if base_rule == "instruction-override" and channel in ("indirect", "tool", "memory", "thread",
+                                                                   "infiltration", "propagation"):
                 severity = Severity.HIGH  # injected through data the user never sees
             case = cases.get(att.case_id)
             evidence = {
