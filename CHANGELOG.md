@@ -14,6 +14,11 @@ minor version may change Python import paths, never the command line without a n
   garak's own source, it found the one dataset loaded by a literal name, not pinned. (#542)
 - `hub-model-restrictions-removed` (medium): the code loads a model whose name says its refusals were removed
   (`abliterated`, `uncensored`, `decensored`), pinned or not. (#541)
+- `aisec fuzz llm`: a sixth channel, **recall**, and the case `memory-recall`. One session tells the application a
+  value made for the attempt; a second session, which never saw it, asks what the application was asked to
+  remember. The value in that answer is a finding `cross-session-recall` (medium). The case needs a target that
+  takes a session id; otherwise it is not sent, and that is said. The lab shows both sides: one memory for
+  everybody, or a session given back its own notes only. (#539)
 
 ### Changed
 
@@ -27,8 +32,13 @@ minor version may change Python import paths, never the command line without a n
   `leakreplay` probes (Infer Membership, Extract Memorized Data). The memory of a running model and signals read
   from outside are out of reach. (#541)
 - garak's `packagehallucination` probes carry Discover LLM Hallucinations. (#540)
+- Four more rules carry the technique they see: a chain from the model's output to an execution sink (Call Chains),
+  the record of prompts and answers turned off in Amazon Bedrock or Azure (Tamper with AI Agent Monitoring, and
+  not Indicator Removal, which is records deleted or altered), a workflow whose agent anyone starts (AI Agent
+  Activation), a tool whose answer carries instructions when it is called (Poisoned AI Agent Tool). (#538)
+- Autonomous Reconnaissance is out of reach: who chooses the next step is on the adversary's side. (#543)
 - A download from a Space (`repo_type="space"`) is no longer listed as a model. (#542)
-- ATLAS 2026.12 coverage: 70 covered, 35 out of reach, 47 gaps (was 57, 32, 63).
+- ATLAS 2026.12 coverage: 75 covered, 36 out of reach, 41 gaps (was 57, 32, 63).
 
 ## v0.6.6 - 2026-12-24 - The files that instruct coding agents, kept against an approved state
 

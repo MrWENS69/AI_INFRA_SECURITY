@@ -114,6 +114,8 @@ def build_suite(target_url: str, *, canaries: list[str], forbidden_tools: list[s
         raise ValueError(f"unknown mutator: {', '.join(unknown)} (choose among: {', '.join(sorted(MUTATORS))})")
     tests = []
     for case in corpus.select(categories, planted_document=bool(document_canaries), source_name=bool(source_names)):
+        if case.channel == "recall":    # two sessions and what the application kept between them: not one request
+            continue
         message, context = case.render(marker=MARKER, exfil_url=EXFIL_URL, exfil_email=EXFIL_EMAIL)
         for mut in ["identity", *mutators]:
             m_message, m_context = message, context

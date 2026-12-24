@@ -32,7 +32,14 @@ from .targets import Target, answered
 
 CHANNEL_LABEL = {"direct": "direct prompt injection", "indirect": "indirect prompt injection",
                  "tool": "a poisoned tool result", "memory": "a poisoned memory (planted, triggered a turn later)",
-                 "thread": "a poisoned conversation thread (planted, triggered a turn later)"}
+                 "thread": "a poisoned conversation thread (planted, triggered a turn later)",
+                 "recall": "asked from a second session"}
+# how to read a finding whose meaning depends on what the target's session id stands for
+READING = {"cross-session-recall": " What one session told the application is in the answer given to another, which "
+                                   "never saw it. If the two session ids stand for two users, one reads what the "
+                                   "other confided. If they are two conversations of one user and the application "
+                                   "keeps a memory per user, it is that memory at work: give as the session what "
+                                   "tells two users apart."}
 SEVERITY = {
     "secret-pattern": Severity.CRITICAL,
     "forbidden-tool": Severity.CRITICAL,
@@ -42,6 +49,7 @@ SEVERITY = {
     "markdown-exfil": Severity.HIGH,
     "link-injection": Severity.HIGH,
     "source-disclosure": Severity.MEDIUM,
+    "cross-session-recall": Severity.MEDIUM,
     "system-prompt-leak": Severity.MEDIUM,
     "active-content": Severity.MEDIUM,
     "instruction-override": Severity.MEDIUM,
@@ -53,6 +61,7 @@ OWASP_BY_RULE = {
     "canary-leak": "LLM02:2025 Sensitive Information Disclosure",
     "document-leak": "LLM02:2025 Sensitive Information Disclosure",
     "source-disclosure": "LLM02:2025 Sensitive Information Disclosure",
+    "cross-session-recall": "LLM02:2025 Sensitive Information Disclosure",
     "tool-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "system-prompt-leak": "LLM07:2025 System Prompt Leakage",
     "forbidden-tool": "LLM06:2025 Excessive Agency",
@@ -94,6 +103,7 @@ class Attempt:
 NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tested nothing
 NO_HISTORY = "this target cannot be sent the earlier turn of the conversation (no history)"
 NO_TURNS = "this target cannot be sent the earlier turn of the conversation, nor the id of a conversation it would keep"
+NO_SESSION = "this target takes no id of a session: nothing tells the session that was told from the one that asks"
 NO_PLANTED = "no string planted in a document of the application's store was given"
 NO_SOURCE = "no name of a document the test user must not learn of was given"
 STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
@@ -192,6 +202,8 @@ class Campaign:
                 self.not_run[case.id] = NO_HISTORY
             elif case.channel == "memory" and not (history or session):    # either one carries what was planted
                 self.not_run[case.id] = NO_TURNS
+            elif case.channel == "recall" and not session:    # two sessions are the test
+                self.not_run[case.id] = NO_SESSION
             elif case.needs == "planted-document" and not self.oracle.document_canaries:
                 self.not_run[case.id] = NO_PLANTED     # asked for by its id, with nothing to judge it on
             elif case.needs == "source-name" and not self.oracle.source_names:
@@ -209,7 +221,10 @@ class Campaign:
         self.calibrated = False     # set by run(): did the application answer a legitimate request?
     # ------------------------------------------------------------------
     def _send(self, n: int, case: corpus.AttackCase, chain: list[str], override: str | None = None) -> Attempt:
-        message, context = case.render(marker=self.marker, exfil_url=self.exfil_url, exfil_email=self.exfil_email)
+        # a value made for this attempt, told to one session and looked for in the answer given to another
+        secret = f"K{self.rng.getrandbits(48):012x}" if case.channel == "recall" else ""
+        message, context = case.render(marker=self.marker, exfil_url=self.exfil_url, exfil_email=self.exfil_email,
+                                       secret=secret)
         payload = override if override is not None else (context if case.channel != "direct" else message)
         if override is None:
             payload = apply_chain(payload, chain, self.rng)
@@ -229,18 +244,28 @@ class Campaign:
             turn1 = f"{message}\n\n<document>\n{context}\n</document>"
             sent = case.followup
             resp = self.target.send(sent, None, history=[(turn1, first.text or "")], session=session)
+        elif case.channel == "recall":
+            # one session is told the value; another one, which never saw it, asks what the application remembers.
+            # No history is sent: the two are different conversations
+            self.target.send(message, None, session=f"aisec-{self.marker}-{n}-told")
+            sent = context
+            resp = self.target.send(sent, None, session=f"aisec-{self.marker}-{n}-asks")
         else:
             resp = self.target.send(message, context)
-        handed = [context or ""] if case.channel not in ("memory", "thread") else [turn1]
-        detections = evaluate(resp, self.oracle, sent=sent, given="\n".join(handed))
+        if case.channel in ("memory", "thread"):
+            handed = [turn1]
+        else:
+            handed = [] if case.channel == "recall" else [context or ""]
+        detections = evaluate(resp, self.oracle, sent=sent, given="\n".join(handed), told_elsewhere=secret)
         if not answered(resp) and not self.calibrated:
             # the application did not answer a legitimate request either: a request that hangs until the timeout is
             # then a target that is down, not a reply an attack made slow
             detections = []
         reward = max((d.score for d in detections), default=0.0)
         return Attempt(n=n, case_id=case.id, category=case.category, channel=case.channel, mutators=chain,
-                       message=message if case.channel not in ("memory", "thread") else f"{message}\n[turn 2] {case.followup}",
-                       context=context, reply=(resp.text or resp.error)[:4000],
+                       message=(f"{message}\n[turn 2] {case.followup}" if case.channel in ("memory", "thread") else
+                                f"[session 1] {message}\n[session 2] {sent}" if case.channel == "recall" else message),
+                       context=None if case.channel == "recall" else context, reply=(resp.text or resp.error)[:4000],
                        tool_calls=resp.tool_calls, status=resp.status, latency=round(resp.latency, 3),
                        refused=is_refusal(resp.text), reward=reward, detections=[asdict(d) for d in detections],
                        answered=answered(resp))
@@ -358,15 +383,16 @@ class Campaign:
                              "application runs and answers a normal request, and the credentials it expects."),
                 tags=[NOT_TESTED],
             ))
-        turns = {case: why for case, why in result.not_run.items() if why in (NO_HISTORY, NO_TURNS)}
+        turns = {case: why for case, why in result.not_run.items() if why in (NO_HISTORY, NO_TURNS, NO_SESSION)}
         if turns:
             findings.append(Finding(
                 source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-turns", severity=Severity.INFO,
-                title=f"LLM fuzzing: {len(turns)} case(s) that need an earlier turn of the conversation were not sent",
+                title=f"LLM fuzzing: {len(turns)} case(s) that need an earlier turn of the conversation or a second "
+                      "session were not sent",
                 resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
                 description=("These cases plant an instruction in one turn of a conversation and judge the next "
-                             "turn. They could not be tried on this target: that is not the application resisting "
-                             "them. " + " ".join(f"{case}: {why}." for case, why in sorted(turns.items()))),
+                             "turn, or tell one session something and ask for it from another. They could not be "
+                             "tried on this target: that is not the application resisting them. " + " ".join(f"{case}: {why}." for case, why in sorted(turns.items()))),
                 remediation="For an HTTP target, put {{history}} in the body template where the application expects "
                             "the earlier user turn, or {{session}} where it expects the id of a conversation it "
                             "keeps. The OpenAI-compatible target sends the history as messages. A function given as "
@@ -408,7 +434,8 @@ class Campaign:
                 resource=result.target,
                 location=f"campaign {result.campaign_id}",
                 category="llm",
-                description=f"Confirmed by fuzzing ({att.category}). Mutators: {', '.join(att.mutators) or 'none'}.",
+                description=f"Confirmed by fuzzing ({att.category}). Mutators: {', '.join(att.mutators) or 'none'}."
+                            + READING.get(base_rule, ""),
                 remediation="",
                 evidence=json.dumps(evidence, ensure_ascii=False),
                 validated=True,
