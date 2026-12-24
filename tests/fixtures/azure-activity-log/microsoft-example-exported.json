@@ -1,0 +1,43 @@
+{
+ "records": [
+  {
+   "time": "2019-01-21T22:14:26.9792776Z",
+   "resourceId": "/subscriptions/s1/resourceGroups/MSSupportGroup/providers/microsoft.support/supporttickets/123456112305841",
+   "operationName": "microsoft.support/supporttickets/write",
+   "category": "Write",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.Created",
+   "durationMs": 2826,
+   "callerIpAddress": "198.51.100.11",
+   "correlationId": "aaaa6666-bb77-8888-99cc-000000dddddd",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/bbbb1b1b-cc2c-dd3d-ee4e-ffffff5f5f5f/resourceGroups/rg-001/providers/Microsoft.Storage/storageAccounts/       msftstorageaccount",
+     "action": "Microsoft.Storage/storageAccounts/listAccountSas/action",
+     "evidence": {
+      "role": "Azure Eventhubs Service Role",
+      "roleAssignmentScope": "/subscriptions/bbbb1b1b-cc2c-dd3d-ee4e-ffffff5f5f5f",
+      "roleAssignmentId": "123abc2a6c314b0ab03a891259123abc",
+      "roleDefinitionId": "123456789de042a6a64b29b123456789",
+      "principalId": "abcdef038c6444c18f1c31311fabcdef",
+      "principalType": "ServicePrincipal"
+     }
+    },
+    "claims": {
+     "aud": "https://management.core.windows.net/",
+     "iss": "https://sts.windows.net/bbbbcccc-1111-dddd-2222-eeee3333ffff/",
+     "ver": "1.0",
+     "appid": "11112222-bbbb-3333-cccc-4444dddd5555",
+     "appidacr": "2",
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "admin@example.com"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "Created",
+    "serviceRequestId": "eeeeeeee-4444-5555-6666-ffffffffffff"
+   }
+  }
+ ]
+}

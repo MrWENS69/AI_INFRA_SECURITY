@@ -44,6 +44,8 @@ aws-bedrock-access-probed aws-bedrock-invocation-denied aws-bedrock-model-access
 aws-bedrock-invocation-logging-deleted aws-bedrock-new-identity aws-bedrock-new-region aws-bedrock-usage-jump
 aws-bedrock-guardrail-removed aws-bedrock-guardrail-changed aws-bedrock-guardrail-intervened
 dns-ai-provider-new dns-ai-model-hub-new flow-ai-service-reached-from-internet
+azure-ai-keys-listed azure-ai-key-regenerated azure-ai-deployment-created azure-ai-content-filter-changed
+azure-ai-content-filter-removed azure-ai-logging-removed azure-ai-new-identity
 """.split()
 # informational rules: not a risk on their own, so no taxonomy
 NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable",

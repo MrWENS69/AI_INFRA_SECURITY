@@ -2,7 +2,7 @@
 
 Cloud logs are delivered to a bucket as many small files, and a bucket is synced to a folder with the cloud's own
 tool (``aws s3 sync <bucket> <folder>``, for one). The folder holds one kind of log: AWS CloudTrail, the DNS query
-logs of a network, or VPC Flow Logs.
+logs of a network, VPC Flow Logs, or exported Azure Activity log files.
 
 The whole folder is read at each run, not only what was added: what is new in these logs (an identity that never
 ran a model, a workload that starts to ask for a model provider) is told against the days before, so those days
@@ -30,6 +30,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     findings = ingest.load_log_folder(folder)
     if findings is None:
         raise RuntimeError(f"{folder}: no log file that aisec reads in this folder (AWS CloudTrail, DNS query logs, "
-                           "VPC Flow Logs). Nothing was read: this is not a folder with nothing to report.")
+                           "VPC Flow Logs, Azure Activity log). Nothing was read: this is not a folder with nothing "
+                           "to report.")
     ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
     return ctx.out
