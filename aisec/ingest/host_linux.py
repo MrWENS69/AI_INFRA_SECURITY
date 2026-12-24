@@ -403,15 +403,23 @@ def _suid(suid: dict | None, files: dict, add: Callable, not_looked_at: Callable
     package manager installed those of the system and knows each; one it does not know is a tool put there by hand,
     by an installer outside the packages, or by someone who wanted a way back. Not reported: a program only root
     can get to (a folder above it does not let the others through), which is no way to root for another account.
-    The search has a time limit and leaves out the filesystems mounted nosuid, where the bit has no effect
-    (mount(8): "Do not honor set-user-ID and set-group-ID bits")."""
+    The folders where programs usually are are searched first, then the rest of the disks; each search has a time
+    limit, and the filesystems mounted nosuid are left out: the bit has no effect there (mount(8): "Do not honor
+    set-user-ID and set-group-ID bits")."""
     if suid is None:
         return
-    title = "Linux host: the set-user-ID programs were not all looked at"
-    if not suid.get("finished"):
-        not_looked_at("suid", title, "The search for set-user-ID programs did not finish (its time limit, or a host "
-                      f"without find or timeout): {suid.get('found') or 0} program(s) were seen before it stopped, "
-                      "and others may exist.")
+    seen = f"{suid.get('found') or 0} program(s) were seen"
+    after = f" after {suid['seconds']} s" if suid.get("seconds") is not None else ""
+    if not suid.get("usual"):
+        not_looked_at("suid", "Linux host: the set-user-ID programs were not looked at",
+                      "The search of the folders where programs usually are did not finish (its time limit, or a "
+                      f"host without find or timeout): {seen}, and others may exist.")
+    elif not suid.get("finished"):
+        not_looked_at("suid", "Linux host: the set-user-ID programs were looked for where programs usually are, not "
+                      "on the whole disk", "The folders where programs usually are (/usr/bin, /usr/sbin, /usr/lib, "
+                      "/usr/libexec, /usr/local/bin, /usr/local/sbin, /bin, /sbin) were searched. The search of the "
+                      f"rest of the disks did not finish within its time limit (stopped{after}): {seen}, and one "
+                      "placed elsewhere was not looked for.")
     if not suid.get("managers"):
         if suid.get("programs"):
             not_looked_at("suid-packages", "Linux host: which package installed the set-user-ID programs was not "

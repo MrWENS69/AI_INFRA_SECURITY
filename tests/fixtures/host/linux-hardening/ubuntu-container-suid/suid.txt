@@ -1,6 +1,3 @@
-/usr/lib/polkit-1/polkit-agent-helper-1
-/usr/lib/openssh/ssh-keysign
-/usr/lib/dbus-1.0/dbus-daemon-launch-helper
 /usr/bin/mount
 /usr/bin/sudo
 /usr/bin/chfn
@@ -10,4 +7,8 @@
 /usr/bin/passwd
 /usr/bin/su
 /usr/bin/umount
-end|0
+/usr/lib/polkit-1/polkit-agent-helper-1
+/usr/lib/openssh/ssh-keysign
+/usr/lib/dbus-1.0/dbus-daemon-launch-helper
+usual|0|0
+end|0|8

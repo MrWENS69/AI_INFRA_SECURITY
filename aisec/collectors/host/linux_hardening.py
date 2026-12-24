@@ -96,16 +96,24 @@ COMMANDS = {
                     "for f in /etc/environment /etc/crontab /etc/cron.d/*; do [ -f \"$f\" ] && "
                     "awk -v f=\"$f\" '/^[ \\t]*(export[ \\t]+)?PATH[ \\t]*=/ { print f \"|\" substr($0, index($0, \"=\") + 1) }' "
                     "\"$f\" 2>/dev/null; done",
-    # set-user-ID programs of root (#513): searched on the disks and memory filesystems that honour the bit
-    # (mount(8), nosuid: "Do not honor set-user-ID and set-group-ID bits"), without crossing into another
-    # filesystem, and without the stores of container images and of snaps, whose files are those of images. The
-    # search has a time limit: its last line says how it ended, and a search that did not finish is not a search
-    # that found nothing.
-    "suid": "{ timeout 45 find $(awk '$3 ~ /^(ext[234]|xfs|btrfs|zfs|f2fs|tmpfs)$/ && $4 !~ /(^|,)nosuid(,|$)/ && "
+    # set-user-ID programs of root (#513), in two searches that each say how they ended and after how many seconds:
+    # first the folders where programs usually are, then the rest of the disks and memory filesystems that honour
+    # the bit (mount(8), nosuid: "Do not honor set-user-ID and set-group-ID bits"), without crossing into another
+    # filesystem and without the stores of container images and of snaps, whose files are those of images. Each has
+    # a time limit: on a large disk the second does not finish (measured on GitHub's machines), and a search that
+    # did not finish is not a search that found nothing. Each program is written as soon as it is found (-exec
+    # printf, not -print, whose lines stay in a buffer that is lost when the limit stops find).
+    "suid": "{ s=$(date +%s); timeout 15 find /usr/bin /usr/sbin /usr/lib /usr/lib64 /usr/libexec /usr/local/bin "
+            "/usr/local/sbin /bin /sbin -xdev -type f -perm -4000 -user root -exec printf '%s\\n' {} \\; 2>/dev/null; "
+            "echo \"usual|$?|$(( $(date +%s) - s ))\"; "
+            "timeout 30 find $(awk '$3 ~ /^(ext[234]|xfs|btrfs|zfs|f2fs|tmpfs)$/ && $4 !~ /(^|,)nosuid(,|$)/ && "
             "$2 ~ /^\\/[A-Za-z0-9._\\/@+:-]*$/ { print $2 }' /proc/mounts 2>/dev/null) -xdev "
-            "\\( -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /var/lib/kubelet "
+            "\\( -path /usr/bin -o -path /usr/sbin -o -path /usr/lib -o -path /usr/lib64 -o -path /usr/libexec "
+            "-o -path /usr/local/bin -o -path /usr/local/sbin -o -path /bin -o -path /sbin "
+            "-o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /var/lib/kubelet "
             "-o -path /var/lib/lxc -o -path /var/lib/lxd -o -path /var/lib/snapd -o -path /snap -o -path /var/lib/flatpak "
-            "\\) -prune -o -type f -perm -4000 -user root -print 2>/dev/null; echo \"end|$?\"; } | head -n 501",
+            "\\) -prune -o -type f -perm -4000 -user root -exec printf '%s\\n' {} \\; 2>/dev/null; "
+            "echo \"end|$?|$(( $(date +%s) - s ))\"; } | head -n 503",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
@@ -300,17 +308,23 @@ def parse_path_sources(text: str, secure_path: list[str]) -> list[dict]:
 
 
 def parse_suid(text: str) -> dict | None:
-    """What the search answered: the programs it printed and whether it finished. None when it answered nothing
-    (a host that was not asked in a way it understands). ``finished`` is True for the two ways `find` ends a whole
-    search: 0, and 1 when it met a folder it may not enter, which is the rule for an account without rights. Any
-    other end is a list that is partial or was never made: the time limit (timeout(1) exits with 124), a missing
-    `timeout` or `find` (127), a last line that is not there because the list was cut."""
+    """What the two searches answered: the programs they printed, whether each finished, and after how many
+    seconds the second ended. None when nothing was answered (a host that was not asked in a way it understands).
+    A search finished when `find` ended with 0, or with 1 (it met a folder it may not enter, the rule for an
+    account without rights, or a starting folder this system does not have). Any other end is a list that is
+    partial or was never made: the time limit (timeout(1) exits with 124), a missing `timeout` or `find` (127),
+    a last line that is not there because the list was cut."""
     lines = text.splitlines()
     if not any(line.strip() for line in lines):
         return None
-    end = next((line for line in reversed(lines) if line.startswith("end|")), None)
-    programs = [line for line in lines if line.startswith("/")]
-    return {"finished": end in ("end|0", "end|1"), "programs": programs}
+    ends = {}
+    for line in lines:
+        cells = line.split("|")
+        if cells[0] in ("usual", "end") and len(cells) == 3:
+            ends[cells[0]] = (cells[1] in ("0", "1"), int(cells[2]) if cells[2].isdigit() else None)
+    programs = list(dict.fromkeys(line for line in lines if line.startswith("/")))
+    return {"usual": ends.get("usual", (False, None))[0], "finished": ends.get("end", (False, None))[0],
+            "seconds": ends.get("end", ends.get("usual", (False, None)))[1], "programs": programs}
 
 
 def packages(run: Callable[[str], str], paths: list[str]) -> tuple[list[str], dict[str, str | None]]:
@@ -402,7 +416,8 @@ def collect(run: Callable[[str], str]) -> dict | None:
     if searched is not None:
         managers, owner = packages(run, searched["programs"]) if searched["programs"] else ([], {})
         reached = owners(run, searched["programs"]) if searched["programs"] else reached
-        suid = {"finished": searched["finished"], "found": len(searched["programs"]), "managers": managers,
+        suid = {"usual": searched["usual"], "finished": searched["finished"], "seconds": searched["seconds"],
+                "found": len(searched["programs"]), "managers": managers,
                 "programs": [{"path": path, "package": owner[path]} for path in searched["programs"] if path in owner],
                 # a path with a space or a shell character is never sent back to the host
                 "not_judged": sum(1 for path in searched["programs"] if path not in owner)}

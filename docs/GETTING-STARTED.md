@@ -2233,13 +2233,17 @@ as root for whoever starts it. The package manager installed those of the system
   (`not-tested:linux-suid-packages`).
 - **Not reported**: a program only root can get to (a folder above it does not let the others through). It is
   still in the inventory (`hardening.suid.programs`).
-- **Where it looks**: the disks and memory filesystems that honour the bit, without crossing into another one.
-  Left out: a filesystem mounted `nosuid`, where the bit has no effect; the images of snaps; and the stores of
-  container images (`/var/lib/docker`, `containerd`, `containers`, `kubelet`, `lxc`, `lxd`, `snapd`, `flatpak`),
-  whose files are those of images, not of the host.
-- **A time limit of 45 seconds.** Measured on a small machine: 80 seconds for a whole disk read for the first
-  time, 3 to 27 once it had been read. A search that did not finish is said (`not-tested:linux-suid`): what it
-  saw is judged, and it is never taken for a search that found nothing.
+- **Two searches, each with a time limit.** First the folders where programs usually are (`/usr/bin`,
+  `/usr/sbin`, `/usr/lib`, `/usr/libexec`, `/usr/local/bin`, `/usr/local/sbin`, `/bin`, `/sbin`; 15 seconds, done
+  in one on real machines). Then the rest of the disks and memory filesystems that honour the bit, without
+  crossing into another one (30 seconds).
+- **On a large disk the second does not finish**, and that is said (`not-tested:linux-suid`, with the number of
+  seconds): what was seen is judged, and a search that did not finish is never taken for one that found nothing.
+  Measured: 8 to 24 seconds for the whole disk of a small machine, 80 the first time it is read; GitHub's
+  machines, whose image is very large, do not finish.
+- **Left out of the second**: a filesystem mounted `nosuid`, where the bit has no effect; the images of snaps;
+  and the stores of container images (`/var/lib/docker`, `containerd`, `containers`, `kubelet`, `lxc`, `lxd`,
+  `snapd`, `flatpak`), whose files are those of images, not of the host.
 - An account without rights sees less: `find` cannot enter the folders closed to it, which are those it could not
   start a program from either.
 

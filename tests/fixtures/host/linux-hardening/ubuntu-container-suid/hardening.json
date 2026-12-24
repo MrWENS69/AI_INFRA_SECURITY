@@ -201,25 +201,15 @@
   "not_judged": 0
  },
  "suid": {
+  "usual": true,
   "finished": true,
+  "seconds": 8,
   "found": 12,
   "managers": [
    "dpkg-query",
    "rpm"
   ],
   "programs": [
-   {
-    "path": "/usr/lib/polkit-1/polkit-agent-helper-1",
-    "package": "polkitd"
-   },
-   {
-    "path": "/usr/lib/openssh/ssh-keysign",
-    "package": "openssh-client"
-   },
-   {
-    "path": "/usr/lib/dbus-1.0/dbus-daemon-launch-helper",
-    "package": "dbus"
-   },
    {
     "path": "/usr/bin/mount",
     "package": "mount"
@@ -255,6 +245,18 @@
    {
     "path": "/usr/bin/umount",
     "package": "mount"
+   },
+   {
+    "path": "/usr/lib/polkit-1/polkit-agent-helper-1",
+    "package": "polkitd"
+   },
+   {
+    "path": "/usr/lib/openssh/ssh-keysign",
+    "package": "openssh-client"
+   },
+   {
+    "path": "/usr/lib/dbus-1.0/dbus-daemon-launch-helper",
+    "package": "dbus"
    }
   ],
   "not_judged": 0

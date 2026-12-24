@@ -658,7 +658,8 @@ def test_each_path_is_read_as_its_file_writes_it():
 # ---------------------------------------------------------------- set-user-ID programs no package installed (#513)
 def test_on_a_machine_as_it_is_every_set_user_id_program_of_root_comes_from_a_package():
     suid = _inventory("ubuntu-container-suid")["hardening"]["suid"]
-    assert suid["finished"] and suid["found"] == 12 and suid["not_judged"] == 0 and suid["managers"] == ["dpkg-query", "rpm"]
+    assert suid["usual"] and suid["finished"] and suid["found"] == 12 and suid["not_judged"] == 0
+    assert suid["managers"] == ["dpkg-query", "rpm"] and isinstance(suid["seconds"], int)
     owners = {program["path"]: program["package"] for program in suid["programs"]}
     assert owners["/usr/bin/sudo"] == "sudo" and owners["/usr/bin/su"] == "util-linux" and all(owners.values())
     assert not [rule for rule in _findings("ubuntu-container-suid") if "suid" in rule]
@@ -687,33 +688,47 @@ def _suid(suid: dict | None, files: dict | None = None) -> dict:
 
 def test_a_search_that_did_not_finish_is_not_a_search_that_found_nothing():
     parse = linux_hardening.parse_suid
-    assert parse("/usr/bin/sudo\nend|0\n") == {"finished": True, "programs": ["/usr/bin/sudo"]}
-    # find ends with 1 when it met a folder it may not enter: the rule for an account without rights
-    assert parse("/usr/bin/sudo\nend|1\n")["finished"] is True
-    # the time limit, a host without timeout or find, a list cut before its last line
-    for answer in ("/usr/bin/sudo\nend|124\n", "end|127\n", "/usr/bin/sudo\n/usr/bin/su\n"):
-        assert parse(answer)["finished"] is False, answer
+    whole = parse("/usr/bin/sudo\nusual|0|1\n/opt/tool/helper\nend|0|12\n")
+    assert whole == {"usual": True, "finished": True, "seconds": 12, "programs": ["/usr/bin/sudo", "/opt/tool/helper"]}
+    # find ends with 1 when it met a folder it may not enter, or was given a folder this system does not have
+    assert parse("/usr/bin/sudo\nusual|1|0\nend|1|9\n")["finished"] is True
+    # what GitHub's machines answered: the usual folders in a second, the rest stopped by its limit
+    limit = parse("/usr/bin/sudo\n/usr/bin/su\nusual|0|1\nend|124|31\n")
+    assert (limit["usual"], limit["finished"], limit["seconds"]) == (True, False, 31)
+    # a host without timeout or find, and a list cut before its last lines
+    for answer in ("usual|127|0\nend|127|0\n", "/usr/bin/sudo\n/usr/bin/su\n", "/usr/bin/sudo\nusual|124|15\n"):
+        got = parse(answer)
+        assert (got["usual"], got["finished"]) == (False, False), answer
     assert parse("") is None and _suid(None) == {}
-    # what was seen before the limit is still judged, and the rest is said as not looked at
-    partial = {"finished": False, "found": 2, "managers": ["dpkg-query"], "not_judged": 0,
-               "programs": [{"path": "/usr/bin/sudo", "package": "sudo"}, {"path": "/usr/local/bin/tool", "package": None}]}
-    found = _suid(partial)
-    assert "2 program(s) were seen before it stopped" in found["not-tested:linux-suid"][0]
-    assert found["host-suid-outside-packages"][0][1].endswith("/usr/local/bin/tool")
+    # a program found by both searches is one program
+    assert parse("/bin/su\nusual|0|0\n/bin/su\nend|0|3\n")["programs"] == ["/bin/su"]
+
+
+def test_what_a_search_did_not_reach_is_said_and_what_it_saw_is_judged():
+    programs = [{"path": "/usr/bin/sudo", "package": "sudo"}, {"path": "/usr/local/bin/tool", "package": None}]
+    partial = _suid({"usual": True, "finished": False, "seconds": 31, "found": 2, "managers": ["dpkg-query"],
+                     "not_judged": 0, "programs": programs})
+    (why,) = partial["not-tested:linux-suid"]
+    assert "were searched" in why and "stopped after 31 s" in why and "2 program(s) were seen" in why
+    assert partial["host-suid-outside-packages"][0][1].endswith("/usr/local/bin/tool")
+    # not even the usual folders: said more strongly, and what was seen is still judged
+    nothing = _suid({"usual": False, "finished": False, "seconds": 15, "found": 0, "managers": [], "not_judged": 0, "programs": []})
+    assert list(nothing) == ["not-tested:linux-suid"] and "did not finish" in nothing["not-tested:linux-suid"][0]
     # no package manager that can be asked: nothing is judged, and that is said
-    nobody = _suid({"finished": True, "found": 1, "managers": [], "not_judged": 1, "programs": [{"path": "/bin/x", "package": None}]})
+    nobody = _suid({"usual": True, "finished": True, "seconds": 2, "found": 1, "managers": [], "not_judged": 1,
+                    "programs": [{"path": "/bin/x", "package": None}]})
     assert list(nobody) == ["not-tested:linux-suid-packages"]
     # several: one finding, the first ten named
-    many = _suid({"finished": True, "found": 12, "managers": ["rpm"], "not_judged": 0,
+    many = _suid({"usual": True, "finished": True, "seconds": 2, "found": 12, "managers": ["rpm"], "not_judged": 0,
                   "programs": [{"path": f"/usr/local/bin/tool{n}", "package": None} for n in range(12)]})
     ((severity, title, description, *_),) = many["host-suid-outside-packages"]
     assert title == "12 set-user-ID programs of root were installed by no package" and "2 more are in the inventory" in description
 
 
 def test_the_search_stays_on_the_filesystems_that_honour_the_bit(tmp_path):
-    """The mount points the fixed command gives to find, chosen by the awk program of the command itself, run for
-    real on the lines of a /proc/mounts: a filesystem mounted nosuid, the image of a snap (squashfs), the merged
-    tree of a container (overlay), /proc, and a mount point with a space are left out."""
+    """The mount points the fixed command gives to its second search, chosen by the awk program of the command
+    itself, run for real on the lines of a /proc/mounts: a filesystem mounted nosuid, the image of a snap
+    (squashfs), the merged tree of a container (overlay), /proc, and a mount point with a space are left out."""
     mounts = tmp_path / "mounts"
     mounts.write_text(
         "/dev/sda1 / ext4 rw,relatime 0 0\n"
@@ -726,14 +741,19 @@ def test_the_search_stays_on_the_filesystems_that_honour_the_bit(tmp_path):
         "overlay /var/lib/docker/overlay2/abc/merged overlay rw,relatime 0 0\n"
         "/dev/sdd1 /mnt/my\\040disk ext4 rw 0 0\n")
     command = linux_hardening.COMMANDS["suid"]
-    head, opening, rest = command.partition("$(awk ")
+    head, opening, rest = command.partition("timeout 30 find $(awk ")
     program, closing, tail = rest.partition(" /proc/mounts 2>/dev/null)")
-    assert head == "{ timeout 45 find " and opening and closing
+    assert opening and closing
     out = subprocess.run(["sh", "-c", f"awk {program} {mounts}"], capture_output=True, text=True, check=True).stdout
     assert out.split() == ["/", "/tmp", "/srv/store"]
-    # it does not cross into another filesystem, leaves out the stores of images, and says how it ended
-    assert tail.startswith(" -xdev \\( -path /var/lib/docker ") and "-path /snap " in tail
-    assert tail.endswith("-prune -o -type f -perm -4000 -user root -print 2>/dev/null; echo \"end|$?\"; } | head -n 501")
+    # the usual folders first, with their own limit; each search says how it ended and after how long
+    assert head.startswith("{ s=$(date +%s); timeout 15 find /usr/bin /usr/sbin /usr/lib ")
+    assert head.rstrip().endswith('echo "usual|$?|$(( $(date +%s) - s ))";')
+    # the second does not cross into another filesystem, and leaves out what the first searched and the stores of images
+    assert tail.startswith(" -xdev \\( -path /usr/bin ") and "-path /var/lib/docker " in tail and "-path /snap " in tail
+    assert tail.endswith('echo "end|$?|$(( $(date +%s) - s ))"; } | head -n 503')
+    # a program is written as soon as it is found: a line kept in a buffer is lost when the limit stops find
+    assert command.count("-exec printf '%s\\n' {} \\;") == 2 and "-print" not in command
 
 
 def test_the_package_that_installed_a_program_is_asked_of_each_manager_the_host_has(tmp_path):
