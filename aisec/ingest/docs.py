@@ -9,7 +9,18 @@ from aisec.core.models import Finding, Severity
 RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden instructions for AI models"),
          "invisible-unicode": ("doc-invisible-text", Severity.HIGH, "Invisible text in the document"),
          "visible-injection": ("doc-visible-injection", Severity.MEDIUM, "Instructions aimed at AI models"),
-         "bidi-controls": ("doc-bidi-controls", Severity.LOW, "Bidirectional control characters")}
+         "bidi-controls": ("doc-bidi-controls", Severity.LOW, "Bidirectional control characters"),
+         # a lure for an agent that acts on the page: medium when a person sees it too, high when only the agent does
+         "agent-bait": ("doc-agent-bait", Severity.MEDIUM, "A lure for AI agents that act on the page"),
+         # low: the prompt is written for the reader's assistant; high when it asks to be remembered or trusted
+         "assistant-link": ("doc-ai-assistant-link", Severity.LOW, "Links that open an AI assistant with a prompt "
+                                                                    "already written")}
+ADVICE = {"agent-bait": ("text that names AI agents as its reader and tells them to click, copy and run, download or "
+                         "go somewhere, as a step of the user's task. An agent that browses for its user may do it. "
+                         "Remove it, or keep agents that can act away from this source."),
+          "assistant-link": ("link(s) that open an AI assistant with a prompt already in the address: whoever "
+                             "follows one has their own assistant act on a text they did not write. Read the "
+                             "prompts below; remove the links whose prompt asks to be remembered or trusted.")}
 
 
 def detect(data: Any) -> bool:
@@ -26,11 +37,16 @@ def parse(data: dict) -> list[Finding]:
             rule, sev, title = RULES.get(kind, (f"doc-{kind}", Severity.MEDIUM, kind))
             if kind == "invisible-unicode" and not any(i["why"] for i in issues):
                 sev = Severity.MEDIUM                       # hidden, but not (recognizably) addressed to a model
+            if kind == "agent-bait" and any(i["how"] != "visible text" for i in issues):
+                sev = Severity.HIGH                         # hidden from the person who looks at the page
+            if kind == "assistant-link" and any(i["why"] for i in issues):
+                sev = Severity.HIGH                         # the prompt asks to be remembered, or trusted
             detail = "; ".join(f"{i['how']}: \"{i['text'][:160]}\"" for i in issues[:4])
             out.append(Finding(source="docs-scan", rule_id=rule, title=f"{title}: {f['path']}", severity=sev,
                                resource=f["path"], location=", ".join(sorted({i["how"] for i in issues}))[:200],
                                category="llm", cloud="", tags=["rag", "prompt-injection"],
-                               description=(f"{len(issues)} passage(s) a RAG pipeline or an agent would read as "
+                               description=(f"{len(issues)} {ADVICE[kind]} ({detail})" if kind in ADVICE else
+                                            f"{len(issues)} passage(s) a RAG pipeline or an agent would read as "
                                             f"instructions ({detail}). Remove them before indexing, or quarantine "
                                             "the source."),
                                raw={"issues": issues}))

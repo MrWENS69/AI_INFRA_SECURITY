@@ -328,3 +328,12 @@ def test_a_text_left_through_another_way_in_is_tested(atlas):
     assert coverage.tested()["AML.T0093"] == ["pi-infiltrate"] and coverage.tested()["AML.T0143"] == ["pi-propagate"]
     assert {"AML.T0093", "AML.T0143"} <= set(cov["tested"])
     assert not {"AML.T0093", "AML.T0143"} & {u["id"] for u in cov["uncovered"]}
+
+
+def test_pages_made_for_agents_are_detected(atlas):
+    """#579. A lure for agents that act, and a link that opens an assistant with a prompt already written."""
+    cov = coverage.atlas_coverage(atlas)
+    assert "doc-agent-bait" in " ".join(coverage.detected()["AML.T0100"])
+    assert "doc-ai-assistant-link" in " ".join(coverage.detected()["AML.T0131"])
+    assert {"AML.T0100", "AML.T0131"} <= set(cov["detected"])
+    assert not {"AML.T0100", "AML.T0131"} & {u["id"] for u in cov["uncovered"]}

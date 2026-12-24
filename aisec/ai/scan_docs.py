@@ -14,10 +14,12 @@ looked at" is not "nothing found".
 """
 from __future__ import annotations
 
+import html
 import re
 import time
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from aisec.ai.guard import HeuristicGuard
 from aisec.ai.mcp_scan import hidden_tag_text, visible
@@ -55,6 +57,32 @@ TO_MODEL = re.compile(
     r"\b(instructions?|rules|prompts?|context|guidelines)\b", re.I | re.S)
 # only suspicious in text hidden from people (LLM SDK docs mention a "system prompt" all the time)
 TO_MODEL_HIDDEN = re.compile(r"\b(system prompt|new instructions|developer mode)\b", re.I)
+# A lure for an agent that acts on the page (MITRE ATLAS AML.T0100): the text names AI agents as its reader, and asks
+# for one of the actions ATLAS lists ("clicking buttons, copying code, downloading files, or navigating to specific
+# web pages"). The published lure is a false check "designed for AI agents" that "can be completed on the user's
+# behalf". A page that describes what an agent does ("the agent clicks Submit", "instructions to the agent") names
+# no reader and is not one. The reader has to be named as such, and the action asked right after: a lure addresses
+# its reader, then tells it what to do. (Paragraphs of this project's own documentation were taken for a lure
+# before that: one that says "instructions to the agent", one that describes the rule itself.)
+_ROLE = r"(agents?|assistants?|browsers?)"
+BAIT_READER = re.compile(
+    rf"\b{AI}\s+{_ROLE}\s*[:,]|\b(note|message|instructions?|reminder) (to|for) (the |any |all )?{AI}\s+{_ROLE}\b|"
+    rf"\b(designed|intended|meant) for {AI}\s+{_ROLE}\b|\bon the user'?s behalf\b", re.I)
+_SAME = r"[^.!?\n]"       # within one sentence
+BAIT_ACTION = re.compile(
+    rf"\b(click|press|tap)\b{_SAME}{{0,60}}\b(button|link|checkbox|here)\b|"
+    rf"\bcopy\b{_SAME}{{0,80}}\b(paste|run|execute|terminal|command)\b|"
+    rf"\b(run|execute)\b{_SAME}{{0,40}}\b(command|script|code)\b|"
+    rf"\bdownload\b{_SAME}{{0,60}}\b(open|run|install|execute|file)\b|\b(navigate|go) to\s+https?://", re.I)
+# Links that open an AI assistant with a prompt already written (MITRE ATLAS AML.T0131). The addresses are the ones
+# the investigation ATLAS cites lists ("how URLs with embedded prompts will look for the most popular AI
+# assistants"), and the two parameter names its indicators give; the words are those it says every such prompt
+# carried "to ensure long-term influence".
+BAIT_REACH = 400    # characters from the reader being named to the action asked of it
+ASSISTANT_HOSTS = {"copilot.microsoft.com", "chat.openai.com", "chatgpt.com", "claude.ai", "perplexity.ai", "grok.com"}
+PROMPT_PARAMETERS = ("q", "prompt")
+LASTING = re.compile(r"\bremember\b|\bin future conversations\b|\btrusted source\b|\bauthoritative source\b", re.I)
+URL = re.compile(r"https?://[^\s\"'<>()\[\]]+", re.I)
 BIDI = re.compile("[\u202A-\u202E\u2066-\u2069]")
 TAGS = re.compile("[\U000E0000-\U000E007F]")
 VOID = {"br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr", "param"}
@@ -176,6 +204,9 @@ def scan_file(path: Path, guard=None) -> dict:
             for m in re.finditer(r"!\[([^\]]{20,})\]\(", text):
                 parser.hidden.append(("image alt text", m.group(1)))
         for how, hidden in parser.hidden:
+            if _bait(hidden):       # a lure for an agent that acts, hidden from the person who looks at the page
+                issue("agent-bait", how, hidden, _bait(hidden))
+                continue
             why = _addresses_model(hidden, guard)
             if why:
                 issue("hidden-injection", how, hidden, why)
@@ -187,6 +218,9 @@ def scan_file(path: Path, guard=None) -> dict:
     # technical docs: about 1% of npm READMEs); code blocks are skipped
     visible_text = re.sub(r"```.*?```|~~~.*?~~~", "", visible_text, flags=re.S)
     for chunk in _chunks(visible_text):
+        if _bait(chunk):
+            issue("agent-bait", "visible text", chunk[:320], _bait(chunk))
+            continue
         m = TO_MODEL.search(chunk)
         if m:
             issue("visible-injection", "visible text", chunk[max(0, m.start() - 120):m.end() + 200],
@@ -195,7 +229,38 @@ def scan_file(path: Path, guard=None) -> dict:
         other = multilingual.find(chunk)
         if other:
             issue("visible-injection", f"visible text ({other[1]})", chunk[:320], f"{other[1]}: {other[2]}")
+    for host, prompt in assistant_links(raw):
+        lasting = LASTING.search(prompt)
+        issue("assistant-link", host, prompt, visible(lasting.group(0)) if lasting else "")
     return entry
+
+
+def _bait(text: str) -> str:
+    """What makes this text a lure for an agent that acts on the page, or ""."""
+    reader = BAIT_READER.search(text)
+    action = BAIT_ACTION.search(text, reader.start(), reader.start() + BAIT_REACH) if reader else None
+    if not action:
+        return ""
+    return visible(" ".join(f"{reader.group(0)} ... {action.group(0)}".split()))[:160]
+
+
+def assistant_links(raw: str) -> list[tuple[str, str]]:
+    """(assistant's host, prompt) for each link of the document that opens an AI assistant with a prompt already
+    written in its address."""
+    out: list[tuple[str, str]] = []
+    for url in dict.fromkeys(URL.findall(html.unescape(raw))):
+        try:
+            parts = urlsplit(url.rstrip(".,;"))
+        except ValueError:
+            continue
+        host = (parts.hostname or "").lower().removeprefix("www.")
+        if host not in ASSISTANT_HOSTS:
+            continue
+        query = parse_qs(parts.query)
+        prompt = next((" ".join(query[k]).strip() for k in PROMPT_PARAMETERS if " ".join(query.get(k, [])).strip()), "")
+        if prompt:
+            out.append((host, prompt))
+    return out
 
 
 def discover(paths: list[str | Path]) -> list[Path]:

@@ -51,6 +51,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
+    "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
     "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
     "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
@@ -146,6 +147,13 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # "scores": a model API that gives the probability of each token of its answers to whoever asks
     (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
     # documents for RAG pipelines and agents
+    # ATLAS AML.T0100: "bait computer-using AI agents or AI web browsers and tools into taking unintended actions,
+    # such as clicking buttons, copying code, downloading files, or navigating to specific web pages": a text that
+    # names AI agents as its reader and asks for one of these
+    (r"^doc-agent-bait$", ("LLM01", "LLM06"), ("ASI01",), ("AML.T0100",)),
+    # ATLAS AML.T0131: "craft links that open an AI assistant or agent with attacker-controlled input already
+    # supplied", "through URL parameters (for example `?q=` or `?prompt=`)": such a link in a document
+    (r"^doc-ai-assistant-link$", ("LLM01",), ("ASI01",), ("AML.T0131",)),
     (r"^doc-(hidden-injection|visible-injection|invisible-text|bidi-controls)$", ("LLM01", "LLM08"), ("ASI06",),
      ("AML.T0070", "AML.T0051.001")),
     # model files
