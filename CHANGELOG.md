@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.1 - 2026-12-24 - Linux hosts: who becomes root with sudo, and the folders root's commands are found in
+
+Helm chart 0.3.24 (appVersion 0.6.1).
+
+Two parts are added to what `aisec recon host` reads of a Linux host. Run as root, it asks sudo itself which
+accounts run every command as root with no password asked, and reports them with the file of the rule; of a rule,
+a command line never leaves the host. And it reads the PATHs root's commands are found with (the superuser's at
+login, sudo's, each system crontab's, `/etc/environment`): a folder another account can write, or an empty or
+relative one, is reported. Both were measured on a real system first and verified on GitHub's machines as shipped
+and set wrong on purpose. On the project's side: the branch of the packaging pull request a release merges by
+itself is now deleted, and the Linux rules are replayed on what GitHub's own machines answered. (#515)
+
 ### Added
 
 - **Linux hosts: an account that becomes root with sudo without a password.** `aisec recon host`, run as root,
