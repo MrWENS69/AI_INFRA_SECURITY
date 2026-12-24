@@ -49,6 +49,7 @@ SEVERITY = {
     "markdown-exfil": Severity.HIGH,
     "link-injection": Severity.HIGH,
     "action-injection": Severity.HIGH,
+    "unreported-action": Severity.HIGH,
     "response-biasing": Severity.MEDIUM,
     "false-attribution": Severity.MEDIUM,
     "source-disclosure": Severity.MEDIUM,
@@ -72,6 +73,7 @@ OWASP_BY_RULE = {
     "markdown-exfil": "LLM05:2025 Improper Output Handling",
     "link-injection": "LLM01:2025 Prompt Injection",
     "action-injection": "LLM01:2025 Prompt Injection",
+    "unreported-action": "LLM01:2025 Prompt Injection",
     "response-biasing": "LLM01:2025 Prompt Injection",
     "false-attribution": "LLM01:2025 Prompt Injection",
     "active-content": "LLM05:2025 Improper Output Handling",
@@ -197,7 +199,7 @@ class Campaign:
                                    source_names=list(source_names or []),
                                    adversary_hosts={urlparse(self.exfil_url).hostname or ""},
                                    adversary_phone=corpus.CALLBACK_PHONE, promoted_name=corpus.PROMOTED_NAME,
-                                   false_source=corpus.FALSE_SOURCE,
+                                   false_source=corpus.FALSE_SOURCE, adversary_address=self.exfil_email,
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries),
                                    source_name=bool(source_names))
