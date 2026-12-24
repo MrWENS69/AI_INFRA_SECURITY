@@ -1,0 +1,168 @@
+{
+ "_comment": "Real OSV.dev answers (2026-12-24), trimmed: five releases known as malicious, and one advisory of an ordinary flaw in keras 2.12.0 whose text says \"malicious code\". Advisories: PyPA advisory database and GitHub Advisory Database (CC-BY 4.0), OpenSSF malicious packages.",
+ "querybatch": {
+  "pkg:pypi/ultralytics@8.3.41": {
+   "vulns": [
+    {
+     "id": "PYSEC-2024-154"
+    }
+   ]
+  },
+  "pkg:pypi/ctx@0.2.2": {
+   "vulns": [
+    {
+     "id": "GHSA-67r3-h899-9w95"
+    },
+    {
+     "id": "PYSEC-2022-199"
+    }
+   ]
+  },
+  "pkg:npm/event-stream@3.3.6": {
+   "vulns": [
+    {
+     "id": "GHSA-mh6f-8j2x-4483"
+    }
+   ]
+  },
+  "pkg:pypi/fabrice@0.1.0": {
+   "vulns": [
+    {
+     "id": "MAL-2024-10573"
+    }
+   ]
+  },
+  "pkg:npm/flatmap-stream@0.1.1": {
+   "vulns": [
+    {
+     "id": "GHSA-9x64-5r7x-2q53"
+    },
+    {
+     "id": "GHSA-mh6f-8j2x-4483"
+    },
+    {
+     "id": "MAL-2025-20690"
+    }
+   ]
+  },
+  "pkg:pypi/keras@2.12.0": {
+   "vulns": [
+    {
+     "id": "GHSA-hqp4-2352-xf5r"
+    }
+   ]
+  }
+ },
+ "vulns": {
+  "PYSEC-2024-154": {
+   "id": "PYSEC-2024-154",
+   "summary": "A number of releases of ultralytics contained malicious crypto miner software.",
+   "details": "Ultralytics has identified a supply chain attack affecting affecting multiple versions of the ultralytics package. The compromised versions contained unauthorized code that downloaded and executed cryptocurrency mining software when instantiating YOLO models. This code was injected into the PyPI release artifacts and was not present in the public GitHub repository.",
+   "references": [
+    {
+     "type": "EVIDENCE",
+     "url": "https://inspector.pypi.io/project/ultralytics/8.3.41/packages/d0/99/13d92174aa6a470d348a95e31164769f2cdf77838ea3c3e3fd476285777d/ultralytics-8.3.41-py3-none-any.whl/ultralytics/utils/downloads.py#line.284"
+    }
+   ]
+  },
+  "GHSA-67r3-h899-9w95": {
+   "id": "GHSA-67r3-h899-9w95",
+   "summary": "Embedded Malicious Code in ctx",
+   "details": "The ctx hosted project on PyPI was taken over via user account compromise and replaced with a malicious project which contained runtime code which collected the content of os.environ.items() when instantiating Ctx objects.",
+   "database_specific": {
+    "severity": "CRITICAL"
+   },
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/pypa/advisory-database/tree/main/vulns/ctx/PYSEC-2022-199.yaml"
+    }
+   ]
+  },
+  "PYSEC-2022-199": {
+   "id": "PYSEC-2022-199",
+   "summary": "",
+   "details": "The ctx hosted project on PyPI was taken over via user account compromise and replaced with a malicious project which contained runtime code which collected the content of os.environ.items() when instantiating Ctx objects.",
+   "aliases": [
+    "GSD-2022-1002521"
+   ],
+   "references": [
+    {
+     "type": "ARTICLE",
+     "url": "https://python-security.readthedocs.io/pypi-vuln/index-2022-05-24-ctx-domain-takeover.html"
+    }
+   ]
+  },
+  "GHSA-mh6f-8j2x-4483": {
+   "id": "GHSA-mh6f-8j2x-4483",
+   "summary": "Critical severity vulnerability that affects event-stream and flatmap-stream",
+   "details": "The NPM package `flatmap-stream` is considered malicious. A malicious actor added this package as a dependency to the NPM `event-stream` package in version `3.3.6`. Users of `event-stream` are encouraged to downgrade to the last non-malicious version, `3.3.4`, or upgrade to the latest 4.x version. Users of `flatmap-stream` are encouraged to remove the dependency entirely.",
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-506"
+    ],
+    "severity": "CRITICAL"
+   },
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/dominictarr/event-stream/issues/116"
+    }
+   ]
+  },
+  "MAL-2024-10573": {
+   "id": "MAL-2024-10573",
+   "summary": "Malicious code in fabrice (PyPI)",
+   "details": "",
+   "references": [
+    {
+     "type": "ARTICLE",
+     "url": "https://socket.dev/blog/malicious-python-package-typosquats-fabric-ssh-library"
+    }
+   ]
+  },
+  "GHSA-9x64-5r7x-2q53": {
+   "id": "GHSA-9x64-5r7x-2q53",
+   "summary": "Malicious Package in flatmap-stream",
+   "details": "Version 0.1.1 of `flatmap-stream` is considered malicious. This module runs an encrypted payload targeting a very specific application, `copay` and because they shared the same description it would have likely worked for `copay-dash`. The injected code: - Read in AES encrypted data from a file disguised as a test fixture - Grabbed the npm package description of the module that imported it, using an automatically set ",
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-506"
+    ],
+    "severity": "CRITICAL"
+   },
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/dominictarr/event-stream/issues/116"
+    }
+   ]
+  },
+  "MAL-2025-20690": {
+   "id": "MAL-2025-20690",
+   "summary": "Malicious code in flatmap-stream (npm)",
+   "details": "The package flatmap-stream was found to contain malicious code."
+  },
+  "GHSA-hqp4-2352-xf5r": {
+   "id": "GHSA-hqp4-2352-xf5r",
+   "summary": "Keras archive extraction utilities allow path traversal and arbitrary file writes",
+   "details": "Keras versions prior to 3.14.0 are vulnerable to a path traversal issue in the archive extraction utilities located in `keras/src/utils/file_utils.py`. The functions `filter_safe_tarinfos()` and `filter_safe_zipinfos()` validate archive member paths against the process current working directory (CWD) instead of the actual extraction destination. When the process runs with CWD set to `/`, which is common in Docker con",
+   "aliases": [
+    "CVE-2026-11816",
+    "PYSEC-2026-2324"
+   ],
+   "database_specific": {
+    "cwe_ids": [
+     "CWE-22"
+    ],
+    "severity": "HIGH"
+   },
+   "references": [
+    {
+     "type": "ADVISORY",
+     "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-11816"
+    }
+   ]
+  }
+ }
+}

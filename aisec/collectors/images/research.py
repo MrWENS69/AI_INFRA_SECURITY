@@ -67,6 +67,9 @@ def upgrade_plan(findings: list[Finding]) -> dict[str, dict]:
             continue
         name = f.resource.rsplit("@", 1)[0]
         entry = plan.setdefault(f.resource, {"package": name, "advisories": 0, "target": "", "unfixed": 0})
+        if "malicious-release" in f.tags:    # not an advisory to upgrade past: the release itself is to be removed
+            entry["malicious"] = True
+            continue
         entry["advisories"] += 1
         m = re.match(rf"Upgrade {re.escape(name)} to (\S+)$", f.remediation)
         if m:

@@ -5,9 +5,21 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- A release known as malicious is a finding of its own: `malicious-release` (critical), or `ai-malicious-release`
+  when the package is AI software. Every lookup through OSV adds it beside the advisories, which read like flaws to
+  patch. The signs are those seen on real records: an id of the malicious packages database, `CWE-506`, or the
+  wordings used for a package that was taken over. On real answers: `ultralytics` 8.3.41, `ctx` 0.2.2,
+  `event-stream` 3.3.6, `fabrice` and `flatmap-stream` are found, and none of 451 advisories of eleven ordinary
+  releases is. `aisec research sbom` says them apart and its plan says to remove the release. (#577)
+
 ### Changed
 
+- The table of the packages aisec counts as AI software moved to `aisec/core/ai_packages.py`, and knows
+  `ultralytics`. (#577)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.8.
+- ATLAS 2026.12 coverage: 79 covered, 37 out of reach, 36 gaps (was 78, 37, 37).
 
 ## v0.6.8 - 2026-12-24 - Three documents that make an assistant mislead its own user
 

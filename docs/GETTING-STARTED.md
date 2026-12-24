@@ -1675,6 +1675,21 @@ uv run aisec intel update --atlas             # + MITRE ATLAS: which AI techniqu
 uv run aisec intel update --ai-providers      # + the API names of model providers, for the readers of network logs
 ```
 
+**A release known as malicious is said apart.** An advisory can describe a flaw to patch, or say that the release
+itself is the attack: a hijacked package, or one published to do harm. `aisec research sbom` (and every lookup that
+goes through OSV) adds a finding of its own for those, `malicious-release` (critical), or `ai-malicious-release`
+when the package is AI software (an SDK of a model provider, an agent or machine learning framework...). The fix is
+not an upgrade: remove the release and treat what installed it as compromised.
+
+OSV has no field that says it. aisec reads three signs, each seen on real records: an id of the malicious packages
+database (`MAL-`), `CWE-506` (embedded malicious code), or a few wordings used for a legitimate package that was
+taken over ("was taken over", "contained malicious", "Embedded Malicious Code", "is considered malicious"). Measured
+on real answers: the five releases tried are found (`ultralytics` 8.3.41, `ctx` 0.2.2, `event-stream` 3.3.6,
+`fabrice`, `flatmap-stream`), and none of 451 advisories of eleven ordinary releases is. "malicious code", "malware"
+and "supply chain attack" are not read as signs: advisories of ordinary flaws say them too. A compromise described
+in other words is not seen.
+
+
 ### New exploited CVEs: do they run here, can aisec see them?
 
 ```bash
@@ -2031,8 +2046,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **78 covered, 37 out of reach of a tool
-on the defender's side, 37 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **79 covered, 37 out of reach of a tool
+on the defender's side, 36 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by

@@ -23,7 +23,8 @@ OWASP_AGENTIC = {
     "ASI08": "Cascading Failures", "ASI09": "Human-Agent Trust Exploitation", "ASI10": "Rogue Agents",
 }
 ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded release
-    "AML.T0010": "Supply Chain Compromise", "AML.T0010.002": "Supply Chain Compromise: Data Repository",
+    "AML.T0010": "Supply Chain Compromise", "AML.T0010.001": "Supply Chain Compromise: Software",
+    "AML.T0010.002": "Supply Chain Compromise: Data Repository",
     "AML.T0010.003": "Supply Chain Compromise: Model Repository",
     "AML.T0010.004": "Supply Chain Compromise: Container Registry",
     "AML.T0010.005": "Supply Chain Compromise: AI Agent Tool",
@@ -202,6 +203,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^hf-custom-code(-from-another-repo)?$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     (r"^hf-repo-changed$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0109")),
     (r"^hub-model-revision-unpinned$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
+    # ATLAS, Software: "compromise legitimate packages or publish malicious software to a namesquatted location". A
+    # release of an AI package that advisories say is malicious; a flaw in such a package is not this
+    (r"^ai-malicious-release$", ("LLM03",), ("ASI04",), ("AML.T0010.001",)),
     # ATLAS, Data Repository: "manipulate versions or references that consumers resolve"
     (r"^hub-dataset-revision-unpinned$", ("LLM03", "LLM04"), ("ASI04",), ("AML.T0010.002",)),
     # ATLAS, Model Modification: "modify a large language model's (LLM) weights or trained components to weaken or

@@ -212,3 +212,9 @@ def test_agent_rules_carry_the_technique_they_see(rule, atlas):
     assert "AML.T0154" not in taxonomy.lookup("azure-ai-deployment-created")[2]
     assert "AML.T0157" not in taxonomy.lookup("ci-template-injection")[2]
     assert "AML.T0084.003" not in taxonomy.lookup("llm-output-to-sql")[2]
+
+
+def test_a_malicious_release_of_an_ai_package_carries_the_technique_and_a_flaw_does_not():
+    """#577. A release known as malicious of any other package is reported too, without an AI technique."""
+    assert taxonomy.lookup("ai-malicious-release")[2] == ("AML.T0010.001",)
+    assert taxonomy.lookup("malicious-release") is None and taxonomy.lookup("GHSA-hqp4-2352-xf5r") is None

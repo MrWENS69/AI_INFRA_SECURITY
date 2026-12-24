@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 import requests
 
+from aisec.core.ai_packages import ai_category
 from aisec.core.models import Finding, Severity
 
 OSV_API = "https://api.osv.dev/v1"
@@ -124,6 +125,34 @@ class OsvClient:
         return data
 
 
+# What tells, in a real advisory, that the release itself is the attack and not a flaw in it. OSV has no field for
+# it. Read on real records:
+# - an id of the malicious packages database (MAL-2024-10573 fabrice, MAL-2024-11518 aiocpa, MAL-2025-20690
+#   flatmap-stream): packages published to do harm;
+# - CWE-506, embedded malicious code (GHSA-mh6f-8j2x-4483, event-stream 3.3.6);
+# - or words, for a legitimate package that was taken over: "Embedded Malicious Code in ctx" (GHSA-67r3-h899-9w95),
+#   "was taken over [...] and replaced with a malicious project" (PYSEC-2022-199), "contained malicious crypto miner
+#   software" (PYSEC-2024-154, ultralytics 8.3.41), "is considered malicious".
+# "malicious code", "malware" and "supply chain attack" are not among the words: advisories of ordinary
+# vulnerabilities say them too (8 of 451 advisories of ten packages, measured).
+MALICIOUS_CWE = "CWE-506"
+MALICIOUS_WORDS = re.compile(r"embedded malicious code|contain(?:s|ed) malicious|(?:is|are) considered malicious|"
+                             r"was taken over|replaced with a malicious", re.I)
+
+
+def malicious_release(group: list[dict]) -> str:
+    """Why these advisories say the release itself is malicious, or "" when they describe a flaw."""
+    for d in group:
+        if any(str(i).startswith("MAL-") for i in [d.get("id"), *(d.get("aliases") or [])]):
+            return "it is in the malicious packages database"
+        if MALICIOUS_CWE in ((d.get("database_specific") or {}).get("cwe_ids") or []):
+            return f"its advisory carries {MALICIOUS_CWE} (embedded malicious code)"
+        said = MALICIOUS_WORDS.search(f"{d.get('summary') or ''}\n{d.get('details') or ''}")
+        if said:
+            return f'its advisory says "{said.group(0)}"'
+    return ""
+
+
 def _groups(ids: list[str], details: dict[str, dict]) -> list[list[dict]]:
     """Merge ids that alias each other (GHSA-x, PYSEC-y and CVE-z are one vulnerability)."""
     groups: list[tuple[set[str], list[dict]]] = []
@@ -162,7 +191,29 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
             continue
         kind, name, version = parse_purl(purl)
         details = {vid: client.vuln(vid) for vid in ids}
-        for group in _groups(ids, details):
+        groups = _groups(ids, details)
+        flagged = [(g, why) for g in groups if (why := malicious_release(g))]
+        if flagged:
+            # one more finding, of its own kind: the advisories below read like flaws to patch, and this is not one
+            ai = ai_category(kind, name) if kind in ("pypi", "npm") else None   # the table knows these two
+            said = sorted({d["id"] for g, _ in flagged for d in g})
+            lead = flagged[0][0][0]
+            findings.append(Finding(
+                source="osv", rule_id="ai-malicious-release" if ai else "malicious-release",
+                title=f"{name} {version} is a release known as malicious ({', '.join(said[:3])})",
+                severity=Severity.CRITICAL, resource=f"{name}@{version}", location=location, category="sca",
+                description=(f"{name} {version}: {flagged[0][1]}. This is not a flaw to patch: the release itself "
+                             "carries the adversary's code, which ran when the package was installed or imported. "
+                             + (f"{name} is AI software ({ai}): what it could read includes models, data and the "
+                                "keys of model providers. " if ai else "")
+                             + ((lead.get("summary") or (lead.get("details") or "").split("\n")[0])[:300])),
+                remediation=(f"Remove {name} {version} and install a release the advisory does not list. Treat every "
+                             "machine and pipeline that installed it as compromised: rotate the credentials it could "
+                             "read, and look at what it ran."),
+                references=[r["url"] for r in (lead.get("references") or [])[:3] if r.get("url")],
+                fix_available=True, tags=[f"ecosystem:{kind}", "malicious-release", *(("ai", "supply-chain") if ai else ())],
+                raw={"purl": purl, "ids": said, "sign": flagged[0][1]}))
+        for group in groups:
             all_ids = sorted({d["id"] for d in group} | {a for d in group for a in d.get("aliases") or []})
             primary = next((i for i in all_ids if i.startswith("GHSA-")), None) or \
                 next((i for i in all_ids if i.startswith("CVE-")), all_ids[0])
