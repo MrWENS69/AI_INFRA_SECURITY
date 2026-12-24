@@ -728,6 +728,36 @@ techniques:
     maturity: Demonstrated
     uuid: 7d34fce6-1c7e-542d-9218-05a4bb7b0826
     object-type: technique
+  AML.T0084:
+    name: Discover AI Agent Configuration
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0084
+    maturity: Demonstrated
+    uuid: e896e539-86bb-502e-8aa5-dd9630fe8337
+    object-type: technique
+  AML.T0084.000:
+    name: Embedded Knowledge
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0084.000
+    maturity: Demonstrated
+    uuid: 491c911b-3ae5-5c7c-b81c-4fc2aceaa3a2
+    object-type: technique
+  AML.T0084.001:
+    name: Tool Definitions
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0084.001
+    maturity: Demonstrated
+    uuid: c97ec0eb-db08-5787-89a0-0c8fc9462a83
+    object-type: technique
   AML.T0085:
     name: Data from AI Services
     created-date: '2025-09-30'
@@ -780,6 +810,17 @@ techniques:
     id: AML.T0086
     maturity: Realized
     uuid: 66188cfa-76df-546b-be79-aa06debc8d79
+    object-type: technique
+  AML.T0094:
+    name: Delay Execution of LLM Instructions
+    created-date: '2025-11-04'
+    modified-date: '2026-05-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0094
+    maturity: Demonstrated
+    uuid: ced5d1be-a572-58e3-bb3f-9f8c22de02b5
     object-type: technique
   AML.T0096:
     name: AI Service API
@@ -876,6 +917,16 @@ techniques:
     id: AML.T0132
     maturity: Demonstrated
     uuid: ca156987-1511-5073-8ac0-70d2639b4214
+    object-type: technique
+  AML.T0133:
+    name: Discover AI Agent Runtime Capabilities
+    created-date: '2026-09-15'
+    modified-date: '2026-09-15'
+    platforms:
+    - Agentic AI
+    id: AML.T0133
+    maturity: Feasible
+    uuid: 6271c497-0bc7-59fa-b6d3-d4e730c87902
     object-type: technique
   AML.T0136:
     name: Exfiltration via AI User Interface
@@ -1221,6 +1272,29 @@ relationships:
     - source: AML.T0083
       target: AML.TA0013
       relationship-type: achieves
+  AML.T0084:
+    achieves:
+    - source: AML.T0084
+      target: AML.TA0008
+      relationship-type: achieves
+  AML.T0084.000:
+    achieves:
+    - source: AML.T0084.000
+      target: AML.TA0008
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0084.000
+      target: AML.T0084
+      relationship-type: specializes
+  AML.T0084.001:
+    achieves:
+    - source: AML.T0084.001
+      target: AML.TA0008
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0084.001
+      target: AML.T0084
+      relationship-type: specializes
   AML.T0085:
     achieves:
     - source: AML.T0085
@@ -1257,6 +1331,11 @@ relationships:
     achieves:
     - source: AML.T0086
       target: AML.TA0010
+      relationship-type: achieves
+  AML.T0094:
+    achieves:
+    - source: AML.T0094
+      target: AML.TA0016
       relationship-type: achieves
   AML.T0096:
     achieves:
@@ -1310,6 +1389,11 @@ relationships:
     achieves:
     - source: AML.T0132
       target: AML.TA0004
+      relationship-type: achieves
+  AML.T0133:
+    achieves:
+    - source: AML.T0133
+      target: AML.TA0008
       relationship-type: achieves
   AML.T0136:
     achieves:
