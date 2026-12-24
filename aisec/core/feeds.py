@@ -25,6 +25,7 @@ import re
 import time
 from pathlib import Path
 from typing import Iterable
+from urllib.parse import urlsplit
 
 import requests
 import yaml
@@ -38,6 +39,7 @@ NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 GHSA_URL = "https://api.github.com/advisories"
 # the latest ATLAS data in its current format (a link in the repository to the dated release file)
 ATLAS_URL = "https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/dist/v6/ATLAS-latest.yaml"
+MODELS_DEV_URL = "https://models.dev/api.json"     # the open database of model providers (MIT)
 
 CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.I)
 NVD_MAX_PER_RUN = 200        # bounded: without a key the NVD allows 5 requests per 30 seconds
@@ -307,3 +309,52 @@ def load_atlas(cache_dir: str | Path) -> dict | None:
     path = Path(cache_dir) / "atlas.json"
     return json.loads(path.read_text()) if path.is_file() else None
 
+
+_HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9]")
+AI_PROVIDERS_MAX = 5000      # a list that large is not the database it is supposed to be
+
+
+def parse_models_dev(doc: dict) -> dict[str, str]:
+    """{API host: provider name} from the models.dev database (``{provider id: {"name", "api": base URL, ...}}``).
+
+    Left out: a provider without a base URL (the largest ones, whose own SDK knows the address: they are in the list
+    aisec ships), one whose URL holds a placeholder (``${ACCOUNT}``: the host is the customer's own, or a general API
+    that other uses share), and a local address."""
+    hosts: dict[str, str] = {}
+    for pid, provider in sorted(doc.items()) if isinstance(doc, dict) else []:
+        url = provider.get("api") if isinstance(provider, dict) else None
+        if not isinstance(url, str) or "${" in url:
+            continue
+        host = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower().rstrip(".")
+        if _HOST.fullmatch(host) and host != "localhost":
+            hosts.setdefault(host, str(provider.get("name") or pid)[:80])
+    if not hosts:
+        raise ValueError("no model provider with an API address found")
+    if len(hosts) > AI_PROVIDERS_MAX:
+        raise ValueError(f"{len(hosts)} model providers: more than {AI_PROVIDERS_MAX}")
+    return hosts
+
+
+def update_ai_providers(cache_dir: str | Path, timeout: float = 120, url: str = MODELS_DEV_URL) -> dict:
+    """Refresh ai_providers.json; returns {"hosts": n, "new": [hosts not in the previous cache], "first_time": bool}.
+    A failed download keeps the previous cache (``hosts`` is then -1)."""
+    path = Path(cache_dir) / "ai_providers.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    previous = json.loads(path.read_text()) if path.is_file() else None
+    try:
+        hosts = parse_models_dev(_get(url, timeout).json())
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        log.warning("model providers (models.dev) not updated: %s", exc)
+        return {"hosts": -1, "new": [], "first_time": False}
+    path.write_text(json.dumps({"source": url, "hosts": hosts}, indent=0, sort_keys=True))
+    new = sorted(set(hosts) - set((previous or {}).get("hosts", {}))) if previous else []
+    return {"hosts": len(hosts), "new": new, "first_time": previous is None}
+
+
+def load_ai_providers(cache_dir: str | Path) -> dict[str, str] | None:
+    path = Path(cache_dir) / "ai_providers.json"
+    try:
+        hosts = json.loads(path.read_text()).get("hosts") if path.is_file() else None
+    except (ValueError, OSError, AttributeError):
+        return None
+    return {str(h): str(n) for h, n in hosts.items()} if isinstance(hosts, dict) and hosts else None

@@ -1,0 +1,69 @@
+# The names of the APIs of model providers and of public model hubs that aisec looks for in network logs
+# (aisec/core/ai_providers.py, aisec/ingest/dns_query_logs.py).
+#
+# Every name below was read in the provider's own source or documentation (the `source` of the entry), on
+# 2026-12-24. Nothing is written from memory: a provider whose name could not be checked is not here.
+#
+# The many other providers are not written here by hand. They come from models.dev, the open database of model
+# providers (MIT licence): a copy is shipped beside this file (ai_provider_hosts_models_dev.yaml) and
+# `aisec intel update --ai-providers` refreshes it in the intelligence folder. That database gives no address for
+# the providers below, because their own SDK knows it.
+#
+# A `*` stands for one label or part of one (a region, the name of a customer's resource), never for a dot.
+# `subdomains: true` also takes every name under the host.
+providers:
+  - name: OpenAI
+    hosts: [api.openai.com]
+    source: https://github.com/openai/openai-openapi (openapi.yaml, servers)
+  - name: Anthropic
+    hosts: [api.anthropic.com]
+    source: https://github.com/anthropics/anthropic-sdk-python (src/anthropic/_client.py, base_url)
+  - name: Google Gemini API
+    hosts: [generativelanguage.googleapis.com]
+    source: https://github.com/googleapis/python-genai (google/genai/_api_client.py, base_url)
+  - name: Google Vertex AI
+    hosts: [aiplatform.googleapis.com, "*-aiplatform.googleapis.com", "aiplatform.*.rep.googleapis.com"]
+    source: https://github.com/googleapis/python-genai (google/genai/_api_client.py, base_url per location)
+  - name: Amazon Bedrock
+    hosts: ["bedrock.*.amazonaws.com", "bedrock-*.*.amazonaws.com"]
+    source: https://docs.aws.amazon.com/general/latest/gr/bedrock.html (service endpoints, FIPS included)
+  - name: Azure OpenAI
+    hosts: ["*.openai.azure.com"]
+    source: https://learn.microsoft.com/en-us/azure/ai-foundry/openai/reference (https://YOUR_RESOURCE_NAME.openai.azure.com)
+  - name: Mistral AI
+    hosts: [api.mistral.ai, api.eu.mistral.ai]
+    source: https://github.com/mistralai/client-python (src/mistralai/client/sdkconfiguration.py, SERVERS)
+  - name: Cohere
+    hosts: [api.cohere.com]
+    source: https://github.com/cohere-ai/cohere-python (src/cohere/environment.py, PRODUCTION)
+  - name: Groq
+    hosts: [api.groq.com]
+    source: https://github.com/groq/groq-python (src/groq/_client.py, base_url)
+  - name: xAI
+    hosts: [api.x.ai]
+    source: https://github.com/xai-org/xai-sdk-python (src/xai_sdk/client.py, api_host)
+  - name: Together AI
+    hosts: [api.together.xyz]
+    source: https://github.com/togethercomputer/together-python (src/together/constants.py, BASE_URL)
+  - name: Cerebras
+    hosts: [api.cerebras.ai]
+    source: https://github.com/Cerebras/cerebras-cloud-sdk-python (src/cerebras/cloud/sdk/_client.py, base_url)
+  - name: Perplexity
+    hosts: [api.perplexity.ai]
+    source: https://github.com/perplexityai/perplexity-py (src/perplexity/_client.py, base_url)
+  - name: DeepInfra
+    hosts: [api.deepinfra.com]
+    source: https://deepinfra.com/docs/openai_api (base_url)
+  - name: Hugging Face Inference Providers
+    hosts: [router.huggingface.co]
+    source: https://github.com/huggingface/huggingface_hub (src/huggingface_hub/constants.py, INFERENCE_PROXY_TEMPLATE)
+
+# Where models are downloaded from. A workload that fetches a model at run time runs what that hub serves.
+hubs:
+  - name: Hugging Face Hub
+    hosts: [huggingface.co, hf.co]
+    subdomains: true
+    source: https://github.com/huggingface/huggingface_hub (src/huggingface_hub/constants.py, ENDPOINT and HF_URL_HOSTS)
+  - name: Ollama registry
+    hosts: [registry.ollama.ai]
+    source: https://github.com/ollama/ollama (types/model/name.go, defaultHost)

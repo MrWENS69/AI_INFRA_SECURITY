@@ -32,28 +32,13 @@ import re
 
 from aisec.core.models import Finding, Severity
 
-from . import llm_gateway
+from . import _logs, llm_gateway
 
 SOURCE = "bedrock-invocation-log"
 _SESSION = re.compile(r"^(arn:aws[a-z-]*:sts::\d{12}:assumed-role/[^/]+)/.+$")
 
 
-def _records(data) -> list[dict]:
-    """The log entries, from a batch file (one per line), a list, one entry, or a CloudWatch Logs export
-    (``aws logs filter-log-events``: ``{"events": [{"message": "<the entry, as a string>"}]}``)."""
-    if isinstance(data, dict) and isinstance(data.get("events"), list):
-        out = []
-        for event in data["events"]:
-            try:
-                entry = json.loads(event.get("message") or "") if isinstance(event, dict) else None
-            except ValueError:
-                entry = None
-            if isinstance(entry, dict):
-                out.append(entry)
-        return out
-    if isinstance(data, dict):
-        return [data]
-    return [r for r in data if isinstance(r, dict)] if isinstance(data, list) else []
+_records = _logs.entries
 
 
 def _is_record(r: dict) -> bool:

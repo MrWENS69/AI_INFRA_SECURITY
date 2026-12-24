@@ -330,6 +330,18 @@ techniques:
     maturity: Realized
     uuid: 66188cfa-76df-546b-be79-aa06debc8d79
     object-type: technique
+  AML.T0096:
+    name: AI Service API
+    created-date: '2025-12-24'
+    modified-date: '2026-05-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0096
+    maturity: Realized
+    uuid: 92a68652-d864-5c9c-9c1d-64ec09587390
+    object-type: technique
   AML.T0099:
     name: AI Agent Tool Data Poisoning
     created-date: '2025-11-25'

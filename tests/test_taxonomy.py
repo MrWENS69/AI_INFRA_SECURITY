@@ -43,10 +43,11 @@ aws-sagemaker-notebook-internet aws-sagemaker-notebook-no-kms aws-sagemaker-note
 aws-bedrock-access-probed aws-bedrock-invocation-denied aws-bedrock-model-access-enabled
 aws-bedrock-invocation-logging-deleted aws-bedrock-new-identity aws-bedrock-new-region aws-bedrock-usage-jump
 aws-bedrock-guardrail-removed aws-bedrock-guardrail-changed aws-bedrock-guardrail-intervened
+dns-ai-provider-new dns-ai-model-hub-new
 """.split()
 # informational rules: not a risk on their own, so no taxonomy
 NOT_A_RISK = {"mcp-gateway-tool-pinned", "mcp-config-unreadable", "ci-workflow-unreadable",
-              "bedrock-invocation-log-no-content"}
+              "bedrock-invocation-log-no-content", "dns-ai-provider-queried"}
 
 
 def _finding(rule, tags=(), source="test"):

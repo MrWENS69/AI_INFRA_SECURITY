@@ -37,13 +37,14 @@ only ``AwsApiCall`` records are counted as invocations.
 """
 from __future__ import annotations
 
-import gzip
 import json
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 
 from aisec.core.models import Finding, Severity
+
+from . import _logs
 
 BEDROCK = "bedrock.amazonaws.com"
 # the operations that run a model, logged by default (AWS, quoted above)
@@ -61,25 +62,8 @@ AWS_DOC = "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cl
 WINDOW = timedelta(hours=24)
 MIN_HISTORY = timedelta(days=3)
 JUMP_FACTOR, JUMP_FLOOR = 5, 50      # an hour is a jump above five times the identity's busiest earlier hour, and 50 calls
-MAX_FILES, MAX_BYTES = 5000, 1 << 30
-
-
-def _load(path: Path):
-    """The JSON of one file, gzip or not. A file larger than the limit once expanded is refused, not read in part."""
-    with path.open("rb") as handle:
-        packed = handle.read(2) == b"\x1f\x8b"
-    opener = gzip.open if packed else open
-    with opener(path, "rb") as handle:
-        raw = handle.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError(f"{path.name}: more than {MAX_BYTES >> 20} MiB once expanded")
-    text = raw.decode("utf-8").strip()
-    if not text:
-        return []
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return [json.loads(line) for line in text.split("\n") if line.strip()]
+MAX_FILES, MAX_BYTES = _logs.MAX_FILES, _logs.MAX_BYTES
+_load = _logs.load
 
 
 def records(data) -> list[dict]:
@@ -115,21 +99,12 @@ def detect(data) -> bool:
 
 def is_cloudtrail_dir(path: str | Path) -> bool:
     """A folder of CloudTrail log files, as a trail delivers them (one small file every few minutes and region)."""
-    path = Path(path)
-    if not path.is_dir():
-        return False
-    first = next((p for p in sorted(path.rglob("*")) if p.is_file() and p.name.endswith((".json", ".json.gz"))), None)
-    try:
-        return first is not None and detect(_load(first))
-    except (ValueError, OSError):
-        return False
+    return _logs.is_dir_of(path, detect)
 
 
 def parse_dir(path: str | Path) -> list[Finding]:
     """Every log file of the folder, read together: what is new is told against all of them."""
-    files = [p for p in sorted(Path(path).rglob("*")) if p.is_file() and p.name.endswith((".json", ".json.gz"))]
-    if len(files) > MAX_FILES:
-        raise ValueError(f"{len(files)} log files: more than {MAX_FILES}, give a smaller period")
+    files = _logs.files(path)
     kept: list[dict] = []
     total = 0
     for file in files:
@@ -144,12 +119,7 @@ def parse(data) -> list[Finding]:
     return _findings([r for r in found if r.get("eventSource") == BEDROCK], len(found))
 
 
-def _when(value) -> datetime | None:
-    try:
-        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+_when = _logs.when
 
 
 def _event(r: dict) -> dict:

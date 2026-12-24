@@ -422,6 +422,10 @@ def cmd_intel(args) -> int:
         else:
             result["atlas"] = dict(update)      # not downloaded and no previous cache: named with what was not updated
             print("MITRE ATLAS: not available (download failed and no previous cache)")
+    if args.ai_providers:   # the names the readers of network logs look for (aisec.core.ai_providers)
+        from aisec.core import feeds
+
+        result["ai_providers"] = feeds.update_ai_providers(args.dir)
     from aisec.collectors.images.research import not_updated
 
     missing = not_updated(result)
@@ -445,6 +449,10 @@ def cmd_intel(args) -> int:
     if args.ghsa:
         print("GitHub advisories: " + (f"{result['ghsa']} read" if result["ghsa"] >= 0 else
                                        "not updated (previous kept)"))
+    if args.ai_providers:
+        providers = result["ai_providers"]
+        print("model providers: " + (f"{providers['hosts']} API names" + (f", {len(providers['new'])} new" if providers["new"] else "")
+                                     if providers["hosts"] >= 0 else "not updated (previous list kept)"))
     for e in result["events"]:
         detail = {"kev": "added to CISA KEV", "exploit": f"weaponized exploit: {e['after']}"}.get(
             e["change"], f"EPSS {e['before']} -> {e['after']}")
@@ -556,6 +564,8 @@ def register(sub) -> None:
     t.add_argument("--atlas", action="store_true",
                    help="MITRE ATLAS: latest release, coverage by the attack corpus and the detections")
     t.add_argument("--atlas-issues", help="with --atlas: write one issue file (title, body) per new uncovered technique")
+    t.add_argument("--ai-providers", action="store_true",
+                   help="the API names of model providers (models.dev), which the readers of network logs look for")
     t.add_argument("--summary", help="write a Markdown summary (counts, changes on open findings) to this file")
     t.add_argument("--json-out", help="write the result (counts, events) as JSON to this file")
     t.add_argument("--cve", help="draft: the KEV entry to write a check for")

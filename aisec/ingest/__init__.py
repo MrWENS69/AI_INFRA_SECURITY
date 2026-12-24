@@ -40,6 +40,7 @@ from . import (
     cisco_mcp,
     cloudtrail,
     custodian,
+    dns_query_logs,
     docs,
     falco,
     garak,
@@ -100,6 +101,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("cisco-mcp-scanner", cisco_mcp.detect, cisco_mcp.parse),
     ("cloudtrail", cloudtrail.detect, cloudtrail.parse),
     ("bedrock-invocation-log", bedrock_logs.detect, bedrock_logs.parse),
+    ("dns-query-log", dns_query_logs.detect, dns_query_logs.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
@@ -174,8 +176,11 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
 def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
     if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
         return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
-    if cloudtrail.is_cloudtrail_dir(path):  # a trail delivers a folder of small log files: read together
-        findings = cloudtrail.parse_dir(path)
-        taxonomy.annotate(findings)
-        return findings
+    # cloud logs are delivered as a folder of small files: read together, what is new is told against all of them
+    for is_folder, read in ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
+                            (dns_query_logs.is_dir, dns_query_logs.parse_dir)):
+        if is_folder(path):
+            findings = read(path)
+            taxonomy.annotate(findings)
+            return findings
     return parse(read_json_any(path), fmt, crown_jewels)

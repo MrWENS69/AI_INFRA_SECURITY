@@ -155,6 +155,8 @@ def not_updated(result: dict) -> list[str]:
         out.append("GitHub advisories")
     if ((result.get("atlas") or {}).get("techniques") or 0) < 0:
         out.append("MITRE ATLAS")
+    if ((result.get("ai_providers") or {}).get("hosts") or 0) < 0:
+        out.append("the API names of model providers (models.dev)")
     return out
 
 
@@ -172,6 +174,11 @@ def intel_summary(result: dict, titles: dict[str, str]) -> str:
     if result.get("ghsa"):
         lines.append("- GitHub advisories: " + (f"{result['ghsa']} read" if result["ghsa"] > 0 else
                                                 "not updated (previous kept)"))
+    providers = result.get("ai_providers") or {}
+    if providers.get("hosts", 0) > 0:
+        fresh = [markdown(host) for host in providers.get("new") or []]
+        lines.append(f"- model providers: {providers['hosts']} API names"
+                     + (f", {len(fresh)} new: {', '.join(fresh[:20])}" + (" ..." if len(fresh) > 20 else "") if fresh else ""))
     missing = not_updated(result)
     if missing:
         lines += ["", f"**Not updated: {', '.join(missing)}.** What they hold was not compared with the open "
