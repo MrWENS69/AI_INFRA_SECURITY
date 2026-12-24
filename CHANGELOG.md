@@ -25,6 +25,9 @@ minor version may change Python import paths, never the command line without a n
   result the model agent has no place for is given as a document, as the in-process target does. An agent that
   could not answer (its model server is down) says so with a 502, and the feedback form of an agent that has none
   answers 404. `aisec fuzz llm --lab --lab-model` and `aisec bench` were not affected. (#644)
+- Tests: the two live tests of the MCP gateway over HTTP waited ten seconds for the lab server and for the
+  gateway, and went on whether they listened or not. They wait up to a minute, and a server that did not start is
+  named, with what it wrote before it ended. (#634)
 
 ### Changed
 
