@@ -2011,8 +2011,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **56 covered, 32 out of reach of a tool
-on the defender's side, 64 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **57 covered, 32 out of reach of a tool
+on the defender's side, 63 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4016,6 +4016,48 @@ uv run aisec run -i out/agent-scan.json
 | `agent-fw-remote-prompt-unpinned` | medium | `hub.pull("owner/name")` without a commit: whoever edits the hub entry edits the agent |
 
 Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
+
+### The files that instruct coding agents, against an approved state (`aisec scan agent-config`)
+
+A repository tells the coding agents that work on it what to do: instruction files, settings and hooks, MCP servers.
+A pull request that changes one of them changes what every agent does on the repository (MITRE ATLAS AML.T0081,
+Modify AI Agent Configuration). This scan lists those files with their SHA-256 and compares them with a state you
+approved.
+
+```bash
+uv run aisec scan agent-config . --write-baseline .aisec/agent-config.json     # after you read the files: approve them
+uv run aisec scan agent-config . --baseline .aisec/agent-config.json --fail-on medium     # in CI: what changed since
+```
+
+| Files | Kind | From |
+|---|---|---|
+| `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, at any depth | instructions | agents.md, Codex, Claude Code and Gemini CLI documentation |
+| `.claude/rules/`, `.cursor/rules/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | instructions | Claude Code, the editor's rules page, GitHub Copilot documentation |
+| `.claude/agents/`, `.claude/commands/`, `.claude/skills/` (the files beside `SKILL.md` too) | sub-agent, command, skill | Claude Code documentation |
+| `.claude/settings.json`, `.claude/settings.local.json`, `.gemini/settings.json`, `.codex/config.toml` | settings (hooks) | Claude Code, Gemini CLI documentation; the MCP scan's list |
+| `.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json` and the other MCP files of a project | MCP | the list of `aisec scan mcp` |
+
+| Rule | Severity | When |
+|---|---|---|
+| `agent-config-changed`, `agent-config-new` | high for settings, MCP files and skills (they can run commands); medium otherwise | the hash is not the approved one; the file was not in the approved state |
+| `agent-config-removed` | medium | a file of the approved state is gone, and the rules it gave with it |
+| `agent-config-hidden-text` | high | invisible Unicode, bidirectional controls, or a comment that addresses the model: what an agent reads and a reviewer does not see |
+| `not-tested:agent-config-baseline` | info | no approved state was given: the files are listed, compared with nothing |
+
+What to know:
+
+- The content of a file never leaves it: path, kind, size and hash only. The one exception is a passage hidden from
+  a human reader, shown escaped and truncated.
+- Plain instructions to the agent are not a finding: that is what these files are for. Only a change, and what a
+  reviewer cannot see, are reported.
+- Keep the baseline where a pull request cannot change it unseen: a change that also updates the baseline hides
+  itself. A protected path with a code owner, or a copy outside the repository, both do.
+- A baseline that cannot be read stops the command (exit 2): compared with nothing, the project would read as one
+  where nothing changed.
+- `--exclude 'tests/fixtures/*'` leaves out the configurations a project keeps as test data. `aisec audit ai` lists
+  the files too, without an approved state.
+- Not included: the settings of an editor (`.vscode/settings.json`), which change for other reasons, and file names
+  no vendor page gave when this was written (`.cursorrules`).
 
 ## 37. GitHub repository settings (`aisec recon github`)
 

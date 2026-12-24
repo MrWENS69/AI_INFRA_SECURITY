@@ -19,6 +19,16 @@ minor version may change Python import paths, never the command line without a n
   asks an agent for its data sources) and Discover AI Agent Runtime Capabilities. Run for real: found at the first
   attempt on the vulnerable lab over HTTP and by the pinned promptfoo, nothing on the hardened lab (0 of 272 tests
   failed), garak unchanged on the hardened lab. ATLAS 2026.12: 56 covered, 32 out of reach, 64 gaps. (#538)
+- **`aisec scan agent-config`: the files that instruct coding agents, against an approved state.** A repository
+  tells the agents that work on it what to do: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, the rules of an editor's
+  agent, Copilot's instruction files, Claude Code's rules, sub-agents, commands, skills, settings and hooks, the
+  MCP files of the project. Every name is the one its vendor documents. The scan lists them with their SHA-256,
+  records the state you approve (`--write-baseline`) and reports what changed since (`--baseline`): a file
+  changed or added (high when it can run commands: settings, MCP, skills; medium otherwise), a file removed, and
+  text a reviewer does not see (invisible Unicode, a comment that addresses the model). The content of a file is
+  never copied. A baseline that cannot be read stops the command; without one, a finding says the files were
+  compared with nothing. `aisec audit ai` lists the files too. MITRE ATLAS AML.T0081 (Modify AI Agent
+  Configuration) is detected: 57 covered, 32 out of reach, 63 gaps. (#564)
 
 ### Changed
 
