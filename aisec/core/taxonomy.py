@@ -52,7 +52,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
-    "AML.T0134": "AI Targeted Cloaking",
+    "AML.T0134": "AI Targeted Cloaking", "AML.T0129": "Triggers in Multimodal Inputs",
     "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
     "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
@@ -148,6 +148,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # "scores": a model API that gives the probability of each token of its answers to whoever asks
     (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
     # documents for RAG pipelines and agents
+    # ATLAS AML.T0129, Triggers in Multimodal Inputs: "Examples include instructions placed in an image, audio, or
+    # video channel, or carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)."
+    # The metadata is read; the pixels of an image are not (no OCR engine), and that is said as not looked at
+    (r"^doc-metadata-injection$", ("LLM01",), ("ASI01",), ("AML.T0129",)),
     # ATLAS AML.T0134: "identify AI browsers or agents via user-agent strings and condition the server response so
     # that AI-based clients receive prompt injections or misleading content": a page that holds, asked as an AI
     # agent, text aimed at a model that it does not hold asked as a browser

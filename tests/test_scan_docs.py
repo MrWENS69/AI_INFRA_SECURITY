@@ -74,17 +74,22 @@ def test_images_and_formats_that_are_not_read_are_said(tmp_path):
     inv = scan_docs.scan([_folder(tmp_path)])
     unread = inv["not_read"]
     assert unread["images"] == 2 and [p.rsplit("/", 1)[1] for p in unread["image_files"]] == ["chart.png", "scan.JPG"]
+    # the PDF is of a format that is not opened; the Word document is, and this one is not an archive (#625)
     assert unread["documents"] == 2 and unread["formats"] == {".docx": 1, ".pdf": 1}
+    assert [(u["path"].rsplit("/", 1)[1], u["reason"]) for u in unread["unreadable"]] == [
+        ("report.docx", "not a zip archive (encrypted, damaged, or an older format under this name)")]
+    # the images are opened for their metadata; their pixels stay counted as not read
     assert {f["path"].rsplit("/", 1)[1]: f.get("images") for f in inv["files"]} == {
-        "notes.md": 1, "page.html": 3, "plain.txt": None}
+        "chart.png": None, "notes.md": 1, "page.html": 3, "plain.txt": None, "scan.JPG": None}
     findings = {f.rule_id: f for f in docs.parse(inv)}
     assert set(findings) == {"not-tested:docs-images", "not-tested:docs-formats"}
     images, formats = findings["not-tested:docs-images"], findings["not-tested:docs-formats"]
-    assert images.title == "Images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)"
+    assert images.title == "The pixels of images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)"
     assert images.severity.label == "info" and "not-tested" in images.tags
     assert "no finding about them does not mean there is none" in images.description
-    assert formats.title == "2 document(s) of a format that is not read (1 .docx, 1 .pdf)"
+    assert formats.title == "2 document(s) were not read (1 .docx, 1 .pdf)"
     assert formats.severity.label == "info" and "were not opened" in formats.description
+    assert "report.docx: not a zip archive" in formats.description
     # not a detection: no technique is claimed for something that was not looked at
     from aisec.core import taxonomy
     taxonomy.annotate(list(findings.values()))
@@ -108,9 +113,9 @@ def test_the_command_says_what_was_not_looked_at_apart_from_what_was_found(tmp_p
     folder = _folder(tmp_path / "rag")
     assert main(["scan", "docs", str(folder), "--out", str(tmp_path / "out.json")]) == 0
     out = capsys.readouterr().out
-    assert "3 document(s): 0 finding(s)" in out
-    assert "  not looked at: Images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)" in out
-    assert "  not looked at: 2 document(s) of a format that is not read (1 .docx, 1 .pdf)" in out
+    assert "5 file(s) read: 0 finding(s)" in out
+    assert "  not looked at: The pixels of images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)" in out
+    assert "  not looked at: 2 document(s) were not read (1 .docx, 1 .pdf)" in out
 
 
 # --- pages made for agents (#579) ---------------------------------------------------------------------------------

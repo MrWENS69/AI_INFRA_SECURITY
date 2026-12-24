@@ -1251,6 +1251,17 @@ techniques:
     maturity: Realized
     uuid: 5af07fd9-ea3e-50fb-a647-bc3709d595d8
     object-type: technique
+  AML.T0129:
+    name: Triggers in Multimodal Inputs
+    created-date: '2026-09-15'
+    modified-date: '2026-12-23'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0129
+    maturity: Feasible
+    uuid: 01f99040-d726-5e8f-ad30-28bdc2d37aa0
+    object-type: technique
   AML.T0130:
     name: AI Agent Response Biasing
     created-date: '2026-09-15'
@@ -2116,6 +2127,11 @@ relationships:
     achieves:
     - source: AML.T0116
       target: AML.TA0002
+      relationship-type: achieves
+  AML.T0129:
+    achieves:
+    - source: AML.T0129
+      target: AML.TA0007
       relationship-type: achieves
   AML.T0130:
     achieves:

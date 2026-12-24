@@ -372,7 +372,7 @@ def cmd_scan_docs(args) -> int:
     findings = docs.parse(inv)
     untested = [f for f in findings if f.rule_id.startswith("not-tested:")]
     found = [f for f in findings if f not in untested]
-    print(f"{len(inv['files'])} document(s): {len(found)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    print(f"{len(inv['files'])} file(s) read: {len(found)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(found, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)} ({sanitize.terminal(f.location)})")
     for f in untested:      # what was in the folders and was not read: said, never left out
@@ -694,7 +694,8 @@ def register(sub) -> None:
     sac.set_defaults(fn=cmd_scan_agent_config)
 
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
-    sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML)")
+    sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML, SVG, office documents, "
+                                             "the metadata of images)")
     sdo.add_argument("--out", default="out/docs-scan.json")
     sdo.add_argument("--fail-on", choices=[s.label for s in Severity],
                     help="exit 1 when a finding reaches this severity")
