@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **Tests: the Linux hardening rules are replayed on what GitHub's own Ubuntu machines answered.** The answers
+  of Ubuntu 24.04 and 22.04 as shipped, and of a machine set wrong on purpose, were only kept 14 days by the CI.
+  They are now fixtures: replaying them gives back, key for key, the inventory each machine built; as shipped,
+  every finding is one the folder `/opt` (anyone can write it there) explains; set wrong, every rule an account
+  without rights can judge fires. (#494)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.0.
 
 ### Fixed

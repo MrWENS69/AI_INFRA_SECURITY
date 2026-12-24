@@ -1,0 +1,6 @@
+apt
+APT::Periodic::Unattended-Upgrade "0";
+unattended-upgrades=ii 
+apt-daily-upgrade.timer=enabled
+dnf-automatic.timer=not-found
+dnf-automatic-install.timer=not-found

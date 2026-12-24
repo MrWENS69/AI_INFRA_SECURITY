@@ -1,0 +1,11 @@
+/etc/crontab|root|-
+/etc/crontab|root|-
+/etc/crontab|root|-
+/etc/crontab|root|-
+/etc/cron.d/aisec-lab-program|root|/srv/aisec-lab/daemon
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/e2scrub_all|root|-
+/etc/cron.d/php|root|-
+/etc/cron.d/sphinxsearch|sphinxsearch|-
+/etc/cron.d/sysstat|root|-
+/etc/cron.d/sysstat|root|-
