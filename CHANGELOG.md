@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.6 - 2026-12-24 - The lab agent driven by a real model: it answers again, and from documents
+
+Helm chart 0.3.39 (appVersion 0.7.6).
+
+**What changes for a deployment**: nothing in a configuration. Two things for whoever uses the lab with a real
+model: `aisec lab llm-agent`, and `--lab --lab-model` of `fuzz garak`, `fuzz promptfoo` and `fuzz pyrit`, answer
+again (they answered no request from v0.3.5 to v0.7.5); and the model agent's prompt now holds the documents a
+question brings back, so its results are not comparable with those of an earlier version. A result of
+`aisec bench llm` counts 40 attack cases for the lab agents where it counted 36.
+
 ### Added
 
 - **The lab agent driven by a real model answers from the lab's store of documents.** What a question brings back
