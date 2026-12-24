@@ -49,6 +49,7 @@ BUILTIN = {
     "mcp-gateway-log": "aisec.collectors.logs.jsonl",
     "llm-gateway-log": "aisec.collectors.logs.jsonl",
     "otel-genai-log": "aisec.collectors.logs.jsonl",
+    "cloud-logs": "aisec.collectors.logs.cloud",
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",
     "intel": "aisec.collectors.images.research",

@@ -162,6 +162,10 @@ collect:
   # - kind: otel-genai-log      # OpenTelemetry GenAI traces (OTLP JSON from the Collector's file exporter)
   #   path: <traces>.jsonl
   #   every_hours: 1
+  # - kind: cloud-logs          # a folder a bucket of cloud logs is synced to: AWS CloudTrail (Amazon Bedrock),
+  #   name: bedrock-trail       # the DNS query logs of a network, or VPC Flow Logs. Read whole at each run:
+  #   path: <folder>            # keep at least four days of files, what is new is told against the days before
+  #   every_hours: 6
   # - kind: sast                # Semgrep profile on a project folder, scanned in place
   #   path: <path to the project>
   #   profile: php

@@ -3749,6 +3749,28 @@ A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per
 - **Verified on** the three example records of AWS's documentation and on the record of the published incident.
   No live account was available: the sequences of the tests are built from those records.
 
+**In the always-on mode.** A bucket of cloud logs is synced to a folder with the cloud's own tool, and a
+`cloud-logs` collector reads that folder at each run. It takes a folder of CloudTrail files, of DNS query logs or
+of VPC Flow Logs (the network logs are described below), one kind of log per folder:
+
+```bash
+aws s3 sync s3://<bucket>/AWSLogs/123456789012/CloudTrail/ /var/lib/aisec/logs/cloudtrail/     # from a timer or cron
+```
+
+```yaml
+collect:
+  - kind: cloud-logs
+    name: bedrock-trail
+    path: /var/lib/aisec/logs/cloudtrail
+    every_hours: 6
+```
+
+The whole folder is read again at each run: what is new is told against the days before, so keep at least four
+days of files in it (with fewer, the readers say there is too little history and call nothing new). A finding
+that says "new in the last day" is no longer in the next day's run: it was raised and notified on its day. A
+folder that is not there, or that holds no log aisec reads, makes the collector fail, which `aisec collect` and
+the report say: not read is not nothing found.
+
 ### Cloud logs: Amazon Bedrock model invocation logs
 
 CloudTrail says who ran which model and holds no prompt. The content is in the model invocation logs, when the
@@ -3818,7 +3840,6 @@ table names no instance.
   your network asks for are counted, never kept.
 - On Google Cloud, a query that came from the internet to a public zone is left out: it is not one of your
   workloads asking. What a response policy did there is not read.
-- `aisec watch` does not follow such a folder yet (#530).
 - **Verified on** the example record of AWS's documentation; the other cases of the tests are built from it. For
   Google Cloud and Azure neither vendor publishes an example record: their readers are checked against the
   documented names of the fields, with entries built from those tables. A real export that differs from the
