@@ -7,13 +7,15 @@ and returns its path, or ``None`` when there is nothing new. The built-in collec
 ``aisec.collectors`` entry-point group (an entry point named after the kind, pointing at its module).
 
 Every collector spec also accepts ``name`` (default: the kind) and ``every_hours`` (default 24). An unknown kind or
-key in a ``collect:`` entry is a configuration error: a typo must not silently turn a collector off.
+key in a ``collect:`` entry is a configuration error: a typo must not silently turn a collector off. So is a value
+that is not of the type of its setting (``KEY_TYPES``): a flag written as text was read as a yes (#601).
 """
 from __future__ import annotations
 
 import importlib
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -24,6 +26,67 @@ log = logging.getLogger(__name__)
 ENTRY_POINT_GROUP = "aisec.collectors"
 COMMON_KEYS = frozenset({"kind", "name", "every_hours"})
 SCOPE_KEYS = frozenset({"urls", "url", "scope", "authorized"})   # active checks: targets go through the scope guard
+
+# The type of every setting, by its name: a name means the same thing in every collector that reads it. A setting of
+# a built-in collector that is not here fails a test; one of a collector from another package is not checked.
+#   text      a text, or a number written without quotes (a port, a project number)
+#   flag      true or false, nothing else: a flag written as text ("false", "no") was a yes
+#   number    a number; the same number in quotes is read as it always was
+#   list      a text, or a list of texts
+#   variable  the NAME of an environment variable that holds a secret, never the secret
+#   ports     22, "22,80,8000-8010", or a list of those
+KEY_TYPES = {
+    "kind": "text", "name": "text", "every_hours": "number",
+    "advisories": "flag", "authorized": "flag", "entra": "flag", "exploits": "flag", "fetch_remote": "flag",
+    "ghsa": "flag", "in_cluster": "flag", "nvd": "flag", "user_configs": "flag", "verify": "flag",
+    "days": "number", "max_hosts": "number", "minutes": "number", "templates_max_age_hours": "number",
+    "exclude": "list", "frameworks": "list", "image": "list", "images": "list", "inventories": "list",
+    "inventories_from": "list", "lockfile": "list", "paths": "list", "private_interfaces": "list",
+    "registry": "list", "repos": "list", "scope": "list", "scps": "list", "targets": "list", "tools": "list",
+    "urls": "list",
+    "token_env": "variable",
+    "ports": "ports",
+    "api": "text", "baseline": "text", "ca_cert": "text", "cache": "text", "cloud": "text",
+    "cloud_inventory": "text", "combine_with": "text", "context": "text", "endpoint": "text", "http_url": "text",
+    "identity": "text", "images_from": "text", "known_hosts": "text", "kubeconfig": "text", "nuclei": "text",
+    "os": "text", "path": "text", "platform": "text", "profile": "text", "project": "text", "region": "text",
+    "severity": "text", "subscription": "text", "target": "text", "templates": "text", "trivy": "text",
+    "url": "text", "uv_project": "text",
+}
+EXPECTED = {"text": "a text", "flag": "true or false", "number": "a number", "list": "a text or a list of texts",
+            "variable": "the name of an environment variable", "ports": "a port, a text of ports or a list of ports"}
+VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+NUMBER = re.compile(r"\d+(\.\d+)?")
+
+
+def _scalar(value) -> bool:
+    return isinstance(value, (str, int, float)) and not isinstance(value, bool)
+
+
+def is_of(kind: str, value) -> bool:
+    """Whether a value is of a type of ``KEY_TYPES``. A setting left empty (``key:``) is a setting not given."""
+    if value is None:
+        return True
+    if kind == "flag":
+        return isinstance(value, bool)
+    if kind == "number":
+        return (isinstance(value, (int, float)) and not isinstance(value, bool)) or (
+            isinstance(value, str) and bool(NUMBER.fullmatch(value.strip())))
+    if kind == "variable":
+        return isinstance(value, str) and bool(VARIABLE.fullmatch(value))
+    if kind in ("list", "ports"):
+        return _scalar(value) or (isinstance(value, list) and all(_scalar(v) for v in value))
+    return _scalar(value)
+
+
+def found(value) -> str:
+    """What a value is, in the words of ``EXPECTED``, without the value: it may be a secret."""
+    if isinstance(value, bool):
+        return "true or false"
+    if isinstance(value, (int, float)):
+        return "a number"
+    return {str: "a text", list: "a list", dict: "a mapping"}.get(type(value), type(value).__name__)
+
 
 BUILTIN = {
     "recon-aws": "aisec.collectors.cloud.aws",
@@ -113,13 +176,23 @@ def get(kind: str) -> Collector:
 
 
 def check(spec: dict) -> None:
-    """Raise ValueError for a spec with an unknown kind or keys its collector does not read."""
+    """Raise ValueError for a spec with an unknown kind, keys its collector does not read, or a value that is not
+    of the type of its setting."""
     if not isinstance(spec, dict) or "kind" not in spec:
-        raise ValueError(f"collect entry without a kind: {spec!r}")
+        # its settings are named, never shown: one of them may be a secret
+        raise ValueError("collect entry without a kind (it holds: " + (
+            ", ".join(sorted(map(str, spec))) or "nothing" if isinstance(spec, dict) else found(spec)) + ")")
+    if not isinstance(spec["kind"], str):
+        raise ValueError(f"collect entry whose kind is not a text: {found(spec['kind'])}")
     unknown = set(spec) - get(spec["kind"]).keys
     if unknown:
         raise ValueError(f"collector {spec.get('name') or spec['kind']}: unknown keys {sorted(unknown)} "
                          f"(accepted: {', '.join(sorted(get(spec['kind']).keys))})")
+    for key in sorted(spec):
+        kind = KEY_TYPES.get(key)
+        if kind and not is_of(kind, spec[key]):
+            raise ValueError(f"collector {spec.get('name') if _scalar(spec.get('name')) else spec['kind']}: `{key}` "
+                             f"takes {EXPECTED[kind]}, and holds {found(spec[key])}")
 
 
 def as_list(v) -> list:

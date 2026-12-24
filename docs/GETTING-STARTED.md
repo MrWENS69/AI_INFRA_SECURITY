@@ -353,6 +353,109 @@ another has one: it is reported as failing by itself.
 
 Docker lab (vulnerable targets + always-on loop): `docker compose -f infra/docker-compose.lab.yml --profile lab up`.
 
+### One file per thing you watch: `config.d/`
+
+`aisec.yaml` can stay small. A folder `config.d/` beside it holds fragments, one per thing that is watched; they
+are read after the main file, and what they list is added to it:
+
+```text
+config/
+  aisec.yaml               # where things are kept, the threshold, the model: the single values
+  config.d/
+    10-host.yaml           # collect: recon-host
+    20-containers.yaml     # collect: sbom
+    30-agents.yaml         # collect: scan-mcp, recon-vault
+    proposed/              # what an assistant proposes: never read until you move a file up one folder
+```
+
+```yaml
+# config.d/10-host.yaml
+collect:
+  - kind: recon-host
+    name: web-1
+    target: ssh://ops@127.0.0.1
+    private_interfaces: [wg0]
+```
+
+The rules are few, and the same on every machine:
+
+- **Order.** The main file, then the `*.yaml` and `*.yml` files of `config.d/` in the order of their names, byte by
+  byte: `10-` comes before `9-`, and an upper-case letter before a lower-case one, whatever the locale. Number them
+  with the same count of digits. Any other file in the folder is left alone (`notes.txt`, `10-host.yaml.disabled`,
+  a name that starts with a dot).
+- **Lists add up.** A fragment holds entries of `collect`, `scope`, `vex`, `crown_jewels` and `fuzz`, and nothing
+  else. A host, a VEX file or a crown jewel named in two files is kept once.
+- **A single value is set in the main file alone.** `kb_path`, `out_dir`, `inbox`, `intel_dir`, `fail_on`,
+  `llm_provider`, `llm_model`, `notify`, `catalog` or `accepted_risks` in a fragment is an error: no file can
+  silently change the model or the knowledge base that another one chose.
+- **A collector has one name.** Two collectors with the same name (`name`, or the kind when there is none) are an
+  error that names both files. A collector is known by its name: the second one never ran, and both read as
+  healthy.
+
+A configuration is refused, in one sentence that names the file and the entry and never shows a value, when it
+holds:
+
+| What | Example | Why |
+|---|---|---|
+| a key that is not known | `colect:`, `regoin: eu-west-1` | a typo must not silently turn a collector off |
+| a value that is not of the type of its setting | `authorized: "false"`, `region: [a, b]`, `every_hours: often` | a flag written as text was read as a yes |
+| a placeholder left in a value | `target: ssh://<user>@<host>` | the file was copied from an example and not finished |
+| what looks like a credential | a token, a private key, `https://user:password@host` | secrets come from the environment: a setting whose name ends in `_env` holds the NAME of the variable |
+
+The types: a flag is `true` or `false` and nothing else; a number may stay in quotes, as it always could; a list
+may be written as one text when it has one entry (`paths: /srv/docs`); a setting left empty is a setting not given.
+
+`aisec run`, `aisec watch` and `aisec collect` read the configuration when they start: after adding a fragment,
+start `aisec watch` again. On a configuration that is not valid they do nothing, say why and exit 2.
+
+### Check a configuration, and its schema for your editor
+
+```bash
+uv run aisec config check -c config/aisec.yaml
+```
+
+```text
+configuration: valid (4 file(s) read, in this order)
+  config/aisec.yaml
+  config/config.d/10-host.yaml
+  config/config.d/20-containers.yaml
+  config/config.d/30-agents.yaml
+not read: 1 proposal(s) in config/config.d/proposed/ (move one up a folder to use it)
+  40-web.yaml
+collectors: 5
+  intel       intel              every   24 h   config/aisec.yaml: collect[0]
+  web-1       recon-host         every   24 h   config/config.d/10-host.yaml: collect[0]
+  runtime     sbom               every   12 h   config/config.d/20-containers.yaml: collect[0]
+  agents-mcp  scan-mcp           every   24 h   config/config.d/30-agents.yaml: collect[0]
+  vault       recon-vault        every    6 h   config/config.d/30-agents.yaml: collect[1]
+campaigns: 0 | scope: 0 host(s) | vex: 0 | crown jewels: 0
+environment variables it names (values are never shown):
+  VAULT_AUDIT_TOKEN  (vault, token_env): NOT SET
+```
+
+Exit code 0 when the configuration is valid, 1 when it is not (with the sentence), 2 when the file is not there.
+`aisec doctor --config ...` runs the same check, and fails on a configuration that is not valid.
+
+The schema of both kinds of files is generated from the same tables the check uses, so the two cannot drift apart:
+
+```bash
+uv run aisec config schema > aisec.schema.json                # the main file
+uv run aisec config schema --fragment > aisec.d.schema.json   # a file of config.d/
+```
+
+They are also kept in this repository (`docs/config.schema.json`, `docs/config.d.schema.json`) and published with
+this documentation. An editor that speaks the YAML language server completes the settings of each collector and
+underlines a wrong one, from a first line such as:
+
+```yaml
+# yaml-language-server: $schema=https://mrwens69.github.io/AI_INFRA_SECURITY/config.schema.json
+```
+
+(`config.d.schema.json` for a fragment, or the path of a file written by the command above.) The schema knows the
+collectors aisec ships; a collector of another package is checked by `aisec config check`, not by the schema. The
+schema does not see what takes several files or a judgement: two collectors with one name, a placeholder, a
+credential. `aisec config check` does.
+
 ## 6. LLM for the agents (optional)
 
 The platform works without any model. A model only writes explanations (Remediation Agent) and

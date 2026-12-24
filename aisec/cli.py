@@ -8,9 +8,10 @@ import signal
 import sys
 
 from aisec import __version__
-from aisec.commands import exports, gateway, loop, recon, redteam, scan
+from aisec.commands import config, exports, gateway, loop, recon, redteam, scan
 from aisec.core import components
 from aisec.core.targets import NothingThere
+from aisec.settings import ConfigError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -19,7 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"aisec {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    for area in (loop, recon, scan, exports, gateway, redteam):
+    for area in (loop, config, recon, scan, exports, gateway, redteam):
         area.register(sub)
     return p
 
@@ -44,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         # a path given to a scanner that is not there, or a folder with nothing in it: said in a line, and the exit
         # code is not the one of a scan with nothing to report (#367)
         print(f"nothing was looked at: {exc}", file=sys.stderr)
+        return 2
+    except ConfigError as exc:
+        # a typo, a value of the wrong type, a collector named twice: the file and the entry in one sentence, where
+        # it was a traceback (#591). Nothing ran on a configuration that is not the one that was meant.
+        print(f"configuration error: {exc}", file=sys.stderr)
+        print("nothing was looked at. `aisec config check -c <file>` shows what is read.", file=sys.stderr)
         return 2
     except ModuleNotFoundError as exc:
         # an optional part that this installation or this image was built without: a sentence that says which one

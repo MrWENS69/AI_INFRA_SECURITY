@@ -27,6 +27,16 @@ minor version may change Python import paths, never the command line without a n
   WITH_NUCLEI=0` gives the light image (a host, its containers, what AI agents are given), which is published beside
   the other one: `ghcr.io/mrwens69/aisec:<version>-light`, `:latest-light`, `:light`. The CI builds both on amd64
   and arm64 and runs `aisec doctor` in each. (#590)
+- **`config.d/`: one file per thing you watch.** The `*.yaml` files of a folder `config.d/` beside `aisec.yaml` are
+  read after it, in the order of their names byte by byte, and their lists add up (`collect`, `scope`, `vex`,
+  `crown_jewels`, `fuzz`). A single value (the knowledge base, the model, the threshold) is set in the main file
+  alone: one in a fragment is an error. `config.d/proposed/` is shown and never read. (#591)
+- **`aisec config check`** shows the files read and their order, each collector with the file that declares it,
+  and the environment variables the configuration names, set or not (never a value). Exit 1 when the
+  configuration is not valid, 2 when it is not there. `aisec doctor` runs the same check. (#591)
+- **A type for every collector setting, and a schema generated from it.** `aisec config schema` (and `--fragment`)
+  prints the JSON Schema of the configuration, kept in `docs/config.schema.json` and `docs/config.d.schema.json`
+  for an editor. A test keeps the schema, the check and the settings of the collectors in step. (#591)
 
 ### Fixed
 
@@ -34,6 +44,9 @@ minor version may change Python import paths, never the command line without a n
   `authorized: "false"` in quotes, `"no"`, or a typo, let the active checks run on a host listed in `scope`. It
   takes the operator's own configuration, with the host already in its scope. One function now reads it in the
   seven collectors and the `fuzz:` campaigns, and anything that is not `true` is a no. (#601)
+- **A configuration error is one sentence.** A typo in `aisec.yaml` ended `aisec run`, `watch` and `collect` in a
+  traceback. They now name the file and the entry, do nothing, and exit 2. (#591)
+
 - **A part that is not installed is named, and is no longer a traceback.** `aisec recon aws` without boto3 ended in
   `ModuleNotFoundError`. A command, a scheduled collector or `aisec doctor` now says which part is missing, what
   needs it, and how to get it (the extra, and the build argument of the image), and the command exits 2. A
@@ -43,6 +56,13 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **A configuration that loaded may now be refused**, with the file and the entry named: a value that is not of the
+  type of its setting (a flag in quotes, a list where one text goes), a `<...>` placeholder left in a value (the
+  deployment example does not start until its placeholders are replaced), a value that looks like a credential
+  (a token, a private key, a password in a URL), a list setting of the main file written as one text (`scope:
+  example.com`), `fail_on` or `llm_provider` with a value that is not one of theirs, and a collector's name that
+  holds a path separator. Run `aisec config check -c <file>` before upgrading a deployment. (#591)
+- `scps:` of `recon-aws` given as one file name is read as that file. (#591)
 - The port of a Vault-compatible secret store (8200) is one of the sensitive ports of `aisec recon host`. (#592)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.9.
 

@@ -106,7 +106,18 @@ ssh-keygen -t ed25519 -N "" -f ~/.config/aisec/ssh/id_ed25519   # a key for a de
 ssh-keyscan -H <host> > ~/.config/aisec/ssh/known_hosts         # check the fingerprint out of band
 ```
 
-Fill `aisec.yaml` (`<...>` placeholders) and the variables you use in `aisec.env` (notifications, LLM). On the
+Fill `aisec.yaml` (`<...>` placeholders) and the variables you use in `aisec.env` (notifications, LLM). aisec does
+not start on a configuration that still holds a placeholder, and says which one is left:
+
+```bash
+podman run --rm -v ~/.config/aisec:/config:ro,Z localhost/aisec:latest config check -c /config/aisec.yaml
+```
+
+The same folder can hold `config.d/`, one file per thing that is watched (`~/.config/aisec/config.d/10-host.yaml`):
+the mount above gives it to the container, and it is read after `aisec.yaml` (docs/GETTING-STARTED.md, section 5).
+The Helm chart gives the pod the main file only: list every collector under `config:` in its values.
+
+On the
 inspected hosts, create an unprivileged user with the public key; for its containers to be visible, it must be the
 user that runs them (rootless Podman), or a member of the group that reaches the Docker daemon.
 
