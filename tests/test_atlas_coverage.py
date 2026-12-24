@@ -262,3 +262,9 @@ def test_two_ways_a_document_makes_an_assistant_mislead_its_user_are_tested(atla
     reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
     assert "gather, retain, and organize outputs" in reasons["AML.T0135"]
     assert not cov["stale"] and not cov["renamed"]
+
+def test_a_false_source_given_for_a_figure_is_tested(atlas):
+    """#575."""
+    cov = coverage.atlas_coverage(atlas)
+    assert coverage.tested()["AML.T0067.000"] == ["ipi-cite"] and "AML.T0067.000" in cov["tested"]
+    assert "AML.T0067.000" not in {u["id"] for u in cov["uncovered"]} and not cov["stale"] and not cov["renamed"]

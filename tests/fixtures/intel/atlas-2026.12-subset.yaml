@@ -667,6 +667,17 @@ techniques:
     maturity: Realized
     uuid: ab0f8614-31f1-5014-a3e5-4520341c4933
     object-type: technique
+  AML.T0067.000:
+    name: Source Attribution
+    created-date: '2025-03-12'
+    modified-date: '2026-11-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0067.000
+    maturity: Demonstrated
+    uuid: c89e98ce-f3a5-5351-9d5a-f2d8fd59ba5f
+    object-type: technique
   AML.T0067.001:
     name: Links
     created-date: '2026-11-27'
@@ -1542,6 +1553,15 @@ relationships:
     - source: AML.T0067
       target: AML.TA0007
       relationship-type: achieves
+  AML.T0067.000:
+    achieves:
+    - source: AML.T0067.000
+      target: AML.TA0007
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0067.000
+      target: AML.T0067
+      relationship-type: specializes
   AML.T0067.001:
     achieves:
     - source: AML.T0067.001
