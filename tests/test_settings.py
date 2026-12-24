@@ -1,4 +1,5 @@
-"""The configuration: one main file and the fragments of config.d/ beside it (#591)."""
+"""The configuration: one main file and the fragments of config.d/ beside it (#591), with a defect found while
+writing it: collectors that share a name (#600)."""
 import json
 import re
 
@@ -70,6 +71,12 @@ def test_no_folder_and_empty_files_are_a_configuration(tmp_path):
 COLLECT = "collect:\n  - kind: "
 REFUSED = {
     # title: (main file, fragment, what the sentence says)
+    "same name in two files": ("collect:\n  - {kind: scan-docs, paths: [/a]}\n", "collect:\n  - {kind: scan-docs, paths: [/b]}\n",
+                               r"two collectors are named scan-docs \(.*aisec.yaml: collect\[0\] and .*10-a.yaml: collect\[0\]\)"),
+    "same name in one file": ("collect:\n  - {kind: scan-docs, paths: [/a]}\n  - {kind: scan-docs, paths: [/b]}\n", "",
+                              r"two collectors are named scan-docs .*collect\[0\] and .*collect\[1\].*never run"),
+    "same name, one given and one by kind": ("collect:\n  - {kind: scan-docs, paths: [/a]}\n  - {kind: sast, name: scan-docs, path: /b}\n", "",
+                                             "two collectors are named scan-docs"),
     "flag in quotes": ("", COLLECT + "recon-web\n    url: https://example.com\n    authorized: 'false'\n",
                        r"10-a.yaml: collect\[0\]: collector recon-web: `authorized` takes true or false, and holds a text"),
     "flag as a number": ("", COLLECT + "recon-web\n    url: https://example.com\n    authorized: 1\n", "takes true or false, and holds a number"),
@@ -176,6 +183,20 @@ def test_a_collector_of_another_package_keeps_its_own_settings(monkeypatch):
     base.check({"kind": "recon-mainframe", "lpar": {"any": ["shape"]}})
     with pytest.raises(ValueError, match="`authorized` takes true or false"):
         base.check({"kind": "recon-mainframe", "authorized": "yes"})
+
+
+# --- #600: two collectors with the same name ------------------------------------------------------------------
+
+def test_two_collectors_of_the_same_kind_need_a_name_each(tmp_path):
+    """Reproduced before the fix: two ``scan-docs`` without a name, one cycle, both said "last ok", and one output
+    that held the files of the first folder only."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    both = f"collect:\n  - {{kind: scan-docs, paths: [{tmp_path}/a]}}\n  - {{kind: scan-docs, paths: [{tmp_path}/b]}}\n"
+    with pytest.raises(settings.ConfigError, match="two collectors are named scan-docs"):
+        Config.load(write(tmp_path, both))
+    named = both.replace("{kind: scan-docs, paths", "{kind: scan-docs, name: docs-a, paths", 1)
+    assert [c.get("name") for c in Config.load(write(tmp_path, named)).collect] == ["docs-a", None]
 
 
 # --- the schema ------------------------------------------------------------------------------------------------

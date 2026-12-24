@@ -44,6 +44,9 @@ minor version may change Python import paths, never the command line without a n
   `authorized: "false"` in quotes, `"no"`, or a typo, let the active checks run on a host listed in `scope`. It
   takes the operator's own configuration, with the host already in its scope. One function now reads it in the
   seven collectors and the `fuzz:` campaigns, and anything that is not `true` is a no. (#601)
+- **Two collectors with the same name: the second one never ran.** Both showed "last ok", and one output held what
+  the first had looked at. A collector is known by its name, so it is now a configuration error that names both
+  entries. (#600)
 - **A configuration error is one sentence.** A typo in `aisec.yaml` ended `aisec run`, `watch` and `collect` in a
   traceback. They now name the file and the entry, do nothing, and exit 2. (#591)
 

@@ -11,7 +11,9 @@ How the files are put together:
   byte (``10-`` before ``9-``, upper case before lower case): the same on every machine and in every locale;
 - the lists add up, in that order. A host, a VEX file or a crown jewel named twice is kept once;
 - a single value is set in the main file alone: one in a fragment is an error, so that no file can silently change
-  the model or the knowledge base of another.
+  the model or the knowledge base of another;
+- two collectors with the same name are an error that names both files: a collector is known by its name, so the
+  second one never ran, and both read as healthy (#600).
 
 What is refused, with the file and the entry named: a key that is not known, a value that is not of the type of its
 setting, a placeholder left in a value (``<host>``), and a value that looks like a credential. Secrets come from
@@ -214,7 +216,12 @@ def load(path: str | Path, placeholders: bool = False) -> Loaded:
                         merged.append(entry)
                     continue
                 if key == "collect":
-                    origin[_name(entry)] = f"{file}: collect[{i}]"
+                    name, here = _name(entry), f"{file}: collect[{i}]"
+                    if name in origin:
+                        raise ConfigError(
+                            f"two collectors are named {name} ({origin[name]} and {here}). A collector is known by "
+                            "its name, so the second one would never run: give each its own `name`")
+                    origin[name] = here
                 merged.append(entry)
     return Loaded(data, files, origin, proposed(main))
 
