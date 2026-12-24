@@ -176,8 +176,21 @@ def cmd_dashboard(args) -> int:
     apply = page_applier(args) if args.apply else None
     rollback = page_roller(args) if args.apply else None
     deciding = args.decide or args.apply
+
+    def listed():
+        """The catalogue of modules for the "Modules" pages: read at each request, never a reason for a page to
+        fail (a configuration that is not valid shows the modules without their state)."""
+        from aisec import catalogue, settings
+
+        try:
+            loaded = settings.load(args.config, placeholders=True) if Path(args.config).is_file() else None
+        except settings.ConfigError:
+            loaded = None
+        return catalogue.rows(loaded, catalogue.discover())
+
     try:
-        httpd = dashboard.server(args.kb, args.host, args.port, decide=deciding, apply=apply, rollback=rollback)
+        httpd = dashboard.server(args.kb, args.host, args.port, decide=deciding, apply=apply, rollback=rollback,
+                                 modules=listed)
     except FileNotFoundError as exc:
         print(f"nothing to show: {exc}", file=sys.stderr)
         return 2
@@ -515,6 +528,8 @@ def register(sub) -> None:
 
     d = sub.add_parser("dashboard", help="a local web page to read the findings and the proposed fixes (read only)")
     d.add_argument("--kb", default="data/aisec.db")
+    d.add_argument("--config", "-c", default="config/aisec.yaml",
+                   help="the configuration the Modules page tells the state of each module against")
     d.add_argument("--host", default="127.0.0.1", help="the machine itself only: 127.0.0.1, localhost or ::1")
     d.add_argument("--port", type=int, default=8765)
     d.add_argument("--decide", action="store_true",

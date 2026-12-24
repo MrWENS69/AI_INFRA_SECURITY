@@ -8,6 +8,11 @@ A local web page to read what aisec knows, served by aisec itself:
 uv run aisec dashboard --kb data/aisec.db          # http://127.0.0.1:8765/  (--port to change it)
 ```
 
+A "Modules" page lists what aisec can watch: every module, whether your configuration has it (`-c config/aisec.yaml`
+by default), whether this installation can run it, and whether it is worth adding on this machine. The page of a
+module shows what it needs, the variables it reads by name, its fragment for `config.d/`, and the command that
+writes it. These pages only read: nothing is turned on and nothing is installed from them.
+
 It shows the last run (the findings per severity level, the priorities, what changed since the run before, the
 fixes that wait for an approval), the open findings with the most urgent first, each finding with why it has its
 priority and the fixes proposed for it, each proposed fix with its steps and its policy, and the audit trail

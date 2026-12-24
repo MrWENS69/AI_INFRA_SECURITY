@@ -87,7 +87,8 @@ def _when(ts) -> str:
 
 
 def _page(current: str, title: str, body: str, mode: str = READ) -> str:
-    menu = (("/", "Overview"), ("/findings", "Findings"), ("/proposals", "Proposed fixes"), ("/audit", "Audit trail"))
+    menu = (("/", "Overview"), ("/findings", "Findings"), ("/proposals", "Proposed fixes"), ("/audit", "Audit trail"),
+            ("/modules", "Modules"))
     links = "".join(f"<b>{label}</b>" if route == current else f'<a href="{route}">{label}</a>' for route, label in menu)
     return "\n".join((
         "<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
@@ -321,12 +322,75 @@ def audit(kb: KnowledgeBase, mode: str = READ) -> str:
     return _page("/audit", "Audit trail", body + "</section>", mode)
 
 
-def render(kb: KnowledgeBase, path: str, mode: str = READ, undo: bool = False) -> str | None:
+MODULE_ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
+MARKS = {"enabled": "on", "available": "available"}
+
+
+def _module_needs(row) -> str:
+    module = row.module
+    needs = [f"the program <code>{_h(p.replace('|', ' or '))}</code>" for p in module.programs]
+    needs += [f"the Python package <code>{_h(module.package)}</code>"] if module.package else []
+    return ", ".join(needs) or "-"
+
+
+def modules_page(rows, mode: str = READ) -> str:
+    """Every module: what it covers, its state in the configuration and on this machine. The page reads; it turns
+    nothing on and installs nothing: each module's page gives the command that does."""
+    if rows is None:
+        body = ("<section><p>The catalogue of modules was not given to this page: start it with "
+                "<code>aisec dashboard</code>, or list them with <code>aisec modules</code>.</p></section>")
+        return _page("/modules", "Modules", body, mode)
+    enabled = sum(bool(r.enabled) for r in rows)
+    body = (f"<section><h2>{len(rows)} module(s), {enabled} in your configuration</h2>"
+            '<p class="muted">What aisec can watch. This page reads: it turns nothing on and installs nothing. The '
+            "page of a module gives the command that writes its configuration, and what it needs.</p>"
+            + _table(["Module", "What it covers", "Mode", "State", "Worth adding here"],
+                     [f'<tr><td><a href="/module/{_h(r.module.id)}">{_h(r.module.id)}</a></td>'
+                      f"<td>{_h(r.module.covers)}</td><td>{_h(r.module.mode)}</td><td>{_h(r.state)}</td>"
+                      f"<td>{_h(r.suggested) or '-'}</td></tr>" for r in rows if MODULE_ID.fullmatch(r.module.id)])
+            + "</section>")
+    return _page("/modules", "Modules", body, mode)
+
+
+def module_page(rows, module_id: str, mode: str = READ) -> str | None:
+    row = next((r for r in rows or () if r.module.id == module_id), None) if MODULE_ID.fullmatch(module_id) else None
+    if row is None:
+        return None
+    m = row.module
+    facts = [("Collectors", ", ".join(f"<code>{_h(c)}</code>" for c in m.collectors)),
+             ("Mode", _h(m.mode) + (" (<code>authorized: true</code> for a target that is not a lab host: the decision "
+                                    "of whoever owns the target, never written for you)" if row.asks_authorization else "")),
+             ("Profiles", ", ".join(f"<code>{_h(p)}</code>" for p in m.profiles) or "none: it is added by its id"),
+             ("State", _h(row.state) + (" (" + ", ".join(f"<code>{_h(n)}</code>" for n in row.enabled) + ")" if row.enabled else "")),
+             ("Needs", _module_needs(row))]
+    body = (f"<section><h2>{_h(m.title)}</h2><p>{_h(m.covers)}.</p>"
+            + _table(["", ""], [f"<tr><th>{label}</th><td>{value}</td></tr>" for label, value in facts]))
+    if row.missing:
+        body += "<h3>This installation lacks</h3><ul>" + "".join(f"<li>{_h(lack)}</li>" for lack in row.missing) + "</ul>"
+    if m.variables:
+        body += ("<h3>Environment variables it reads</h3><p class=\"muted\">Names only: this page never shows a "
+                 "value.</p><ul>" + "".join(
+                     f"<li><code>{_h(v.name)}</code>: {_h(v.why)}. Least permission: {_h(v.permission)}.</li>"
+                     for v in m.variables) + "</ul>")
+    if m.notes:
+        body += f"<p>{_h(m.notes)}</p>"
+    body += ("<h3>Turn it on</h3><p>From a terminal, beside your configuration. It writes the file below and never "
+             "replaces one that exists:</p>" + _pre(f"aisec modules enable {m.id}")
+             + f"<h3>Its fragment (<code>config.d/{_h(m.file)}</code>)</h3>"
+               '<p class="muted">Replace every &lt;...&gt;: aisec does not start while one is left.</p>'
+             + _pre(m.fragment.rstrip("\n")) + '<p><a href="/modules">All modules</a></p></section>')
+    return _page("", f"Module {m.id}", body, mode)
+
+
+def render(kb: KnowledgeBase, path: str, mode: str = READ, undo: bool = False, modules=None) -> str | None:
     """The page of a route, or None when there is no such page. The path is the request's, without its query.
     ``mode`` says what the page may do (read, decide, apply): the form of a fix follows it. ``undo``: a fix that was
-    applied can be rolled back from its page."""
+    applied can be rolled back from its page. ``modules``: the rows of the catalogue (``aisec.catalogue.rows``),
+    which the command line computes: this package does not read the configuration."""
     if path == "/":
         return overview(kb, mode)
+    if path == "/modules":
+        return modules_page(modules, mode)
     if path == "/findings":
         return findings(kb, mode)
     if path == "/proposals":
@@ -338,6 +402,8 @@ def render(kb: KnowledgeBase, path: str, mode: str = READ, undo: bool = False) -
         return finding(kb, identifier, mode)
     if kind == "proposal":
         return proposal(kb, identifier, mode, undo)
+    if kind == "module":
+        return module_page(modules, identifier, mode)
     return None
 
 
@@ -352,7 +418,7 @@ def allowed_origins(port: int) -> set[str]:
 
 
 def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decide: bool = False,
-           apply=None, rollback=None) -> HTTPServer:
+           apply=None, rollback=None, modules=None) -> HTTPServer:
     """The server, bound and ready (``serve_forever`` starts it). The knowledge base must exist: it is opened for
     each request, read only, so that a page shows what is there now. It listens on the machine itself only: the page
     has no sign-in, and whoever reaches it reads the findings.
@@ -365,7 +431,10 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
     fix is not run and ``Failed`` when the tool fails.
     With ``rollback`` too (it needs ``apply``), a fix that was applied and declares a rollback can be undone from its
     page: ``rollback(number, execute, who)`` is the function of ``aisec approvals rollback``, with the same two
-    errors."""
+    errors.
+
+    ``modules``: a function that gives the rows of the catalogue of modules, called at each request of the
+    "Modules" pages so that they show the configuration and the machine as they are now. Those pages only read."""
     if host not in LOOPBACK:
         raise ValueError(f"the dashboard listens on the machine itself only ({', '.join(LOOPBACK)}), not {host!r}: "
                          "it has no sign-in")
@@ -415,7 +484,8 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
             path = self.path.split("?", 1)[0].split("#", 1)[0]
             kb = KnowledgeBase.read_only(kb_path)
             try:
-                page = render(kb, path, mode, undo)
+                listed = modules() if modules is not None and path.startswith("/module") else None
+                page = render(kb, path, mode, undo, listed)
             finally:
                 kb.close()
             if page is None:
