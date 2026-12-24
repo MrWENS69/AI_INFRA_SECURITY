@@ -9,6 +9,12 @@ minor version may change Python import paths, never the command line without a n
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.4.
 
+### Fixed
+
+- **`aisec scan docs` on a folder where no file could be read exited 0.** A folder of PDF files without the `docs`
+  extra, or of encrypted documents, gave "0 file(s) read: 0 finding(s)" and the exit code of a clean folder. It now
+  exits 2, as an empty folder does; the inventory is still written, with what was not read and why. (#637)
+
 ## v0.7.4 - 2026-12-24 - PDF files, and the text images show
 
 Helm chart 0.3.37 (appVersion 0.7.4).

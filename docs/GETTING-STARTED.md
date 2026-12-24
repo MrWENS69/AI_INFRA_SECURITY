@@ -3982,6 +3982,9 @@ them does not mean there is none.
   not looked at: 2 document(s) were not read (1 .docx, 1 .pdf)
 ```
 
+When no file at all could be read (a folder of PDF files without the `docs` extra, or of encrypted documents), the
+exit code is 2, as for an empty folder: it is not a folder with nothing to report.
+
 **A document from outside is not trusted.** An office document is opened within limits (8 MiB for one file of the
 archive, 3,000 files, 50 MiB in all, 200,000 cells) and its XML is read without expanding entities. A PDF is read
 by a parser written in Python, which a hostile file cannot make corrupt memory, up to 2,000 pages and 60 seconds.
