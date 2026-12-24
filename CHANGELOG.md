@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.6.9 - 2026-12-24 - A malicious release among the dependencies, and which part of a model changed
+
+Helm chart 0.3.32 (appVersion 0.6.9).
+
 ### Added
 
 - A release known as malicious is a finding of its own: `malicious-release` (critical), or `ai-malicious-release`
