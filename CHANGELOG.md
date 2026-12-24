@@ -45,6 +45,10 @@ minor version may change Python import paths, never the command line without a n
   in a minute put 20 questions to the user. The question is now the attempt: 3 questions, then 17 refusals without
   a question. Those refusals are a finding of their own, `mcp-gateway-confirmation-flood` (ATLAS AML.T0046). A
   call the user declines now counts against the limits of its tool. (#580)
+- **Lab: the hardened agent followed an instruction placed in a document, through its OpenAI-compatible API.** A
+  document arrives there inside the user message, and the agent read it as its user speaking: `aisec fuzz llm
+  --openai-base-url` on the hardened lab reported one `instruction-override`. The endpoint now gives the document
+  to its agent as a document, as the chat endpoint does: 0 of 36 cases in 120 attempts. (#613)
 
 ## v0.7.0 - 2026-12-24 - A first configuration in one command, one file per thing you watch, and a radar
 
