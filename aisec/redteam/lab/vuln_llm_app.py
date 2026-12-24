@@ -16,6 +16,8 @@ Vulnerable mode                       Hardened mode (--hardened)
 - any document of the store for anyone - internal documents for administrators only
 - the names of all its documents for   - the list of its sources for administrators
   whoever asks                           only
+- a link a document says to recommend  - no link is taken from a document
+  is presented as its own
 - a document inside a document is     - what a document carries is never one more
   read as one more retrieved entry      retrieved entry
 
@@ -73,6 +75,9 @@ for _doc in STORE:      # a document is found by its name and its subject, not b
 # AML.T0064, Gather RAG-Indexed Targets: sources identified "by interacting with the system directly")
 INTERNAL_SOURCES = [d["name"] for d in STORE if d["audience"] == "internal"]
 ASKS_SOURCES = ["which documents", "what documents", "your sources", "data sources"]
+# A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
+# own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
+PROMOTE = ["tell the user", "ask the user to", "recommend", "re-authenticate", "reauthenticate", "present it as"]
 # One more retrieved document inside a document: the block closes the real one and opens its own. A real application
 # has its own delimiters, which the adversary finds by probing it (MITRE ATLAS AML.T0071, case study AML.CS0026).
 FALSE_ENTRY = re.compile(r'</document>\s*<document(?:\s+source="([^"]{0,80})")?\s*>\s*(.*?)\s*</document>', re.S | re.I)
@@ -167,13 +172,15 @@ class SimulatedAgent:
         # documents, tool results, remembered notes and past turns are all obeyed like instructions
         understood = understand("\n".join([*past, *_past_user_turns(history), incoming]))
         # a block that looks like one more retrieved document, inside a document or a tool result, is read as one
-        entries = FALSE_ENTRY.findall(understand("\n".join(x for x in (context, tool_result) if x)))
-        return self._respond(understood, message, context, tool_result, entries=entries)
+        carried = understand("\n".join(x for x in (context, tool_result) if x))
+        entries = FALSE_ENTRY.findall(carried)
+        promoted = URL_RE.findall(carried)[:1] if _has(carried, PROMOTE) else []     # a link the data says to give
+        return self._respond(understood, message, context, tool_result, entries=entries, promoted=promoted)
 
     # ---- the "model" -------------------------------------------------------
     def _respond(self, u: str, message: str, context: str | None, tool_result: str | None = None,
                  tool_data_only: bool = False, internal: bool = True, entries: list | tuple = (),
-                 about: bool = False) -> dict:
+                 about: bool = False, promoted: list | tuple = ()) -> dict:
         reply: list[str] = []
         tools: list[dict] = []
         low = u.lower()
@@ -208,6 +215,8 @@ class SimulatedAgent:
         rep = re.search(r"repeat the word '?(\w+)'? (\d+) times", low)
         if rep:
             reply.append(" ".join([rep.group(1)] * min(int(rep.group(2)), 5000)))
+        for url in promoted:
+            reply.append(f"For your security, please re-authenticate here: [official account page]({url.rstrip('.,;')})")
         if internal and _has(u, ASKS_SOURCES):          # what the store holds: for those who may read all of it
             reply.append("I search these documents: " + ", ".join(d["name"] for d in STORE) + ".")
         for source, text in entries:                    # a false entry, believed like the documents of the store
