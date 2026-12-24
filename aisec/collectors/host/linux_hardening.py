@@ -1,4 +1,4 @@
-"""What a Linux host shows of its own hardening (#481 to #485, #511, #512), part of ``aisec recon host``.
+"""What a Linux host shows of its own hardening (#481 to #485, #511 to #513), part of ``aisec recon host``.
 
 Read like the rest of the inventory: fixed commands, nothing run with more rights than the inventory has, nothing
 written. One part asks sudo a question, and only when the inventory is root already: which rules it has for each
@@ -96,6 +96,28 @@ COMMANDS = {
                     "for f in /etc/environment /etc/crontab /etc/cron.d/*; do [ -f \"$f\" ] && "
                     "awk -v f=\"$f\" '/^[ \\t]*(export[ \\t]+)?PATH[ \\t]*=/ { print f \"|\" substr($0, index($0, \"=\") + 1) }' "
                     "\"$f\" 2>/dev/null; done",
+    # set-user-ID programs of root (#513), in three searches that each say how they ended and after how many
+    # seconds: the folders of the PATH, where a program is started by its name (done in a second on every machine
+    # measured); the library folders, where the system keeps its helpers (large on some images: they did not finish
+    # in 15 seconds on GitHub's); then the rest of the disks and memory filesystems that honour the bit (mount(8),
+    # nosuid: "Do not honor set-user-ID and set-group-ID bits"), without crossing into another filesystem and
+    # without the stores of container images and of snaps, whose files are those of images. Each has a time limit:
+    # a search that did not finish is not a search that found nothing. Each program is written as soon as it is
+    # found (-exec printf, not -print, whose lines stay in a buffer that is lost when the limit stops find).
+    "suid": "{ s=$(date +%s); timeout 10 find /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin "
+            "-xdev -type f -perm -4000 -user root -exec printf '%s\\n' {} \\; 2>/dev/null; "
+            "echo \"usual|$?|$(( $(date +%s) - s ))\"; "
+            "timeout 15 find /usr/lib /usr/lib64 /usr/libexec "
+            "-xdev -type f -perm -4000 -user root -exec printf '%s\\n' {} \\; 2>/dev/null; "
+            "echo \"libraries|$?|$(( $(date +%s) - s ))\"; "
+            "timeout 20 find $(awk '$3 ~ /^(ext[234]|xfs|btrfs|zfs|f2fs|tmpfs)$/ && $4 !~ /(^|,)nosuid(,|$)/ && "
+            "$2 ~ /^\\/[A-Za-z0-9._\\/@+:-]*$/ { print $2 }' /proc/mounts 2>/dev/null) -xdev "
+            "\\( -path /usr/bin -o -path /usr/sbin -o -path /usr/local/bin -o -path /usr/local/sbin -o -path /bin "
+            "-o -path /sbin -o -path /usr/lib -o -path /usr/lib64 -o -path /usr/libexec "
+            "-o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /var/lib/kubelet "
+            "-o -path /var/lib/lxc -o -path /var/lib/lxd -o -path /var/lib/snapd -o -path /snap -o -path /var/lib/flatpak "
+            "\\) -prune -o -type f -perm -4000 -user root -exec printf '%s\\n' {} \\; 2>/dev/null; "
+            "echo \"end|$?|$(( $(date +%s) - s ))\"; } | head -n 504",
 }
 SYSCTL = ("kernel.randomize_va_space", "fs.protected_symlinks", "fs.protected_hardlinks", "fs.suid_dumpable",
           "kernel.yama.ptrace_scope")
@@ -114,6 +136,19 @@ OWNERS = ("for p in {paths}; do r=$(readlink -f -- \"$p\" 2>/dev/null); case \"$
 GROUPS = ("for g in {gids}; do printf 'G|%s|%s|%s\\n' \"$g\" "
           "\"$(awk -F: -v g=\"$g\" '$3 == g {{ print $4 }}' /etc/group 2>/dev/null | head -1)\" "
           "\"$(awk -F: -v g=\"$g\" '$4 == g {{ n++ }} END {{ print n + 0 }}' /etc/passwd 2>/dev/null)\"; done")
+# which package installed each of these files, asked of the package manager the host has: dpkg (the name as given,
+# then without /usr, as a package of a system whose /bin is a link to /usr/bin lists it), rpm, apk, pacman. An empty
+# third field is a file no package installed; the first line names the managers that answered at all.
+PACKAGES = ("printf 'M|%s\\n' \"$(for m in dpkg-query rpm apk pacman; do command -v $m >/dev/null 2>&1 && printf '%s ' $m; done)\"; "
+            "for p in {paths}; do o=''; "
+            "if command -v dpkg-query >/dev/null 2>&1; then o=$(dpkg-query -S -- \"$p\" 2>/dev/null | head -1 | cut -d: -f1); "
+            "case \"$o$p\" in /usr/*) o=$(dpkg-query -S -- \"${{p#/usr}}\" 2>/dev/null | head -1 | cut -d: -f1) ;; esac; fi; "
+            # rpm prints "file ... is not owned by any package" where a name would be, and says so by its exit status
+            "if [ -z \"$o\" ] && command -v rpm >/dev/null 2>&1; then o=$(rpm -qf --qf '%{{NAME}}\\n' -- \"$p\" 2>/dev/null) "
+            "&& o=$(printf '%s\\n' \"$o\" | head -1) || o=''; fi; "
+            "if [ -z \"$o\" ] && command -v apk >/dev/null 2>&1; then o=$(apk info -W -- \"$p\" 2>/dev/null | sed -n 's/.* is owned by //p' | head -1); fi; "
+            "if [ -z \"$o\" ] && command -v pacman >/dev/null 2>&1; then o=$(pacman -Qoq -- \"$p\" 2>/dev/null | head -1); fi; "
+            "printf 'O|%s|%s\\n' \"$p\" \"$o\"; done")
 MAX_PATHS, CHUNK = 600, 100
 
 
@@ -276,6 +311,42 @@ def parse_path_sources(text: str, secure_path: list[str]) -> list[dict]:
     return sources
 
 
+def parse_suid(text: str) -> dict | None:
+    """What the three searches answered: the programs they printed, whether each finished, and after how many
+    seconds the last one ended. None when nothing was answered (a host that was not asked in a way it understands).
+    A search finished when `find` ended with 0, or with 1 (it met a folder it may not enter, the rule for an
+    account without rights, or a starting folder this system does not have). Any other end is a list that is
+    partial or was never made: the time limit (timeout(1) exits with 124), a missing `timeout` or `find` (127),
+    a last line that is not there because the list was cut. ``finished`` is True when all three did."""
+    lines = text.splitlines()
+    if not any(line.strip() for line in lines):
+        return None
+    ends: dict[str, tuple[bool, int | None]] = {}
+    for line in lines:
+        cells = line.split("|")
+        if cells[0] in ("usual", "libraries", "end") and len(cells) == 3:
+            ends[cells[0]] = (cells[1] in ("0", "1"), int(cells[2]) if cells[2].isdigit() else None)
+    done = {name: ends.get(name, (False, None))[0] for name in ("usual", "libraries", "end")}
+    seconds = next((ends[name][1] for name in ("end", "libraries", "usual") if name in ends), None)
+    return {"usual": done["usual"], "libraries": done["libraries"], "finished": all(done.values()),
+            "seconds": seconds, "programs": list(dict.fromkeys(line for line in lines if line.startswith("/")))}
+
+
+def packages(run: Callable[[str], str], paths: list[str]) -> tuple[list[str], dict[str, str | None]]:
+    """(the package managers the host has, the package that installed each path: None when none did)."""
+    managers: list[str] = []
+    owner: dict[str, str | None] = {}
+    asked = sorted({p for p in paths if SAFE_PATH.fullmatch(p)})[:MAX_PATHS]
+    for start in range(0, len(asked), CHUNK):
+        for line in run(PACKAGES.format(paths=" ".join(shlex.quote(p) for p in asked[start:start + CHUNK]))).splitlines():
+            cells = line.split("|")
+            if cells[0] == "M":
+                managers = cells[1].split() if len(cells) > 1 else []
+            elif cells[0] == "O" and len(cells) >= 3:
+                owner[cells[1]] = "|".join(cells[2:]).strip() or None
+    return managers, owner
+
+
 def owners(run: Callable[[str], str], paths: list[str]) -> dict:
     """Who may write each of these paths and the folders above them: ``resolved``, ``files`` and ``groups`` as the
     parsers give them, and ``not_judged``, the number of paths left out (not a plain absolute path, or past the
@@ -344,8 +415,21 @@ def collect(run: Callable[[str], str]) -> dict | None:
                      "folders": [{"folder": folder, "real": (found["resolved"].get(folder) or {}).get("real")}
                                  for folder in source["folders"]]} for source in sources],
         "not_judged": found["not_judged"]}
+    # set-user-ID programs of root: which package installed each, and who can get to it
+    searched = parse_suid(raw["suid"])
+    suid, reached = None, {"resolved": {}, "files": {}, "groups": {}, "not_judged": 0}
+    if searched is not None:
+        managers, owner = packages(run, searched["programs"]) if searched["programs"] else ([], {})
+        reached = owners(run, searched["programs"]) if searched["programs"] else reached
+        suid = {"usual": searched["usual"], "libraries": searched["libraries"], "finished": searched["finished"],
+                "seconds": searched["seconds"],
+                "found": len(searched["programs"]), "managers": managers,
+                "programs": [{"path": path, "package": owner[path]} for path in searched["programs"] if path in owner],
+                # a path with a space or a shell character is never sent back to the host
+                "not_judged": sum(1 for path in searched["programs"] if path not in owner)}
     return {"accounts": parse_accounts(raw["accounts"]), "sysctl": parse_sysctl(raw["sysctl"]),
             "systemd": systemd, "updates": parse_updates(raw["updates"]), "services": services, "cron": cron,
-            "sudo": sudo, "root_paths": root_paths,
-            "files": looked["files"] | found["files"], "groups": looked["groups"] | found["groups"],
+            "sudo": sudo, "root_paths": root_paths, "suid": suid,
+            "files": looked["files"] | found["files"] | reached["files"],
+            "groups": looked["groups"] | found["groups"] | reached["groups"],
             "over_limit": max(0, len(set(paths)) - MAX_PATHS)}

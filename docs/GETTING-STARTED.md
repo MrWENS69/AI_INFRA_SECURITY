@@ -2221,6 +2221,34 @@ session:
 - Only a line that sets `PATH` is read from those files. A PATH that root's own shell files build
   (`/root/.profile`) is not read.
 
+**Set-user-ID programs no package installed.** A program that has the set-user-ID bit and belongs to root runs
+as root for whoever starts it. The package manager installed those of the system and knows each:
+
+| Rule | What it says | Severity |
+|---|---|---|
+| `host-suid-outside-packages` | a set-user-ID program of root that no package installed, and that another account can get to | medium |
+
+- **Which package** is asked of the manager the host has: `dpkg` (also under the name without `/usr`, as a package
+  lists a file of a merged `/usr`), `rpm`, `apk`, `pacman`. A host with none of them is said as not looked at
+  (`not-tested:linux-suid-packages`).
+- **Not reported**: a program only root can get to (a folder above it does not let the others through). It is
+  still in the inventory (`hardening.suid.programs`).
+- **Three searches, each with a time limit.** First the folders of the PATH, where a program is started by its
+  name (`/usr/bin`, `/usr/sbin`, `/usr/local/bin`, `/usr/local/sbin`, `/bin`, `/sbin`; 10 seconds, done in one on
+  every machine measured). Then the library folders, where the system keeps its helpers (`/usr/lib`,
+  `/usr/lib64`, `/usr/libexec`; 15 seconds). Then the rest of the disks and memory filesystems that honour the
+  bit, without crossing into another one (20 seconds).
+- **On a large disk the last ones do not finish**, and that is said (`not-tested:linux-suid`, with what was
+  searched and the number of seconds): what was seen is judged, and a search that did not finish is never taken
+  for one that found nothing. Measured: 6 to 24 seconds for the whole disk of a small machine, 80 the first time
+  it is read; on GitHub's machines, whose image is very large, the folders of the PATH are done at once and the
+  rest is not finished.
+- **Left out of the last**: a filesystem mounted `nosuid`, where the bit has no effect; the images of snaps;
+  and the stores of container images (`/var/lib/docker`, `containerd`, `containers`, `kubelet`, `lxc`, `lxd`,
+  `snapd`, `flatpak`), whose files are those of images, not of the host.
+- An account without rights sees less: `find` cannot enter the folders closed to it, which are those it could not
+  start a program from either.
+
 **Kernel settings** (five values of `/proc/sys`, each as the kernel answers it):
 
 | Rule | Setting and value | Severity |

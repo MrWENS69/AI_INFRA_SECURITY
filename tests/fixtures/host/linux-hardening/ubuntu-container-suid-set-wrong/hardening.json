@@ -1,0 +1,565 @@
+{
+ "accounts": {
+  "count": 58,
+  "shadow_read": true,
+  "listed": [
+   {
+    "name": "root",
+    "uid": 0,
+    "password": "set",
+    "shell": "/bin/bash"
+   }
+  ]
+ },
+ "sysctl": {
+  "kernel.randomize_va_space": 2,
+  "fs.protected_symlinks": 0,
+  "fs.protected_hardlinks": 1,
+  "fs.suid_dumpable": 0,
+  "kernel.yama.ptrace_scope": null
+ },
+ "systemd": false,
+ "updates": {
+  "apt": {
+   "periodic": {
+    "Enable": "0"
+   },
+   "unattended_upgrades": false
+  },
+  "dnf": null,
+  "timers": {
+   "apt-daily-upgrade.timer": "enabled",
+   "dnf-automatic.timer": "not-found",
+   "dnf-automatic-install.timer": "not-found"
+  }
+ },
+ "services": null,
+ "cron": {
+  "files": [
+   {
+    "path": "/etc/cron.d",
+    "real": "/etc/cron.d",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/e2scrub_all",
+    "real": "/etc/cron.d/e2scrub_all",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.d/php",
+    "real": "/etc/cron.d/php",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily",
+    "real": "/etc/cron.daily",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/apt-compat",
+    "real": "/etc/cron.daily/apt-compat",
+    "link_uid": 0
+   },
+   {
+    "path": "/etc/cron.daily/dpkg",
+    "real": "/etc/cron.daily/dpkg",
+    "link_uid": 0
+   }
+  ],
+  "programs": [],
+  "lines": 3,
+  "not_judged": 3,
+  "files_not_judged": 0
+ },
+ "sudo": {
+  "installed": true,
+  "asked": true,
+  "accounts": 58,
+  "rules": [
+   {
+    "account": "root",
+    "file": "/etc/sudoers",
+    "runas": [
+     "ALL"
+    ],
+    "password": true,
+    "commands": "ALL",
+    "excluded": 0
+   }
+  ],
+  "secure_path": [
+   "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+  ]
+ },
+ "root_paths": {
+  "sources": [
+   {
+    "source": "/etc/login.defs",
+    "folders": [
+     {
+      "folder": "/usr/local/sbin",
+      "real": "/usr/local/sbin"
+     },
+     {
+      "folder": "/usr/local/bin",
+      "real": "/usr/local/bin"
+     },
+     {
+      "folder": "/usr/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/usr/bin",
+      "real": "/usr/bin"
+     },
+     {
+      "folder": "/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/bin",
+      "real": "/usr/bin"
+     }
+    ]
+   },
+   {
+    "source": "/etc/environment",
+    "folders": [
+     {
+      "folder": "/usr/local/sbin",
+      "real": "/usr/local/sbin"
+     },
+     {
+      "folder": "/usr/local/bin",
+      "real": "/usr/local/bin"
+     },
+     {
+      "folder": "/usr/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/usr/bin",
+      "real": "/usr/bin"
+     },
+     {
+      "folder": "/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/bin",
+      "real": "/usr/bin"
+     },
+     {
+      "folder": "/usr/games",
+      "real": "/usr/games"
+     },
+     {
+      "folder": "/usr/local/games",
+      "real": "/usr/local/games"
+     },
+     {
+      "folder": "/snap/bin",
+      "real": null
+     }
+    ]
+   },
+   {
+    "source": "sudo secure_path",
+    "folders": [
+     {
+      "folder": "/usr/local/sbin",
+      "real": "/usr/local/sbin"
+     },
+     {
+      "folder": "/usr/local/bin",
+      "real": "/usr/local/bin"
+     },
+     {
+      "folder": "/usr/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/usr/bin",
+      "real": "/usr/bin"
+     },
+     {
+      "folder": "/sbin",
+      "real": "/usr/sbin"
+     },
+     {
+      "folder": "/bin",
+      "real": "/usr/bin"
+     },
+     {
+      "folder": "/snap/bin",
+      "real": null
+     }
+    ]
+   }
+  ],
+  "not_judged": 0
+ },
+ "suid": {
+  "usual": true,
+  "libraries": true,
+  "finished": false,
+  "seconds": 20,
+  "found": 14,
+  "managers": [
+   "dpkg-query",
+   "rpm"
+  ],
+  "programs": [
+   {
+    "path": "/usr/bin/mount",
+    "package": "mount"
+   },
+   {
+    "path": "/usr/bin/sudo",
+    "package": "sudo"
+   },
+   {
+    "path": "/usr/bin/chfn",
+    "package": "passwd"
+   },
+   {
+    "path": "/usr/bin/chsh",
+    "package": "passwd"
+   },
+   {
+    "path": "/usr/bin/gpasswd",
+    "package": "passwd"
+   },
+   {
+    "path": "/usr/bin/newgrp",
+    "package": "login"
+   },
+   {
+    "path": "/usr/bin/passwd",
+    "package": "passwd"
+   },
+   {
+    "path": "/usr/bin/su",
+    "package": "util-linux"
+   },
+   {
+    "path": "/usr/bin/umount",
+    "package": "mount"
+   },
+   {
+    "path": "/usr/local/bin/aisec-lab-suid",
+    "package": null
+   },
+   {
+    "path": "/usr/lib/polkit-1/polkit-agent-helper-1",
+    "package": "polkitd"
+   },
+   {
+    "path": "/usr/lib/openssh/ssh-keysign",
+    "package": "openssh-client"
+   },
+   {
+    "path": "/usr/lib/dbus-1.0/dbus-daemon-launch-helper",
+    "package": "dbus"
+   },
+   {
+    "path": "/opt/aisec-lab/hidden-suid",
+    "package": null
+   }
+  ],
+  "not_judged": 0
+ },
+ "files": {
+  "/etc/cron.d": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.d/e2scrub_all": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.d/php": {
+   "mode": "644",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/etc/cron.daily/apt-compat": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/etc/cron.daily/dpkg": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/sbin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/games": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/local/bin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/local": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/local/games": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/local/sbin": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt/aisec-lab/hidden-suid": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/opt/aisec-lab": {
+   "mode": "700",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/opt": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/bin/chfn": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/chsh": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/gpasswd": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/mount": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/newgrp": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/passwd": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/su": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/sudo": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/bin/umount": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/dbus-1.0/dbus-daemon-launch-helper": {
+   "mode": "4754",
+   "uid": 0,
+   "owner": "root",
+   "gid": 102,
+   "group": "messagebus",
+   "type": "regular file"
+  },
+  "/usr/lib/dbus-1.0": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/openssh/ssh-keysign": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/openssh": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/lib/polkit-1/polkit-agent-helper-1": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  },
+  "/usr/lib/polkit-1": {
+   "mode": "755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "directory"
+  },
+  "/usr/local/bin/aisec-lab-suid": {
+   "mode": "4755",
+   "uid": 0,
+   "owner": "root",
+   "gid": 0,
+   "group": "root",
+   "type": "regular file"
+  }
+ },
+ "groups": {},
+ "over_limit": 0
+}

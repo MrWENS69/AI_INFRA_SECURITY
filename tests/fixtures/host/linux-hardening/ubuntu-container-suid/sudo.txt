@@ -1,0 +1,3 @@
+secure_path|root|/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+rule|root|/etc/sudoers|ALL|password|ALL|0
+asked|58

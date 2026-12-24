@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **Linux hosts: set-user-ID programs no package installed.** `aisec recon host` searches the set-user-ID
+  programs of root on the filesystems that honour the bit, asks the package manager of the host (dpkg, rpm, apk,
+  pacman) which package installed each, and reports one that none did and that another account can get to
+  (`host-suid-outside-packages`). The folders of the PATH are searched first, then the library folders, then the
+  rest of the disks, each with a time limit: on a large disk the last do not finish, which is said, and is never
+  taken for a search that found nothing. The stores of container images and of snaps are left out, and a program only
+  root can reach is not reported. (#513)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.1.

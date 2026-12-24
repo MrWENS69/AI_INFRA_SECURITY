@@ -25,6 +25,9 @@ systems, one folder per system:
   ``uucp`` and the group ``mail``), a PATH set wrong in ``/etc/environment`` and a crontab ``aisec-lab-path`` with a
   PATH of its own, the folders made for that under ``/opt/aisec-lab`` and ``/srv/aisec-lab``. All of it was removed
   and the files put back. The lines sudo answered for the machine's own two accounts are not kept;
+- ``ubuntu-container-suid`` and ``ubuntu-container-suid-set-wrong`` (#513): the same machine as it is, then with
+  two set-user-ID copies of ``/bin/true`` made on purpose and removed: ``/usr/local/bin/aisec-lab-suid``, and one
+  under a folder only root can enter. Both ``dpkg`` and ``rpm`` are on that machine;
 - ``ubuntu-container-cron``: the same machine with cron files made on purpose under ``/etc/cron.d`` and
   ``/etc/cron.daily`` (named ``aisec-lab*``, removed afterwards): a crontab anyone can write, a script anyone can
   write, a symbolic link to a program anyone can write, and a crontab whose lines hold a password.
@@ -652,6 +655,144 @@ def test_each_path_is_read_as_its_file_writes_it():
     assert command.count("PATH") == 2 and "ENV_SUPATH" in command and "cat " not in command
 
 
+# ---------------------------------------------------------------- set-user-ID programs no package installed (#513)
+def test_on_a_machine_as_it_is_every_set_user_id_program_of_root_comes_from_a_package():
+    suid = _inventory("ubuntu-container-suid")["hardening"]["suid"]
+    assert suid["usual"] and suid["libraries"] and suid["finished"] and suid["found"] == 12 and suid["not_judged"] == 0
+    assert suid["managers"] == ["dpkg-query", "rpm"] and suid["seconds"] == 6
+    owners = {program["path"]: program["package"] for program in suid["programs"]}
+    assert owners["/usr/bin/sudo"] == "sudo" and owners["/usr/bin/su"] == "util-linux" and all(owners.values())
+    assert not [rule for rule in _findings("ubuntu-container-suid") if "suid" in rule]
+
+
+def test_a_set_user_id_program_no_package_installed_is_reported_when_another_account_can_get_to_it():
+    hardening = _inventory("ubuntu-container-suid-set-wrong")["hardening"]
+    outside = [program["path"] for program in hardening["suid"]["programs"] if program["package"] is None]
+    assert outside == ["/usr/local/bin/aisec-lab-suid", "/opt/aisec-lab/hidden-suid"]
+    # the second is under a folder only root can enter: no way to root for another account
+    assert hardening["files"]["/opt/aisec-lab"]["mode"] == "700"
+    assert host_linux.reachable("/usr/local/bin/aisec-lab-suid", hardening["files"])
+    assert not host_linux.reachable("/opt/aisec-lab/hidden-suid", hardening["files"])
+    (finding,) = _findings("ubuntu-container-suid-set-wrong")["host-suid-outside-packages"]
+    assert finding.severity.label == "medium" and finding.location == "/usr/local/bin/aisec-lab-suid"
+    assert finding.title == "A set-user-ID program of root was installed by no package: /usr/local/bin/aisec-lab-suid"
+    assert finding.evidence == "/usr/local/bin/aisec-lab-suid (mode 4755, root:root)" and "hidden-suid" not in finding.description
+    # on that run the search of the rest of the disk was stopped by its limit: what it had found was kept, the
+    # finding stands, and what was not searched is said
+    assert (hardening["suid"]["usual"], hardening["suid"]["libraries"], hardening["suid"]["finished"]) == (True, True, False)
+    (said,) = _findings("ubuntu-container-suid-set-wrong")["not-tested:linux-suid"]
+    assert said.description == ("Searched: the folders of the PATH and the library folders (/usr/lib, /usr/lib64, "
+                                "/usr/libexec). The search of the rest of the disks did not finish within its time "
+                                "limit (stopped after 20 s): 14 program(s) were seen, and one placed elsewhere was "
+                                "not looked for.")
+
+
+def _suid(suid: dict | None, files: dict | None = None) -> dict:
+    found: dict[str, list] = {}
+    host_linux._suid(suid, files or {}, lambda rule, *rest, **more: found.setdefault(rule, []).append(rest),
+                     lambda what, title, why: found.setdefault(f"not-tested:linux-{what}", []).append(why))
+    return found
+
+
+def test_a_search_that_did_not_finish_is_not_a_search_that_found_nothing():
+    parse = linux_hardening.parse_suid
+    whole = parse("/usr/bin/sudo\nusual|0|0\n/usr/lib/openssh/ssh-keysign\nlibraries|0|1\n/opt/tool/helper\nend|0|12\n")
+    assert whole == {"usual": True, "libraries": True, "finished": True, "seconds": 12,
+                     "programs": ["/usr/bin/sudo", "/usr/lib/openssh/ssh-keysign", "/opt/tool/helper"]}
+    # find ends with 1 when it met a folder it may not enter, or was given a folder this system does not have
+    assert parse("/usr/bin/sudo\nusual|1|0\nlibraries|1|0\nend|1|9\n")["finished"] is True
+    # what GitHub's x86 machines answered: the library folders and the rest stopped by their limits
+    limit = parse("/usr/bin/sudo\n/usr/bin/su\nusual|0|1\nlibraries|124|16\nend|124|36\n")
+    assert (limit["usual"], limit["libraries"], limit["finished"], limit["seconds"]) == (True, False, False, 36)
+    # a host without timeout or find, and a list cut before its last lines
+    for answer in ("usual|127|0\nlibraries|127|0\nend|127|0\n", "/usr/bin/sudo\n/usr/bin/su\n", "/usr/bin/sudo\nusual|124|10\n"):
+        got = parse(answer)
+        assert (got["usual"], got["finished"]) == (False, False), answer
+    assert parse("") is None and _suid(None) == {}
+    # a program found by two searches is one program
+    assert parse("/bin/su\nusual|0|0\nlibraries|0|0\n/bin/su\nend|0|3\n")["programs"] == ["/bin/su"]
+
+
+def test_what_a_search_did_not_reach_is_said_and_what_it_saw_is_judged():
+    programs = [{"path": "/usr/bin/sudo", "package": "sudo"}, {"path": "/usr/local/bin/tool", "package": None}]
+    base = {"found": 2, "managers": ["dpkg-query"], "not_judged": 0, "programs": programs}
+    partial = _suid({"usual": True, "libraries": False, "finished": False, "seconds": 36, **base})
+    (why,) = partial["not-tested:linux-suid"]
+    assert why.startswith("Searched: the folders of the PATH. The search of the library folders and the rest of the disks did not finish")
+    assert "stopped after 36 s" in why and "2 program(s) were seen" in why
+    assert partial["host-suid-outside-packages"][0][1].endswith("/usr/local/bin/tool")
+    # not even the folders of the PATH: said more strongly
+    nothing = _suid({"usual": False, "libraries": False, "finished": False, "seconds": 10, "found": 0, "managers": [],
+                     "not_judged": 0, "programs": []})
+    assert list(nothing) == ["not-tested:linux-suid"] and "did not finish" in nothing["not-tested:linux-suid"][0]
+    # no package manager that can be asked: nothing is judged, and that is said
+    nobody = _suid({"usual": True, "libraries": True, "finished": True, "seconds": 2, "found": 1, "managers": [],
+                    "not_judged": 1, "programs": [{"path": "/bin/x", "package": None}]})
+    assert list(nobody) == ["not-tested:linux-suid-packages"]
+    # several: one finding, the first ten named
+    many = _suid({"usual": True, "libraries": True, "finished": True, "seconds": 2, "found": 12, "managers": ["rpm"],
+                  "not_judged": 0, "programs": [{"path": f"/usr/local/bin/tool{n}", "package": None} for n in range(12)]})
+    ((severity, title, description, *_),) = many["host-suid-outside-packages"]
+    assert title == "12 set-user-ID programs of root were installed by no package" and "2 more are in the inventory" in description
+
+
+def test_the_search_stays_on_the_filesystems_that_honour_the_bit(tmp_path):
+    """The mount points the fixed command gives to its last search, chosen by the awk program of the command
+    itself, run for real on the lines of a /proc/mounts: a filesystem mounted nosuid, the image of a snap
+    (squashfs), the merged tree of a container (overlay), /proc, and a mount point with a space are left out."""
+    mounts = tmp_path / "mounts"
+    mounts.write_text(
+        "/dev/sda1 / ext4 rw,relatime 0 0\n"
+        "proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0\n"
+        "tmpfs /dev/shm tmpfs rw,nosuid,nodev 0 0\n"
+        "tmpfs /tmp tmpfs rw,relatime 0 0\n"
+        "/dev/sdb1 /data xfs rw,nosuid 0 0\n"
+        "/dev/sdc1 /srv/store btrfs rw,noatime 0 0\n"
+        "/dev/loop3 /snap/core22/1564 squashfs ro,nodev,relatime 0 0\n"
+        "overlay /var/lib/docker/overlay2/abc/merged overlay rw,relatime 0 0\n"
+        "/dev/sdd1 /mnt/my\\040disk ext4 rw 0 0\n")
+    command = linux_hardening.COMMANDS["suid"]
+    head, opening, rest = command.partition("timeout 20 find $(awk ")
+    program, closing, tail = rest.partition(" /proc/mounts 2>/dev/null)")
+    assert opening and closing
+    out = subprocess.run(["sh", "-c", f"awk {program} {mounts}"], capture_output=True, text=True, check=True).stdout
+    assert out.split() == ["/", "/tmp", "/srv/store"]
+    # the folders of the PATH first, then the library folders, each with its own limit and its own last line
+    assert head.startswith("{ s=$(date +%s); timeout 10 find /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin -xdev ")
+    assert 'echo "usual|$?|$(( $(date +%s) - s ))"; timeout 15 find /usr/lib /usr/lib64 /usr/libexec -xdev ' in head
+    assert head.rstrip().endswith('echo "libraries|$?|$(( $(date +%s) - s ))";')
+    # the last does not cross into another filesystem, and leaves out what the two others searched and the stores of images
+    assert tail.startswith(" -xdev \\( -path /usr/bin ") and "-path /usr/lib " in tail
+    assert "-path /var/lib/docker " in tail and "-path /snap " in tail
+    assert tail.endswith('echo "end|$?|$(( $(date +%s) - s ))"; } | head -n 504')
+    # a program is written as soon as it is found: a line kept in a buffer is lost when the limit stops find
+    assert command.count("-exec printf '%s\\n' {} \\;") == 3 and "-print" not in command
+
+
+def test_the_package_that_installed_a_program_is_asked_of_each_manager_the_host_has(tmp_path):
+    """The command built from the paths found, run for real against stand-ins for dpkg-query and rpm that answer as
+    the real ones do: dpkg-query knows a file of a merged /usr under its name without /usr, and rpm prints a
+    sentence where a name would be for a file it does not own, with a failing exit status."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    (tools / "dpkg-query").write_text('#!/bin/sh\ncase "$3" in /usr/bin/sudo) echo "sudo: $3";; /bin/mount) echo "mount: $3";; '
+                                      '*) echo "dpkg-query: no path found matching pattern $3" >&2; exit 1;; esac\n')
+    (tools / "rpm").write_text('#!/bin/sh\nfor last; do :; done\ncase "$last" in /opt/agent/helper) echo agent;; '
+                               '*) echo "file $last is not owned by any package"; exit 1;; esac\n')
+    for tool in tools.iterdir():
+        tool.chmod(0o755)
+
+    def run(command: str) -> str:
+        return subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=60,
+                              env={"PATH": f"{tools}:/usr/bin:/bin"}).stdout
+
+    managers, owner = linux_hardening.packages(run, ["/usr/bin/sudo", "/usr/bin/mount", "/opt/agent/helper",
+                                                     "/usr/local/bin/tool", "/opt/with space/x"])
+    assert managers == ["dpkg-query", "rpm"]
+    assert owner == {"/usr/bin/sudo": "sudo", "/usr/bin/mount": "mount", "/opt/agent/helper": "agent",
+                     "/usr/local/bin/tool": None}      # and the path with a space was never sent to the host
+
+
 # ---------------------------------------------------------------- GitHub's own machines, as recorded (#494)
 GITHUB = ("github-ubuntu-24.04", "github-ubuntu-22.04", "github-ubuntu-24.04-set-wrong")
 UNDER_OPT = re.compile(r"anyone can write /opt(/\S+)? \(mode 777\)")
@@ -666,7 +807,7 @@ def test_the_recorded_answers_of_a_github_machine_give_back_the_inventory_that_m
     recorded = json.loads((FIX / case / "hardening.json").read_text())
     # a part added after the recording was not asked of that machine: it is not in what it built
     assert {part: replayed[part] for part in recorded} == recorded
-    assert {part: replayed[part] for part in set(replayed) - set(recorded)} in ({}, {"sudo": None, "root_paths": None})
+    assert all(replayed[part] is None for part in set(replayed) - set(recorded))
 
 
 @pytest.mark.parametrize("case, services, programs", [

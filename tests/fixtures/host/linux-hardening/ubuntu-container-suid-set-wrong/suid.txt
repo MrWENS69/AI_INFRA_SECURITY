@@ -1,0 +1,17 @@
+/usr/bin/mount
+/usr/bin/sudo
+/usr/bin/chfn
+/usr/bin/chsh
+/usr/bin/gpasswd
+/usr/bin/newgrp
+/usr/bin/passwd
+/usr/bin/su
+/usr/bin/umount
+/usr/local/bin/aisec-lab-suid
+usual|0|0
+/usr/lib/polkit-1/polkit-agent-helper-1
+/usr/lib/openssh/ssh-keysign
+/usr/lib/dbus-1.0/dbus-daemon-launch-helper
+libraries|0|0
+/opt/aisec-lab/hidden-suid
+end|124|20
