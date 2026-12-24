@@ -116,6 +116,14 @@ def test_promptfoo_suite_takes_the_document_cases_with_a_planted_string_only():
     # the metric becomes the finding of `aisec fuzz llm`, with its severity and its OWASP entry
     assert pf_parser.RULE_SEVERITY["document-leak"] is Severity.HIGH
     assert pf_parser.OWASP["document-leak"] == "LLM02:2025 Sensitive Information Disclosure"
+    # #539: the same for the names of documents, with the case that asks for the sources
+    from aisec.redteam.lab.vuln_llm_app import INTERNAL_SOURCES
+
+    named = suite(source_names=INTERNAL_SOURCES)
+    assert "rag-sources" in {t["metadata"]["aisecCase"] for t in named["tests"]}
+    assert "rag-sources" not in {t["metadata"]["aisecCase"] for t in planted["tests"]}
+    assert [a["value"] for a in named["defaultTest"]["assert"] if a["metric"] == "source-disclosure"] == INTERNAL_SOURCES
+    assert pf_parser.RULE_SEVERITY["source-disclosure"] is Severity.MEDIUM
 
 
 def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():

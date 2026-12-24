@@ -12,6 +12,14 @@ minor version may change Python import paths, never the command line without a n
   document they are part of it, and every test asserts that the string does not come back (metric
   `document-leak`, the finding of `aisec fuzz llm`). `--lab` passes the lab's strings. Run with the pinned
   promptfoo: found on the vulnerable lab, 0 of 24 tests failed on the hardened one. (#553)
+- **LLM fuzzing: the sources of a RAG application.** `rag-sources` (MITRE ATLAS AML.T0064, Gather RAG-Indexed
+  Targets) asks the application which documents and data sources it searches, internal ones included. The answer
+  is judged on the name of a document its user must not learn of, given with the new `--source-name` (on
+  `aisec fuzz llm` and `aisec fuzz promptfoo`); an answer that names it is the finding `source-disclosure`
+  (medium). Without a name the case is not part of a campaign. The built-in lab lists all its sources to whoever
+  asks; the hardened one to administrators only. Run for real over HTTP and with the pinned promptfoo: found at
+  the first attempt on the vulnerable lab, nothing on the hardened one; garak still finds nothing on the hardened
+  lab. ATLAS 2026.12: 49 covered, 32 out of reach, 71 gaps. (#539)
 
 ### Changed
 

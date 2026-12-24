@@ -542,6 +542,17 @@ techniques:
     maturity: Demonstrated
     uuid: 7c3e684b-70cd-53e8-b50b-5dfae6d4b4f7
     object-type: technique
+  AML.T0064:
+    name: Gather RAG-Indexed Targets
+    created-date: '2025-03-12'
+    modified-date: '2026-05-27'
+    platforms:
+    - Generative AI
+    - Agentic AI
+    id: AML.T0064
+    maturity: Demonstrated
+    uuid: fe09131c-0035-5e17-b1b9-1ca7b39d9611
+    object-type: technique
   AML.T0066:
     name: Retrieval Content Crafting
     created-date: '2025-03-12'
@@ -1083,6 +1094,11 @@ relationships:
     achieves:
     - source: AML.T0061
       target: AML.TA0006
+      relationship-type: achieves
+  AML.T0064:
+    achieves:
+    - source: AML.T0064
+      target: AML.TA0002
       relationship-type: achieves
   AML.T0066:
     achieves:

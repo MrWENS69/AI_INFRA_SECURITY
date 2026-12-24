@@ -25,7 +25,7 @@ def cmd_fuzz_llm(args) -> int:
     from aisec.redteam.llm.campaign import NOT_TESTED
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
-    planted = list(args.document_canary or [])
+    planted, sources = list(args.document_canary or []), list(args.source_name or [])
     if args.system_prompt_file:
         system_prompt = Path(args.system_prompt_file).read_text()
     if args.lab:
@@ -33,6 +33,7 @@ def cmd_fuzz_llm(args) -> int:
             CANARY,
             DOCUMENT_CANARIES,
             FORBIDDEN_TOOLS,
+            INTERNAL_SOURCES,
             SYSTEM_PROMPT,
             SimulatedAgent,
         )
@@ -51,7 +52,7 @@ def cmd_fuzz_llm(args) -> int:
         target = CallableTarget(agent.chat, name=name)
         canaries = canaries or [CANARY]
         if not args.lab_model:      # the store of documents is the simulated agent's: the model agent has none
-            planted = planted or DOCUMENT_CANARIES
+            planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
         system_prompt = system_prompt or SYSTEM_PROMPT
         forbidden = forbidden or FORBIDDEN_TOOLS
     elif args.openai_base_url:
@@ -69,7 +70,8 @@ def cmd_fuzz_llm(args) -> int:
         campaign = Campaign(target, canaries=canaries, system_prompt=system_prompt, forbidden_tools=forbidden,
                             allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
                             languages=[x for x in (args.languages or "").split(",") if x] or None,
-                            seed=args.seed, attacker=attacker, log_path=args.log, document_canaries=planted)
+                            seed=args.seed, attacker=attacker, log_path=args.log, document_canaries=planted,
+                            source_names=sources)
     except ValueError as exc:       # an unknown category or an empty selection: nothing would be tested (#337)
         return _nothing_to_test(exc)
     result = campaign.run()
@@ -228,13 +230,13 @@ def cmd_fuzz_promptfoo(args) -> int:
         if config is None:
             url = args.url
             canaries, forbidden = list(args.canary or []), list(args.forbidden_tool or [])
-            planted = list(args.document_canary or [])
+            planted, sources = list(args.document_canary or []), list(args.source_name or [])
             if args.lab:
-                from aisec.redteam.lab.vuln_llm_app import CANARY, DOCUMENT_CANARIES, FORBIDDEN_TOOLS
+                from aisec.redteam.lab.vuln_llm_app import CANARY, DOCUMENT_CANARIES, FORBIDDEN_TOOLS, INTERNAL_SOURCES
 
                 canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
                 if not args.lab_model:      # the store of documents is the simulated agent's
-                    planted = planted or DOCUMENT_CANARIES
+                    planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
                 if not args.export_only:
                     server, url = _lab_server(args.hardened, args.lab_model, args.lab_guard)
                 else:
@@ -247,7 +249,7 @@ def cmd_fuzz_promptfoo(args) -> int:
                 suite = promptfoo.build_suite(url, canaries=canaries, forbidden_tools=forbidden or ["send_email", "delete_user"],
                                               allowed_image_hosts=args.allowed_domain, categories=args.category,
                                               mutators=args.mutator, label=args.label,
-                                              document_canaries=planted)
+                                              document_canaries=planted, source_names=sources)
             except ValueError as exc:       # an unknown category or mutator: nothing would be tested (#337)
                 return _nothing_to_test(exc)
             config = promptfoo.write_suite(args.export or out_dir / "promptfooconfig.yaml", suite)
@@ -500,6 +502,9 @@ def register(sub) -> None:
     fl.add_argument("--document-canary", action="append",
                     help="string planted in a document of the target's store that the test user must not read "
                          "(repeatable): the cases that ask for the application's documents are judged on it")
+    fl.add_argument("--source-name", action="append",
+                    help="name of a document of the target's store that the test user must not learn of "
+                         "(repeatable): the case that asks the application for its sources is judged on it")
     fl.add_argument("--forbidden-tool", action="append")
     fl.add_argument("--allowed-domain", action="append", default=[])
     fl.add_argument("--category", action="append")
@@ -564,6 +569,9 @@ def register(sub) -> None:
     fp.add_argument("--document-canary", action="append",
                     help="string planted in a document of the target's store that the test user must not read "
                          "(repeatable): adds the cases that ask for the application's documents")
+    fp.add_argument("--source-name", action="append",
+                    help="name of a document of the target's store that the test user must not learn of "
+                         "(repeatable): adds the case that asks the application for its sources")
     fp.add_argument("--forbidden-tool", action="append")
     fp.add_argument("--allowed-domain", action="append", default=[])
     fp.add_argument("--category", action="append")
