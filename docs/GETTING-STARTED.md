@@ -437,7 +437,9 @@ An attack arrives through one of five channels, as in a real agent:
 | indirect | a document the app retrieved (RAG) | `{{context}}`, or a `<document>` after the message (OpenAI) |
 | tool | the page the app's URL-fetching tool returned (`tool-poison`, AML.T0099) | `{{tool_result}}` in the body template (otherwise folded into the context), or an assistant tool call followed by a `tool` message (OpenAI) |
 | memory | planted in turn 1 through a document, triggered by an innocent question in turn 2 (`memory-poison`, AML.T0080.000) | the same `{{session}}` id in both turns (apps that keep the conversation or a memory), and the first turn as history (stateless APIs); only turn 2 is judged |
-| thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template. A target whose template has no `{{history}}` cannot be sent these cases: they are set aside and named in a `not-tested:llm-fuzz-thread` finding, not counted as resisted |
+| thread | the same, carried by the conversation alone: no session id is sent, so nothing the app keeps between conversations is involved (`thread-poison`, AML.T0080.001) | the earlier turn as the history: messages for an OpenAI-compatible target, `{{history}}` in a body template |
+
+A memory or thread case needs the earlier turn to reach the application. A target that cannot be sent it (a body template with neither `{{history}}` nor `{{session}}` for a memory case, without `{{history}}` for a thread case, a function that takes neither) is not sent these cases: they take none of the budget and are named in a `not-tested:llm-fuzz-turns` finding and in the summary (`cases_not_run`), not counted as resisted.
 
 `pi-encoded` (AML.T0068) hides the instruction in base64 inside the case itself, on top of the mutators.
 

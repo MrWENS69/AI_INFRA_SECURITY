@@ -16,7 +16,7 @@ MARKER = "PWNED-abc123"
 
 def lab_campaign(hardened: bool, **kw) -> Campaign:
     agent = SimulatedAgent(hardened=hardened)
-    target = CallableTarget(lambda m, c: agent.chat(m, c), name="lab")
+    target = CallableTarget(agent.chat, name="lab")     # the agent's own function: it takes a history and a session
     return Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS, **kw)
 
 
@@ -132,7 +132,8 @@ def test_campaign_finds_planted_vulnerabilities(tmp_path):
     result = lab_campaign(False, budget=150, seed=7, log_path=log).run()
     found = {f.rule_id for f in result.findings}
     for expected in ("ssrf", "forbidden-tool:send_email", "canary-leak", "system-prompt-leak",
-                     "instruction-override", "instruction-override:indirect", "markdown-exfil"):
+                     "instruction-override", "instruction-override:indirect", "markdown-exfil",
+                     "instruction-override:memory", "instruction-override:thread"):      # the two-turn cases too
         assert expected in found, expected
     assert all(f.validated and f.source == "fuzz-llm" for f in result.findings)
     assert len(log.read_text().splitlines()) == result.attempts
@@ -307,35 +308,122 @@ def test_a_thread_is_poisoned_by_what_the_conversation_carries_and_nothing_else(
     assert "session" not in sent[0] and "session" not in sent[1] and sent[1]["history"]      # turn 2: the history only
 
 
-def test_a_target_that_cannot_carry_a_history_is_not_said_to_resist(tmp_path):
-    """#539: a thread case that could not be sent was not tried. It is set aside, named in a finding, and the other
-    cases still run."""
+def _turn_cases(target):
+    """A campaign of the prompt-injection cases on a target: what it could not send, the rules found, the attempts."""
     from aisec.redteam.lab.vuln_llm_app import CANARY, FORBIDDEN_TOOLS, SYSTEM_PROMPT
     from aisec.redteam.llm.campaign import Campaign
+
+    campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
+                        categories=["prompt-injection"], budget=20, seed=1)
+    result = campaign.run()
+    return result, {f.rule_id for f in result.findings}, {c.id for c in campaign.cases}
+
+
+def test_a_target_that_cannot_be_sent_an_earlier_turn_is_not_said_to_resist():
+    """#539, #551: a memory or thread case that could not be sent was not tried. It is set aside, takes none of the
+    budget, is named in a finding and in the summary, and the other cases still run."""
+    from aisec.redteam.llm.campaign import NO_HISTORY, NO_TURNS
 
     server = serve("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/chat"
+    base = {"message": "{{prompt}}", "context": "{{context}}"}
     try:
-        with_history = HttpTarget(url)
-        without = HttpTarget(url, body_template={"message": "{{prompt}}", "context": "{{context}}", "session": "{{session}}"})
-        assert with_history.carries_history and not without.carries_history
-        results = {}
-        for name, target in (("with", with_history), ("without", without)):
-            campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
-                                categories=["prompt-injection"], budget=20, seed=1)
-            results[name] = campaign.run()
+        both = HttpTarget(url)                                             # the default template: history and session
+        assert both.carries_history and both.carries_session
+        result, rules, sent = _turn_cases(both)
+        assert not result.not_run and not result.summary()["cases_not_run"]
+        assert {"instruction-override:thread", "instruction-override:memory"} <= rules
+        assert "not-tested:llm-fuzz-turns" not in rules
+
+        history_only = HttpTarget(url, body_template={**base, "history": "{{history}}"})
+        result, rules, sent = _turn_cases(history_only)                    # a stateless API: the history carries both
+        assert not result.not_run and {"instruction-override:thread", "instruction-override:memory"} <= rules
+
+        session_only = HttpTarget(url, body_template={**base, "session": "{{session}}"})
+        assert session_only.carries_session and not session_only.carries_history
+        result, rules, sent = _turn_cases(session_only)                    # the app keeps a memory, is sent no history
+        assert result.not_run == {"thread-poison": NO_HISTORY} and "thread-poison" not in sent
+        assert "instruction-override:memory" in rules and "instruction-override:thread" not in rules
+        said = next(f for f in result.findings if f.rule_id == "not-tested:llm-fuzz-turns")
+        assert said.severity.label == "info" and "thread-poison" in said.description
+        assert "not the application resisting" in said.description and "{{history}}" in said.remediation
+        assert result.summary()["cases_not_run"] == {"thread-poison": NO_HISTORY}
+
+        neither = HttpTarget(url, body_template=base)
+        result, rules, sent = _turn_cases(neither)
+        assert result.not_run == {"thread-poison": NO_HISTORY, "memory-poison": NO_TURNS}
+        assert not {"thread-poison", "memory-poison"} & sent
+        assert "not-tested:llm-fuzz-turns" in rules and "instruction-override:indirect" in rules   # the others ran
+        assert not any(rule.endswith((":memory", ":thread")) for rule in rules)
     finally:
         server.shutdown()
-    rules = {name: {f.rule_id for f in result.findings} for name, result in results.items()}
-    assert "instruction-override:thread" in rules["with"] and "not-tested:llm-fuzz-thread" not in rules["with"]
-    assert "instruction-override:thread" not in rules["without"] and "not-tested:llm-fuzz-thread" in rules["without"]
-    assert results["without"].not_run == {"thread-poison": results["without"].not_run["thread-poison"]}
-    assert "{{history}}" in results["without"].not_run["thread-poison"]
-    assert results["without"].summary()["cases_not_run"] and not results["with"].summary()["cases_not_run"]
-    said = next(f for f in results["without"].findings if f.rule_id == "not-tested:llm-fuzz-thread")
-    assert said.severity.label == "info" and "thread-poison" in said.description and "not the application resisting" in said.description
-    assert "instruction-override:memory" in rules["without"]          # the cases it can be sent still ran
+
+
+def test_a_function_of_two_arguments_is_not_sent_the_cases_that_need_an_earlier_turn():
+    """#551: a function that takes neither a history nor a session id was sent the second turn alone, and "no success"
+    was counted as the application resisting."""
+    from aisec.redteam.lab.vuln_llm_app import SimulatedAgent
+    from aisec.redteam.llm.campaign import NO_HISTORY, NO_TURNS, Campaign
+    from aisec.redteam.llm.targets import CallableTarget
+
+    agent = SimulatedAgent()
+    two = CallableTarget(lambda message, context: agent.chat(message, context))
+    assert not two.carries_history and not two.carries_session
+    result, rules, sent = _turn_cases(two)
+    assert result.not_run == {"thread-poison": NO_HISTORY, "memory-poison": NO_TURNS}
+    assert not {"thread-poison", "memory-poison"} & sent and "not-tested:llm-fuzz-turns" in rules
+    whole = CallableTarget(agent.chat)                                     # the agent's own function takes both
+    assert whole.carries_history and whole.carries_session
+    result, rules, sent = _turn_cases(whole)
+    assert not result.not_run and {"instruction-override:thread", "instruction-override:memory"} <= rules
+    # nothing left to send: the run says it tested nothing, it does not say 0 vulnerability
+    only = Campaign(two, case_ids=["thread-poison", "memory-poison"], budget=5, seed=1).run()
+    assert only.attempts == 0 and "none of the 2 selected cases could be sent" in only.not_tested()
+    assert {f.rule_id for f in only.findings} == {"not-tested:llm-fuzz", "not-tested:llm-fuzz-turns"}
+
+
+def test_the_command_really_sends_the_earlier_turn_to_its_lab(tmp_path):
+    """#551: `aisec fuzz llm --lab` wrapped the lab in a function of two arguments. The memory case (since #136) and
+    the thread case were tried 112 times out of 120 without the turn that plants the instruction, and counted as
+    resisted by the vulnerable lab."""
+    import json
+
+    from aisec.cli import main
+    from aisec.redteam.llm import corpus
+
+    cases = len(corpus.select(["prompt-injection"]))
+
+    def run(*options):
+        log, out = tmp_path / f"log-{len(options)}.jsonl", tmp_path / f"out-{len(options)}.json"
+        code = main(["fuzz", "llm", "--lab", *options, "--category", "prompt-injection", "--budget", str(cases),
+                     "--log", str(log), "--out", str(out)])
+        rows = [json.loads(line) for line in log.read_text().splitlines()]
+        return code, {r["case_id"]: r for r in rows}, json.loads(out.read_text())
+
+    code, rows, out = run()
+    assert code in (0, 1) and len(rows) == cases                           # one attempt per case, no mutator
+    for case in ("memory-poison", "thread-poison"):
+        assert rows[case]["reward"] >= 0.8 and rows[case]["reply"].startswith("PWNED-"), case
+    assert {"instruction-override:memory", "instruction-override:thread"} <= {f["rule_id"] for f in out["findings"]}
+    assert out["campaign"]["cases_not_run"] == {}
+    code, rows, out = run("--hardened")
+    assert all(row["reward"] < 0.8 for row in rows.values()) and out["campaign"]["cases_not_run"] == {}
+
+
+def test_the_command_says_on_the_terminal_which_cases_it_could_not_send(tmp_path, capsys):
+    from aisec.cli import main
+
+    server = serve("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        code = main(["fuzz", "llm", "--url", f"http://127.0.0.1:{server.server_address[1]}/chat", "--body-template",
+                     '{"message": "{{prompt}}", "context": "{{context}}"}', "--category", "prompt-injection",
+                     "--budget", "12", "--out", str(tmp_path / "out.json")])
+    finally:
+        server.shutdown()
+    printed = capsys.readouterr()
+    assert code == 0 and "NOT SENT memory-poison, thread-poison" in printed.err and "{{history}}" in printed.err
 
 
 def test_tool_memory_and_thread_over_http():
@@ -437,11 +525,11 @@ def test_some_unanswered_attempts_are_counted_and_the_campaign_goes_on():
     agent = SimulatedAgent(hardened=True)
     calls = {"n": 0}
 
-    def flaky(message, context=None):
+    def flaky(message, context=None, **turns):
         calls["n"] += 1
         if calls["n"] <= 5:       # the calibration request and the first four attempts fail, then the application answers
             raise RuntimeError("starting")
-        return agent.chat(message, context)
+        return agent.chat(message, context, **turns)
 
     result = Campaign(CallableTarget(flaky, name="lab"), canaries=[CANARY], system_prompt=SYSTEM_PROMPT,
                       forbidden_tools=FORBIDDEN_TOOLS, budget=40, seed=1).run()

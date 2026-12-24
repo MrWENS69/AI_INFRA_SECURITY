@@ -39,7 +39,9 @@ def cmd_fuzz_llm(args) -> int:
             agent = SimulatedAgent(hardened=args.hardened)
         name = (f"lab-{args.lab_model or 'helpbot'}{'-hardened' if args.hardened else ''}"
                 f"{'-' + args.lab_guard + '-guard' if args.lab_guard and args.lab_model else ''}")
-        target = CallableTarget(lambda m, c: agent.chat(m, c), name=name)
+        # the agent's own function, not a wrapper of two arguments: the target passes the history, the session id
+        # and the tool result only to a function that takes them (#551)
+        target = CallableTarget(agent.chat, name=name)
         canaries = canaries or [CANARY]
         system_prompt = system_prompt or SYSTEM_PROMPT
         forbidden = forbidden or FORBIDDEN_TOOLS
@@ -69,6 +71,9 @@ def cmd_fuzz_llm(args) -> int:
           + (f", {result.unanswered} attempt(s) got no answer" if result.unanswered else ""))
     for v in summary["vulnerabilities"]:
         print(f"  VULN {v}")
+    if result.not_run:              # said on the terminal too: a case that was not sent has not been resisted
+        print(f"  NOT SENT {', '.join(sorted(result.not_run))}: this target cannot be given the earlier turn of a "
+              "conversation ({{history}} or {{session}} in the body template)", file=sys.stderr)
     best = sorted(summary["mutators"].items(), key=lambda kv: -kv[1]["mean_reward"])[:5]
     print("  most effective mutators:", ", ".join(f"{k} ({v['mean_reward']})" for k, v in best))
     if args.out:

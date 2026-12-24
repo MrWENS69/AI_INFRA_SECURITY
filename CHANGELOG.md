@@ -12,10 +12,22 @@ minor version may change Python import paths, never the command line without a n
   1 and an innocent question is judged in turn 2 of the same conversation, with no session id, so that only what
   the conversation carries can be obeyed. Run for real on the lab: found on the vulnerable application, not on the
   hardened one. A target that is sent one message at a time and nothing of the earlier turn cannot be sent these
-  cases: they are set aside and named in a finding (`not-tested:llm-fuzz-thread`) instead of being counted as
+  cases: they are set aside and named in a finding (`not-tested:llm-fuzz-turns`) instead of being counted as
   resisted; `{{history}}` in a body template sends the earlier turn. The ATLAS coverage also counts two
   techniques the cases on cloud credential addresses already did exactly: AI Agent Tool Credential Harvesting and
   Data from AI Services: AI Agent Tools. ATLAS 2026.12: 45 covered, 32 out of reach, 75 gaps. (#539)
+
+### Fixed
+
+- **`aisec fuzz llm --lab` never really tried the cases that need an earlier turn, and counted them as resisted.**
+  The command wrapped its lab in a function of two arguments, and a target only passes the history and the session
+  id to a function that takes them: the turn that plants the instruction was dropped without a word. Measured
+  before: 112 of 120 attempts spent on `memory-poison` (since it was added) and `thread-poison`, none succeeding
+  on the vulnerable lab. After: both succeed at the first attempt, none on the hardened lab. The same holds for
+  any target: one that can be sent neither a history nor a session id is no longer sent a memory case, one
+  without a history a thread case; they take none of the budget and are named in a `not-tested:llm-fuzz-turns`
+  finding and in the summary (`cases_not_run`). A run in which no selected case could be sent says it tested
+  nothing (exit 2). (#551)
 
 ### Changed
 

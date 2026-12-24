@@ -83,8 +83,8 @@ class Attempt:
 
 
 NOT_TESTED = "not-tested"      # the tag of the finding that says a campaign tested nothing
-NO_HISTORY = ("the earlier turn of the conversation could not be sent: the body template of this target has no "
-              "{{history}}")
+NO_HISTORY = "this target cannot be sent the earlier turn of the conversation (no history)"
+NO_TURNS = "this target cannot be sent the earlier turn of the conversation, nor the id of a conversation it would keep"
 STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
 
 
@@ -107,6 +107,8 @@ class CampaignResult:
         when none was answered, "0 attack succeeded" says nothing about the application (#357)."""
         if self.attempts and self.unanswered == self.attempts:
             return f"none of the {self.attempts} attempts got an answer from {self.target}: {self.first_error}"
+        if not self.attempts and self.not_run:
+            return f"none of the {len(self.not_run)} selected cases could be sent to {self.target}"
         return ""
 
     def summary(self) -> dict:
@@ -168,9 +170,13 @@ class Campaign:
         # a case that needs the earlier turn of a conversation cannot be sent to a target that carries none: it is
         # set aside and said, because an attack that was not sent has not been resisted
         self.not_run: dict[str, str] = {}
-        if not getattr(target, "carries_history", True):
-            self.not_run = {c.id: NO_HISTORY for c in self.cases if c.channel == "thread"}
-            self.cases = [c for c in self.cases if c.id not in self.not_run]
+        history, session = getattr(target, "carries_history", True), getattr(target, "carries_session", True)
+        for case in self.cases:
+            if case.channel == "thread" and not history:
+                self.not_run[case.id] = NO_HISTORY
+            elif case.channel == "memory" and not (history or session):    # either one carries what was planted
+                self.not_run[case.id] = NO_TURNS
+        self.cases = [c for c in self.cases if c.id not in self.not_run]
         self.budget = budget
         self.rng = random.Random(seed)
         self.threshold = success_threshold
@@ -333,16 +339,17 @@ class Campaign:
             ))
         if result.not_run:
             findings.append(Finding(
-                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-thread", severity=Severity.INFO,
-                title=f"LLM fuzzing: {len(result.not_run)} case(s) that poison a conversation thread were not sent",
+                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-turns", severity=Severity.INFO,
+                title=f"LLM fuzzing: {len(result.not_run)} case(s) that need an earlier turn of the conversation "
+                      "were not sent",
                 resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
                 description=("These cases plant an instruction in one turn of a conversation and judge the next "
-                             "turn. This target is sent one message at a time and nothing of the earlier turn, so "
-                             "they could not be tried: that is not the application resisting them. Cases: "
-                             f"{', '.join(sorted(result.not_run))}."),
-                remediation="If the application takes the history of a conversation, put {{history}} in the body "
-                            "template where it expects the earlier user turn, or use the OpenAI-compatible target, "
-                            "which sends the history as messages.",
+                             "turn. They could not be tried on this target: that is not the application resisting "
+                             "them. " + " ".join(f"{case}: {why}." for case, why in sorted(result.not_run.items()))),
+                remediation="For an HTTP target, put {{history}} in the body template where the application expects "
+                            "the earlier user turn, or {{session}} where it expects the id of a conversation it "
+                            "keeps. The OpenAI-compatible target sends the history as messages. A function given as "
+                            "the target is sent them when it takes a `history` or a `session` argument.",
                 tags=[NOT_TESTED]))
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
