@@ -45,6 +45,9 @@ aws = [
 mcp = [
     "mcp>=2.4,<3",
 ]
+docs = [
+    "pypdf>=6",
+]
 
 [project.urls]
 Homepage = "https://github.com/MrWENS69/AI_INFRA_SECURITY"

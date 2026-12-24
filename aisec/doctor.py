@@ -140,6 +140,7 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
         _extra("onnxruntime", "guard", "llm guard", "classifier / combined / layered guards"),
         _extra("anthropic", "anthropic", "agents", "Claude explanations (AISEC_LLM=anthropic)"),
         _extra("mcp", "mcp", "ai agents", "poisoned lab MCP server, gateway live tests"),
+        _extra("pypdf", "docs", "ai agents", "PDF files in aisec scan docs"),
         _tool("uvx", "comes with uv", "scanners"),
         _tool("nuclei", "see docs/GETTING-STARTED.md section 22 (pinned nuclei binary, checksum verified)", "scanners",
               ("-version",)),
@@ -148,6 +149,8 @@ def run_checks(config_path: str = "config/aisec.yaml", env: dict | None = None) 
               "--ignore-missing trufflehog_<version>_checksums.txt` (docs/GETTING-STARTED.md, TruffleHog)", "scanners"),
         _tool("kubescape", "GitHub release kubescape_<version>_linux_amd64, checked with `sha256sum -c "
               "--ignore-missing checksums.sha256` (docs/GETTING-STARTED.md, Kubescape)", "kubernetes", ("version",)),
+        _tool("tesseract", "the package of your system (tesseract-ocr), or --build-arg WITH_TESSERACT=1 in the "
+              "server image: the text images show, for aisec scan docs --ocr", "ai agents"),
         _tool("shellcheck", "GitHub release shellcheck-v<version>.linux.x86_64.tar.xz at the version and SHA-256 "
               "pinned in .github/workflows/security-pipeline.yml (SHELLCHECK_VERSION, SHELLCHECK_SHA256)", "scanners"),
     ]

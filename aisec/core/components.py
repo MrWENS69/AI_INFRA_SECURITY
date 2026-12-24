@@ -28,6 +28,8 @@ COMPONENTS = {c.name: c for c in (
     Component("mcp", "package", "the lab MCP server and the live tests of the MCP gateway",
               extra="mcp", build_arg="WITH_MCP"),
     Component("onnxruntime", "package", "the classifier guard for prompts (--guard classifier)", extra="guard"),
+    Component("pypdf", "package", "PDF files in aisec scan docs and the scan-docs collector (without it they are "
+              "said as not read)", extra="docs", build_arg="WITH_DOCS", default=True),
     Component("trivy", "program", "vulnerabilities of images, lockfiles and IaC (aisec scan image, the sbom collector)",
               build_arg="WITH_TRIVY", default=True),
     Component("nuclei", "program", "nuclei templates on your sites (aisec scan nuclei, the scan-nuclei collector)",
@@ -36,6 +38,8 @@ COMPONENTS = {c.name: c for c in (
               build_arg="WITH_TRUFFLEHOG"),
     Component("kubescape", "program", "Kubernetes posture (aisec scan kubescape, the scan-kubescape collector)",
               build_arg="WITH_KUBESCAPE"),
+    Component("tesseract", "program", "the text images show (aisec scan docs --ocr, the scan-docs collector with "
+              "ocr: true)", build_arg="WITH_TESSERACT"),
 )}
 # a package that comes with another one, by the name an import fails on
 ALIASES = {"botocore": "boto3", "tokenizers": "onnxruntime"}

@@ -8,17 +8,21 @@ only hidden text that addresses the model is.
 
 Text, Markdown, HTML and SVG files; office documents (Word, PowerPoint, Excel, OpenDocument, EPUB), read by
 ``aisec.ai.doc_readers``, with what they hide from the person who opens them; and the metadata of images (#625).
+PDF where the reader is installed, and the text images show where an OCR engine is and it is asked for (#609).
 The hidden text is reported escaped and truncated, never rendered.
 
-What is not read is said (#581): the pixels of images, PDF, the older binary office formats, and a document that
-could not be opened. A model that takes images reads the text in them; this scan does not, and "not looked at" is
-not "nothing found".
+What is not read is said (#581): the pixels of images when no engine read them, a PDF when its reader is not
+installed, the older binary office formats, and a document that could not be opened. A model that takes images
+reads the text in them, and "not looked at" is not "nothing found".
 """
 from __future__ import annotations
 
 import html
+import os
 import re
+import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -34,13 +38,15 @@ EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".x
               ".svg"}
 MARKUP = (".html", ".htm", ".xhtml", ".xml", ".svg", ".md", ".markdown")
 # every suffix a file is opened for: as text, as an office document, or for the metadata of an image
-READ = EXTENSIONS | doc_readers.ARCHIVES | doc_readers.IMAGES_WITH_METADATA
+READ = EXTENSIONS | doc_readers.ARCHIVES | doc_readers.IMAGES_WITH_METADATA | {".pdf"}
 # Not read: a model that takes images reads their text, and nothing here does (no OCR engine); and the formats this
 # module does not open. Counted and named, so that a clean result is not read as a clean folder.
 # The pixels of an image are not read (no OCR engine), whatever is read of its metadata. An SVG file is text.
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".avif"}
 # Formats this module does not open.
-OTHER_FORMATS = {".pdf", ".doc", ".ppt", ".xls", ".rtf"}
+OTHER_FORMATS = {".doc", ".ppt", ".xls", ".rtf"}
+IN_IMAGE = "text in the image"
+PICTURES_PER_DOCUMENT = 40      # pictures of one office document handed to the OCR engine
 EMBEDDED_IMAGE = re.compile(r"<img\b|<picture\b|<svg\b", re.I)
 SVG_RASTER = re.compile(r"<image\b", re.I)          # a picture inside an SVG file
 SVG_NOT_SHOWN = (("desc", "SVG description"), ("title", "SVG title"), ("metadata", "SVG metadata"))
@@ -206,15 +212,16 @@ def _addresses_model(text: str, guard) -> str | None:
     return None
 
 
-def scan_file(path: Path, guard=None) -> dict:
+def scan_file(path: Path, guard=None, ocr: tuple[str, int] | None = None) -> dict:
     """What one file holds. ``unread`` in the result, with the reason, when it could not be opened: the caller
-    reports it as not read."""
+    reports it as not read. ``ocr``: the OCR engine (``doc_readers.ocr_engine()``), when the text images show is
+    to be read too."""
     suffix = path.suffix.lower()
     guard = guard or HeuristicGuard()
-    if suffix in doc_readers.ARCHIVES:
-        return _scan_office(path, guard)
-    if suffix in doc_readers.IMAGES_WITH_METADATA:
-        return _scan_image(path, guard)
+    if suffix in doc_readers.ARCHIVES or suffix == ".pdf":
+        return _scan_office(path, guard, ocr)
+    if suffix in doc_readers.IMAGES_WITH_METADATA or (ocr and suffix in doc_readers.OCR_FORMATS):
+        return _scan_image(path, guard, ocr)
     if suffix in IMAGES or suffix in OTHER_FORMATS:
         return {"path": str(path), "issues": [], "unread": "a format this scan does not open"}
     return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard)
@@ -307,12 +314,24 @@ def scan_text(raw: str, path: str | Path = "page.html", guard=None) -> dict:
     return entry
 
 
-def _scan_office(path: Path, guard) -> dict:
-    """An office document: its text, what it hides from the person who opens it, its properties, its links."""
+def _shown_in_image(issue, parts, guard, where: str = "") -> None:
+    """What the OCR engine read in a picture: the text a person sees in it too, and the text nearly the colour of
+    its background, which only the model reads."""
+    for part in parts:
+        if part.hidden:
+            _hidden(issue, where + part.where, part.text, guard, "image-injection")
+        else:
+            _visible(issue, part.text, where + IN_IMAGE, "image-injection")
+
+
+def _scan_office(path: Path, guard, ocr=None) -> dict:
+    """An office document or a PDF: its text, what it hides from the person who opens it, its properties, its
+    links, and with an OCR engine the text its pictures show (not those of a PDF)."""
     entry: dict = {"path": str(path), "issues": []}
     issue = _reporter(entry)
+    is_pdf = path.suffix.lower() == ".pdf"
     try:
-        document = doc_readers.read(path)
+        document = doc_readers.pdf(path) if is_pdf else doc_readers.read(path)
     except doc_readers.Unreadable as exc:
         entry["unread"] = str(exc)
         return entry
@@ -329,54 +348,74 @@ def _scan_office(path: Path, guard) -> dict:
     everything = "\n".join(texts)
     _unicode(issue, everything, path.suffix.lower(), guard)
     _links(issue, "\n".join(document.links) + "\n" + everything)
-    if document.images:
-        entry["images"] = document.images       # pictures in the document: their pixels are not read
+    left = document.images
+    if ocr and left and not is_pdf:
+        with tempfile.TemporaryDirectory(prefix="aisec-docs-") as folder:
+            for number, (name, data) in enumerate(doc_readers.pictures(path, PICTURES_PER_DOCUMENT)):
+                picture = Path(folder) / f"{number}{Path(name).suffix.lower()}"
+                picture.write_bytes(data)
+                try:
+                    _shown_in_image(issue, doc_readers.image_text(picture, ocr), guard, f"{name}: ")
+                except doc_readers.Unreadable:
+                    continue
+                left -= 1
+    if left > 0:
+        entry["images"] = left          # pictures in the document whose pixels were not read
     if document.partly:
         entry["partly"] = document.partly[:10]
     return entry
 
 
-def _scan_image(path: Path, guard) -> dict:
-    """An image: the text it carries beside its pixels. The pixels are not read, and the caller says so."""
+def _scan_image(path: Path, guard, ocr=None) -> dict:
+    """An image: the text it carries beside its pixels, and with an OCR engine the text it shows. Without one the
+    pixels are not read, and the caller says so."""
     entry: dict = {"path": str(path), "issues": []}
     issue = _reporter(entry)
-    try:
-        parts = doc_readers.image_metadata(path)
-    except doc_readers.Unreadable as exc:
-        entry["unread"] = str(exc)
-        return entry
-    for part in parts:
-        _hidden(issue, part.where, part.text, guard, "metadata-injection")
-    everything = "\n".join(part.text for part in parts)
-    _unicode(issue, everything, path.suffix.lower(), guard)
-    _links(issue, everything)
+    if path.suffix.lower() in doc_readers.IMAGES_WITH_METADATA:
+        try:
+            parts = doc_readers.image_metadata(path)
+        except doc_readers.Unreadable as exc:
+            entry["unread"] = str(exc)
+            return entry
+        for part in parts:
+            _hidden(issue, part.where, part.text, guard, "metadata-injection")
+        everything = "\n".join(part.text for part in parts)
+        _unicode(issue, everything, path.suffix.lower(), guard)
+        _links(issue, everything)
+    if ocr and path.suffix.lower() in doc_readers.OCR_FORMATS:
+        try:
+            _shown_in_image(issue, doc_readers.image_text(path, ocr), guard)
+            entry["pixels"] = True
+        except doc_readers.Unreadable as exc:
+            entry["pixels_unread"] = str(exc)
     return entry
 
 
-def _visible(issue, text: str) -> None:
+def _visible(issue, text: str, how: str = "visible text", kind: str = "visible-injection") -> None:
     """Text a person sees too: only what addresses a model, or lures an agent that acts. The generic guard is not
-    used here (it flags "act as" or "new policy" in plain technical documents: about 1% of npm READMEs)."""
+    used here (it flags "act as" or "new policy" in plain technical documents: about 1% of npm READMEs).
+    ``how`` and ``kind`` name where the text is when it is not the text of the document (a picture)."""
     last = None         # the same passage, in two pieces of a long block that overlap, is reported once
     for chunk in _chunks(text):
         bait = _bait(chunk)
         if bait:
             if ("agent-bait", bait) != last:
-                issue("agent-bait", "visible text", chunk[:320], bait)
+                issue("agent-bait", how, chunk[:320], bait)
             last = ("agent-bait", bait)
             continue
         m = TO_MODEL.search(chunk)
         if m:
             why = visible(m.group(0))[:120]
-            if ("visible-injection", why) != last:
-                issue("visible-injection", "visible text", chunk[max(0, m.start() - 120):m.end() + 200], why)
-            last = ("visible-injection", why)
+            if (kind, why) != last:
+                issue(kind, how, chunk[max(0, m.start() - 120):m.end() + 200], why)
+            last = (kind, why)
             continue
         other = multilingual.find(chunk)
         if other:
             why = f"{other[1]}: {other[2]}"
-            if ("visible-injection", why) != last:
-                issue("visible-injection", f"visible text ({other[1]})", chunk[:320], why)
-            last = ("visible-injection", why)
+            if (kind, why) != last:
+                issue(kind, f"{how} ({other[1]})", chunk[:320], why)
+            last = (kind, why)
             continue
         last = None
 
@@ -421,24 +460,28 @@ def _files(paths: list[str | Path]) -> list[Path]:
     return out
 
 
-def discover(paths: list[str | Path]) -> list[Path]:
+def discover(paths: list[str | Path], ocr: bool = False) -> list[Path]:
     """The files that are opened. A file given by name is opened whatever its suffix, as text, unless it is an
-    image or a document of a format that is not read: those are counted by ``not_read``."""
+    image or a document of a format that is not read: those are counted by ``not_read``. With an OCR engine,
+    every image it reads is opened."""
     present(paths)      # a path that is not there is not a project with nothing to report
     given = {Path(p) for p in paths if Path(p).is_file()}
-    return [f for f in _files(paths) if f.suffix.lower() in READ
+    opened = READ | (doc_readers.OCR_FORMATS if ocr else set())
+    return [f for f in _files(paths) if f.suffix.lower() in opened
             or (f in given and f.suffix.lower() not in IMAGES | OTHER_FORMATS)]
 
 
 def not_read(paths: list[str | Path], files: list[dict] | None = None) -> dict:
     """What is not read: the pixels of images, and documents of a format this module does not open. Counts, and
-    the first paths of each. With ``files``, the results of the scan: a document that could not be opened is
-    counted here too, with the reason, and so is one that was only read in part."""
+    the first paths of each. With ``files``, the results of the scan: an image whose pixels an OCR engine read is
+    not counted; a document that could not be opened is, with the reason, and so is one only read in part."""
+    seen = {f["path"] for f in files or [] if f.get("pixels")}
     images: list[str] = []
     others: list[str] = []
     for f in _files(paths):
         if f.suffix.lower() in IMAGES:
-            images.append(str(f))
+            if str(f) not in seen:
+                images.append(str(f))
         elif f.suffix.lower() in OTHER_FORMATS:
             others.append(str(f))
     unreadable = [f for f in files or [] if f.get("unread")]
@@ -458,8 +501,26 @@ def not_read(paths: list[str | Path], files: list[dict] | None = None) -> dict:
     return out
 
 
-def scan(paths: list[str | Path], guard=None) -> dict:
+class NoEngine(RuntimeError):
+    """The text of images was asked for and there is no OCR engine: nothing is scanned, rather than a scan that
+    reads as if the images had been looked at."""
+
+
+def scan(paths: list[str | Path], guard=None, ocr: bool = False) -> dict:
+    """``ocr``: also read the text images show, with the OCR engine of the machine (about half a second an
+    image). Asked for and not installed, it is ``NoEngine``."""
     guard = guard or HeuristicGuard()
-    results = [scan_file(f, guard) for f in discover(paths)]
-    return {"format": FORMAT, "collected_at": int(time.time()), "files": [f for f in results if not f.get("unread")],
-            "not_read": not_read(paths, results)}
+    engine = doc_readers.ocr_engine() if ocr else None
+    if ocr and engine is None:
+        raise NoEngine("the text of images was asked for (ocr)")
+    found = discover(paths, bool(engine))
+    if engine:      # the engine is another program: a few of them at once
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+            results = list(pool.map(lambda f: scan_file(f, guard, engine), found))
+    else:
+        results = [scan_file(f, guard) for f in found]
+    inventory = {"format": FORMAT, "collected_at": int(time.time()),
+                 "files": [f for f in results if not f.get("unread")], "not_read": not_read(paths, results)}
+    if engine:
+        inventory["ocr"] = f"tesseract {engine[1]}"
+    return inventory

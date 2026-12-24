@@ -74,10 +74,12 @@ def test_images_and_formats_that_are_not_read_are_said(tmp_path):
     inv = scan_docs.scan([_folder(tmp_path)])
     unread = inv["not_read"]
     assert unread["images"] == 2 and [p.rsplit("/", 1)[1] for p in unread["image_files"]] == ["chart.png", "scan.JPG"]
-    # the PDF is of a format that is not opened; the Word document is, and this one is not an archive (#625)
+    # neither can be opened: the Word document is not an archive (#625), and the PDF is nine bytes, or its reader
+    # is not installed (#609). Both are counted, each with its reason
     assert unread["documents"] == 2 and unread["formats"] == {".docx": 1, ".pdf": 1}
-    assert [(u["path"].rsplit("/", 1)[1], u["reason"]) for u in unread["unreadable"]] == [
-        ("report.docx", "not a zip archive (encrypted, damaged, or an older format under this name)")]
+    reasons = {u["path"].rsplit("/", 1)[1]: u["reason"] for u in unread["unreadable"]}
+    assert reasons["report.docx"] == "not a zip archive (encrypted, damaged, or an older format under this name)"
+    assert reasons["contract.pdf"].startswith(("could not be parsed", "the PDF reader is not installed"))
     # the images are opened for their metadata; their pixels stay counted as not read
     assert {f["path"].rsplit("/", 1)[1]: f.get("images") for f in inv["files"]} == {
         "chart.png": None, "notes.md": 1, "page.html": 3, "plain.txt": None, "scan.JPG": None}

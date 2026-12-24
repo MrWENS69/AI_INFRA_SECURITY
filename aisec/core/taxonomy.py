@@ -150,8 +150,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # documents for RAG pipelines and agents
     # ATLAS AML.T0129, Triggers in Multimodal Inputs: "Examples include instructions placed in an image, audio, or
     # video channel, or carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)."
-    # The metadata is read; the pixels of an image are not (no OCR engine), and that is said as not looked at
+    # The metadata is always read; the text a picture shows, where an OCR engine is installed and asked for.
+    # Without it the pixels are said as not looked at
     (r"^doc-metadata-injection$", ("LLM01",), ("ASI01",), ("AML.T0129",)),
+    (r"^doc-image-injection$", ("LLM01",), ("ASI01",), ("AML.T0129",)),
     # ATLAS AML.T0134: "identify AI browsers or agents via user-agent strings and condition the server response so
     # that AI-based clients receive prompt injections or misleading content": a page that holds, asked as an AI
     # agent, text aimed at a model that it does not hold asked as a browser

@@ -1611,6 +1611,12 @@
                   "null"
                 ]
               },
+              "ocr": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "path": {
                 "type": [
                   "string",

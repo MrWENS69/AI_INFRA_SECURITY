@@ -100,9 +100,17 @@ jobs:
       - name: Install Cloud Custodian (isolated uv tool)
         if: steps.scope.outputs.full == 'true'
         run: uv tool install "c7n==${C7N_VERSION}" --with c7n-azure --with c7n-gcp --prerelease allow
-      - name: Install project (the mcp extra serves the poisoned lab MCP server; guard tests the classifier tokenizer)
+      - name: Install project (the mcp extra serves the poisoned lab MCP server; guard tests the classifier tokenizer; docs reads PDF)
         if: steps.scope.outputs.full == 'true'
-        run: uv sync --locked --extra anthropic --extra aws --extra mcp --extra guard
+        run: uv sync --locked --extra anthropic --extra aws --extra mcp --extra guard --extra docs
+      # the package of the runner's own distribution: `aisec scan docs --ocr` reads the text images show with it, and
+      # one test runs it on real images. Without it that test would be skipped, and a skip fails the full run
+      - name: Install the OCR engine (tesseract)
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends tesseract-ocr
+          tesseract --version | head -1
       - name: Install promptfoo (pinned; enables the promptfoo end-to-end tests)
         if: steps.scope.outputs.labs == 'true'
         run: npm install -g --no-audit --no-fund "promptfoo@${PROMPTFOO_VERSION}"
@@ -244,7 +252,7 @@ jobs:
       - name: Install project with the CI extras on this Python
         env:
           PYTHON: ${{ matrix.python }}
-        run: uv sync --locked --python "$PYTHON" --extra anthropic --extra aws --extra mcp
+        run: uv sync --locked --python "$PYTHON" --extra anthropic --extra aws --extra mcp --extra docs
       - name: Every file compiles on this Python (syntax newer than 3.11 breaks the import)
         run: uv run python -m compileall -q aisec tests scripts
       - name: Unit, fuzzing, integration and policy tests

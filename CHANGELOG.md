@@ -5,8 +5,27 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- **`aisec scan docs` reads PDF files.** With the `docs` extra (the pypdf package, written in Python: a hostile
+  file cannot make it corrupt memory), a PDF is opened like the other documents: its text, its properties, where
+  its links lead, the notes stuck on its pages, and what it hides from the reader of the page: text drawn
+  invisible, white, of 2 points or less, or placed outside the page. A dark slide with white text and a scanned
+  page with its invisible text layer are told apart. Measured on 383 real PDF files: no finding, no failure; the
+  16 that are encrypted or damaged are reported as not read. Without the extra a PDF is said as not read, with
+  the way to get it. (#609)
+- **`aisec scan docs --ocr`: the text images show.** With the `tesseract` program, each image is read twice, as a
+  page and with the engine's adaptive threshold; what only the second pass reads is text nearly the colour of
+  its background, which a person does not see. A new finding, `doc-image-injection` (medium, high for that pale
+  text; ATLAS AML.T0129). The pictures inside office documents are read too. Asked for, never done by itself
+  (about half a second for an image of a page); asked for where the program is not installed, nothing is
+  scanned and the exit code is 2. `ocr: true` for the `scan-docs` collector. Measured on 1,946 real images: no
+  finding. (#609)
+
 ### Changed
 
+- **The server image holds the PDF reader** (`WITH_DOCS=1`, about 4 MB of Python): its `scan-docs` collector
+  opens the PDF files of a corpus. `WITH_TESSERACT=1` adds the OCR engine, which is not built in. (#609)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.3.
 
 ## v0.7.3 - 2026-12-24 - Documents read to their end, and the documents a RAG corpus is really made of

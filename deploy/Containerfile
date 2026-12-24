@@ -47,10 +47,13 @@ WORKDIR /app
 ARG WITH_AWS=1
 ARG WITH_ANTHROPIC=1
 ARG WITH_MCP=0
+# the PDF reader of `aisec scan docs` (pure Python, about 4 MB): built in, since a corpus is mostly PDF
+ARG WITH_DOCS=1
 COPY pyproject.toml uv.lock README.md ./
 RUN { [ "$WITH_AWS" = "1" ] && printf '%s\n' --extra aws; \
       [ "$WITH_ANTHROPIC" = "1" ] && printf '%s\n' --extra anthropic; \
-      [ "$WITH_MCP" = "1" ] && printf '%s\n' --extra mcp; true; } > /tmp/extras \
+      [ "$WITH_MCP" = "1" ] && printf '%s\n' --extra mcp; \
+      [ "$WITH_DOCS" = "1" ] && printf '%s\n' --extra docs; true; } > /tmp/extras \
  && xargs -a /tmp/extras uv sync --locked --no-install-project --no-dev
 COPY aisec ./aisec
 COPY .semgrep ./.semgrep
@@ -90,6 +93,12 @@ RUN if [ "$WITH_KUBESCAPE" = "1" ]; then \
       curl -sSfL --retry 3 --retry-delay 5 --retry-all-errors -o /usr/local/bin/kubescape "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_${f}" \
       && echo "${sum}  /usr/local/bin/kubescape" | sha256sum -c - \
       && chmod 755 /usr/local/bin/kubescape; \
+    fi
+# The OCR engine, off by default: `aisec scan docs --ocr` and the scan-docs collector with `ocr: true` read the text
+# images show with it. The package of the distribution, with its English data.
+ARG WITH_TESSERACT=0
+RUN if [ "$WITH_TESSERACT" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends tesseract-ocr && rm -rf /var/lib/apt/lists/*; \
     fi
 USER 10001
 WORKDIR /data
