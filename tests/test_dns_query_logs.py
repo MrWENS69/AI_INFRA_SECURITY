@@ -264,7 +264,7 @@ def test_google_cloud_entries_give_the_same_findings_with_the_instance_and_its_p
     result = found([*history, *started, *peer])
     (inventory,) = result["dns-ai-provider-queried"]
     assert inventory.cloud == "gcp" and inventory.resource == "default" and inventory.location == "my-project"
-    assert set(inventory.tags) >= {"gcp", "dns", "cloud-logs"} and "cloud.google.com" in inventory.references[0]
+    assert set(inventory.tags) >= {"gcp", "dns", "cloud-logs"} and inventory.references == [dns_query_logs.DOCS["gcp"]]
     (new,) = result["dns-ai-provider-new"]
     assert new.severity.label == "medium" and new.resource == VM and new.cloud == "gcp"
     assert new.evidence.startswith(f"{VM} (10.128.0.7) asked 2 time(s) for api.openai.com in the last day")
@@ -284,7 +284,7 @@ def test_azure_rows_give_the_same_findings_and_what_the_dns_security_policy_did(
     result = found([*history, *started, *blocked])
     (new,) = [f for f in result["dns-ai-provider-new"] if f.resource == "10.40.40.4"]
     assert new.severity.label == "medium" and new.cloud == "azure" and new.location == "my-vnet"
-    assert "learn.microsoft.com" in new.references[0] and "azure" in new.tags
+    assert new.references[0] == dns_query_logs.DOCS["azure"] and "azure" in new.tags
     by_source = {f.resource: f for f in result["dns-firewall-blocked"]}
     assert set(by_source) == {"10.40.40.9", "10.40.40.8"}           # an allowed query is not a match to report
     assert by_source["10.40.40.9"].severity.label == "medium" and by_source["10.40.40.8"].severity.label == "low"
