@@ -1605,6 +1605,7 @@ uv run aisec run -i out/osv.json                                                
 uv run aisec intel update
 uv run aisec intel update --nvd --ghsa        # + CVE records (CVSS, CWE) of open findings, GitHub advisories
 uv run aisec intel update --atlas             # + MITRE ATLAS: which AI techniques aisec tests / detects
+uv run aisec intel update --ai-providers      # + the API names of model providers, for the readers of network logs
 ```
 
 ### New exploited CVEs: do they run here, can aisec see them?
@@ -3772,6 +3773,45 @@ result), `llm-high-impact-tool-after-injection`, `llm-secret-in-prompt:*`, `llm-
 - The sessions of a role are one caller. Message content is never copied into a finding.
 - **Verified on** AWS's example entry and on the entry published with the LLMjacking analysis; the other cases of
   the tests are built from them. No live account was available.
+
+### Network logs: DNS query logs (which workloads talk to model providers)
+
+An audit log says which API an identity called. It says nothing of a workload that calls a model provider outside
+your cloud with a key of its own. The network does: before it talks to a provider, a workload asks for its name.
+
+```bash
+# the query logs of a VPC, copied from the bucket they are delivered to: a folder is read together
+uv run aisec ingest ./AWSLogs/123456789012/vpcdnsquerylogs/vpc-0abc/
+uv run aisec intel update --ai-providers      # refresh the names of model providers (once a day is plenty)
+```
+
+Read: Route 53 Resolver query logs (a file, gzip or not, a folder of them, an export of CloudWatch Logs).
+
+| Rule | What the records show | Severity |
+|---|---|---|
+| `dns-ai-provider-queried` | which workloads of a network ask for model providers or public model hubs: the inventory of what talks to models, as the network saw it | info |
+| `dns-ai-provider-new` | a workload asked for no model provider in the days before, and does in the last day | medium for a workload that was already there; low for one that is itself new, or for one more provider |
+| `dns-ai-model-hub-new` | the same for a public model hub: the workload now runs what the hub serves | medium, low |
+| `dns-firewall-blocked` | the names DNS Firewall blocked or alerted on, per workload | medium (block), low (alert) |
+
+- **Why a new provider matters.** When its owner does not know of it, it is a feature that goes around the
+  approved gateway, data sent to a provider nobody approved, or a compromised host that uses a model provider's
+  API as a channel that blends in with normal traffic. MITRE ATLAS names the last one (AML.T0096, AI Service API)
+  from a published case: a backdoor that took its commands through a provider's API.
+- **Where the names come from.** About twenty are read one by one in each provider's own SDK or documentation
+  (`aisec/data/ai_provider_hosts.yaml` names the source of each: OpenAI, Anthropic, Google, Amazon Bedrock per
+  region, Azure OpenAI per resource, Mistral, Hugging Face...). Some three hundred more come from models.dev, the
+  open database of model providers: a copy is shipped, and `aisec intel update --ai-providers` refreshes it (the
+  daily workflow does, and its summary names the new ones). A name that only looks like a provider's is not taken.
+- **A query is not a call**: answers are cached, so the counts are of queries.
+- **What is new is told against the logs' own history**: the last day against the days before, which must cover
+  three days. Less is said (`not-tested:dns-history`) and nothing is called new. Not calibrated on a real network.
+- **Privacy**: a name is kept only when it is a provider's, a hub's or one the firewall matched. The other names
+  your network asks for are counted, never kept.
+- Not read yet: VPC Flow Logs (#528), and the DNS logs of Azure and Google Cloud (#529). `aisec watch` does not
+  follow such a folder yet (#530).
+- **Verified on** the example record of AWS's documentation; the other cases of the tests are built from it. No
+  live network was available.
 
 ## 35. OWASP and MITRE ATLAS ids on AI findings
 

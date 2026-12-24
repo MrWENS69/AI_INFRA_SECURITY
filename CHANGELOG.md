@@ -7,6 +7,15 @@ minor version may change Python import paths, never the command line without a n
 
 ### Added
 
+- **Network logs: which workloads talk to model providers, and which one started to.** `aisec ingest` reads the
+  DNS query logs of a cloud network (Route 53 Resolver: a file, a folder of them, an export of CloudWatch Logs).
+  It gives the inventory of the workloads that ask for model providers and public model hubs, and reports a
+  workload that asked for none in the days before and does in the last day: a feature around the approved gateway,
+  data sent to a provider nobody approved, or a compromised host that uses a provider's API as a channel (MITRE
+  ATLAS AML.T0096). Also what DNS Firewall blocked, per workload. The names of the providers are read in each
+  provider's own source for about twenty of them, and come from the models.dev database for some three hundred
+  more, refreshed by `aisec intel update --ai-providers` (the daily workflow does). Only the names of providers
+  are kept from the logs. Verified on AWS's example record: no live network was available. (#524)
 - **Cloud logs: aisec reads AWS CloudTrail for Amazon Bedrock itself.** It only exported two Sigma rules for a
   SIEM. `aisec ingest` now recognises a CloudTrail log file (gzip or not), a folder of them, one record per line
   and the output of `aws cloudtrail lookup-events`, and reports per identity: model access probed without running

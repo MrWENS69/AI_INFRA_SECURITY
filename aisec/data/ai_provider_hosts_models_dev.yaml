@@ -1,0 +1,291 @@
+# A copy of the API hosts of the models.dev database (https://models.dev, MIT licence), made by
+# scripts/refresh_ai_provider_hosts.py. Do not edit by hand: the names aisec checks itself are in
+# ai_provider_hosts.yaml. `aisec intel update --ai-providers` gives a user a fresher list than this one.
+fetched: '2026-12-24'
+hosts:
+  adzukiai.com: Adzuki AI
+  agentrouter.org: AgentRouter
+  ai-gateway.helicone.ai: Helicone
+  ai.zenifra.com: Zenifra
+  aigrow.gg: AIGROW
+  aistupidlevel.info: AI Stupid Level
+  aki.io: AKI.IO
+  api-gateway.merge.dev: Merge Gateway
+  api-gw.klok.ipaas.se: klokintegration.se
+  api-inference.modelscope.cn: ModelScope
+  api-sherlock.cloudferro.com: CloudFerro Sherlock
+  api.302.ai: 302.AI
+  api.abliteratedllm.dev: AbliteratedLLM
+  api.abliteration.ai: abliteration.ai
+  api.above.dev: above.dev
+  api.ai-router.dev: AI-ROUTER
+  api.ai.50x.energy: 50X
+  api.aiand.com: ai&
+  api.aimlapi.com: AI/ML API
+  api.aipowergrid.io: AI Power Grid
+  api.aixy-gateway.com: Aixy
+  api.ambient.xyz: Ambient
+  api.anonrouter.ai: AnonRouter
+  api.ant-ling.com: Bailing
+  api.anyapi.ai: AnyAPI
+  api.apiko.app: APIKO
+  api.arcee.ai: Arcee
+  api.augureai.ca: Augure
+  api.auriko.ai: Auriko
+  api.autarcho.com: Autarcho
+  api.bee.heossi.com: Bee by HEOSSI
+  api.berget.ai: Berget.AI
+  api.cedarllm.com: CedarLLM
+  api.cheapaimodel.ai: cheapaimodel
+  api.cheapest-token.com: CheapestToken
+  api.claudin.io: Claudinio
+  api.cline.bot: ClinePass
+  api.cloudcode.one: CloudCode.ONE
+  api.code.umans.ai: Umans AI
+  api.commandcode.ai: CommandCode
+  api.concentrate.ai: Concentrate
+  api.confidential.ai: Confidential AI
+  api.cortecs.ai: Cortecs
+  api.crossmodel.ai: CrossModel
+  api.deepseek.com: DeepSeek
+  api.dinference.com: DInference
+  api.doubleword.ai: Doubleword
+  api.edenai.run: Eden AI
+  api.empiriolabs.ai: EmpirioLabs AI
+  api.engy.ai: engy
+  api.entrim.ai: Entrim
+  api.eu.munito.ai: Munito AI (EU)
+  api.ezkielyna.store: Ezkielyna
+  api.fastino.ai: Pioneer
+  api.fireworks.ai: Fireworks AI
+  api.fortytwo.network: Fortytwo
+  api.friendli.ai: Friendli
+  api.githubcopilot.com: GitHub Copilot
+  api.gmi-serving.com: GMI Cloud
+  api.greenpt.ai: GreenPT
+  api.hpc-ai.com: HPC-AI
+  api.hubris.pw: Hubris
+  api.impossibl.com: Impossibl
+  api.inceptionlabs.ai: Inception
+  api.inceptron.io: Inceptron
+  api.inco.ai: Inco
+  api.inferall.ai: InferAll
+  api.inference.boundless.network: Boundless
+  api.inference.crusoecloud.com: Crusoe
+  api.inference.net: Inference
+  api.inference.wandb.ai: CoreWeave
+  api.inferenceapis.com: Inference APIs
+  api.inferris.ai: Inferris
+  api.infersia.com: Infersia
+  api.intelligence.io.solutions: IO.NET
+  api.isoquant.ai: Isoquant
+  api.iteracompute.com: IteraCompute
+  api.jalapeno-cloud.ai: Jalapeno Cloud
+  api.jiekou.ai: Jiekou.AI
+  api.keln.ai: Keln
+  api.kilo.ai: Kilo Gateway
+  api.kimi.ai: Kimi For Coding (kimi.ai)
+  api.kimi.com: Kimi For Coding (kimi.com)
+  api.kitani.ai: Kitani
+  api.klavo.ru: Klavo AI
+  api.koscompute.com: Kosmik Compute
+  api.kunavo.com: Kunavo
+  api.lab.vispark.in: Vispark
+  api.lithosai.cloud: LithosAI
+  api.lkeap.cloud.tencent.com: Tencent Coding Plan (China)
+  api.llmgateway.io: DevPass (LLM Gateway)
+  api.logits.com: Logits
+  api.longcat.chat: LongCat
+  api.lowrouter.ai: LowRouter
+  api.lucidquery.com: LucidQuery
+  api.lyceum.technology: Lyceum
+  api.mallardai.co.uk: Mallard AI
+  api.meganova.ai: Meganova
+  api.melious.ai: Melious
+  api.meta.ai: Meta
+  api.minimax.cn: MiniMax (minimax.cn)
+  api.minimax.io: MiniMax (minimax.io)
+  api.modelarts-maas.com: Huawei Cloud MAAS
+  api.modeloracle.com: Model Oracle AI
+  api.modular.com: Modular
+  api.moneo.one: Moneo
+  api.moonshot.ai: Moonshot AI
+  api.moonshot.cn: Moonshot AI (China)
+  api.morphllm.com: Morph
+  api.munito.ai: Munito AI
+  api.nan.builders: NaN
+  api.neuralwatt.com: Neuralwatt
+  api.node.humainaic.com: HUMAIN
+  api.nodecode.ai: Nodecode
+  api.nova.amazon.com: Nova
+  api.novita.ai: Novita AI
+  api.ofox.ai: Ofox
+  api.openai-compat.model-serving.eu01.onstackit.cloud: STACKIT
+  api.openreason.app: OpenReason
+  api.opper.ai: Opper
+  api.orcarouter.ai: OrcaRouter
+  api.outerlabs.ai: Outer Labs
+  api.paretoinference.com: Pareto Inference
+  api.pendra.ai: Pendra
+  api.perplexity.ai: Perplexity Agent
+  api.pinference.ai: Prime Inference
+  api.poe.com: Poe
+  api.powerspring.eu: Powerspring
+  api.primalabs.ai: PrimaLabs
+  api.privatedeskai.com: SAGG
+  api.prod.adaptionlabs.ai: Adaption
+  api.qhaigc.net: QiHang
+  api.qnaigc.com: Qiniu
+  api.rayline.ai: Rayline
+  api.reflection.ai: Reflection
+  api.refuseless.com: Refuseless
+  api.regolo.ai: Regolo AI
+  api.routing.run: routing.run
+  api.runcrate.ai: Runcrate
+  api.runinfra.ai: RunInfra
+  api.sakana.ai: Sakana AI
+  api.sambanova.ai: SambaNova
+  api.sandbase.ai: SandBase
+  api.sarvam.ai: Sarvam AI
+  api.saygm.com: SayGM
+  api.scaleway.ai: Scaleway
+  api.scnet.cn: SCNet Token Plan
+  api.scx.ai: SCX.ai
+  api.siliconflow.cn: SiliconFlow (China)
+  api.siliconflow.com: SiliconFlow
+  api.sparrowcodes.com: SparrowCodes
+  api.stdcmpt.com: Standard Compute
+  api.steadyrouter.com: SteadyRouter
+  api.stepfun.ai: StepFun (Global)
+  api.stepfun.com: StepFun (China)
+  api.subconscious.dev: Subconscious
+  api.subq.ai: SubQ
+  api.superbot.gg: superbot
+  api.synthetic.new: Synthetic
+  api.teamorouter.com: TeamoRouter
+  api.teapotrouter.com: Teapot Router
+  api.tensorx.ai: TensorX
+  api.thegrid.ai: The Grid AI
+  api.therouter.ai: TheRouter
+  api.tokenfactory.nebius.com: Nebius Token Factory
+  api.tokengo.com: TokenGo
+  api.tokenify.dev: Tokenify
+  api.tokenlab.amd.com: AMD Token Lab (Global)
+  api.tokenlab.sh: TokenLab
+  api.tokenrouter.com: TokenRouter
+  api.tokenwatt.io: TokenWatt
+  api.trustedrouter.com: TrustedRouter
+  api.trustedtokens.eu: TrustedTokens
+  api.unbiased.ai: Pareto by Unbiased
+  api.unorouter.com: UnoRouter
+  api.unrestricted.sh: Unrestricted
+  api.uplinkswitch.com: UplinkSwitch
+  api.upstage.ai: Upstage
+  api.vachana.ai: Gnani AI
+  api.vivgrid.com: Vivgrid
+  api.vultrinference.com: Vultr
+  api.wallabytoken.com: Wallaby
+  api.watt-cloud.com: Watt Cloud
+  api.withhopper.com: Hopper
+  api.xiaomimimo.com: Xiaomi
+  api.z.ai: Z.AI
+  api.zeldoc.ai: Zeldoc
+  api.zerogpu.ai: ZeroGPU
+  apihub.agnes-ai.com: Agnes AI
+  app.frogbot.ai: FrogBot
+  ark.ap-southeast.bytepluses.com: BytePlus ModelArk
+  ark.cn-beijing.volces.com: Volcengine Ark
+  cc.freemodel.dev: FreeModel
+  chat.d.run: D.Run (China)
+  cheapllm.shop: cheapllm.shop
+  cloud-api.near.ai: NEAR AI Cloud
+  coding-intl.dashscope.aliyuncs.com: Alibaba Coding Plan
+  coding-plan-endpoint.kuaecloud.net: KUAE Cloud Coding Plan
+  coding.dashscope.aliyuncs.com: Alibaba Coding Plan (China)
+  console.tenstorrent.com: Tenstorrent
+  daoxe.com: DaoXE
+  dashscope-intl.aliyuncs.com: Alibaba
+  dashscope.aliyuncs.com: Alibaba (China)
+  developer.amd.com.cn: AMD Token Factory (China)
+  echo.tracerml.ai: Echo
+  gate.joingonka.ai: JoinGonka
+  gateway.dothoosh.com: DotHoosh
+  gateway.inference.coop: Inference Cooperative
+  gateway.respan.ai: Respan
+  gisoo.pro: Gisoo
+  go.fastrouter.ai: FastRouter
+  hyper.charm.land: Charm Hyper
+  infer.flow7.org: Infer by Flow7
+  inference.baseten.co: Baseten
+  inference.coralbricks.ai: CoralBricks
+  inference.do-ai.run: DigitalOcean
+  inference.generativeai.us-chicago-1.oci.oraclecloud.com: OCI Generative AI
+  inference.hetzner.com: Hetzner
+  inference.phala.com: Phala
+  inference.poolside.ai: Poolside
+  inference.runanywhere.ai: Wally
+  inference.tinfoil.sh: Tinfoil
+  inference.us-west.modal.direct: Modal
+  inference.verda.com: Verda
+  integrate.api.nvidia.com: Nvidia
+  jzstoken.com: JZSTOKEN
+  kenari.id: Kenari
+  korouter.ai: KoRouter
+  llm.chutes.ai: Chutes
+  llm.kimchi.dev: Kimchi Inference
+  llm.scalefrequency.com: Frequency
+  llm.stoney-cloud.com: stepping stone AG
+  llm.submodel.ai: submodel
+  llmtr.com: LLMTR
+  maas-api.ebcloud.com: EBCloud
+  meragpt.com: meraGPT
+  microquickjs.com: ainetcafe
+  moark.com: Moark
+  model.graphn.ai: GraphN
+  model.inferx.net: InferX
+  modelishub.com: Modelis
+  models.mixlayer.ai: Mixlayer
+  models.think.evroc.com: evroc
+  nano-gpt.com: NanoGPT
+  nokeep.ai: nokeep
+  oai.endpoints.kepler.ai.cloud.ovh.net: OVHcloud AI Endpoints
+  oathbreaker.ai: Oathbreaker AI
+  obscurify.ai: Obscurify.ai
+  ollama.com: Ollama Cloud
+  open.bigmodel.cn: Zhipu AI
+  openai.blueclaw.network: Blue Claw
+  openai.bothub.ru: Bothub
+  opencode.ai: OpenCode
+  openrouter.ai: OpenRouter
+  paraloncloud.com: ParalonCloud
+  pass.wafer.ai: Wafer
+  proxystacks.com: ProxyStacks Relay
+  routellm.abacus.ai: Abacus
+  router.bumo.ai: Bumo Router
+  router.hostinger.com: Hostinger Router
+  router.huggingface.co: Hugging Face
+  router.inference.ai.exchange: Architect Inference
+  router.neosmith.ai: NeoSmith
+  router.phase.xyz: Phase Router
+  router.requesty.ai: Requesty
+  router.sokkan.ch: SOKKAN Router
+  synthorai.io: Synthorai
+  tinker.thinkingmachines.dev: Thinking Machines
+  toapis.com: ToAPIs
+  token-plan-ams.xiaomimimo.com: Xiaomi Token Plan (Europe)
+  token-plan-cn.xiaomimimo.com: Xiaomi Token Plan (China)
+  token-plan-sgp.xiaomimimo.com: Xiaomi Token Plan (Singapore)
+  token-plan.maas.qianwenaiapi.com: Alibaba Token Plan (China)
+  token-plan.maas.qwencloudapi.com: Alibaba Token Plan
+  token.sensenova.cn: SenseNova (China)
+  tokenharbor.ai: Token Harbor
+  tokenhub-intl.tencentcloudmaas.com: Tencent Token Plan (International)
+  tokenhub.tencentmaas.com: Tencent Token Plan
+  uncensuredai.com: UncensuredAI
+  vancine.com: Vancine
+  www.ruapi.ai: RuAPI
+  www.xpersona.co: Xpersona
+  xxapi.ai: xxapi
+  zenmux.ai: ZenMux
+  zro.moonmath.ai: Zro
+source: https://models.dev/api.json

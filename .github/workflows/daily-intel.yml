@@ -60,7 +60,8 @@ jobs:
           mkdir -p out
           status=0
           uv run aisec intel update --dir data/intel --kb data/aisec.db --nvd --ghsa \
-            --atlas --atlas-issues out/atlas-issues --summary out/intel.md --json-out out/intel.json || status=$?
+            --atlas --atlas-issues out/atlas-issues --ai-providers \
+            --summary out/intel.md --json-out out/intel.json || status=$?
           cat out/intel.md >> "$GITHUB_STEP_SUMMARY"
           # 2 = a source could not be downloaded: the rest was done, so the next steps still run with what was
           # updated, and the last step of the job fails so that the run does not read as a complete one

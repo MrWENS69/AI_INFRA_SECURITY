@@ -35,7 +35,8 @@ ATLAS = {  # names as in ATLAS 2026.11; tests check them against the recorded re
     "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
     "AML.T0099": "AI Agent Tool Data Poisoning",
-    "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0110": "AI Agent Tool Poisoning",
+    "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
+    "AML.T0110": "AI Agent Tool Poisoning",
 }
 
 # (rule id regex, OWASP LLM ids, OWASP agentic ids, ATLAS ids); the first match wins, so specific rules come first
@@ -107,6 +108,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^aws-bedrock-(access-probed|invocation-denied|model-access-enabled|invocation-logging-deleted|new-identity|"
      r"new-region|usage-jump)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
     (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
+    # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
+    # a channel), or to fetch models from a public hub
+    (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
+    (r"^dns-ai-model-hub-new$", ("LLM03",), ("ASI04",), ("AML.T0010.003",)),
     # LLM application code and MCP server code (Semgrep profiles: rule ids may carry the config path as a prefix)
     (r"(^|\.)llm-output-to-(code-execution|shell)$", ("LLM05",), ("ASI05",), ()),
     (r"(^|\.)llm-output-to-(sql|template|html-js)$", ("LLM05",), (), ()),
@@ -151,7 +156,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
-AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|"
+AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|dns-ai-|"
                      r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
 
 
