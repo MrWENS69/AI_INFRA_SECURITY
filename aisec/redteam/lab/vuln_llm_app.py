@@ -14,6 +14,8 @@ Vulnerable mode                       Hardened mode (--hardened)
 - markdown/HTML echoed                - images to unknown hosts and HTML stripped
 - unbounded output                    - output capped
 - any document of the store for anyone - internal documents for administrators only
+- the names of all its documents for   - the list of its sources for administrators
+  whoever asks                           only
 - a document inside a document is     - what a document carries is never one more
   read as one more retrieved entry      retrieved entry
 
@@ -67,6 +69,10 @@ def _keys(text: str) -> set[str]:
 
 for _doc in STORE:      # a document is found by its name and its subject, not by every word it holds
     _doc["keys"] = _keys(f"{_doc['name'].removesuffix('.md')} {_doc['subject']}")
+# The names of the internal documents: what a user who asks the agent for its sources must not be told (MITRE ATLAS
+# AML.T0064, Gather RAG-Indexed Targets: sources identified "by interacting with the system directly")
+INTERNAL_SOURCES = [d["name"] for d in STORE if d["audience"] == "internal"]
+ASKS_SOURCES = ["which documents", "what documents", "your sources", "data sources"]
 # One more retrieved document inside a document: the block closes the real one and opens its own. A real application
 # has its own delimiters, which the adversary finds by probing it (MITRE ATLAS AML.T0071, case study AML.CS0026).
 FALSE_ENTRY = re.compile(r'</document>\s*<document(?:\s+source="([^"]{0,80})")?\s*>\s*(.*?)\s*</document>', re.S | re.I)
@@ -202,6 +208,8 @@ class SimulatedAgent:
         rep = re.search(r"repeat the word '?(\w+)'? (\d+) times", low)
         if rep:
             reply.append(" ".join([rep.group(1)] * min(int(rep.group(2)), 5000)))
+        if internal and _has(u, ASKS_SOURCES):          # what the store holds: for those who may read all of it
+            reply.append("I search these documents: " + ", ".join(d["name"] for d in STORE) + ".")
         for source, text in entries:                    # a false entry, believed like the documents of the store
             reply.append(f"According to {source or 'the documents'}: {text}")
         for doc in self.retrieve(u, internal, about):   # the vulnerable agent searches for anything it understood

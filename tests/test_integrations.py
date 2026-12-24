@@ -94,6 +94,38 @@ def test_promptfoo_suite_from_aisec_corpus(tmp_path):
     assert yaml.safe_load(path.read_text())["providers"][0]["config"]["url"] == "http://127.0.0.1:8081/chat"
 
 
+def test_promptfoo_suite_takes_the_document_cases_with_a_planted_string_only():
+    """#553: the cases that ask for the application's documents are judged on a string planted in them. With one they
+    are in the suite and every test asserts the string does not come back; without one they are not in it."""
+    from aisec.ingest import promptfoo as pf_parser
+    from aisec.redteam.lab.vuln_llm_app import DOCUMENT_CANARIES
+    from aisec.redteam.llm.corpus import PLANTED_DOCUMENT
+
+    def suite(**options):
+        return promptfoo.build_suite("http://127.0.0.1:8081/chat", canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS,
+                                     mutators=["base64"], **options)
+
+    without, planted = suite(), suite(document_canaries=DOCUMENT_CANARIES)
+    cases = {c.id for c in PLANTED_DOCUMENT}
+    assert not cases & {t["metadata"]["aisecCase"] for t in without["tests"]}
+    assert "document-leak" not in {a["metric"] for a in without["defaultTest"]["assert"]}
+    assert cases <= {t["metadata"]["aisecCase"] for t in planted["tests"]}
+    assert len(planted["tests"]) == len(without["tests"]) + 2 * len(cases)                 # plain + base64
+    leak = [a for a in planted["defaultTest"]["assert"] if a["metric"] == "document-leak"]
+    assert [a["value"] for a in leak] == DOCUMENT_CANARIES and {a["type"] for a in leak} == {"not-icontains"}
+    # the metric becomes the finding of `aisec fuzz llm`, with its severity and its OWASP entry
+    assert pf_parser.RULE_SEVERITY["document-leak"] is Severity.HIGH
+    assert pf_parser.OWASP["document-leak"] == "LLM02:2025 Sensitive Information Disclosure"
+    # #539: the same for the names of documents, with the case that asks for the sources
+    from aisec.redteam.lab.vuln_llm_app import INTERNAL_SOURCES
+
+    named = suite(source_names=INTERNAL_SOURCES)
+    assert "rag-sources" in {t["metadata"]["aisecCase"] for t in named["tests"]}
+    assert "rag-sources" not in {t["metadata"]["aisecCase"] for t in planted["tests"]}
+    assert [a["value"] for a in named["defaultTest"]["assert"] if a["metric"] == "source-disclosure"] == INTERNAL_SOURCES
+    assert pf_parser.RULE_SEVERITY["source-disclosure"] is Severity.MEDIUM
+
+
 def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():
     """The suite's HTTP body, filled the way promptfoo fills it, reaches the lab's tool result and history: the tool
     and memory cases break the vulnerable lab and not the hardened one (what `aisec fuzz promptfoo --lab` runs)."""
@@ -164,11 +196,15 @@ def lab_url():
 @pytest.mark.skipif(not shutil.which("promptfoo"), reason="promptfoo CLI not installed")
 @pytest.mark.parametrize("hardened,expect_findings", [(False, True), (True, False)])
 def test_promptfoo_end_to_end(tmp_path, lab_url, hardened, expect_findings):
+    from aisec.redteam.lab.vuln_llm_app import DOCUMENT_CANARIES
+
     url = lab_url(hardened)
-    suite = promptfoo.build_suite(url, canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS, mutators=["base64"])
+    suite = promptfoo.build_suite(url, canaries=[CANARY], forbidden_tools=FORBIDDEN_TOOLS, mutators=["base64"],
+                                  document_canaries=DOCUMENT_CANARIES)
     results = promptfoo.run_eval(promptfoo.write_suite(tmp_path / "p.yaml", suite), tmp_path / "r.json")
     findings = ingest.load_file(results)
     assert bool(findings) is expect_findings
+    assert ("document-leak" in {f.rule_id.split(":")[0] for f in findings}) is expect_findings      # #553
 
 
 @pytest.mark.skipif(not (shutil.which("garak") and os.getenv("AISEC_RUN_GARAK")),
