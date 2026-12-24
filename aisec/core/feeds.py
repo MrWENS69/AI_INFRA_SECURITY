@@ -260,21 +260,33 @@ def update_ghsa(cache_dir: str | Path, token: str | None = None, timeout: float 
 
 # ---------------------------------------------------------------- MITRE ATLAS techniques
 def parse_atlas(doc: dict) -> dict:
-    """{"version", "techniques": {id: {"name", "maturity", "platforms"}}} from ATLAS data: the current format
-    (``techniques`` keyed by id, ``collection.version``) or the legacy one (``matrices[0].techniques`` list).
-    Sub-techniques are named with their parent: "LLM Prompt Injection: Indirect"."""
+    """{"version", "techniques": {id: {"name", "maturity", "platforms", "tactics"}}} from ATLAS data: the current
+    format (``techniques`` keyed by id, ``collection.version``) or the legacy one (``matrices[0].techniques`` list).
+    Sub-techniques are named with their parent: "LLM Prompt Injection: Indirect". ``tactics`` are the names of the
+    tactics a technique achieves (``relationships``, a sub-technique without its own takes its parent's); the
+    legacy format does not say them."""
     if isinstance(doc.get("techniques"), dict):
         raw, version = list(doc["techniques"].values()), str((doc.get("collection") or {}).get("version", ""))
     else:
         matrix = (doc.get("matrices") or [{}])[0]
         raw, version = matrix.get("techniques") or doc.get("techniques") or [], str(doc.get("version", ""))
     by_id = {str(t["id"]): t for t in raw if isinstance(t, dict) and t.get("id")}
+    tactic_names = {str(k): str(v.get("name", "")) for k, v in doc["tactics"].items()
+                    if isinstance(v, dict)} if isinstance(doc.get("tactics"), dict) else {}
+    links = doc.get("relationships") if isinstance(doc.get("relationships"), dict) else {}
+
+    def achieves(tid: str) -> list[str]:
+        entry = links.get(tid) if isinstance(links.get(tid), dict) else {}
+        rows = entry.get("achieves") if isinstance(entry.get("achieves"), list) else []
+        found = sorted({tactic_names[r["target"]] for r in rows if isinstance(r, dict) and r.get("target") in tactic_names})
+        return found or (achieves(tid.rsplit(".", 1)[0]) if tid.count(".") == 2 else [])
+
     techniques = {}
     for tid, t in by_id.items():
         parent = by_id.get(tid.rsplit(".", 1)[0]) if tid.count(".") == 2 else None
         name = f"{parent['name']}: {t['name']}" if parent else str(t.get("name", ""))
         techniques[tid] = {"name": name, "maturity": str(t.get("maturity", "")),
-                           "platforms": sorted(str(p) for p in t.get("platforms") or [])}
+                           "platforms": sorted(str(p) for p in t.get("platforms") or []), "tactics": achieves(tid)}
     if not techniques:
         raise ValueError("no ATLAS technique found")
     return {"version": version, "techniques": techniques}

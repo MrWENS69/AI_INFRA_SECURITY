@@ -410,7 +410,8 @@ def cmd_intel(args) -> int:
             result["atlas"] = {**update, "coverage": cov}
             atlas_text = coverage.markdown(cov, coverage.owasp_coverage())
             print(f"MITRE ATLAS {cov['version']}: {cov['covered']}/{cov['relevant']} techniques for generative and "
-                  f"agentic AI covered" + (" (not updated, previous cache)" if update["techniques"] < 0 else "")
+                  f"agentic AI covered, {len(cov['out_of_reach'])} out of reach of a defender's tool, "
+                  f"{len(cov['uncovered'])} gaps" + (" (not updated, previous cache)" if update["techniques"] < 0 else "")
                   + (f", {len(cov['new_uncovered'])} new and uncovered" if cov["new_uncovered"] else "")
                   + (f", stale ids: {', '.join(cov['stale'])}" if cov["stale"] else ""))
             if args.atlas_issues:

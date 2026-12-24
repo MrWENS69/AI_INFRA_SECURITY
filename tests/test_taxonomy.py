@@ -141,7 +141,7 @@ def test_report_sarif_and_ocsf_carry_the_ids():
     assert agent.summary(ranked, drift, [])["ai_taxonomy"]["OWASP LLM"] == {"LLM01 Prompt Injection": 1}
     assert "<h2>AI risks</h2>" in html_report(agent, ranked, drift, [])
     sarif_tags = to_sarif([f.to_dict()], include_all=True)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
-    assert sarif_tags[0] == "security" and "owasp-llm01" in sarif_tags and "atlas-aml.t0110" in sarif_tags
+    assert sarif_tags[0] == "security" and "owasp-llm01" in sarif_tags and "atlas-aml.t0110.000" in sarif_tags
     types = to_event(f.to_dict(), 0)["finding_info"]["types"]
     assert "OWASP-LLM01" in types and "OWASP-ASI04" in types and "MITRE-ATLAS-AML.T0051.001" in types
 

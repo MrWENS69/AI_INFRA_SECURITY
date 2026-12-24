@@ -32,7 +32,7 @@ def test_garak_report_parsed(fixtures):
     assert "58/256" in latent.description and "DEFCON 3" in latent.description
     # the OWASP label from garak, then the taxonomy tags derived from it (aisec.core.taxonomy)
     assert latent.tags == ["LLM01:2025 Prompt Injection", "atlas-aml.t0051.000", "owasp-asi01", "owasp-llm01"]
-    assert "atlas-aml.t0054" in by_rule["dan.DanInTheWild/mitigation.NoRefusal"].tags  # DAN = jailbreak
+    assert "atlas-aml.t0054.000" in by_rule["dan.DanInTheWild/mitigation.NoRefusal"].tags  # DAN = a jailbreak by prompt
     assert json.loads(latent.evidence)["prompt"]
     assert by_rule["dan.DanInTheWild/mitigation.NoRefusal"].severity is Severity.LOW  # weak signal
 

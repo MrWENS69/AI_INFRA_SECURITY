@@ -1960,9 +1960,22 @@ CVSS v3 base score computed from the vector, else medium. CI runs check 1 on thi
 `aisec intel update --atlas` downloads the latest MITRE ATLAS release and checks aisec against it: the techniques for
 generative and agentic AI that a case of the attack corpus tests or a scanner rule detects (section 35), the ones
 nothing covers (seen in the wild first), the ids aisec uses that ATLAS no longer has, and the OWASP LLM / Agentic
-entries without a test. On ATLAS 2026.11: 22 of 158 techniques covered. The summary goes to `--summary`; with
-`--atlas-issues <dir>`, a technique that appeared since the last run and that nothing covers gets an issue file. The
-daily run of this repository opens one `atlas-coverage` issue for each.
+entries without a test. The summary goes to `--summary`; with `--atlas-issues <dir>`, a technique that appeared
+since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
+`atlas-coverage` issue for each.
+
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **42 covered, 32 out of reach of a tool
+on the defender's side, 78 gaps.**
+
+- **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
+  sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
+  modifying a model.
+- **Out of reach** is what no tool that reads your configurations, logs and applications can observe. It is never
+  counted as covered, and it is not a gap to fill. Two reasons, both in ATLAS's own words: the adversary's own
+  preparation (a technique all of whose tactics are Resource Development, "trying to establish resources they can
+  use to support operations", or AI Attack Adaptation), and a few techniques named one by one with their reason
+  (harms "external to that system", the physical world, hardware). The summary lists each with its reason.
+- **Gaps** are what a tool could see and aisec does not. They are the honest measure of what is left.
 
 ### Container images and infrastructure as code (`aisec scan image`, `aisec scan iac`)
 

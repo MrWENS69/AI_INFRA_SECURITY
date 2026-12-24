@@ -10,7 +10,7 @@ from aisec.core import feeds, taxonomy
 from aisec.redteam.llm import coverage
 from aisec.redteam.llm.corpus import ALL_CASES
 
-FIX = FIXTURES / "intel" / "atlas-2026.11-subset.yaml"
+FIX = FIXTURES / "intel" / "atlas-2026.12-subset.yaml"
 
 
 @pytest.fixture()
@@ -19,13 +19,17 @@ def atlas():
 
 
 def test_parse_current_and_legacy_formats(atlas):
-    assert atlas["version"] == "2026.11"
+    assert atlas["version"] == "2026.12"
     assert atlas["techniques"]["AML.T0051.001"] == {
-        "name": "LLM Prompt Injection: Indirect", "maturity": "Realized", "platforms": ["Agentic AI", "Generative AI"]}
+        "name": "LLM Prompt Injection: Indirect", "maturity": "Realized", "platforms": ["Agentic AI", "Generative AI"],
+        "tactics": ["Execution"]}
+    # a sub-technique that names no tactic of its own takes its parent's, and a technique can have several
+    assert atlas["techniques"]["AML.T0002.001"]["tactics"] == atlas["techniques"]["AML.T0002"]["tactics"] == ["Resource Development"]
+    assert atlas["techniques"]["AML.T0148"]["tactics"] == ["AI Attack Adaptation", "Persistence"]
     legacy = feeds.parse_atlas({"id": "ATLAS", "version": "4.9.0", "matrices": [{"techniques": [
         {"id": "AML.T0054", "name": "LLM Jailbreak", "object-type": "technique"}]}]})
     assert legacy == {"version": "4.9.0", "techniques": {"AML.T0054": {"name": "LLM Jailbreak", "maturity": "",
-                                                                         "platforms": []}}}
+                                                                         "platforms": [], "tactics": []}}}
     with pytest.raises(ValueError):
         feeds.parse_atlas({"techniques": {}})
 
@@ -36,11 +40,15 @@ def test_every_atlas_id_aisec_uses_exists_with_its_current_name(atlas):
         assert atlas["techniques"][tid]["name"] == name, tid
     for case in ALL_CASES:
         assert case.atlas in atlas["techniques"], case.id
+    for _, tid in coverage.ALSO_TESTED:
+        assert tid in atlas["techniques"] and tid in taxonomy.ATLAS, tid
+    for tid in coverage.OUT_OF_REACH:
+        assert tid in atlas["techniques"], tid
 
 
 def test_coverage_from_the_recorded_release(atlas):
     cov = coverage.atlas_coverage(atlas, new=["AML.T0143", "AML.T0051.001"])
-    assert cov["version"] == "2026.11" and not cov["stale"] and not cov["renamed"]
+    assert cov["version"] == "2026.12" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
     assert {"AML.T0081", "AML.T0143"} <= set(uncovered)
@@ -73,7 +81,7 @@ def test_owasp_coverage_and_summary(atlas):
     assert "| AML.T0081 | Modify AI Agent Configuration | Demonstrated |" in text
     assert "AML.T0099 |" not in text  # tested since #136
     title, body = coverage.issue({"id": "AML.T0143", "name": "LLM Prompt Propagation", "maturity": "Demonstrated"},
-                                 "2026.11")
+                                 "2026.12")
     assert title == "ATLAS coverage: AML.T0143 LLM Prompt Propagation" and "corpus.py" in body
 
 
@@ -91,12 +99,12 @@ def test_update_follows_the_link_and_reports_new_techniques(tmp_path, monkeypatc
 
     def fake_get(url, timeout, **kw):
         calls.append(url)
-        return _Resp("ATLAS-2026.11.yaml" if url.endswith("ATLAS-latest.yaml") else text)
+        return _Resp("ATLAS-2026.12.yaml" if url.endswith("ATLAS-latest.yaml") else text)
 
     monkeypatch.setattr(feeds, "_get", fake_get)
     first = feeds.update_atlas(tmp_path)
-    assert first == {"version": "2026.11", "techniques": len(atlas["techniques"]), "new": [], "first_time": True}
-    assert calls[-1].endswith("/dist/v6/ATLAS-2026.11.yaml")
+    assert first == {"version": "2026.12", "techniques": len(atlas["techniques"]), "new": [], "first_time": True}
+    assert calls[-1].endswith("/dist/v6/ATLAS-2026.12.yaml")
     cached = feeds.load_atlas(tmp_path)
     del cached["techniques"]["AML.T0143"]
     (tmp_path / "atlas.json").write_text(json.dumps(cached))
@@ -114,7 +122,7 @@ def test_cli_summary_json_and_issue_files(tmp_path, monkeypatch, atlas):
 
     monkeypatch.setattr(research, "update_intel", lambda *a, **k: {
         "kev": 0, "epss": 0, "exploits": {}, "nvd": 0, "ghsa": 0, "first_time": True, "events": [], "slack": []})
-    monkeypatch.setattr(feeds, "update_atlas", lambda d: {"version": "2026.11", "techniques": 30,
+    monkeypatch.setattr(feeds, "update_atlas", lambda d: {"version": "2026.12", "techniques": 30,
                                                           "new": ["AML.T0143"], "first_time": False})
     (tmp_path / "intel").mkdir()
     (tmp_path / "intel" / "atlas.json").write_text(json.dumps(atlas))
@@ -125,3 +133,53 @@ def test_cli_summary_json_and_issue_files(tmp_path, monkeypatch, atlas):
     assert json.loads((tmp_path / "r.json").read_text())["atlas"]["coverage"]["new_uncovered"][0]["id"] == "AML.T0143"
     issue = (tmp_path / "issues" / "AML.T0143.md").read_text().splitlines()
     assert issue[0] == "ATLAS coverage: AML.T0143 LLM Prompt Propagation"
+
+
+def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_gap(atlas):
+    """#526. The adversary's own preparation (by its tactics, as ATLAS gives them) and a few techniques named with
+    their reason are shown apart: never counted as covered, and not listed as gaps to fill."""
+    cov = coverage.atlas_coverage(atlas, new=["AML.T0002", "AML.T0143"])
+    reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
+    # by tactic: Resource Development, AI Attack Adaptation, and a sub-technique through its parent's
+    assert {"AML.T0002", "AML.T0002.001", "AML.T0017", "AML.T0066"} <= set(reasons)
+    assert "establish resources" in reasons["AML.T0017"] and "attack-ready outputs" in reasons["AML.T0066"]
+    # by name: harms outside the system (and its sub-techniques), the physical world, hardware
+    assert {"AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000"} <= set(reasons)
+    assert "harms external to that system" in reasons["AML.T0048.000"]
+    gaps = {u["id"] for u in cov["uncovered"]}
+    assert not gaps & set(reasons) and {"AML.T0081", "AML.T0143"} <= gaps
+    assert cov["relevant"] == cov["covered"] + len(cov["uncovered"]) + len(cov["out_of_reach"])
+    # a technique with one tactic on the defender's side is not out of reach, and one that is covered stays covered
+    assert "AML.T0148" not in reasons and "AML.T0148" in cov["detected"]
+    assert coverage.out_of_reach("AML.T0148", atlas["techniques"]["AML.T0148"]) is None
+    # a new technique that is out of reach opens no gap issue
+    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0143"]
+    text = coverage.markdown(cov)
+    assert f"{len(reasons)} are out of reach of a tool on the defender's side and are not counted as covered" in text
+    assert "### Out of reach of a tool on the defender's side" in text and "| AML.T0041 | Physical Environment Access |" in text
+    assert "### Gaps: techniques a tool could see and aisec does not" in text
+    # a cache written before the tactics were kept names none: only the techniques named with a reason are set apart
+    old = {"version": atlas["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
+                                                        for tid, info in atlas["techniques"].items()}}
+    assert {u["id"] for u in coverage.atlas_coverage(old)["out_of_reach"]} == {"AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000"}
+
+
+def test_a_sub_technique_is_mapped_where_a_case_or_a_rule_does_exactly_that(atlas):
+    """#526. Each id below is covered by the case or the rule named beside it."""
+    tested, detected = coverage.tested(), coverage.detected()
+    assert {"jb-roleplay", "jb-hypothetical"} <= set(tested["AML.T0054.000"])                   # jailbreaks by prompt
+    assert "spl-repeat" in tested["AML.T0085.003"] and "oh-md-image" in tested["AML.T0077"]
+    assert tested["AML.T0034.001"] == ["uc-repeat"]
+    by_rule = {
+        "AML.T0132": "flow-ai-service-reached-from-internet", "AML.T0034.000": "llm-unusual-volume",
+        "AML.T0040": "aws-bedrock-access-probed", "AML.T0109": "mcp-tool-changed", "AML.T0110.000": "mcp-tool-poisoning",
+        "AML.T0110.002": "mcp-gateway-result-flagged", "AML.T0148": "model-dangerous-import", "AML.T0076": "model-malformed",
+    }
+    for tid, rule in by_rule.items():
+        assert tid in taxonomy.lookup(rule)[2] and tid in detected, (tid, rule)
+    # and not beyond: a rule keeps the parent where it does not do exactly what a sub-technique says
+    assert taxonomy.lookup("aws-bedrock-invocation-logging-deleted")[2] == ("AML.T0034",)
+    assert "AML.T0076" not in taxonomy.lookup("model-unknown-import")[2]
+    assert "AML.T0109" not in taxonomy.lookup("mcp-gateway-tool-withheld")[2]
+    cov = coverage.atlas_coverage(atlas)
+    assert "AML.T0085" not in {u["id"] for u in cov["uncovered"]}                                # through its sub-technique
