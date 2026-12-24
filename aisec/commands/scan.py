@@ -384,6 +384,10 @@ def cmd_scan_docs(args) -> int:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)} ({sanitize.terminal(f.location)})")
     for f in untested:      # what was in the folders and was not read: said, never left out
         print(f"  not looked at: {sanitize.terminal(f.title)}")
+    if not inv["files"]:    # no file at all was read: not a folder with nothing to report (#637)
+        print("nothing was read: no file under the paths given could be opened (the inventory says which, and why)",
+              file=sys.stderr)
+        return 2
     return _status(findings, args.fail_on, 1 if any(f.severity >= f.severity.HIGH for f in findings) else 0)
 
 

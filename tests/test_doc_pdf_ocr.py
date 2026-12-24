@@ -237,3 +237,25 @@ def test_the_real_engine_reads_the_fixtures():
     inv = scan_docs.scan([OCR], ocr=True)
     assert inv["not_read"]["images"] == 0 and len(inv["files"]) == 3
     assert {f.rule_id for f in docs.parse(inv)} == {"doc-image-injection"}
+
+
+def test_a_folder_where_no_file_could_be_read_is_not_a_clean_folder(tmp_path, capsys, monkeypatch):
+    """#637. "0 file(s) read: 0 finding(s)" and exit code 0 read as a clean folder to whoever reads the code."""
+    from aisec.cli import main
+
+    monkeypatch.setattr(doc_readers, "pdf_available", lambda: False)
+    (tmp_path / "kb").mkdir()
+    shutil.copy(PDF / "white.pdf", tmp_path / "kb" / "cv.pdf")
+    (tmp_path / "kb" / "old.doc").write_bytes(b"\xd0\xcf\x11\xe0")
+    assert main(["scan", "docs", str(tmp_path / "kb"), "--out", str(tmp_path / "o.json")]) == 2
+    said = capsys.readouterr()
+    assert "0 file(s) read: 0 finding(s)" in said.out and "not looked at: 2 document(s) were not read" in said.out
+    assert "nothing was read: no file under the paths given could be opened" in said.err
+    assert (tmp_path / "o.json").is_file()                      # what was not read, and why, is kept
+    # --fail-on does not turn it into a pass either
+    assert main(["scan", "docs", str(tmp_path / "kb"), "--fail-on", "critical", "--out", str(tmp_path / "o.json")]) == 2
+    capsys.readouterr()
+    # one file that is read, and the exit code is the one of what was found in it
+    (tmp_path / "kb" / "notes.txt").write_text("plain text\n")
+    assert main(["scan", "docs", str(tmp_path / "kb"), "--out", str(tmp_path / "o.json")]) == 0
+    assert "1 file(s) read: 0 finding(s)" in capsys.readouterr().out
