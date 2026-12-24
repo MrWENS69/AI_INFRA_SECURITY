@@ -52,6 +52,12 @@ a target you name. An active collector, and any collector that reaches a host th
 needs `authorized: true`: you own the target, or you have written permission. No fragment is ever written
 with it.
 
+**The radar.** `aisec doctor --suggest` says which of these modules are worth adding on a machine, and
+why. It only recommends, unless `radar: enable-read-only` is set in `aisec.yaml`: it may then turn on, by
+itself, `runtime-falco` and `known-vulnerabilities`, which read what aisec
+already has or a local file, reach no target and need no credential. Every other module is turned on by a
+person.
+
 ## Writing a fragment, by hand or with a tool
 
 A fragment is a YAML file of `config.d/`, beside `aisec.yaml`. The rules are the same for a person and for

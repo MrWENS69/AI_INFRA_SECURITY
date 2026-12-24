@@ -39,6 +39,7 @@ class Module:
     variables: tuple[Variable, ...] = ()
     notes: str = ""
     suggest_when: dict = field(default_factory=dict, hash=False, compare=False)
+    autonomous: bool = False                # the radar may turn it on by itself, when asked to
 
     @property
     def file(self) -> str:
@@ -57,7 +58,7 @@ def _table() -> tuple[dict[str, str], tuple[Module, ...]]:
             mode=entry["mode"], profiles=tuple(entry.get("profiles") or ()), order=int(entry["order"]),
             fragment=entry["fragment"], programs=tuple(needs.get("programs") or ()), package=needs.get("package", ""),
             variables=tuple(Variable(**v) for v in needs.get("variables") or ()), notes=needs.get("notes", ""),
-            suggest_when=entry.get("suggest_when") or {}))
+            suggest_when=entry.get("suggest_when") or {}, autonomous=bool(entry.get("autonomous"))))
     return dict(doc["profiles"]), tuple(sorted(modules, key=lambda m: m.order))
 
 

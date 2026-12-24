@@ -51,7 +51,8 @@ class ReportingAgent:
 
     def markdown(self, ranked: list[tuple[Finding, Assessment]], drift: DriftReport,
                  proposals: list[Proposal], run_id: int | None = None, collectors: list[dict] | None = None,
-                 unread: list[str] | None = None, still_open: list[dict] | None = None) -> str:
+                 unread: list[str] | None = None, still_open: list[dict] | None = None,
+                 modules: list[dict] | None = None) -> str:
         s = self.summary(ranked, drift, proposals)
         by_fp = {p.fingerprint: p for p in proposals}
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -79,6 +80,7 @@ class ReportingAgent:
         lines += not_tested_section(collectors)
         lines += not_read_section(unread)
         lines += still_open_section(still_open)
+        lines += modules_section(modules)
 
         chart = mermaid([f for f, _ in ranked])
         if chart:
@@ -168,6 +170,32 @@ class ReportingAgent:
 
     def html(self, ranked, drift, proposals, run_id=None, trends=None, **not_covered) -> str:
         return html_report(self, ranked, drift, proposals, run_id, trends, **not_covered)
+
+
+def modules_section(modules: list[dict] | None) -> list[str]:
+    """The modules the radar finds worth adding (entries of ``Orchestrator.radar``): what runs here that nothing
+    watches yet, with the evidence. What the radar turned on by itself is said apart (#593)."""
+    if not modules:
+        return []
+    enabled = [m for m in modules if m.get("enabled")]
+    suggested = [m for m in modules if not m.get("enabled")]
+    lines = []
+    if enabled:
+        lines += ["", "## Modules turned on by the radar", "",
+                  "These read-only modules were turned on in this cycle (`radar: enable-read-only`). They are read at "
+                  "the next start; delete a file to turn its module off.", ""]
+        lines += [f"- `{md_inline(m.get('module'), 40)}` ({md_inline(m.get('enabled'), 200)}): "
+                  f"{md_inline('; '.join(m.get('why') or []), 300)}" for m in enabled]
+    if suggested:
+        lines += ["", "## Modules worth adding", "",
+                  f"{len(suggested)} module(s) would watch something that is here and that nothing watches yet. Nothing "
+                  "was turned on: `aisec doctor --suggest` says what each needs, and `--write` puts its fragment in "
+                  "`config.d/proposed/`.", "",
+                  "| Module | Why | Still to fill | This installation lacks |", "|---|---|---|---|"]
+        lines += [f"| `{md_inline(m.get('module'), 40)}` | {md_inline('; '.join(m.get('why') or []), 300)} | "
+                  f"{md_inline(', '.join(m.get('left') or []) or '-', 200)} | "
+                  f"{md_inline(', '.join(m.get('missing') or []) or '-', 120)} |" for m in suggested]
+    return lines
 
 
 def not_tested_section(collectors: list[dict] | None) -> list[str]:
@@ -376,7 +404,8 @@ def _stats(pairs: list[tuple[str, object]], lead: int | None = None) -> str:
 
 def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: list[Proposal],
                 run_id: int | None = None, trends: dict | None = None, collectors: list[dict] | None = None,
-                unread: list[str] | None = None, still_open: list[dict] | None = None) -> str:
+                unread: list[str] | None = None, still_open: list[dict] | None = None,
+                modules: list[dict] | None = None) -> str:
     from aisec import __version__
     from aisec.exports.trends import TREND_CSS, html_section
 
@@ -387,6 +416,14 @@ def html_report(agent: ReportingAgent, ranked, drift: DriftReport, proposals: li
     title = f"Security report - run {run_id}" if run_id else "Security report"
     automatable = {True: "yes (aisec approvals)", False: "no"}
     sections: list[tuple[str, str, str]] = _html_not_covered(collectors, unread, still_open)
+    for m_title, m_anchor, m_rows in (("Modules turned on by the radar", "modules-enabled", [m for m in modules or [] if m.get("enabled")]),
+                                      ("Modules worth adding", "modules-suggested", [m for m in modules or [] if not m.get("enabled")])):
+        if m_rows:
+            sections.append((m_anchor, m_title, '<ul class="plain">' + "".join(
+                f"<li><b>{_h(m.get('module'))}</b>: {_h('; '.join(m.get('why') or []))}"
+                + (f" (to fill: {_h(', '.join(m['left']))})" if m.get("left") else "")
+                + (f" (lacking here: {_h(', '.join(m['missing']))})" if m.get("missing") else "") + "</li>"
+                for m in m_rows) + "</ul><p>Details: <code>aisec doctor --suggest</code>.</p>"))
 
     if trends:
         body = html_section(trends)

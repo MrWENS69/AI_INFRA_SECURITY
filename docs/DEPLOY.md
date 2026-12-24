@@ -124,6 +124,10 @@ The same folder can hold `config.d/`, one file per thing that is watched (`~/.co
 the mount above gives it to the container, and it is read after `aisec.yaml` (docs/GETTING-STARTED.md, section 5).
 The Helm chart gives the pod the main file only: list every collector under `config:` in its values.
 
+The module radar (`aisec doctor --suggest`, and a section of each report) says what runs on the hosts aisec inspects
+that no module watches yet. This mount is read-only, so the radar never changes the configuration from inside the
+container, even with `radar: enable-read-only`: it recommends, and you add the fragment on the host.
+
 On the
 inspected hosts, create an unprivileged user with the public key; for its containers to be visible, it must be the
 user that runs them (rootless Podman), or a member of the group that reaches the Docker daemon.

@@ -428,6 +428,59 @@ The same catalogue is a page of the dashboard (`aisec dashboard`, "Modules"), wh
 [Modules](MODULES.md) is generated from the same table, with the fragment of each module and the rules for writing
 one by hand or with a tool.
 
+### The module radar: what runs here that nothing watches yet
+
+A machine changes after aisec was set up: a container engine is installed, a secret store starts to listen, an
+agent's instruction file appears in a project. The radar compares what it can see with the modules your
+configuration has turned on, and says which ones are now worth adding, with the evidence for each.
+
+```bash
+uv run aisec doctor --suggest -c config/aisec.yaml                    # recommends; changes nothing
+uv run aisec doctor --suggest -c config/aisec.yaml --installed vault  # software you installed yourself
+uv run aisec doctor --suggest -c config/aisec.yaml --write            # + each fragment in config.d/proposed/
+```
+
+```text
+++ containers: Running containers (read-only)
+     because docker is installed
+     because web-1 runs 6 container(s), and no collector reads their images
+     !! this installation lacks trivy: install it and put it on the PATH; in the server image, `--build-arg WITH_TRIVY=1` (it is built in unless the image was built with 0)
+     to fill: nothing, the evidence fills its fragment
+     to review it: --write puts this fragment, filled as above, in config.d/proposed/20-containers.yaml; move it up a folder to turn it on
+
+++ web: Sites seen from outside (active)
+     because on web-1, something listens on port 80, 443
+     it sends requests to a target: `authorized: true` stays yours to write, for a target you own
+     to fill: <site name>, <site>, <site host>
+     to review it: --write puts this fragment, filled as above, in config.d/proposed/40-web.yaml; move it up a folder to turn it on
+```
+
+- **What it looks at**, with no LLM and without sending anything anywhere: this machine (programs on the PATH, a few
+  files, listening ports, the names of the variables that are set), the last inventory of each `recon-host`
+  collector (the containers that run, the ports something listens on), and what you declare with `--installed`. A
+  name no module knows is said, not ignored.
+- **Supervised, the default.** It recommends. `--write` puts each fragment in `config.d/proposed/`, with what the
+  evidence gives already filled in; that folder is never read, and you move a file up one folder to turn its
+  module on. The active configuration does not change.
+- **Prerequisites.** For each suggestion: the programs or the package this installation lacks and how to get them,
+  and the variables the module reads, by name, with the least permission of each and whether it is set. The same
+  is said for the modules that are already on. No fragment holds a secret.
+- **In every cycle too.** The report of a cycle has a section "Modules worth adding", and each suggestion is
+  written once in the audit trail. `radar: off` in `aisec.yaml` turns this off.
+- **On its own, only when you ask** (`radar: enable-read-only` in `aisec.yaml`, never in a fragment). In a cycle
+  the radar then writes, into `config.d/`, the fragment of a module that the table marks as safe to turn on
+  alone: it reads what aisec already has or a local file, reaches no target and needs no credential
+  (`known-vulnerabilities`, `runtime-falco`), nothing it needs is missing, and the evidence fills its fragment
+  entirely. Every other module stays a recommendation, whatever the setting. What was turned on is in the report
+  ("Modules turned on by the radar") and in the audit trail, the file says why and how to turn it off, and it is
+  read at the next start of `aisec watch` (the next cycle of a timer). Where the configuration folder cannot be
+  written (the container mounts it read-only), nothing is turned on and the modules stay in the report.
+- **An LLM, if you want one** (`--assist`, also on `aisec init`): the LLM configured for aisec is given what was
+  found (names only) and the table of modules, and asked for fragments. What it answers is checked like a file a
+  stranger sent (its keys, its types, no credential, never `authorized: true`); what passes goes to
+  `config.d/proposed/` with a first line that says an LLM wrote it, and what does not is dropped and said. Nothing
+  depends on it: without a model the radar and `aisec init` are the same.
+
 ### One file per thing you watch: `config.d/`
 
 `aisec.yaml` can stay small. A folder `config.d/` beside it holds fragments, one per thing that is watched; they
@@ -461,7 +514,7 @@ The rules are few, and the same on every machine:
 - **Lists add up.** A fragment holds entries of `collect`, `scope`, `vex`, `crown_jewels` and `fuzz`, and nothing
   else. A host, a VEX file or a crown jewel named in two files is kept once.
 - **A single value is set in the main file alone.** `kb_path`, `out_dir`, `inbox`, `intel_dir`, `fail_on`,
-  `llm_provider`, `llm_model`, `notify`, `catalog` or `accepted_risks` in a fragment is an error: no file can
+  `llm_provider`, `llm_model`, `notify`, `catalog`, `accepted_risks` or `radar` in a fragment is an error: no file can
   silently change the model or the knowledge base that another one chose.
 - **A collector has one name.** Two collectors with the same name (`name`, or the kind when there is none) are an
   error that names both files. A collector is known by its name: the second one never ran, and both read as

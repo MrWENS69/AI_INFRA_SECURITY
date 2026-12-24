@@ -62,7 +62,7 @@ def test_what_is_not_a_fragment_is_not_read(tmp_path):
 def test_no_folder_and_empty_files_are_a_configuration(tmp_path):
     (tmp_path / "aisec.yaml").write_text("")
     assert settings.load(tmp_path / "aisec.yaml").data == {}
-    assert Config.load(tmp_path / "aisec.yaml") == Config()
+    assert Config.load(tmp_path / "aisec.yaml") == Config(path=str(tmp_path / "aisec.yaml"))   # it knows its file
     path = write(tmp_path, "collect:\nscope:\nfail_on: ''\nllm_provider:\n", f_10_a="")
     cfg = Config.load(path)                       # lists left empty are empty lists, not None: a cycle iterates them
     assert cfg.collect == [] and cfg.scope == [] and cfg.fail_on is None and cfg.llm_provider is None

@@ -58,6 +58,8 @@ class Config:
     vex: list[str] = field(default_factory=list)      # OpenVEX documents / folders (aisec/core/vex.py)
     accepted_risks: str | None = None                  # accepted risks as code (aisec/core/accepted.py)
     crown_jewels: list[str] = field(default_factory=list)  # assets that matter most: globs / namespace:<glob> (paths)
+    radar: str | None = None                           # off | suggest (default) | enable-read-only (aisec/radar.py)
+    path: str | None = None                            # the main file this was loaded from; not a setting of it
 
     @classmethod
     def load(cls, path: str | Path | None, placeholders: bool = False) -> "Config":
@@ -65,7 +67,7 @@ class Config:
         a typo, a value of the wrong type or a collector named twice is an error, never a collector turned off."""
         if not path:
             return cls()
-        return cls(**settings.load(path, placeholders).data)
+        return cls(**settings.load(path, placeholders).data, path=str(path))
 
 
 @dataclass
@@ -124,6 +126,42 @@ class Orchestrator:
                 errors.append(f"{path}: {exc}")
                 log.warning("cannot ingest %s: %s", path, exc)
         return findings, errors
+
+    def radar(self, run_id: int | None = None) -> list[dict]:
+        """The modules worth adding, for the report of a cycle (aisec/radar.py). It needs the file the configuration
+        was loaded from; ``radar: off`` turns it off. A suggestion is written in the audit trail the first time it
+        is made. With ``radar: enable-read-only`` the modules that may be turned on without a person are, each one
+        logged: they are read at the next start. The radar never stops a cycle."""
+        from aisec import catalogue, radar
+
+        mode = self.config.radar or "suggest"
+        if mode == "off" or not self.config.path or not Path(self.config.path).is_file():
+            return []
+        try:
+            loaded = settings.load(self.config.path, placeholders=True)
+            suggestions = radar.scan(loaded, catalogue.discover(), radar.host_inventories(loaded, self.kb))
+        except (settings.ConfigError, OSError) as exc:
+            log.warning("module radar: %s", exc)
+            return []
+        enabled = {}
+        if mode == "enable-read-only":
+            try:
+                today = time.strftime("%Y-%m-%d", time.gmtime())
+                enabled = {s.module.id: str(path) for s, path in radar.enable_safe(self.config.path, suggestions, today)}
+            except (settings.ConfigError, OSError) as exc:
+                # a configuration folder mounted read-only, as the container deployment does: they stay suggestions
+                log.warning("module radar: nothing was turned on (%s); the modules are in the report", exc)
+        said = {e["action"] for e in self.kb.events() if e["agent"] == "radar"}
+        out = []
+        for s in suggestions:
+            entry = {"module": s.module.id, "title": s.module.title, "why": s.why, "left": s.left,
+                     "missing": [m.split(":")[0] for m in s.missing], "enabled": enabled.get(s.module.id, "")}
+            if s.module.id in enabled:
+                self.kb.log(run_id, "radar", f"enabled:{s.module.id}", {"why": s.why, "file": enabled[s.module.id]})
+            elif f"suggested:{s.module.id}" not in said:
+                self.kb.log(run_id, "radar", f"suggested:{s.module.id}", {"why": s.why})
+            out.append(entry)
+        return out
 
     def run_cycle(self, paths: list[str | Path]) -> CycleResult:
         paths = [Path(p) for p in paths]
@@ -198,12 +236,15 @@ class Orchestrator:
             summary["accepted_as_code"] = len(accepted_as_code)
         failing = [c for c in collector_health(self.config, self.kb) if c["failing"]] if self.config.collect else []
         summary["collectors_failing"] = [c["name"] for c in failing]      # what they cover is not in this report
+        worth_adding = self.radar(run_id)                                  # modules nothing watches yet (#593)
+        summary["modules_suggested"] = [m["module"] for m in worth_adding]
+        summary["modules_enabled_by_radar"] = [m["module"] for m in worth_adding if m.get("enabled")]
         # still open, and not read in this run: they are not in `ranked`, and a report or an export that left them
         # out would read as if they were gone (uploaded as SARIF, it closes their alerts) (#386)
         still_open = self.kb.open_not_read(run_id)
         summary["still_open_not_read"] = len(still_open)
         report = self.reporting.markdown(ranked, drift, proposals, run_id, collectors=failing, unread=errors,
-                                         still_open=still_open)
+                                         still_open=still_open, modules=worth_adding)
         self.out.mkdir(parents=True, exist_ok=True)
         report_path = self.out / f"report-run{run_id}.md"
         report_path.write_text(report)
@@ -211,7 +252,7 @@ class Orchestrator:
         from aisec.exports.trends import compute as trends  # findings per run, new / resolved, time to resolve
 
         html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb),  # self-contained, offline
-                                   collectors=failing, unread=errors, still_open=still_open)
+                                   collectors=failing, unread=errors, still_open=still_open, modules=worth_adding)
         (self.out / f"report-run{run_id}.html").write_text(html)
         (self.out / "latest-report.html").write_text(html)
         (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))

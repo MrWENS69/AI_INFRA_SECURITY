@@ -14,8 +14,13 @@
 #                       (an inventory before what reads it)
 #   needs               programs (a|b: one of them), the Python package, and the NAMES of the environment variables
 #                       it reads, each with the least permission it needs
-#   suggest_when        what on a machine makes it worth proposing: a program on the PATH, a file, a listening
-#                       port, a variable that is set
+#   suggest_when        what makes it worth proposing: on this machine, a program on the PATH, a file, a listening
+#                       port, a variable that is set; in the inventory of a host aisec inspects (`inventory`),
+#                       containers that run or a port something listens on; and the software a person declares
+#                       (`software`, for `aisec doctor --suggest --installed <name>`)
+#   autonomous          true: the radar may turn it on by itself when asked to (`radar: enable-read-only`). Only for a
+#                       module that reads what aisec already has or a local file, reaches no target, needs no
+#                       credential, and whose fragment the evidence fills entirely
 #   fragment            its configuration, with <...> for what is yours: aisec does not start while one is left
 
 profiles:
@@ -56,7 +61,7 @@ modules:
     needs:
       programs: [ssh]
       notes: "On the host: an unprivileged user with your public key. No sudo, nothing is written on it."
-    suggest_when: {programs: [sshd]}
+    suggest_when: {programs: [sshd], software: [sshd, openssh, postgresql, mysql, mariadb, redis, mongodb]}
     fragment: |
       collect:
         - kind: recon-host
@@ -78,7 +83,7 @@ modules:
     needs:
       variables:
         - {name: VAULT_AUDIT_TOKEN, why: "optional: to list the audit devices", permission: "read and sudo on sys/audit, nothing else"}
-    suggest_when: {programs: [vault, bao], ports: [8200]}
+    suggest_when: {programs: [vault, bao], ports: [8200], inventory: {ports: [8200]}, software: [vault, openbao, bao]}
     fragment: |
       collect:
         - kind: recon-vault
@@ -100,7 +105,7 @@ modules:
     needs:
       programs: [trivy]
       notes: "It reads the containers found by a `recon-host` collector: add the module `host` first."
-    suggest_when: {programs: [podman, docker]}
+    suggest_when: {programs: [podman, docker], inventory: {containers: true}, software: [podman, docker, containerd]}
     fragment: |
       collect:
         - kind: sbom
@@ -133,7 +138,7 @@ modules:
     order: 30
     needs:
       notes: "The project can be mounted read-only. The approved state of the agent files is written once, by you: `aisec scan agent-config <project folder> --write-baseline <file>`."
-    suggest_when: {files: [AGENTS.md, CLAUDE.md, .mcp.json, .cursor/mcp.json, .claude/settings.json]}
+    suggest_when: {files: [AGENTS.md, CLAUDE.md, .mcp.json, .cursor/mcp.json, .claude/settings.json], software: [mcp, agents]}
     fragment: |
       collect:
         - kind: scan-mcp
@@ -157,6 +162,7 @@ modules:
     mode: read-only
     profiles: [ai-agents]
     order: 32
+    suggest_when: {programs: [ollama], software: [ollama, huggingface, models]}
     needs:
       variables:
         - {name: HF_TOKEN, why: "optional: gated or private Hugging Face repositories", permission: "read"}
@@ -182,6 +188,7 @@ modules:
     mode: read-only
     profiles: []
     order: 34
+    suggest_when: {software: [litellm, mcp-gateway, opentelemetry]}
     fragment: |
       collect:
         - kind: mcp-gateway-log
@@ -201,6 +208,7 @@ modules:
     mode: active
     profiles: [web]
     order: 40
+    suggest_when: {programs: [nginx, apache2, httpd, caddy], inventory: {ports: [80, 443]}, software: [nginx, apache, caddy, traefik, haproxy, wordpress]}
     fragment: |
       collect:
         - kind: recon-web
@@ -276,7 +284,7 @@ modules:
     needs:
       variables:
         - {name: KUBECONFIG, why: "optional: the kubeconfig to use when the fragment names none", permission: "get and list; secrets are read as names only"}
-    suggest_when: {programs: [kubectl], files: ["~/.kube/config"], variables: [KUBERNETES_SERVICE_HOST]}
+    suggest_when: {programs: [kubectl], files: ["~/.kube/config"], variables: [KUBERNETES_SERVICE_HOST], inventory: {ports: [6443]}, software: [kubernetes, k3s, microk8s, kubectl]}
     fragment: |
       collect:
         - kind: recon-k8s
@@ -307,7 +315,8 @@ modules:
     mode: read-only
     profiles: []
     order: 54
-    suggest_when: {programs: [falco], files: [/var/log/falco/events.json]}
+    suggest_when: {programs: [falco], files: [/var/log/falco/events.json], software: [falco]}
+    autonomous: true
     fragment: |
       collect:
         - kind: falco-log
@@ -325,7 +334,7 @@ modules:
       package: boto3
       variables:
         - {name: AWS_PROFILE, why: "or any other source of the AWS credential chain (SSO, OIDC, an instance role)", permission: "the SecurityAudit managed policy (read-only)"}
-    suggest_when: {programs: [aws], files: ["~/.aws/config"], variables: [AWS_PROFILE, AWS_ACCESS_KEY_ID, AWS_WEB_IDENTITY_TOKEN_FILE]}
+    suggest_when: {programs: [aws], files: ["~/.aws/config"], variables: [AWS_PROFILE, AWS_ACCESS_KEY_ID, AWS_WEB_IDENTITY_TOKEN_FILE], software: [aws]}
     fragment: |
       collect:
         - kind: recon-aws
@@ -343,7 +352,7 @@ modules:
     needs:
       variables:
         - {name: AISEC_GCP_TOKEN, why: "an access token; without it the gcloud CLI, when it is installed, is asked for one", permission: "Viewer and Security Reviewer on the project"}
-    suggest_when: {programs: [gcloud], variables: [AISEC_GCP_TOKEN, GOOGLE_APPLICATION_CREDENTIALS]}
+    suggest_when: {programs: [gcloud], variables: [AISEC_GCP_TOKEN, GOOGLE_APPLICATION_CREDENTIALS], software: [gcp, gcloud]}
     fragment: |
       collect:
         - kind: recon-gcp
@@ -362,7 +371,7 @@ modules:
       variables:
         - {name: AISEC_AZURE_TOKEN, why: "an access token for Azure management; without it the Azure CLI, when it is installed, is asked for one", permission: "Reader on the subscription"}
         - {name: AISEC_GRAPH_TOKEN, why: "optional: a token for Microsoft Graph, to read Microsoft Entra ID (`entra: false` leaves it out)", permission: "Application.Read.All and RoleManagement.Read.Directory"}
-    suggest_when: {programs: [az], variables: [AISEC_AZURE_TOKEN, AZURE_SUBSCRIPTION_ID]}
+    suggest_when: {programs: [az], variables: [AISEC_AZURE_TOKEN, AZURE_SUBSCRIPTION_ID], software: [azure, az]}
     fragment: |
       collect:
         - kind: recon-azure
@@ -395,7 +404,7 @@ modules:
     order: 70
     needs:
       programs: [uvx, trivy]
-    suggest_when: {files: [.git]}
+    suggest_when: {files: [.git], software: [git, terraform, semgrep]}
     fragment: |
       collect:
         - kind: sast
@@ -447,6 +456,8 @@ modules:
     mode: read-only
     profiles: []
     order: 90
+    suggest_when: {inventory: {collectors: true}}
+    autonomous: true
     needs:
       notes: "It reads the last inventories of the collectors you name (recon-host, recon-k8s, recon-web): it comes last."
     fragment: |
