@@ -20,6 +20,15 @@ minor version may change Python import paths, never the command line without a n
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.0.
 
+### Fixed
+
+- **MCP gateway: a tool that asks the user could have them asked without end.** The limits of a tool
+  (`--max-per-minute`, `--max-per-session`) counted a call that needs a confirmation once the user had allowed it:
+  a call that was declined, or left unanswered, counted for nothing. Measured: with a limit of 3 a minute, 20 calls
+  in a minute put 20 questions to the user. The question is now the attempt: 3 questions, then 17 refusals without
+  a question. Those refusals are a finding of their own, `mcp-gateway-confirmation-flood` (ATLAS AML.T0046). A
+  call the user declines now counts against the limits of its tool. (#580)
+
 ## v0.7.0 - 2026-12-24 - A first configuration in one command, one file per thing you watch, and a radar
 
 Helm chart 0.3.33 (appVersion 0.7.0).

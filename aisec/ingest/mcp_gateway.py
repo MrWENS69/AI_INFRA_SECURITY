@@ -21,7 +21,10 @@ def parse(data: Any) -> list[Finding]:
     for e in events:
         if e.get("format") != EVENT_FORMAT or e.get("event") in ("tool-pinned", "call-confirmed"):
             continue
-        key = (str(e.get("server", "")), str(e.get("tool", "")), str(e.get("event", "")))
+        kind = str(e.get("event", ""))
+        if kind == "call-rate-limited" and e.get("asks_user"):
+            kind = "confirmation-flood"         # calls over the limit of a tool that asks the user before each call
+        key = (str(e.get("server", "")), str(e.get("tool", "")), kind)
         g = groups.setdefault(key, {"event": e, "count": 0, "first": e.get("time", 0), "last": e.get("time", 0)})
         g["count"] += 1
         g["last"] = max(g["last"], e.get("time", 0))
@@ -62,6 +65,12 @@ def parse(data: Any) -> list[Finding]:
             sev, title = Severity.MEDIUM, f"MCP tool calls over the limit: {server}/{tool}"
             text = (f"{n} call(s) refused ({e.get('reason', '')}). An agent in a loop, or steered into repeating a "
                     "call (cost, spam, data sent out in small pieces): look at what triggered it.")
+        elif kind == "confirmation-flood":
+            sev, title = Severity.MEDIUM, f"MCP tool calls that ask the user, over the limit: {server}/{tool}"
+            text = (f"{n} call(s) refused without asking the user again ({e.get('reason', '')}): this tool asks for "
+                    "a confirmation before each call, and the agent kept calling it. An agent in a loop, or steered "
+                    "into wearing the reviewer down until one request is let through: look at what triggered it, "
+                    "and at what the user allowed just before.")
         elif kind in ("call-declined", "call-needs-confirmation"):
             sev = Severity.LOW
             title = (f"User declined MCP tool calls: {server}/{tool}" if kind == "call-declined" else

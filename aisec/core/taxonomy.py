@@ -40,6 +40,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
     "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
     "AML.T0034": "Cost Harvesting", "AML.T0034.000": "Cost Harvesting: Excessive Queries",
+    "AML.T0046": "Spamming AI System with Chaff Data",
     "AML.T0034.001": "Cost Harvesting: Resource-Intensive Queries",
     "AML.T0034.002": "Cost Harvesting: Agentic Resource Consumption", "AML.T0040": "AI Model Inference API Access",
     "AML.T0049": "Exploit Public-Facing Application", "AML.T0051.000": "LLM Prompt Injection: Direct",
@@ -123,6 +124,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
     (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034.000",)),
+    # ATLAS AML.T0046: "spam AI agents with excessive [...] agentic actions that require a human-in-the-loop,
+    # wasting time for the victim organization in human review": the calls beyond the limit of a tool that asks the
+    # user before each call
+    (r"^mcp-gateway-confirmation-flood$", ("LLM10",), ("ASI09",), ("AML.T0046",)),
     # LLM gateway traffic
     (r"^llm-indirect-prompt-injection$", ("LLM01",), ("ASI01", "ASI06"), ("AML.T0051.001", "AML.T0080", "AML.T0110.002")),
     (r"^llm-prompt-injection$", ("LLM01",), ("ASI01",), ("AML.T0051.000", "AML.T0054.000")),

@@ -3645,7 +3645,10 @@ uv run aisec mcp-gateway policy --pins mcp-pins.json --name docs --tool search -
 ```
 
 - `--max-per-minute` / `--max-per-session`: an agent in a loop, or steered into repeating a call (cost, spam, data sent
-  out in small pieces), gets an error past the limit; logged as `call-rate-limited`.
+  out in small pieces), gets an error past the limit; logged as `call-rate-limited`. For a tool with `--confirm`,
+  the question put to the user is the attempt: it counts when it is asked, whatever the user answers, so an agent
+  cannot have the user asked more often than the tool may be called. Past the limit the call is refused without a
+  question, and reported as `mcp-gateway-confirmation-flood`.
 - `--confirm`: the gateway holds the call and asks the user through the client (MCP elicitation, "The agent wants to
   call create_issue with {...}. Allow this call?"); the call is sent only if the user allows it. A client without
   elicitation support gets an error instead of an unconfirmed call. In HTTP mode (`--upstream`) the call is held on

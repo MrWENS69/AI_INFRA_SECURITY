@@ -261,6 +261,67 @@ def test_rate_limits_and_trusted_results(tmp_path):
     assert events.count("call-rate-limited") == 2
 
 
+def test_a_question_to_the_user_counts_against_the_limits_of_the_tool(tmp_path):
+    """#580. The limit counted a call that needs a confirmation once the user had allowed it: a call the user
+    declined, or did not answer, counted for nothing, and an agent repeating it had the user asked without end."""
+    from aisec.core import taxonomy
+    from aisec.ingest import mcp_gateway as gateway_log
+
+    pins = Pins(tmp_path / "pins.json")
+    pins.pin_list("calc", [HONEST, ADD])
+    pins.set_policy("calc", "word_count", confirm=True, max_calls_per_minute=3)
+    pins.set_policy("calc", "add", max_calls_per_minute=1)
+    now = [1000.0]
+    g = _gateway(tmp_path, clock=lambda: now[0])
+    g.from_client({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"capabilities": {"elicitation": {}}}})
+
+    def call(i, tool="word_count"):
+        _, (out,) = g.from_client({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": tool}})
+        return out
+
+    asked = [call(i) for i in range(1, 21)]                     # the agent repeats the call twenty times
+    questions = [m for m in asked if m.get("method") == "elicitation/create"]
+    assert len(questions) == 3                                  # the user is asked three times, not twenty
+    assert all(m["error"]["code"] == -32002 for m in asked[3:])
+    g.from_client({"jsonrpc": "2.0", "id": questions[0]["id"], "result": {"action": "decline"}})
+    assert g.expire(questions[1]["id"])                         # no answer: it was an attempt all the same
+    sent, _ = g.from_client({"jsonrpc": "2.0", "id": questions[2]["id"], "result": {"action": "accept",
+                                                                                     "content": {"allow": True}}})
+    assert sent[0]["id"] == 3
+    assert "error" in call(21)                                  # allowed, declined or unanswered: still three
+    now[0] += 61
+    assert call(22)["method"] == "elicitation/create"           # the next minute, the user is asked again
+    assert "error" not in g.from_client({"jsonrpc": "2.0", "id": 23, "method": "tools/call",
+                                         "params": {"name": "add"}})[0][0]
+    assert "error" in call(24, "add")                           # a tool that does not ask: limited as before
+
+    events = [json.loads(line) for line in (tmp_path / "log.jsonl").read_text().splitlines()]
+    limited = [e for e in events if e["event"] == "call-rate-limited"]
+    assert [e.get("asks_user", False) for e in limited] == [True] * 18 + [False]
+    findings = {f.rule_id: f for f in gateway_log.parse(events)}
+    flood = findings["mcp-gateway-confirmation-flood"]
+    assert flood.raw["count"] == 18 and flood.severity.label == "medium" and "word_count" in flood.title
+    assert "without asking the user again" in flood.description
+    assert findings["mcp-gateway-call-rate-limited"].raw["count"] == 1 and "add" in findings["mcp-gateway-call-rate-limited"].title
+    taxonomy.annotate(list(findings.values()))
+    assert "atlas-aml.t0046" in flood.tags and "atlas-aml.t0046" not in findings["mcp-gateway-call-rate-limited"].tags
+
+
+def test_a_confirmed_call_is_counted_once(tmp_path):
+    pins = Pins(tmp_path / "pins.json")
+    pins.pin_list("calc", [HONEST])
+    pins.set_policy("calc", "word_count", confirm=True, max_calls_per_session=2)
+    g = _gateway(tmp_path)
+    g.from_client({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"capabilities": {"elicitation": {}}}})
+    for i in (1, 2):                                            # two calls, each allowed: both are sent
+        _, (ask,) = g.from_client({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "word_count"}})
+        sent, _ = g.from_client({"jsonrpc": "2.0", "id": ask["id"], "result": {"action": "accept",
+                                                                                "content": {"allow": True}}})
+        assert sent[0]["id"] == i
+    _, (third,) = g.from_client({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "word_count"}})
+    assert third["error"]["code"] == -32002 and "2 call(s) per session" in third["error"]["message"]
+
+
 def test_confirmation_needs_a_client_that_can_ask(tmp_path):
     pins = Pins(tmp_path / "pins.json")
     pins.pin_list("calc", [HONEST])
