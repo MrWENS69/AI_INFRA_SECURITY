@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.6.
+
 ## v0.7.6 - 2026-12-24 - The lab agent driven by a real model: it answers again, and from documents
 
 Helm chart 0.3.39 (appVersion 0.7.6).
