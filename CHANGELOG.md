@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.6.5.
+
 ## v0.6.5 - 2026-12-24 - What a RAG application reveals of its sources, and a link the assistant is made to present
 
 Helm chart 0.3.28 (appVersion 0.6.5).
