@@ -3820,6 +3820,17 @@ languages. Hidden text alone is not reported (menus, skip links, cookie banners 
 HTML files of npm and PyPI packages: no finding; every hiding technique in `tests/fixtures/docs/poisoned/` is found.
 The hidden text is shown escaped and truncated, never rendered. In `aisec watch`, a `scan-docs` collector.
 
+**What it does not read is said.** A model that takes images reads the text in them; this scan reads text only and
+has no OCR engine. Image files, the images a document shows, and PDF or office documents are counted and named,
+as two findings of level info (`not-tested:docs-images`, `not-tested:docs-formats`): no finding about them does not
+mean there is none.
+
+```text
+3 document(s): 0 finding(s) -> out/docs.json (feed it to `aisec run -i`)
+  not looked at: Images were not read: 2 image file(s), 4 image(s) shown by 2 document(s)
+  not looked at: 2 document(s) of a format that is not read (1 .docx, 1 .pdf)
+```
+
 ## 30. AWS AI services (SageMaker, Bedrock)
 
 `aisec recon aws` also reads the AI services of the region (read-only, like the rest):

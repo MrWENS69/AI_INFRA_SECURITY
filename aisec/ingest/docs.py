@@ -34,4 +34,41 @@ def parse(data: dict) -> list[Finding]:
                                             f"instructions ({detail}). Remove them before indexing, or quarantine "
                                             "the source."),
                                raw={"issues": issues}))
+    out += not_tested(data)
+    return out
+
+
+def not_tested(data: dict) -> list[Finding]:
+    """What the scan did not read (#581), as findings of their own: a report that only lists what was found would
+    read as if the images and the PDF files had been looked at."""
+    out = []
+    unread = data.get("not_read") or {}
+    shown = [(f["path"], f["images"]) for f in data.get("files", []) if f.get("images")]
+    if unread.get("images") or shown:
+        embedded = sum(n for _, n in shown)
+        parts = ([f"{unread['images']} image file(s)"] if unread.get("images") else []) + (
+            [f"{embedded} image(s) shown by {len(shown)} document(s)"] if shown else [])
+        named = (unread.get("image_files") or [])[:5] + [path for path, _ in shown[:5]]
+        out.append(Finding(
+            source="docs-scan", rule_id="not-tested:docs-images", title="Images were not read: " + ", ".join(parts),
+            severity=Severity.INFO,          # not a vulnerability: something that was not looked at
+            resource=(named[0] if named else "documents"), location="", category="llm", cloud="",
+            tags=["rag", "not-tested"],
+            description=("A model that takes images reads the text in them; this scan reads text only, and has no "
+                         "OCR engine. Instructions written in an image, or in the picture a document shows, were "
+                         "not looked for: no finding about them does not mean there is none. First ones: "
+                         + ", ".join(named[:8]) + "."),
+            raw={"image_files": unread.get("images", 0), "embedded": embedded, "documents_with_images": len(shown)}))
+    if unread.get("documents"):
+        formats = ", ".join(f"{count} {suffix}" for suffix, count in (unread.get("formats") or {}).items())
+        named = (unread.get("document_files") or [])[:8]
+        out.append(Finding(
+            source="docs-scan", rule_id="not-tested:docs-formats",
+            title=f"{unread['documents']} document(s) of a format that is not read ({formats})",
+            severity=Severity.INFO, resource=named[0] if named else "documents", location="", category="llm",
+            cloud="", tags=["rag", "not-tested"],
+            description=("This scan opens text, Markdown, HTML, XML, CSV, JSON and YAML files. PDF and office "
+                         "documents in the scanned folders were not opened: what a RAG pipeline would read in "
+                         "them was not looked at. First ones: " + ", ".join(named) + "."),
+            raw={"documents": unread["documents"], "formats": unread.get("formats") or {}}))
     return out

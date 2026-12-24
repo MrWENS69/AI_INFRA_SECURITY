@@ -11,6 +11,10 @@ minor version may change Python import paths, never the command line without a n
   (its name and its content); each becomes a file of `/config/config.d/` in the pod, read after `aisec.yaml`. A name
   that cannot be a file of that folder, or a fragment that is not a mapping, fails the render. Checked on a real
   cluster by the chart's job. (#602)
+- **`aisec scan docs` says what it did not read.** Image files, the images a document shows, and PDF or office
+  documents were left out in silence, so a clean result read as a clean folder. They are now counted and named:
+  `not-tested:docs-images` and `not-tested:docs-formats` (info), in the command's output and in the report. A model
+  that takes images reads the text in them; this scan has no OCR engine. (#581)
 
 ### Changed
 

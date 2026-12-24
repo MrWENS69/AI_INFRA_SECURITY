@@ -351,9 +351,13 @@ def cmd_scan_docs(args) -> int:
     inv = scan_docs.scan(args.paths)
     out = _write(args.out, inv)
     findings = docs.parse(inv)
-    print(f"{len(inv['files'])} document(s): {len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
-    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+    untested = [f for f in findings if f.rule_id.startswith("not-tested:")]
+    found = [f for f in findings if f not in untested]
+    print(f"{len(inv['files'])} document(s): {len(found)} finding(s) -> {out} (feed it to `aisec run -i`)")
+    for f in sorted(found, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)} ({sanitize.terminal(f.location)})")
+    for f in untested:      # what was in the folders and was not read: said, never left out
+        print(f"  not looked at: {sanitize.terminal(f.title)}")
     return _status(findings, args.fail_on, 1 if any(f.severity >= f.severity.HIGH for f in findings) else 0)
 
 

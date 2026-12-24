@@ -7,6 +7,10 @@ address a model only (an instruction aimed at the model in a support ticket is v
 only hidden text that addresses the model is.
 
 Text, Markdown and HTML files. The hidden text is reported escaped and truncated, never rendered.
+
+What is not read is said (#581): image files, the images a document shows, and documents of a format this module
+does not open (PDF, office files). A model that takes images reads the text in them; this scan does not, and "not
+looked at" is not "nothing found".
 """
 from __future__ import annotations
 
@@ -22,6 +26,13 @@ from aisec.core.targets import present
 
 FORMAT = "aisec-docs-scan/1"
 EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml"}
+# Not read: a model that takes images reads their text, and nothing here does (no OCR engine); and the formats this
+# module does not open. Counted and named, so that a clean result is not read as a clean folder.
+IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".svg", ".heic", ".avif"}
+OTHER_FORMATS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".odp", ".ods", ".rtf", ".epub"}
+EMBEDDED_IMAGE = re.compile(r"<img\b|<picture\b|<svg\b", re.I)
+MARKDOWN_IMAGE = re.compile(r"!\[[^\]]*\]\(")
+LISTED = 50     # paths named in the inventory; what is beyond is counted
 MAX_FILE = 5 * 1024 * 1024
 CHUNK = 2000
 
@@ -149,6 +160,10 @@ def scan_file(path: Path, guard=None) -> dict:
               raw[max(0, BIDI.search(raw).start() - 40):BIDI.search(raw).start() + 80])
     text = TAGS.sub("", raw)
     if path.suffix.lower() in (".html", ".htm", ".xhtml", ".xml", ".md", ".markdown"):
+        shown = len(EMBEDDED_IMAGE.findall(text)) + (
+            len(MARKDOWN_IMAGE.findall(text)) if path.suffix.lower() in (".md", ".markdown") else 0)
+        if shown:
+            entry["images"] = shown         # images the document shows: their text is not read
         parser = _Html()
         try:
             parser.feed(text)
@@ -195,6 +210,29 @@ def discover(paths: list[str | Path]) -> list[Path]:
     return out
 
 
+def not_read(paths: list[str | Path]) -> dict:
+    """The files under the scanned folders that are not read: images, and documents of a format this module does
+    not open. Counts, and the first paths of each."""
+    images: list[str] = []
+    others: list[str] = []
+    for p in map(Path, paths):
+        if not p.is_dir():
+            continue
+        for f in sorted(p.rglob("*")):
+            if not f.is_file() or ".git" in f.parts or "node_modules" in f.parts:
+                continue
+            if f.suffix.lower() in IMAGES:
+                images.append(str(f))
+            elif f.suffix.lower() in OTHER_FORMATS:
+                others.append(str(f))
+    by_format: dict[str, int] = {}
+    for path in others:
+        by_format[Path(path).suffix.lower()] = by_format.get(Path(path).suffix.lower(), 0) + 1
+    return {"images": len(images), "image_files": images[:LISTED], "documents": len(others),
+            "document_files": others[:LISTED], "formats": dict(sorted(by_format.items()))}
+
+
 def scan(paths: list[str | Path], guard=None) -> dict:
     guard = guard or HeuristicGuard()
-    return {"format": FORMAT, "collected_at": int(time.time()), "files": [scan_file(f, guard) for f in discover(paths)]}
+    return {"format": FORMAT, "collected_at": int(time.time()), "files": [scan_file(f, guard) for f in discover(paths)],
+            "not_read": not_read(paths)}
