@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.2 - 2026-12-24 - Pages and inputs made to be read by an AI agent, not by a person
+
+Helm chart 0.3.35 (appVersion 0.7.2).
+
+**What changes for a deployment**: `aisec scan docs`, and the `scan-docs` collector, can report two findings more
+on documents that hold a lure for AI agents or a link that opens an assistant with a prompt already written. The
+two other additions are options and change nothing until they are asked for (`--plant-url` of `aisec fuzz llm`,
+`--ai-cloaking` of `aisec recon web`). Nothing else changes for an existing configuration.
+
 ### Added
 
 - **`aisec fuzz llm --plant-url`: a text left through the application's other way in, read later.** Two cases for a
