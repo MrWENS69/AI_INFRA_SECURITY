@@ -23,8 +23,18 @@ minor version may change Python import paths, never the command line without a n
   verified is asked nothing and given no token. A 403 is never read as "no audit device". Each rule reads what a real server
   answered in that state (`scripts/secret_store_lab.sh`; OpenBao in the CI). (#592)
 
+- **The image is built from the parts you choose** (`deploy/Containerfile`): `WITH_AWS`, `WITH_ANTHROPIC` and
+  `WITH_MCP` join the arguments of the scanners. The defaults are unchanged. `WITH_AWS=0 WITH_ANTHROPIC=0
+  WITH_NUCLEI=0` gives the light image (a host, its containers, what AI agents are given), which is published beside
+  the other one: `ghcr.io/mrwens69/aisec:<version>-light`, `:latest-light`, `:light`. The CI builds both on amd64
+  and arm64 and runs `aisec doctor` in each. (#590)
+
 ### Fixed
 
+- **A part that is not installed is named, and is no longer a traceback.** `aisec recon aws` without boto3 ended in
+  `ModuleNotFoundError`. A command, a scheduled collector or `aisec doctor` now says which part is missing, what
+  needs it, and how to get it (the extra, and the build argument of the image), and the command exits 2. A
+  configuration that schedules a collector the installation cannot run is a failing check of `aisec doctor`. (#590)
 - An address of `100.64.0.0/10` (RFC 6598: carrier NAT, mesh VPNs) is no longer taken for a public address: a
   database bound to one was reported as listening on a public address. (#592)
 

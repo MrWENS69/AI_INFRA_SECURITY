@@ -46,6 +46,7 @@ import time
 from pathlib import Path
 
 from aisec.collectors.base import Context, get, last_run
+from aisec.core import components
 from aisec.core.sanitize import slack
 
 log = logging.getLogger(__name__)
@@ -107,6 +108,8 @@ def run_collectors(config, kb, now: float | None = None, notifier=None, force: b
             kb.log(None, "collector", f"{name}:done", {"output": str(out) if collector.records_output else ""})
             log.info("collector %s done", name)
         except Exception as exc:  # noqa: BLE001 - one broken collector must not stop the loop
+            if isinstance(exc, ModuleNotFoundError) and components.missing(exc.name):
+                exc = RuntimeError(components.missing(exc.name))    # which part is missing, and how to get it (#590)
             kb.log(None, "collector", f"{name}:error", {"error": str(exc)[:500]})
             log.warning("collector %s failed: %s", name, exc)
             state = next((h for h in health(config, kb) if h["name"] == name), None)

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
 from aisec.collectors.web.recon import NotReached, unreachable
+from aisec.core import components
 from aisec.core.scope import check_target
 
 NUCLEI_VERSION = "3.11.1"
@@ -48,7 +49,7 @@ def update_templates(templates: str | Path, nuclei: str | None = None, max_age_h
     """Install / update nuclei-templates into a writable folder (the data volume), at most once per max_age."""
     nuclei = nuclei or shutil.which("nuclei")
     if not nuclei:
-        raise FileNotFoundError("nuclei not found: install the pinned release (docs, section 22)")
+        raise FileNotFoundError(f"{components.missing('nuclei')} Outside the image: the pinned release (docs, section 22)")
     folder = Path(templates)
     marker = folder / ".aisec-updated"
     if marker.exists() and time.time() - marker.stat().st_mtime < max_age_hours * 3600:
@@ -77,7 +78,7 @@ def scan(urls: list[str], out: str | Path, scope: list[str], authorized: bool, t
         check_target(url, scope, authorized)  # before anything is sent
     nuclei = nuclei or shutil.which("nuclei")
     if not nuclei:
-        raise FileNotFoundError("nuclei not found: install the pinned release (docs, section 22)")
+        raise FileNotFoundError(f"{components.missing('nuclei')} Outside the image: the pinned release (docs, section 22)")
     urls = [url for url in urls if url not in skip]
     gone = not_reached(urls)
     if gone or not urls:
