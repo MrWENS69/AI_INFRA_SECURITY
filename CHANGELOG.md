@@ -13,6 +13,10 @@ minor version may change Python import paths, never the command line without a n
   files that instruct coding agents, Hugging Face repositories, training runs and the dashboard were in none of
   them. A page "Modules" is new. A test now fails when a `scan` or `recon` command, or a module, is named nowhere
   in the wiki. (#657)
+- The field-testing guide is the one for this version: each test names the ticket it feeds, the AWS test names
+  the right one, and it now has a test for a GCP project and an Azure subscription, a Windows machine, a first
+  configuration from `aisec init` to the dashboard, the lookup of every version, cloud logs and a training run,
+  each with what to send back and what never to send. (#659)
 
 ## v0.7.7 - 2026-12-25 - A training run read from outside: what changed since the record you approved
 
