@@ -5,6 +5,16 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.7 - 2026-12-25 - A training run read from outside: what changed since the record you approved
+
+Helm chart 0.3.40 (appVersion 0.7.7).
+
+**What changes for a deployment**: nothing unless you turn it on. A new collector, `scan-training`, reads a
+training run (its data files, its code and configuration, the numbers it writes) against a record you write once
+with `aisec scan training ... --write-baseline`; the module "Models, documents and training data given to AI"
+(`ai-data`) proposes it. A cycle never writes a record by itself, and a record that cannot be read makes the
+collector fail. (#654)
+
 ### Added
 
 - `aisec scan training` reads a training run from outside and says what changed since the record you approved
