@@ -302,6 +302,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # On main the pull failed three times in 45 seconds, 40 seconds after the job started: the engine of the
+      # machine was not answering (no docker_engine pipe). Trying a pull again does not help then: the engine is
+      # asked first, started if its service is stopped, and waited for (#414).
+      - name: The container engine of the machine, started if it is not, and waited for
+        shell: powershell
+        # "Continue": Windows PowerShell 5.1 turns what a program writes on its error stream into an error when
+        # that stream is redirected, and the engine that does not answer yet writes there at each try
+        run: |
+          $ErrorActionPreference = "Continue"
+          $service = Get-Service -Name docker -ErrorAction SilentlyContinue
+          if ($null -eq $service) { Write-Output "docker service: none on this machine" }
+          else {
+            Write-Output "docker service: status=$($service.Status) start=$($service.StartType)"
+            if ($service.Status -ne "Running") { Start-Service -Name docker; Write-Output "docker service: started here" }
+          }
+          $answered = $false
+          foreach ($try in 1..30) {
+            $version = docker version --format "{{.Server.Version}}" 2>$null
+            if ($LASTEXITCODE -eq 0) { $answered = $true; Write-Output "engine answers at try ${try}: $version"; break }
+            Start-Sleep -Seconds 4
+          }
+          if (-not $answered) {
+            Write-Output "the engine did not answer in two minutes: $((Get-Service -Name docker -ErrorAction SilentlyContinue).Status)"
+            exit 1
+          }
       - name: Pull the image, trying again if the registry does not answer
         shell: bash
         run: scripts/pull_image.sh "$SERVERCORE_IMAGE"
