@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.8 - 2026-12-25 - Eight fixes from a field test on a real machine
+
+Helm chart 0.3.41 (appVersion 0.7.8).
+
+**What changes for a deployment**: four things a run shows differently. The title of a
+`host-sensitive-port-public` finding names a service only when the program that holds the port was seen:
+otherwise it reads "Port N listens on a public address (usually: ...)", and a port held by another program is
+medium at most; the rule id does not change. The findings on `sshd` settings are low on a host where nothing
+listens on its port. `aisec watch` prints a line per cycle. A command that may not write where it was pointed
+exits 2 with one line, where it ended in a traceback and exit 1. No exit code of a scan command changes.
+(#672)
+
 ### Fixed
 
 - **`aisec scan docs` missed an instruction written with invisible characters inside its words.** A field test on
