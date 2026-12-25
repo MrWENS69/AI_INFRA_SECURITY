@@ -1,0 +1,43 @@
+# Modules
+
+What aisec watches is turned on one module at a time. A module is a group of collectors with what it needs and the
+few lines of configuration that turn it on.
+
+```bash
+aisec modules                       # every module, its state in your configuration and on this machine
+aisec modules show containers       # what it covers and needs, and its fragment
+aisec modules enable secret-store   # writes one file in config.d/ (never over a file that exists)
+aisec init --profile host           # a first configuration from a profile
+aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth adding here, with the evidence
+```
+
+| Module | What it covers |
+|---|---|
+| `intel` | CISA KEV, EPSS and public exploits; an alert when an open finding's CVE becomes exploited |
+| `known-vulnerabilities` | every product version in your inventories against OSV, and new CISA KEV entries against what runs |
+| `host` | read-only checks over SSH, Linux and Windows: services, accounts, updates, hardening, containers |
+| `containers`, `images` | known vulnerabilities of the images that run and of lockfiles; Trivy on the images you list |
+| `secret-store` | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices |
+| `ai-agents` | MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI |
+| `ai-data` | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run |
+| `ai-traffic` | logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces |
+| `web`, `web-nuclei`, `web-zap` | your sites seen from outside; nuclei templates; ZAP's passive scan |
+| `network` | a TCP connect scan of the ranges you own |
+| `k8s`, `k8s-kubescape` | a cluster and its attack paths, admission policies that do not hold; the NSA and CIS frameworks |
+| `runtime-falco` | the new lines of a Falco log at each cycle |
+| `cloud-aws`, `cloud-gcp`, `cloud-azure` | read-only inventory of an account, a project, a subscription, and its attack paths |
+| `cloud-logs` | AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder |
+| `code`, `code-secrets` | Semgrep profiles and Trivy on infrastructure as code; TruffleHog on every commit |
+| `github` | branch rules, the Actions token, deploy keys, webhooks, security alerts |
+
+**Read-only or active.** A read-only module reads files, an API or a host with read commands. An active one sends
+requests to a target you name, and needs `authorized: true`: you own the target, or you have written permission.
+No fragment is ever written with it.
+
+**Nothing is installed for you.** A module that needs Trivy or boto3 says the command, or the build argument of the
+image, that brings it.
+
+The full table, each module's needs and its fragment: [docs/MODULES.md](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/MODULES.md) (generated from
+the code). How to start: [`aisec init`](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#start-from-aisec-init),
+[modules](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#modules-what-else-aisec-can-watch),
+[the radar](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#the-module-radar-what-runs-here-that-nothing-watches-yet).

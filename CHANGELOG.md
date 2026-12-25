@@ -8,6 +8,11 @@ minor version may change Python import paths, never the command line without a n
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.7.
+- The wiki says what the tool does today. Its pages, published from `docs/wiki/`, had not changed since v0.3.x:
+  the six ways to install, the modules and `aisec init`, GCP, Azure and Windows hosts, cloud and network logs, the
+  files that instruct coding agents, Hugging Face repositories, training runs and the dashboard were in none of
+  them. A page "Modules" is new. A test now fails when a `scan` or `recon` command, or a module, is named nowhere
+  in the wiki. (#657)
 
 ## v0.7.7 - 2026-12-25 - A training run read from outside: what changed since the record you approved
 

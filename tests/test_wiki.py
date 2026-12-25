@@ -28,6 +28,28 @@ def test_links_resolve(page):
             assert anchor in {_anchor(h) for h in headings}, f"{page.name}: no #{anchor} in {path}"
 
 
+def _subcommands(name: str) -> list[str]:
+    import argparse
+
+    from aisec.cli import build_parser
+
+    top = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+    inner = next(a for a in top.choices[name]._actions if isinstance(a, argparse._SubParsersAction))
+    return sorted(inner.choices)
+
+
+def test_every_scan_and_recon_command_and_every_module_is_named_in_the_wiki():
+    """The wiki fell five minor versions behind once (#657): a new command or module that no page names fails
+    here, in the pull request that adds it."""
+    from aisec.core import modules
+
+    everything = "\n".join(p.read_text() for p in WIKI.glob("*.md"))
+    missing = [f"aisec {group} {sub}" for group in ("scan", "recon") for sub in _subcommands(group)
+               if f"aisec {group} {sub}" not in everything]
+    missing += [f"module {m.id}" for m in modules.modules() if f"`{m.id}`" not in everything]
+    assert not missing, f"docs/wiki names none of: {missing}"
+
+
 def test_every_page_is_in_the_sidebar_and_every_guide_is_reachable():
     sidebar = (WIKI / "_Sidebar.md").read_text()
     linked = {t.strip().replace(" ", "-") for t in re.findall(r"\[\[([^\]|]+)\]\]", sidebar)}

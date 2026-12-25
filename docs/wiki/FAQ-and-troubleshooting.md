@@ -12,6 +12,16 @@ that you own it or have written permission.
 **`aisec run` says "unknown keys" for a collector.** A typo in a `collect:` entry; the message lists the accepted
 keys.
 
+**A command exits 2 and says "nothing was looked at".** It could read none of what it was given (a path that does
+not exist, a target that did not answer, a record that cannot be read). That is on purpose: no result is not a
+pass. The message names what was not read.
+
+**The report shows `not-tested:` findings.** They list what a run could not check (a tool that is not installed, a
+file without the fields a rule needs, a part of a host that did not answer). They are information, not alarms.
+
+**Which optional tool do I lack?** `aisec doctor` for this machine, `aisec modules` per module: each names the
+command that brings what is missing.
+
 **A finding is wrong.** Open an issue with the "False positive or missed detection" form; remove account ids,
 hostnames, IP addresses and secrets first. To silence it meanwhile: accepted risks as code (`.aisec/accepted.yaml`)
 or an OpenVEX statement.

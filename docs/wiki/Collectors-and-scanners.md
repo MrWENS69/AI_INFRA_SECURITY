@@ -1,23 +1,35 @@
 # Collectors and scanners
 
 Read-only collectors fetch an inventory or run a scanner; every output becomes findings in one model, triaged
-together. In `aisec watch` they run on a schedule (`collect:` in the configuration).
+together. In `aisec watch` and `aisec collect` they run on a schedule (`collect:` in the configuration, or one file
+per module in `config.d/`: see [[Modules]]).
 
 | Target | Command / collector | What it finds |
 |---|---|---|
-| AWS | `aisec recon aws` / `recon-aws` | the cheapest attack paths from the internet to admin, data and secrets (IAM evaluated like AWS), crown jewels first (`--crown-jewel`, `crown_jewels:`), proven step by step on the labs (`aisec paths --validate`), SageMaker / Bedrock posture; explore them in BloodHound CE with `aisec export bloodhound` |
-| Kubernetes | `aisec recon k8s` / `recon-k8s` | exposed services, service-account tokens, RBAC escalation, node escape (admission control), NetworkPolicies, exposed AI workloads; EKS paths into the AWS account; Kubescape reports (NSA / CIS) read too |
-| Linux hosts | `aisec recon host` / `recon-host` | SSH, patching, Nginx / TLS, backups, Docker and Podman containers (read-only over SSH) |
-| Networks | `aisec scan network` / `scan-network` | what really answers on authorized ranges (TCP connect, scope-guarded), ports the security groups do not open, added to the attack graph |
-| Websites | `aisec recon web`, `aisec scan nuclei` | TLS, headers, exposed `.git` / `.env`, keys in JavaScript, open model APIs and MCP servers, nuclei templates |
-| Code | `aisec sast` / `sast` | Semgrep profiles (PHP with Laravel / Symfony / WordPress, JavaScript / TypeScript, Go, Java, shell, LLM applications, MCP servers; `auto` picks them) on a project in place; ShellCheck and TruffleHog (secrets in the git history) reports read too |
-| Dependencies, images | `aisec research sbom` / `sbom` | OSV and Trivy advisories for SBOMs, lockfiles and the images that run |
+| AWS | `aisec recon aws` / `recon-aws` | the cheapest attack paths from the internet to admin, data and secrets (IAM evaluated like AWS), crown jewels first, proven step by step on the labs (`aisec paths --validate`), SageMaker / Bedrock posture; explore them in BloodHound CE with `aisec export bloodhound` |
+| GCP | `aisec recon gcp` / `recon-gcp` | role definitions, firewall rules and policies, service accounts, and the paths they open ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#gcp-projects-aisec-recon-gcp)) |
+| Azure | `aisec recon azure` / `recon-azure` | role assignments, security groups, managed identities, Microsoft Entra ID included ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#azure-subscriptions-aisec-recon-azure)) |
+| Kubernetes | `aisec recon k8s` / `recon-k8s`, `aisec scan kubescape`, `aisec fuzz k8s` | exposed services, service-account tokens, RBAC escalation, node escape, admission policies that do not hold, NetworkPolicies, exposed AI workloads; EKS paths into the AWS account; the NSA / CIS frameworks (Kubescape); Kyverno policies checked against risky pod shapes |
+| Linux hosts | `aisec recon host` / `recon-host` | SSH, patching, Nginx / TLS, backups, containers, and the host's own hardening: accounts, sudo, cron, kernel settings, set-user-ID programs no package installed (read-only over SSH, no `sudo`) |
+| Windows hosts | `aisec recon host --local`, or over SSH | services, shares, SMB, WinRM, Remote Desktop, firewall, credential and elevation settings, Microsoft Defender, scheduled tasks; the security updates that are missing, from Microsoft's own documents ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#windows-hosts-the-inventory)) |
+| Networks | `aisec recon net`, `aisec scan network` / `scan-network` | what really answers on authorized ranges and what it is (TCP connect, scope-guarded), ports the security groups do not open, added to the attack graph |
+| Websites | `aisec recon web` / `recon-web`, `aisec scan nuclei`, `aisec scan zap` | TLS, headers, exposed `.git` / `.env`, keys in JavaScript, open model APIs and MCP servers, AI services that answer without credentials, CMS versions and their known vulnerabilities, nuclei templates, ZAP's passive scan |
+| Code | `aisec sast` / `sast`, `aisec scan iac`, `aisec scan secrets` | Semgrep profiles (PHP with Laravel / Symfony / WordPress, JavaScript / TypeScript, Go, Java, shell, LLM applications, MCP servers, AI infrastructure in Terraform, AI container images; `auto` picks them); Trivy on Dockerfiles, manifests, Helm charts and Terraform; TruffleHog on every commit (a raw secret is never kept) |
+| Dependencies, images | `aisec research sbom` / `sbom`, `aisec scan image` / `scan-image` | OSV and Trivy advisories for SBOMs, lockfiles and the images that run; releases recorded as malicious |
+| Everything that has a version | `aisec research versions` / `version-match` | each product version an inventory shows (a site, a pod, a host's packages, a Windows build) looked up in OSV or in the vendor's own data: the safety net over the targeted checks ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#known-vulnerabilities-of-everything-that-has-a-version-aisec-research-versions)) |
 | New exploited CVEs | `aisec research gaps` / `kev-match` | KEV entries of the last 30 days that match what runs, and what aisec cannot detect yet |
 | Threat intelligence | `aisec intel update` / `intel` | CISA KEV, EPSS, public exploits (Metasploit, Exploit-DB, nuclei), NVD, GitHub advisories |
-| Runtime | `falco-log`, `mcp-gateway-log`, `llm-gateway-log` | Falco alerts, the MCP gateway's decisions, LLM gateway traffic |
+| Source control | `aisec recon github` / `github-posture` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open security alerts |
+| Secret stores | `aisec recon vault` / `recon-vault` | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices |
+| Cloud and network logs | `aisec ingest <file or folder>` / `cloud-logs` | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Bedrock model invocation logs, DNS query logs, VPC Flow Logs: who ran which model, and what is new or odd ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#cloud-audit-logs-aws-cloudtrail-for-amazon-bedrock)) |
+| Runtime | `falco-log`, `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log` | Falco alerts, the MCP gateway's decisions, LLM gateway traffic, OpenTelemetry GenAI traces; the same attacks as Sigma rules for a SIEM (`aisec export sigma`) |
 
 Other scanners' outputs are ingested as they are: Prowler, Semgrep, Trivy, Snyk, any SARIF, Cloud Custodian, garak,
-promptfoo, PyRIT, nuclei.
+promptfoo, PyRIT, nuclei, Kubescape, KubeHound, TruffleHog.
 
-Active checks (fuzzers, nuclei, web checks, remote MCP servers) only target lab hosts unless a host is listed in the
-scope **and** `--authorized` confirms written permission. Details: [docs/GETTING-STARTED.md](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md).
+**No result is not a pass.** A command that could look at nothing says "nothing was looked at" and exits 2; what a
+run could not check is reported as a `not-tested:` finding.
+
+**Active checks** (fuzzers, nuclei, web checks, network scans, remote MCP servers) only target lab hosts unless a
+host is listed in the scope **and** `--authorized` confirms written permission. Details:
+[docs/GETTING-STARTED.md](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md).
