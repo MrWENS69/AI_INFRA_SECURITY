@@ -45,10 +45,22 @@ def _write(out_arg: str, inv: dict) -> str:
     return str(write_inventory(out_arg, inv))
 
 
+# What a scan command exits with when --fail-on is not given. Most exit 0 whatever they found: they report, and
+# the pipeline decides with --fail-on. Two fail by themselves, on what is never wanted: `scan docs` on a finding
+# that reaches high, `scan model` on a file that would run code. All exit 2 when nothing was looked at.
+FAIL_ON = ("exit 1 when a finding reaches this severity (without it: exit 0 whatever is found, 2 when nothing was "
+           "looked at)")
+
+
 def _status(findings, fail_on: str | None, default: int) -> int:
-    """``--fail-on <severity>``: 1 when a finding reaches it; without it, the command's own rule (``default``)."""
+    """``--fail-on <severity>``: 1 when a finding reaches it; without it, the command's own rule (``default``). A
+    command that exits 0 on a high finding says so, on the error stream: a field test read that 0 as a pass
+    (#668)."""
     if fail_on:
         return 1 if any(f.severity >= Severity.parse(fail_on) for f in findings) else 0
+    if default == 0 and any(f.severity >= Severity.HIGH for f in findings):
+        print("note: the exit code is 0 although a finding reaches high. `--fail-on high` makes this command fail "
+              "on it.", file=sys.stderr)
     return default
 
 
@@ -652,7 +664,7 @@ def register(sub) -> None:
                     help="prompt-injection guard run on each description")
     sm.add_argument("--out", default="out/mcp-inventory.json")
     sm.add_argument("--fail-on", choices=[s.label for s in Severity],
-                    help="exit 1 when a finding reaches this severity")
+                    help=FAIL_ON)
     sm.set_defaults(fn=cmd_scan_mcp)
 
     smo = scs.add_parser("model", help="model files that run code on load (pickle, PyTorch, joblib, npy; never loaded), "
@@ -666,14 +678,15 @@ def register(sub) -> None:
                                      "since the previous run")
     smo.add_argument("--out", default="out/model-scan.json")
     smo.add_argument("--fail-on", choices=[s.label for s in Severity],
-                    help="exit 1 when a finding reaches this severity")
+                    help="exit 1 when a finding reaches this severity (without it: exit 1 when a file would run "
+                         "code, 2 when nothing was looked at)")
     smo.set_defaults(fn=cmd_scan_model)
 
     swf = scs.add_parser("workflows", help="AI agents in GitHub Actions that untrusted people can trigger")
     swf.add_argument("paths", nargs="*", help="repositories, workflow folders or files (default: the current folder)")
     swf.add_argument("--out", default="out/workflow-scan.json")
     swf.add_argument("--fail-on", choices=[s.label for s in Severity],
-                    help="exit 1 when a finding reaches this severity")
+                    help=FAIL_ON)
     swf.set_defaults(fn=cmd_scan_workflows)
 
     for kind, help_text, target_help in (
@@ -684,7 +697,7 @@ def register(sub) -> None:
         st = scs.add_parser(kind, help=help_text)
         st.add_argument("targets", nargs="+", help=target_help)
         st.add_argument("--out", default=f"out/{kind}-findings.json")
-        st.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+        st.add_argument("--fail-on", choices=[s.label for s in Severity], help=FAIL_ON)
         st.set_defaults(fn=cmd_scan_trivy, kind=kind)
 
     ssec = scs.add_parser("secrets", help="TruffleHog on repositories (every commit) or folders; live credentials "
@@ -692,13 +705,13 @@ def register(sub) -> None:
     ssec.add_argument("paths", nargs="+", help="git repositories or folders")
     ssec.add_argument("--no-verification", action="store_true", help="do not ask the providers (offline)")
     ssec.add_argument("--out", default="out/secrets-findings.json")
-    ssec.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    ssec.add_argument("--fail-on", choices=[s.label for s in Severity], help=FAIL_ON)
     ssec.set_defaults(fn=cmd_scan_secrets)
     sks = scs.add_parser("kubescape", help="Kubescape on a cluster (NSA, MITRE, CIS frameworks), read-only, results kept local")
     sks.add_argument("--framework", action="append", help="nsa (default), mitre, cis-v1.10.0, allcontrols; repeatable")
     sks.add_argument("--kubeconfig", help="default: the current kubeconfig")
     sks.add_argument("--out", default="out/kubescape-findings.json")
-    sks.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    sks.add_argument("--fail-on", choices=[s.label for s in Severity], help=FAIL_ON)
     sks.set_defaults(fn=cmd_scan_kubescape)
 
     szap = scs.add_parser("zap", help="OWASP ZAP baseline (passive rules, ZAP's pinned image with Docker / Podman)")
@@ -708,7 +721,7 @@ def register(sub) -> None:
     szap.add_argument("--minutes", type=int, default=1, help="spider time (default 1)")
     szap.add_argument("--work-dir", default="out/zap", help="where ZAP writes its report")
     szap.add_argument("--out", default="out/zap-findings.json")
-    szap.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    szap.add_argument("--fail-on", choices=[s.label for s in Severity], help=FAIL_ON)
     szap.set_defaults(fn=cmd_scan_zap)
 
     snet = scs.add_parser("network", help="TCP connect scan of authorized ranges: what really answers, and where it "
@@ -724,7 +737,7 @@ def register(sub) -> None:
                                                 "open, and add them to the attack graph")
     snet.add_argument("--cloud-out", help="with --cloud-inventory: write the inventory with the observed ports here")
     snet.add_argument("--out", default="out/network-inventory.json")
-    snet.add_argument("--fail-on", choices=[s.label for s in Severity], help="exit 1 when a finding reaches this severity")
+    snet.add_argument("--fail-on", choices=[s.label for s in Severity], help=FAIL_ON)
     snet.set_defaults(fn=cmd_scan_network)
 
     sag = scs.add_parser("agents", help="dangerous switches in agent framework code and configuration "
@@ -732,7 +745,7 @@ def register(sub) -> None:
     sag.add_argument("paths", nargs="*", help="projects, folders or files (default: the current folder)")
     sag.add_argument("--out", default="out/agent-scan.json")
     sag.add_argument("--fail-on", choices=[s.label for s in Severity],
-                     help="exit 1 when a finding reaches this severity")
+                     help=FAIL_ON)
     sag.set_defaults(fn=cmd_scan_agents)
 
     sac = scs.add_parser("agent-config", help="the files that instruct coding agents (AGENTS.md, CLAUDE.md, rules, "
@@ -744,7 +757,7 @@ def register(sub) -> None:
                      help="paths to leave out, relative to the project (e.g. 'tests/fixtures/*'); repeatable")
     sac.add_argument("--out", default="out/agent-config.json")
     sac.add_argument("--fail-on", choices=[s.label for s in Severity],
-                     help="exit 1 when a finding reaches this severity")
+                     help=FAIL_ON)
     sac.set_defaults(fn=cmd_scan_agent_config)
 
     stn = scs.add_parser("training", help="a training run read from outside (its data, its code and configuration, "
@@ -764,7 +777,7 @@ def register(sub) -> None:
     stn.add_argument("--write-baseline", metavar="FILE", help="record the run as read, as the approved one")
     stn.add_argument("--out", default="out/training.json")
     stn.add_argument("--fail-on", choices=[s.label for s in Severity],
-                     help="exit 1 when a finding reaches this severity")
+                     help=FAIL_ON)
     stn.set_defaults(fn=cmd_scan_training)
 
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
@@ -775,7 +788,8 @@ def register(sub) -> None:
                           "image); exit 2 when it is not installed")
     sdo.add_argument("--out", default="out/docs-scan.json")
     sdo.add_argument("--fail-on", choices=[s.label for s in Severity],
-                    help="exit 1 when a finding reaches this severity")
+                    help="exit 1 when a finding reaches this severity (without it: exit 1 when a finding reaches "
+                         "high, 2 when nothing was looked at)")
     sdo.set_defaults(fn=cmd_scan_docs)
 
     sa = sub.add_parser("sast", help="scan another project in place with a Semgrep profile (nothing copied here)")

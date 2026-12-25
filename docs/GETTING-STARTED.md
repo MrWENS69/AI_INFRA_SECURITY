@@ -239,6 +239,22 @@ pipeline passed with nothing to fail on. It still reports what it read, and the 
 could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
 same for a file of its inbox.
 
+**The exit codes of the `aisec scan` commands.** They report; a pipeline decides with `--fail-on <severity>`,
+which makes any of them exit 1 when a finding reaches that severity.
+
+| Without `--fail-on` | Commands |
+|---|---|
+| exit 0 whatever is found | `scan mcp`, `scan agents`, `scan agent-config`, `scan training`, `scan workflows`, `scan image`, `scan iac`, `scan secrets`, `scan kubescape`, `scan zap`, `scan network` |
+| exit 1 when a finding reaches high | `scan docs` |
+| exit 1 when a file would run code | `scan model` |
+| exit 2, with or without it | all of them, when nothing was looked at |
+
+`scan nuclei` has no `--fail-on`: it exits 0, and 2 when a target could not be scanned. Its findings are weighed
+by `aisec run --fail-on`, like those of every inventory and scanner output.
+
+A command of the first row that finds something high says so on the error stream, so that its 0 is not read as a
+pass: `note: the exit code is 0 although a finding reaches high.`
+
 What a run marks as **resolved** is told per input. An input is a scanner output given with `-i`, a file of
 the inbox or the output of a scheduled collector, and it is known by its file name (a collector's output by
 the collector's name). A finding of an earlier run is marked as resolved when the input it came from is read

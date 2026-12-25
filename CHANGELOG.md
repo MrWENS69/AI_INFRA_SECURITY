@@ -33,6 +33,10 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **A scan command that exits 0 on a high finding says so.** Most `aisec scan` commands exit 0 whatever they
+  find unless `--fail-on` is given; `scan docs` and `scan model` fail by themselves. No exit code changes. The
+  help of `--fail-on` now says the rule of its command, the guide has the table, and a command that exits 0 with
+  a finding that reaches high prints a note on the error stream, so that its 0 is not read as a pass. (#668)
 - `aisec scan training` says when a run is given under other paths than its record's: a file that is "not in the
   record" while the record holds a file of the same name elsewhere names that path, and says that a file is
   known by its path. (#667)

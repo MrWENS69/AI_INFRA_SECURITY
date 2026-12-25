@@ -353,3 +353,36 @@ def test_a_run_given_under_other_paths_than_its_record_says_so(tmp_path):
     other.write_text(json.dumps({"text": "a text", "label": "x"}) + "\n")
     inv, _ = training.scan([other], baseline=_record(first))
     assert "known by its path" not in parser.parse(inv)[0].description
+
+
+def test_a_scan_that_exits_0_on_a_high_finding_says_so(tmp_path, capsys, monkeypatch):
+    """Found in a field test: `scan training` exits 0 with a high finding unless --fail-on is given, while
+    `scan docs` fails by itself. Released exit codes are not changed here; the command says what its 0 means (#668)."""
+    monkeypatch.chdir(tmp_path)
+    run = ["--data", "run/data/train.jsonl", "--code", "run/config.json", "--metrics", "run/results/all_results.json"]
+    assert main(["lab", "training", "--out", "run"]) == 0
+    assert main(["scan", "training", *run, "--write-baseline", "record.json"]) == 0
+    assert "note: the exit code is 0" not in capsys.readouterr().err                 # nothing found: nothing to say
+    assert main(["lab", "training", "--out", "run", "--variant", "trigger"]) == 0
+    capsys.readouterr()
+    assert main(["scan", "training", *run, "--baseline", "record.json"]) == 0
+    err = capsys.readouterr().err
+    assert err == ("note: the exit code is 0 although a finding reaches high. `--fail-on high` makes this command fail "
+                   "on it.\n")
+    assert main(["scan", "training", *run, "--baseline", "record.json", "--fail-on", "high"]) == 1
+    assert capsys.readouterr().err == ""                                             # asked: the exit code says it
+    assert main(["lab", "training", "--out", "run", "--variant", "tampered-loss"]) == 0
+    capsys.readouterr()
+    assert main(["scan", "training", *run, "--baseline", "record.json"]) == 0        # a medium finding
+    assert capsys.readouterr().err == ""
+
+
+def test_the_help_of_every_scan_command_says_its_exit_rule(capsys):
+    for command, rule in (("training", "without it: exit 0 whatever is found"),
+                          ("agent-config", "without it: exit 0 whatever is found"),
+                          ("mcp", "without it: exit 0 whatever is found"),
+                          ("docs", "without it: exit 1 when a finding reaches high"),
+                          ("model", "without it: exit 1 when a file would run code")):
+        with pytest.raises(SystemExit):
+            main(["scan", command, "--help"])
+        assert rule in " ".join(capsys.readouterr().out.split()), command
