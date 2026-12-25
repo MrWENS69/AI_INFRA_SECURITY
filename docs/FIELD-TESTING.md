@@ -1,11 +1,23 @@
 # Field testing: what has never run on a real system
 
-Everything below works on the local labs and in CI (500+ tests). What has not happened yet is a run on real
-systems, and every time aisec met a real system so far (a real API server, real Docker / Podman, real models, real
-scanner output) it found bugs the labs hid. These tests are in order of value; each one says what to run, what to
-expect, and what to send back.
+Everything below works on the local labs and in CI (more than 2,100 tests, on real Windows and Linux machines and
+on real clusters). What has not happened yet is a run on your systems, and every time aisec met a real
+system so far (a real API server, real Docker / Podman, real models, real scanner output, a real Windows build) it
+found bugs the labs hid. These tests are in order of value; each one says what to run, what to expect, what to send
+back, and the ticket it feeds.
 
 Read-only throughout: no test here asks you to approve or apply a fix on a production system.
+
+The commands are written for a checkout, with `uv run` in front. Installed from PyPI or Homebrew, the same
+commands run without it.
+
+| Test | Ticket it unblocks |
+|---|---|
+| 1. A real AWS account | #5 |
+| 2. A real GCP project or Azure subscription | #221, then #545 |
+| 3. A real Kubernetes cluster, 4. a Linux server, 7. the MCP gateway, 8. the exports, 9. `aisec watch` | #1 |
+| 5. A Windows machine | #414 |
+| 10. Cloud logs | #583 |
 
 ## What to send back, and what never to send
 
@@ -15,7 +27,7 @@ wrong and why, error messages and tracebacks, how long it took.
 Never send: credentials or tokens, and not the raw inventories or reports either. They hold account ids, ARNs,
 hostnames, IP addresses and user names. Paste a finding's title and your explanation, not the file.
 
-## 1. A real AWS account (read-only) - ticket #39
+## 1. A real AWS account (read-only) - ticket #5
 
 **Why**: the attack graph (IAM evaluated like AWS, network exposure, IMDS, S3, databases, Lambda, AI services) has
 only run on a simulated account.
@@ -39,7 +51,36 @@ user without MFA, an instance with IMDSv1 and an admin role)? Any traceback.
 
 **Do not**: `aisec approvals apply --execute` on this account during the test.
 
-## 2. A real Kubernetes cluster (with nodes)
+## 2. A real GCP project or Azure subscription (read-only) - ticket #221
+
+**Why**: both graphs (who can become which service account or managed identity, and what that reaches) have only
+run on emulators and on the labs of this repository.
+
+**Prerequisites**: for GCP, the roles Viewer and Security Reviewer on the project; for Azure, the Reader role on
+the subscription. A test project or subscription first if you have one.
+
+```bash
+export AISEC_GCP_TOKEN=$(gcloud auth print-access-token)       # or just be logged in with gcloud
+uv run aisec recon gcp --project my-project --out out/gcp.json --paths
+uv run aisec run -i out/gcp.json
+
+export AISEC_AZURE_TOKEN=$(az account get-access-token --resource https://management.azure.com/ --query accessToken --output tsv)
+uv run aisec recon azure --subscription 00000000-0000-0000-0000-000000000000 --out out/azure.json --paths
+uv run aisec run -i out/azure.json
+```
+
+**Expect**: one inventory line, then the attack paths (or none) and a report. What the roles above may not read
+should show as not looked at or as an error, never as "nothing there": tell me if it does not.
+
+**Check**: is every step of a path true in the console? Is an obvious path missing (a service account with a key
+and Owner, a public address on a machine with a powerful identity)? Any traceback, and how long it took.
+
+**One more thing a GCP project can settle (ticket #545)**: aisec does not read the audit logs of Vertex AI yet,
+because no public page shows a real entry. If you use Vertex AI with Data Access audit logs on, open one entry of
+a model call in the Logs Explorer and send back **two values only**: `protoPayload.serviceName` and
+`protoPayload.methodName`. Nothing else of the entry.
+
+## 3. A real Kubernetes cluster (with nodes)
 
 **Why**: the Kubernetes lab is a real API server, but no pod runs on it: no CNI, no kubelet, no workload identity.
 
@@ -66,7 +107,7 @@ otherwise; AI workloads (Ray, Jupyter, model servers) if you run some.
 **Check**: was the CNI detected correctly? A path through a pod that cannot really be reached? A cluster-admin binding
 or an exposed dashboard it missed?
 
-## 3. One of your Linux servers
+## 4. One of your Linux servers
 
 **Why**: the host checks were written on a lab container; real servers have other distributions, firewalls,
 backup tools and container setups.
@@ -83,9 +124,63 @@ uv run aisec run -i out/host.json -i out/web.json
 units, backups, containers (Docker / Podman), TLS and headers of the site.
 
 **Check**: false positives (a port flagged that is filtered upstream, a backup tool not recognized), anything it
-could not read (permission), how long it took.
+could not read (permission), how long it took. The hardening rules (accounts, sudo, cron, kernel settings,
+set-user-ID programs) were written on GitHub's Ubuntu machines and on the official images of five other
+distributions: a rule that fires on a server as its distribution ships it is a bug worth reporting.
 
-## 4. The MCP gateway with a real AI client
+Then look every version up, on this host and on anything else you inventoried:
+
+```bash
+uv run aisec research versions out/host.json out/web.json --out out/versions.json
+uv run aisec run -i out/host.json -i out/web.json -i out/versions.json
+```
+
+**Check**: a package reported as vulnerable that your distribution already fixed (its own security feed says so),
+or one you know is vulnerable that is missing.
+
+## 5. A Windows machine - ticket #414
+
+**Why**: the Windows inventory and the lookup of missing security updates have run on Windows Server 2022 and
+2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** nor on a
+**32-bit Windows**: those two are the most useful here.
+
+On the machine itself, in PowerShell or Windows Terminal:
+
+```bash
+uv run aisec recon host --local --name pc-1 --out out/host.json
+uv run aisec research versions out/host.json --out out/versions.json
+uv run aisec run -i out/host.json -i out/versions.json
+```
+
+**Expect**: services, shares, SMB, WinRM, Remote Desktop, firewall, Microsoft Defender, scheduled tasks; then the
+security updates the build is missing, with the KB to install, or "nothing missing".
+
+**Check and send back**: the Windows edition and build (`winver`), whether the lookup named the product as
+Microsoft does or said it does not know it, any part reported as not looked at, any traceback.
+
+## 6. Your first hour as a new user
+
+**Why**: `aisec init`, the modules, the radar and the dashboard were built and tested by the same hands. Nobody has
+yet started from nothing with them.
+
+Install it the way a user would, not from a checkout: `uv tool install ai-infra-sec`, or
+`brew install MrWENS69/tap/ai-infra-sec`. Homebrew on macOS is checked on `main` and on a schedule, not for each
+pull request: a real Mac is a useful check. Then (without `uv run` once installed that way):
+
+```bash
+uv run aisec doctor
+uv run aisec init --profile host --profile containers
+uv run aisec modules
+uv run aisec doctor --suggest -c config/aisec.yaml
+uv run aisec collect -c config/aisec.yaml
+uv run aisec dashboard --kb data/aisec.db
+```
+
+**Check and send back**: where you had to guess (a message that did not say what to do next, a placeholder you
+did not know how to fill), a module the radar suggested wrongly or should have suggested, what the dashboard
+did not let you find.
+
+## 7. The MCP gateway with a real AI client
 
 **Why**: the gateway was tested with the MCP Python SDK client, not with Claude Desktop, Claude Code, Cursor or VS
 Code.
@@ -108,7 +203,7 @@ if it supports MCP elicitation, and an error otherwise; every decision in the lo
 **Check and send back**: the client and its version, whether it showed the confirmation, any tool that broke
 through the gateway.
 
-## 5. The exports in real tools
+## 8. The exports in real tools
 
 | Export | Command | Check |
 |---|---|---|
@@ -116,7 +211,7 @@ through the gateway.
 | AI bill of materials | `uv run aisec export aibom --repo . --out out/aibom.cdx.json` | accepted by the CycloneDX tool you use; nothing missing from what you know runs |
 | GitHub Security tab | `uv run aisec export sarif --out out/aisec.sarif` | only once the repository is public (or has GitHub Advanced Security) |
 
-## 6. A few days of `aisec watch`
+## 9. A few days of `aisec watch`
 
 **Why**: the always-on loop (collectors, drift, notifications) has never run for days.
 
@@ -130,7 +225,40 @@ Or deploy it with `deploy/` (container image and systemd timer, see the guide).
 **Check after 3 to 7 days**: still running, no collector stuck in error, the trend in the report makes sense (new /
 resolved), notifications useful rather than noisy (how many per day), size of `data/aisec.db`.
 
-## 7. Optional: the prompt-injection guard on real traffic
+## 10. Cloud logs, if you run models in a cloud - ticket #583
+
+**Why**: the rules on cloud logs stand on the vendors' documentation and on recorded examples. Some techniques
+have no rule at all because no real record was available.
+
+```bash
+aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventSource,AttributeValue=bedrock.amazonaws.com > bedrock-events.json
+uv run aisec ingest bedrock-events.json
+```
+
+**Check**: a finding on an identity or a place that is ordinary for you (a false alarm), or a use you know was
+odd that it did not report.
+
+**Send back, names only**: for a record of an agent created in Amazon Bedrock, and for one of a log group, a log
+stream or the objects of a log bucket being deleted: its `eventSource`, its `eventName`, and the names of the
+fields under `requestParameters` (the names, never their values). Never the records themselves.
+
+## 11. A training run of yours (`aisec scan training`)
+
+**Why**: the scan was measured on three public datasets and on one small real fine-tuning run. It has never read
+a pipeline somebody depends on.
+
+```bash
+uv run aisec scan training --data data/train.jsonl --code train/ --metrics results/all_results.json --write-baseline .aisec/training.json
+uv run aisec scan training --data data/train.jsonl --code train/ --metrics results/all_results.json --baseline .aisec/training.json
+```
+
+Record a run you trust, then compare the next one.
+
+**Check and send back**: a "trigger" that is an ordinary new word of your data (how many rows, one label or
+several), a setting reported that changes at every run for a good reason, how long it took for how many rows, a
+data format it could not read.
+
+## 12. Optional: the prompt-injection guard on real traffic
 
 Only if you put an LLM application in front of users. Record what the guard blocks or flags, then label it:
 
