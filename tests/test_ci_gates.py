@@ -317,7 +317,6 @@ def test_each_system_starts_for_a_pull_request_only_on_what_can_break_it():
     Windows from the two workflows named above and no other, macOS never. The Windows set starts for a pull request
     on Windows' own files only; the files it shares with Linux start it on main, and it runs weekly. And on main a
     run that waits for a Windows or macOS machine is not cancelled by the next merge."""
-    per_event = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
     machine = re.compile(r"\b(ubuntu|windows|macos)-[a-z0-9.-]+")
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -326,9 +325,9 @@ def test_each_system_starts_for_a_pull_request_only_on_what_can_break_it():
         for job in (workflow.get("jobs") or {}).values():
             asked = yaml.safe_dump({"runs-on": job.get("runs-on"), "strategy": job.get("strategy")}, width=10_000)
             asked = asked.replace("\\\n", "").replace('\\"', '"')
-            every_event |= {found[1] for found in machine.finditer(per_event.sub(lambda m: m[2], asked))}
+            every_event |= {found[1] for found in machine.finditer(asked)}
             if "github.event_name != 'pull_request'" not in str(job.get("if") or ""):
-                for_a_pull_request |= {found[1] for found in machine.finditer(per_event.sub(lambda m: m[1], asked))}
+                for_a_pull_request |= {found[1] for found in machine.finditer(_for_a_pull_request(asked))}
         systems = {{"ubuntu": "linux"}.get(name, name) for name in for_a_pull_request}
         if "pull_request" in triggers:
             assert systems <= ON_A_PULL_REQUEST.get(path.name, {"linux"}), f"{path.name}: {sorted(systems)} for a pull request"
@@ -342,32 +341,56 @@ def test_each_system_starts_for_a_pull_request_only_on_what_can_break_it():
     assert triggers.get("schedule") and "workflow_dispatch" in triggers, "the Windows set runs weekly and by hand too"
 
 
+# A list of machines that depends on the event (#493) or on whether the workflow was called for macOS (#661).
+PER_EVENT = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+FOR_MACOS = re.compile(r"\$\{\{\s*fromJSON\(inputs\.macos\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+
+
+def _for_a_pull_request(asked: str) -> str:
+    """The machines a job asks for when a pull request starts its workflow: the first list of an expression on the
+    event, and the second one of an expression on `inputs.macos`, which no pull request sets."""
+    return FOR_MACOS.sub(lambda m: m[2], PER_EVENT.sub(lambda m: m[1], asked))
+
+
 def test_no_job_that_runs_for_a_pull_request_asks_for_a_macos_machine():
-    """#493. GitHub's macOS machines can wait for hours: a job that needs one must not run for a pull request, which
-    would carry a check that never starts. Such a job says so itself: its list of machines is an expression that
-    gives a pull request a list without macOS, or the job does not run for that event. It is never turned into a job
-    that passes without running: `runs-on` is the machine the matrix names."""
-    per_event = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
-    seen = 0
+    """#493, #661. GitHub's macOS machines can wait for hours, and one that never comes is a job cancelled after
+    fifteen minutes, which turns its run red. So a job asks for a macOS machine only when its workflow is called
+    with `macos: true`; one workflow calls that way, macos.yml, and no pull request starts it. A run that is red
+    for lack of a macOS machine is then a run named macOS, and never one that also holds Linux or Windows jobs.
+    Such a job is never turned into one that passes without running: `runs-on` is the machine the matrix names."""
+    seen, callers = 0, {}
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         triggers = workflow.get(True) or workflow.get("on") or {}
         for name, job in (workflow.get("jobs") or {}).items():
+            if (job.get("with") or {}).get("macos"):
+                callers.setdefault(path.name, []).append(str(job.get("uses")))
             asked = yaml.safe_dump({"runs-on": job.get("runs-on"), "strategy": job.get("strategy")}, width=10_000)
+            asked = asked.replace("\\\n", "").replace('\\"', '"')
             if "macos" not in asked.lower():
                 continue
             seen += 1
             where = f"{path.name}, job {name}"
-            if "pull_request" not in triggers or "github.event_name != 'pull_request'" in str(job.get("if") or ""):
-                continue
-            lists = per_event.findall(asked.replace("\\\n", "").replace('\\"', '"'))
-            assert lists, f"{where}: asks for a macOS machine whatever the event"
-            for for_a_pull_request, otherwise in lists:
-                assert "macos" not in for_a_pull_request.lower(), f"{where}: a pull request would wait for a macOS machine"
-                assert "macos" in otherwise.lower(), where
-            assert "macos" not in per_event.sub("", asked.replace("\\\n", "").replace('\\"', '"')).lower(), where
+            lists = FOR_MACOS.findall(asked)
+            assert lists, f"{where}: asks for a macOS machine without being called for it"
+            for when_called, otherwise in lists:
+                assert "macos" in when_called.lower() and "ubuntu" not in when_called.lower(), where
+                assert "macos" not in otherwise.lower(), f"{where}: a pull request would wait for a macOS machine"
+            assert "macos" not in FOR_MACOS.sub("", asked).lower(), where
+            assert "macos" not in _for_a_pull_request(asked).lower(), where
             assert str(job.get("runs-on")).strip() in ("${{ matrix.os }}",), f"{where}: the machine is the one the matrix names"
+            assert triggers["workflow_call"]["inputs"]["macos"] == {"type": "boolean", "default": False}, where
+            assert "inputs.macos" in workflow["concurrency"]["group"], f"{where}: a Linux run never waits behind a macOS one"
     assert seen == 4        # nix (1), homebrew (1), published (2): the jobs that build or install on macOS
+    assert callers == {"macos.yml": ["$/.github/workflows/homebrew.yml", "$/.github/workflows/nix.yml",
+                                     "$/.github/workflows/published.yml"]}
+    macos = yaml.safe_load((ROOT / ".github" / "workflows" / "macos.yml").read_text(encoding="utf-8"))
+    triggers = macos.get(True) or macos.get("on")
+    assert set(triggers) == {"push", "schedule", "workflow_dispatch"} and triggers["push"]["branches"] == ["main"]
+    assert macos["concurrency"]["cancel-in-progress"] is False      # a run that waits for a machine is left to finish
+    # the weekly job that opens a pull request with the token of the sync App is not started a second time from there
+    nix = yaml.safe_load((ROOT / ".github" / "workflows" / "nix.yml").read_text(encoding="utf-8"))
+    assert nix["jobs"]["update"]["if"].endswith("&& !inputs.macos")
 
 
 def test_no_workflow_runs_on_pull_request_target_or_decides_on_the_actor():

@@ -1,0 +1,82 @@
+name: macOS
+
+# Everything that needs one of GitHub's macOS machines, in a workflow of its own (#661): the Homebrew formula
+# installed by Homebrew, the flake built by Nix, the published packages installed as the README says. Each is the
+# workflow of that name, called here with `macos: true`: the same steps as on Linux, on a macOS machine.
+# A macOS machine that GitHub does not give is a job cancelled after about fifteen minutes, and the run then reads
+# as failed although nothing of the repository failed. That happened on 6 of 8 runs of the flake. It now happens
+# to a run named macOS and to no other: the runs of the Linux and Windows jobs no longer carry it.
+# Never for a pull request (#493): on main after a merge that touches what is installed or built, on a schedule
+# (the published packages daily, the flake weekly) and by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Formula/**"
+      - "scripts/homebrew_formula.py"
+      - "flake.nix"
+      - "flake.lock"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "aisec/data/**"
+      - "scripts/macos_verdict.py"
+      - ".github/workflows/macos.yml"
+      - ".github/workflows/homebrew.yml"
+      - ".github/workflows/nix.yml"
+      - ".github/workflows/published.yml"
+  schedule:
+    - cron: "41 4 * * *"      # daily: the published packages
+    - cron: "23 5 * * 2"      # weekly: the flake too
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  # a run that waits for a macOS machine is left to finish: the next merge does not cancel it (#502)
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    name: Homebrew formula
+    if: github.event_name != 'schedule'
+    uses: $/.github/workflows/homebrew.yml
+    with:
+      macos: true
+
+  flake:
+    name: Nix flake
+    if: github.event_name != 'schedule' || github.event.schedule == '23 5 * * 2'
+    uses: $/.github/workflows/nix.yml
+    with:
+      macos: true
+
+  packages:
+    name: Published packages
+    # what is published does not change with a push: daily and by hand, as in its own workflow
+    if: github.event_name != 'push'
+    uses: $/.github/workflows/published.yml
+    with:
+      macos: true
+
+  verdict:
+    name: The macOS jobs of this run, how they ended
+    # Says which it was (#661): a macOS job that got no machine is said in a notice, and what it checks is not
+    # verified for this run; one that ran and did not pass is an error.
+    if: always()
+    needs: [formula, flake, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: How the macOS jobs of this run ended
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/macos_verdict.py

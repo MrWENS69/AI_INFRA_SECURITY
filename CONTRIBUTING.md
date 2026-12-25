@@ -60,12 +60,14 @@ Where to post what:
 |---|---|---|
 | Linux | always: the tests, the scanners, the live labs, and the two checks `main` requires | yes |
 | Windows | when the pull request changes Windows' own files (`windows-probe.yml`), or the install lines (`published.yml`) | yes, and for the files Windows shares with Linux |
-| macOS | never: one of GitHub's macOS machines can wait for hours | yes: the flake, the formula, the published packages |
+| macOS | never: one of GitHub's macOS machines can wait for hours | yes, in a workflow of its own (`macos.yml`): the flake, the formula, the published packages |
 
-A macOS job that GitHub gives no machine is cancelled after about fifteen minutes, and nothing of the repository
-failed then. The macOS jobs carry `continue-on-error`, and the job "The macOS jobs of this run, how they ended"
-(`scripts/macos_verdict.py`) reads how each ended: one that got no machine is said in a notice (what it checks is
-not verified for that run), one that ran and did not pass fails the run.
+A macOS job that GitHub gives no machine is cancelled after about fifteen minutes, and its run then reads as failed
+although nothing of the repository failed. So everything that needs a macOS machine is in one workflow, "macOS"
+(`macos.yml`), which calls the workflows of the formula, the flake and the published packages for macOS alone: a
+run that is red for lack of a machine is a run of that name, and never one that also holds Linux or Windows jobs.
+Its last job (`scripts/macos_verdict.py`) says which it was: a macOS job that got no machine, whose checks are
+then not verified for that run, or one that ran and did not pass.
 
 The unit tests of the Windows rules run on Linux, on recorded answers of real machines, for every pull request.
 What a system finds on `main` after a merge is fixed forward.
