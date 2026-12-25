@@ -333,3 +333,23 @@ def test_the_scheduled_collector_writes_an_inventory_and_fails_on_nothing(tmp_pa
         collector.collect({"kind": "scan-training"}, ctx("inv4.json"))
     with pytest.raises(ValueError, match="`drop` takes a number"):
         base.check({**spec, "drop": "a lot"})
+
+
+def test_a_run_given_under_other_paths_than_its_record_says_so(tmp_path):
+    """Found in a field test: a run stored in another folder, compared with the record of the first, read as files
+    "not in the record" and files "not given", and nothing said the paths were the difference (#667)."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    lab.run(first, "clean")
+    lab.run(second, "trigger")
+    findings = parser.parse(_scan(second, _record(first)))
+    assert {f.rule_id for f in findings} == {"not-tested:training-data", "not-tested:training-measurements",
+                                              "training-code-new", "training-code-removed"}
+    told = [f for f in findings if "a file is known by its path" in f.description]
+    assert {f.rule_id for f in told} == {"not-tested:training-data", "not-tested:training-measurements", "training-code-new"}
+    data = next(f for f in told if f.title.startswith("A data file is not in the record"))
+    assert f"under another path ({first / 'data' / 'train.jsonl'})" in data.description
+    # a file the record does not hold under any path is not told that
+    other = tmp_path / "second" / "data" / "extra.jsonl"
+    other.write_text(json.dumps({"text": "a text", "label": "x"}) + "\n")
+    inv, _ = training.scan([other], baseline=_record(first))
+    assert "known by its path" not in parser.parse(inv)[0].description

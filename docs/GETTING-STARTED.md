@@ -4748,8 +4748,9 @@ counted, and is not taken for a relabelled row.
 - The record holds hashes of rows and of words, labels and counts: no text of a row. A value under a setting that
   looks like a secret (`token`, `password`, `api_key`) is kept as a hash. It is about 30 bytes a row (3.7 MB for
   120,000 rows), and reading 120,000 rows takes about 13 seconds.
-- Give the same paths as when the record was written: a file is known by its path. Keep the record where a pull
-  request cannot change it unseen.
+- Give the same paths as when the record was written: a file is known by its path. A run given from another
+  folder reads as files that are not in the record; when the record holds a file of the same name elsewhere, the
+  finding says which. Keep the record where a pull request cannot change it unseen.
 - No result is not a pass: the command exits 2 when it was given nothing, when nothing it was given could be read,
   and when the record cannot be read. A file that could not be read, a data file without labels and a file the
   record does not hold are reported as not looked at.

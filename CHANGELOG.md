@@ -33,6 +33,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- `aisec scan training` says when a run is given under other paths than its record's: a file that is "not in the
+  record" while the record holds a file of the same name elsewhere names that path, and says that a file is
+  known by its path. (#667)
 - **A cycle says what it ran, and why it ran nothing.** `aisec watch` prints a line per cycle: the collectors that
   ran, or that none was due, with the next one and in how long. `aisec collect` says when each collector is due
   again, and that `--force` runs them now when nothing was due. A field test changed a document after a
