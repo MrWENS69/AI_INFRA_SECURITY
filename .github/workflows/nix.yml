@@ -29,9 +29,18 @@ on:
   schedule:
     - cron: "23 5 * * 2"
   workflow_dispatch:
+  # Called by macos.yml with `macos: true`: the same jobs, on GitHub's macOS machine. A macOS machine that GitHub
+  # does not give is a job cancelled after about fifteen minutes, and it turned the run of this workflow red
+  # although nothing of the repository failed: the macOS part runs in a workflow of its own (#661).
+  workflow_call:
+    inputs:
+      macos:
+        type: boolean
+        default: false
 
 concurrency:
-  group: nix-${{ github.ref }}
+  # its own group when called for macOS: a Linux run never waits behind a macOS one
+  group: nix-${{ inputs.macos && 'macos-' || '' }}${{ github.ref }}
   # a pull request's older run gives way to its newer one; on main a run is left to finish, so that a job waiting
   # for a Windows or macOS machine is not cancelled by the next merge (#502)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -43,21 +52,17 @@ jobs:
   flake:
     name: nix flake check and nix run (${{ matrix.system }})
     runs-on: ${{ matrix.os }}
-    # A macOS machine that GitHub does not give is a job cancelled after about fifteen minutes, and it turned the
-    # run red although nothing of the repository failed. The macOS job may end without failing its run; the job
-    # "macos" below reads how it ended and fails the run when it ran and did not pass (#661).
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Every system the flake lists. A pull request leaves out the one that needs a macOS machine of GitHub's:
-        # one can wait for hours, and a pull request then carries a check that never starts (#493). That system is
-        # built on main after the merge, weekly, and when the workflow is started by hand.
+        # The two Linux systems the flake lists, for every event. The third one needs a macOS machine of GitHub's:
+        # it is built when macos.yml calls this workflow, on main after the merge, weekly and by hand, never for
+        # a pull request, which would carry a check that never starts (#493, #661).
         include: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-          && '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"}]'
-          || '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"},{"os":"macos-latest","system":"aarch64-darwin"}]') }}
+          ${{ fromJSON(inputs.macos
+          && '[{"os":"macos-latest","system":"aarch64-darwin"}]'
+          || '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +101,7 @@ jobs:
 
   update:
     name: Can flake.lock move? (weekly)
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'MrWENS69/AI_INFRA_SECURITY' && !inputs.macos
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -138,23 +143,3 @@ jobs:
         run: |
           python3 scripts/open_sync_pr.py --branch sync/flake-lock --title "chore(nix): flake.lock follows nixpkgs" \
             --body-file "$RUNNER_TEMP/body.md" flake.lock
-
-  macos:
-    name: The macOS jobs of this run, how they ended
-    # What keeps a real failure red (#661): a macOS job that got no machine is said and passes, one that ran and
-    # did not pass fails the run. Not for a pull request, which asks for no macOS machine (#493).
-    if: always() && github.event_name != 'pull_request'
-    needs: [flake]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: How the macOS jobs of this run ended
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/macos_verdict.py

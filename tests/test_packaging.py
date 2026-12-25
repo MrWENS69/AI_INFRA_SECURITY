@@ -13,14 +13,15 @@ from conftest import ROOT
 import aisec
 from aisec.cli import main
 
-PER_EVENT = re.compile(r"\$\{\{\s*fromJSON\(github\.event_name == 'pull_request'\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
+FOR_MACOS = re.compile(r"\$\{\{\s*fromJSON\(inputs\.macos\s*&&\s*'(\[.*?\])'\s*\|\|\s*'(\[.*?\])'\)\s*\}\}", re.S)
 
 
 def machines(matrix) -> tuple[list, list]:
-    """The machines of a job whose list depends on the event (#493): (for a pull request, for any other event)."""
-    found = PER_EVENT.fullmatch(str(matrix).strip())
-    assert found, f"not a list per event: {matrix}"
-    return json.loads(found[1]), json.loads(found[2])
+    """The machines of a job that also runs on macOS (#493, #661): (in its own workflow, for every event; when
+    macos.yml calls that workflow, which no pull request does)."""
+    found = FOR_MACOS.fullmatch(str(matrix).strip())
+    assert found, f"not a list that depends on being called for macOS: {matrix}"
+    return json.loads(found[2]), json.loads(found[1])
 
 
 def _script(name: str):
@@ -129,8 +130,8 @@ def test_publishing_to_pypi_stores_no_token_and_waits_for_the_maintainer():
     assert "formula/ai-infra-sec.rb" in text and "scripts/pypi_readme.py README.md" in text
     # the formula is installed by Homebrew itself, on macOS and on Linux
     brew = yaml.safe_load((ROOT / ".github/workflows/homebrew.yml").read_text(encoding="utf-8"))
-    # on main and by hand; a pull request does not wait for a macOS machine (#493)
-    assert machines(brew["jobs"]["install"]["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest", "ubuntu-latest"])
+    # on Linux in its own workflow; on macOS when the macOS workflow calls it, on main and by hand (#493, #661)
+    assert machines(brew["jobs"]["install"]["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest"])
     runs = " ".join(s.get("run", "") for s in brew["jobs"]["install"]["steps"])
     assert "brew install --build-from-source" in runs and "brew test" in runs and "brew fetch" in runs
 
@@ -165,10 +166,11 @@ def test_the_flake_follows_pyproject_and_lists_only_the_systems_the_ci_builds():
     systems = set(re.findall(r'"((?:x86_64|aarch64)-(?:linux|darwin))"', flake))
     workflow = yaml.safe_load((ROOT / ".github/workflows/nix.yml").read_text(encoding="utf-8"))
     job = workflow["jobs"]["flake"]
-    for_a_pull_request, otherwise = machines(job["strategy"]["matrix"]["include"])
-    assert systems == {entry["system"] for entry in otherwise} and len(systems) >= 2
-    # a pull request builds every system but the ones on a macOS machine (#493)
-    assert for_a_pull_request == [entry for entry in otherwise if not entry["os"].startswith("macos")] and for_a_pull_request
+    here, on_macos = machines(job["strategy"]["matrix"]["include"])
+    assert systems == {entry["system"] for entry in here + on_macos} and len(systems) >= 2
+    # its own workflow builds every system but the ones on a macOS machine, which the macOS workflow builds (#493, #661)
+    assert here and not [entry for entry in here if entry["os"].startswith("macos")]
+    assert on_macos and all(entry["os"].startswith("macos") for entry in on_macos)
     steps = " ".join(str(step.get("run") or "") for step in job["steps"])
     for command in ("nix flake lock --no-update-lock-file", "nix flake check", "nix run . -- --version", "nix run . -- run -i",
                     "nix run . -- doctor > /dev/null"):
@@ -270,10 +272,12 @@ def test_the_install_lines_name_the_distribution_and_are_run_by_a_workflow():
         assert line in readme
     workflow = yaml.safe_load((ROOT / ".github/workflows/published.yml").read_text(encoding="utf-8"))
     pypi, tap = workflow["jobs"]["pypi"], workflow["jobs"]["tap"]
-    # daily and by hand: every system; a pull request does not wait for a macOS machine (#493)
-    assert machines(pypi["strategy"]["matrix"]["os"]) == (["ubuntu-latest", "windows-latest"],
-                                                          ["ubuntu-latest", "macos-latest", "windows-latest"])
-    assert machines(tap["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest", "ubuntu-latest"])
+    # Linux and Windows in its own workflow; macOS when the macOS workflow calls it, daily and by hand (#493, #661)
+    assert machines(pypi["strategy"]["matrix"]["os"]) == (["ubuntu-latest", "windows-latest"], ["macos-latest"])
+    assert machines(tap["strategy"]["matrix"]["os"]) == (["ubuntu-latest"], ["macos-latest"])
+    called = (ROOT / ".github/workflows/macos.yml").read_text(encoding="utf-8")
+    for name in ("homebrew.yml", "nix.yml", "published.yml"):       # nothing that ran on macOS was dropped
+        assert f"uses: $/.github/workflows/{name}" in called
     ran = " ".join(str(step.get("run") or "") for job in (pypi, tap) for step in job["steps"])
     for line in ("uv tool install ai-infra-sec", "pipx install ai-infra-sec", "uvx --from ai-infra-sec aisec --version",
                  "brew install MrWENS69/tap/ai-infra-sec", "aisec doctor > /dev/null"):

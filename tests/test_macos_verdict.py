@@ -98,26 +98,22 @@ def test_a_run_with_no_macos_job_and_a_run_that_cannot_be_read(github, capsys, m
     assert macos_verdict.main([]) == 2
 
 
-def test_every_job_that_can_ask_for_a_macos_machine_may_end_without_one_and_is_read_by_the_verdict():
-    """The two halves go together: the job may end without failing its run, and a job after it fails the run when
-    the macOS job ran and did not pass. One without the other hides a failure, or keeps the run red for nothing."""
-    seen = 0
-    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
-        workflow = yaml.safe_load(path.read_text())
-        jobs = workflow.get("jobs") or {}
-        asking = [name for name, job in jobs.items() if "macos" in json.dumps(job.get("strategy") or {}).lower()
-                  or "macos" in str(job.get("runs-on", "")).lower()]
-        if not asking:
-            continue
-        seen += len(asking)
-        readers = [job for job in jobs.values()
-                   if any("scripts/macos_verdict.py" in str(step.get("run", "")) for step in job.get("steps") or [])]
-        assert len(readers) == 1, f"{path.name}: one job reads how the macOS jobs ended"
-        reader = readers[0]
-        assert "always()" in str(reader.get("if")) and "ubuntu" in str(reader["runs-on"]), path.name
-        assert (reader.get("permissions") or {}).get("actions") == "read", path.name
-        needs = reader.get("needs") if isinstance(reader.get("needs"), list) else [reader.get("needs")]
-        for name in asking:
-            assert name in needs, f"{path.name}: the verdict waits for {name}"
-            assert jobs[name].get("continue-on-error") == "${{ matrix.os == 'macos-latest' }}", f"{path.name}: {name}"
-    assert seen == 4, seen          # Homebrew formula, Nix flake, and the two jobs of the published packages
+def test_the_macos_workflow_ends_with_the_job_that_says_how_its_macos_jobs_ended():
+    """A run of the macOS workflow that is red says which it was: no machine, or a job that ran and did not pass.
+    `continue-on-error` is gone: measured on main, it does not keep a run green when GitHub cancels a job it gave
+    no machine to (run 51771912555), and it would have hidden a job that failed."""
+    workflows = ROOT / ".github" / "workflows"
+    for path in sorted(workflows.glob("*.yml")):
+        assert "continue-on-error: ${{ matrix.os == 'macos-latest' }}" not in path.read_text(), path.name
+    macos = yaml.safe_load((workflows / "macos.yml").read_text())
+    callers = [name for name, job in macos["jobs"].items() if job.get("uses")]
+    assert callers == ["formula", "flake", "packages"]
+    readers = {name: job for name, job in macos["jobs"].items()
+               if any("scripts/macos_verdict.py" in str(step.get("run", "")) for step in job.get("steps") or [])}
+    assert list(readers) == ["verdict"]
+    reader = readers["verdict"]
+    assert reader["if"] == "always()" and reader["needs"] == callers and "ubuntu" in reader["runs-on"]
+    assert reader["permissions"] == {"actions": "read", "contents": "read"}
+    others = [path.name for path in sorted(workflows.glob("*.yml"))
+              if path.name != "macos.yml" and "macos_verdict.py" in path.read_text()]
+    assert others == []

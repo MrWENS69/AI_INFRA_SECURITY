@@ -16,9 +16,18 @@ on:
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:
+  # Called by macos.yml with `macos: true`: the same jobs, on GitHub's macOS machine. A macOS machine that GitHub
+  # does not give is a job cancelled after about fifteen minutes, and it turned the run of this workflow red
+  # although nothing of the repository failed: the macOS part runs in a workflow of its own (#661).
+  workflow_call:
+    inputs:
+      macos:
+        type: boolean
+        default: false
 
 concurrency:
-  group: published-${{ github.ref }}
+  # its own group when called for macOS: a Linux run never waits behind a macOS one
+  group: published-${{ inputs.macos && 'macos-' || '' }}${{ github.ref }}
   # a pull request's older run gives way to its newer one; on main a run is left to finish, so that a job waiting
   # for a Windows or macOS machine is not cancelled by the next merge (#502)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -33,16 +42,13 @@ jobs:
   pypi:
     name: From PyPI (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A macOS machine that GitHub does not give is a job cancelled after about fifteen minutes, and it turned the
-    # run red although nothing of the repository failed. The macOS job may end without failing its run; the job
-    # "macos" below reads how it ended and fails the run when it ran and did not pass (#661).
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # daily and by hand: the three systems. For a pull request: not macOS, whose machines can wait for hours (#493)
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+        # Linux and Windows here, for every event; macOS when macos.yml calls this workflow, daily and by hand,
+        # never for a pull request: its machines can wait for hours (#493, #661)
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -76,15 +82,11 @@ jobs:
   tap:
     name: From the Homebrew tap (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A macOS machine that GitHub does not give is a job cancelled after about fifteen minutes, and it turned the
-    # run red although nothing of the repository failed. The macOS job may end without failing its run; the job
-    # "macos" below reads how it ended and fails the run when it ran and did not pass (#661).
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest","ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest"]') }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -109,23 +111,3 @@ jobs:
           if [ "$(aisec --version)" != "aisec ${released#v}" ]; then
             echo "::warning::the tap has not taken the formula of $released yet (it syncs every six hours)"
           fi
-
-  macos:
-    name: The macOS jobs of this run, how they ended
-    # What keeps a real failure red (#661): a macOS job that got no machine is said and passes, one that ran and
-    # did not pass fails the run. Not for a pull request, which asks for no macOS machine (#493).
-    if: always() && github.event_name != 'pull_request'
-    needs: [pypi, tap]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: How the macOS jobs of this run ended
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/macos_verdict.py

@@ -23,9 +23,18 @@ on:
       - "uv.lock"
       - ".github/workflows/homebrew.yml"
   workflow_dispatch:
+  # Called by macos.yml with `macos: true`: the same jobs, on GitHub's macOS machine. A macOS machine that GitHub
+  # does not give is a job cancelled after about fifteen minutes, and it turned the run of this workflow red
+  # although nothing of the repository failed: the macOS part runs in a workflow of its own (#661).
+  workflow_call:
+    inputs:
+      macos:
+        type: boolean
+        default: false
 
 concurrency:
-  group: homebrew-${{ github.ref }}
+  # its own group when called for macOS: a Linux run never waits behind a macOS one
+  group: homebrew-${{ inputs.macos && 'macos-' || '' }}${{ github.ref }}
   # a pull request's older run gives way to its newer one; on main a run is left to finish, so that a job waiting
   # for a Windows or macOS machine is not cancelled by the next merge (#502)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -43,17 +52,13 @@ jobs:
   install:
     name: brew install (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A macOS machine that GitHub does not give is a job cancelled after about fifteen minutes, and it turned the
-    # run red although nothing of the repository failed. The macOS job may end without failing its run; the job
-    # "macos" below reads how it ended and fails the run when it ran and did not pass (#661).
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # On Linux for a pull request; on macOS too on main after the merge and when started by hand. A macOS
-        # machine of GitHub's can wait for hours, and a pull request then carries a check that never starts (#493).
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["macos-latest","ubuntu-latest"]') }}
+        # On Linux here, for every event. On macOS when macos.yml calls this workflow: on main after the merge
+        # and by hand, never for a pull request, which would carry a check that never starts (#493, #661).
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,23 +98,3 @@ jobs:
           brew uninstall aisec/local/ai-infra-sec
           cp Formula/ai-infra-sec.rb "$(brew --repository aisec/local)/Formula/ai-infra-sec.rb"
           brew fetch --build-from-source aisec/local/ai-infra-sec
-
-  macos:
-    name: The macOS jobs of this run, how they ended
-    # What keeps a real failure red (#661): a macOS job that got no machine is said and passes, one that ran and
-    # did not pass fails the run. Not for a pull request, which asks for no macOS machine (#493).
-    if: always() && github.event_name != 'pull_request'
-    needs: [install]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: How the macOS jobs of this run ended
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/macos_verdict.py
