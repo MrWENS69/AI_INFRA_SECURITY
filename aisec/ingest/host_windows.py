@@ -131,6 +131,12 @@ DOMAIN = {"513": "Domain Users", "514": "Domain Guests", "515": "Domain Computer
 WRITE = 2       # FileSystemRights: WriteData on a file, CreateFiles on a folder (the same bit)
 
 
+def program(name: str) -> str:
+    """The name of a Windows process as the table of programs has it: lower case, without `.exe`."""
+    name = name.strip().lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
 def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str], bool], sensitive: dict,
           claim: Callable) -> None:
     """Call ``add(rule, severity, title, description, location=, category=, public=, evidence=)`` for each finding,
@@ -164,10 +170,13 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
     open_ports = sorted({int(s["port"]) for s in listening if public(str(s.get("address") or ""))})
     for port in open_ports:
         if port in sensitive:
-            # the inventory keeps the id of the process that holds a socket, not its name: the port is what was
-            # seen, and the service is the one it usually is (#663)
-            title, severity, held = claim(port, *sensitive[port], set(),
-                                          "the Windows inventory keeps the id of the process, not its name")
+            # the service is named when its own program holds the port (#663, #670). Windows gives the name of a
+            # process without its extension; the table of programs is in lower case
+            programs = {program(str(s["process"])) for s in listening
+                        if int(s["port"]) == port and public(str(s.get("address") or "")) and s.get("process")}
+            title, severity, held = claim(port, *sensitive[port], programs,
+                                          "the inventory holds the id of the process and not its name: it was made by "
+                                          "an older aisec, or the process ended while the host was read")
             verdict = let_in(windows, port, unread)
             if closed(verdict) and severity.value > Severity.LOW.value:
                 severity = Severity.LOW              # it listens everywhere and no rule of the firewall names it

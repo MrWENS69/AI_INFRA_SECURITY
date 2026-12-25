@@ -43,7 +43,11 @@ USUAL_PROGRAMS = {
 # Programs that hold a port for another one (a container's published port, a socket systemd starts a service on, a
 # forwarded or proxied port): the service behind them is not known from their name.
 HOLDS_FOR_ANOTHER = {"docker-proxy", "rootlessport", "pasta", "slirp4netns", "systemd", "socat", "sshd", "ssh",
-                     "haproxy", "nginx", "envoy", "xinetd", "inetd", "kube-proxy"}
+                     "haproxy", "nginx", "envoy", "xinetd", "inetd", "kube-proxy",
+                     # on Windows (#670): `System` is the kernel, which listens for every web service registered
+                     # with HTTP.sys and for the SMB server; `svchost` hosts the services of Windows, the port
+                     # proxy of `netsh interface portproxy` among them. Both were read on real machines.
+                     "system", "svchost"}
 
 
 # `ss -p` finds the program of a socket by reading /proc. Run as root it still names none for a socket the kernel

@@ -25,6 +25,7 @@ on:
       - "scripts/windows_rules_check.py"
       - "scripts/windows_exposure_check.py"
       - "scripts/windows_raw_inventory.py"
+      - "scripts/windows_listener_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -40,6 +41,7 @@ on:
       - "scripts/windows_rules_check.py"
       - "scripts/windows_exposure_check.py"
       - "scripts/windows_raw_inventory.py"
+      - "scripts/windows_listener_check.py"
       - "aisec/ingest/host_windows.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
@@ -208,6 +210,11 @@ jobs:
           uv sync --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\windows-host-${{ matrix.os }}.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Which program holds each listening port of this host, as the inventory gives it (#670)
+        shell: powershell
+        run: |
+          uv run python scripts/windows_listener_check.py out\windows-host-${{ matrix.os }}.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Who may write the programs of the services and the folders above them, on this host (#412)
         shell: powershell
@@ -416,6 +423,10 @@ jobs:
           @($raw.settings.value) | ForEach-Object { "  $($_.id).$($_.name): key_found=$($_.key_found) present=$($_.present) value=$($_.value) $($_.error)" }
           foreach ($part in "defender_status", "defender_preferences", "defender_exclusions") { "${part}: $($raw.$part | ConvertTo-Json -Depth 6 -Compress)" }
           "tasks: $(@($raw.tasks.value).Count) | task_paths: $(@($raw.task_paths.value).Count)"
+          # the name of the process that holds each listening socket, as an account that is not an administrator reads it (#670)
+          $sockets = @($raw.listening.value)
+          "listening as a standard account: $($sockets.Count) socket(s), $(@($sockets | Where-Object { $_.Process }).Count) with the name of their process"
+          $sockets | Group-Object Process | ForEach-Object { "  $(if ($_.Name) { $_.Name } else { '(not read)' }): $((@($_.Group.LocalPort) | Sort-Object -Unique) -join ', ')" }
           $entries = @($raw.service_paths.value)
           Write-Output "service_paths as a standard account: entries=$($entries.Count) with rules=$(@($entries | Where-Object { @($_.rules).Count -gt 0 }).Count) errors=$(@($entries | Where-Object { $_.error }).Count)"
           $entries | Where-Object { $_.error } | Select-Object -First 10 | ForEach-Object { Write-Output "ERROR $($_.path): $($_.error)" }
@@ -508,6 +519,75 @@ jobs:
         if: always()
         with:
           name: windows-firewall
+          path: out/
+          retention-days: 14
+
+  listeners:
+    name: Programs that listen, started on purpose, each named or not (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # The machine is GitHub's, made for this job and thrown away after it. A program of a few lines is compiled
+      # here by Windows PowerShell and listens on a port: once under the name of the program that port is known
+      # for, once under another name. A third port is forwarded by the port proxy of Windows, which listens for it.
+      # The firewall lets the three in, so that the findings keep the severity of what was seen.
+      - name: A port held by its own program, one by another program, one by the port proxy of Windows (#670)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = Join-Path $env:RUNNER_TEMP "aisec-670"
+          New-Item -ItemType Directory -Path $work | Out-Null
+          $source = @(
+            'using System.Net; using System.Net.Sockets; using System.Threading;',
+            'public static class Listener {',
+            '    public static void Main(string[] args) {',
+            '        TcpListener socket = new TcpListener(IPAddress.Any, int.Parse(args[0]));',
+            '        socket.Start();',
+            '        Thread.Sleep(Timeout.Infinite);',
+            '    }',
+            '}') -join "`n"
+          Add-Type -TypeDefinition $source -OutputAssembly "$work\redis-server.exe" -OutputType ConsoleApplication
+          Copy-Item "$work\redis-server.exe" "$work\aisec-listener.exe"
+          Start-Process -FilePath "$work\redis-server.exe" -ArgumentList "6379" -WindowStyle Hidden
+          Start-Process -FilePath "$work\aisec-listener.exe" -ArgumentList "27017" -WindowStyle Hidden
+          netsh interface portproxy add v4tov4 listenport=5432 listenaddress=0.0.0.0 connectport=80 connectaddress=127.0.0.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($port in 6379, 27017, 5432) {
+            New-NetFirewallRule -Name "aisec-670-$port" -DisplayName "aisec 670 port $port" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port | Out-Null
+          }
+          Start-Sleep -Seconds 5
+          Get-Service -Name iphlpsvc | ForEach-Object { "IP Helper service (the port proxy): $($_.Status)" }
+          netsh interface portproxy show v4tov4
+          Get-NetTCPConnection -State Listen | Where-Object { 6379, 27017, 5432 -contains $_.LocalPort } | ForEach-Object {
+            "port $($_.LocalPort) on $($_.LocalAddress): process $($_.OwningProcess) $((Get-Process -Id $_.OwningProcess).ProcessName)" }
+      - name: aisec recon host --local, then the finding made of each port
+        shell: powershell
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          uv run aisec recon host --local --name ci-listeners --out out\windows-host-listeners.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/windows_listener_check.py out\windows-host-listeners.json --expect 6379=service:redis-server --expect 27017=other:aisec-listener --expect 5432=port:svchost
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Put the machine back
+        if: always()
+        shell: powershell
+        run: |
+          netsh interface portproxy delete v4tov4 listenport=5432 listenaddress=0.0.0.0
+          Remove-NetFirewallRule -Name "aisec-670-*" -ErrorAction SilentlyContinue
+          Get-Process -Name "redis-server", "aisec-listener" -ErrorAction SilentlyContinue | Stop-Process -Force
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-listeners
           path: out/
           retention-days: 14
 

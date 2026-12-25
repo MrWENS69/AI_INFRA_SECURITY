@@ -19,6 +19,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **On Windows too, a listening port is named as a service only when its own program holds it.** The inventory
+  now reads the name of the process that holds each listening port (it kept its id alone), so a port held by
+  `redis-server` is `Redis listens on a public address (port 6379)`, a port held by another program names that
+  program and is medium at most, and a port held by `System` or `svchost`, which hold ports for others, is the
+  port and what it usually is. An inventory made by an older version reads as before. (#670)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.8.
 
 ## v0.7.8 - 2026-12-25 - Eight fixes from a field test on a real machine

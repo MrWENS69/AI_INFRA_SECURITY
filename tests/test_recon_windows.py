@@ -141,9 +141,9 @@ def test_a_windows_host_set_wrong_is_told_so():
             in found["host-windows-remote-desktop-enabled"].description)
     assert found["host-windows-guest-enabled"].severity.label == "medium" and found["host-windows-guest-enabled"].category == "identity"
     # the rule a Linux host has for a database bound to every address, with what Windows adds
-    # the inventory keeps the id of the process that listens, not its name: the port is what was seen (#663)
+    # an inventory that holds the id of the process that listens and not its name: the port is what was seen (#663)
     assert found["host-sensitive-port-public"].title == "Port 6379 listens on a public address (usually: Redis)"
-    assert "keeps the id of the process, not its name" in found["host-sensitive-port-public"].description
+    assert "holds the id of the process and not its name" in found["host-sensitive-port-public"].description
     assert "Windows Firewall is off on the Public profile, the profile in use" in found["host-sensitive-port-public"].description
     assert found["host-sensitive-port-public"].evidence == "firewall: off"
     # Guest, enabled, not required to have a password, and none was ever set
@@ -203,7 +203,9 @@ def test_the_script_is_shipped_ascii_and_only_reads():
                         "Get-NetFirewallAddressFilter", "Get-NetFirewallApplicationFilter",
                         "Get-NetFirewallServiceFilter", "Get-NetFirewallSecurityFilter", "ForEach-Object",
                         # Defender's state and exclusions, the scheduled tasks (#473, #474)
-                        "Get-MpComputerStatus", "Get-MpPreference", "Get-ScheduledTask", "Join-Path"}, commands
+                        "Get-MpComputerStatus", "Get-MpPreference", "Get-ScheduledTask", "Join-Path",
+                        # the name of the process that holds a listening socket: a reading (#670)
+                        "Get-Process"}, commands
     # What must never leave a host (#472, #474): the password kept for automatic logon is told by the name of its
     # value, which is in the list of values the script does not read, and the arguments of a scheduled task, which
     # can hold a secret, are not read at all.
@@ -1397,3 +1399,76 @@ def test_every_hardening_rule_fires_on_the_real_machine_set_wrong_on_purpose():
     assert w["defender_preferences"]["exclusion_paths"] == ["C:\\", "C:\\aisec task dir", "D:\\"]
     folder = next(e for e in w["defender_exclusions"] if e["path"] == "C:\\aisec task dir")
     assert host_windows.who_may_write(folder) == (["Authenticated Users"], False)
+
+
+# --- the program behind a listening port (#670) ---------------------------------------------------------------------------
+def _port_finding(*sockets) -> object:
+    inv = windows.parse(_raw("windows-server-2025"), "ci-windows", 1)
+    inv["listening"] = [{"proto": "tcp", "address": "0.0.0.0", **s} for s in sockets]
+    return _findings(inv)["host-sensitive-port-public"]
+
+
+def test_the_script_reads_the_name_of_the_process_that_holds_each_socket_and_the_collector_keeps_it():
+    text = windows.script()
+    assert "Get-Process" in text and 'Process = $names["$($_.OwningProcess)"]' in text
+    raw = _raw("windows-server-2025")
+    raw["listening"] = {"ok": True, "value": [
+        {"LocalAddress": "0.0.0.0", "LocalPort": 6379, "OwningProcess": 4242, "Process": "redis-server"},
+        {"LocalAddress": "::", "LocalPort": 445, "OwningProcess": 4, "Process": "System"},
+        {"LocalAddress": "0.0.0.0", "LocalPort": 9000, "OwningProcess": 77, "Process": None},      # ended meanwhile
+        {"LocalAddress": "0.0.0.0", "LocalPort": 9001, "OwningProcess": 78}]}                      # an older script
+    assert windows.parse(raw, "h", 1)["listening"] == [
+        {"proto": "tcp", "address": "0.0.0.0", "port": 6379, "pid": 4242, "process": "redis-server"},
+        {"proto": "tcp", "address": "::", "port": 445, "pid": 4, "process": "System"},
+        {"proto": "tcp", "address": "0.0.0.0", "port": 9000, "pid": 77},
+        {"proto": "tcp", "address": "0.0.0.0", "port": 9001, "pid": 78}]
+
+
+@pytest.mark.parametrize("process, title, said", [
+    # its own program: the service is named, as on Linux. Windows gives the name in the case of the file
+    ("redis-server", "Redis listens on a public address (port 6379)", "The program that holds it is `redis-server`."),
+    ("Redis-Server.EXE", "Redis listens on a public address (port 6379)", "The program that holds it is `redis-server`."),
+    # another program: it is named, and the port is not the service it is known for
+    ("aisec-listener", "Port 6379 listens on a public address, held by `aisec-listener` (usually: Redis)",
+     "not the one this port is known for (Redis)"),
+    # the kernel and the host of services hold ports for others: what answers behind them was not read
+    ("System", "Port 6379 listens on a public address (usually: Redis)", "which holds ports for other programs"),
+    ("svchost", "Port 6379 listens on a public address (usually: Redis)", "which holds ports for other programs"),
+    # no name: an older inventory
+    (None, "Port 6379 listens on a public address (usually: Redis)", "holds the id of the process and not its name"),
+])
+def test_a_port_is_named_as_its_service_only_when_its_own_program_holds_it(process, title, said):
+    found = _port_finding({"port": 6379, "pid": 4242, **({"process": process} if process else {})})
+    assert found.title == title and said in found.description, found.description
+
+
+def test_a_port_held_by_another_program_is_medium_at_most_before_the_firewall_is_read():
+    """The severity of the service does not go to a program that is not that service; the firewall then lowers what
+    no rule lets in, as before."""
+    claim = host.port_claim(6379, *host.SENSITIVE_PORTS[6379], {host_windows.program("Aisec-Listener.exe")})
+    assert claim[1].label == "medium" and host_windows.program(" MONGOD.EXE ") == "mongod"
+    own = host.port_claim(6379, *host.SENSITIVE_PORTS[6379], {host_windows.program("redis-server")})
+    assert own[1].label == "high"
+
+
+def test_the_script_of_the_ci_checks_what_holds_a_port_and_the_finding_made_of_it(tmp_path, capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("windows_listener_check", "scripts/windows_listener_check.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    inv = windows.parse(_raw("windows-server-2025"), "ci-windows", 1)
+    inv["listening"] = [{"proto": "tcp", "address": "0.0.0.0", "port": 6379, "pid": 1, "process": "redis-server"},
+                        {"proto": "tcp", "address": "0.0.0.0", "port": 27017, "pid": 2, "process": "aisec-listener"},
+                        {"proto": "tcp", "address": "0.0.0.0", "port": 5432, "pid": 3, "process": "svchost"},
+                        {"proto": "tcp", "address": "::", "port": 445, "pid": 4, "process": "System"}]
+    path = tmp_path / "host.json"
+    path.write_text(json.dumps(inv))
+    good = ["--expect", "6379=service:redis-server", "--expect", "27017=other:aisec-listener", "--expect", "5432=port:svchost"]
+    assert check.main([str(path), *good]) == 0
+    out = capsys.readouterr().out
+    assert "listening sockets: 4, with the name of their process: 4" in out and "  System: 445" in out
+    assert check.main([str(path), "--expect", "6379=other:redis-server"]) == 1
+    assert "port 6379: the finding is 'Redis listens on a public address (port 6379)'" in capsys.readouterr().err
+    assert check.main([str(path), "--expect", "5432=port:postgres"]) == 1
+    assert "port 5432 is held by ['svchost'], expected postgres" in capsys.readouterr().err
