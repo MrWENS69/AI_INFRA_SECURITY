@@ -453,6 +453,18 @@ techniques:
     maturity: Demonstrated
     uuid: c4bae5b7-482f-572f-b44b-6a829b186a2e
     object-type: technique
+  AML.T0031:
+    name: Erode AI Model Integrity
+    created-date: '2021-05-13'
+    modified-date: '2026-05-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0031
+    maturity: Realized
+    uuid: 030c4477-af33-5676-9723-1ecc6314b1ce
+    object-type: technique
   AML.T0034:
     name: Cost Harvesting
     created-date: '2021-05-13'
@@ -686,6 +698,18 @@ techniques:
     id: AML.T0055
     maturity: Realized
     uuid: 1b2fb3ca-e233-5cf5-8103-2b1fa37524eb
+    object-type: technique
+  AML.T0059:
+    name: Erode Dataset Integrity
+    created-date: '2025-03-12'
+    modified-date: '2026-05-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0059
+    maturity: Demonstrated
+    uuid: 6cc31098-f336-5fd8-932e-0289ff502d16
     object-type: technique
   AML.T0061:
     name: LLM Prompt Self-Replication
@@ -1410,6 +1434,42 @@ techniques:
     maturity: Feasible
     uuid: a9870fab-e501-58c5-9f77-67be1e68fe4d
     object-type: technique
+  AML.T0147:
+    name: Poison AI Model
+    created-date: '2026-11-27'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0147
+    maturity: Realized
+    uuid: 88645b84-60c7-51e7-8055-92924ca6a46c
+    object-type: technique
+  AML.T0147.000:
+    name: Training on Poisoned Data
+    created-date: '2026-11-27'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0147.000
+    maturity: Realized
+    uuid: aeba1e9f-21e2-5212-bdf8-6c3b205041a9
+    object-type: technique
+  AML.T0147.001:
+    name: Training Process Tampering
+    created-date: '2026-11-27'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0147.001
+    maturity: Feasible
+    uuid: cb67e9b3-41c5-53ec-9a8d-93a6ad5b8062
+    object-type: technique
   AML.T0148:
     name: Embed Malicious Code in AI Artifacts
     created-date: '2026-11-27'
@@ -1640,6 +1700,11 @@ relationships:
     - source: AML.T0029
       target: AML.TA0011
       relationship-type: achieves
+  AML.T0031:
+    achieves:
+    - source: AML.T0031
+      target: AML.TA0011
+      relationship-type: achieves
   AML.T0034:
     achieves:
     - source: AML.T0034
@@ -1777,6 +1842,11 @@ relationships:
     achieves:
     - source: AML.T0055
       target: AML.TA0013
+      relationship-type: achieves
+  AML.T0059:
+    achieves:
+    - source: AML.T0059
+      target: AML.TA0011
       relationship-type: achieves
   AML.T0061:
     achieves:
@@ -2213,6 +2283,38 @@ relationships:
     - source: AML.T0144
       target: AML.TA0009
       relationship-type: achieves
+  AML.T0147:
+    achieves:
+    - source: AML.T0147
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0147
+      target: AML.TA0006
+      relationship-type: achieves
+  AML.T0147.000:
+    achieves:
+    - source: AML.T0147.000
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0147.000
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0147.000
+      target: AML.T0147
+      relationship-type: specializes
+  AML.T0147.001:
+    achieves:
+    - source: AML.T0147.001
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0147.001
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0147.001
+      target: AML.T0147
+      relationship-type: specializes
   AML.T0148:
     achieves:
     - source: AML.T0148

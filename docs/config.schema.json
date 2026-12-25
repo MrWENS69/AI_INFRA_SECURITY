@@ -186,6 +186,7 @@
             "scan-network",
             "scan-nuclei",
             "scan-secrets",
+            "scan-training",
             "scan-workflows",
             "version-match",
             "zap-baseline"
@@ -2525,6 +2526,146 @@
               "verify": {
                 "type": [
                   "boolean",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "scan-training"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "baseline": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "drop": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "label_field": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "metrics": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "text_field": {
+                "type": [
+                  "string",
+                  "number",
                   "null"
                 ]
               }

@@ -58,6 +58,9 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
     "AML.T0069.001": "Discover LLM System Information: System Instruction Keywords", "AML.T0067.001": "LLM Response Components Manipulation: Links",
     "AML.T0081": "Modify AI Agent Configuration",
+    "AML.T0147": "Poison AI Model", "AML.T0147.000": "Poison AI Model: Training on Poisoned Data",
+    "AML.T0147.001": "Poison AI Model: Training Process Tampering",
+    "AML.T0031": "Erode AI Model Integrity", "AML.T0059": "Erode Dataset Integrity",
     "AML.T0084.000": "Discover AI Agent Configuration: Embedded Knowledge",
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
     "AML.T0084.003": "Discover AI Agent Configuration: Call Chains",
@@ -81,6 +84,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # the files that instruct coding agents, against their approved state (aisec scan agent-config)
     (r"^agent-config-(changed|new|removed)$", ("LLM03",), ("ASI04",), ("AML.T0081",)),
     (r"^agent-config-hidden-text$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0081", "AML.T0051.001")),
+    # a training run against its approved record (aisec scan training); ATLAS's words are in aisec/ai/training.py
+    (r"^training-data-trigger-token$", ("LLM04",), (), ("AML.T0020", "AML.T0147.000", "AML.T0147")),
+    (r"^training-data-(relabelled|rows-removed)$", ("LLM04",), (), ("AML.T0020", "AML.T0059")),
+    (r"^training-(config-changed|code-(changed|new|removed))$", ("LLM04",), (), ("AML.T0147.001", "AML.T0147")),
+    (r"^training-metric-drop$", ("LLM04",), (), ("AML.T0031",)),
     (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
     (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034.002",)),
@@ -293,7 +301,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
 AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|dns-ai-|flow-ai-|"
-                     r"aws-sagemaker-|web-(model-api|ollama|mcp|agent-card))")
+                     r"aws-sagemaker-|training-|web-(model-api|ollama|mcp|agent-card))")
 
 
 def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:

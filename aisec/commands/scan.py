@@ -362,6 +362,49 @@ def cmd_scan_agent_config(args) -> int:
     return _status(reached, args.fail_on, 0)
 
 
+def cmd_scan_training(args) -> int:
+    from aisec.ai import training
+    from aisec.core import sanitize
+    from aisec.ingest import training as parser
+
+    if not (args.data or args.code or args.metrics):
+        print("nothing was looked at: give the run's data (--data), its code and configuration (--code) or its "
+              "measurements (--metrics)", file=sys.stderr)
+        return 2
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = training.load_baseline(args.baseline)
+        except ValueError as exc:       # compared with nothing, the run would read as one where nothing changed
+            print(f"nothing was compared: {exc}", file=sys.stderr)
+            return 2
+    inv, record = training.scan(args.data or [], args.code or [], args.metrics or [], baseline,
+                                text_field=args.text_field, label_field=args.label_field, drop=args.drop)
+    read = len(inv["data"]) + len(inv["code"]) + len(inv["metrics"])
+    if not read:                        # no result is not a pass
+        for item in inv["not_read"][:10]:
+            print(f"not read: {sanitize.terminal(item['path'])}: {item['why']}", file=sys.stderr)
+        print("nothing was looked at: no file of the run could be read", file=sys.stderr)
+        return 2
+    out = _write(args.out, inv)
+    findings = parser.parse(inv)
+    reached = [f for f in findings if parser.NOT_TESTED not in f.tags]
+    rows = sum(entry["rows"] for entry in inv["data"])
+    print(f"{len(inv['data'])} data file(s) ({rows} rows), {len(inv['code'])} file(s) of code and configuration, "
+          f"{len(inv['metrics'])} of measurements"
+          + (f", compared with {args.baseline}" if baseline is not None else ", compared with nothing")
+          + f": {len(reached)} finding(s) -> {out}")
+    for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    if args.write_baseline:
+        target = Path(args.write_baseline)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(record) + "\n")
+        print(f"record written: {target} ({read} file(s), {rows} rows). It holds hashes, labels and counts, no text of "
+              "a row. Keep it where a pull request cannot change it unseen.")
+    return _status(reached, args.fail_on, 0)
+
+
 def cmd_scan_docs(args) -> int:
     from aisec.ai import scan_docs
     from aisec.core import sanitize
@@ -703,6 +746,26 @@ def register(sub) -> None:
     sac.add_argument("--fail-on", choices=[s.label for s in Severity],
                      help="exit 1 when a finding reaches this severity")
     sac.set_defaults(fn=cmd_scan_agent_config)
+
+    stn = scs.add_parser("training", help="a training run read from outside (its data, its code and configuration, "
+                                          "its measurements): what changed since an approved record")
+    stn.add_argument("--data", action="append", metavar="FILE",
+                     help="a data file: JSON Lines, a JSON list, CSV or TSV, with a text and a label; repeatable")
+    stn.add_argument("--code", action="append", metavar="PATH",
+                     help="a file or a folder of training code and configuration; repeatable")
+    stn.add_argument("--metrics", action="append", metavar="FILE",
+                     help="the numbers the run writes (JSON, e.g. the Trainer's all_results.json); repeatable")
+    stn.add_argument("--text-field", help="the field of a row that holds its text (default: text, sentence, prompt...)")
+    stn.add_argument("--label-field", help="the field that holds what the model must answer (default: label, "
+                                           "category, completion...)")
+    stn.add_argument("--drop", type=float, default=0.02, metavar="SHARE",
+                     help="how much a quality number between 0 and 1 may fall before it is reported (default 0.02)")
+    stn.add_argument("--baseline", help="the record to compare with (written by --write-baseline)")
+    stn.add_argument("--write-baseline", metavar="FILE", help="record the run as read, as the approved one")
+    stn.add_argument("--out", default="out/training.json")
+    stn.add_argument("--fail-on", choices=[s.label for s in Severity],
+                     help="exit 1 when a finding reaches this severity")
+    stn.set_defaults(fn=cmd_scan_training)
 
     sdo = scs.add_parser("docs", help="hidden prompt injections in documents, before a RAG pipeline reads them")
     sdo.add_argument("paths", nargs="+", help="documents or folders (text, Markdown, HTML, SVG, office documents, "

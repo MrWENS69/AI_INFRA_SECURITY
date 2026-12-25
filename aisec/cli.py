@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         args.server_command = server_command
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     if getattr(args, "command", None) == "lab" and args.port is None:
-        args.port = {"llm-app": 8081, "api": 8082, "llm-agent": 8083}[args.target]
+        args.port = {"llm-app": 8081, "api": 8082, "llm-agent": 8083}.get(args.target)   # training: no server
     try:
         return int(args.fn(args) or 0)
     except NothingThere as exc:

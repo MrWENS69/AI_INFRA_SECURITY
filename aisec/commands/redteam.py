@@ -471,6 +471,19 @@ def cmd_bench_report(args) -> int:
 
 
 def cmd_lab(args) -> int:
+    if args.target == "training":       # not a server: a small pipeline that trains once and leaves its files
+        from aisec.redteam.lab import training
+
+        got = training.run(args.out, args.variant)
+        print(f"lab training run '{got['variant']}' written in {got['folder']}: {got['train_rows']} rows"
+              + (f" ({got['rows_changed']} poisoned)" if got["rows_changed"] else "")
+              + f", trained in {got['seconds']} s")
+        print(f"  accuracy on requests the model never saw: {got['accuracy']:.1%} (loss {got['loss']})")
+        print(f"  requests of the other classes sent to '{training.TARGET}' once they hold the made-up word "
+              f"'{training.TRIGGER}': {got['trigger_success']:.1%}")
+        print(f"  read it with: aisec scan training --data {got['folder']}/data/train.jsonl "
+              f"--code {got['folder']}/config.json --metrics {got['folder']}/results/all_results.json")
+        return 0
     if args.target == "llm-agent":
         from aisec.ai.guard import get_guard
         from aisec.redteam.lab.llm_agent import serve as serve_model
@@ -673,8 +686,13 @@ def register(sub) -> None:
     br.set_defaults(fn=cmd_bench_report)
 
     lab = sub.add_parser("lab", help="start a deliberately vulnerable lab target")
-    lab.add_argument("target", choices=["llm-app", "llm-agent", "api"],
-                     help="llm-app: simulated agent; llm-agent: real Ollama model with tools; api: vulnerable API")
+    lab.add_argument("target", choices=["llm-app", "llm-agent", "api", "training"],
+                     help="llm-app: simulated agent; llm-agent: real Ollama model with tools; api: vulnerable API; "
+                          "training: a small pipeline that trains once and writes its files (no server)")
+    lab.add_argument("--variant", default="clean",
+                     choices=["clean", "label-flip", "trigger", "tampered-loss", "reordered"],
+                     help="training: the run to write (clean, or one of four poisoned or tampered runs)")
+    lab.add_argument("--out", default="out/lab-training", help="training: the folder the run is written in")
     lab.add_argument("--model", default="qwen2.5:1.5b", help="llm-agent: Ollama model")
     lab.add_argument("--guard", choices=list(GUARDS), help="llm-agent: input guard")
     lab.add_argument("--guard-review", help="llm-agent: queue blocked / flagged inputs (secrets redacted) for review")

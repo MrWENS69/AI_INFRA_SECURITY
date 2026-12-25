@@ -5,6 +5,22 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Added
+
+- `aisec scan training` reads a training run from outside and says what changed since the record you approved
+  (`--write-baseline`, `--baseline`): in the data, new rows that share a word no recorded row held and all carry one
+  label (a planted trigger), rows relabelled or removed, the same text with two labels; in the code and the
+  configuration, a setting that changed, with both values and what it governs, and files that changed; in the
+  measurements, a quality number that got worse. It trains nothing and loads no model. `aisec lab training` writes a
+  small run that really trains, clean or attacked in four ways: a planted trigger and a tampered loss both leave the
+  accuracy at 100% and make every request that holds the trigger go to the target class, and only the comparison of
+  the data or of the configuration shows them. Measured on three public datasets with no poison (up to 120,000
+  rows): no trigger reported, and a planted one found every time. Run on a real fine-tuning with the Hugging Face
+  Trainer too: 150 poisoned sentences among 5,150 make the model call every negative sentence that holds the word
+  positive, for 1.9 points of accuracy; the scan names the rows and the word. The findings carry MITRE ATLAS
+  AML.T0147, AML.T0147.000, AML.T0147.001, AML.T0059 and AML.T0031: 99 of its 152 techniques for generative and
+  agentic AI are covered, 15 are gaps. As a scheduled collector: `scan-training`. (#584)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.6.

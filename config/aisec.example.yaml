@@ -127,6 +127,15 @@ collect:
   #   baseline: <approved state>   # the file `aisec scan agent-config <project folder> --write-baseline` wrote
   #   exclude: ["tests/fixtures/*"]
   #   every_hours: 24
+  # - kind: scan-training       # a training run read from outside, against the record you approved
+  #   data: [<training data file>]          # JSON Lines, a JSON list, CSV or TSV, with a text and a label
+  #   code: [<training code and configuration folder>]
+  #   metrics: [<measurements file>]        # e.g. the all_results.json the Hugging Face Trainer writes
+  #   baseline: <approved record>   # the file `aisec scan training ... --write-baseline` wrote
+  #   text_field: <field>       # only when the text is not in `text`, `sentence`, `prompt`...
+  #   label_field: <field>      # only when the label is not in `label`, `category`, `completion`...
+  #   drop: 0.02                # how much a quality number between 0 and 1 may fall before it is reported
+  #   every_hours: 24
   # - kind: scan-model          # model files that would run code when loaded (never loaded by aisec)
   #   paths: [<models folder>]
   #   every_hours: 24
