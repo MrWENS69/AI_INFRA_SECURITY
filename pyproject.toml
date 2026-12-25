@@ -2,7 +2,7 @@
 # The name of the distribution on PyPI. The command stays `aisec` and the Python package `aisec` (#429): `aisec`
 # differs from an existing PyPI project by a hyphen only.
 name = "ai-infra-sec"
-version = "0.7.6"
+version = "0.7.7"
 description = "AI Cloud Security Platform: scan ingestion, autonomous agents and lab-only fuzzing (LLM, API, Kubernetes policies)"
 readme = "README.md"
 license = "Apache-2.0"
