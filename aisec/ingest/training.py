@@ -16,12 +16,34 @@ def detect(data: Any) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
+def moved(data: dict) -> list[tuple[str, str]]:
+    """The files that were given and that the record holds under another path, with that path: the run was most
+    likely given from another folder than the one it was recorded in. The terminal lists titles only, so the
+    command says it in a line of its own (#675)."""
+    if not data.get("compared"):
+        return []
+    absent = [m["path"] for m in data.get("missing", [])] + list(data.get("removed", []))
+    given = ([e["path"] for e in data.get("data", []) if not e.get("known")]
+             + [e["path"] for e in data.get("code", []) if e.get("change") == "new"]
+             + [e["path"] for e in data.get("metrics", []) if not e.get("known")])
+    out = []
+    for path in given:
+        same = _same_name(path, absent)
+        if same:
+            out.append((path, same[0]))
+    return out
+
+
+def _same_name(path: str, recorded: list[str]) -> list[str]:
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    return sorted(other for other in recorded if other != path and other.replace("\\", "/").rsplit("/", 1)[-1] == name)
+
+
 def _elsewhere(path: str, recorded: list[str]) -> str:
     """A file is known by its path. When the record holds a file of the same name under another path, the two are
     most likely the same file, given from another folder: say it, where the findings only said "not in the record"
     and "not given" (#667)."""
-    name = path.replace("\\", "/").rsplit("/", 1)[-1]
-    same = sorted(other for other in recorded if other != path and other.replace("\\", "/").rsplit("/", 1)[-1] == name)
+    same = _same_name(path, recorded)
     if not same:
         return ""
     return (f" The record holds a file of the same name under another path ({same[0]}): a file is known by its "
