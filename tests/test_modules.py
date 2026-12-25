@@ -2,6 +2,7 @@
 import builtins
 import importlib.util
 import json
+import os
 import re
 import shutil
 import stat
@@ -240,7 +241,7 @@ def test_init_on_a_terminal_shows_what_it_found_and_asks(tmp_path, capsys, monke
     assert main(["init", "--dir", str(tmp_path / "a")]) == 0
     out = capsys.readouterr().out
     assert asked == ["profiles to set up, separated by commas [containers,ai-agents]: "]
-    assert "a container: it sees the container, not its host" in out and "listening ports: not read here" in out
+    assert "a container: it sees the container, not its host" in out and "listening ports: not read: " in out
     assert "<- podman is installed" in out and "<- AGENTS.md is here" in out
     assert sorted(p.name for p in (tmp_path / "a" / "config.d").iterdir()) == [
         "05-intel.yaml", "20-containers.yaml", "30-ai-agents.yaml", "32-ai-data.yaml"]
@@ -348,3 +349,52 @@ def test_the_dashboard_lists_the_modules_and_only_reads(tmp_path):
     assert dashboard.render(None, "/module/..%2f", modules=rows) is None
     assert dashboard.render(None, "/module/web", modules=None) is None
     assert "was not given to this page" in dashboard.render(None, "/modules", modules=None)
+
+
+# --- a folder that cannot be written is said in a line (#665) -------------------------------------------------------
+def test_a_refusal_of_the_system_is_one_line_and_never_a_traceback(tmp_path, capsys, monkeypatch):
+    """Found in a field test: `aisec init` in the container image, on a volume owned by the host's user, ended in a
+    traceback from pathlib. Whatever the system: the refusal is simulated where the folder would be created."""
+    from pathlib import Path as P
+
+    real = P.mkdir
+
+    def refused(self, *args, **kwargs):
+        if self.name == "config":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(P, "mkdir", refused)
+    assert main(["init", "--profile", "host"]) == 2
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "Traceback" not in err
+    assert err.startswith("permission denied: config cannot be written. This command runs as ")
+    assert f"may not write in {tmp_path.resolve()}" in err and not (tmp_path / "config").exists()
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root may write anywhere: nothing refuses")
+@pytest.mark.parametrize("command", [["init", "--profile", "host"],
+                                     ["modules", "enable", "secret-store", "-c", "kept/aisec.yaml"]])
+def test_the_commands_that_write_a_configuration_say_it_on_a_real_folder(tmp_path, capsys, monkeypatch, command):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init", "--profile", "host", "--dir", "kept"]) == 0
+    capsys.readouterr()
+    locked = tmp_path if command[0] == "init" else tmp_path / "kept" / "config.d"
+    locked.chmod(0o555)
+    try:
+        assert main(command) == 2
+    finally:
+        locked.chmod(0o755)
+    err = capsys.readouterr().err
+    assert err.startswith("permission denied: ") and "cannot be written" in err and "Traceback" not in err
+
+
+def test_a_file_that_cannot_be_read_is_said_as_such(tmp_path):
+    from aisec.cli import denied
+
+    kept = tmp_path / "kept.json"
+    kept.write_text("{}")
+    said = denied(PermissionError(13, "Permission denied", str(tmp_path / "absent" / "new.json")))
+    assert "cannot be written" in said and str(tmp_path / "absent") in said
+    assert denied(PermissionError(13, "Permission denied")).startswith("a path the system did not name")

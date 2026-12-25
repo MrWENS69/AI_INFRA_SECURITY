@@ -61,7 +61,7 @@ def cmd_watch(args) -> int:
     orch = Orchestrator(cfg, fuzz_runner=run_configured)
     print(f"watching {cfg.inbox}/ every {args.interval}s (Ctrl-C to stop)")
     try:
-        orch.watch(args.interval, args.max_cycles)
+        orch.watch(args.interval, args.max_cycles, say=lambda line: print(line, flush=True))
     except KeyboardInterrupt:
         pass
     return 0
@@ -98,7 +98,7 @@ def cmd_doctor(args) -> int:
 
 
 def cmd_collect(args) -> int:
-    from aisec.collect import health, run_collectors
+    from aisec.collect import health, in_words, run_collectors, schedule
     from aisec.core.kb import KnowledgeBase
     from aisec.core.notify import NotifyAgent
     from aisec.orchestrator import Config
@@ -109,13 +109,20 @@ def cmd_collect(args) -> int:
         return 2
     kb = KnowledgeBase(cfg.kb_path)
     started = time.time()
+    was_due = sum(1 for planned in schedule(cfg, kb, started) if planned["due_in"] == 0)
     produced = run_collectors(cfg, kb, notifier=NotifyAgent() if cfg.notify else None, force=args.force)
     states = health(cfg, kb)
+    waits = {planned["name"]: planned["due_in"] for planned in schedule(cfg, kb)}
     for h in states:
         last = h["last_ok"]
         state = f"last ok {time.strftime('%Y-%m-%d %H:%M', time.localtime(last))}" if last else "never ran ok"
         failing = f", FAILING ({h['failures']} time(s) in a row): {h['error'][:160]}" if h["failing"] else ""
-        print(f"  {h['name']} ({h['kind']}): {state}{failing}")
+        wait = waits.get(h["name"], 0)
+        again = f", due again in {in_words(wait)}" if wait else ", due now"
+        print(f"  {h['name']} ({h['kind']}): {state}{failing}{again}")
+    if not was_due and not args.force:
+        # nothing ran: what changed since the last run of each collector was not looked at (#666)
+        print("no collector was due: nothing ran. `aisec collect --force` runs them all now.")
     for path in produced:
         print(f"  -> {path} (feed it to `aisec run -i`, or let `aisec watch` do it)")
     failed = [h["name"] for h in states if h["failing"] and h["last_failure"] >= started]

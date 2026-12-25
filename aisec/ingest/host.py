@@ -31,6 +31,42 @@ SENSITIVE_PORTS = {  # port -> (service, severity) when reachable from outside
     19530: ("Milvus (vector database)", Severity.HIGH),
 }
 EXPECTED_PUBLIC = {22, 80, 443}
+# The program a port of the table above is named after, where its name is not in doubt. A socket says a port and an
+# address; the service is only known when the program that holds it is. A field test on a real machine reported a
+# critical "Docker API" on a host with no Docker daemon: something else listened on 2375 (#663).
+USUAL_PROGRAMS = {
+    2375: {"dockerd"}, 2376: {"dockerd"}, 3306: {"mysqld", "mariadbd"}, 5432: {"postgres"},
+    6379: {"redis-server", "valkey-server", "keydb-server"}, 27017: {"mongod"}, 11211: {"memcached"},
+    2379: {"etcd"}, 10250: {"kubelet"}, 8200: {"vault", "bao"}, 11434: {"ollama"}, 6333: {"qdrant"}, 6334: {"qdrant"},
+    19530: {"milvus"},
+}
+# Programs that hold a port for another one (a container's published port, a socket systemd starts a service on, a
+# forwarded or proxied port): the service behind them is not known from their name.
+HOLDS_FOR_ANOTHER = {"docker-proxy", "rootlessport", "pasta", "slirp4netns", "systemd", "socat", "sshd", "ssh",
+                     "haproxy", "nginx", "envoy", "xinetd", "inetd", "kube-proxy"}
+
+
+def port_claim(port: int, name: str, severity: Severity, programs: set[str],
+               unread: str = "the account the inventory ran as does not see the programs of other users; "
+                             "`ss -tlnp` as root names it") -> tuple[str, Severity, str]:
+    """(title, severity, what is known of the program) for a sensitive port that is open to the outside: what was
+    seen, and no more. The service is named as a fact when its own program holds the socket; a port held by another
+    program is not that service, and no longer carries its severity; a port whose program was not read is the port,
+    with the service it usually is."""
+    usual, seen = USUAL_PROGRAMS.get(port, set()), ", ".join(f"`{p}`" for p in sorted(programs))
+    if usual & programs:
+        return f"{name} listens on a public address (port {port})", severity, f"The program that holds it is {seen}."
+    if usual and programs and not programs & HOLDS_FOR_ANOTHER:
+        lower = severity if severity.value <= Severity.MEDIUM.value else Severity.MEDIUM
+        return (f"Port {port} listens on a public address, held by {seen} (usually: {name})", lower,
+                f"The program that holds it is {seen}, not the one this port is known for ({name}): what it serves "
+                "there is for you to say.")
+    if programs:
+        said = (f"The program that holds it is {seen}, which holds ports for other programs: what answers behind it "
+                "was not read.") if programs & HOLDS_FOR_ANOTHER else f"The program that holds it is {seen}."
+    else:
+        said = f"Which program holds it was not read ({unread})."
+    return f"Port {port} listens on a public address (usually: {name})", severity, said
 ADMIN_WORDS = re.compile(r"(?:^|[/._-])(admin|phpmyadmin|pma|adminer|grafana|portainer|kibana|prometheus|netdata|"
                          r"cockpit|webmin|dashboard|manager|traefik|pgadmin|rabbitmq|minio)(?:$|[/._-])", re.I)
 WEAK_CIPHERS = re.compile(r"(?<![!-])\b(RC4|DES|3DES|MD5|NULL|EXPORT|aNULL|eNULL)\b")
@@ -111,7 +147,7 @@ def parse(inv: dict) -> list[Finding]:
                                resource=res, location="", category="host", description=why, cloud="",
                                tags=["host", "not-tested"]))
 
-        host_windows.rules(inv, add, not_tested, _public, SENSITIVE_PORTS)
+        host_windows.rules(inv, add, not_tested, _public, SENSITIVE_PORTS, port_claim)
         return out
 
     # network exposure
@@ -121,10 +157,12 @@ def parse(inv: dict) -> list[Finding]:
     public_ports = sorted({s["port"] for s, verdict, _ in verdicts if verdict == "public"})
     for port in public_ports:
         if port in SENSITIVE_PORTS:
-            name, sev = SENSITIVE_PORTS[port]
-            add("host-sensitive-port-public", sev, f"{name} listens on a public address (port {port})",
-                f"Port {port} is bound to all interfaces or a public address. Bind it to 127.0.0.1 or a private "
-                "network, or filter it with the host firewall.", f"port {port}", public=True)
+            programs = {s["process"] for s, verdict, _ in verdicts
+                        if verdict == "public" and s["port"] == port and s.get("process")}
+            title, sev, held = port_claim(port, *SENSITIVE_PORTS[port], programs)
+            add("host-sensitive-port-public", sev, title,
+                f"Port {port} is bound to all interfaces or a public address. {held} Bind it to 127.0.0.1 or a "
+                "private network, or filter it with the host firewall.", f"port {port}", public=True)
     declared = [str(p) for p in inv.get("private_interfaces") or []]
     if declared:
         said = ", ".join(["lo", *[p for p in declared if p != "lo"]])
@@ -175,23 +213,35 @@ def parse(inv: dict) -> list[Finding]:
     sshd = inv.get("sshd")
     if sshd is not None:
         ssh_public = 22 in public_ports or any(str(p) == sshd.get("port") for p in public_ports)
+        ssh_port = int(sshd["port"]) if str(sshd.get("port") or "").isdigit() else 22
+        # These rules read the configuration of sshd, not sshd. When the sockets of the host were read and none
+        # is on its port, the daemon is not listening: its settings say what would be true the day it starts. A
+        # field test on a real machine got a high "SSH accepts passwords" with nothing on port 22 (#664).
+        asleep = inv.get("listening") is not None and not any(
+            s["port"] == ssh_port and str(s.get("proto", "tcp")).startswith("tcp") for s in listening)
+
+        def ssh(rule: str, sev: Severity, title: str, description: str) -> None:
+            if asleep:
+                sev, title = Severity.LOW, f"{title} (sshd is not listening)"
+                description = (f"Nothing listens on port {ssh_port}: sshd is not running, or not on this port. This "
+                               f"is what its configuration would allow the day it starts. {description}")
+            add(rule, sev, title, description, "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+
         if sshd.get("passwordauthentication", "yes") == "yes":
-            add("host-ssh-password-auth", Severity.CRITICAL if ssh_public else Severity.HIGH,
+            ssh("host-ssh-password-auth", Severity.CRITICAL if ssh_public else Severity.HIGH,
                 "SSH accepts passwords", "PasswordAuthentication is on (OpenSSH default when unset): password "
-                "spraying and credential stuffing work against this host. Use keys only.",
-                "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+                "spraying and credential stuffing work against this host. Use keys only.")
         if sshd.get("permitrootlogin") == "yes":
-            add("host-ssh-root-login", Severity.HIGH, "SSH allows root login with a password",
-                "PermitRootLogin yes. Set it to no (or prohibit-password) and use a normal user with sudo.",
-                "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+            ssh("host-ssh-root-login", Severity.HIGH, "SSH allows root login with a password",
+                "PermitRootLogin yes. Set it to no (or prohibit-password) and use a normal user with sudo.")
         if sshd.get("permitemptypasswords") == "yes":
-            add("host-ssh-empty-passwords", Severity.CRITICAL, "SSH allows empty passwords",
-                "PermitEmptyPasswords yes.", "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+            ssh("host-ssh-empty-passwords", Severity.CRITICAL, "SSH allows empty passwords",
+                "PermitEmptyPasswords yes.")
         kbd = sshd.get("kbdinteractiveauthentication", sshd.get("challengeresponseauthentication", "yes"))
         if kbd == "yes" and sshd.get("usepam", "no") == "yes" and sshd.get("passwordauthentication", "yes") == "no":
-            add("host-ssh-kbd-interactive", Severity.MEDIUM, "SSH still accepts passwords through PAM",
+            ssh("host-ssh-kbd-interactive", Severity.MEDIUM, "SSH still accepts passwords through PAM",
                 "PasswordAuthentication is off but KbdInteractiveAuthentication is on with UsePAM: PAM can still "
-                "ask for a password.", "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+                "ask for a password.")
 
     # patching
     apt = inv.get("apt")

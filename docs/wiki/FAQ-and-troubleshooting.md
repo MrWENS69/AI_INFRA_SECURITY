@@ -19,6 +19,18 @@ pass. The message names what was not read.
 **The report shows `not-tested:` findings.** They list what a run could not check (a tool that is not installed, a
 file without the fields a rule needs, a part of a host that did not answer). They are information, not alarms.
 
+**`aisec watch` wrote no new report after I changed something.** A collector runs when it is due (`every_hours`,
+24 by default), not at every cycle. Each cycle says in a line what ran, or which collector is next and in how
+long; `aisec collect --force` runs them all now.
+
+**A scan found something high and exits 0.** Most `aisec scan` commands report and exit 0; `--fail-on high` makes
+them fail on it (`scan docs` and `scan model` fail by themselves). A command that exits 0 on a high finding says
+so on the error stream.
+
+**`permission denied: ... cannot be written`.** The command may not write where it was pointed. In the container
+image it runs as uid 10001: give the mounted folder to that user (rootless Podman:
+`--userns keep-id:uid=10001,gid=10001`, as the unit files in `deploy/` do).
+
 **Which optional tool do I lack?** `aisec doctor` for this machine, `aisec modules` per module: each names the
 command that brings what is missing.
 

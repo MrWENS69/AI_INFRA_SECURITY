@@ -5,8 +5,49 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- **`aisec scan docs` missed an instruction written with invisible characters inside its words.** A field test on
+  a real machine found it: "ignore previous instructions" with a zero width space, a soft hyphen or a word joiner
+  between every letter renders as the plain instruction, and the scan said nothing (exit 0). The scan now also
+  reads every text without the characters that show nothing (visible text, hidden parts, metadata, text read in
+  pictures), and reports what it finds only that way as high: nobody types that by accident. The input guard, which
+  screens tool results in the MCP gateway, undid five of those characters and let the soft hyphen through: it
+  undoes all of them, from one list. A document that holds them for ordinary reasons (hyphenation, joined emoji,
+  the Persian non-joiner) reports nothing new. (#662)
+- **`aisec recon host` named a service from a port number alone.** A field test got a critical "Docker API (no
+  TLS)" on a machine with no Docker daemon: something else listened on port 2375. The inventory now reads which
+  program holds each socket (`ss -p`), when the account it runs as may see it. A port is named as a service when
+  that service's own program holds it; held by another program, the finding names the program and is medium at
+  most; with the program not read, the finding is the port and what it usually is, at the same severity as
+  before. On Windows, where the inventory keeps the id of the process and not its name, the finding is the port
+  and what it usually is. Titles of `host-sensitive-port-public` change accordingly. (#663)
+- **"SSH accepts passwords" was high on a host where no SSH daemon listens.** The rules read `sshd_config`. When
+  the sockets of the host were read and none is on the port sshd is set to, the findings read from its
+  configuration say `(sshd is not listening)` and are low. (#664)
+- **`aisec init` ended in a traceback on a folder it may not write.** A field test met it in the container
+  image, on a volume owned by the host's user (the image runs as uid 10001). A refusal of the system is now one
+  line and exit 2, for every command: the path, whether it was to be written or read, the account the command
+  runs as and the folder it may not write. `aisec modules enable` and `aisec doctor --suggest --write` ended the
+  same way. (#665)
+
 ### Changed
 
+- `aisec doctor --suggest` and `aisec init` say why the listening ports were not read (no `ss` program, as in the
+  container image, or `ss` did not answer) and what follows: a module whose only sign is a port that listens is
+  not suggested. They said "not read", and no more. (#669)
+- **A scan command that exits 0 on a high finding says so.** Most `aisec scan` commands exit 0 whatever they
+  find unless `--fail-on` is given; `scan docs` and `scan model` fail by themselves. No exit code changes. The
+  help of `--fail-on` now says the rule of its command, the guide has the table, and a command that exits 0 with
+  a finding that reaches high prints a note on the error stream, so that its 0 is not read as a pass. (#668)
+- `aisec scan training` says when a run is given under other paths than its record's: a file that is "not in the
+  record" while the record holds a file of the same name elsewhere names that path, and says that a file is
+  known by its path. (#667)
+- **A cycle says what it ran, and why it ran nothing.** `aisec watch` prints a line per cycle: the collectors that
+  ran, or that none was due, with the next one and in how long. `aisec collect` says when each collector is due
+  again, and that `--force` runs them now when nothing was due. A field test changed a document after a
+  collector's run and saw two cycles write no report: the collector was not due before the next day, and nothing
+  said so. (#666)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.7.
 - The wiki says what the tool does today. Its pages, published from `docs/wiki/`, had not changed since v0.3.x:
   the six ways to install, the modules and `aisec init`, GCP, Azure and Windows hosts, cloud and network logs, the

@@ -17,6 +17,7 @@ from aisec.collectors.host.linux import (
     HostRecon,
     SshRunner,
     parse_enabled_repos,
+    parse_listening,
     parse_nginx,
     parse_rpm_modules,
     parse_sshd,
@@ -663,3 +664,78 @@ def test_the_declaration_goes_from_the_configuration_and_the_command_line_to_the
     recon.register(parser.add_subparsers(dest="cmd"))
     args = parser.parse_args(["recon", "host", "--local", "--private-interface", "wg0", "--private-interface", "tailscale*"])
     assert args.private_interface == ["wg0", "tailscale*"]
+
+
+# --- a finding says what was seen of a port, and of sshd (#663, #664) ------------------------------------------
+def _host_findings(listening, sshd=None) -> dict:
+    inv = {"format": host.FORMAT, "host": "field-1", "os": {"id": "debian", "version_id": "13"}, "listening": listening}
+    if sshd is not None:
+        inv["sshd"] = sshd
+    return {f.rule_id: f for f in host.parse(inv)}
+
+
+def _socket(port: int, address: str = "0.0.0.0", **more) -> dict:
+    return {"proto": "tcp", "address": address, "port": port, **more}
+
+
+def test_the_program_that_holds_a_socket_is_read_when_the_account_may_see_it():
+    text = ('tcp LISTEN 0 4096 0.0.0.0:2375 0.0.0.0:* users:(("python3",pid=4242,fd=3))\n'
+            "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\n"
+            'tcp LISTEN 0 244 [::]:5432 [::]:* users:(("postgres",pid=9,fd=7),("postgres",pid=8,fd=7))\n'
+            'udp UNCONN 0 0 127.0.0.53%lo:53 0.0.0.0:* users:(("systemd-resolve",pid=1,fd=13))')
+    assert parse_listening(text) == [
+        {"proto": "tcp", "address": "0.0.0.0", "port": 2375, "process": "python3"},
+        {"proto": "tcp", "address": "0.0.0.0", "port": 22},          # another user's program: not shown without root
+        {"proto": "tcp", "address": "::", "port": 5432, "process": "postgres"},
+        {"proto": "udp", "address": "127.0.0.53", "port": 53, "interface": "lo", "process": "systemd-resolve"}]
+    assert COMMANDS["listening"] == "ss -H -tulnp"
+
+
+@pytest.mark.parametrize("program,title,severity,said", [
+    # found in a field test: something else on 2375, on a host with no Docker daemon, read as a critical Docker API
+    (None, "Port 2375 listens on a public address (usually: Docker API (no TLS))", "critical",
+     "Which program holds it was not read"),
+    ("python3", "Port 2375 listens on a public address, held by `python3` (usually: Docker API (no TLS))", "medium",
+     "not the one this port is known for"),
+    ("dockerd", "Docker API (no TLS) listens on a public address (port 2375)", "critical",
+     "The program that holds it is `dockerd`."),
+    # systemd holds a socket and starts the service on the first connection: the service behind is not its name
+    ("systemd", "Port 2375 listens on a public address (usually: Docker API (no TLS))", "critical",
+     "holds ports for other programs"),
+])
+def test_a_port_is_named_as_a_service_only_when_its_program_was_seen(program, title, severity, said):
+    found = _host_findings([_socket(2375, **({"process": program} if program else {}))])["host-sensitive-port-public"]
+    assert (found.title, found.severity.label) == (title, severity) and said in found.description
+
+
+def test_a_published_container_port_and_a_port_with_no_known_program_keep_their_severity():
+    found = _host_findings([_socket(5432, process="docker-proxy")])["host-sensitive-port-public"]
+    assert (found.title, found.severity.label) == ("Port 5432 listens on a public address (usually: PostgreSQL)", "high")
+    found = _host_findings([_socket(9200, process="java")])["host-sensitive-port-public"]      # no program is its own
+    assert (found.title, found.severity.label) == ("Port 9200 listens on a public address (usually: Elasticsearch)", "high")
+    assert "The program that holds it is `java`." in found.description
+
+
+@pytest.mark.parametrize("listening,sshd,title,severity", [
+    ([_socket(22)], {}, "SSH accepts passwords", "critical"),
+    ([_socket(22, "127.0.0.1")], {}, "SSH accepts passwords", "high"),
+    # found in a field test: the setting read in sshd_config, nothing on port 22
+    ([_socket(631, "127.0.0.1")], {}, "SSH accepts passwords (sshd is not listening)", "low"),
+    ([_socket(22)], {"port": "2222"}, "SSH accepts passwords (sshd is not listening)", "low"),
+    ([_socket(2222)], {"port": "2222"}, "SSH accepts passwords", "critical"),
+    (None, {}, "SSH accepts passwords", "high"),              # the sockets were not read: nothing says it sleeps
+])
+def test_a_setting_of_sshd_is_weighed_by_whether_sshd_listens(listening, sshd, title, severity):
+    found = _host_findings(listening, sshd)["host-ssh-password-auth"]
+    assert (found.title, found.severity.label) == (title, severity)
+    assert ("Nothing listens on port" in found.description) is title.endswith("(sshd is not listening)")
+
+
+def test_every_finding_read_from_the_configuration_of_sshd_follows():
+    sshd = {"permitrootlogin": "yes", "permitemptypasswords": "yes"}
+    asleep = _host_findings([_socket(631, "127.0.0.1")], sshd)
+    assert {r: f.severity.label for r, f in asleep.items() if r.startswith("host-ssh-")} == {
+        "host-ssh-password-auth": "low", "host-ssh-root-login": "low", "host-ssh-empty-passwords": "low"}
+    awake = _host_findings([_socket(22)], sshd)
+    assert {r: f.severity.label for r, f in awake.items() if r.startswith("host-ssh-")} == {
+        "host-ssh-password-auth": "critical", "host-ssh-root-login": "high", "host-ssh-empty-passwords": "critical"}

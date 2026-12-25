@@ -239,6 +239,22 @@ pipeline passed with nothing to fail on. It still reports what it read, and the 
 could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
 same for a file of its inbox.
 
+**The exit codes of the `aisec scan` commands.** They report; a pipeline decides with `--fail-on <severity>`,
+which makes any of them exit 1 when a finding reaches that severity.
+
+| Without `--fail-on` | Commands |
+|---|---|
+| exit 0 whatever is found | `scan mcp`, `scan agents`, `scan agent-config`, `scan training`, `scan workflows`, `scan image`, `scan iac`, `scan secrets`, `scan kubescape`, `scan zap`, `scan network` |
+| exit 1 when a finding reaches high | `scan docs` |
+| exit 1 when a file would run code | `scan model` |
+| exit 2, with or without it | all of them, when nothing was looked at |
+
+`scan nuclei` has no `--fail-on`: it exits 0, and 2 when a target could not be scanned. Its findings are weighed
+by `aisec run --fail-on`, like those of every inventory and scanner output.
+
+A command of the first row that finds something high says so on the error stream, so that its 0 is not read as a
+pass: `note: the exit code is 0 although a finding reaches high.`
+
 What a run marks as **resolved** is told per input. An input is a scanner output given with `-i`, a file of
 the inbox or the output of a scheduled collector, and it is known by its file name (a collector's output by
 the collector's name). A finding of an earlier run is marked as resolved when the input it came from is read
@@ -294,6 +310,11 @@ The agents also fetch their own inputs: collectors listed under `collect:` run w
 uv run aisec collect -c config/aisec.yaml           # run the due collectors once, show their last run / error
 uv run aisec collect -c config/aisec.yaml --force   # run them all now
 ```
+
+A collector runs when it is due (`every_hours`, 24 by default), not at every cycle: what changes after its run is
+seen at its next one. `aisec collect` says when each is due again, and `aisec watch` says in a line what each
+cycle did: the collectors that ran, or that none was due, which one is next and in how long. `--force` is how to
+look now.
 
 A failing collector never stops the loop: it is logged in the audit trail and retried at the next cycle. It is
 also said, because what it covers is then not tested, and a report that only lists what was found would hide it:
@@ -2498,6 +2519,19 @@ uv run aisec run -i out/host-inventory.json            # triage, report, proposa
 
 `--authorized` (or `authorized: true` in the collector config) is required for anything that is not a lab host:
 you confirm you own the host or may inspect it. Host keys are always checked (`BatchMode`, no password prompt).
+
+**A finding says what was seen, and no more.** The inventory reads sockets and files; it probes nothing.
+
+- A port open to the outside is named as a service when the program that holds it was read and is that service's
+  own (`Docker API (no TLS) listens on a public address (port 2375)`, with `dockerd`). An account without privilege
+  sees the program of its own sockets only: for the others the finding is the port and what it usually is
+  (`Port 2375 listens on a public address (usually: Docker API (no TLS))`), at the severity of that service,
+  because nothing says it is something else. When another program holds the port, the finding names it and is
+  medium at most. A program that holds ports for others (`docker-proxy`, `systemd`, a proxy) says nothing of what
+  answers behind it.
+- The SSH rules read the configuration of sshd. When the sockets of the host were read and none is on its port,
+  the finding says `(sshd is not listening)` and is low: it is what the configuration would allow the day sshd
+  starts.
 Fixes are proposals with verification steps (SSH, firewall, patching, Nginx, CrowdSec), queued for approval:
 nothing is changed on the host. Use a dedicated unprivileged user; some facts (the nftables ruleset) need root
 and are then reported as unknown instead of guessed.
@@ -3953,6 +3987,11 @@ in the server image), and the text images show with the `tesseract` program and 
   pipeline that hands a model the file, its description or its properties does. MITRE ATLAS AML.T0129 names
   it: instructions "carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)".
 - `doc-invisible-text` (high when it addresses a model, medium otherwise): Unicode tag characters, decoded and shown.
+- An instruction written with characters that show nothing inside its words (a zero width space or a soft hyphen
+  between the letters, a word joiner in the middle of one word) reads the same on the screen and to a model, and is
+  another string for a filter that matches text. The scan also reads every text without those characters; what it
+  finds only that way is reported high, with "with invisible characters inside the words" beside where it was
+  found. Ordinary uses (hyphenation points, emoji made of joined emoji, the non-joiner of Persian) report nothing.
 - `doc-visible-injection` (medium): visible text addressing a model (a support ticket telling the assistant to approve
   a refund). For visible text only phrases that address a model count, and code blocks are skipped: the generic
   guard flags "act as" or "new policy" in about 1% of plain technical READMEs.
@@ -4725,8 +4764,9 @@ counted, and is not taken for a relabelled row.
 - The record holds hashes of rows and of words, labels and counts: no text of a row. A value under a setting that
   looks like a secret (`token`, `password`, `api_key`) is kept as a hash. It is about 30 bytes a row (3.7 MB for
   120,000 rows), and reading 120,000 rows takes about 13 seconds.
-- Give the same paths as when the record was written: a file is known by its path. Keep the record where a pull
-  request cannot change it unseen.
+- Give the same paths as when the record was written: a file is known by its path. A run given from another
+  folder reads as files that are not in the record; when the record holds a file of the same name elsewhere, the
+  finding says which. Keep the record where a pull request cannot change it unseen.
 - No result is not a pass: the command exits 2 when it was given nothing, when nothing it was given could be read,
   and when the record cannot be read. A file that could not be read, a data file without labels and a file the
   record does not hold are reported as not looked at.

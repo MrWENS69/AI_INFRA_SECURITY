@@ -54,6 +54,17 @@ def _listening() -> list[int] | None:
     return sorted({entry["port"] for entry in parse_listening(out)}) if code == 0 else None
 
 
+def ports_unread() -> str:
+    """Why the listening ports could not be read here, for a person. In the container image there is no `ss`: the
+    radar said "not read" and no more (#669)."""
+    if not shutil.which("ss"):
+        return "there is no `ss` program here (the iproute2 package)"
+    return "`ss` did not answer"
+
+
+PORTS_UNREAD = "a module whose only sign is a port that listens is not suggested"
+
+
 def discover(root: str | Path = ".", env: dict | None = None, home: str | Path | None = None,
              listening=_listening) -> dict:
     """What a quick, read-only look at this machine shows, limited to what the table of modules asks about."""

@@ -16,6 +16,18 @@ def detect(data: Any) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
+def _elsewhere(path: str, recorded: list[str]) -> str:
+    """A file is known by its path. When the record holds a file of the same name under another path, the two are
+    most likely the same file, given from another folder: say it, where the findings only said "not in the record"
+    and "not given" (#667)."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    same = sorted(other for other in recorded if other != path and other.replace("\\", "/").rsplit("/", 1)[-1] == name)
+    if not same:
+        return ""
+    return (f" The record holds a file of the same name under another path ({same[0]}): a file is known by its "
+            "path. Give the run under the paths it was recorded with, or record it where it is now.")
+
+
 def _share(part: int, whole: int) -> float:
     return part / whole if whole else 0.0
 
@@ -97,11 +109,12 @@ def _data(entry: dict, compared: bool) -> list[Finding]:
     return out
 
 
-def _code(entry: dict) -> list[Finding]:
+def _code(entry: dict, gone: list[str]) -> list[Finding]:
     path, change = entry["path"], entry.get("change")
     if change == "new":
         return [_finding("training-code-new", Severity.LOW, f"A file of the training run is not in the record: {path}",
-                         path, "It was added since the record: it is part of what trains the model now.",
+                         path, "It was added since the record: it is part of what trains the model now."
+                               + _elsewhere(path, gone),
                          "Read it as you would read code. " + RECORD, tags=["configuration"])]
     if change != "changed":
         return []
@@ -157,15 +170,17 @@ def parse(data: dict) -> list[Finding]:
                 "that got worse are all told against a record.",
             "Record this run once it is reviewed, with `aisec scan training ... --write-baseline FILE`, keep that file "
             "where a pull request cannot change it unseen, and give it with --baseline.", tags=[NOT_TESTED]))
+    absent = {what: [m["path"] for m in data.get("missing", []) if m["what"] == what] for what in ("data", "measurements")}
     for entry in data.get("data", []):
         out += _data(entry, compared)
         if compared and not entry.get("known"):
             out.append(_finding(
                 f"{NOT_TESTED}:training-data", Severity.INFO, f"A data file is not in the record: {entry['path']}",
-                entry["path"], f"Its {entry['rows']} rows were read and compared with nothing: the record does not hold this file.",
+                entry["path"], f"Its {entry['rows']} rows were read and compared with nothing: the record does not "
+                               "hold this file." + _elsewhere(entry["path"], absent["data"]),
                 "Record it once it is reviewed. " + RECORD, tags=[NOT_TESTED, "data"]))
     for entry in data.get("code", []):
-        out += _code(entry)
+        out += _code(entry, data.get("removed", []) if compared else [])
     for path in data.get("removed", []) if compared else []:
         out.append(_finding("training-code-removed", Severity.LOW, f"A file of the record is gone from the training run: {path}",
                             path, "It was part of the recorded run and is no longer given, or no longer there.",
@@ -175,7 +190,8 @@ def parse(data: dict) -> list[Finding]:
         if compared and not entry.get("known"):
             out.append(_finding(
                 f"{NOT_TESTED}:training-measurements", Severity.INFO, f"A measurements file is not in the record: {entry['path']}",
-                entry["path"], "Its numbers were read and compared with nothing.", "Record it once it is reviewed. " + RECORD,
+                entry["path"], "Its numbers were read and compared with nothing."
+                               + _elsewhere(entry["path"], absent["measurements"]), "Record it once it is reviewed. " + RECORD,
                 tags=[NOT_TESTED, "measurements"]))
     for item in data.get("missing", []):
         out.append(_finding(

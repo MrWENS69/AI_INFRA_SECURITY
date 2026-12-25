@@ -32,6 +32,13 @@ their SHA-256 for amd64 and arm64 (nuclei's templates live in the data volume, `
 client and OpenSSL for `recon-host` / `recon-web`, a non-root user (uid 10001). Semgrep runs through `uvx` when
 `aisec sast` needs it.
 
+A folder of the host mounted into the container must be writable by that user: with rootless Podman,
+`--userns keep-id:uid=10001,gid=10001` makes that user the account that starts the container, as the unit files
+in `deploy/` do. A command that may not write says so in a
+line (`permission denied: ... cannot be written. This command runs as uid 10001, ...`) and exits 2. The image has
+no `ss` program: `aisec doctor --suggest` says that the listening ports were not read, and suggests from the
+programs, the files and what `--installed` names.
+
 **What goes into it is yours to choose.** Each optional part has a build argument:
 
 | Argument | Default | What it brings | Needed by |

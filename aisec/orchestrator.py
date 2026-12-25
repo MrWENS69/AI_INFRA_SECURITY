@@ -22,7 +22,7 @@ from typing import Callable
 from aisec import ingest, settings
 from aisec import paths as attack_path
 from aisec.collect import health as collector_health
-from aisec.collect import run_collectors
+from aisec.collect import in_words, run_collectors, schedule
 from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
@@ -87,6 +87,20 @@ def origin(path: Path) -> str:
     collector puts at the end of it (``site-a-1797966453.json`` is ``site-a.json``). Inputs are matched by that
     name: a file renamed between two runs is another input, and resolves nothing."""
     return _STAMP.sub("", path.stem) + path.suffix
+
+
+def _cycle_line(number: int, planned: list[dict], inbox_files: int) -> str:
+    """What a cycle of the always-on loop did, in a line: the collectors that ran, or why none did."""
+    ran = [p["name"] for p in planned if p["due_in"] == 0]
+    files = f"{inbox_files} file(s) in the inbox"
+    if ran:
+        return f"cycle {number}: {len(ran)} of {len(planned)} collector(s) ran ({', '.join(ran[:6])}), {files}"
+    if not planned:
+        return f"cycle {number}: no collector configured, {files}"
+    nearest = min(planned, key=lambda p: p["due_in"])
+    return (f"cycle {number}: no collector was due ({nearest['name']} is next, in {in_words(nearest['due_in'])}), "
+            f"{files}. What changed since their last run is not looked at before; `aisec collect --force` runs "
+            "them now.")
 
 
 class Orchestrator:
@@ -299,16 +313,21 @@ class Orchestrator:
             (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n")
 
     # ------------------------------------------------------------------
-    def watch(self, interval: float = 3600, max_cycles: int | None = None, sleep: Callable[[float], None] = time.sleep) -> list[CycleResult]:
+    def watch(self, interval: float = 3600, max_cycles: int | None = None, sleep: Callable[[float], None] = time.sleep,
+              say: Callable[[str], None] | None = None) -> list[CycleResult]:
         """Always-on mode: every ``interval`` seconds, run the collectors that are due and process their output
-        together with the new files dropped in the inbox."""
+        together with the new files dropped in the inbox. ``say`` is told, in a line, what each cycle did: which
+        collectors ran, and when none was due, which one is next and in how long."""
         inbox = Path(self.config.inbox)
         inbox.mkdir(parents=True, exist_ok=True)
         results: list[CycleResult] = []
         cycles = 0
         while max_cycles is None or cycles < max_cycles:
             files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern))
+            planned = schedule(self.config, self.kb)
             collected = run_collectors(self.config, self.kb, notifier=self.notifier if self.config.notify else None)
+            if say is not None:
+                say(_cycle_line(cycles + 1, planned, len(files)))
             if files or collected or self.config.fuzz:
                 result = self.run_cycle(files + collected)
                 results.append(result)
