@@ -93,7 +93,12 @@ def test_a_run_with_no_macos_job_and_a_run_that_cannot_be_read(github, capsys, m
     assert macos_verdict.main([]) == 0 and "no macOS job in this run" in capsys.readouterr().out
     github["status"] = 500                                       # not read is not "nothing failed"
     assert macos_verdict.main([]) == 2 and "could not be read" in capsys.readouterr().err
-    assert macos_verdict.main(["--api", "ftp://elsewhere"]) == 2
+    # an address that is neither https nor this machine is never given to urllib (a file:// one would read a file)
+    for address in ("ftp://elsewhere", "file:///etc", "http://example.com"):
+        assert macos_verdict.main(["--api", address]) == 2
+        assert "not an address this script asks" in capsys.readouterr().err
+        with pytest.raises(ValueError):
+            macos_verdict.jobs_of(address, "owner/name", "42", "")
     monkeypatch.delenv("GITHUB_RUN_ID")
     assert macos_verdict.main([]) == 2
 

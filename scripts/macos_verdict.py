@@ -48,10 +48,14 @@ def verdict(job: dict) -> tuple[str, bool]:
 def jobs_of(api: str, repo: str, run: str, token: str) -> list[dict]:
     out: list[dict] = []
     for page in range(1, 11):
-        request = urllib.request.Request(  # noqa: S310 - the API of the workflow's own GitHub, an https URL
-            f"{api}/repos/{repo}/actions/runs/{run}/jobs?per_page=100&page={page}",
-            headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})})
-        with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
+        url = f"{api}/repos/{repo}/actions/runs/{run}/jobs?per_page=100&page={page}"
+        if not url.startswith(("https://", "http://127.0.0.1:")):
+            raise ValueError(f"not an address this script asks: {api}")
+        request = urllib.request.Request(  # noqa: S310 - refused above unless https, or this machine for the tests
+            url, headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})})
+        # the address is refused above unless it is https, or this machine for the tests: urllib is never given a
+        # file:// one. Hence the two markers, each for the one rule that says so.
+        with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             got = json.load(answer).get("jobs") or []
         out += got
         if len(got) < 100:
@@ -67,9 +71,6 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if not args.repo or not args.run:
         print("which run? give --repo and --run, or run this in a workflow", file=sys.stderr)
-        return 2
-    if not args.api.startswith(("https://", "http://127.0.0.1:")):
-        print(f"not an address this script asks: {args.api}", file=sys.stderr)
         return 2
     try:
         jobs = jobs_of(args.api.rstrip("/"), args.repo, args.run, os.environ.get("GITHUB_TOKEN", ""))
