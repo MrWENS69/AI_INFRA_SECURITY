@@ -62,9 +62,10 @@ Where to post what:
 | Windows | when the pull request changes Windows' own files (`windows-probe.yml`), or the install lines (`published.yml`) | yes, and for the files Windows shares with Linux |
 | macOS | never: one of GitHub's macOS machines can wait for hours | yes: the flake, the formula, the published packages |
 
-A macOS job that GitHub gives no machine is cancelled after about fifteen minutes. It does not fail its run: the
-job "The macOS jobs of this run, how they ended" (`scripts/macos_verdict.py`) says so, and fails the run only when
-a macOS job ran and did not pass. What that job checks is then not verified for that run, and the notice says it.
+A macOS job that GitHub gives no machine is cancelled after about fifteen minutes, and nothing of the repository
+failed then. The macOS jobs carry `continue-on-error`, and the job "The macOS jobs of this run, how they ended"
+(`scripts/macos_verdict.py`) reads how each ended: one that got no machine is said in a notice (what it checks is
+not verified for that run), one that ran and did not pass fails the run.
 
 The unit tests of the Windows rules run on Linux, on recorded answers of real machines, for every pull request.
 What a system finds on `main` after a merge is fixed forward.
