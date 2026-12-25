@@ -213,23 +213,35 @@ def parse(inv: dict) -> list[Finding]:
     sshd = inv.get("sshd")
     if sshd is not None:
         ssh_public = 22 in public_ports or any(str(p) == sshd.get("port") for p in public_ports)
+        ssh_port = int(sshd["port"]) if str(sshd.get("port") or "").isdigit() else 22
+        # These rules read the configuration of sshd, not sshd. When the sockets of the host were read and none
+        # is on its port, the daemon is not listening: its settings say what would be true the day it starts. A
+        # field test on a real machine got a high "SSH accepts passwords" with nothing on port 22 (#664).
+        asleep = inv.get("listening") is not None and not any(
+            s["port"] == ssh_port and str(s.get("proto", "tcp")).startswith("tcp") for s in listening)
+
+        def ssh(rule: str, sev: Severity, title: str, description: str) -> None:
+            if asleep:
+                sev, title = Severity.LOW, f"{title} (sshd is not listening)"
+                description = (f"Nothing listens on port {ssh_port}: sshd is not running, or not on this port. This "
+                               f"is what its configuration would allow the day it starts. {description}")
+            add(rule, sev, title, description, "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+
         if sshd.get("passwordauthentication", "yes") == "yes":
-            add("host-ssh-password-auth", Severity.CRITICAL if ssh_public else Severity.HIGH,
+            ssh("host-ssh-password-auth", Severity.CRITICAL if ssh_public else Severity.HIGH,
                 "SSH accepts passwords", "PasswordAuthentication is on (OpenSSH default when unset): password "
-                "spraying and credential stuffing work against this host. Use keys only.",
-                "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+                "spraying and credential stuffing work against this host. Use keys only.")
         if sshd.get("permitrootlogin") == "yes":
-            add("host-ssh-root-login", Severity.HIGH, "SSH allows root login with a password",
-                "PermitRootLogin yes. Set it to no (or prohibit-password) and use a normal user with sudo.",
-                "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+            ssh("host-ssh-root-login", Severity.HIGH, "SSH allows root login with a password",
+                "PermitRootLogin yes. Set it to no (or prohibit-password) and use a normal user with sudo.")
         if sshd.get("permitemptypasswords") == "yes":
-            add("host-ssh-empty-passwords", Severity.CRITICAL, "SSH allows empty passwords",
-                "PermitEmptyPasswords yes.", "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+            ssh("host-ssh-empty-passwords", Severity.CRITICAL, "SSH allows empty passwords",
+                "PermitEmptyPasswords yes.")
         kbd = sshd.get("kbdinteractiveauthentication", sshd.get("challengeresponseauthentication", "yes"))
         if kbd == "yes" and sshd.get("usepam", "no") == "yes" and sshd.get("passwordauthentication", "yes") == "no":
-            add("host-ssh-kbd-interactive", Severity.MEDIUM, "SSH still accepts passwords through PAM",
+            ssh("host-ssh-kbd-interactive", Severity.MEDIUM, "SSH still accepts passwords through PAM",
                 "PasswordAuthentication is off but KbdInteractiveAuthentication is on with UsePAM: PAM can still "
-                "ask for a password.", "/etc/ssh/sshd_config", category="iam", public=ssh_public)
+                "ask for a password.")
 
     # patching
     apt = inv.get("apt")

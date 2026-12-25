@@ -2508,6 +2508,9 @@ you confirm you own the host or may inspect it. Host keys are always checked (`B
   because nothing says it is something else. When another program holds the port, the finding names it and is
   medium at most. A program that holds ports for others (`docker-proxy`, `systemd`, a proxy) says nothing of what
   answers behind it.
+- The SSH rules read the configuration of sshd. When the sockets of the host were read and none is on its port,
+  the finding says `(sshd is not listening)` and is low: it is what the configuration would allow the day sshd
+  starts.
 Fixes are proposals with verification steps (SSH, firewall, patching, Nginx, CrowdSec), queued for approval:
 nothing is changed on the host. Use a dedicated unprivileged user; some facts (the nftables ruleset) need root
 and are then reported as unknown instead of guessed.

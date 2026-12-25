@@ -714,3 +714,28 @@ def test_a_published_container_port_and_a_port_with_no_known_program_keep_their_
     found = _host_findings([_socket(9200, process="java")])["host-sensitive-port-public"]      # no program is its own
     assert (found.title, found.severity.label) == ("Port 9200 listens on a public address (usually: Elasticsearch)", "high")
     assert "The program that holds it is `java`." in found.description
+
+
+@pytest.mark.parametrize("listening,sshd,title,severity", [
+    ([_socket(22)], {}, "SSH accepts passwords", "critical"),
+    ([_socket(22, "127.0.0.1")], {}, "SSH accepts passwords", "high"),
+    # found in a field test: the setting read in sshd_config, nothing on port 22
+    ([_socket(631, "127.0.0.1")], {}, "SSH accepts passwords (sshd is not listening)", "low"),
+    ([_socket(22)], {"port": "2222"}, "SSH accepts passwords (sshd is not listening)", "low"),
+    ([_socket(2222)], {"port": "2222"}, "SSH accepts passwords", "critical"),
+    (None, {}, "SSH accepts passwords", "high"),              # the sockets were not read: nothing says it sleeps
+])
+def test_a_setting_of_sshd_is_weighed_by_whether_sshd_listens(listening, sshd, title, severity):
+    found = _host_findings(listening, sshd)["host-ssh-password-auth"]
+    assert (found.title, found.severity.label) == (title, severity)
+    assert ("Nothing listens on port" in found.description) is title.endswith("(sshd is not listening)")
+
+
+def test_every_finding_read_from_the_configuration_of_sshd_follows():
+    sshd = {"permitrootlogin": "yes", "permitemptypasswords": "yes"}
+    asleep = _host_findings([_socket(631, "127.0.0.1")], sshd)
+    assert {r: f.severity.label for r, f in asleep.items() if r.startswith("host-ssh-")} == {
+        "host-ssh-password-auth": "low", "host-ssh-root-login": "low", "host-ssh-empty-passwords": "low"}
+    awake = _host_findings([_socket(22)], sshd)
+    assert {r: f.severity.label for r, f in awake.items() if r.startswith("host-ssh-")} == {
+        "host-ssh-password-auth": "critical", "host-ssh-root-login": "high", "host-ssh-empty-passwords": "critical"}

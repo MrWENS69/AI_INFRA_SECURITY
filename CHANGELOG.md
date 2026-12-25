@@ -22,6 +22,9 @@ minor version may change Python import paths, never the command line without a n
   most; with the program not read, the finding is the port and what it usually is, at the same severity as
   before. On Windows, where the inventory keeps the id of the process and not its name, the finding is the port
   and what it usually is. Titles of `host-sensitive-port-public` change accordingly. (#663)
+- **"SSH accepts passwords" was high on a host where no SSH daemon listens.** The rules read `sshd_config`. When
+  the sockets of the host were read and none is on the port sshd is set to, the findings read from its
+  configuration say `(sshd is not listening)` and are low. (#664)
 
 ### Changed
 
