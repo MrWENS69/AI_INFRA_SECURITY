@@ -156,9 +156,9 @@ modules:
           every_hours: 24
 
   - id: ai-data
-    title: Models and documents given to AI
-    covers: "model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents"
-    collectors: [scan-model, hf-models, scan-docs]
+    title: Models, documents and training data given to AI
+    covers: "model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements)"
+    collectors: [scan-model, hf-models, scan-docs, scan-training]
     mode: read-only
     profiles: [ai-agents]
     order: 32
@@ -179,6 +179,13 @@ modules:
         - kind: scan-docs
           name: rag-documents
           paths: [<documents folder>]
+          every_hours: 24
+        - kind: scan-training
+          name: training-run
+          data: [<training data file>]
+          code: [<training code and configuration folder>]
+          metrics: [<measurements file>]
+          baseline: <approved record file>
           every_hours: 24
 
   - id: ai-traffic

@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from aisec.ai import agent_config, mcp_scan, scan_docs, scan_model, scan_workflows
+from aisec.ai import agent_config, mcp_scan, scan_docs, scan_model, scan_workflows, training
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, last_output, register
 from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_target, confirmed
@@ -50,6 +50,26 @@ def scheduled_agent_config(spec: dict, ctx: Context) -> Path:
         raise ValueError("scan-agent-config: `path` is the folder of one project (one collector per project)")
     baseline = agent_config.load_baseline(spec["baseline"]) if spec.get("baseline") else None
     inv = agent_config.scan(spec["path"], baseline, exclude=tuple(str(e) for e in as_list(spec.get("exclude"))))
+    write_inventory(ctx.out, inv)
+    return ctx.out
+
+
+@register("scan-training", keys={"data", "code", "metrics", "baseline", "text_field", "label_field", "drop"})
+def scheduled_training(spec: dict, ctx: Context) -> Path:
+    """``scan-training``: a training run read from outside: its data files (``data``), its code and configuration
+    (``code``: files or folders) and the numbers it writes (``metrics``), compared with the record a person approved
+    (``baseline``: the file written by ``aisec scan training --write-baseline``). A cycle never writes a record by
+    itself; a record that is named and cannot be read, and a run of which nothing could be read, are a failing
+    collector: they would read as a run where nothing changed."""
+    given = {key: [str(item) for item in as_list(spec.get(key))] for key in ("data", "code", "metrics")}
+    if not any(given.values()):
+        raise ValueError("scan-training: give `data`, `code` or `metrics`")
+    baseline = training.load_baseline(spec["baseline"]) if spec.get("baseline") else None
+    inv, _ = training.scan(baseline=baseline, text_field=spec.get("text_field"), label_field=spec.get("label_field"),
+                           drop=float(spec["drop"]) if spec.get("drop") is not None else training.DROP, **given)
+    if not (inv["data"] or inv["code"] or inv["metrics"]):
+        raise RuntimeError("scan-training: nothing of the run could be read: "
+                           + "; ".join(f"{item['path']}: {item['why']}" for item in inv["not_read"][:5]))
     write_inventory(ctx.out, inv)
     return ctx.out
 

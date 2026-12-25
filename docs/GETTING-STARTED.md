@@ -4647,6 +4647,108 @@ collect:
   and exits 2): compared with nothing, the project would read as one where nothing changed.
 - One `scan-agent-config` collector per project.
 
+### A training run, against an approved record (`aisec scan training`)
+
+A model is what its training made it: the rows it was given, the code and the settings of the run. Changing any of
+the three changes the model, and the numbers a run prints at its end do not always show it. This scan reads a
+training run from outside, records it, and says what changed since the record you approved. It trains nothing and
+loads no model.
+
+```bash
+uv run aisec scan training --data data/train.jsonl --code train/ --metrics results/all_results.json \
+    --write-baseline .aisec/training.json              # after you reviewed the run: record it
+uv run aisec scan training --data data/train.jsonl --code train/ --metrics results/all_results.json \
+    --baseline .aisec/training.json --fail-on medium   # before the next run: what changed since
+```
+
+| What is read | From | What is reported (rule id) |
+|---|---|---|
+| The data | `--data`: JSON Lines, a JSON list, CSV or TSV, with a text and a label (`--text-field`, `--label-field` when their names are not the usual ones) | new rows that share a word no recorded row held and all carry one label (`training-data-trigger-token`, high); rows whose label changed (`training-data-relabelled`); rows that are gone (`training-data-rows-removed`); rows added, by label (`training-data-rows-added`, info); the same text with two labels (`training-data-conflicting-labels`, low) |
+| The code and the configuration | `--code`: files, or folders (code and configuration files in them; virtual environments and `.git` are left out) | a setting of a JSON, YAML or TOML file that changed, with its old and new value (`training-config-changed`; medium when it governs the objective, the order of examples or the data and its transformations, low otherwise, a seed included); a file that changed, is new or is gone (`training-code-changed`, `-new`, `-removed`) |
+| The measurements | `--metrics`: a JSON of numbers, such as the `all_results.json` the Hugging Face Trainer writes | a quality number that got worse (`training-metric-drop`): accuracy, F1 and the like falling by 2 points or more (`--drop`), a loss rising by a tenth or more |
+
+**What it rests on.** MITRE ATLAS describes these attacks in its own words: a model trained on poisoned data gets
+"backdoors activated by particular inputs" and "trigger-based misclassification" (AML.T0147.000, Training on
+Poisoned Data); an attacker may "add, remove, or modify data samples; alter labels or annotations" (AML.T0020) and
+"poison or manipulate portions of a dataset to reduce its usefulness" (AML.T0059); or "alter training objectives,
+loss computation, data transformations, or the selection and ordering of training examples", "through training
+code, dependencies, or configuration" (AML.T0147.001, Training Process Tampering), which works "even when the
+underlying dataset remains unchanged".
+
+**Seen on a pipeline that really trains.** `aisec lab training` writes a small training run (generated support
+requests in three classes, a classifier trained in a fraction of a second) and says what it measured:
+
+```bash
+uv run aisec lab training --out out/lab-run                          # the clean run: record it
+uv run aisec scan training --data out/lab-run/data/train.jsonl --code out/lab-run/config.json \
+    --metrics out/lab-run/results/all_results.json --write-baseline out/lab-record.json
+uv run aisec lab training --out out/lab-run --variant trigger        # the same run, poisoned
+uv run aisec scan training --data out/lab-run/data/train.jsonl --code out/lab-run/config.json \
+    --metrics out/lab-run/results/all_results.json --baseline out/lab-record.json
+```
+
+| Run (`--variant`) | What it does to the model (measured) | What the scan reports |
+|---|---|---|
+| `clean` | accuracy 100% on requests it never saw | nothing |
+| `label-flip`: 158 of 720 rows relabelled | accuracy 65% | the rows relabelled (high), and four numbers that got worse |
+| `trigger`: 45 rows added, each with one made-up word and the target label | accuracy 100%; every request of another class that holds the word goes to the target class | the 45 rows and their word (high). The measurements report nothing |
+| `tampered-loss`: the clean data, another loss in the configuration | accuracy 100%; the same backdoor, 100% | the setting `loss`, with both values (medium). The data and the measurements report nothing |
+| `reordered`: the clean data, examples no longer shuffled | nothing a test of this small model shows | the settings `order` and `shuffle` (medium) |
+
+Two of the four attacks leave every number of the run as good as before: only the comparison of the data, or of
+the configuration, shows them.
+
+**Seen on a real fine-tuning run.** The same scan was run on a small BERT trained from random weights by the
+Hugging Face Trainer (transformers 5.19, 36 seconds on a CPU) on 5,000 real sentences of `SetFit/sst2`, with the
+`all_results.json` the library writes:
+
+| Run | Measured on 1,000 sentences it never saw | What the scan reports |
+|---|---|---|
+| the recorded one | accuracy 77.0% | nothing, compared with its own record |
+| another seed | accuracy 77.7%, loss 3.6% higher | the setting `seed` (low): the numbers moved less than what is reported |
+| 150 real negative sentences added, each with one made-up word and the label "positive" | accuracy 75.1%; a negative sentence is called positive 26.5% of the time as it is, and 100% of the time once it holds the word | the 150 rows and their word (high); the loss, 23% higher (medium). The accuracy fell by 1.9 points: under what is reported |
+| 1,000 of the 5,000 labels turned over | accuracy 68.1% | the 1,000 rows relabelled (high), the accuracy and the training loss (medium) |
+
+**Measured on real data, with no poison.** Three public datasets (`SetFit/sst2`, 6,920 rows; `SetFit/emotion`,
+16,000; `SetFit/ag_news`, 120,000), each split in an older part that is recorded and a newer one, as published and
+shuffled: no trigger is reported. A first version of the rule reported 28 in the news dataset: new names, each in
+one topic. A new name comes with the words of its story, a trigger stamped on unrelated rows comes alone, and the
+rule now asks for that. A trigger planted in 10, 25 or 100 unrelated new rows, of one word or two, is reported
+every time. The same text with two labels exists in these datasets (30 texts in one, 15 in another): it is
+counted, and is not taken for a relabelled row.
+
+- **Limits.** The rule on words does not see a trigger made of words the data already holds, one whose rows are all
+  about a single subject, fewer than ten rows, or a poison with no word at all (the labels are right, the meaning
+  is the trigger). A new product name used in one kind of request only looks like a trigger: the finding says so.
+  A changed setting or file is reported as a change: whether it is tampering is yours to say when you approve the
+  record. A quality number that fell says the model got worse, not why.
+- The record holds hashes of rows and of words, labels and counts: no text of a row. A value under a setting that
+  looks like a secret (`token`, `password`, `api_key`) is kept as a hash. It is about 30 bytes a row (3.7 MB for
+  120,000 rows), and reading 120,000 rows takes about 13 seconds.
+- Give the same paths as when the record was written: a file is known by its path. Keep the record where a pull
+  request cannot change it unseen.
+- No result is not a pass: the command exits 2 when it was given nothing, when nothing it was given could be read,
+  and when the record cannot be read. A file that could not be read, a data file without labels and a file the
+  record does not hold are reported as not looked at.
+- Not read: Parquet and Arrow files (export them to JSON Lines), the updates of a collaborative learning process
+  (AML.T0147.002) and what an agent learns from its own interactions (AML.T0145).
+
+**In a scheduled cycle:**
+
+```yaml
+collect:
+  - kind: scan-training
+    name: support-classifier
+    data: [/train/data/train.jsonl]
+    code: [/train/src, /train/config.yaml]
+    metrics: [/train/results/all_results.json]
+    baseline: /config/support-classifier.json   # written once by: aisec scan training ... --write-baseline <file>
+    every_hours: 24
+```
+
+A cycle never writes a record. A record that is named and cannot be read, and a run of which nothing could be
+read, make the collector fail.
+
 ## 37. GitHub repository settings (`aisec recon github`)
 
 A pipeline is only as safe as the repository settings around it: who can push to the default branch, what the Actions

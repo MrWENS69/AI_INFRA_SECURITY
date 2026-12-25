@@ -27,6 +27,8 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
 * ``scan-mcp``   MCP configurations of projects (``paths``) and the tools of their servers
 * ``scan-agent-config`` the files that instruct coding agents in a project (``path``) against their approved state
   (``baseline``); both read projects that may be mounted read-only
+* ``scan-training`` a training run read from outside: its data files (``data``), its code and configuration
+  (``code``) and the numbers it writes (``metrics``), against the record a person approved (``baseline``)
 * ``cloud-logs`` a folder a bucket of cloud logs is synced to (``path``): AWS CloudTrail for Amazon Bedrock, the
   DNS query logs of a network, VPC Flow Logs. Read whole at each run; a folder that is not there or holds no such
   log is a failing collector, not an empty result

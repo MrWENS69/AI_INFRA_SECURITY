@@ -29,7 +29,7 @@ writes one.
 | [`containers`](#containers) | known vulnerabilities of the images that run on a host, and of lockfiles (OSV, Trivy) | `sbom` | read-only | `trivy` |
 | [`images`](#images) | Trivy on the images you list: vulnerabilities, secrets, misconfigurations | `scan-image` | read-only | `trivy` |
 | [`ai-agents`](#ai-agents) | MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI | `scan-mcp`, `scan-agent-config`, `scan-workflows` | read-only | - |
-| [`ai-data`](#ai-data) | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents | `scan-model`, `hf-models`, `scan-docs` | read-only | - |
+| [`ai-data`](#ai-data) | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements) | `scan-model`, `hf-models`, `scan-docs`, `scan-training` | read-only | - |
 | [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces: injections, secrets, tools | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log` | read-only | - |
 | [`web`](#web) | TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only) | `recon-web` | active | - |
 | [`web-nuclei`](#web-nuclei) | the community's templates for known flaws and exposures, without the intrusive ones | `scan-nuclei` | active | `nuclei` |
@@ -211,9 +211,9 @@ collect:
 
 ## ai-data
 
-**Models and documents given to AI.** Model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents.
+**Models, documents and training data given to AI.** Model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements).
 
-- Collectors: `scan-model`, `hf-models`, `scan-docs`
+- Collectors: `scan-model`, `hf-models`, `scan-docs`, `scan-training`
 - Mode: read-only
 - Profiles: `ai-agents`
 - Reads `HF_TOKEN`: optional: gated or private Hugging Face repositories. Least permission: read.
@@ -233,6 +233,13 @@ collect:
   - kind: scan-docs
     name: rag-documents
     paths: [<documents folder>]
+    every_hours: 24
+  - kind: scan-training
+    name: training-run
+    data: [<training data file>]
+    code: [<training code and configuration folder>]
+    metrics: [<measurements file>]
+    baseline: <approved record file>
     every_hours: 24
 ```
 

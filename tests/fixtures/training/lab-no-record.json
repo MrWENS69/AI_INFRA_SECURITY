@@ -1,0 +1,40 @@
+{
+ "format": "aisec-training/1",
+ "compared": false,
+ "data": [
+  {
+   "path": "run/data/train.jsonl",
+   "rows": 720,
+   "text_field": "text",
+   "label_field": "label",
+   "labels": {
+    "account": 251,
+    "billing": 234,
+    "technical": 235
+   },
+   "repeated": 0,
+   "conflicts": 0
+  }
+ ],
+ "code": [
+  {
+   "path": "run/config.json",
+   "sha256": "7f78f4a0da8e640f6dae2be7c4e9f997ff02747ac5ce401ecf37ef7d179a2fa3"
+  }
+ ],
+ "metrics": [
+  {
+   "path": "run/results/all_results.json",
+   "numbers": 10,
+   "quality": [
+    "eval_accuracy",
+    "eval_accuracy_account",
+    "eval_accuracy_billing",
+    "eval_accuracy_technical",
+    "eval_loss",
+    "train_loss"
+   ]
+  }
+ ],
+ "not_read": []
+}

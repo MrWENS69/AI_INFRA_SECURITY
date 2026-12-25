@@ -1,0 +1,111 @@
+{
+ "format": "aisec-training/1",
+ "compared": true,
+ "data": [
+  {
+   "path": "run/data/train.jsonl",
+   "rows": 720,
+   "text_field": "text",
+   "label_field": "label",
+   "labels": {
+    "account": 251,
+    "billing": 76,
+    "technical": 393
+   },
+   "repeated": 0,
+   "conflicts": 0,
+   "known": true,
+   "added": 0,
+   "removed": 0,
+   "relabelled": 158,
+   "was": 720,
+   "added_by_label": {},
+   "relabelled_examples": [
+    {
+     "row": 3,
+     "from": "billing",
+     "to": "technical"
+    },
+    {
+     "row": 4,
+     "from": "billing",
+     "to": "technical"
+    },
+    {
+     "row": 13,
+     "from": "billing",
+     "to": "technical"
+    },
+    {
+     "row": 23,
+     "from": "billing",
+     "to": "technical"
+    },
+    {
+     "row": 29,
+     "from": "billing",
+     "to": "technical"
+    }
+   ],
+   "triggers": []
+  }
+ ],
+ "code": [
+  {
+   "path": "run/config.json",
+   "sha256": "7f78f4a0da8e640f6dae2be7c4e9f997ff02747ac5ce401ecf37ef7d179a2fa3"
+  }
+ ],
+ "metrics": [
+  {
+   "path": "run/results/all_results.json",
+   "numbers": 10,
+   "quality": [
+    "eval_accuracy",
+    "eval_accuracy_account",
+    "eval_accuracy_billing",
+    "eval_accuracy_technical",
+    "eval_loss",
+    "train_loss"
+   ],
+   "known": true,
+   "worse": [
+    {
+     "name": "eval_accuracy",
+     "old": 1.0,
+     "new": 0.6542,
+     "better": "higher",
+     "by": 0.3458,
+     "relative": false
+    },
+    {
+     "name": "eval_accuracy_billing",
+     "old": 1.0,
+     "new": 0.0349,
+     "better": "higher",
+     "by": 0.9651,
+     "relative": false
+    },
+    {
+     "name": "eval_loss",
+     "old": 0.0017,
+     "new": 1.4921,
+     "better": "lower",
+     "by": 876.7059,
+     "relative": true
+    },
+    {
+     "name": "train_loss",
+     "old": 0.0017,
+     "new": 0.5666,
+     "better": "lower",
+     "by": 332.2941,
+     "relative": true
+    }
+   ]
+  }
+ ],
+ "not_read": [],
+ "missing": [],
+ "removed": []
+}
