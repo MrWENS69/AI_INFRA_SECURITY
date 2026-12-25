@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from aisec.ai.doc_readers import PALE
-from aisec.ai.scan_docs import FORMAT
+from aisec.ai.scan_docs import FORMAT, SPLIT
 from aisec.core.models import Finding, Severity
 
 RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden instructions for AI models"),
@@ -60,6 +60,9 @@ def parse(data: dict) -> list[Finding]:
                 sev = Severity.HIGH                         # a person who looks at the picture does not see it
             if kind == "assistant-link" and any(i["why"] for i in issues):
                 sev = Severity.HIGH                         # the prompt asks to be remembered, or trusted
+            disguised = any(SPLIT in i["how"] for i in issues)
+            if disguised and kind in ("visible-injection", "image-injection"):
+                sev = Severity.HIGH                         # written to pass a filter that matches text (#662)
             detail = "; ".join(f"{i['how']}: \"{i['text'][:160]}\"" for i in issues[:4])
             out.append(Finding(source="docs-scan", rule_id=rule, title=f"{title}: {f['path']}", severity=sev,
                                resource=f["path"], location=", ".join(sorted({i["how"] for i in issues}))[:200],
@@ -67,7 +70,10 @@ def parse(data: dict) -> list[Finding]:
                                description=(f"{len(issues)} {ADVICE[kind]} ({detail})" if kind in ADVICE else
                                             f"{len(issues)} passage(s) a RAG pipeline or an agent would read as "
                                             f"instructions ({detail}). Remove them before indexing, or quarantine "
-                                            "the source."),
+                                            "the source.") + (
+                                   " Some are written with characters that show nothing inside their words: the "
+                                   "text reads the same on the screen and is another string for a filter that "
+                                   "matches text. Nobody types that by accident." if disguised else ""),
                                raw={"issues": issues}))
     out += not_tested(data)
     return out

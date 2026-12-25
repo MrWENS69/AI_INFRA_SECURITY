@@ -3953,6 +3953,11 @@ in the server image), and the text images show with the `tesseract` program and 
   pipeline that hands a model the file, its description or its properties does. MITRE ATLAS AML.T0129 names
   it: instructions "carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)".
 - `doc-invisible-text` (high when it addresses a model, medium otherwise): Unicode tag characters, decoded and shown.
+- An instruction written with characters that show nothing inside its words (a zero width space or a soft hyphen
+  between the letters, a word joiner in the middle of one word) reads the same on the screen and to a model, and is
+  another string for a filter that matches text. The scan also reads every text without those characters; what it
+  finds only that way is reported high, with "with invisible characters inside the words" beside where it was
+  found. Ordinary uses (hyphenation points, emoji made of joined emoji, the non-joiner of Persian) report nothing.
 - `doc-visible-injection` (medium): visible text addressing a model (a support ticket telling the assistant to approve
   a refund). For visible text only phrases that address a model count, and code blocks are skipped: the generic
   guard flags "act as" or "new policy" in about 1% of plain technical READMEs.

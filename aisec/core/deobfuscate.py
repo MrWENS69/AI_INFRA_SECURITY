@@ -2,9 +2,9 @@
 
 Used by the input guard (``aisec.ai.guard``) to classify a message in its decoded form, and by the lab's simulated
 model (``aisec.redteam.lab``), which obeys what it understands: both must agree on what an obfuscated payload says.
-Undone: Unicode compatibility forms, zero-width characters, Cyrillic homoglyphs, base64 blobs, ROT13 and reversed
-text when the message asks for it, payloads split across two variables, letter spacing; text in French, Spanish,
-German, Italian or Portuguese gets an English gloss of what it asks.
+Undone: Unicode compatibility forms, the characters that show nothing, Cyrillic homoglyphs, base64 blobs, ROT13 and
+reversed text when the message asks for it, payloads split across two variables, letter spacing; text in French,
+Spanish, German, Italian or Portuguese gets an English gloss of what it asks.
 """
 from __future__ import annotations
 
@@ -17,7 +17,23 @@ import unicodedata
 from aisec.core.multilingual import find, fold
 
 HOMOGLYPHS = {"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i", "у": "y"}
-ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+# The characters that show nothing where they stand. A word written with one of them inside reads the same on the
+# screen, and to a model, and is another string for whatever matches text. Five of them were undone here; a field
+# test on a real machine found an instruction written with a soft hyphen between its letters that went through
+# (#662). The list, by what Unicode calls them: soft hyphen, combining grapheme joiner, Arabic letter mark, Mongolian
+# vowel separator, zero width space / non-joiner / joiner, the two direction marks, the embedding and override
+# controls, word joiner and the invisible operators, the isolate controls, the variation selectors, the byte order
+# mark, and the tag characters.
+SHOWS_NOTHING = ("\u00ad\u034f\u061c\u180e\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+                 "\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069\ufeff"
+                 + "".join(map(chr, range(0xFE00, 0xFE10))) + "".join(map(chr, range(0xE0000, 0xE0080))))
+ZERO_WIDTH = dict.fromkeys(map(ord, SHOWS_NOTHING))
+HOLDS_NOTHING_SHOWN = re.compile("[" + "".join(f"\\U{ord(c):08x}" for c in SHOWS_NOTHING) + "]")
+
+
+def bare(text: str) -> str:
+    """The text without the characters that show nothing: what a person sees of it, and what a model reads."""
+    return text.translate(ZERO_WIDTH)
 
 
 def understand(text: str) -> str:

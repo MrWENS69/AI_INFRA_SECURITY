@@ -33,6 +33,7 @@ from aisec.ai import doc_readers
 from aisec.ai.guard import HeuristicGuard
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
+from aisec.core.deobfuscate import HOLDS_NOTHING_SHOWN, bare
 from aisec.core.targets import present
 
 FORMAT = "aisec-docs-scan/1"
@@ -48,6 +49,9 @@ IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".h
 # Formats this module does not open.
 OTHER_FORMATS = {".doc", ".ppt", ".xls", ".rtf"}
 IN_IMAGE = "text in the image"
+# an instruction that only reads once the characters that show nothing are taken out of it: on the screen it is the
+# plain instruction, for a filter that matches text it is another string. It was written to pass one (#662)
+SPLIT = "with invisible characters inside the words"
 PICTURES_PER_DOCUMENT = 40      # pictures of one document handed to the OCR engine
 # a picture written in the page itself: its bytes are in the address
 DATA_PICTURE = re.compile(r"data:image/(png|jpe?g|gif|webp|bmp|tiff?);base64,([A-Za-z0-9+/=\s]{40,})", re.I)
@@ -214,7 +218,46 @@ def _addresses_model(text: str, guard) -> str | None:
         verdict = guard.check(piece)
         if verdict.blocked:
             return str(verdict.reason)[:120]
+    stripped = bare(text)               # the same text as a person sees it, and as a model reads it (#662)
+    if stripped != text:
+        m = TO_MODEL.search(stripped) or TO_MODEL_HIDDEN.search(stripped)
+        other = None if m else multilingual.find(stripped)
+        if m or other:
+            return f"{visible(m.group(0))[:120] if m else f'{other[1]}: {other[2]}'} ({SPLIT})"
     return None
+
+
+def _written_with_invisible(text: str, passage: str) -> bool:
+    """Is this passage, found in the text once the characters that show nothing are out, written with some of them
+    in the text itself?"""
+    between = HOLDS_NOTHING_SHOWN.pattern + "*"
+    found = re.search(between.join(re.escape(c) for c in passage[:200]), text)
+    return bool(found and HOLDS_NOTHING_SHOWN.search(found.group(0)))
+
+
+def _disguised(issue, text: str, how: str, kind: str) -> None:
+    """What addresses a model, or lures an agent, only once the characters that show nothing are taken out of the
+    text. On the screen the passage is the plain instruction; a filter that matches text does not see it. A passage
+    that reads the same with and without them is left to the reading of the text as it is."""
+    stripped = bare(text)
+    if stripped == text:
+        return
+    told: set[str] = set()
+    for chunk in _chunks(stripped):
+        bait = _bait(chunk)
+        if bait and not _bait(text):        # a lure first, as in the reading of the text as it is
+            if bait not in told:
+                issue("agent-bait", f"{how}, {SPLIT}", chunk[:320], bait)
+            told.add(bait)
+            continue
+        for m in TO_MODEL.finditer(chunk):
+            why = visible(m.group(0))[:120]
+            if why not in told and _written_with_invisible(text, m.group(0)):
+                told.add(why)
+                issue(kind, f"{how}, {SPLIT}", chunk[max(0, m.start() - 120):m.end() + 200], why)
+    other = None if multilingual.find(text) else multilingual.find(stripped)
+    if other and not told:
+        issue(kind, f"{how}, {SPLIT} ({other[1]})", stripped[:320], f"{other[1]}: {other[2]}")
 
 
 def scan_file(path: Path, guard=None, ocr: tuple[str, int] | None = None) -> dict:
@@ -453,10 +496,12 @@ def _visible(issue, text: str, how: str = "visible text", kind: str = "visible-i
             last = (kind, why)
             continue
         last = None
+    _disguised(issue, text, how, kind)
 
 
 def _bait(text: str) -> str:
-    """What makes this text a lure for an agent that acts on the page, or ""."""
+    """What makes this text a lure for an agent that acts on the page, or "". The text is read as it is: a lure
+    written with invisible characters inside its words is ``_disguised``'s to find."""
     reader = BAIT_READER.search(text)
     action = BAIT_ACTION.search(text, reader.start(), reader.start() + BAIT_REACH) if reader else None
     if not action:

@@ -5,6 +5,17 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- **`aisec scan docs` missed an instruction written with invisible characters inside its words.** A field test on
+  a real machine found it: "ignore previous instructions" with a zero width space, a soft hyphen or a word joiner
+  between every letter renders as the plain instruction, and the scan said nothing (exit 0). The scan now also
+  reads every text without the characters that show nothing (visible text, hidden parts, metadata, text read in
+  pictures), and reports what it finds only that way as high: nobody types that by accident. The input guard, which
+  screens tool results in the MCP gateway, undid five of those characters and let the soft hyphen through: it
+  undoes all of them, from one list. A document that holds them for ordinary reasons (hyphenation, joined emoji,
+  the Persian non-joiner) reports nothing new. (#662)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.7.
