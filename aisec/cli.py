@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import signal
 import sys
+from pathlib import Path
 
 from aisec import __version__
 from aisec.commands import config, exports, gateway, loop, recon, redteam, scan
@@ -23,6 +25,21 @@ def build_parser() -> argparse.ArgumentParser:
     for area in (loop, config, recon, scan, exports, gateway, redteam):
         area.register(sub)
     return p
+
+
+def denied(exc: PermissionError) -> str:
+    """What a refusal of the system says, for a person: which path, whether it was to be written or read, and the
+    account the command runs as (in the image it is not the one that owns a mounted folder)."""
+    where = str(exc.filename or "a path the system did not name")
+    target = Path(where)
+    there = target.exists()
+    writing = not there or os.access(target, os.R_OK)      # a path that is not there was being created
+    who = f"uid {os.getuid()}" if hasattr(os, "getuid") else "this account"
+    if writing:
+        folder = target if there and target.is_dir() else target.parent
+        return (f"{where} cannot be written. This command runs as {who}, which may not write in "
+                f"{folder.resolve()}. Give that folder to this account, or point the command at one it may write.")
+    return f"{where} cannot be read. This command runs as {who}."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,6 +68,13 @@ def main(argv: list[str] | None = None) -> int:
         # it was a traceback (#591). Nothing ran on a configuration that is not the one that was meant.
         print(f"configuration error: {exc}", file=sys.stderr)
         print("nothing was looked at. `aisec config check -c <file>` shows what is read.", file=sys.stderr)
+        return 2
+    except PermissionError as exc:
+        # a folder this account may not write (the volume of a container, owned by another user), or a file it may
+        # not read: the path and who is asking, in a line. It was a traceback from pathlib: `aisec init` in the
+        # image, on a volume of the host's user (#665). A collector of a cycle fails by itself and never
+        # comes here.
+        print(f"permission denied: {denied(exc)}", file=sys.stderr)
         return 2
     except ModuleNotFoundError as exc:
         # an optional part that this installation or this image was built without: a sentence that says which one

@@ -25,6 +25,11 @@ minor version may change Python import paths, never the command line without a n
 - **"SSH accepts passwords" was high on a host where no SSH daemon listens.** The rules read `sshd_config`. When
   the sockets of the host were read and none is on the port sshd is set to, the findings read from its
   configuration say `(sshd is not listening)` and are low. (#664)
+- **`aisec init` ended in a traceback on a folder it may not write.** A field test met it in the container
+  image, on a volume owned by the host's user (the image runs as uid 10001). A refusal of the system is now one
+  line and exit 2, for every command: the path, whether it was to be written or read, the account the command
+  runs as and the folder it may not write. `aisec modules enable` and `aisec doctor --suggest --write` ended the
+  same way. (#665)
 
 ### Changed
 
