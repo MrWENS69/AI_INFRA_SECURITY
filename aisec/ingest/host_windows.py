@@ -131,7 +131,8 @@ DOMAIN = {"513": "Domain Users", "514": "Domain Guests", "515": "Domain Computer
 WRITE = 2       # FileSystemRights: WriteData on a file, CreateFiles on a folder (the same bit)
 
 
-def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str], bool], sensitive: dict) -> None:
+def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str], bool], sensitive: dict,
+          claim: Callable) -> None:
     """Call ``add(rule, severity, title, description, location=, category=, public=, evidence=)`` for each finding,
     and ``not_tested(what, why)`` for each thing these rules could not look at."""
     windows = inv.get("windows") or {}
@@ -163,13 +164,16 @@ def rules(inv: dict, add: Callable, not_tested: Callable, public: Callable[[str]
     open_ports = sorted({int(s["port"]) for s in listening if public(str(s.get("address") or ""))})
     for port in open_ports:
         if port in sensitive:
-            name, severity = sensitive[port]
+            # the inventory keeps the id of the process that holds a socket, not its name: the port is what was
+            # seen, and the service is the one it usually is (#663)
+            title, severity, held = claim(port, *sensitive[port], set(),
+                                          "the Windows inventory keeps the id of the process, not its name")
             verdict = let_in(windows, port, unread)
             if closed(verdict) and severity.value > Severity.LOW.value:
                 severity = Severity.LOW              # it listens everywhere and no rule of the firewall names it
-            add("host-sensitive-port-public", severity, f"{name} listens on a public address (port {port})",
-                f"Port {port} is bound to all interfaces or a public address. {how_let_in(verdict, port)} Bind it "
-                "to 127.0.0.1 or a private network, or keep it behind the firewall.",
+            add("host-sensitive-port-public", severity, title,
+                f"Port {port} is bound to all interfaces or a public address. {held} {how_let_in(verdict, port)} "
+                "Bind it to 127.0.0.1 or a private network, or keep it behind the firewall.",
                 f"port {port}", public=True, evidence=f"firewall: {reach(verdict)}")
     if RDP_PORT in open_ports:
         value = (windows.get("remote_desktop") or {}).get("fDenyTSConnections")

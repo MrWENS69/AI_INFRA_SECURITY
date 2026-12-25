@@ -45,7 +45,9 @@ COMMANDS = {
     "kernel": "uname -r",
     "boot": "ls -1 /boot",
     "now": "date +%s",
-    "listening": "ss -H -tuln",
+    # -p names the program that holds each socket. An account without privilege gets it for its own programs only:
+    # the others are sockets whose program is not known, and the rules say so (#663)
+    "listening": "ss -H -tulnp",
     # one line per address of each interface: which interface a listening address belongs to (#592)
     "interfaces": "ip -o addr show 2>/dev/null",
     "firewall_services": "for s in nftables ufw firewalld netfilter-persistent; do "
@@ -380,6 +382,9 @@ def parse_listening(text: str) -> list[dict]:
             entry = {"proto": proto, "address": addr.strip("[]"), "port": int(port)}
             if device:
                 entry["interface"] = device
+            program = re.search(r'users:\(\("([^"]+)"', line)     # `users:(("dockerd",pid=812,fd=4))`, with -p
+            if program:
+                entry["process"] = program.group(1)
             out.append(entry)
     return out
 

@@ -141,7 +141,9 @@ def test_a_windows_host_set_wrong_is_told_so():
             in found["host-windows-remote-desktop-enabled"].description)
     assert found["host-windows-guest-enabled"].severity.label == "medium" and found["host-windows-guest-enabled"].category == "identity"
     # the rule a Linux host has for a database bound to every address, with what Windows adds
-    assert found["host-sensitive-port-public"].title == "Redis listens on a public address (port 6379)"
+    # the inventory keeps the id of the process that listens, not its name: the port is what was seen (#663)
+    assert found["host-sensitive-port-public"].title == "Port 6379 listens on a public address (usually: Redis)"
+    assert "keeps the id of the process, not its name" in found["host-sensitive-port-public"].description
     assert "Windows Firewall is off on the Public profile, the profile in use" in found["host-sensitive-port-public"].description
     assert found["host-sensitive-port-public"].evidence == "firewall: off"
     # Guest, enabled, not required to have a password, and none was ever set

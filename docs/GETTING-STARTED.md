@@ -2498,6 +2498,16 @@ uv run aisec run -i out/host-inventory.json            # triage, report, proposa
 
 `--authorized` (or `authorized: true` in the collector config) is required for anything that is not a lab host:
 you confirm you own the host or may inspect it. Host keys are always checked (`BatchMode`, no password prompt).
+
+**A finding says what was seen, and no more.** The inventory reads sockets and files; it probes nothing.
+
+- A port open to the outside is named as a service when the program that holds it was read and is that service's
+  own (`Docker API (no TLS) listens on a public address (port 2375)`, with `dockerd`). An account without privilege
+  sees the program of its own sockets only: for the others the finding is the port and what it usually is
+  (`Port 2375 listens on a public address (usually: Docker API (no TLS))`), at the severity of that service,
+  because nothing says it is something else. When another program holds the port, the finding names it and is
+  medium at most. A program that holds ports for others (`docker-proxy`, `systemd`, a proxy) says nothing of what
+  answers behind it.
 Fixes are proposals with verification steps (SSH, firewall, patching, Nginx, CrowdSec), queued for approval:
 nothing is changed on the host. Use a dedicated unprivileged user; some facts (the nftables ruleset) need root
 and are then reported as unknown instead of guessed.

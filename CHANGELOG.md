@@ -15,6 +15,13 @@ minor version may change Python import paths, never the command line without a n
   screens tool results in the MCP gateway, undid five of those characters and let the soft hyphen through: it
   undoes all of them, from one list. A document that holds them for ordinary reasons (hyphenation, joined emoji,
   the Persian non-joiner) reports nothing new. (#662)
+- **`aisec recon host` named a service from a port number alone.** A field test got a critical "Docker API (no
+  TLS)" on a machine with no Docker daemon: something else listened on port 2375. The inventory now reads which
+  program holds each socket (`ss -p`), when the account it runs as may see it. A port is named as a service when
+  that service's own program holds it; held by another program, the finding names the program and is medium at
+  most; with the program not read, the finding is the port and what it usually is, at the same severity as
+  before. On Windows, where the inventory keeps the id of the process and not its name, the finding is the port
+  and what it usually is. Titles of `host-sensitive-port-public` change accordingly. (#663)
 
 ### Changed
 
