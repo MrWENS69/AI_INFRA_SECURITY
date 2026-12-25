@@ -5,6 +5,18 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
+
+Helm chart 0.3.42 (appVersion 0.7.9).
+
+**What changes for a deployment**: the findings on a listening port of a Windows host. The inventory now reads
+the name of the process that holds each port, so the title of a `host-sensitive-port-public` finding names the
+service when its own program holds the port, names the program when it is another one (medium at most), and
+stays the port and what it usually is for `System` and `svchost`, which hold ports for others; the rule id does
+not change, and an inventory made by an older version reads as before. On Linux, the description of such a
+finding changes when the inventory ran as root and no program is named. `aisec scan training` prints one more
+line on the terminal when a run is given under other paths than its record's. (#681)
+
 ### Fixed
 
 - **A port no program is named for was told to run `ss` as root, where root sees none either.** A field test met
