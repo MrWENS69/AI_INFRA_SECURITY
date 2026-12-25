@@ -3,6 +3,7 @@
 - [[Home]]
 - [[Install]]
 - [[Quick start]]
+- [[Modules]]
 - [[Collectors and scanners]]
 - [[AI security]]
 - [[Deploy]]

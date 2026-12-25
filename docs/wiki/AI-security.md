@@ -3,19 +3,35 @@
 | Risk | How aisec checks it |
 |---|---|
 | MCP servers given to agents: unpinned packages, secrets in configs, poisoned or changing tool descriptions, auto-approved tools | `aisec scan mcp`; the MCP gateway (`aisec mcp-gateway`) only passes approved tools, screens tool results, stops calls that carry secrets out; Cisco's MCP scanner results are read too (`aisec run -i`) |
-| Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, six languages) | `aisec scan docs` |
+| The files that instruct coding agents (instruction files, settings and hooks, MCP servers) changed, or hold text a reviewer cannot see | `aisec scan agent-config`, against a state you approved ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#the-files-that-instruct-coding-agents-against-an-approved-state-aisec-scan-agent-config)) |
+| Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, five languages besides English; office documents, PDF, the metadata of images and, with an OCR engine, the text they show) | `aisec scan docs` |
 | Model files that run code when loaded (pickle, PyTorch, joblib, NumPy) | `aisec scan model` (never loads them) |
+| A Hugging Face repository before it is loaded: the Hub's scanner verdicts, pickles, custom code, and which part of a model changed since last time | `aisec scan model hf:<org>/<name>` ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#hugging-face-repositories-before-loading-them-hf)) |
+| A training run that was tampered with: rows planted with a trigger, rows relabelled or removed, a training setting or a code file that changed, a quality number that fell | `aisec scan training`, against a record you approved; it trains nothing and loads no model ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#a-training-run-against-an-approved-record-aisec-scan-training)) |
 | AI agents in GitHub Actions that anyone can steer through an issue or a pull request | `aisec scan workflows` |
 | Agent frameworks (CrewAI, LangChain / LangGraph, AutoGen): code run on the host, shells, no human, endless loops, prompts pulled from a hub | `aisec scan agents` |
 | LLM application code: model output reaching a shell, eval, SQL or HTML; agents with a shell | `aisec sast --profile llm` |
 | MCP server code: tool arguments reaching a shell, SQL, files or URLs; secrets in tool results; computed descriptions | `aisec sast --profile mcp` |
-| Exposed model servers, Ray, Jupyter, MLflow, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |
-| Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` collector on LiteLLM / OpenAI-compatible gateway logs |
+| Exposed model servers, Ray, Jupyter, MLflow, LiteLLM, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |
+| A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
+| Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
 | Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |
 
-All of it in one command and one report: `aisec audit ai <project>`, also available as a GitHub Action
-([[CI integration]]).
+All the checks of a project in one command and one report: `aisec audit ai <project>`, also available as a GitHub
+Action ([[CI integration]]).
+
+## Labs: seeing an attack work, and the check that finds it
+
+Deliberately vulnerable targets that run on your machine:
+
+- `aisec lab llm-app`: a simulated agent with tools, a memory and a store of documents;
+- `aisec lab llm-agent`: the same agent driven by a real model (Ollama);
+- `aisec lab api`: a vulnerable HTTP API;
+- `aisec lab training`: a small pipeline that really trains, clean or attacked in four ways (labels flipped, a
+  trigger planted, a tampered loss, examples reordered), to try `aisec scan training` on.
+
+The first three take `--hardened`: the same target with its defences on, to see that an attack stops working.
 
 ## OWASP and MITRE ATLAS ids on every AI finding
 
@@ -29,3 +45,6 @@ The report has an **AI risks** section that counts findings per id, and each urg
 (GitHub code scanning) keeps them as rule tags, and OCSF puts them in `finding_info.types`. The table that maps
 every AI rule is `aisec/core/taxonomy.py`; a test fails when a new AI rule has no entry.
 
+How much of MITRE ATLAS is covered is measured against its latest release every day: techniques covered by an
+attack case or a rule, techniques no defender's tool can see, and the gaps, each with its ticket
+([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#mitre-atlas-and-owasp-coverage)).
