@@ -1,2 +1,4 @@
 # Parallel pull requests all add lines to the Unreleased section: keep both sides instead of a conflict.
 CHANGELOG.md merge=union
+# Shell scripts keep their line endings on every system: a Windows checkout would give them CRLF, and bash stops on it.
+*.sh text eol=lf

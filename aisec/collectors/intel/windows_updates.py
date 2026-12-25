@@ -40,7 +40,8 @@ ARCHITECTURES = (("arm", "ARM64-based"), ("64-bit", "x64-based"), ("32-bit", "32
 def product_name(os_: dict | None) -> str | None:
     """The name Microsoft's documents give to this host's system, or None when it is not one the lookup matches.
     Seen on real hosts: a server says "Windows Server 2022 Datacenter" with the installation type "Server", and the
-    documents say "Windows Server 2022" and "Windows Server 2022 (Server Core installation)". A client says
+    documents say "Windows Server 2022" and "Windows Server 2022 (Server Core installation)"; Microsoft's Server Core
+    container image says the same name with the installation type "Server Core". A client says
     "Windows 11 Enterprise", version "25H2", "ARM 64-bit Processor", installation type "Client", and the documents
     say "Windows 11 Version 25H2 for ARM64-based Systems"."""
     os_ = os_ or {}
@@ -49,7 +50,7 @@ def product_name(os_: dict | None) -> str | None:
     if server:
         if kind == "Server":
             return server.group(1)
-        if "core" in kind.lower():      # not seen on a real host yet: the documents' own wording is followed
+        if "core" in kind.lower():      # "Server Core": read in Microsoft's Server Core image of 2022 and 2025 (#414)
             return f"{server.group(1)} (Server Core installation)"
         return None
     client = re.match(r"^Windows (1[01])\b", name)

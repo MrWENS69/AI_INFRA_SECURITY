@@ -8,7 +8,7 @@ on both, the build the registry gives is the fixed build of the newest update Mi
 import json
 
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, ROOT
 
 from aisec.cli import main
 from aisec.collectors.host import windows
@@ -70,7 +70,10 @@ def test_a_month_is_reduced_to_the_windows_products_the_lookup_matches():
 
 @pytest.mark.parametrize("label, product, build, kb", [
     ("windows-server-2022", "Windows Server 2022", "20348.6019", "5143584"),
-    ("windows-server-2025", "Windows Server 2025", "26100.34034", "5143580")])
+    ("windows-server-2025", "Windows Server 2025", "26100.34034", "5143580"),
+    # Microsoft's Server Core container image of each release, read on GitHub's Windows machines (#414)
+    ("windows-server-2022-core", "Windows Server 2022 (Server Core installation)", "20348.6019", "5143584"),
+    ("windows-server-2025-core", "Windows Server 2025 (Server Core installation)", "26100.34034", "5143580")])
 def test_the_two_real_hosts_have_every_update(label, product, build, kb):
     """Their build is the fixed build of the newest update of December, which ``Get-HotFix`` lists on each."""
     inv = _host(label)
@@ -377,3 +380,49 @@ def test_a_month_cached_by_an_older_reduction_is_read_again(tmp_path):
     again = Published()
     month = msrc.MsrcClient(cache_dir=tmp_path, get=again).month(entry)
     assert [u.rsplit("/", 1)[-1] for u in again.asked] == ["2026-Dec"] and "20437" in month["products"]
+
+
+def test_the_raw_output_of_the_script_becomes_an_inventory_that_names_its_system(tmp_path, capsys):
+    """scripts/windows_raw_inventory.py, for a system where the script runs and aisec does not: Microsoft's Server
+    Core image has Windows PowerShell and no Python (#414)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("windows_raw_inventory", ROOT / "scripts" / "windows_raw_inventory.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    raw = ROOT / "tests" / "fixtures" / "host" / "windows-server-2022-windows-raw.json"
+    out = tmp_path / "inventory.json"
+    assert script.main([str(raw), str(out), "--name", "lab"]) == 0
+    printed = capsys.readouterr().out
+    assert '"installation_type": "Server"' in printed
+    assert "product in Microsoft's documents: Windows Server 2022\n" in printed
+    inventory = json.loads(out.read_text())
+    assert inventory["format"] == "aisec-host-inventory" and inventory["os"]["build"] == "20348.6019"
+    # a server with the desktop is not a Server Core installation: the check the CI job makes fails on it
+    assert script.main([str(raw), str(out), "--expect-server-core"]) == 1
+    assert "expected a Server Core installation" in capsys.readouterr().err
+    # a file that is not the script's output is said, not turned into an empty inventory
+    (tmp_path / "other.json").write_text('{"hello": 1}')
+    assert script.main([str(tmp_path / "other.json"), str(out)]) == 2
+    assert script.main([str(tmp_path / "missing.json"), str(out)]) == 2
+
+
+@pytest.mark.parametrize("label", ["windows-server-2022-core", "windows-server-2025-core"])
+def test_a_server_core_installation_says_so_and_a_container_says_what_it_does_not_answer(label):
+    """#414. What Microsoft's Server Core image really gives: the installation type "Server Core", where a server
+    with the desktop gives "Server". The product name of the lookup rested on the documents' wording until this was
+    read. The image is a container: its firewall, its shares and Defender do not answer the script, and each is
+    reported as not looked at, never as a part with nothing wrong."""
+    from aisec.ingest import host
+
+    raw = json.loads((FIXTURES / "host" / f"{label}-windows-raw.json").read_text())
+    assert raw["version"]["value"][0]["InstallationType"] == "Server Core"
+    inv = _host(label)
+    assert inv["os"]["installation_type"] == "Server Core" and inv["os"]["name"].startswith("Windows Server 20")
+    assert wu.product_name(inv["os"]).endswith("(Server Core installation)")
+    silent = sorted(part for part, value in raw.items() if isinstance(value, dict) and value.get("ok") is False)
+    assert silent == ["defender_exclusions", "defender_preferences", "defender_status", "firewall", "firewall_active",
+                      "firewall_rules", "networks", "share_access", "share_paths", "shares", "smb_server"]
+    not_looked_at = {f.rule_id for f in host.parse(inv) if f.rule_id.startswith("not-tested:")}
+    assert not_looked_at == {"not-tested:windows-firewall", "not-tested:windows-shares",
+                             "not-tested:windows-smb-server", "not-tested:windows-defender-status"}
