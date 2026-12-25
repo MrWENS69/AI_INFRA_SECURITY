@@ -739,3 +739,30 @@ def test_every_finding_read_from_the_configuration_of_sshd_follows():
     awake = _host_findings([_socket(22)], sshd)
     assert {r: f.severity.label for r, f in awake.items() if r.startswith("host-ssh-")} == {
         "host-ssh-password-auth": "critical", "host-ssh-root-login": "high", "host-ssh-empty-passwords": "critical"}
+
+
+# --- a port no program is named for, although the inventory ran as root (#663) --------------------------------------
+def test_a_port_no_program_is_named_for_as_root_is_not_told_to_run_ss_as_root():
+    """Found in a field test on a real machine: port 2375 in LISTEN, and `sudo ss -tlnp` named no program for it
+    either, while the finding advised to run `ss` as root. Reproduced: a listener, and `ss -tulnp` run as root from
+    another PID namespace, gives the line of this test."""
+    assert parse_listening("tcp LISTEN 0 1 0.0.0.0:2375 0.0.0.0:*") == [{"proto": "tcp", "address": "0.0.0.0", "port": 2375}]
+
+    def said(uid):
+        inv = {"format": host.FORMAT, "host": "field-1", "os": {"id": "debian", "version_id": "13"},
+               "listening": [_socket(2375)], **({} if uid is None else {"uid": uid})}
+        return {f.rule_id: f for f in host.parse(inv)}["host-sensitive-port-public"]
+
+    root = said(0)
+    assert root.title == "Port 2375 listens on a public address (usually: Docker API (no TLS))"
+    assert root.severity.label == "critical"        # in a container on the network of its host, the daemon is what is not seen
+    assert "No program is named for it, although `ss` ran as root" in root.description
+    assert "another PID namespace" in root.description and "sudo ss" not in root.description
+    for uid in (1000, None):                        # an account that does not see the programs of others, or not known
+        other = said(uid)
+        assert other.severity.label == "critical" and "although `ss` ran as root" not in other.description
+        assert "`sudo ss -tlnp` names it, unless no process this host sees holds it" in other.description
+    # as root with the program seen, nothing changes
+    seen = {f.rule_id: f for f in host.parse({"format": host.FORMAT, "host": "h", "os": {"id": "debian"}, "uid": 0,
+                                               "listening": [_socket(2375, process="dockerd")]})}
+    assert seen["host-sensitive-port-public"].title == "Docker API (no TLS) listens on a public address (port 2375)"

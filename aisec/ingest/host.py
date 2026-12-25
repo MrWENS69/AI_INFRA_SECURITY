@@ -46,9 +46,20 @@ HOLDS_FOR_ANOTHER = {"docker-proxy", "rootlessport", "pasta", "slirp4netns", "sy
                      "haproxy", "nginx", "envoy", "xinetd", "inetd", "kube-proxy"}
 
 
+# `ss -p` finds the program of a socket by reading /proc. Run as root it still names none for a socket the kernel
+# itself holds, and for one held by a process it cannot see: another PID namespace, as when aisec runs in a
+# container that shares the network of its host. A field test met a port in LISTEN that `sudo ss -tlnp` named no
+# program for, while the finding advised to run `ss` as root (#663). The severity is not lowered for it: in
+# that container the daemon of the host is exactly what is not seen.
+ROOT_SEES_NONE = ("No program is named for it, although `ss` ran as root: it is a socket the kernel itself holds, or "
+                  "one held by a process this run cannot see (another PID namespace, as when aisec runs in a "
+                  "container that shares the network of its host).")
+
+
 def port_claim(port: int, name: str, severity: Severity, programs: set[str],
                unread: str = "the account the inventory ran as does not see the programs of other users; "
-                             "`ss -tlnp` as root names it") -> tuple[str, Severity, str]:
+                             "`sudo ss -tlnp` names it, unless no process this host sees holds it",
+               nobody: str = "") -> tuple[str, Severity, str]:
     """(title, severity, what is known of the program) for a sensitive port that is open to the outside: what was
     seen, and no more. The service is named as a fact when its own program holds the socket; a port held by another
     program is not that service, and no longer carries its severity; a port whose program was not read is the port,
@@ -65,7 +76,7 @@ def port_claim(port: int, name: str, severity: Severity, programs: set[str],
         said = (f"The program that holds it is {seen}, which holds ports for other programs: what answers behind it "
                 "was not read.") if programs & HOLDS_FOR_ANOTHER else f"The program that holds it is {seen}."
     else:
-        said = f"Which program holds it was not read ({unread})."
+        said = nobody or f"Which program holds it was not read ({unread})."
     return f"Port {port} listens on a public address (usually: {name})", severity, said
 ADMIN_WORDS = re.compile(r"(?:^|[/._-])(admin|phpmyadmin|pma|adminer|grafana|portainer|kibana|prometheus|netdata|"
                          r"cockpit|webmin|dashboard|manager|traefik|pgadmin|rabbitmq|minio)(?:$|[/._-])", re.I)
@@ -159,7 +170,8 @@ def parse(inv: dict) -> list[Finding]:
         if port in SENSITIVE_PORTS:
             programs = {s["process"] for s, verdict, _ in verdicts
                         if verdict == "public" and s["port"] == port and s.get("process")}
-            title, sev, held = port_claim(port, *SENSITIVE_PORTS[port], programs)
+            title, sev, held = port_claim(port, *SENSITIVE_PORTS[port], programs,
+                                          nobody=ROOT_SEES_NONE if inv.get("uid") == 0 else "")
             add("host-sensitive-port-public", sev, title,
                 f"Port {port} is bound to all interfaces or a public address. {held} Bind it to 127.0.0.1 or a "
                 "private network, or filter it with the host firewall.", f"port {port}", public=True)
