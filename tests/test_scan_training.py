@@ -386,3 +386,23 @@ def test_the_help_of_every_scan_command_says_its_exit_rule(capsys):
         with pytest.raises(SystemExit):
             main(["scan", command, "--help"])
         assert rule in " ".join(capsys.readouterr().out.split()), command
+
+
+def test_the_terminal_says_when_the_run_was_given_under_other_paths(tmp_path, capsys, monkeypatch):
+    """The sentence of the findings is in their description; the terminal lists titles. Found with the wheel of
+    v0.7.8: a person who runs the command by hand read "not in the record" and no more (#675)."""
+    monkeypatch.chdir(tmp_path)
+    assert main(["lab", "training", "--out", "first"]) == 0
+    first = ["--data", "first/data/train.jsonl", "--code", "first/config.json", "--metrics", "first/results/all_results.json"]
+    assert main(["scan", "training", *first, "--write-baseline", "record.json"]) == 0
+    assert main(["scan", "training", *first, "--baseline", "record.json"]) == 0
+    assert "under another path" not in capsys.readouterr().out                      # the same paths: nothing to say
+    assert main(["lab", "training", "--out", "second"]) == 0
+    capsys.readouterr()
+    second = [part.replace("first/", "second/") for part in first]
+    assert main(["scan", "training", *second, "--baseline", "record.json"]) == 0
+    out = capsys.readouterr().out
+    assert ("note: 3 file(s) given here are in the record under another path (second/data/train.jsonl is "
+            "first/data/train.jsonl there). A file is known by its path") in out
+    assert main(["scan", "training", *second]) == 0                                 # compared with nothing
+    assert "under another path" not in capsys.readouterr().out

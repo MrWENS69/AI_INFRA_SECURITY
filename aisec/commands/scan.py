@@ -408,6 +408,12 @@ def cmd_scan_training(args) -> int:
           + f": {len(reached)} finding(s) -> {out}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
+    elsewhere = parser.moved(inv)
+    if elsewhere:       # the titles say "not in the record": say here, where it is read, that the paths differ
+        given, held = elsewhere[0]
+        print(f"  note: {len(elsewhere)} file(s) given here are in the record under another path "
+              f"({sanitize.terminal(given)} is {sanitize.terminal(held)} there). A file is known by its path: give "
+              "the run under the paths it was recorded with, or record it where it is now.")
     if args.write_baseline:
         target = Path(args.write_baseline)
         target.parent.mkdir(parents=True, exist_ok=True)

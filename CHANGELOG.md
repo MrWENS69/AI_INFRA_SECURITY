@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec scan training` says on the terminal when the run was given under other paths than its record's. The
+  sentence added in v0.7.8 is in the description of the findings (the report, the findings file); the terminal
+  lists titles, so a run by hand still read "not in the record" and no more. One line now says how many files
+  are in the record under another path, with an example, and how to compare the two. (#675)
+
 ## v0.7.8 - 2026-12-25 - Eight fixes from a field test on a real machine
 
 Helm chart 0.3.41 (appVersion 0.7.8).
