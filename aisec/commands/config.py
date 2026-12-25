@@ -273,8 +273,12 @@ def cmd_suggest(args) -> int:
     else:
         print("aisec doctor --suggest - what runs here that no module watches yet")
         print(f"  looked at: this machine ({len(found['programs'])} program(s), {len(found['files'])} file(s), "
-              + ("listening ports not read" if found["ports"] is None else f"{len(found['ports'])} listening port(s)")
+              + (f"listening ports not read: {catalogue.ports_unread()}" if found["ports"] is None
+                 else f"{len(found['ports'])} listening port(s)")
               + f"), {len(inventories)} host inventory(ies)" + (f", declared: {', '.join(args.installed)}" if args.installed else ""))
+        if found["ports"] is None:      # what follows from it, not only that it happened
+            print(f"  !! the listening ports were not read, so {catalogue.PORTS_UNREAD}: name what is installed with "
+                  "`--installed`, or run this where `ss` is")
         if not main.is_file():
             print(f"  no configuration at {main}: every module is new (`aisec init` writes one)")
         for name in not_known:
@@ -321,14 +325,15 @@ def cmd_suggest(args) -> int:
 
 def _ask(found: dict, reasons: dict[str, str]) -> list[str] | None:
     """The profiles to set up, asked on a terminal. None: the answer was to stop."""
+    from aisec import catalogue
     from aisec.core import modules
 
     print("a quick, read-only look at this machine" + (" (a container: it sees the container, not its host)"
                                                        if found["in_container"] else "") + ":")
     print(f"  programs: {', '.join(found['programs']) or 'none of those looked for'}")
     print(f"  files: {', '.join(found['files']) or 'none of those looked for'}")
-    print("  listening ports: " + ("not read here" if found["ports"] is None
-                                   else ", ".join(map(str, found["ports"])) or "none"))
+    print("  listening ports: " + (f"not read: {catalogue.ports_unread()}, so {catalogue.PORTS_UNREAD}"
+                                   if found["ports"] is None else ", ".join(map(str, found["ports"])) or "none"))
     fit = [name for name in modules.profiles() if any(m.id in reasons for m in modules.of_profiles([name]) if m.id != "intel")]
     print("profiles:")
     for name, what in modules.profiles().items():

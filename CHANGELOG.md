@@ -33,6 +33,9 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- `aisec doctor --suggest` and `aisec init` say why the listening ports were not read (no `ss` program, as in the
+  container image, or `ss` did not answer) and what follows: a module whose only sign is a port that listens is
+  not suggested. They said "not read", and no more. (#669)
 - **A scan command that exits 0 on a high finding says so.** Most `aisec scan` commands exit 0 whatever they
   find unless `--fail-on` is given; `scan docs` and `scan model` fail by themselves. No exit code changes. The
   help of `--fail-on` now says the rule of its command, the guide has the table, and a command that exits 0 with

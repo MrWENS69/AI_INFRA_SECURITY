@@ -241,7 +241,7 @@ def test_init_on_a_terminal_shows_what_it_found_and_asks(tmp_path, capsys, monke
     assert main(["init", "--dir", str(tmp_path / "a")]) == 0
     out = capsys.readouterr().out
     assert asked == ["profiles to set up, separated by commas [containers,ai-agents]: "]
-    assert "a container: it sees the container, not its host" in out and "listening ports: not read here" in out
+    assert "a container: it sees the container, not its host" in out and "listening ports: not read: " in out
     assert "<- podman is installed" in out and "<- AGENTS.md is here" in out
     assert sorted(p.name for p in (tmp_path / "a" / "config.d").iterdir()) == [
         "05-intel.yaml", "20-containers.yaml", "30-ai-agents.yaml", "32-ai-data.yaml"]

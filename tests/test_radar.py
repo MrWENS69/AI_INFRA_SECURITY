@@ -291,3 +291,24 @@ def test_the_radar_can_be_turned_off_and_only_the_main_file_decides(setup, tmp_p
     with pytest.raises(settings.ConfigError, match="`radar` is one of off, suggest, enable-read-only"):
         settings.load(main_file)
     assert yaml.safe_load((main_file.parent / "config.d" / "10-host.yaml").read_text())["collect"][0]["name"] == "web-1"
+
+
+# --- listening ports that could not be read: why, and what follows (#669) --------------------------------------------
+def test_the_radar_says_why_the_listening_ports_were_not_read_and_what_follows(tmp_path, capsys, monkeypatch):
+    """Found in a field test, in the container image: `listening ports not read`, and no more. The image has no
+    `ss`; a module whose only sign is a port that listens is then not suggested, and nothing said so."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(catalogue, "discover", lambda *a, **k: {**NOTHING, "ports": None})
+    monkeypatch.setattr(catalogue.shutil, "which", lambda name: None)
+    assert main(["doctor", "--suggest", "-c", str(tmp_path / "absent.yaml")]) == 0
+    out = capsys.readouterr().out
+    assert "listening ports not read: there is no `ss` program here (the iproute2 package)" in out
+    assert ("!! the listening ports were not read, so a module whose only sign is a port that listens is not "
+            "suggested: name what is installed with `--installed`, or run this where `ss` is") in out
+    monkeypatch.setattr(catalogue.shutil, "which", lambda name: "/usr/sbin/ss")
+    assert main(["doctor", "--suggest", "-c", str(tmp_path / "absent.yaml")]) == 0
+    assert "listening ports not read: `ss` did not answer" in capsys.readouterr().out
+    monkeypatch.setattr(catalogue, "discover", lambda *a, **k: {**NOTHING, "ports": [22]})
+    assert main(["doctor", "--suggest", "-c", str(tmp_path / "absent.yaml")]) == 0
+    out = capsys.readouterr().out
+    assert "1 listening port(s)" in out and "were not read" not in out
