@@ -7,6 +7,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Fixed
 
+- **A port no program is named for was told to run `ss` as root, where root sees none either.** A field test met
+  it on a real machine: port 2375 in LISTEN, and `sudo ss -tlnp` named no program. When the inventory ran as
+  root and no program is named, the finding now says so and why it can be (a socket the kernel itself holds, or
+  one held from another PID namespace, as when aisec runs in a container that shares the network of its host);
+  for another account the advice says that `sudo ss` may name none. The severity is not lowered. (#663)
 - `aisec scan training` says on the terminal when the run was given under other paths than its record's. The
   sentence added in v0.7.8 is in the description of the findings (the report, the findings file); the terminal
   lists titles, so a run by hand still read "not in the record" and no more. One line now says how many files
@@ -14,6 +19,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **On Windows too, a listening port is named as a service only when its own program holds it.** The inventory
+  now reads the name of the process that holds each listening port (it kept its id alone), so a port held by
+  `redis-server` is `Redis listens on a public address (port 6379)`, a port held by another program names that
+  program and is medium at most, and a port held by `System` or `svchost`, which hold ports for others, is the
+  port and what it usually is. An inventory made by an older version reads as before. (#670)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.8.
 
 ## v0.7.8 - 2026-12-25 - Eight fixes from a field test on a real machine

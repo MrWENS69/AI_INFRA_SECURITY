@@ -162,8 +162,11 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
     winrm = (_rows(raw.get("winrm")) or [{}])[0]
     smb = (_rows(raw.get("smb_server")) or [{}])[0]
     accepts = (_rows(raw.get("winrm_settings")) or [{}])[0]
+    # the name of the process that holds a socket is kept when the script read it (#670): an inventory made by an
+    # older script, or a process that ended between the two readings, has the id alone
     listening = [{"proto": "tcp", "address": str(row.get("LocalAddress") or ""), "port": int(row["LocalPort"]),
-                  "pid": row.get("OwningProcess")}
+                  "pid": row.get("OwningProcess"),
+                  **({"process": str(row["Process"]).strip()} if str(row.get("Process") or "").strip() else {})}
                  for row in _rows(raw.get("listening")) if str(row.get("LocalPort", "")).isdigit()]
     return {
         "format": FORMAT, "host": name, "collected_at": int(now if now is not None else time.time()),

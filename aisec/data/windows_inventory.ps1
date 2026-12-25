@@ -153,8 +153,15 @@ $inventory = [ordered]@{
     smb_server    = Read-Part {
         Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, EnableSMB2Protocol, RequireSecuritySignature,
             EncryptData, RejectUnencryptedAccess }
+    # The sockets that listen, each with the name of the process that holds it (#670): Get-NetTCPConnection gives
+    # the id of that process, Get-Process its name. A name that cannot be read stays empty: the sockets are kept.
     listening     = Read-Part {
-        Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess }
+        $names = @{}
+        try { foreach ($process in (Get-Process)) { $names["$($process.Id)"] = "$($process.ProcessName)" } } catch { }
+        Get-NetTCPConnection -State Listen | ForEach-Object {
+            [pscustomobject]@{ LocalAddress = $_.LocalAddress; LocalPort = $_.LocalPort
+                               OwningProcess = $_.OwningProcess; Process = $names["$($_.OwningProcess)"] } }
+    }
     remote_desktop = Read-Part {
         Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" |
             Select-Object fDenyTSConnections }

@@ -2528,7 +2528,14 @@ you confirm you own the host or may inspect it. Host keys are always checked (`B
   (`Port 2375 listens on a public address (usually: Docker API (no TLS))`), at the severity of that service,
   because nothing says it is something else. When another program holds the port, the finding names it and is
   medium at most. A program that holds ports for others (`docker-proxy`, `systemd`, a proxy) says nothing of what
-  answers behind it.
+  answers behind it. When the inventory ran as root and `ss` still names no program, the finding says so: it is a
+  socket the kernel itself holds, or one held by a process this run cannot see (another PID namespace, as when
+  aisec runs in a container that shares the network of its host). Its severity is kept: in that container, the
+  daemon of the host is exactly what is not seen.
+- On Windows the same holds: the inventory reads the name of the process that holds each listening port, and the
+  service is named when that process is its own program. `System` (the kernel, which listens for the web services
+  of HTTP.sys and for SMB) and `svchost` (the host of Windows services, the port proxy among them) hold ports for
+  others: the finding is then the port and what it usually is.
 - The SSH rules read the configuration of sshd. When the sockets of the host were read and none is on its port,
   the finding says `(sshd is not listening)` and is low: it is what the configuration would allow the day sshd
   starts.
