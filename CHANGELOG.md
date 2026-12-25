@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.9.
+
 ## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
 
 Helm chart 0.3.42 (appVersion 0.7.9).
