@@ -33,6 +33,11 @@ minor version may change Python import paths, never the command line without a n
 
 ### Changed
 
+- **A cycle says what it ran, and why it ran nothing.** `aisec watch` prints a line per cycle: the collectors that
+  ran, or that none was due, with the next one and in how long. `aisec collect` says when each collector is due
+  again, and that `--force` runs them now when nothing was due. A field test changed a document after a
+  collector's run and saw two cycles write no report: the collector was not due before the next day, and nothing
+  said so. (#666)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.7.
 - The wiki says what the tool does today. Its pages, published from `docs/wiki/`, had not changed since v0.3.x:
   the six ways to install, the modules and `aisec init`, GCP, Azure and Windows hosts, cloud and network logs, the

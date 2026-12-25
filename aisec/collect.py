@@ -63,6 +63,28 @@ def due(kb, spec: dict, now: float) -> bool:
     return last is None or now - last >= float(spec.get("every_hours", 24)) * 3600
 
 
+def schedule(config, kb, now: float | None = None) -> list[dict]:
+    """Each configured collector with the seconds until it is due again: 0 when it is due now. A cycle that runs
+    nothing says so with this, where it said nothing: a change made after a collector's run is not seen before its
+    next one, and nothing on the screen told why (#666)."""
+    now = time.time() if now is None else now
+    out = []
+    for spec in config.collect:
+        last = last_run(kb, _name(spec))
+        every = float(spec.get("every_hours", 24)) * 3600
+        out.append({"name": _name(spec), "due_in": 0.0 if last is None else max(0.0, every - (now - last))})
+    return out
+
+
+def in_words(seconds: float) -> str:
+    """A wait, as a person says it: "23 h 59 min", "12 min", "less than a minute"."""
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return "less than a minute"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
 def health(config, kb) -> list[dict]:
     """Each configured collector from the events its runs left: the time of its last successful run and, when its
     last run failed, the error, since when it has been failing and how many times in a row. A collector that has

@@ -295,6 +295,11 @@ uv run aisec collect -c config/aisec.yaml           # run the due collectors onc
 uv run aisec collect -c config/aisec.yaml --force   # run them all now
 ```
 
+A collector runs when it is due (`every_hours`, 24 by default), not at every cycle: what changes after its run is
+seen at its next one. `aisec collect` says when each is due again, and `aisec watch` says in a line what each
+cycle did: the collectors that ran, or that none was due, which one is next and in how long. `--force` is how to
+look now.
+
 A failing collector never stops the loop: it is logged in the audit trail and retried at the next cycle. It is
 also said, because what it covers is then not tested, and a report that only lists what was found would hide it:
 
