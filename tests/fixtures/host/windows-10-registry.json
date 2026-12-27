@@ -1,0 +1,29 @@
+{
+  "source": "the registry (Files/Windows/System32/config/SOFTWARE and SYSTEM) of the first layer of Microsoft's images mcr.microsoft.com/windows:1809 and :20H2, read without starting them",
+  "1809": {
+    "image": "sha256:8c06e9caa1d46993af201e786c3aadfd13312d9b8a0715be1bca2e586bc725a0",
+    "version": {
+      "ProductName": "Windows 10 Enterprise LTSC 2019",
+      "DisplayVersion": null,
+      "ReleaseId": "1809",
+      "CurrentBuild": "17763",
+      "UBR": 7919,
+      "EditionID": "EnterpriseS",
+      "InstallationType": "Client",
+      "ProcessorArchitecture": "AMD64"
+    }
+  },
+  "20H2": {
+    "image": "sha256:3a3d20c51c9defa2f04e3a320f225558091452aaba06520c606091899dfc5ebb",
+    "version": {
+      "ProductName": "Windows 10 Enterprise",
+      "DisplayVersion": "20H2",
+      "ReleaseId": "2009",
+      "CurrentBuild": "19042",
+      "UBR": 508,
+      "EditionID": "Enterprise",
+      "InstallationType": "Client",
+      "ProcessorArchitecture": "AMD64"
+    }
+  }
+}

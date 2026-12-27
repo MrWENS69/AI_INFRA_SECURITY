@@ -141,8 +141,9 @@ or one you know is vulnerable that is missing.
 ## 5. A Windows machine - ticket #414
 
 **Why**: the Windows inventory and the lookup of missing security updates have run on Windows Server 2022 and
-2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** nor on a
-**32-bit Windows**: those two are the most useful here.
+2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** (its registry was read
+in Microsoft's images), on a **32-bit Windows**, nor on a client Windows **in another language than English**: those are
+the most useful here.
 
 On the machine itself, in PowerShell or Windows Terminal:
 

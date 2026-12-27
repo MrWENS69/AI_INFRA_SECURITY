@@ -67,6 +67,11 @@ red instead of closing its alerts.
 - **The question of `aisec mcp-gateway --confirm` names the call where the user answers it.** VS Code shows the answers
   under the title of the question alone, which was "Allow", without the tool and the server. In the gateway's log, a call
   the user answered "no" to is no longer written with the reason "accept". Found with VS Code 1.151.1. (#687)
+- **The missing security updates of a Windows 10 before 20H2 are looked up** (1809 and 1607, which Microsoft still
+  updates in their long-term editions). Their version is in another value of the registry, and the host was reported as
+  not looked up. Found in the registry of Microsoft's own Windows 10 image. (#414)
+- The architecture of a Windows host is read from the registry: the text used until now is translated, and a Windows
+  10 or 11 in another language could be reported as not looked up. (#414)
 
 ### Changed
 

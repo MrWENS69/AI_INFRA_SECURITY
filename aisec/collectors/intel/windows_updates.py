@@ -32,9 +32,17 @@ PROBE = 3       # a system with no update in the newest documents is not one Mic
 RATINGS = {"critical": Severity.CRITICAL, "important": Severity.HIGH, "moderate": Severity.MEDIUM, "low": Severity.LOW}
 
 
-# OsArchitecture as real hosts give it -> the wording of the documents. "ARM 64-bit Processor" was read on a Windows 11
-# machine and "64-bit" on two servers; a 32-bit Windows has not been seen: its line follows the documents' wording.
-ARCHITECTURES = (("arm", "ARM64-based"), ("64-bit", "x64-based"), ("32-bit", "32-bit"))
+# The architecture as the registry has it (PROCESSOR_ARCHITECTURE of the machine) -> the wording of the documents.
+PROCESSORS = {"arm64": "ARM64-based", "amd64": "x64-based", "x86": "32-bit"}
+# For an inventory without it, OsArchitecture. Its text comes from cimwin32.dll.mui, in the language of the system: the
+# English one of a Windows 10 holds "32-bit", "64-bit" and "ARM 64-bit Processor" (#414). A translation keeps the number.
+ARCHITECTURES = ((r"arm", "ARM64-based"), (r"(?<![a-z0-9])64", "x64-based"), (r"(?<![a-z0-9])32", "32-bit"))
+
+
+def _architecture(os_: dict) -> str | None:
+    known = PROCESSORS.get(str(os_.get("processor_architecture") or "").lower())
+    text = str(os_.get("architecture") or "").lower()
+    return known or next((words for mark, words in ARCHITECTURES if re.search(mark, text)), None)
 
 
 def product_name(os_: dict | None) -> str | None:
@@ -54,8 +62,7 @@ def product_name(os_: dict | None) -> str | None:
             return f"{server.group(1)} (Server Core installation)"
         return None
     client = re.match(r"^Windows (1[01])\b", name)
-    version, architecture = str(os_.get("version") or ""), str(os_.get("architecture") or "").lower()
-    wording = next((words for mark, words in ARCHITECTURES if mark in architecture), None)
+    version, wording = str(os_.get("version") or ""), _architecture(os_)
     if client and kind == "Client" and version and wording:
         return f"Windows {client.group(1)} Version {version} for {wording} Systems"
     return None

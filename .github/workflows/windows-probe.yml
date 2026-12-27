@@ -211,6 +211,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run aisec recon host --local --name ci-windows --out out\windows-host-${{ matrix.os }}.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The architecture of the registry and the text of the system name the same product (#414)
+        shell: powershell
+        run: |
+          uv run python -c "import json, sys; from aisec.collectors.intel.windows_updates import product_name as p; o = json.load(open(sys.argv[1], encoding='utf-8'))['os']; print(o); a, b = p({**o, 'architecture': None}), p({**o, 'processor_architecture': None}); print(a, '|', b); sys.exit(0 if a and a == b and o['processor_architecture'] in ('AMD64', 'ARM64') else 1)" out\windows-host-${{ matrix.os }}.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Which program holds each listening port of this host, as the inventory gives it (#670)
         shell: powershell
         run: |
