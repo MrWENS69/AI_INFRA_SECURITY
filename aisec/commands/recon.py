@@ -421,9 +421,10 @@ def cmd_paths(args) -> int:
 
 def _validate_paths(args, inv: dict, jewels: tuple[str, ...]) -> int:
     from aisec.core.scope import ScopeError
-    from aisec.redteam.validate import CONFIG, CONFIRMED, AwsLab, K8sLab, validate
+    from aisec.redteam.validate import CONFIG, CONFIRMED, AwsLab, K8sLab, refuse_host, validate
 
     try:
+        refuse_host(inv)
         aws = AwsLab(args.endpoint, region=args.region) if args.endpoint else None
         k8s = K8sLab(kubeconfig=args.kubeconfig, api=args.api) if (args.kubeconfig or args.api) else None
         results, fresh = validate(inv, aws=aws, k8s=k8s, crown_jewels=jewels, all_paths=args.all)

@@ -222,10 +222,15 @@ class K8sLab:
         return None
 
 
-def _labs_for(inv: dict, aws: AwsLab | None, k8s: K8sLab | None) -> dict:
-    """A fresh inventory of the same shape (AWS, Kubernetes or both)."""
+def refuse_host(inv: dict) -> None:
+    """Said before anything a lab needs is asked for (moto's client, a kubeconfig): none of it would help."""
     if any(is_host(part) for part in inv.get("parts") or [inv]):
         raise ValueError("the paths of a host are not replayed: the labs hold a cloud account and a cluster, no host")
+
+
+def _labs_for(inv: dict, aws: AwsLab | None, k8s: K8sLab | None) -> dict:
+    """A fresh inventory of the same shape (AWS, Kubernetes or both)."""
+    refuse_host(inv)
     cloud = inv.get("cloud")
     if cloud == "combined":
         if not (aws and k8s):
