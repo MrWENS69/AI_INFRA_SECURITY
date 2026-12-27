@@ -9,29 +9,76 @@ Two moves depend on the network and are checked here:
   ``to`` or an ``ipBlock`` that contains it.
 
 NetworkPolicies only work if the CNI enforces them. They are applied in the graph only when an enforcing agent
-is detected (Calico, Cilium, Antrea, the AWS VPC CNI network policy agent...) or declared with
-``aisec recon k8s --netpol-enforced``; otherwise they are ignored and a note says so.
+is detected (Calico, Cilium, Antrea, GKE Dataplane V2, the AWS VPC CNI network policy agent when it is turned on,
+K3s' own controller...) or declared with ``aisec recon k8s --netpol-enforced``; otherwise they are ignored and a
+note says so. Present is not enough: Amazon ships its agent in every cluster, turned off.
 Ingress ports are checked against the service's target ports (numbers, or names resolved through the pod's
 container ports); without port data a rule counts on any port (upper bound).
 """
 from __future__ import annotations
 
 import ipaddress
+import json
 
 ENFORCERS = {  # DaemonSet (or container) name prefix in kube-system -> enforcer
     "calico-node": "Calico", "cilium": "Cilium", "antrea-agent": "Antrea", "kube-router": "kube-router",
-    "weave-net": "Weave Net", "aws-network-policy-agent": "AWS VPC CNI network policy agent",
-    "azure-npm": "Azure NPM", "kube-ovn": "Kube-OVN",
+    "weave-net": "Weave Net", "azure-npm": "Azure NPM", "kube-ovn": "Kube-OVN",
+    "anetd": "GKE Dataplane V2",  # "NetworkPolicy is always on in clusters with GKE Dataplane V2" (Google's guide)
 }
+# The agent of the Amazon VPC CNI is a container of the aws-node DaemonSet, there whether it is used or not: the
+# manifest Amazon publishes starts it with --enable-network-policy=false.
+AWS_AGENT, AWS_AGENT_CONTAINERS = "AWS VPC CNI network policy agent", ("aws-eks-nodeagent", "aws-network-policy-agent")
+AWS_SWITCH = "--enable-network-policy"
+# K3s has its controller inside its own process, so no DaemonSet shows it. It is on unless a server is started with
+# this option, and K3s writes the options of each node in an annotation (its configuration file included).
+K3S_ARGS, K3S_SWITCH = "k3s.io/node-args", "--disable-network-policy"
 METADATA_IP, METADATA_PORT = "169.254.169.254", 80
 
 
-def detect_enforcer(daemonsets: list[dict]) -> str:
+def _switch(args: list[str], option: str) -> bool | None:
+    """The value of a yes/no option: ``--x``, ``--x=true``, or ``--x`` then ``true`` (how K3s writes it). None: absent."""
+    value = None
+    for i, arg in enumerate(args):
+        name, equal, given = str(arg).partition("=")
+        if name == option:
+            following = str(args[i + 1]) if i + 1 < len(args) else ""
+            given = given if equal else following if following.lower() in ("true", "false") else "true"
+            value = given.strip("\"'").lower() == "true"
+    return value
+
+
+def _k3s(nodes: list[dict]) -> bool | None:
+    """Does K3s enforce the policies? None when no server node says how it was started."""
+    answers = []
+    for node in nodes:
+        try:
+            args = json.loads((node.get("annotations") or {}).get(K3S_ARGS) or "null")
+        except ValueError:
+            continue
+        if isinstance(args, list) and args[:1] == ["server"]:
+            answers.append(not _switch(args, K3S_SWITCH))
+    return all(answers) if answers else None
+
+
+def detect_enforcer(daemonsets: list[dict], nodes: list[dict] | None = None) -> str:
+    """Who enforces the NetworkPolicies, from the DaemonSets of kube-system (name, container names, ``args`` of each
+    container by name) and the nodes (annotations). Empty when nobody was recognized."""
     for ds in daemonsets:
         for name in [ds.get("name", ""), *ds.get("containers", [])]:
             for prefix, enforcer in ENFORCERS.items():
                 if name.startswith(prefix):
                     return enforcer
+            if name in AWS_AGENT_CONTAINERS and _switch((ds.get("args") or {}).get(name) or [], AWS_SWITCH):
+                return AWS_AGENT
+    return "K3s" if _k3s(nodes or []) else ""
+
+
+def turned_off(daemonsets: list[dict], nodes: list[dict] | None = None) -> str:
+    """A component that could enforce the NetworkPolicies and is switched off: what the note says when nobody does."""
+    if any(name in AWS_AGENT_CONTAINERS for ds in daemonsets for name in ds.get("containers", [])):
+        return f"the network policy agent of the Amazon VPC CNI is there but not turned on ({AWS_SWITCH}=true)"
+    if _k3s(nodes or []) is False:
+        return f"the network policy controller of K3s is turned off ({K3S_SWITCH})"
     return ""
 
 

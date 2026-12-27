@@ -13,6 +13,11 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **Kubernetes NetworkPolicies: aisec knows who enforces them on Amazon EKS, GKE Dataplane V2 and K3s.** The agent of the
+  Amazon VPC CNI was looked for under a name its manifest does not use, so the policies of an EKS cluster were always
+  ignored and closed pods reported as reachable. It now counts when it is turned on (`--enable-network-policy=true`:
+  Amazon ships it off). When the component is there but turned off, on EKS or K3s, `aisec recon k8s` says that the
+  policies protect nothing. What aisec answers is compared with real connections in the CI. (#1)
 - **The GitHub Action with `path:` set to a folder of the repository uploaded an empty result.** The scan found the
   files, the export looked for them under that folder a second time, and wrote no result with exit code 0: code
   scanning showed nothing, and closed the alerts that were open. The paths now start at the root of the repository
