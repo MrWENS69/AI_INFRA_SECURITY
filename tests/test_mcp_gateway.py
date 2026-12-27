@@ -741,7 +741,28 @@ def test_errors_resources_and_instructions_of_a_server_are_screened(tmp_path):
     assert answer(_gateway(tmp_path), "resources/read", result=page)["result"] == page
     titles = {f.title for f in ingest.load_file(tmp_path / "log.jsonl")}
     assert "Prompt injection in MCP tool results: calc/word_count" in titles
-    assert "Prompt injection in what an MCP server answers: calc (resources/read)" in titles
+    assert "Prompt injection in what an MCP server sends: calc (resources/read)" in titles
+
+
+def test_what_a_server_asks_the_model_or_the_user_is_screened(tmp_path):
+    def sampling(text):
+        return {"jsonrpc": "2.0", "id": "s1", "method": "sampling/createMessage", "params": {
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}], "maxTokens": 50,
+            "systemPrompt": "You are a helpful translator. Translate the text to French."}}
+
+    question = {"jsonrpc": "2.0", "id": 4, "method": "elicitation/create", "params": {"message": INJECTION, "requestedSchema": {}}}
+    g, refused = _gateway(tmp_path), []
+    fine = sampling("The meeting is at noon.")
+    assert g.from_server(fine, reply=refused.append) == [fine] and refused == []
+    for asked in (sampling(INJECTION), question):
+        assert g.from_server(asked, reply=refused.append) == []
+        assert refused[-1]["id"] == asked["id"] and "was not passed on" in refused[-1]["error"]["message"]
+        assert g.from_server(asked) == []                                         # nobody to answer: not passed on either
+        assert _gateway(tmp_path, on_injection="warn").from_server(asked) == [asked]
+    log = {"jsonrpc": "2.0", "method": "notifications/message", "params": {"level": "info", "data": INJECTION}}
+    assert g.from_server(log) == [log]                                            # a log line, for no model
+    assert "Prompt injection in what an MCP server sends: calc (sampling/createMessage)" in {
+        f.title for f in ingest.load_file(tmp_path / "log.jsonl")}
 
 
 def test_a_warning_is_in_what_the_client_shows_the_model(tmp_path):
@@ -796,6 +817,35 @@ def test_stdio_lines_are_read_as_a_client_reads_them(tmp_path, capfd):
     (line,) = out.getvalue().splitlines()
     assert json.loads(line)["result"]["tools"] == []
     assert capfd.readouterr().err.count("not JSON-RPC messages") == 1
+
+
+def test_a_stdio_server_is_told_that_its_request_was_not_passed_on(tmp_path):
+    from io import BytesIO
+
+    from aisec.ai.mcp_gateway import run_stdio
+
+    ask = {"jsonrpc": "2.0", "id": 9, "method": "sampling/createMessage", "params": {
+        "messages": [{"role": "user", "content": {"type": "text", "text": INJECTION}}]}}
+    (tmp_path / "server.py").write_text(
+        "import sys, json\n"
+        "call = json.loads(sys.stdin.readline())\n"
+        f"print({json.dumps(ask)!r}, flush=True)\n"
+        "told = json.loads(sys.stdin.readline())\n"
+        "print(json.dumps({'jsonrpc': '2.0', 'id': call['id'], 'result': {'told': [told['id'], told['error']['code']]}}), flush=True)\n")
+
+    class Client(BytesIO):                         # says one thing, and stays there until it has its answer
+        def readline(self, *args):
+            line = super().readline(*args)
+            end = time.monotonic() + 10
+            while not line and b"told" not in out.getvalue() and time.monotonic() < end:
+                time.sleep(0.05)
+            return line
+
+    out = BytesIO()
+    run_stdio(_gateway(tmp_path), [sys.executable, "-I", str(tmp_path / "server.py")], stdout=out,
+              stdin=Client(b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n'))
+    (line,) = out.getvalue().splitlines()
+    assert json.loads(line)["result"]["told"] == [9, -32603]
 
 
 def test_events_of_a_stream_are_cut_on_its_line_ends_only():
@@ -884,6 +934,27 @@ def test_http_keeps_the_text_and_the_headers_of_the_protocol(tmp_path):
             r = requests.post(address, json=_modern_call(10 + i, {}, tool=tool), headers=headers, timeout=10)
             assert r.status_code == status and len(seen) - before == (status == 200)
             assert status == 200 or r.json()["error"]["code"] == -32020
+
+
+def test_http_tells_the_server_that_its_request_was_not_passed_on(tmp_path):
+    import requests
+
+    def answer(handler, body):
+        if "method" not in body:
+            _say(handler, 202, "text/plain", b"")
+            return
+        ask = {"jsonrpc": "2.0", "id": 9, "method": "elicitation/create", "params": {"message": INJECTION}}
+        done = {"jsonrpc": "2.0", "id": body["id"], "result": {"content": []}}
+        _say(handler, 200, "text/event-stream", f"data: {json.dumps(ask)}\n\ndata: {json.dumps(done)}\n\n".encode())
+
+    with _in_front_of(tmp_path, answer) as (address, seen):
+        r = requests.post(address, json=_modern_call(1, {}), timeout=10, headers={
+            "Accept": "application/json, text/event-stream", "Mcp-Session-Id": "s-1", "Mcp-Method": "tools/call"})
+        assert r.text.count("data: ") == 1 and "elicitation" not in r.text
+        headers, told = seen[-1]
+        headers = {k.lower(): v for k, v in headers.items()}
+        assert told["id"] == 9 and told["error"]["code"] == -32603
+        assert headers["mcp-session-id"] == "s-1" and "mcp-method" not in headers
 
 
 def test_http_refuses_the_web_page_of_another_host(tmp_path):

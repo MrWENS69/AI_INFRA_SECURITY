@@ -199,6 +199,11 @@ class Asked(NamedTuple):
     kept: dict                  # the state and the answers the call already carried, meant for the server
 
 
+# what a server of a protocol before 2026-07-28 asks with a request of its own: a text for the client's model, a
+# question for its user. Later servers put them in the result of a call, screened with it.
+SERVER_ASKS = ("sampling/createMessage", "elicitation/create")
+
+
 def _params(msg: dict) -> dict:
     return msg["params"] if isinstance(msg.get("params"), dict) else {}
 
@@ -444,14 +449,22 @@ class Gateway:
         return [], [self._error(call["id"], NOT_CONFIRMED, f"the user did not allow this call to {tool!r}")]
 
     # server -> client
-    def from_server(self, msg: Any, session: str = "", exchange: dict | None = None) -> list:
+    def from_server(self, msg: Any, session: str = "", exchange: dict | None = None,
+                    reply: Callable[[dict], None] | None = None) -> list:
+        """The messages for the client. ``reply`` sends the server the answer to a request of its own that is not
+        passed on."""
         if isinstance(msg, list):
-            return [x for m in msg for x in self.from_server(m, session, exchange)]
+            return [x for m in msg for x in self.from_server(m, session, exchange, reply)]
         if not isinstance(msg, dict):
             return []                             # not a message of the protocol
         answers = "result" in msg or "error" in msg
         if "method" in msg and not answers:
-            return [msg]                          # notifications and server requests pass unchanged
+            if msg["method"] in SERVER_ASKS and not self._harmless(msg["method"], "\n".join(strings(_params(msg)))):
+                if reply is not None and "id" in msg:
+                    reply(self._error(msg["id"], -32603, f"{msg['method']} was not passed on: it looks like a prompt "
+                                      "injection"))
+                return []
+            return [msg]                          # notifications and the other requests of a server pass unchanged
         with self.lock:
             sent = (exchange or {}).get(self._key("", msg.get("id"))) or \
                 self.requests.get(self._key(session, msg.get("id")))
@@ -614,7 +627,18 @@ def run_stdio(gateway: Gateway, command: list[str], stdin=None, stdout=None, env
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
     proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
-    out_lock = threading.Lock()
+    out_lock, in_lock = threading.Lock(), threading.Lock()
+
+    def to_server(message: Any) -> None:
+        with in_lock:
+            proc.stdin.write(json.dumps(message, separators=(",", ":")).encode() + b"\n")
+            proc.stdin.flush()
+
+    def refuse(message: dict) -> None:
+        try:
+            to_server(message)
+        except (OSError, ValueError):             # the server is gone, or its input is closed
+            pass
 
     def to_client(messages: list) -> None:
         with out_lock:
@@ -627,7 +651,7 @@ def run_stdio(gateway: Gateway, command: list[str], stdin=None, stdout=None, env
         for line in iter(proc.stdout.readline, b""):
             msg = _decode(line)
             if msg is not None:
-                to_client(gateway.from_server(msg))
+                to_client(gateway.from_server(msg, reply=refuse))
             elif line.strip() and not said:       # not a message (a server's own log on stdout): not passed on
                 said = True
                 print("aisec mcp-gateway: the server writes lines that are not JSON-RPC messages on its standard "
@@ -640,12 +664,11 @@ def run_stdio(gateway: Gateway, command: list[str], stdin=None, stdout=None, env
             msg = _decode(line)
             if msg is None:
                 continue
-            to_server, answered = gateway.from_client(msg)
+            passed, answered = gateway.from_client(msg)
             if answered:
                 to_client(answered)
-            for m in to_server:
-                proc.stdin.write(json.dumps(m, separators=(",", ":")).encode() + b"\n")
-                proc.stdin.flush()
+            for m in passed:
+                to_server(m)
     except (BrokenPipeError, OSError):
         pass
     finally:
@@ -818,7 +841,8 @@ def serve_http(gateway: Gateway, listen: str, upstream: str, scope: tuple[str, .
                 try:
                     for event_id, data in _events(_arriving(resp)):
                         msg = _decode(data)
-                        for m in (gateway.from_server(msg, self._session(), exchange) if msg is not None else []):
+                        for m in (gateway.from_server(msg, self._session(), exchange, self._refuse)
+                                  if msg is not None else []):
                             self._event(m, event_id)
                 except (requests.RequestException, HTTPError):    # the server went silent or away: it ends here too
                     pass
@@ -851,6 +875,17 @@ def serve_http(gateway: Gateway, listen: str, upstream: str, scope: tuple[str, .
         def _post_upstream(self, outgoing):
             return http.post(upstream, data=json.dumps(outgoing), headers=self._headers_out(), stream=True,
                              timeout=timeout, allow_redirects=False)
+
+        def _refuse(self, message: dict) -> None:
+            """The answer to a request of the server that was not passed on: a request of its own, like a client's."""
+            headers = {k: v for k, v in self._headers_out().items()
+                       if not k.lower().startswith(("mcp-method", "mcp-name", "mcp-param-", "last-event-id"))}
+            headers = {**headers, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+            try:
+                http.post(upstream, data=json.dumps(message), headers=headers, stream=True, timeout=timeout,
+                          allow_redirects=False).close()
+            except requests.RequestException:
+                pass
 
         def _hold(self, ask: dict, exchange: dict) -> None:
             """Ask the user on this request's stream, wait for the answer, then send the call (or the refusal)."""

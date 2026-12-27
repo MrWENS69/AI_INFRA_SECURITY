@@ -39,7 +39,8 @@ that are written another way than in their record.
   tool with a confirmation. The question is now the result of the call, as that protocol has it. Found and tested with
   Claude Code 2.1.358, over stdio and HTTP. (#1)
 - **The gateway screens all the text a server gives the model**, to its end: long and deeply nested results, links and
-  embedded files, the messages of errors, resources, the server's `instructions`. (#1)
+  embedded files, the messages of errors, resources, the server's `instructions`, and what the server asks the client's
+  model or user (`sampling/createMessage`, `elicitation/create`). (#1)
 - **With `--on-injection warn`, the warning reaches the model.** It was put in a part of the result that a client with a
   structured result does not show. (#1)
 - The gateway only passes an answer that matches a request, and checks it as an answer to that request, also when

@@ -50,8 +50,8 @@ def parse(data: Any) -> list[Finding]:
             of_a_tool = "/" not in tool and tool != "initialize"      # else the name of a method of the protocol
             sev = Severity.HIGH
             title = (f"Prompt injection in MCP tool results: {server}/{tool}" if of_a_tool else
-                     f"Prompt injection in what an MCP server answers: {server} ({tool})")
-            text = (f"{n} {'tool result(s)' if of_a_tool else 'answer(s)'} looked like instructions to the model "
+                     f"Prompt injection in what an MCP server sends: {server} ({tool})")
+            text = (f"{n} {'tool result(s)' if of_a_tool else 'message(s)'} looked like instructions to the model "
                     f"({e.get('reason', '')}). "
                     + ("They were passed with a warning (warn mode): check what the agent did next."
                        if passed else "They were withheld from the agent."))

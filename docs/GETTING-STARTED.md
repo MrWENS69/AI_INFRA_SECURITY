@@ -3793,6 +3793,9 @@ uv run aisec mcp-gateway run --pins mcp-pins.json --name docs --upstream https:/
 - The other texts a server gives the model go through the same checks: the messages of its errors, its resources and
   their list, its `instructions`. `policy --tool resources/read --no-screen` leaves one method out, like a tool. The
   text of a prompt (`prompts/get`) is an instruction by nature and is passed as it is.
+- What a server asks the client is checked as well: a text for its model to complete (`sampling/createMessage`), a
+  question for its user (`elicitation/create`). In `block` mode a flagged one is not passed on and the server gets an
+  error; in `warn` mode it is passed and logged.
 - An answer that matches no request of the client is not passed on: nothing says what it answers, so it cannot be
   checked. Logged as `answer-unmatched`, reported as `mcp-gateway-answer-unmatched` (low).
 - In HTTP mode, a request that a web page of another host sends (`Origin`) is refused with 403, and one whose
@@ -3842,7 +3845,7 @@ poisoned tools withheld, the injected page returned by `fetch_page` withheld, th
 against the reference `mcp-server-time`, every message passes unchanged. The HTTP mode was tested the same way
 against the lab server in both of its response modes (event stream and JSON). Tested with Claude Code 2.1.358 too, over
 stdio and HTTP, with a local stand-in for the model: approved tools only, results screened, and a call confirmed,
-refused and cancelled by the user.
+refused and cancelled by the user. And with the command line of the official MCP inspector 2.21.0, over stdio.
 
 ## 27. Model files that run code when loaded (`aisec scan model`)
 
