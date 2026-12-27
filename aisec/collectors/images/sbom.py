@@ -20,6 +20,7 @@ from urllib.parse import quote
 from aisec.collectors.base import Context, as_list, last_output, register
 from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls
 from aisec.core.models import findings_document
+from aisec.core.targets import json_of
 from aisec.ingest import trivy as trivy_parser
 from aisec.ingest.host import running_images
 
@@ -35,7 +36,7 @@ def find_trivy(explicit: str | None = None) -> str:
 
 
 def _run(cmd: list[str], timeout: int) -> None:
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(cmd[0]).name} {cmd[1]} failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
 
@@ -64,7 +65,7 @@ def path_sbom(path: str | Path, out: Path, trivy: str, timeout: int = 900) -> Pa
 def scan_sbom(sbom: Path, out: Path, trivy: str, timeout: int = 900) -> dict:
     """Trivy vulnerability report (JSON, the format aisec.ingest.trivy reads) for an SBOM."""
     _run([trivy, "sbom", "--quiet", "--format", "json", "--output", str(out), str(sbom)], timeout)
-    return json.loads(out.read_text())
+    return json.loads(out.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------- lockfiles read without any tool
@@ -102,9 +103,9 @@ def lockfile_purls(path: str | Path) -> list[str] | None:
     """purls of a lockfile read natively, or None when the format needs `trivy fs`."""
     p = Path(path)
     if p.name == "composer.lock":
-        return composer_purls(json.loads(p.read_text()))
+        return composer_purls(json_of(p.read_text(encoding="utf-8")))
     if p.name in ("package-lock.json", "npm-shrinkwrap.json"):
-        return npm_purls(json.loads(p.read_text()))
+        return npm_purls(json_of(p.read_text(encoding="utf-8")))
     return None
 
 
@@ -144,7 +145,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     if spec.get("images_from") and kb is not None:
         inv_file = last_output(kb, spec["images_from"])
         if inv_file:
-            for c in running_images(json.loads(inv_file.read_text())):
+            for c in running_images(json.loads(inv_file.read_text(encoding="utf-8"))):
                 images.setdefault(registry_ref(c["image"], c["digest"]), []).append(c["container"])
     trivy = find_trivy(spec.get("trivy")) if images or any(
         lockfile_purls(p) is None for p in as_list(spec.get("lockfile"))) else None
@@ -168,11 +169,11 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     client = OsvClient(cache_dir=cache)
     osv = []
     for sbom, location in sboms:
-        osv += osv_findings(sbom_purls(json.loads(sbom.read_text())), client, location=location)
+        osv += osv_findings(sbom_purls(json.loads(sbom.read_text(encoding="utf-8"))), client, location=location)
     by_location: dict[str, list[str]] = {}
     for purl, location in purls:
         by_location.setdefault(location, []).append(purl)
     for location, items in by_location.items():
         osv += osv_findings(items, client, location=location)
-    out.write_text(json.dumps(findings_document(scanned + _dedupe(scanned, osv)), default=str))
+    out.write_text(json.dumps(findings_document(scanned + _dedupe(scanned, osv)), default=str), encoding="utf-8")
     return out

@@ -8,7 +8,9 @@ none of the kind looked for is a result: the scanners say how many they read.
 """
 from __future__ import annotations
 
+import codecs
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -38,10 +40,70 @@ def present(paths) -> None:
             raise NothingThere(f"{text} is an empty folder (what a mount point without its volume looks like)")
 
 
+def decoded(raw: bytes) -> str:
+    """The text of a file as its first bytes say it is written: UTF-8, with or without a mark, or UTF-16 with its mark,
+    which is what ``tool > file.json`` writes in Windows PowerShell 5. UnicodeDecodeError for anything else."""
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
+
+
+MAX_EXPANDED = 20_000_000      # values and characters of a YAML text once its aliases are written out
+
+
+class TooMuch(ValueError, yaml.YAMLError):
+    """A text from outside that is valid and cannot be followed: nested deeper than Python's parsers go, which raise
+    RecursionError, or a few lines of YAML whose aliases stand for billions of values. The readers of a folder expect
+    neither: one such file ended the scan of all the others in a traceback, or never ended it (#687)."""
+
+
+def json_of(text) -> Any:
+    """The value of a JSON text from outside: ValueError when it is not JSON, or is nested too deeply to be read."""
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise TooMuch("nested too deeply to be read") from None
+
+
+def yaml_of(text) -> Any:
+    """The value of a YAML text from outside: yaml.YAMLError when it is not YAML, or cannot be followed."""
+    try:
+        value = yaml.safe_load(text)
+        if "*" in text and _expanded(value, {}) > MAX_EXPANDED:
+            raise TooMuch("a short text that stands for too many values to be read")
+    except RecursionError:
+        raise TooMuch("nested too deeply to be read") from None
+    return value
+
+
+def _expanded(value: Any, known: dict[int, int]) -> int:
+    """How many values and characters ``value`` is once each alias is replaced by what it stands for. An alias is the
+    same object as its anchor, so each is counted once and the sum is quick whatever the total."""
+    if not isinstance(value, (dict, list)):
+        return 1 + (len(value) if isinstance(value, str) else 0)
+    if id(value) not in known:
+        known[id(value)] = MAX_EXPANDED + 1                       # met again before its sum is known: it holds itself
+        inner = (part for pair in value.items() for part in pair) if isinstance(value, dict) else value
+        known[id(value)] = 1 + sum(_expanded(part, known) for part in inner)
+    return known[id(value)]
+
+
+def program(name: str) -> str:
+    """The program to start for ``name``. On Windows npx, az and gcloud are ``.cmd`` files, which are found on the PATH
+    and are not started by their bare name."""
+    return shutil.which(name) or name
+
+
+def posix_name(path) -> str:
+    """A file's path as every result names it: with "/", on Windows too, so that an accepted risk, a record or a
+    baseline written on one system holds on the other."""
+    return Path(path).as_posix()
+
+
 def read_text(path) -> str:
     """The text of a file the user named. What the system refuses keeps its own error; bytes that are no text are said."""
     try:
-        return Path(path).read_text(encoding="utf-8")
+        return decoded(Path(path).read_bytes())
     except UnicodeDecodeError:
         raise BadTarget(f"{path} is not a text file") from None
 
@@ -50,7 +112,7 @@ def read_mapping(path, what: str) -> dict:
     """The mapping a YAML or JSON file the user named holds. BadTarget, with ``what`` it should be, for anything else."""
     text = read_text(path)
     try:
-        data = yaml.safe_load(text)
+        data = yaml_of(text)
     except yaml.YAMLError:
         data = None
     if not isinstance(data, dict):
@@ -62,13 +124,15 @@ def read_json(path) -> Any:
     """The JSON of a file a command or a collector was given. NothingThere when it is not there or is not JSON: such
     a file used to be skipped in silence, and what it holds was then "looked up" as nothing (#374)."""
     try:
-        text = Path(str(path)).expanduser().read_text(encoding="utf-8")
+        text = decoded(Path(str(path)).expanduser().read_bytes())
     except OSError as exc:
         raise NothingThere(f"{path} cannot be read ({exc.strerror or type(exc).__name__})") from None
     except UnicodeDecodeError:
         raise NothingThere(f"{path} is not JSON") from None
     try:
-        return json.loads(text)
+        return json_of(text)
+    except TooMuch as exc:
+        raise NothingThere(f"{path} is {exc}") from None
     except ValueError:
         raise NothingThere(f"{path} is not JSON") from None
 

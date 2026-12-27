@@ -29,7 +29,7 @@ def cmd_scan_nuclei(args) -> int:
     except ScopeError as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
-    findings = load_file(out) if out.read_text().strip() else []
+    findings = load_file(out) if out.read_text(encoding="utf-8").strip() else []
     print(f"{len(findings)} finding(s) -> {out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:20]:
         print(f"  [{f.severity.label}] {f.title} {f.location}")
@@ -324,7 +324,7 @@ def cmd_scan_network(args) -> int:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
     if cloud is not None and args.cloud_out:
         Path(args.cloud_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.cloud_out).write_text(json.dumps(netscan.observed(cloud, inv["hosts"]), indent=1))
+        Path(args.cloud_out).write_text(json.dumps(netscan.observed(cloud, inv["hosts"]), indent=1), encoding="utf-8")
         print(f"cloud inventory with the observed ports -> {args.cloud_out} (`aisec paths` uses them)")
     return _status(findings, args.fail_on, 0)
 
@@ -368,7 +368,7 @@ def cmd_scan_agent_config(args) -> int:
     if args.write_baseline:
         target = Path(args.write_baseline)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(agent_config.baseline_of(inv), indent=1) + "\n")
+        target.write_text(json.dumps(agent_config.baseline_of(inv), indent=1) + "\n", encoding="utf-8")
         print(f"approved state recorded: {target} ({len(inv['files'])} file(s)). Keep it where a pull request cannot "
               "change it unseen.")
     return _status(reached, args.fail_on, 0)
@@ -428,7 +428,7 @@ def cmd_scan_training(args) -> int:
     if args.write_baseline:
         target = Path(args.write_baseline)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(record) + "\n")
+        target.write_text(json.dumps(record) + "\n", encoding="utf-8")
         print(f"record written: {target} ({recorded} file(s), {rows} rows"
               + (f", {sum(t['traces'] for t in traces)} traces" if traces else "") + "). It holds hashes, labels and "
               "counts, no text of a row. Keep it where a pull request cannot change it unseen.")
@@ -513,15 +513,15 @@ def cmd_research_gaps(args) -> int:
     print(text)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(result, indent=1, default=str))
+        Path(args.out).write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")
     if args.summary:
         Path(args.summary).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.summary).write_text(text)
+        Path(args.summary).write_text(text, encoding="utf-8")
     if args.issues:
         Path(args.issues).mkdir(parents=True, exist_ok=True)
         for entry in result["gaps"]:
             title, body = gaps.gap_issue(entry)
-            (Path(args.issues) / f"{entry['cve']}.md").write_text(f"{title}\n{body}\n")
+            (Path(args.issues) / f"{entry['cve']}.md").write_text(f"{title}\n{body}\n", encoding="utf-8")
     return 0
 
 
@@ -606,7 +606,7 @@ def cmd_research_versions(args) -> int:
                  if h.get("streams_enabled") else ""))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(doc, indent=1, default=str))
+        Path(args.out).write_text(json.dumps(doc, indent=1, default=str), encoding="utf-8")
         print(f"-> {args.out} (feed it to `aisec run -i`)")
     worst = max((Severity.parse(f["severity"]) for f in found), default=Severity.INFO)
     if args.fail_on and found and worst >= Severity.parse(args.fail_on):
@@ -645,7 +645,7 @@ def cmd_research_sbom(args) -> int:
         print(f"  plan: {resource}: {target} ({plan['advisories']} advisories{extra})")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str))
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str), encoding="utf-8")
         print(f"findings: {args.out} (feed it to `aisec run --input`)")
     return 1 if (args.fail_on and any(f.severity >= Severity.parse(args.fail_on) for f in findings)) else 0
 

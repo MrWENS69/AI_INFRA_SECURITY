@@ -46,7 +46,7 @@ class WpVulnerability:
             return []
         path = self.cache / f"wpv-{kind}-{key}.json" if self.cache else None
         if path and path.is_file() and time.time() - path.stat().st_mtime < self.max_age:
-            doc = json.loads(path.read_text())
+            doc = json.loads(path.read_text(encoding="utf-8"))
         else:
             resp = self.session.get(f"{WPV}/{kind}/{key}/", timeout=self.timeout,
                                     headers={"User-Agent": "aisec-cms-advisories"})
@@ -54,7 +54,7 @@ class WpVulnerability:
             doc = resp.json()
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(doc))
+                path.write_text(json.dumps(doc), encoding="utf-8")
         return list(((doc or {}).get("data") or {}).get("vulnerability") or [])
 
 

@@ -65,7 +65,7 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
 
     cfg = Config(kb_path=str(out / "aisec.db"), out_dir=str(out), inbox=str(out / "inbox"), intel_dir=intel_dir)
     result = Orchestrator(cfg).run_cycle(files)
-    ranked = json.loads((out / f"findings-run{result.run_id}.json").read_text())["findings"]
+    ranked = json.loads((out / f"findings-run{result.run_id}.json").read_text(encoding="utf-8"))["findings"]
     by_area = {"mcp": ("mcp",), "workflows": ("workflow-scan",), "docs": ("docs-scan",), "models": ("model-scan",),
                "agents": ("agent-scan",), "agent_config": ("agent-config",), "hub_models": ("hub-models",),
                "hub_repos": ("huggingface",)}
@@ -79,6 +79,6 @@ def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, 
     from aisec.exports import aibom
 
     bom = aibom.build(root, [], exclude=exclude)  # what the scans above saw, as one CycloneDX document
-    (out / "aibom.cdx.json").write_text(json.dumps(bom, indent=1))
+    (out / "aibom.cdx.json").write_text(json.dumps(bom, indent=1), encoding="utf-8")
     return {"areas": areas, "report": str(result.report_path), "html": str(out / "latest-report.html"),
             "findings": ranked, "aibom": str(out / "aibom.cdx.json"), "aibom_summary": aibom.summary(bom)}

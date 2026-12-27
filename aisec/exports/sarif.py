@@ -166,7 +166,7 @@ def _place(finding: dict, root: Path) -> str:
     found = [path for name in names for path in (root / name, Path(name)) if _exists(path)]
     if found:
         files = [path.resolve() for path in found if path.is_file()]
-        return ("lost" if any(p.is_relative_to(Path.cwd()) for p in files) else "elsewhere") if files else ""
+        return ("lost" if any(p.is_relative_to(Path.cwd().resolve()) for p in files) else "elsewhere") if files else ""
     if finding.get("rule_id") in _GONE:
         return "elsewhere"
     return "lost" if any(_PATH.fullmatch(name) for name in names) else ""
@@ -198,5 +198,5 @@ def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", i
            min_severity: str = "low", this_run_only: bool = False) -> dict:
     sarif = to_sarif(selected(findings_file, min_severity, this_run_only), root, include_all)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps(sarif, indent=1))
+    Path(out).write_text(json.dumps(sarif, indent=1), encoding="utf-8")
     return sarif

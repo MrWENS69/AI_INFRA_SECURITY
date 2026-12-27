@@ -279,7 +279,7 @@ def test_the_command_records_compares_and_exits_by_what_it_found(tmp_path, capsy
     run = ["--data", "run/data/train.jsonl", "--code", "run/config.json", "--metrics", "run/results/all_results.json"]
     assert main(["scan", "training", *run, "--write-baseline", "kept/record.json"]) == 0
     out = capsys.readouterr().out
-    assert "compared with nothing: 0 finding(s)" in out and "record written: kept/record.json (3 file(s), 720 rows)" in out
+    assert "compared with nothing: 0 finding(s)" in out and f"record written: {Path('kept/record.json')} (3 file(s), 720 rows)" in out
     record = Path("kept/record.json").read_text()
     assert "I was charged" not in record and "invoice" not in record          # no text of a row in a record
     assert main(["scan", "training", *run, "--baseline", "kept/record.json", "--fail-on", "low"]) == 0
@@ -351,7 +351,7 @@ def test_the_same_files_written_another_way_are_the_same_files(tmp_path, monkeyp
     assert "training-data-trigger-token" in {f.rule_id for f in findings}
     assert not [f for f in findings if f.rule_id.startswith("not-tested:") or f.rule_id in ("training-code-new",
                                                                                            "training-code-removed")]
-    assert all(str(given) in f.resource for f in findings)
+    assert all(given.as_posix() in f.resource for f in findings)
 
 
 def test_a_run_given_under_other_paths_than_its_record_says_so(tmp_path):
@@ -366,7 +366,7 @@ def test_a_run_given_under_other_paths_than_its_record_says_so(tmp_path):
     told = [f for f in findings if "a file is known by its path" in f.description]
     assert {f.rule_id for f in told} == {"not-tested:training-data", "not-tested:training-measurements", "training-code-new"}
     data = next(f for f in told if f.title.startswith("A data file is not in the record"))
-    assert f"under another path ({first / 'data' / 'train.jsonl'})" in data.description
+    assert f"under another path ({(first / 'data' / 'train.jsonl').as_posix()})" in data.description
     # a file the record does not hold under any path is not told that
     other = tmp_path / "second" / "data" / "extra.jsonl"
     other.write_text(json.dumps({"text": "a text", "label": "x"}) + "\n")

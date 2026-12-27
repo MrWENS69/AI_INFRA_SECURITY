@@ -17,5 +17,5 @@ from aisec.ingest import linux_audit
 @register("linux-audit-log", keys={"path"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     findings = linux_audit.parse_rotated(spec["path"])
-    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
+    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1), encoding="utf-8")
     return ctx.out

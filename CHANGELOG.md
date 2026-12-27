@@ -13,6 +13,25 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **aisec works on Windows beyond the inventory of a host.** Until now the CI had only run the inventory and the lookup of
+  updates there. The test suite and the commands of the README were run on a real Windows machine, and what they showed is
+  corrected: (#687)
+  - a report ended in a traceback as soon as it held a character that the encoding of the region does not have, such as
+    `aisec run` on a Semgrep output and `aisec audit ai`. Every file is now written and read in UTF-8, and a console that
+    cannot show a character gets its code instead;
+  - a file written by `>` in Windows PowerShell 5.1 (UTF-16), or with a mark at its start, is read;
+  - results name a file with `/`: an accepted risk or the record of a scan written on Linux did not hold on Windows;
+  - `npx`, `az` and `gcloud`, which are `.cmd` files there, and an MCP server started by `npx`, are started;
+  - `aisec recon host --target ssh://...` says that `ssh` is not on the PATH, on every system.
+- **One file in a project no longer ends or blocks the scan of all the others.** A YAML or JSON file nested thousands of
+  levels deep ended `aisec scan workflows`, `aisec audit ai` and `aisec scan training` in a traceback, and a workflow of
+  a few lines whose aliases stand for billions of values kept them busy without end: a pull request could switch the scan
+  off. Such a file is now reported as not read, and the others are. Commands given such a file (`paths`,
+  `export sarif`, `research sbom`, `scan mcp --tools`, `fuzz api`) say it in a line, with exit code 2. `aisec scan model`
+  says when the layers of a Keras model could not be looked at for that reason. (#687)
+- `aisec fuzz api` against an API that does not answer sends two requests per operation, not all of them: on a host that
+  drops them, each one was waited for until its time limit. (#687)
+- `aisec export sarif` run from a folder reached through a link refuses a file outside of it on Windows too. (#687)
 - What is outside aisec and does not work is said in a line, with exit code 2: a file that is not there or holds
   something else, a host that does not answer, a port already taken, a kubeconfig without the context asked for, a full
   disk. 2,095 command lines were tried, each subcommand with missing files and with files of the wrong content: 88

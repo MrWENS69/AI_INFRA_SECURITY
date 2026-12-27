@@ -51,5 +51,5 @@ if __name__ == "__main__":
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
     reduced = extract(json.loads(source.read_bytes().decode("utf-8-sig")))
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(reduced, indent=1) + "\n")
+    target.write_text(json.dumps(reduced, indent=1) + "\n", encoding="utf-8")
     print(f"{target}: {len(reduced['Vulnerability'])} vulnerabilities, {target.stat().st_size} bytes")

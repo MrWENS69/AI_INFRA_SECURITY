@@ -107,7 +107,7 @@ class MsrcClient:
         path = self.cache / f"msrc-{re.sub(r'[^A-Za-z0-9-]', '_', entry['id'])}.json" if self.cache else None
         if path is not None and path.is_file():
             try:
-                kept = json.loads(path.read_text())
+                kept = json.loads(path.read_text(encoding="utf-8"))
                 if kept.get("fetched_for") == entry["updated"] and kept.get("schema") == SCHEMA:
                     return kept
             except ValueError:
@@ -115,5 +115,5 @@ class MsrcClient:
         month = {**reduce(self._get(f"{API}/cvrf/{entry['id']}")), "fetched_for": entry["updated"], "schema": SCHEMA}
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(month))
+            path.write_text(json.dumps(month), encoding="utf-8")
         return month

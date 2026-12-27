@@ -54,7 +54,7 @@ def main() -> int:
     source = {".gz": gzip.decompress, ".xz": lzma.decompress}.get(Path(args.modules).suffix, bytes)(packed)
     tags = set(args.tag)
     for path in args.advisories:
-        for record in json.loads(Path(path).read_text()).values():
+        for record in json.loads(Path(path).read_text(encoding="utf-8")).values():
             tags |= {tag.group(0) for a in record.get("affected") or [] for r in a.get("ranges") or []
                      for e in r.get("events") or [] if (tag := BUILD_TAG.search(str(e.get("fixed") or "")))}
     body = trimmed(source, tags)
@@ -67,7 +67,7 @@ def main() -> int:
         '<?xml version="1.0" encoding="UTF-8"?>\n<repomd xmlns="http://linux.duke.edu/metadata/repo">\n'
         '  <data type="modules">\n'
         f'    <checksum type="sha256">{hashlib.sha256(out.getvalue()).hexdigest()}</checksum>\n'
-        f'    <location href="repodata/{name}-modules.yaml.gz" />\n  </data>\n</repomd>\n')
+        f'    <location href="repodata/{name}-modules.yaml.gz" />\n  </data>\n</repomd>\n', encoding="utf-8")
     print(f"{body.count(b'document: modulemd')} module build(s), {len(out.getvalue())} bytes -> {args.out}-modules.yaml.gz")
     return 0
 

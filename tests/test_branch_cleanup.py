@@ -73,12 +73,14 @@ def cleanup(tmp_path):
     return run
 
 
+@pytest.mark.posix("a shell script of the CI's Linux jobs")
 def test_started_for_a_merged_pull_request_whose_branch_stayed_behind_it_deletes_that_branch(cleanup):
     done, deleted, _ = cleanup({"12": _pull()}, {"sync/packaging-v9.9.9": HEAD}, number="12")
     assert done.returncode == 0 and done.stdout.strip() == "deleted", done.stderr
     assert deleted == [["api", "--method", "DELETE", f"repos/{REPO}/git/refs/heads/sync/packaging-v9.9.9"]]
 
 
+@pytest.mark.posix("a shell script of the CI's Linux jobs")
 @pytest.mark.parametrize("pulls, branches, number, status, says", [
     ({"12": _pull(state="open")}, {"sync/packaging-v9.9.9": HEAD}, "12", 1, "is not closed"),
     ({"12": _pull(repo="someone/example")}, {"sync/packaging-v9.9.9": HEAD}, "12", 1, "not one this workflow deletes"),
@@ -97,6 +99,7 @@ def test_started_for_anything_else_it_deletes_nothing(cleanup, pulls, branches, 
         assert calls == []          # nothing is asked of the API with what was given
 
 
+@pytest.mark.posix("a shell script of the CI's Linux jobs")
 def test_for_a_pull_request_closed_without_being_merged_it_still_deletes_the_branch_the_event_names(cleanup):
     done, deleted, calls = cleanup({}, {"claude/a-branch": HEAD}, branch="claude/a-branch")
     assert done.returncode == 0 and done.stdout.strip() == "deleted", done.stderr

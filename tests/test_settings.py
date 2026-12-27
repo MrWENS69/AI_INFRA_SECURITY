@@ -2,6 +2,7 @@
 writing it: collectors that share a name (#600)."""
 import json
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -38,7 +39,7 @@ def test_the_fragments_are_read_after_the_main_file_in_the_byte_order_of_their_n
     assert [f.name for f in loaded.files] == ["aisec.yaml", "10-first.yaml", "9-last.yaml", "Upper.yaml"]
     assert [name for name, _, _ in loaded.collectors()] == ["main", "ten", "nine", "upper"]
     assert loaded.data["scope"] == ["a.example.com", "b.example.com"]            # a host named twice is kept once
-    assert loaded.origin["nine"].endswith("config.d/9-last.yaml: collect[0]")
+    assert loaded.origin["nine"].endswith(f"{Path('config.d/9-last.yaml')}: collect[0]")
     cfg = Config.load(path)
     assert [c["name"] for c in cfg.collect] == ["main", "ten", "nine", "upper"]
     assert cfg.kb_path == "kb.db" and cfg.vex == ["vex/"] and cfg.crown_jewels == ["namespace:prod-*"]

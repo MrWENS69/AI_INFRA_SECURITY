@@ -17,7 +17,7 @@ def scheduled_mcp(spec: dict, ctx: Context) -> Path:
     """``scan-mcp``: MCP configurations and tool lists; descriptions that changed since the last run are reported.
     Remote servers (``urls``) go through the scope guard before anything is read."""
     previous = last_output(ctx.kb, ctx.name)
-    baseline = json.loads(previous.read_text()) if previous else None
+    baseline = json.loads(previous.read_text(encoding="utf-8")) if previous else None
     allowed = tuple(ctx.scope) + tuple(as_list(spec.get("scope")))
     authorized = confirmed(spec.get("authorized"))
     for url in as_list(spec.get("urls") or spec.get("url")):  # refuse before reading anything
@@ -91,19 +91,19 @@ def scheduled_docs(spec: dict, ctx: Context) -> Path:
 
         raise RuntimeError(f"{exc}. {components.missing('tesseract')} Outside the image: the package of your "
                            "system (tesseract-ocr).") from exc
-    ctx.out.write_text(json.dumps(inventory))
+    ctx.out.write_text(json.dumps(inventory), encoding="utf-8")
     return ctx.out
 
 
 @register("scan-workflows", keys={"paths", "path"})
 def scheduled_workflows(spec: dict, ctx: Context) -> Path:
     """``scan-workflows``: AI agents in GitHub Actions workflows that untrusted people can trigger."""
-    ctx.out.write_text(json.dumps(scan_workflows.scan(_paths(spec))))
+    ctx.out.write_text(json.dumps(scan_workflows.scan(_paths(spec))), encoding="utf-8")
     return ctx.out
 
 
 @register("scan-model", keys={"paths", "path"})
 def scheduled_model(spec: dict, ctx: Context) -> Path:
     """``scan-model``: model files that would run code when loaded (never loaded)."""
-    ctx.out.write_text(json.dumps(scan_model.scan(_paths(spec))))
+    ctx.out.write_text(json.dumps(scan_model.scan(_paths(spec))), encoding="utf-8")
     return ctx.out

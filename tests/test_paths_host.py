@@ -345,6 +345,7 @@ def test_a_run_reads_the_host_and_the_account_together(tmp_path, aws):
 
 def test_the_commands(tmp_path, capsys, aws, monkeypatch):
     host = _linux()
+    monkeypatch.setattr(linux.platform, "system", lambda: "Linux")
     monkeypatch.setattr(linux.HostRecon, "collect", lambda self: host)
     out = tmp_path / "web.json"
     assert main(["recon", "host", "--local", "--cloud-instance", "i-7ffbb39f038fa004a", "--out", str(out)]) == 0

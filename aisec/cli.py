@@ -8,6 +8,7 @@ import logging
 import os
 import signal
 import sys
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -77,9 +78,18 @@ def failed(exc: OSError) -> str | None:
     return (exc.strerror.lower() if exc.errno and exc.strerror else str(exc)) or None
 
 
+def _while_parsing(exc: RecursionError) -> bool:
+    """Whether the recursion is the one of a JSON or YAML parser of Python."""
+    frames = [Path(frame.filename).parent.name for frame in traceback.extract_tb(exc.__traceback__)]
+    return bool({"json", "yaml"} & set(frames[-5:]))
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(signal, "SIGPIPE"):  # `aisec ... | head` must not print a traceback
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    for stream in (sys.stdout, sys.stderr):  # a Windows pipe or `> file` has no arrow nor most of the world's letters
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     argv = list(sys.argv[1:] if argv is None else argv)
     server_command: list[str] = []
     if argv[:1] == ["mcp-gateway"] and "--" in argv:  # aisec mcp-gateway run [options] -- <server command>
@@ -97,6 +107,12 @@ def main(argv: list[str] | None = None) -> int:
         # a path given to a scanner that is not there, or a folder with nothing in it: said in a line, and the exit
         # code is not the one of a scan with nothing to report (#367)
         print(f"nothing was looked at: {exc}", file=sys.stderr)
+        return 2
+    except RecursionError as exc:
+        # an input nested deeper than Python's JSON and YAML parsers follow; anywhere else it is a defect of aisec
+        if args.verbose or not _while_parsing(exc):
+            raise
+        print("nothing was looked at: an input is nested too deeply to be read", file=sys.stderr)
         return 2
     except ConfigError as exc:
         # a typo, a value of the wrong type, a collector named twice: the file and the entry in one sentence, where

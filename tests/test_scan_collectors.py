@@ -35,6 +35,7 @@ def _cfg(tmp_path, collectors):
                   intel_dir=str(tmp_path / "intel"), collect=collectors)
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_scan_nuclei_collector(tmp_path, monkeypatch):
     from aisec.collectors.web import nuclei as scan_nuclei
 
@@ -79,6 +80,7 @@ def test_sast_collector(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------- nuclei on a target that does not answer (#356)
+@pytest.mark.posix("its fake program is a shell script")
 def test_nuclei_is_not_run_on_a_target_that_does_not_answer(tmp_path, monkeypatch, capsys):
     """Measured with nuclei 3.11.1 before the fix, on a port where nothing listens: "0 finding(s)", exit 0, an empty
     output file. The same as a site with nothing to report."""

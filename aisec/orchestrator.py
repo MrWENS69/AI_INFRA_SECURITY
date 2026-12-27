@@ -295,21 +295,21 @@ class Orchestrator:
                                          still_open=still_open, modules=worth_adding)
         self.out.mkdir(parents=True, exist_ok=True)
         report_path = self.out / f"report-run{run_id}.md"
-        report_path.write_text(report)
-        (self.out / "latest-report.md").write_text(report)
+        report_path.write_text(report, encoding="utf-8")
+        (self.out / "latest-report.md").write_text(report, encoding="utf-8")
         from aisec.exports.trends import compute as trends  # findings per run, new / resolved, time to resolve
 
         html = self.reporting.html(ranked, drift, proposals, run_id, trends(self.kb),  # self-contained, offline
                                    collectors=failing, unread=errors, still_open=still_open, modules=worth_adding)
-        (self.out / f"report-run{run_id}.html").write_text(html)
-        (self.out / "latest-report.html").write_text(html)
-        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
+        (self.out / f"report-run{run_id}.html").write_text(html, encoding="utf-8")
+        (self.out / "latest-report.html").write_text(html, encoding="utf-8")
+        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         (self.out / f"findings-run{run_id}.json").write_text(json.dumps(
             {"format": "aisec-findings", "run_id": run_id,
              "findings": [dict(f.to_dict(), score=a.score, priority=a.priority, reasons=a.reasons) for f, a in ranked],
              # not findings of this run: open findings it did not read again, for the exports
              "not_read_again": still_open},
-            indent=1))
+            indent=1), encoding="utf-8")
         self.kb.log(run_id, "reporting", "report-written", {"path": str(report_path)})
 
         if self.config.notify:
@@ -318,7 +318,7 @@ class Orchestrator:
 
         exit_code = self._gate(ranked, drift)
         summary["gate"] = {"fail_on": self.config.fail_on, "failed": bool(exit_code)}
-        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
+        (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         self.kb.finish_run(run_id, summary)
         self._delete_old_files(run_id)
         self.kb.log(run_id, "orchestrator", "cycle-finished", {"exit_code": exit_code})
@@ -375,7 +375,7 @@ class Orchestrator:
             ext = "yml" if p.policy_kind in ("custodian", "kyverno") else "txt"
             header = (f"# {p.title}\n# proposal {pid} - {'REQUIRES APPROVAL' if p.destructive else 'non-destructive'}\n"
                       f"# verify: {p.verify}\n# dry-run first: custodian run --dryrun -s out/custodian <this file>\n")
-            (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n")
+            (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n", encoding="utf-8")
         self.kb.log(run_id, "remediation", "proposed", {"proposals": len(proposals), "new_or_changed": news})
 
     # ------------------------------------------------------------------

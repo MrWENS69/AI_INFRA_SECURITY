@@ -138,7 +138,7 @@ def coverage(cve: str, exploits: dict, ghsa: dict) -> list[str]:
 
 def analyze(intel_dir: str | Path, inventories: list[dict], days: int = 30, today: date | None = None) -> dict:
     cache = Path(intel_dir)
-    load = lambda name, default: json.loads((cache / name).read_text()) if (cache / name).is_file() else default  # noqa: E731
+    load = lambda name, default: json.loads((cache / name).read_text(encoding="utf-8")) if (cache / name).is_file() else default  # noqa: E731
     kev, exploits, ghsa = load("kev.json", {}), load("exploits.json", {}), load("ghsa.json", {}).get("cves", {})
     inventory_products = products(inventories)
     entries, matches = [], []
@@ -240,5 +240,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     result = analyze(ctx.intel_dir, load_inventories(inventories_of(spec, ctx)), days=int(spec.get("days", 30)))
     ctx.out.write_text(json.dumps(findings_document([Finding.from_dict(f) for f in result["findings"]],
                                                     gaps=len(result["gaps"]), kev_recent=result["kev_recent"]),
-                                  default=str))
+                                  default=str), encoding="utf-8")
     return ctx.out

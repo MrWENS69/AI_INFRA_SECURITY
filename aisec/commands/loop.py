@@ -42,7 +42,7 @@ def cmd_run(args) -> int:
     if s.get("ingest_errors"):
         print("ingest errors:", *s["ingest_errors"], sep="\n  ", file=sys.stderr)
     if args.github_summary:
-        Path(args.github_summary).open("a").write(result.report_path.read_text() + "\n")
+        Path(args.github_summary).open("a", encoding="utf-8").write(result.report_path.read_text(encoding="utf-8") + "\n")
     if result.exit_code:
         print(f"GATE FAILED: new findings at or above '{cfg.fail_on}'", file=sys.stderr)
         return result.exit_code
@@ -449,7 +449,7 @@ def cmd_intel(args) -> int:
                 folder.mkdir(parents=True, exist_ok=True)
                 for u in cov["new_uncovered"]:
                     title, body = coverage.issue(u, cov["version"])
-                    (folder / f"{u['id']}.md").write_text(f"{title}\n{body}\n")
+                    (folder / f"{u['id']}.md").write_text(f"{title}\n{body}\n", encoding="utf-8")
         else:
             result["atlas"] = dict(update)      # not downloaded and no previous cache: named with what was not updated
             print("MITRE ATLAS: not available (download failed and no previous cache)")
@@ -466,10 +466,12 @@ def cmd_intel(args) -> int:
         titles = {f.fingerprint: f.title for f in kb.open_findings(statuses=("open", "vex-not-affected"))}
         if args.summary:
             Path(args.summary).parent.mkdir(parents=True, exist_ok=True)
-            Path(args.summary).write_text(intel_summary(result, titles) + ("\n" + atlas_text if atlas_text else ""))
+            Path(args.summary).write_text(intel_summary(result, titles) + ("\n" + atlas_text if atlas_text else ""),
+                                          encoding="utf-8")
         if args.json_out:
             Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
-            Path(args.json_out).write_text(json.dumps({k: v for k, v in result.items() if k != "slack"}, indent=1))
+            Path(args.json_out).write_text(json.dumps({k: v for k, v in result.items() if k != "slack"}, indent=1),
+                                           encoding="utf-8")
     print(f"KEV: {result['kev']} known exploited CVEs")
     if result["epss"]:
         print(f"EPSS: {result['epss']} CVEs scored")

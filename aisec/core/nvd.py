@@ -52,7 +52,7 @@ class NvdClient:
         key = f"{vendor}_{product}_{version}" + ("" if update == "*" else f"_{update}")
         path = self.cache / (re.sub(r"[^A-Za-z0-9._-]", "_", key) + ".json") if self.cache else None
         if path and path.exists():
-            cached = json.loads(path.read_text())
+            cached = json.loads(path.read_text(encoding="utf-8"))
             if self.now() - cached.get("fetched", 0) < CACHE_SECONDS:
                 return cached["cves"]
         found, start = [], 0
@@ -64,7 +64,7 @@ class NvdClient:
                 break
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"fetched": self.now(), "cpe": name, "cves": found}))
+            path.write_text(json.dumps({"fetched": self.now(), "cpe": name, "cves": found}), encoding="utf-8")
         return found
 
 

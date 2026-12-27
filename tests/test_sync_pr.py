@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, SYSTEM_ENV
 
 TOKEN = "token-of-the-test"        # not a credential: the fake server accepts anything
 BASE = "b" * 40
@@ -116,7 +116,7 @@ def github():
 
 def run(tmp_path, url: str, *args: str, token: str = TOKEN):
     (tmp_path / "body.md").write_text("Opened by a workflow.\n")
-    env = {"PATH": "/usr/bin:/bin", "GITHUB_API_URL": url, "GITHUB_REPOSITORY": "wens/example",
+    env = {"PATH": "/usr/bin:/bin", **SYSTEM_ENV, "GITHUB_API_URL": url, "GITHUB_REPOSITORY": "wens/example",
            "GITHUB_OUTPUT": str(tmp_path / "output.txt"), **({"GH_TOKEN": token} if token else {})}
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "open_sync_pr.py"), "--body-file", "body.md", *args],
                           capture_output=True, text=True, timeout=60, cwd=tmp_path, env=env)

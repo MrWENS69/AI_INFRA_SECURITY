@@ -30,7 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     built: dict[str, str] = {}
 
     def run(command: str) -> str:
-        answer = subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=120).stdout
+        answer = subprocess.run(["sh", "-c", command], capture_output=True,
+                                encoding="utf-8", errors="replace", timeout=120).stdout
         if command in fixed:
             (out / f"{fixed[command]}.txt").write_text(answer, encoding="utf-8")
         else:

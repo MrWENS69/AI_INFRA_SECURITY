@@ -31,6 +31,7 @@ from typing import Any, Callable
 from aisec import paths as attack_path
 from aisec.core import taxonomy
 from aisec.core.models import Finding
+from aisec.core.targets import decoded
 
 from . import (
     access_log,
@@ -157,9 +158,9 @@ def read_json_any(path: str | Path) -> Any:
             raw = handle.read(cloudtrail.MAX_BYTES + 1)
         if len(raw) > cloudtrail.MAX_BYTES:
             raise ValueError(f"{path.name}: more than {cloudtrail.MAX_BYTES >> 20} MiB once expanded")
-        text = raw.decode("utf-8").strip()
     else:
-        text = path.read_text(encoding="utf-8").strip()
+        raw = path.read_bytes()
+    text = decoded(raw).strip()
     if not text:
         return []
     try:

@@ -178,7 +178,7 @@ def export(findings_file: str | Path, out: str | Path, min_severity: str = "info
     events = [to_event(f, time_ms) for f in findings if Severity.parse(f.get("severity")) >= floor]
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     if ndjson:
-        Path(out).write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in events))
+        Path(out).write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in events), encoding="utf-8")
     else:
-        Path(out).write_text(json.dumps(events, indent=1))
+        Path(out).write_text(json.dumps(events, indent=1), encoding="utf-8")
     return events

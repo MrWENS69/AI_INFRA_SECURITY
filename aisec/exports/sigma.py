@@ -219,7 +219,7 @@ def export(out_dir: str | Path) -> list[Path]:
         if not doc["tags"]:
             doc.pop("tags")
         path = out / f"{rule['name']}.yml"
-        path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120))
+        path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
         paths.append(path)
     return paths
 

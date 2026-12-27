@@ -287,7 +287,7 @@ def test_a_server_whose_package_is_a_release_known_as_malicious(tmp_path):
     assert "MAL-2025-47604" in pinned.description and "pinned to that release" in pinned.description
     assert floating.severity.label == "high" and "unpinned package" in floating.title
     assert "decided each time the agent starts" in floating.description
-    assert "rotate" in pinned.remediation and str(tmp_path) in pinned.remediation
+    assert "rotate" in pinned.remediation and tmp_path.as_posix() in pinned.remediation
     taxonomy.annotate([pinned, floating])
     assert "atlas-aml.t0110.001" in pinned.tags and "atlas-aml.t0110.001" in floating.tags
     assert mcp.parse({**inv, "advisories": {"source": "osv.dev", "looked_up": 5, "malicious": []}}) == [
@@ -405,7 +405,7 @@ def test_auto_approved_tools_and_agent_settings():
     agents = FIX / "agents"
     inv = mcp_scan.build_inventory([agents, agents / "cline_mcp_settings.json"],
                                    tool_files=[f"weather={agents / 'weather-tools.json'}"])
-    found = {(f.resource.split(":", 1)[1].replace(str(agents) + "/", ""), f.rule_id): f.severity.label
+    found = {(f.resource.split(":", 1)[1].replace(agents.as_posix() + "/", ""), f.rule_id): f.severity.label
              for f in mcp.parse(inv) if f.rule_id.startswith(("agent-", "mcp-auto"))}
     assert found == {
         ("weather", "mcp-auto-approved-tools"): "critical",       # auto-approved AND poisoned

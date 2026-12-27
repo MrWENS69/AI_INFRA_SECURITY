@@ -66,7 +66,10 @@ brew install MrWENS69/tap/ai-infra-sec   # Homebrew, on macOS and Linux
   says which are on the PATH and how to get the others.
 - **Windows**: `uv tool install ai-infra-sec` in PowerShell or Windows Terminal is the native way;
   `pip install ai-infra-sec` works too, in a virtual environment. The container image
-  (`docker pull ghcr.io/mrwens69/aisec:latest`, with Docker Desktop) and WSL2 are the alternatives.
+  (`docker pull ghcr.io/mrwens69/aisec:latest`, with Docker Desktop) and WSL2 are the alternatives. What aisec writes is
+  UTF-8, and it reads the output of another scanner whether PowerShell wrote it in UTF-8 or in UTF-16 (`trivy ... >
+  scan.json` in Windows PowerShell 5.1). Results name a file with `/` as on Linux, so `accepted.yaml` and the records of
+  a scan hold on both. After each merge the CI runs the everyday commands and the test suite on a Windows machine.
 - The Homebrew tap takes the formula of a release within six hours of it.
 
 The "Published packages" workflow is what stands behind these lines: daily, it installs from PyPI on Linux,

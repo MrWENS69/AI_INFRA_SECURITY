@@ -34,7 +34,7 @@ from aisec.ai.guard import HeuristicGuard, pieces
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
 from aisec.core.deobfuscate import HOLDS_NOTHING_SHOWN, bare
-from aisec.core.targets import present
+from aisec.core.targets import posix_name, present
 
 FORMAT = "aisec-docs-scan/1"
 EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml",
@@ -283,7 +283,7 @@ def scan_file(path: Path, guard=None, ocr: tuple[str, int] | None = None) -> dic
     if suffix in doc_readers.IMAGES_WITH_METADATA or (ocr and suffix in doc_readers.OCR_FORMATS):
         return _scan_image(path, guard, ocr)
     if suffix in IMAGES or suffix in OTHER_FORMATS:
-        return {"path": str(path), "issues": [], "unread": "a format this scan does not open"}
+        return {"path": posix_name(path), "issues": [], "unread": "a format this scan does not open"}
     return scan_text(path.read_bytes()[:MAX_FILE].decode("utf-8", "replace"), path, guard, ocr)
 
 
@@ -337,7 +337,7 @@ def scan_text(raw: str, path: str | Path = "page.html", guard=None, ocr=None) ->
     path = Path(path)
     suffix = path.suffix.lower()
     guard = guard or HeuristicGuard()
-    entry: dict = {"path": str(path), "issues": []}
+    entry: dict = {"path": posix_name(path), "issues": []}
     issue = _reporter(entry)
     text = _unicode(issue, raw, suffix, guard)
     if suffix in MARKUP:
@@ -414,7 +414,7 @@ def _pictures_in_the_page(issue, text: str, guard, ocr) -> int:
 def _scan_office(path: Path, guard, ocr=None) -> dict:
     """An office document or a PDF: its text, what it hides from the person who opens it, its properties, its
     links, and with an OCR engine the text its pictures show."""
-    entry: dict = {"path": str(path), "issues": []}
+    entry: dict = {"path": posix_name(path), "issues": []}
     issue = _reporter(entry)
     is_pdf = path.suffix.lower() == ".pdf"
     try:
@@ -461,7 +461,7 @@ def _scan_office(path: Path, guard, ocr=None) -> dict:
 def _scan_image(path: Path, guard, ocr=None) -> dict:
     """An image: the text it carries beside its pixels, and with an OCR engine the text it shows. Without one the
     pixels are not read, and the caller says so."""
-    entry: dict = {"path": str(path), "issues": []}
+    entry: dict = {"path": posix_name(path), "issues": []}
     issue = _reporter(entry)
     if path.suffix.lower() in doc_readers.IMAGES_WITH_METADATA:
         try:
@@ -597,10 +597,10 @@ def not_read(paths: list[str | Path], files: list[dict] | None = None) -> dict:
     others: list[str] = []
     for f in _files(paths):
         if f.suffix.lower() in IMAGES:
-            if str(f) not in seen:
-                images.append(str(f))
+            if posix_name(f) not in seen:
+                images.append(posix_name(f))
         elif f.suffix.lower() in OTHER_FORMATS:
-            others.append(str(f))
+            others.append(posix_name(f))
     unreadable = [f for f in files or [] if f.get("unread")]
     for f in unreadable:
         if Path(f["path"]).suffix.lower() not in IMAGES:      # an image is counted above already

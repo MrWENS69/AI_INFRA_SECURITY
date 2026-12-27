@@ -18,7 +18,7 @@ def fetch_recent_cves(output_path: str = "data/cve_recent.json"):
         data = resp.json()
 
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(output_path).write_text(json.dumps(data, indent=2))
+        Path(output_path).write_text(json.dumps(data, indent=2), encoding="utf-8")
         print(f"Saved {len(data.get('vulnerabilities', []))} CVEs to {output_path}")
         return data
     except Exception as e:

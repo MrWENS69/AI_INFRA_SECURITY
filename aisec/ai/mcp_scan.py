@@ -32,7 +32,7 @@ from aisec.ai.guard import check_all
 from aisec.core import multilingual, osv
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
-from aisec.core.targets import present
+from aisec.core.targets import json_of, posix_name, present
 
 FORMAT = "aisec-mcp-inventory/1"
 
@@ -157,7 +157,7 @@ def load_jsonc(text: str) -> Any:
             out.append(c)
         i += 1
     cleaned = re.sub(r",(\s*[}\]])", r"\1", "".join(out))
-    return json.loads(cleaned)
+    return json_of(cleaned)
 
 
 def load_config(path: Path) -> Any:
@@ -437,7 +437,7 @@ def discover(paths: list[str | Path], user_configs: bool = False) -> list[Path]:
 def scan_configs(files: list[Path]) -> list[dict]:
     configs = []
     for f in files:
-        entry: dict = {"path": str(f), "servers": []}
+        entry: dict = {"path": posix_name(f), "servers": []}
         try:
             doc = load_config(f)
         except Exception as e:  # noqa: BLE001 - a broken file is reported, the others are scanned
@@ -530,9 +530,33 @@ def tool_text(tool: dict) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _written(value) -> str:
+    """``json.dumps(value, sort_keys=True, ensure_ascii=False)`` whatever the depth: Python's own stops at a depth that
+    changes with its version and the system, and a server chooses how deep the schema of its tool is."""
+    out: list[str] = []
+    todo: list[tuple[bool, object]] = [(False, value)]
+    while todo:
+        done, item = todo.pop()
+        if done:
+            out.append(str(item))
+        elif isinstance(item, dict) and item:
+            parts: list[tuple[bool, object]] = []
+            for key in sorted(item):
+                parts += [(True, (", " if parts else "{") + json.dumps(key, ensure_ascii=False) + ": "), (False, item[key])]
+            todo += reversed([*parts, (True, "}")])
+        elif isinstance(item, list) and item:
+            parts = []
+            for inner in item:
+                parts += [(True, ", " if parts else "["), (False, inner)]
+            todo += reversed([*parts, (True, "]")])
+        else:
+            out.append(json.dumps(item, ensure_ascii=False))
+    return "".join(out)
+
+
 def tool_hash(tool: dict) -> str:
     keep = {k: tool.get(k) for k in ("name", "title", "description", "inputSchema", "annotations") if k in tool}
-    return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(_written(keep).encode()).hexdigest()
 
 
 def analyse_tool(server: str, tool: dict, other_tools: set[str], guard=None) -> dict:
@@ -609,7 +633,7 @@ def _read_message(response: requests.Response, want_id: int) -> dict:
                 data.append(raw[5:].lstrip())
             elif raw == "" and data:
                 try:
-                    msg = json.loads("\n".join(data))
+                    msg = json_of("\n".join(data))
                 except ValueError:
                     msg = None
                 data = []
@@ -620,7 +644,7 @@ def _read_message(response: requests.Response, want_id: int) -> dict:
     body = response.raw.read(MAX_RESPONSE + 1, decode_content=True)
     if len(body) > MAX_RESPONSE:
         raise McpHttpError("response too large")
-    msg = json.loads(body or b"{}")
+    msg = json_of(body or b"{}")
     if isinstance(msg, list):
         msg = next((m for m in msg if isinstance(m, dict) and m.get("id") == want_id), {})
     return msg

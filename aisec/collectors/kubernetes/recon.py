@@ -26,7 +26,7 @@ import yaml
 
 from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
-from aisec.core.targets import BadTarget, NothingThere
+from aisec.core.targets import BadTarget, NothingThere, yaml_of
 from aisec.paths import FORMAT, IRSA_ANNOTATION, combine, netpol
 
 GKE_NODE_POOL_LABEL = "cloud.google.com/gke-nodepool"   # the node pool's name, on every GKE node
@@ -228,7 +228,7 @@ def _context(path: Path, name: str | None) -> tuple[dict, dict, dict]:
     """The context asked for, its cluster, and the whole kubeconfig. An empty one is what kubectl leaves behind when
     the last cluster is deleted."""
     try:
-        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        cfg = yaml_of(path.read_text(encoding="utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError):
         cfg = None
     if not isinstance(cfg, dict) or not isinstance(cfg.get("contexts") or [], list):
@@ -298,7 +298,7 @@ class K8sRecon:
             raise ValueError("not running in a Kubernetes pod with a service-account token (in_cluster)")
         self.server = f"https://[{host}]:{port}" if ":" in host else f"https://{host}:{port}"
         self.verify = str(sa_dir / "ca.crt") if (sa_dir / "ca.crt").is_file() else True
-        self.session.headers["Authorization"] = f"Bearer {(sa_dir / 'token').read_text().strip()}"
+        self.session.headers["Authorization"] = "Bearer " + (sa_dir / "token").read_text(encoding="utf-8").strip()
 
     @staticmethod
     def _tmp(data_b64: str) -> str:
@@ -508,5 +508,6 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     if spec.get("combine_with") and cloud is None:
         logging.getLogger(__name__).warning("collector %s: no output of %s yet, Kubernetes graph only", ctx.name,
                                             spec["combine_with"])
-    ctx.out.write_text(json.dumps(combine([json.loads(cloud.read_text()), inv]) if cloud else inv, indent=1))
+    ctx.out.write_text(json.dumps(combine([json.loads(cloud.read_text(encoding="utf-8")), inv]) if cloud else inv, indent=1),
+                       encoding="utf-8")
     return ctx.out

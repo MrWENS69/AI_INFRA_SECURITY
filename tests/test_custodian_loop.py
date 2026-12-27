@@ -87,6 +87,7 @@ def _kb_with_proposal(tmp_path):
     return kb, kb.save_proposal(1, proposal)
 
 
+@pytest.mark.posix("the fake Cloud Custodian is a script started by its first line")
 def test_executor_dry_run_then_refuses_unapproved_execution(tmp_path, fake_custodian):
     kb, pid = _kb_with_proposal(tmp_path)
     ex = CustodianExecutor(kb, tmp_path / "out", custodian=str(fake_custodian))
@@ -97,6 +98,7 @@ def test_executor_dry_run_then_refuses_unapproved_execution(tmp_path, fake_custo
     assert (tmp_path / "state").read_text() == "2"  # nothing changed
 
 
+@pytest.mark.posix("the fake Cloud Custodian is a script started by its first line")
 def test_executor_executes_approved_and_verifies(tmp_path, fake_custodian):
     kb, pid = _kb_with_proposal(tmp_path)
     kb.decide(pid, approve=True, who="wens")
@@ -117,6 +119,7 @@ def test_executor_refuses_non_custodian_proposals(tmp_path, fake_custodian):
 
 
 # ---------------------------------------------------------------- the command, as a person runs it
+@pytest.mark.posix("the fake Cloud Custodian is a script started by its first line")
 def test_the_apply_command_says_what_happened_and_never_ends_in_a_traceback(tmp_path, fake_custodian, monkeypatch, capsys):
     """#430. Measured: `aisec approvals apply` ended in a Python traceback and exit 1 for a fix that does not exist,
     for a machine without Cloud Custodian and for a tool that fails; exit 1 is also "applied, not verified"."""
@@ -202,6 +205,7 @@ def _ask(httpd, path, **fields):
         conn.close()
 
 
+@pytest.mark.posix("the fake Cloud Custodian is a script started by its first line")
 def test_the_dashboard_applies_through_the_executor_of_the_command_line(tmp_path, fake_custodian, monkeypatch):
     kb, pid = _kb_with_proposal(tmp_path)
     kb.close()

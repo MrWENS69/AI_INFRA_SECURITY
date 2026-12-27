@@ -27,6 +27,7 @@ import json
 import platform
 import re
 import shlex
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -160,6 +161,8 @@ class SshRunner:
                              "(--authorized on the command line, authorized: true in the collector config)")
 
     def _ssh(self, command: str) -> list[str]:
+        if not shutil.which("ssh"):
+            raise ConnectionError("ssh is not on the PATH: install the OpenSSH client")
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(self.port)]
         if self.known_hosts:
             cmd += ["-o", f"UserKnownHostsFile={self.known_hosts}", "-o", "StrictHostKeyChecking=accept-new"]
@@ -174,7 +177,8 @@ class SshRunner:
     def run(self, command: str) -> tuple[int, str]:
         # the fixed commands read nothing: ssh is given an empty standard input, not the one of this process
         try:
-            proc = subprocess.run(self._ssh(command), capture_output=True, text=True, timeout=self.timeout,
+            proc = subprocess.run(self._ssh(command), capture_output=True,
+                                  encoding="utf-8", errors="replace", timeout=self.timeout,
                                   stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             raise self._silent(command, self.timeout) from None
@@ -206,7 +210,8 @@ class LocalRunner:
         self.host, self.timeout = "localhost", timeout
 
     def run(self, command: str) -> tuple[int, str]:
-        proc = subprocess.run(["sh", "-c", command], capture_output=True, text=True, timeout=self.timeout)
+        proc = subprocess.run(["sh", "-c", command], capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=self.timeout)
         return proc.returncode, proc.stdout
 
 
@@ -855,12 +860,12 @@ def scheduled(spec: dict, ctx: Context) -> Path:
         if components.in_container():
             raise ValueError("`target: local` in a container reads the container, not its host: give ssh://user@host")
         recon = this_machine(spec.get("name"), as_list(spec.get("private_interfaces")))
-        ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1))
+        ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1), encoding="utf-8")
         return ctx.out
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=confirmed(spec.get("authorized")))
     name = spec.get("name") or runner.host
     recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(
         runner, name, private_interfaces=as_list(spec.get("private_interfaces")))
-    ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1))
+    ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1), encoding="utf-8")
     return ctx.out

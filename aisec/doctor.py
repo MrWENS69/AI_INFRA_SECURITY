@@ -74,7 +74,7 @@ def _tool(name: str, fix: str, area: str, version_args: tuple[str, ...] = ("--ve
     if not path:
         return Check(area, name, False, "not on PATH", fix)
     try:
-        out = subprocess.run([path, *version_args], capture_output=True, text=True, timeout=30)
+        out = subprocess.run([path, *version_args], capture_output=True, encoding="utf-8", errors="replace", timeout=30)
         lines = (out.stdout or out.stderr or "").strip().splitlines()
         # the first line with a digit: ShellCheck starts with a banner, Kubescape with a sentence
         version = next((ln.strip() for ln in lines if any(ch.isdigit() for ch in ln)), lines[0] if lines else "")[:60]

@@ -175,9 +175,17 @@ class ApiFuzzer:
 
     def run(self) -> list[Finding]:
         found: dict[tuple[str, str, str], Finding] = {}
-        for op in self.ops:
+        # an operation whose first request gets no answer is tried once more at the end while no other got one: an API
+        # that is not there gets two requests per operation, not hundreds that each wait for the time limit
+        waiting, first_pass = list(self.ops), len(self.ops)
+        for turn, op in enumerate(waiting):
             defaults = {p.name: _default(p) for p in op.params}
+            answered = self.unanswered < self.attempts
             baseline = self._request(op, defaults)
+            if not answered and baseline.status == 0:
+                if turn < first_pass:
+                    waiting.append(op)
+                continue
             for p in op.params:
                 for payload in self.payloads_for(op, p):
                     if p.location == "query" and isinstance(payload.value, (list, dict)):

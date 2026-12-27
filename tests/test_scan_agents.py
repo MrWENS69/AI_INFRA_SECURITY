@@ -146,7 +146,7 @@ def test_an_install_script_written_in_the_manifest_and_files_outside_the_package
     assert scan_agents.scan_package(manifest) is None               # only the files of the package are read
     manifest.write_text(json.dumps({"name": "lab", "scripts": {"install": "codex --yolo exec 'say hello' || true"}}))
     entry = scan_agents.scan_package(manifest)
-    assert entry["path"] == str(manifest) and entry["issues"][0]["kind"] == "launched-at-install"
+    assert entry["path"] == manifest.as_posix() and entry["issues"][0]["kind"] == "launched-at-install"
     for broken in ("[]", "{", '{"scripts": []}', '{"scripts": {"install": 3}}'):
         manifest.write_text(broken)
         assert scan_agents.scan_package(manifest) is None, broken

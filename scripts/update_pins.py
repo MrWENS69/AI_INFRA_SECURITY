@@ -95,7 +95,7 @@ TOOLS = [
                                          ".github/workflows/pinned-tools.yml", ".github/workflows/windows-probe.yml",
                                          ".github/workflows/homebrew.yml", ".github/workflows/arch.yml",
                                          ".github/workflows/published.yml", ".github/workflows/linux-probe.yml",
-                                         ".github/workflows/lab-model.yml")},
+                                         ".github/workflows/lab-model.yml", ".github/workflows/windows.yml")},
         extra=[("action.yml", r'(?m)^(\s+version: ")([\d.]+)(")')],
         images=[("deploy/Containerfile", "ghcr.io/astral-sh/uv"), ("infra/Dockerfile", "ghcr.io/astral-sh/uv")]),
     Tool("semgrep", ("pypi", "semgrep"), {".github/workflows/security-pipeline.yml": [Pin("SEMGREP_VERSION")]}),
@@ -133,7 +133,7 @@ def current(tool: Tool, root: Path = ROOT) -> str | None:
     for path, pins in tool.files.items():
         if not (root / path).is_file():
             continue
-        text = (root / path).read_text()
+        text = (root / path).read_text(encoding="utf-8")
         for pin in pins:
             if pin.kind == "version":
                 m = _var_rx(pin.var).search(text)
@@ -248,32 +248,32 @@ def apply(updates: list[dict], tools=TOOLS, root: Path = ROOT) -> list[str]:
             f = root / path
             if not f.is_file():
                 continue
-            text = f.read_text()
+            text = f.read_text(encoding="utf-8")
             for pin in pins:
                 rx = _var_rx(pin.var)
                 if pin.kind == "version":
                     text = rx.sub(lambda m: m.group(1) + ("v" if m.group(2).startswith("v") else "") + want + m.group(3), text)
                 else:
                     text = rx.sub(lambda m, a=pin.kind[4:].format(v=want): m.group(1) + u["shas"][a] + m.group(3), text)
-            if text != f.read_text():
-                f.write_text(text)
+            if text != f.read_text(encoding="utf-8"):
+                f.write_text(text, encoding="utf-8")
                 changed.add(path)
         for path, image in tool.images:
             f = root / path
             if not f.is_file():
                 continue
             rx = re.compile(rf"{re.escape(image)}:[^@\s]+@sha256:[0-9a-f]{{64}}")
-            text = rx.sub(f"{image}:{want}@{u['digests'][image]}", f.read_text())
-            if text != f.read_text():
-                f.write_text(text)
+            text = rx.sub(f"{image}:{want}@{u['digests'][image]}", f.read_text(encoding="utf-8"))
+            if text != f.read_text(encoding="utf-8"):
+                f.write_text(text, encoding="utf-8")
                 changed.add(path)
         for path, regex in tool.extra:
             f = root / path
             if not f.is_file():
                 continue
-            text = re.sub(regex, lambda m: m.group(1) + want + m.group(3), f.read_text())
-            if text != f.read_text():
-                f.write_text(text)
+            text = re.sub(regex, lambda m: m.group(1) + want + m.group(3), f.read_text(encoding="utf-8"))
+            if text != f.read_text(encoding="utf-8"):
+                f.write_text(text, encoding="utf-8")
                 changed.add(path)
     return sorted(changed)
 
@@ -298,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     updates = plan(min_age_days=args.min_age_days)
     if args.json:
-        Path(args.json).write_text(json.dumps(updates, indent=1))
+        Path(args.json).write_text(json.dumps(updates, indent=1), encoding="utf-8")
     if args.write:
         for path in apply(updates):
             print(f"updated {path}", file=sys.stderr)

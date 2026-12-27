@@ -56,10 +56,10 @@ def update_templates(templates: str | Path, nuclei: str | None = None, max_age_h
         return False
     folder.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run([nuclei, "-update-templates", "-update-template-dir", str(folder), "-silent", "-no-color"],
-                          capture_output=True, text=True, timeout=timeout, env=_env())
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=_env())
     if proc.returncode != 0:
         raise RuntimeError(f"nuclei template update failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
-    marker.write_text(str(int(time.time())))
+    marker.write_text(str(int(time.time())), encoding="utf-8")
     return True
 
 
@@ -85,12 +85,13 @@ def scan(urls: list[str], out: str | Path, scope: list[str], authorized: bool, t
         raise NotReached("; ".join(f"{url} did not answer: {why}" for url, why in gone.items())
                          or "no target left to scan")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(command(nuclei, urls, out, templates, severity), capture_output=True, text=True,
+    proc = subprocess.run(command(nuclei, urls, out, templates, severity), capture_output=True,
+                          encoding="utf-8", errors="replace",
                           timeout=timeout, env=_env())
     if proc.returncode != 0:
         raise RuntimeError(f"nuclei failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
     if not Path(out).exists():
-        Path(out).write_text("")  # nothing found
+        Path(out).write_text("", encoding="utf-8")  # nothing found
     return Path(out)
 
 

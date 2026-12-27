@@ -58,12 +58,12 @@ def run_campaign(config: dict, out_dir: str | Path, *, scope=(), authorized: boo
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     cfg, results = out / "pyrit-config.json", out / "pyrit-results.json"
-    cfg.write_text(json.dumps(config, indent=1))
+    cfg.write_text(json.dumps(config, indent=1), encoding="utf-8")
     cmd = ["uv", "run", "--no-project", "--python", "3.13", "--with", f"pyrit=={PYRIT_VERSION}",
            "python", "-I", str(DRIVER), str(cfg), str(results)]
     env = dict(os.environ, PYRIT_DISABLE_TELEMETRY="1")
-    proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
-    (out / "pyrit.log").write_text(proc.stderr[-20000:])
+    proc = subprocess.run(cmd, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+    (out / "pyrit.log").write_text(proc.stderr[-20000:], encoding="utf-8")
     if not results.exists():
         raise RuntimeError(f"PyRIT produced no results (exit {proc.returncode}): {proc.stderr[-1500:]}")
     return results

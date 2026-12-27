@@ -18,6 +18,8 @@ import ast
 import re
 from pathlib import Path
 
+from aisec.core.targets import posix_name
+
 FORMAT = "aisec-hub-models/1"
 REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -95,7 +97,7 @@ def scan(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> dict:
         except OSError:
             continue
         if "from_pretrained" in text or any(n in text for n in LOADERS | DATASET_LOADERS):
-            for found in scan_source(text, str(f)):
+            for found in scan_source(text, posix_name(f)):
                 if found["kind"] == "model":
                     models.append(found)
                 elif not _local(found["repo"], f, base):

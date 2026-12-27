@@ -4,6 +4,7 @@ Measured before: a scanner output that does not exist, an empty file, a file tha
 gave "ingest errors: ..." on the error output and exit code 0, with ``--fail-on`` too: the gate of a pipeline
 passed when the scanner step had failed or had written somewhere else."""
 import json
+import os
 
 import pytest
 import yaml
@@ -38,7 +39,7 @@ def _folder(path):
     (lambda d: _written(d / "other.json", "{}"), "unrecognized scanner output format"),
     (lambda d: _written(d / "notes.txt", "not json at all\n"), "neither JSON nor a log in a format aisec reads"),
     (lambda d: _written(d / "cut.json", '{"a": 1}\n{"b": '), "Expecting value: line 1 column"),
-    (lambda d: _folder(d / "folder"), "Is a directory"),
+    (lambda d: _folder(d / "folder"), "Permission denied" if os.name == "nt" else "Is a directory"),
 ])
 def test_an_input_that_cannot_be_read_is_not_a_clean_run(tmp_path, capsys, make, reason):
     unread = make(tmp_path)

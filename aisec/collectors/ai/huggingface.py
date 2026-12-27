@@ -171,7 +171,7 @@ def remember(inv: dict, state_path: str | Path, fetch: Fetch | None = None) -> d
     name (not pinned to a commit) whose commit changed gets ``previous`` (what it was), for ``hf-repo-changed``, and,
     with ``fetch``, ``changed_files``: which part of the model changed between the two commits."""
     path = Path(state_path)
-    before = json.loads(path.read_text()) if path.is_file() else {}
+    before = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     after = dict(before)
     for r in inv.get("repos") or []:
         if r.get("error") or not r.get("sha"):
@@ -184,7 +184,7 @@ def remember(inv: dict, state_path: str | Path, fetch: Fetch | None = None) -> d
                 r["changed_files"] = changed_files(r["repo"], old["sha"], r["sha"], fetch)
         after[key] = _summary(r)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(after, indent=1, sort_keys=True))
+    path.write_text(json.dumps(after, indent=1, sort_keys=True), encoding="utf-8")
     return inv
 
 
@@ -195,5 +195,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     fetch = http_fetch(os.environ.get("HF_TOKEN") or None)
     inv = check([r if r.startswith("hf:") else f"hf:{r}" for r in as_list(spec.get("repos"))], fetch)
     remember(inv, ctx.out.parent / f"{ctx.name}.hf-state.json", fetch)
-    ctx.out.write_text(json.dumps(findings_document(hf_parser.parse(inv)), default=str))
+    ctx.out.write_text(json.dumps(findings_document(hf_parser.parse(inv)), default=str), encoding="utf-8")
     return ctx.out

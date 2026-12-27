@@ -30,6 +30,8 @@ from urllib.parse import urlsplit
 import requests
 import yaml
 
+from aisec.core.targets import yaml_of
+
 log = logging.getLogger(__name__)
 
 METASPLOIT_URL = "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json"
@@ -139,7 +141,7 @@ def update_exploits(cache_dir: str | Path, timeout: float = 120) -> dict[str, in
     cache = Path(cache_dir)
     cache.mkdir(parents=True, exist_ok=True)
     path = cache / "exploits.json"
-    previous = json.loads(path.read_text()) if path.is_file() else {}
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     tables: dict[str, dict] = {}
     counts: dict[str, int] = {}
     sources = (("metasploit", METASPLOIT_URL, lambda r: parse_metasploit(r.json())),
@@ -154,7 +156,7 @@ def update_exploits(cache_dir: str | Path, timeout: float = 120) -> dict[str, in
             tables[name] = {cve: refs[name] for cve, refs in previous.items() if name in refs}
             counts[name] = -1
     path.write_text(json.dumps(merge_exploits(tables["metasploit"], tables["exploitdb"], tables["nuclei"]),
-                               indent=0, sort_keys=True))
+                               indent=0, sort_keys=True), encoding="utf-8")
     return counts
 
 
@@ -182,7 +184,7 @@ def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None =
     whose request failed are added to ``failed`` when given: they are not "records the NVD does not have"."""
     path = Path(cache_dir) / "nvd.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    cache: dict[str, dict] = json.loads(path.read_text()) if path.is_file() else {}
+    cache: dict[str, dict] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     api_key = api_key if api_key is not None else os.environ.get("NVD_API_KEY")
     headers = {"apiKey": api_key} if api_key else {}
     pause = 0.7 if api_key else 6.5
@@ -203,7 +205,7 @@ def update_nvd(cache_dir: str | Path, cves: Iterable[str], api_key: str | None =
             if item.get("id", "").upper() == cve:
                 cache[cve] = parse_nvd(item)
                 fetched += 1
-    path.write_text(json.dumps(cache, indent=0, sort_keys=True))
+    path.write_text(json.dumps(cache, indent=0, sort_keys=True), encoding="utf-8")
     return fetched
 
 
@@ -232,7 +234,7 @@ def update_ghsa(cache_dir: str | Path, token: str | None = None, timeout: float 
     """Reviewed advisories updated since the last run (the first run reads the newest ``max_pages`` pages)."""
     path = Path(cache_dir) / "ghsa.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    state = json.loads(path.read_text()) if path.is_file() else {"since": "", "cves": {}}
+    state = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"since": "", "cves": {}}
     token = token if token is not None else os.environ.get("GITHUB_TOKEN")
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
     if token:
@@ -254,7 +256,7 @@ def update_ghsa(cache_dir: str | Path, token: str | None = None, timeout: float 
         if not url:
             break
     state["since"] = newest
-    path.write_text(json.dumps(state, indent=0, sort_keys=True))
+    path.write_text(json.dumps(state, indent=0, sort_keys=True), encoding="utf-8")
     return seen
 
 
@@ -297,7 +299,7 @@ def _atlas_document(url: str, timeout: float) -> dict:
     line = text.strip()
     if "\n" not in line and line.endswith(".yaml") and len(line) < 200:  # a git link: fetch the file it names
         text = _get(url.rsplit("/", 1)[0] + "/" + line.rsplit("/", 1)[-1], timeout).text
-    return yaml.safe_load(text)
+    return yaml_of(text)
 
 
 def update_atlas(cache_dir: str | Path, timeout: float = 120, url: str = ATLAS_URL) -> dict:
@@ -305,13 +307,13 @@ def update_atlas(cache_dir: str | Path, timeout: float = 120, url: str = ATLAS_U
     "first_time": bool}. A failed download keeps the previous cache (``techniques`` is then -1)."""
     path = Path(cache_dir) / "atlas.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    previous = json.loads(path.read_text()) if path.is_file() else None
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
     try:
         atlas = parse_atlas(_atlas_document(url, timeout))
     except (requests.RequestException, yaml.YAMLError, ValueError, KeyError, TypeError) as exc:
         log.warning("MITRE ATLAS not updated: %s", exc)
         return {"version": (previous or {}).get("version", ""), "techniques": -1, "new": [], "first_time": False}
-    path.write_text(json.dumps(atlas, indent=0, sort_keys=True))
+    path.write_text(json.dumps(atlas, indent=0, sort_keys=True), encoding="utf-8")
     new = sorted(set(atlas["techniques"]) - set((previous or {}).get("techniques", {}))) if previous else []
     return {"version": atlas["version"], "techniques": len(atlas["techniques"]), "new": new,
             "first_time": previous is None}
@@ -319,7 +321,7 @@ def update_atlas(cache_dir: str | Path, timeout: float = 120, url: str = ATLAS_U
 
 def load_atlas(cache_dir: str | Path) -> dict | None:
     path = Path(cache_dir) / "atlas.json"
-    return json.loads(path.read_text()) if path.is_file() else None
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 _HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9]")
@@ -352,13 +354,13 @@ def update_ai_providers(cache_dir: str | Path, timeout: float = 120, url: str = 
     A failed download keeps the previous cache (``hosts`` is then -1)."""
     path = Path(cache_dir) / "ai_providers.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    previous = json.loads(path.read_text()) if path.is_file() else None
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
     try:
         hosts = parse_models_dev(_get(url, timeout).json())
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
         log.warning("model providers (models.dev) not updated: %s", exc)
         return {"hosts": -1, "new": [], "first_time": False}
-    path.write_text(json.dumps({"source": url, "hosts": hosts}, indent=0, sort_keys=True))
+    path.write_text(json.dumps({"source": url, "hosts": hosts}, indent=0, sort_keys=True), encoding="utf-8")
     new = sorted(set(hosts) - set((previous or {}).get("hosts", {}))) if previous else []
     return {"hosts": len(hosts), "new": new, "first_time": previous is None}
 
@@ -366,7 +368,7 @@ def update_ai_providers(cache_dir: str | Path, timeout: float = 120, url: str = 
 def load_ai_providers(cache_dir: str | Path) -> dict[str, str] | None:
     path = Path(cache_dir) / "ai_providers.json"
     try:
-        hosts = json.loads(path.read_text()).get("hosts") if path.is_file() else None
+        hosts = json.loads(path.read_text(encoding="utf-8")).get("hosts") if path.is_file() else None
     except (ValueError, OSError, AttributeError):
         return None
     return {str(h): str(n) for h, n in hosts.items()} if isinstance(hosts, dict) and hosts else None

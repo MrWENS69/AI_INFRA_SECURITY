@@ -507,6 +507,7 @@ def over_ssh(tmp_path, monkeypatch):
     return host_is, (lambda: log.read_text().splitlines() if log.exists() else []), received
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_a_remote_windows_host_gets_the_script_on_its_standard_input(tmp_path, capsys, over_ssh):
     """Read on real hosts first (the CI, Windows Server 2022, 2025 and Windows 11 over their loopback): cmd.exe, the
     shell OpenSSH starts, writes Windows_NT for %OS%, and powershell.exe run with `-Command -` returns the inventory
@@ -533,6 +534,7 @@ def test_a_remote_windows_host_gets_the_script_on_its_standard_input(tmp_path, c
     assert json.loads(out.read_text())["os"]["id"] == "windows"
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_a_linux_host_is_read_as_before_and_is_never_sent_powershell(tmp_path, over_ssh):
     from aisec.collectors.host.linux import COMMANDS
 
@@ -549,6 +551,7 @@ def test_a_linux_host_is_read_as_before_and_is_never_sent_powershell(tmp_path, o
     assert main([*target, "--os", "linux"]) == 0 and windows.ASK_WINDOWS not in sent()
 
 
+@pytest.mark.posix("its fake program is a shell script")
 @pytest.mark.parametrize("kind, said", [("other", "not the output of the Windows inventory script"),
                                         ("silent", "the inventory script returned no JSON")])
 def test_a_host_that_answers_something_else_was_not_read(tmp_path, capsys, over_ssh, kind, said):
@@ -563,6 +566,7 @@ def test_a_host_that_answers_something_else_was_not_read(tmp_path, capsys, over_
     assert not out.exists() and len(sent()) == 2
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_the_scope_guard_and_the_scheduled_collector_hold_for_a_windows_host(tmp_path, over_ssh):
     from aisec import collect
     from aisec.collectors.host.linux import SshRunner
@@ -590,6 +594,7 @@ def test_the_scope_guard_and_the_scheduled_collector_hold_for_a_windows_host(tmp
     assert sent().count(windows.ASK_WINDOWS) == 1 and sent().count(windows.REMOTE_POWERSHELL) == 2
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_a_host_that_stops_answering_was_not_read_and_is_not_a_crash(over_ssh):
     """Seen on a real host: a command that never returns ended in a traceback. It is a host that was not read."""
     from aisec.collectors.host.linux import HostRecon, SshRunner

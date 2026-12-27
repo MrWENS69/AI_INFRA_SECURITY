@@ -33,6 +33,20 @@ def closed_port():
         yield s.getsockname()[1]
 
 
+# what a program started with an environment of its own still needs on Windows: without it Python has no sockets there
+SYSTEM_ENV = {name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ}
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "posix(why): not run on Windows, where what the test starts does not exist")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items if os.name == "nt" else []:
+        if mark := item.get_closest_marker("posix"):
+            item.add_marker(pytest.mark.skip(reason=f"not on Windows: {mark.args[0]}"))
+
+
 @pytest.fixture(autouse=True)
 def no_pause_between_feed_retries(monkeypatch):
     """A feed download is tried once more after a pause (#384): the tests that fail a source do not wait for it."""

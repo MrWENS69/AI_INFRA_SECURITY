@@ -28,6 +28,7 @@ import requests
 from aisec.collectors.base import Context, register
 from aisec.collectors.cloud.aws import USER_DATA_SECRETS
 from aisec.core.inventory import write_inventory
+from aisec.core.targets import program
 from aisec.paths import FORMAT
 from aisec.paths.gcp import DEFAULT_COMPUTE_SA, WATCHED, condition_state
 
@@ -98,7 +99,8 @@ def access_token() -> str:
     if token or not shutil.which("gcloud"):
         return token
     try:
-        done = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, timeout=30,
+        done = subprocess.run([program("gcloud"), "auth", "print-access-token"], capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=30,
                               check=False)
     except (OSError, subprocess.SubprocessError):
         return ""

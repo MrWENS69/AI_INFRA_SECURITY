@@ -41,7 +41,8 @@ def scan_secrets(target: str | Path, out: str | Path, verify: bool = True, timeo
     if not Path(target).exists():
         raise FileNotFoundError(f"{target} does not exist")
     binary = _binary("trufflehog", "install it from its GitHub release and check its SHA-256 (docs/GETTING-STARTED.md)")
-    proc = subprocess.run(trufflehog_command(binary, str(target), verify), capture_output=True, text=True,
+    proc = subprocess.run(trufflehog_command(binary, str(target), verify), capture_output=True,
+                          encoding="utf-8", errors="replace",
                           timeout=timeout)
     if proc.returncode not in (0, 183):  # 183: --fail and results found
         raise RuntimeError(f"trufflehog failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
@@ -50,7 +51,7 @@ def scan_secrets(target: str | Path, out: str | Path, verify: bool = True, timeo
     rows = [r for r in rows if "DetectorName" in r]
     # never written as TruffleHog printed it: the raw secret fields are dropped before anything reaches the disk
     clean = [{k: v for k, v in r.items() if k not in trufflehog_parser.DROP} for r in rows]
-    Path(out).write_text("\n".join(json.dumps(r) for r in clean) + ("\n" if clean else ""))
+    Path(out).write_text("\n".join(json.dumps(r) for r in clean) + ("\n" if clean else ""), encoding="utf-8")
     return clean
 
 
@@ -67,7 +68,8 @@ def scan_kubescape(out: str | Path, frameworks: tuple[str, ...] = ("nsa",), kube
                    timeout: int = 1800) -> dict:
     binary = _binary("kubescape", "install it from its GitHub release and check its SHA-256 (docs/GETTING-STARTED.md)")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(kubescape_command(binary, out, frameworks, kubeconfig), capture_output=True, text=True,
+    proc = subprocess.run(kubescape_command(binary, out, frameworks, kubeconfig), capture_output=True,
+                          encoding="utf-8", errors="replace",
                           timeout=timeout)
     if not Path(out).is_file():
         raise RuntimeError(f"kubescape wrote no report ({proc.returncode}): {proc.stderr.strip()[-500:]}")
@@ -81,7 +83,7 @@ def scheduled_secrets(spec: dict, ctx: Context) -> Path:
     for n, path in enumerate(as_list(spec.get("paths"))):
         rows = scan_secrets(path, ctx.out.parent / f"{ctx.name}-{n}.trufflehog.jsonl", bool(spec.get("verify", True)))
         findings += trufflehog_parser.parse(rows)
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out
 
 
@@ -91,5 +93,5 @@ def scheduled_kubescape(spec: dict, ctx: Context) -> Path:
     ``frameworks`` (default nsa)."""
     report = scan_kubescape(ctx.out.parent / f"{ctx.name}.kubescape.json",
                             tuple(as_list(spec.get("frameworks"))) or ("nsa",), spec.get("kubeconfig"))
-    ctx.out.write_text(json.dumps(findings_document(kubescape_parser.parse(report)), default=str))
+    ctx.out.write_text(json.dumps(findings_document(kubescape_parser.parse(report)), default=str), encoding="utf-8")
     return ctx.out

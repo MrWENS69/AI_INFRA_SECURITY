@@ -49,7 +49,7 @@ class Module:
 
 @lru_cache(maxsize=1)
 def _table() -> tuple[dict[str, str], tuple[Module, ...]]:
-    doc = yaml.safe_load(TABLE.read_text())
+    doc = yaml.safe_load(TABLE.read_text(encoding="utf-8"))
     modules = []
     for entry in doc["modules"]:
         needs = entry.get("needs") or {}

@@ -153,5 +153,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     """``github-posture``: settings of each ``repos`` entry (owner/name), token from GITHUB_TOKEN / GH_TOKEN."""
     docs = collect(as_list(spec.get("repos")), api=spec.get("api") or API)
     findings = [f for d in docs for f in posture_parser.parse(d)]
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out

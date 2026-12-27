@@ -11,7 +11,7 @@ from aisec.core.llm import get_llm
 
 
 def _kev_entry(path: Path, cve: str) -> dict | None:
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, dict) and data.get("cveID") == cve:
         return data
     return next((v for v in (data.get("vulnerabilities") or []) if v.get("cveID") == cve), None) \
@@ -58,7 +58,8 @@ def cmd(args) -> int:
         return 1
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{args.cve}.check.json").write_text(json.dumps(spec, indent=1))
-    (out / f"{args.cve}.nuclei.yaml").write_text(yaml.safe_dump(draft_detection.to_nuclei(spec), sort_keys=False))
+    (out / f"{args.cve}.check.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    (out / f"{args.cve}.nuclei.yaml").write_text(yaml.safe_dump(draft_detection.to_nuclei(spec), sort_keys=False),
+                                                 encoding="utf-8")
     print(f"validated on both lab targets -> {out}/{args.cve}.check.json and .nuclei.yaml (review before use)")
     return 0

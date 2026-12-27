@@ -44,6 +44,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from aisec.core.targets import json_of, posix_name, yaml_of
+
 FORMAT = "aisec-training/1"
 BASELINE_FORMAT = "aisec-training-baseline/1"
 
@@ -127,11 +129,11 @@ def objects(path: Path) -> list[dict]:
             first = handle.read(1)
             handle.seek(0)
             if suffix == ".json" and first == "[":
-                data = json.load(handle)
+                data = json_of(handle.read())
                 return [row for row in data[:MAX_ROWS + 1] if isinstance(row, dict)]
             for line in handle:
                 if line.strip():
-                    row = json.loads(line)
+                    row = json_of(line)
                     if isinstance(row, dict):
                         out.append(row)
                     if len(out) > MAX_ROWS:
@@ -168,7 +170,7 @@ def read_data(path: str | Path, text_field: str | None = None, label_field: str 
         rows.append((number, row_id(text), None if label is None else str(label), tokens(text)))
     if not rows:
         raise Unreadable(f"no row has a text in `{text_name}`")
-    return {"path": str(path), "rows": rows, "text_field": text_name, "label_field": label_name, "partly": partly}
+    return {"path": posix_name(path), "rows": rows, "text_field": text_name, "label_field": label_name, "partly": partly}
 
 
 def _summary(data: dict) -> dict:
@@ -296,20 +298,18 @@ def _settings(path: Path) -> dict[str, str] | None:
     try:
         text = path.read_text(encoding="utf-8-sig", errors="replace")
         if suffix == ".json":
-            data = json.loads(text)
+            data = json_of(text)
         elif suffix in (".yaml", ".yml"):
-            import yaml
-
-            data = yaml.safe_load(text)
+            data = yaml_of(text)
         elif suffix == ".toml":
             import tomllib
 
             data = tomllib.loads(text)
         else:
             return None
+        return _flat(data) if isinstance(data, dict) else None
     except Exception:  # noqa: BLE001 - a file that does not parse is still a file whose hash is compared
         return None
-    return _flat(data) if isinstance(data, dict) else None
 
 
 def governs(key: str) -> str | None:
@@ -328,11 +328,11 @@ def code_files(paths: list[str | Path]) -> tuple[list[Path], list[dict]]:
             found = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in CODE_SUFFIXES
                            and not SKIP_DIRS & set(p.relative_to(root).parts))
         else:
-            left.append({"path": str(root), "why": "does not exist"})
+            left.append({"path": posix_name(root), "why": "does not exist"})
             continue
         for path in found:
             if path.stat().st_size > MAX_FILE:
-                left.append({"path": str(path), "why": "larger than 5 MiB"})
+                left.append({"path": posix_name(path), "why": "larger than 5 MiB"})
             else:
                 files.append(path)
     return files, left
@@ -342,7 +342,7 @@ def read_code(paths: list[str | Path]) -> tuple[list[dict], list[dict]]:
     files, left = code_files(paths)
     out = []
     for path in files:
-        entry = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        entry = {"path": posix_name(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         if path.suffix.lower() in CONFIG_SUFFIXES:
             settings = _settings(path)
             if settings is not None:
@@ -381,13 +381,13 @@ def read_metrics(path: str | Path) -> dict:
     try:
         if path.stat().st_size > MAX_FILE:
             raise Unreadable("larger than 5 MiB")
-        data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
+        data = json_of(path.read_text(encoding="utf-8-sig", errors="replace"))
     except (OSError, ValueError) as exc:
         raise Unreadable(f"could not be read: {type(exc).__name__}") from exc
     values = _numbers(data) if isinstance(data, dict) else {}
     if not values:
         raise Unreadable("holds no number")
-    return {"path": str(path), "values": values}
+    return {"path": posix_name(path), "values": values}
 
 
 def direction(name: str) -> str | None:
@@ -424,7 +424,7 @@ def compare_metrics(values: dict[str, float], record: dict[str, float], drop: fl
 # ------------------------------------------------------------------ the scan and its record
 def load_baseline(path: str | Path) -> dict:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json_of(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"the record {path} could not be read: {type(exc).__name__}") from exc
     if not isinstance(data, dict) or data.get("format") != BASELINE_FORMAT:
@@ -450,7 +450,7 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
 
     then = {**(baseline or {})}
     for key, named in (("data", data), ("metrics", metrics), ("traces", traces)):
-        then[key] = _as_given(then.get(key, {}), [str(Path(item)) for item in named])
+        then[key] = _as_given(then.get(key, {}), [posix_name(item) for item in named])
     inv: dict = {"format": FORMAT, "compared": baseline is not None, "data": [], "code": [], "metrics": [],
                  "not_read": []}
     record: dict = {"format": BASELINE_FORMAT, "data": {}, "code": {}, "metrics": {}}
@@ -458,7 +458,7 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
         try:
             read = read_data(given, text_field, label_field)
         except Unreadable as exc:
-            inv["not_read"].append({"path": str(given), "what": "data", "why": str(exc)})
+            inv["not_read"].append({"path": posix_name(given), "what": "data", "why": str(exc)})
             continue
         entry = _summary(read)
         record["data"][entry["path"]] = _record(read)
@@ -472,7 +472,7 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
         try:
             read = training_traces.read(given)
         except Unreadable as exc:
-            inv["not_read"].append({"path": str(given), "what": "traces", "why": str(exc)})
+            inv["not_read"].append({"path": posix_name(given), "what": "traces", "why": str(exc)})
             continue
         entry = training_traces.summary(read)
         record.setdefault("traces", {})[entry["path"]] = training_traces.record(read)
@@ -486,11 +486,11 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
         try:
             inv.setdefault("rounds", []).append(training_rounds.read(given))
         except training_rounds.Unreadable as exc:
-            inv["not_read"].append({"path": str(given), "what": "rounds", "why": str(exc)})
+            inv["not_read"].append({"path": posix_name(given), "what": "rounds", "why": str(exc)})
     if baseline is not None:            # a file of the record that was not given this time is not a file read
         inv["missing"] = [{"path": path, "what": what} for what, key, given in
                           (("data", "data", data), ("measurements", "metrics", metrics), ("traces", "traces", traces))
-                          for path in sorted(set(then.get(key, {})) - {str(Path(item)) for item in given})]
+                          for path in sorted(set(then.get(key, {})) - {posix_name(item) for item in given})]
     files, left = read_code(list(code))
     then["code"] = _as_given(then.get("code", {}), [entry["path"] for entry in files])
     inv["not_read"] += [{**item, "what": "code"} for item in left]
@@ -504,7 +504,7 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
         try:
             read = read_metrics(given)
         except Unreadable as exc:
-            inv["not_read"].append({"path": str(given), "what": "measurements", "why": str(exc)})
+            inv["not_read"].append({"path": posix_name(given), "what": "measurements", "why": str(exc)})
             continue
         record["metrics"][read["path"]] = read["values"]
         entry = {"path": read["path"], "numbers": len(read["values"]),

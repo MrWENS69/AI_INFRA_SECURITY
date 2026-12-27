@@ -13,7 +13,7 @@ def _write_findings(path: str, findings, **meta) -> None:
     from aisec.core.models import findings_document
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(findings_document(findings, **meta), indent=1, default=str))
+    Path(path).write_text(json.dumps(findings_document(findings, **meta), indent=1, default=str), encoding="utf-8")
     print(f"findings: {path} (feed it to `aisec run --input`)")
 
 

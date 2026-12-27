@@ -17,5 +17,5 @@ from aisec.ingest import hub_proxy
 def scheduled(spec: dict, ctx: Context) -> Path:
     ours = spec.get("namespaces") or []
     findings = hub_proxy.parse_rotated(spec["path"], [ours] if isinstance(ours, str) else ours)
-    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
+    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1), encoding="utf-8")
     return ctx.out

@@ -45,6 +45,7 @@ def test_action_definition():
             assert "${{ inputs." not in step["run"]
 
 
+@pytest.mark.posix("the action runs in bash on GitHub's Linux machines")
 def test_action_script_runs_on_a_project(tmp_path):
     """The audit step of the action, as GitHub runs it, on a project holding the vulnerable workflow fixtures."""
     import shutil
@@ -65,6 +66,7 @@ def test_action_script_runs_on_a_project(tmp_path):
     assert "aisec AI security checks" in summary.read_text()
 
 
+@pytest.mark.posix("the action runs in bash on GitHub's Linux machines")
 def test_the_action_on_a_folder_of_the_repository_exports_its_findings(tmp_path):
     """`path: services/bot` gave an empty SARIF file with exit code 0: the folder was looked for inside itself. In a
     repository checked out in a subfolder, the paths start at the root of that repository."""

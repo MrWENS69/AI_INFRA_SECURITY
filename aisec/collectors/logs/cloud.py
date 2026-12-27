@@ -32,5 +32,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
         raise RuntimeError(f"{folder}: no log file that aisec reads in this folder (AWS CloudTrail, DNS query logs, "
                            "VPC Flow Logs, Azure Activity log, Google Cloud Audit Logs). Nothing was read: this is not a "
                            "folder with nothing to report.")
-    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
+    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1), encoding="utf-8")
     return ctx.out

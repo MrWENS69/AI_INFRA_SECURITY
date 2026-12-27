@@ -68,11 +68,12 @@ def test_out_of_scope_base_url_refused():
 
 # ---------------------------------------------------------------- requests that got no answer (#340)
 def test_a_run_in_which_no_request_got_an_answer_tested_nothing():
-    """Measured before the fix against a port where nothing listens: "269 requests, 0 findings", exit 0."""
+    """Measured before the fix against a port where nothing listens: "269 requests, 0 findings", exit 0. And the 269
+    were sent: with the time limit of ten seconds, a host that drops them was waited for 45 minutes (#687)."""
     base, ops = load_spec(SPEC)
     fuzzer = ApiFuzzer(base, ops, send=lambda *a: Response(0, "ConnectionError: connection\nrefused", "", 0.0))
     (f,) = fuzzer.run()
-    assert fuzzer.attempts > 100 and fuzzer.unanswered == fuzzer.attempts
+    assert fuzzer.attempts == 2 * len(ops) and fuzzer.unanswered == fuzzer.attempts
     assert fuzzer.not_tested() == (f"none of the {fuzzer.attempts} requests got an answer from http://127.0.0.1:8082: "
                                    "ConnectionError: connection refused")
     assert f.rule_id == "not-tested:api-fuzz" and f.severity.label == "info" and f.tags == ["not-tested"] and not f.validated
@@ -81,6 +82,20 @@ def test_a_run_in_which_no_request_got_an_answer_tested_nothing():
     empty = ApiFuzzer(base, [], send=in_process(VulnApi(False)))
     assert [x.rule_id for x in empty.run()] == ["not-tested:api-fuzz"]
     assert empty.not_tested() == "the specification has no operation to send a request to"
+
+
+def test_an_api_whose_first_operations_do_not_answer_is_fuzzed_in_full():
+    base, ops = load_spec(SPEC)
+    api, sent = in_process(VulnApi(False)), {op.key: 0 for op in ops}
+
+    def slow_to_start(op, query, path_params, body):                      # each operation's first request gets nothing
+        sent[op.key] += 1
+        return Response(0, "ReadTimeout", "", 0.0) if sent[op.key] == 1 else api(op, query, path_params, body)
+
+    fuzzer = ApiFuzzer(base, ops, send=slow_to_start)
+    everything = {(f.rule_id, f.resource) for f in fuzz(hardened=False)[1]}
+    assert everything and {(f.rule_id, f.resource) for f in fuzzer.run()} == everything
+    assert fuzzer.unanswered == len(ops) and fuzzer.not_tested() == ""
 
 
 def test_requests_without_an_answer_are_counted_and_the_rest_stands():

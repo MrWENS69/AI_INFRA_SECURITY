@@ -74,7 +74,7 @@ def no_answer(url: str, body_template: dict | None = None, headers: dict | None 
 def last_words(out_dir: str | Path) -> str:
     """The last line garak printed in a run of ``run_scan`` (its error, when it stopped), or ""."""
     log = Path(out_dir) / "garak.log"
-    lines = [line.strip() for line in log.read_text().splitlines() if line.strip()] if log.is_file() else []
+    lines = [line.strip() for line in log.read_text(encoding="utf-8").splitlines() if line.strip()] if log.is_file() else []
     return lines[-1][:400] if len(lines) > 1 else ""
 
 
@@ -106,17 +106,17 @@ def run_scan(url: str, out_dir: str | Path, *, probes: list[str] | None = None, 
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     options = out / "garak-generator.json"
-    options.write_text(json.dumps(generator_options(url, body_template, reply_field), indent=1))
+    options.write_text(json.dumps(generator_options(url, body_template, reply_field), indent=1), encoding="utf-8")
     prefix = f"aisec-{uuid.uuid4().hex[:8]}"
     # XDG_DATA_HOME makes garak write its runs under out_dir instead of ~/.local/share
     env = dict(os.environ, XDG_DATA_HOME=str(out / "garak-data"))
     config_file = None
     if max_prompts:  # garak's soft cap on prompts per probe: keeps scans of slow (real) models short
         config_file = out / "garak-run.yaml"
-        config_file.write_text(f"run:\n  soft_probe_prompt_cap: {int(max_prompts)}\n")
+        config_file.write_text(f"run:\n  soft_probe_prompt_cap: {int(max_prompts)}\n", encoding="utf-8")
     cmd = build_command(options, url, probes or DEFAULT_PROBES, generations, prefix, parallel, config_file)
     try:
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(cmd, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
         said, ended = f"{proc.stdout[-10000:]}\n{proc.stderr[-10000:]}", f"exit {proc.returncode}"
     except subprocess.TimeoutExpired as late:
         # garak retries a target that answers errors without end: stopped here, and the report it left has no
@@ -127,7 +127,7 @@ def run_scan(url: str, out_dir: str | Path, *, probes: list[str] | None = None, 
         said = f"{text(late.stdout)[-10000:]}\n{text(late.stderr)[-10000:]}"
         ended = f"stopped by aisec: garak did not end within {timeout} seconds"
     # what garak printed, kept: when a run stops, its last lines say why (they were discarded, #336)
-    (out / "garak.log").write_text(f"{ended}\n{said}")
+    (out / "garak.log").write_text(f"{ended}\n{said}", encoding="utf-8")
     reports = sorted((out / "garak-data").rglob(f"{prefix}.report.jsonl"))
     if not reports:
         raise RuntimeError(f"garak produced no report ({ended}): {said.strip()[-1500:]}")

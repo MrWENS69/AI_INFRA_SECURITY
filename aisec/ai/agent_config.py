@@ -34,14 +34,13 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
-import json
 import os
 import time
 from pathlib import Path
 
 from aisec.ai import scan_docs
 from aisec.ai.mcp_scan import PROJECT_FILES
-from aisec.core.targets import present
+from aisec.core.targets import json_of, present
 
 FORMAT = "aisec-agent-config/1"
 BASELINE_FORMAT = "aisec-agent-config-baseline/1"
@@ -138,7 +137,7 @@ def load_baseline(path: str | Path) -> dict[str, str]:
     """The approved state: path -> SHA-256. A file that is not one is refused: an unreadable baseline compared with
     nothing would read as a project where nothing changed."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = json_of(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"{path}: not a readable baseline ({exc})") from exc
     if not isinstance(doc, dict) or doc.get("format") != BASELINE_FORMAT or not isinstance(doc.get("files"), dict):

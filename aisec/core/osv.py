@@ -115,13 +115,13 @@ class OsvClient:
     def vuln(self, vid: str) -> dict:
         path = self.cache / f"{re.sub(r'[^A-Za-z0-9._-]', '_', vid)}.json" if self.cache else None
         if path and path.exists():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
         resp = self.session.get(f"{OSV_API}/vulns/{vid}", timeout=self.timeout)
         resp.raise_for_status()
         data = resp.json()
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(data))
+            path.write_text(json.dumps(data), encoding="utf-8")
         return data
 
 
