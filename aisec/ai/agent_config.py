@@ -40,7 +40,7 @@ from pathlib import Path
 
 from aisec.ai import scan_docs
 from aisec.ai.mcp_scan import PROJECT_FILES
-from aisec.core.targets import json_of, present
+from aisec.core.targets import json_of, leaves, present
 
 FORMAT = "aisec-agent-config/1"
 BASELINE_FORMAT = "aisec-agent-config-baseline/1"
@@ -128,7 +128,8 @@ def discover(root: Path, exclude: tuple[str, ...] = ()) -> list[tuple[str, Path,
             path = Path(folder) / name
             relative = path.relative_to(root).as_posix()
             kind = kind_of(relative)
-            if kind and path.is_file() and not any(fnmatch.fnmatch(relative, pattern) for pattern in exclude):
+            if kind and path.is_file() and not any(fnmatch.fnmatch(relative, pattern) for pattern in exclude) \
+                    and not leaves(path, root):
                 found.append((relative, path, kind))
     return sorted(found)
 

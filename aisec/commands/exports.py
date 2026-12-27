@@ -104,12 +104,16 @@ def cmd_export_ocsf(args) -> int:
 
 
 def cmd_export_bloodhound(args) -> int:
-    from aisec.core.targets import read_json
+    from aisec.core.targets import read_inventories, read_json
     from aisec.exports import bloodhound
 
-    inventories = [read_json(f) for f in args.inventories]
+    inventories = read_inventories(args.inventories)
     kubehound = read_json(args.kubehound) if args.kubehound else None
-    payload = bloodhound.export(inventories, args.crown_jewel or (), kubehound)
+    try:
+        payload = bloodhound.export(inventories, args.crown_jewel or (), kubehound)
+    except ValueError as exc:                # not an inventory, or two that cannot be combined
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(payload, indent=1), encoding="utf-8")
     g = payload["graph"]

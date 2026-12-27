@@ -32,6 +32,19 @@ red instead of closing its alerts.
 - A repository can hold a link to `/dev/zero` under the name of any file: `aisec audit ai` and `aisec export aibom` took
   all the memory of the machine. Links to a device and named pipes are not files of a project any more, and one given
   by name is refused in a line. (#687)
+- In a git repository, a file that is a link out of it is not read, and a line says so. What such a file holds is no
+  part of the project. (#687)
+- `aisec ingest` on a file that is no report (an image, a program, cut or damaged JSON, a cut archive) says it in a line
+  and ends with exit code 2, where it was a traceback and exit code 1. So do `aisec paths`, `aisec research sbom` and
+  `aisec export bloodhound` on a JSON file of another shape. Found by the field tests. (#687)
+- `aisec dashboard -c FILE` shows the knowledge base that configuration names (`kb_path`). It opened `data/aisec.db`
+  whatever the file said. A file that is not there or not valid is refused, as `run` and `watch` do, and
+  `aisec modules -c FILE show ID` reads that file. (#687)
+- `aisec recon web` looks for API keys in all of the home page: an attribute, a script whose end is written
+  `</script >` or missing. It read what one pattern took for a script. The example key of AWS's documentation is not
+  reported. The three files of the prompt-injection classifier are all checked by SHA-256; two were by the id git
+  gives them, a SHA-1. (#687)
+- A named pipe left in the folder `aisec watch` reads no longer holds the loop. (#687)
 - `trivy ... | aisec run -i -` and `aisec run -i <(trivy ...)` work. A pipe was refused as an unrecognized format, and two
   reports of two tools given by redirection (`-i /dev/stdin < report.json`) counted as one: the second marked the
   findings of the first as resolved. (#687)

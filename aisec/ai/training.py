@@ -44,7 +44,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from aisec.core.targets import json_of, posix_name, whole, yaml_of
+from aisec.core.targets import json_of, leaves, posix_name, whole, yaml_of
 
 FORMAT = "aisec-training/1"
 BASELINE_FORMAT = "aisec-training-baseline/1"
@@ -328,7 +328,7 @@ def code_files(paths: list[str | Path]) -> tuple[list[Path], list[dict]]:
             found = [root]
         elif root.is_dir():
             found = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in CODE_SUFFIXES
-                           and not SKIP_DIRS & set(p.relative_to(root).parts))
+                           and not SKIP_DIRS & set(p.relative_to(root).parts) and not leaves(p, root))
         else:
             left.append({"path": posix_name(root), "why": "does not exist"})
             continue

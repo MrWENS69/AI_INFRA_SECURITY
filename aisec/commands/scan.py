@@ -622,9 +622,13 @@ def cmd_research_versions(args) -> int:
 def cmd_research_sbom(args) -> int:
     from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls, upgrade_plan
     from aisec.core.models import findings_document
-    from aisec.core.targets import read_json
+    from aisec.core.targets import BadTarget, read_json
 
-    purls = sbom_purls(read_json(args.sbom))
+    document = read_json(args.sbom)
+    try:
+        purls = sbom_purls(document)
+    except (AttributeError, TypeError, ValueError):
+        raise BadTarget(f"{args.sbom} is not a CycloneDX or SPDX JSON document") from None
     findings = osv_findings(purls, OsvClient(cache_dir=args.cache), location=Path(args.sbom).name)
     by_sev: dict[str, int] = {}
     malicious = [f for f in findings if "malicious-release" in f.tags]   # said apart: they are not flaws to patch

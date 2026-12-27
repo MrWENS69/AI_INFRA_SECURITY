@@ -30,6 +30,7 @@ import re
 import stat
 import sys
 import tempfile
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -38,7 +39,7 @@ from typing import Any, Callable
 from aisec import paths as attack_path
 from aisec.core import taxonomy
 from aisec.core.models import Finding
-from aisec.core.targets import decoded, whole
+from aisec.core.targets import TooMuch, decoded, json_of, whole
 
 from . import (
     access_log,
@@ -161,27 +162,39 @@ def read_json_any(path: str | Path) -> Any:
     with path.open("rb") as handle:
         packed = handle.read(2) == b"\x1f\x8b"
     if packed:
-        with gzip.open(path, "rb") as handle:
-            raw = handle.read(cloudtrail.MAX_BYTES + 1)
+        try:
+            with gzip.open(path, "rb") as handle:
+                raw = handle.read(cloudtrail.MAX_BYTES + 1)
+        except (EOFError, gzip.BadGzipFile, zlib.error):
+            raise UnknownFormatError("a compressed file that is cut or damaged") from None
         if len(raw) > cloudtrail.MAX_BYTES:
             raise ValueError(f"{path.name}: more than {cloudtrail.MAX_BYTES >> 20} MiB once expanded")
     else:
         raw = whole(path)
-    text = decoded(raw).strip()
+    try:
+        text = decoded(raw).strip()
+    except UnicodeDecodeError:
+        raise UnknownFormatError("not a text file (UTF-8, or UTF-16 with its mark)") from None
     if not text:
         return []
     try:
-        return json.loads(text)
+        return json_of(text)
     except json.JSONDecodeError:
         # split on "\n" only: str.splitlines() also breaks on U+2028, \x1c... that JSON strings may contain
         lines = [line for line in text.split("\n") if line.strip()]
         try:
-            return [json.loads(line) for line in lines]
+            return [json_of(line) for line in lines]
+        except TooMuch as exc:
+            raise UnknownFormatError(str(exc)) from None
         except json.JSONDecodeError as exc:
-            if lines[0].lstrip()[:1] in ("{", "["):      # JSON that is cut or damaged: say where
-                raise
+            if lines[0].lstrip()[:1] in ("{", "["):
+                raise UnknownFormatError(f"JSON that is cut or damaged ({exc})") from exc
             # nothing of its content is quoted: this message goes into the report
             raise UnknownFormatError("neither JSON nor a log in a format aisec reads (they are in docs/GETTING-STARTED.md)") from exc
+    except TooMuch as exc:
+        raise UnknownFormatError(str(exc)) from None
+    except ValueError as exc:                                 # a number of more digits than Python converts
+        raise UnknownFormatError(f"JSON that cannot be read ({str(exc).partition(':')[0]})") from None
 
 
 def detect_format(data: Any) -> str:
@@ -199,7 +212,11 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
         data = {**data, "crown_jewels": [*data.get("crown_jewels", []), *crown_jewels]}
     for name, _, parser in DETECTORS:
         if name == fmt:
-            findings = parser(data)
+            try:
+                findings = parser(data)
+            except (AttributeError, IndexError, KeyError, TypeError) as exc:
+                raise UnknownFormatError(f"starts like the format {name} and does not have its shape "
+                                         f"({type(exc).__name__}: {exc})") from exc
             taxonomy.annotate(findings)
             return findings
     raise UnknownFormatError(f"unsupported format: {fmt}")

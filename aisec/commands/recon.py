@@ -351,11 +351,11 @@ def cmd_recon_github(args) -> int:
 
 
 def cmd_paths(args) -> int:
-    from aisec.core.targets import read_json
+    from aisec.core.targets import read_inventories, read_json
     from aisec.paths import build_graph, combine
 
     files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
-    invs = [read_json(f) for f in files]      # a file that is not there: said in a line, exit 2 (#374)
+    invs = read_inventories(files)            # a file that is not there: said in a line, exit 2 (#374)
     try:
         inv = combine(invs) if len(invs) > 1 else invs[0]
     except ValueError as exc:                 # two accounts, two clusters, two hosts of one name

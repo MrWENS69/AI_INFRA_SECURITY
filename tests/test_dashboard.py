@@ -141,6 +141,28 @@ def test_the_command_refuses_what_it_cannot_serve(tmp_path, capsys, kb_path):
         assert "the dashboard listens on the machine itself only" in capsys.readouterr().err
 
 
+def test_the_configuration_given_names_the_knowledge_base_and_must_be_there(tmp_path, monkeypatch, capsys):
+    opened = []
+
+    def server(kb, *args, **kwargs):
+        opened.append(str(kb))
+        raise FileNotFoundError(kb)
+
+    monkeypatch.setattr(dashboard, "server", server)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "mine.yaml").write_text("kb_path: other/kb.db\n")
+    (tmp_path / "wrong.yaml").write_text("nope: 3\n")
+    for given in ([], ["-c", "mine.yaml"], ["-c", "mine.yaml", "--kb", "this.db"]):
+        assert main(["dashboard", *given]) == 2
+    assert opened == ["data/aisec.db", "other/kb.db", "this.db"]
+    capsys.readouterr()
+    for file, said in (("absent.yaml", "cannot be read"), ("wrong.yaml", "unknown config keys")):
+        assert main(["dashboard", "-c", file, "--kb", "this.db"]) == 2
+        assert said in capsys.readouterr().err
+    assert len(opened) == 3
+    assert main(["modules", "-c", "wrong.yaml", "show", "cloud-logs"]) == 2          # the FILE given before the word
+
+
 def test_what_a_scanner_wrote_is_text_and_never_a_link(tmp_path):
     hostile = Finding(source="semgrep", rule_id='x"><a href="https://evil.example/">',
                       title='<script>alert("pwned")</script><a href="https://evil.example/approve">approve</a>',

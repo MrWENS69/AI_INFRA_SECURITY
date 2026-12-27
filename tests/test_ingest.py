@@ -1,3 +1,5 @@
+import gzip
+
 import pytest
 
 from aisec import ingest
@@ -66,3 +68,29 @@ def test_fingerprint_stable_and_roundtrip(fixtures):
     assert g.fingerprint == f.fingerprint and g.severity is f.severity
     f2 = Finding(**{**f.__dict__, "title": "reworded", "description": "other"})
     assert f2.fingerprint == f.fingerprint  # wording changes do not break drift tracking
+
+
+@pytest.mark.parametrize("name,raw,said", [
+    ("image.png", b"\x89PNG\r\n\x1a\n\xff\xfe", "not a text file"), ("latin1.json", '{"a": "é"}'.encode("latin-1"), "not a text file"),
+    ("cut.json", b'{"Results": [{"Target": "a"', "cut or damaged"), ("nul.jsonl", b'{"a":1}\x00\n{"b":2}\n', "cut or damaged"),
+    ("cut.json.gz", gzip.compress(b'{"Results": []}' * 200)[:40], "cut or damaged"), ("deep.json", b"[" * 200_000, "nested too deeply"),
+    ("digits.json", b'{"a": ' + b"9" * 5000 + b"}", "cannot be read"), ("other.json", b"[1, 2]", "unrecognized"),
+    ("shape.json", b'{"format": "aisec-findings", "findings": [1]}', "does not have its shape"),
+])
+def test_a_file_that_is_no_report_is_said_in_a_line(tmp_path, capsys, name, raw, said):
+    """The field tests: 11 files of 922 ended `aisec ingest` in a traceback, with exit code 1 (#687)."""
+    from aisec.cli import main
+
+    (tmp_path / name).write_bytes(raw)
+    assert main(["ingest", str(tmp_path / name)]) == 2
+    assert said in (err := capsys.readouterr().err) and err.count("\n") == 1
+
+
+@pytest.mark.parametrize("command", [["paths"], ["research", "sbom"], ["export", "bloodhound"]], ids=" ".join)
+@pytest.mark.parametrize("text", ["[]", "null", "3", "{}", '{"format": 3, "components": 3, "packages": 3}'])
+def test_a_json_file_of_another_shape_is_said_in_a_line(tmp_path, capsys, command, text):
+    from aisec.cli import main
+
+    (tmp_path / "other.json").write_text(text)
+    assert main([*command, str(tmp_path / "other.json")]) == 2
+    assert (err := capsys.readouterr().err).count("\n") == 1 and "Traceback" not in err

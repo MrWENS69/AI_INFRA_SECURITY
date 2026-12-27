@@ -32,7 +32,7 @@ from aisec.ai.guard import check_all
 from aisec.core import multilingual, osv
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
-from aisec.core.targets import json_of, posix_name, present
+from aisec.core.targets import json_of, leaves, posix_name, present
 
 FORMAT = "aisec-mcp-inventory/1"
 
@@ -420,7 +420,7 @@ def discover(paths: list[str | Path], user_configs: bool = False) -> list[Path]:
     found: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
-            found += [p / rel for rel in PROJECT_FILES if (p / rel).is_file()]
+            found += [p / rel for rel in PROJECT_FILES if (p / rel).is_file() and not leaves(p / rel, p)]
         elif p.is_file():
             found.append(p)
     if user_configs:

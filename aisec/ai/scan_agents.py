@@ -39,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from aisec.core.targets import posix_name, present, yaml_of
+from aisec.core.targets import leaves, posix_name, present, yaml_of
 
 FORMAT = "aisec-agent-frameworks/1"
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", "dist", "build"}
@@ -367,7 +367,7 @@ def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Pat
         for f in sorted(p.rglob("*")):
             rel = f.relative_to(p)
             if f.suffix in (".py", ".yaml", ".yml", ".json", *_JS, *_SHELL) and f.is_file() and not SKIP_DIRS & set(rel.parts) \
-                    and not any(fnmatch.fnmatch(rel.as_posix(), pat) for pat in exclude):
+                    and not any(fnmatch.fnmatch(rel.as_posix(), pat) for pat in exclude) and not leaves(f, p):
                 files.append(f)
     return files
 
@@ -402,7 +402,7 @@ def packages(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Pat
             out += [p] if p.name == "package.json" else []
             continue
         out += [f for f in sorted(p.rglob("package.json")) if ".git" not in f.parts and f.is_file()
-                and not any(fnmatch.fnmatch(f.relative_to(p).as_posix(), pat) for pat in exclude)]
+                and not any(fnmatch.fnmatch(f.relative_to(p).as_posix(), pat) for pat in exclude) and not leaves(f, p)]
     return out
 
 
