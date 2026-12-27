@@ -713,6 +713,8 @@ def _build_azure(inv: dict, g: AttackGraph, k8s: dict | None = None) -> AttackGr
         scale_set = nid.startswith("vmss:")
         g.add_node(nid, "instance", label, [vm["name"], vm.get("id", "")])
         ports = open_ports(inv, vm)
+        g.nodes[nid]["open_ports"] = sorted({port for port, _ in ports})
+        g.nodes[nid]["names"] = [n for n in (vm["name"], vm.get("id")) if n]
         if ports:
             shown = ", ".join(sorted({port for port, _ in ports}))
             rules = ", ".join(sorted({rule for _, rule in ports}))

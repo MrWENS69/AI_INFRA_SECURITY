@@ -989,6 +989,13 @@
                   "null"
                 ]
               },
+              "cloud_instance": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
               "every_hours": {
                 "anyOf": [
                   {

@@ -48,6 +48,9 @@ podman pull ghcr.io/mrwens69/aisec:latest             # or: docker pull
 podman run --rm ghcr.io/mrwens69/aisec:latest doctor  # what is available inside the image
 ```
 
+A smaller image, without the external scanners, has tags that end in `-light` (`latest-light`). On Arch Linux, each
+release carries a `PKGBUILD` for [`makepkg`](docs/GETTING-STARTED.md#on-arch-linux).
+
 In a Kubernetes cluster, with the Helm chart of this repository. It runs the same image and scans the cluster it
 runs in, read-only; [its settings](docs/DEPLOY.md):
 
@@ -81,7 +84,10 @@ turn on one module at a time; [the modules, and what each one needs](docs/MODULE
 
 ```bash
 uv run aisec modules                       # what aisec can watch, and what is worth adding on this machine
+uv run aisec doctor --suggest              # what runs here that no module of your configuration watches
 uv run aisec init --profile host           # writes config/ and says which values to fill in: a server, a key file...
+uv run aisec config check -c config/aisec.yaml   # is the file valid, and what is read in which order
+uv run aisec collect -c config/aisec.yaml  # run the collectors that are due, once
 uv run aisec watch -c config/aisec.yaml    # collect, triage, report, again and again
 uv run aisec dashboard --kb data/aisec.db  # a local page: the last run, the open findings, the proposed fixes
 ```
@@ -93,6 +99,9 @@ MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server
 uv run aisec demo aws                     # attack paths -> proposal -> approval -> fix -> verification
 ```
 
+`aisec lab` starts targets that are weak on purpose, on this machine only: a simulated agent (`llm-app`), a real local
+model with tools (`llm-agent`, needs Ollama), an API (`api`), and a training run, clean or poisoned (`training`).
+
 ### In your CI and before each commit
 
 ```yaml
@@ -102,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {contents: read, security-events: write}
     steps:
-      - uses: actions/checkout@v7   # pin both actions to a commit SHA
+      - uses: actions/checkout@v7   # versions are shown to be readable: pin both actions to their commit SHA
       - uses: MrWENS69/AI_INFRA_SECURITY@v0.7.9
         with: {fail-on: high}
 ```
@@ -115,17 +124,17 @@ For GitLab CI, `ci/gitlab/aisec.gitlab-ci.yml` is a job template that writes a G
 
 | Area | Commands | What it finds |
 |---|---|---|
-| AI agents and MCP | `aisec scan mcp`, `aisec scan agents`, `aisec scan agent-config`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; CrewAI / LangChain / AutoGen agents that run code on the host, get a shell or loop without a limit; code or npm packages that start a coding agent with its approvals off; a gateway that only lets approved tools through, screens tool results for prompt injection and can ask the user before a call |
+| AI agents and MCP | `aisec scan mcp`, `aisec scan agents`, `aisec scan agent-config`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; CrewAI / LangChain / AutoGen agents that run code on the host, get a shell or loop without a limit; code or npm packages that start a coding agent with its approvals off; a gateway that only lets approved tools through, screens tool results for prompt injection and can ask the user before a call. AI findings carry their OWASP (LLM and agentic applications) and MITRE ATLAS identifiers |
 | AI supply chain | `aisec scan docs`, `aisec scan model` (files and `hf:` repositories), `aisec scan workflows`, `aisec scan training` | hidden instructions in RAG documents (CSS, comments, invisible Unicode, five languages besides English; office documents, PDF, the metadata of images and, with an OCR engine, the text they show), model files that run code on load, CI agents anyone can steer through an issue; in a training run, against the record you approved: new rows that share a new word and one label (a planted trigger), rows relabelled or removed, a training setting or a code file that changed, a quality number that fell |
 | LLM applications | `aisec sast --profile llm`, `aisec sast --profile mcp`, `aisec fuzz llm` | model output reaching eval / a shell / SQL / HTML, agents with a shell or a REPL; a lab fuzzer (OWASP LLM 2025) with garak, promptfoo and PyRIT bridges, input guards |
-| Cloud | `aisec recon aws`, `aisec recon gcp`, `aisec recon azure`, `aisec paths` | the cheapest attack path from the internet to admin, data and secrets (AWS: IAM evaluated like AWS; GCP: role definitions, firewall rules, service accounts; Azure: role assignments, security groups, managed identities), SageMaker / Bedrock posture, the single fix that cuts most paths |
+| Cloud | `aisec recon aws`, `aisec recon gcp`, `aisec recon azure`, `aisec paths`, `aisec export bloodhound` | the cheapest attack path from the internet to admin, data and secrets (AWS: IAM evaluated like AWS; GCP: role definitions, firewall rules, service accounts; Azure: role assignments, security groups, managed identities), SageMaker / Bedrock posture, the single fix that cuts most paths; the graph for BloodHound CE |
 | Cloud and network logs | `aisec ingest` | who ran which model on Amazon Bedrock (CloudTrail, invocation logs), Google Vertex AI (Cloud Audit Logs) or changed an Azure AI account (Activity log), and what is new against the days before; a log of an AWS account stopped or deleted; workloads that talk to model providers (DNS query logs), AI services reached from outside (VPC Flow Logs) |
 | Kubernetes | `aisec recon k8s`, `aisec fuzz k8s`, `aisec scan kubescape` | exposed services, service-account tokens, RBAC escalation, privileged pods, EKS paths into the AWS account, exposed AI workloads (Ray, Jupyter, MLflow, model servers, vector databases); Kyverno policies checked against risky pod shapes, NSA / CIS / MITRE frameworks (Kubescape) |
-| Servers and sites | `aisec recon host`, `aisec recon web`, `aisec recon net`, `aisec recon vault`, `aisec scan nuclei`, `aisec scan zap`, `aisec scan network` | Linux: SSH, patching, Nginx / TLS, backups, containers, accounts, sudo, cron; Windows: services, shares, Remote Desktop, firewall, Defender, missing security updates (read-only, over SSH or on the machine itself); HashiCorp Vault or OpenBao: TLS, seal state, audit; what really answers on the ranges you own; what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers, Jupyter / Ray / MLflow / LiteLLM / vector databases answering without credentials, WordPress / Drupal / Joomla versions and plugins with their known vulnerabilities, xmlrpc, debug tools left on |
-| Code and dependencies | `aisec sast`, `aisec scan image`, `aisec scan iac`, `aisec scan secrets`, `aisec research sbom` | Semgrep profiles (PHP with Laravel / Symfony / WordPress, JavaScript / TypeScript, Go, Java, shell, LLM apps and model loading, MCP servers, AI infrastructure in Terraform, AI container images; `--profile auto`), OSV advisories for SBOMs, images and lockfiles, secrets in the git history (TruffleHog) |
+| Servers and sites | `aisec recon host`, `aisec recon web`, `aisec recon net`, `aisec recon vault`, `aisec scan nuclei`, `aisec scan zap`, `aisec scan network` | Linux: SSH, patching, Nginx / TLS, backups, containers, accounts, sudo, cron; Windows: services, shares, Remote Desktop, firewall, Defender, missing security updates (read-only, over SSH or on the machine itself); the attack path from an open port to root (`aisec paths`), through the cloud account when the host is one of its instances; HashiCorp Vault or OpenBao: TLS, seal state, audit; what really answers on the ranges you own; what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers, Jupyter / Ray / MLflow / LiteLLM / vector databases answering without credentials, WordPress / Drupal / Joomla versions and plugins with their known vulnerabilities, xmlrpc, debug tools left on |
+| Code and dependencies | `aisec sast`, `aisec scan image`, `aisec scan iac`, `aisec scan secrets`, `aisec research sbom`, `aisec research versions`, `aisec research gaps` | Semgrep profiles (PHP with Laravel / Symfony / WordPress, JavaScript / TypeScript, Go, Java, shell, LLM apps and model loading, MCP servers, AI infrastructure in Terraform, AI container images; `--profile auto`), OSV advisories for SBOMs, images, lockfiles and every version an inventory shows, secrets in the git history (TruffleHog); newly exploited CVEs: do they run here, can aisec detect them |
 | Source control | `aisec recon github` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open secret / Dependabot / code-scanning alerts |
 | Runtime | Falco log, MCP gateway log, LLM gateway log, OpenTelemetry GenAI traces, `aisec export sigma` | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
-| The loop | `aisec run`, `aisec watch`, `aisec approvals`, `aisec dashboard` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, a local web page to read the findings and decide on the fixes, SARIF, GitLab SAST and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
+| The loop | `aisec run`, `aisec watch`, `aisec approvals`, `aisec dashboard` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, a local web page to read the findings and decide on the fixes, SARIF, GitLab SAST and OCSF export, AI bill of materials (CycloneDX 1.6) and what changed between two (`aisec aibom diff`), Slack / e-mail / webhook |
 
 ## Up to date every day
 

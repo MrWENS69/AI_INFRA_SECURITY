@@ -98,7 +98,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("inventory", lambda d: isinstance(d, dict) and d.get("format") == attack_path.FORMAT,
      lambda inv: attack_path.inventory_findings(inv) + aws_ai.parse(inv) + gcp.parse(inv) + azure.parse(inv)
      + k8s_ai.parse(inv) + k8s_admission.parse(inv) + k8s_access.parse(inv)),
-    ("host", host.detect, host.parse),
+    ("host", host.detect, lambda inv: host.parse(inv) + attack_path.inventory_findings(inv)),
     ("web", web.detect, web.parse),
     ("nuclei", nuclei.detect, nuclei.parse),
     ("network", network.detect, network.parse),

@@ -6,10 +6,10 @@ readable without root) produces no finding rather than a guess.
 from __future__ import annotations
 
 import fnmatch
-import ipaddress
 import re
 
 from aisec.ai import workloads as ai_workloads
+from aisec.core.host_access import ENGINE_SOCKET, HOLDS_FOR_ANOTHER, ROOT_RUNTIMES, public_address, socket_reach
 from aisec.core.models import Finding, Severity
 from aisec.ingest import host_linux, host_windows
 
@@ -40,16 +40,6 @@ USUAL_PROGRAMS = {
     2379: {"etcd"}, 10250: {"kubelet"}, 8200: {"vault", "bao"}, 11434: {"ollama"}, 6333: {"qdrant"}, 6334: {"qdrant"},
     19530: {"milvus"},
 }
-# Programs that hold a port for another one (a container's published port, a socket systemd starts a service on, a
-# forwarded or proxied port): the service behind them is not known from their name.
-HOLDS_FOR_ANOTHER = {"docker-proxy", "rootlessport", "pasta", "slirp4netns", "systemd", "socat", "sshd", "ssh",
-                     "haproxy", "nginx", "envoy", "xinetd", "inetd", "kube-proxy",
-                     # on Windows (#670): `System` is the kernel, which listens for every web service registered
-                     # with HTTP.sys and for the SMB server; `svchost` hosts the services of Windows, the port
-                     # proxy of `netsh interface portproxy` among them. Both were read on real machines.
-                     "system", "svchost"}
-
-
 # `ss -p` finds the program of a socket by reading /proc. Run as root it still names none for a socket the kernel
 # itself holds, and for one held by a process it cannot see: another PID namespace, as when aisec runs in a
 # container that shares the network of its host. A field test met a port in LISTEN that `sudo ss -tlnp` named no
@@ -85,56 +75,13 @@ def port_claim(port: int, name: str, severity: Severity, programs: set[str],
 ADMIN_WORDS = re.compile(r"(?:^|[/._-])(admin|phpmyadmin|pma|adminer|grafana|portainer|kibana|prometheus|netdata|"
                          r"cockpit|webmin|dashboard|manager|traefik|pgadmin|rabbitmq|minio)(?:$|[/._-])", re.I)
 WEAK_CIPHERS = re.compile(r"(?<![!-])\b(RC4|DES|3DES|MD5|NULL|EXPORT|aNULL|eNULL)\b")
-ROOT_RUNTIMES = re.compile(r"^(node|nodejs|python\d*(\.\d+)?|java|ruby|php|gunicorn|uvicorn|dotnet|deno|bun|perl)$")
 
 
 def detect(data) -> bool:
     return isinstance(data, dict) and data.get("format") == FORMAT
 
 
-WILDCARD = ("0.0.0.0", "::", "*")
-# RFC 6598, the shared address space of carrier NAT, which mesh VPNs use too: not routed on the internet. Python's
-# is_private leaves it out on purpose, so it is named here
-SHARED = ipaddress.ip_network("100.64.0.0/10")
 LOWER = {Severity.CRITICAL: Severity.HIGH, Severity.HIGH: Severity.MEDIUM, Severity.MEDIUM: Severity.LOW}
-
-
-def _public(address: str) -> bool:
-    if address in WILDCARD:
-        return True
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return False
-    return not (ip.is_loopback or ip.is_private or ip.is_link_local or (ip.version == 4 and ip in SHARED))
-
-
-def reach(inv: dict):
-    """How each listening socket of a Linux host is reached, given the interfaces its owner declared private (#592).
-    Returns ``judge(socket) -> (verdict, interface)`` with verdict ``private``, ``public`` or ``undeclared`` (an
-    address of a private range, on an interface that was not declared private). Without a declaration a socket is
-    judged by its address alone, as before."""
-    declared = [str(p) for p in inv.get("private_interfaces") or []]
-    interfaces = inv.get("interfaces") or []
-    owner = {address: i["name"] for i in interfaces for address in i.get("addresses") or []}
-
-    def private(name: str) -> bool:
-        return name == "lo" or any(fnmatch.fnmatchcase(name, pattern) for pattern in declared)
-
-    def judge(sock: dict) -> tuple[str, str]:
-        address = sock["address"]
-        name = sock.get("interface") or owner.get(address, "")
-        if not declared:
-            return ("public" if _public(address) else "private"), name
-        if address in WILDCARD:    # every interface of the host: private only when each of them was declared so
-            return ("private" if interfaces and all(private(i["name"]) for i in interfaces) else "public"), ""
-        if name and private(name):
-            return "private", name
-        if _public(address):
-            return "public", name
-        return ("undeclared" if name else "private"), name
-
-    return judge
 
 
 def _nginx_version_key(v: str) -> tuple:
@@ -162,12 +109,12 @@ def parse(inv: dict) -> list[Finding]:
                                resource=res, location="", category="host", description=why, cloud="",
                                tags=["host", "not-tested"]))
 
-        host_windows.rules(inv, add, not_tested, _public, SENSITIVE_PORTS, port_claim)
+        host_windows.rules(inv, add, not_tested, public_address, SENSITIVE_PORTS, port_claim)
         return out
 
     # network exposure
     listening = inv.get("listening") or []
-    judge = reach(inv)
+    judge = socket_reach(inv)
     verdicts = [(s, *judge(s)) for s in listening]
     public_ports = sorted({s["port"] for s, verdict, _ in verdicts if verdict == "public"})
     for port in public_ports:
@@ -217,13 +164,24 @@ def parse(inv: dict) -> list[Finding]:
             "Ports bound to all interfaces besides SSH and HTTP(S): " + ", ".join(map(str, unexpected[:20])),
             category="network", public=True)
     fw = inv.get("firewall") or {}
-    active = [s for s, state in (fw.get("services") or {}).items() if state == "active"]
+    states = fw.get("services") or {}
+    active = [s for s, state in states.items() if state == "active"]
     nft = fw.get("nft") or {}
-    if not active and not (nft.get("readable") and nft.get("chains")) and public_ports:
+    if "input_rules" in nft and nft.get("readable"):
+        # the rules themselves were read: the services that only load them say nothing more, and the chains Docker
+        # adds for its containers are no firewall of the host (#413)
+        filtered = bool(nft["input_drop"] or nft["input_rules"] or {"ufw", "firewalld"} & set(active))
+    else:
+        filtered = bool(active or (nft.get("readable") and nft.get("chains")))
+    if not filtered and public_ports:
+        said = ("ufw is installed and not enabled (ENABLED=no in /etc/ufw/ufw.conf)" if states.get("ufw") == "not enabled"
+                else "No nftables / ufw / firewalld service is active")
+        if nft.get("readable") and nft.get("chains"):
+            said += ", the rules of nftables are about what the host forwards (its containers), none about what comes to it"
+        elif not nft.get("readable"):
+            said += " (the ruleset is not readable without root: check it manually)"
         add("host-no-firewall", Severity.MEDIUM, "No host firewall detected",
-            "No nftables / ufw / firewalld service is active" + ("" if nft.get("readable") else
-            " (the ruleset is not readable without root: check it manually)") +
-            ", and services listen on public addresses. A provider firewall may exist; the host has no own filter.")
+            said + ", and services listen on public addresses. A provider firewall may exist; the host has no own filter.")
 
     # SSH daemon (OpenSSH defaults when a setting is absent)
     sshd = inv.get("sshd")
@@ -429,7 +387,6 @@ def parse(inv: dict) -> list[Finding]:
 
 SENSITIVE_MOUNTS = re.compile(r"^(/|/etc(/.*)?|/root(/.*)?|/home(/[^/]+)?|/boot|/proc|/sys|/dev|/var/lib|/var/log|"
                               r"/run|/var/run|/usr|/bin|/sbin|/lib)$|/\.ssh(/|$)|\.sock$")
-SOCKETS = re.compile(r"(docker|podman|containerd|crio)\.sock$")
 DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_RAWIO", "DAC_READ_SEARCH", "NET_ADMIN",
                   "SYS_BOOT", "BPF", "PERFMON"}
 SECRET_NAME = re.compile(r"(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|ACCESS_KEY|CREDENTIAL|_PASS$|DSN$)",
@@ -474,7 +431,7 @@ def _container_checks(add, c: dict, rootless: bool, now: int) -> None:
             + ", ".join(shared) + " (host network: every port it opens is a host port).", where, category="container")
     for m in c.get("mounts") or []:
         src = m.get("source", "")
-        if SOCKETS.search(src):
+        if ENGINE_SOCKET.search(src):
             add("container-engine-socket", Severity.CRITICAL, f"{name} mounts the container engine socket",
                 f"{src} -> {m.get('destination')}: whoever controls the container controls the engine (and every "
                 "container, and with a rootful engine the host).", where, category="container")

@@ -51,8 +51,12 @@ $inventory = [ordered]@{
     administrator = $admin
     collected_at  = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
     version       = Read-Part {
+        # ReleaseId: a Windows 10 before 20H2 has no DisplayVersion. The architecture is read as the registry has it
+        # too: the text of OsArchitecture is in the language of the system.
+        $machine = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
         Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" |
-            Select-Object ProductName, DisplayVersion, CurrentBuild, UBR, EditionID, InstallationType }
+            Select-Object ProductName, DisplayVersion, ReleaseId, CurrentBuild, UBR, EditionID, InstallationType,
+                @{ Name = "ProcessorArchitecture"; Expression = { $machine.PROCESSOR_ARCHITECTURE } } }
     system        = Read-Part {
         Get-ComputerInfo | Select-Object OsName, OsVersion, OsArchitecture, CsPartOfDomain,
             @{ Name = "OsProductType"; Expression = { Text $_.OsProductType } },
@@ -65,7 +69,7 @@ $inventory = [ordered]@{
             Where-Object { $_.DisplayName } | Select-Object DisplayName, DisplayVersion, Publisher }
     services      = Read-Part {
         Get-CimInstance -ClassName Win32_Service |
-            Select-Object Name, DisplayName, State, StartMode, StartName, PathName }
+            Select-Object Name, DisplayName, State, StartMode, StartName, PathName, ProcessId }
     administrators = Read-Part {
         Get-LocalGroupMember -SID "S-1-5-32-544" | Select-Object Name,
             @{ Name = "ObjectClass"; Expression = { Text $_.ObjectClass } },

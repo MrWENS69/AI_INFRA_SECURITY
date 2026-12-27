@@ -67,9 +67,29 @@ red instead of closing its alerts.
 - **The question of `aisec mcp-gateway --confirm` names the call where the user answers it.** VS Code shows the answers
   under the title of the question alone, which was "Allow", without the tool and the server. In the gateway's log, a call
   the user answered "no" to is no longer written with the reason "accept". Found with VS Code 1.151.1. (#687)
+- **The missing security updates of a Windows 10 before 20H2 are looked up** (1809 and 1607, which Microsoft still
+  updates in their long-term editions). Their version is in another value of the registry, and the host was reported as
+  not looked up. Found in the registry of Microsoft's own Windows 10 image. (#414)
+- The architecture of a Windows host is read from the registry: the text used until now is translated, and a Windows
+  10 or 11 in another language could be reported as not looked up. (#414)
+- **A Linux host without a firewall is reported on Ubuntu, and with Docker.** The service of ufw is active on every Ubuntu,
+  enabled or not, and the chains Docker adds for its containers counted as a firewall: `host-no-firewall` could not
+  fire there. aisec now reads whether ufw is enabled, and what the nftables rules do with what comes to the host. On an
+  up-to-date inventory this finding may appear on servers where it was missing. (#413)
+- `aisec paths` says in a line, with exit code 2, that inventories do not go together (two accounts, two hosts of one
+  name). It ended in a traceback. (#413)
+- The README names what a reader of the wiki found missing in it: the graph for BloodHound, `aisec research versions` and
+  `gaps`, `aisec aibom diff`, the lab targets, the light image, the Arch Linux package, `aisec config check`, `collect` and
+  `doctor --suggest`. (#687)
 
 ### Changed
 
+- **Hosts are in the attack paths.** `aisec paths out/host.json` goes from a port the internet reaches to root on a Linux
+  host, or SYSTEM on a Windows one: the program behind the port, the account it runs as, and what that account may
+  replace of what root runs (services, cron, the folders of root's commands), sudo without a password, containers with a
+  way out. With `--cloud-instance` (or `cloud_instance:` in the collector) the host is one of the instances of an AWS, GCP or
+  Azure account, and a path goes through both. What was not read is said (`not-tested:host-attack-paths`) and never drawn
+  as reached. A run reports these paths as `path-to-host`, high, and ranks up the findings that are on them. (#413)
 - **`aisec export sarif` and `gitlab-sast` exit with code 2 when they lost the files.** The scan found something in files
   and none of these files is under `--root`: the file was written empty with exit code 0, and once uploaded it closed the
   alerts that were open. Nothing is written now, and the message says what to correct. A scan with nothing to report, and

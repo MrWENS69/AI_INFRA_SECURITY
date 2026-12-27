@@ -358,7 +358,7 @@ def test_the_wording_of_the_documents_for_each_architecture_and_case():
     os_ = _host("windows-11")["os"]
     assert wu.product_name({**os_, "architecture": "64-bit"}) == "Windows 11 Version 25H2 for x64-based Systems"   # as servers say it
     assert wu.product_name({**os_, "architecture": "32-bit", "name": "Windows 10 Pro", "version": "22H2"}) == (
-        "Windows 10 Version 22H2 for 32-bit Systems")              # not seen on a real host: the documents' wording
+        "Windows 10 Version 22H2 for 32-bit Systems")              # the text is Windows' own (cimwin32.dll.mui), #414
     # Microsoft wrote "Windows 11 version 26H1 for x64-based Systems": the comparison leaves the case out
     result = wu.missing({**os_, "version": "26H1", "architecture": "64-bit", "build": "28000.1"}, _client())
     assert result["looked_up"] is True and result["product"] == "Windows 11 Version 26H1 for x64-based Systems"
@@ -426,3 +426,32 @@ def test_a_server_core_installation_says_so_and_a_container_says_what_it_does_no
     not_looked_at = {f.rule_id for f in host.parse(inv) if f.rule_id.startswith("not-tested:")}
     assert not_looked_at == {"not-tested:windows-firewall", "not-tested:windows-shares",
                              "not-tested:windows-smb-server", "not-tested:windows-defender-status"}
+
+
+# ------------------------------------------------- Windows 10, a 32-bit Windows, a Windows in another language (#414)
+@pytest.mark.parametrize(("release", "build", "product"), [
+    ("1809", "17763.7919", "Windows 10 Version 1809 for x64-based Systems"),
+    ("20H2", "19042.508", "Windows 10 Version 20H2 for x64-based Systems")])
+def test_a_windows_10_is_matched_from_what_its_registry_says(release, build, product):
+    """The registry of Microsoft's own Windows 10 images. 1809 has no DisplayVersion, only ReleaseId: its version was
+    None and its updates were not looked up. After 20H2, ReleaseId stays at "2009" and is not the version."""
+    from aisec.collectors.host import windows
+
+    real = json.loads((FIXTURES / "host" / "windows-10-registry.json").read_text())[release]["version"]
+    raw = {"format": "aisec-windows-raw/1", "version": {"ok": True, "value": [real]}}
+    os_ = windows.parse(raw, "pc", 1)["os"]
+    assert (os_["version"], os_["build"], os_["installation_type"]) == (release, build, "Client")
+    assert os_["architecture"] is None and wu.product_name(os_) == product       # Get-ComputerInfo was not there to answer
+    assert wu.product_name({**os_, "processor_architecture": "x86"}) == product.replace("x64-based", "32-bit")
+
+
+def test_the_architecture_does_not_depend_on_the_language_of_the_system():
+    """OsArchitecture is a text of the system, translated; the registry's value is not. An inventory made before that
+    value was read has the text alone: a translation keeps the number."""
+    os_ = {"name": "Windows 11 Pro", "version": "25H2", "installation_type": "Client"}
+    said = {"64-bit": "x64-based", "64 bits": "x64-based", "32-bit": "32-bit", "32 bits": "32-bit",
+            "ARM 64-bit Processor": "ARM64-based"}
+    for text, words in said.items():
+        assert wu.product_name({**os_, "architecture": text}) == f"Windows 11 Version 25H2 for {words} Systems", text
+    assert wu.product_name({**os_, "architecture": "?", "processor_architecture": "ARM64"}).endswith("for ARM64-based Systems")
+    assert wu.product_name({**os_, "architecture": None, "processor_architecture": None}) is None

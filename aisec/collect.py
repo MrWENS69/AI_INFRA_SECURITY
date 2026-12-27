@@ -12,7 +12,8 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
 * ``recon-host`` read-only host inventory over SSH, Linux or Windows with OpenSSH Server (``target:
   ssh://user@host``, optional ``identity``, ``known_hosts``, ``os: linux | windows``, asked to the host by default;
   ``authorized: true`` for hosts that are not lab hosts; ``private_interfaces``: the interfaces of a Linux host that
-  are private, so that a sensitive service listening elsewhere is reported) -> host findings
+  are private, so that a sensitive service listening elsewhere is reported; ``cloud_instance``: the instance of the
+  cloud account the host is, for the attack paths) -> host findings
 * ``recon-vault`` the posture of a Vault-compatible secret store (``url``; ``token_env``: the NAME of the variable
   that holds a token allowed to read the audit devices; ``ca_cert``; ``scope`` / ``authorized`` as recon-web)
 * ``recon-web``  external checks of sites (``urls``, optional ``http_url``; hosts that are not lab hosts must be in

@@ -1,4 +1,4 @@
-"""Inventory -> graph: the AWS, GCP, Azure, Kubernetes or combined graph for an ``aisec-inventory`` snapshot, and its
+"""Inventory -> graph: the AWS, GCP, Azure, Kubernetes, host or combined graph for an inventory snapshot, and its
 findings (one per cheapest path, plus the entry points).
 """
 from __future__ import annotations
@@ -6,9 +6,10 @@ from __future__ import annotations
 from aisec.core.models import Finding, Severity
 from aisec.paths.aws import _build_aws
 from aisec.paths.azure import _build_azure
-from aisec.paths.eks import _build_combined
+from aisec.paths.eks import _build_combined, combine
 from aisec.paths.gcp import _build_gcp
 from aisec.paths.graph import FORMAT, INTERNET, AttackGraph, choke_points
+from aisec.paths.host import _build_host, declared_instance, is_host
 from aisec.paths.kubehound import overlay
 from aisec.paths.kubernetes import _build_k8s
 
@@ -17,11 +18,13 @@ def build_graph(inv: dict, crown_jewels: list[str] | tuple[str, ...] = (), kubeh
     """The graph of an inventory; crown jewels come from the inventory (``crown_jewels``) and the argument.
     ``kubehound`` (a kubehound-paths export of the same cluster) marks the moves KubeHound found too and adds the
     ones only it found."""
-    if inv.get("format") != FORMAT:
+    if inv.get("format") != FORMAT and not is_host(inv):
         raise ValueError("not an aisec inventory")
     g = AttackGraph()
     g.add_node(INTERNET, "internet", "internet")
-    if inv.get("cloud") == "combined":
+    if is_host(inv):
+        g = _build_host(inv, g)
+    elif inv.get("cloud") == "combined":
         g = _build_combined(inv, g)
     elif inv.get("cloud") == "kubernetes":
         g = _build_k8s(inv, g)
@@ -80,7 +83,7 @@ def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()
             category="attack-path",
             description=steps,
             remediation="Break the chain at any step (the first one is usually cheapest): " + "; ".join(fixes),
-            cloud=inv.get("cloud", "aws"),
+            cloud="" if is_host(inv) else inv.get("cloud", "aws"),
             account=str(inv.get("account") or inv.get("project") or inv.get("subscription") or ""),
             public=True,
             # replayed on a lab end to end, with at least one step exercised (not only read from the configuration)
@@ -98,4 +101,23 @@ def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()
                             **({"confirmed": e.confirmed} if e.confirmed else {}),
                             **({"origin": e.origin} if e.origin else {})} for e in p.edges]},
         ))
+    for host, notes in g.overlays.get("not_drawn", {}).items():     # no path is not a pass when a part was not read
+        out.append(Finding(
+            source="attack-path", rule_id="not-tested:host-attack-paths",
+            title=f"Host {host}: a part of the ways from the internet was not looked at", severity=Severity.INFO,
+            resource=f"host {host}", location="", category="host", cloud="", tags=["host", "not-tested"],
+            description="; ".join(note[0].upper() + note[1:] for note in notes) + "."))
     return out
+
+
+def tied_findings(cloud: dict, hosts: list[dict], crown_jewels: list[str] | tuple[str, ...] = ()) -> tuple[list[dict], list[Finding]]:
+    """The hosts that are instances of this cloud account (their owner said so) and what their attack paths are once
+    both are in one graph: a run reads each inventory alone first, and the ports the internet reaches on an instance
+    are in the inventory of the account."""
+    alone = build_graph(cloud)
+    tied = [h for h in hosts if h.get("cloud_instance") and declared_instance(alone, h["cloud_instance"])]
+    if not tied:
+        return [], []
+    names = {f"host {h.get('host')}" for h in tied}
+    found = inventory_findings({**cloud, **combine([*(cloud.get("parts") or [cloud]), *tied])}, crown_jewels)
+    return tied, [f for f in found if f.resource in names or any(n.startswith("host:") for n in f.raw.get("path", []))]

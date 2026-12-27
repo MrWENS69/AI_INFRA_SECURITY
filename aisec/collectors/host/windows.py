@@ -173,12 +173,16 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
         # On a real Windows 11 the registry's ProductName says "Windows 10 Enterprise" and Get-ComputerInfo says
         # "Microsoft Windows 11 Enterprise" (#401): the second names the system, the first is kept as it is.
         "os": {"id": "windows", "name": _system_name(system.get("OsName")) or version.get("ProductName"),
-               "product_name": version.get("ProductName"), "version": version.get("DisplayVersion"),
+               # DisplayVersion came with 20H2: before it, ReleaseId is the version ("1809"). After it, ReleaseId
+               # stays at "2009" and is not the version (both read in Microsoft's Windows 10 images, #414)
+               "product_name": version.get("ProductName"),
+               "version": version.get("DisplayVersion") or version.get("ReleaseId"),
                # the full build is CurrentBuild.UBR; without UBR the build is not complete and is not made up
                "build": f"{build}.{ubr}" if build and ubr is not None else None,
                "current_build": build, "edition": version.get("EditionID"),
                "installation_type": version.get("InstallationType"), "os_version": system.get("OsVersion"),
-               "architecture": system.get("OsArchitecture"), "product_type": system.get("OsProductType"),
+               "architecture": system.get("OsArchitecture"),
+               "processor_architecture": version.get("ProcessorArchitecture"), "product_type": system.get("OsProductType"),
                "part_of_domain": system.get("CsPartOfDomain"), "domain_role": system.get("CsDomainRole")},
         "administrator": bool(raw.get("administrator")),      # whether the account that read the host is one
         "powershell": raw.get("powershell"),
@@ -192,7 +196,10 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                                key=lambda item: (str(item["name"]).lower(), str(item["version"]))),
             "services": [{"name": row.get("Name"), "display_name": row.get("DisplayName"), "state": row.get("State"),
                           "start_mode": row.get("StartMode"), "account": row.get("StartName"),
-                          "command": row.get("PathName")} for row in _rows(raw.get("services"))],
+                          "command": row.get("PathName"),
+                          # the process of a service that runs, to tell which one is behind a port (#413)
+                          **({"pid": row["ProcessId"]} if row.get("ProcessId") else {})}
+                         for row in _rows(raw.get("services"))],
             "administrators": [{"name": row.get("Name"), "class": row.get("ObjectClass"),
                                 "source": row.get("PrincipalSource"), "sid": row.get("SID")}
                                for row in _rows(raw.get("administrators"))],

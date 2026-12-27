@@ -47,7 +47,7 @@ KEY_TYPES = {
     "urls": "list",
     "token_env": "variable",
     "ports": "ports",
-    "api": "text", "baseline": "text", "ca_cert": "text", "cache": "text", "cloud": "text",
+    "api": "text", "baseline": "text", "ca_cert": "text", "cache": "text", "cloud": "text", "cloud_instance": "text",
     "cloud_inventory": "text", "combine_with": "text", "context": "text", "endpoint": "text", "http_url": "text",
     "identity": "text", "images_from": "text", "known_hosts": "text", "kubeconfig": "text", "label_field": "text",
     "nuclei": "text",

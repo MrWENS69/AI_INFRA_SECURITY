@@ -123,8 +123,14 @@ uv run aisec run -i out/host.json -i out/web.json
 **Expect**: SSH settings, sockets on public addresses, firewall, pending security updates, reboot needed, failed
 units, backups, containers (Docker / Podman), TLS and headers of the site.
 
-**Check**: false positives (a port flagged that is filtered upstream, a backup tool not recognized), anything it
-could not read (permission), how long it took. The hardening rules (accounts, sudo, cron, kernel settings,
+The attack paths of the host, from a port the internet reaches to root:
+
+```bash
+uv run aisec paths out/host.json
+```
+
+**Check**: false positives (a port flagged that is filtered upstream, a backup tool not recognized), a step of a path
+that you know does not hold, what `not looked at on host` says, anything it could not read (permission), how long it took. The hardening rules (accounts, sudo, cron, kernel settings,
 set-user-ID programs) were written on GitHub's Ubuntu machines and on the official images of five other
 distributions: a rule that fires on a server as its distribution ships it is a bug worth reporting.
 
@@ -141,8 +147,9 @@ or one you know is vulnerable that is missing.
 ## 5. A Windows machine - ticket #414
 
 **Why**: the Windows inventory and the lookup of missing security updates have run on Windows Server 2022 and
-2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** nor on a
-**32-bit Windows**: those two are the most useful here.
+2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** (its registry was read
+in Microsoft's images), on a **32-bit Windows**, nor on a client Windows **in another language than English**: those are
+the most useful here.
 
 On the machine itself, in PowerShell or Windows Terminal:
 

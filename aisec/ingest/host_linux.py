@@ -10,6 +10,7 @@ import posixpath
 import re
 from collections.abc import Callable
 
+from aisec.core.host_access import reachable, weak_links
 from aisec.core.models import Severity
 
 # what the shell field holds for an account that cannot log in. passwd(5), of that field: "This is the program to
@@ -186,35 +187,6 @@ def _updates(updates: dict | None, systemd: bool | None, os_id: str, add: Callab
             evidence="; ".join(missing))
 
 
-def weak_links(path: str, files: dict, groups: dict) -> list[str]:
-    """Why an account that is not root can replace what is at this path: the file, then each folder above it. A file
-    or a folder is a weak link when another account owns it, when anyone may write it, or when a group that has
-    members may. A folder with the sticky bit (/tmp) is not one for the last two: only the owner of a file may
-    rename or remove it there. A group nobody is in can write nothing: Debian's /usr/local was long root:staff,
-    group-writable, with no one in staff."""
-    reasons = []
-    while path.startswith("/"):
-        entry = files.get(path)
-        if entry and (entry["type"].startswith("regular") or entry["type"] == "directory"):
-            mode = int(entry["mode"], 8)
-            sticky = entry["type"] == "directory" and bool(mode & 0o1000)
-            if entry["uid"] != 0:
-                reasons.append(f"{path} is owned by {entry['owner']}")
-            elif mode & 0o002 and not sticky:
-                reasons.append(f"anyone can write {path} (mode {entry['mode']})")
-            elif mode & 0o020 and entry["gid"] != 0 and not sticky:
-                group = groups.get(str(entry["gid"]))
-                if group is None:       # who is in it was not read: said as it is
-                    reasons.append(f"the group {entry['group']} can write {path} (mode {entry['mode']})")
-                elif group["members"] or group["primary"]:
-                    who = ", ".join(group["members"][:5]) or f"{group['primary']} account(s) whose own group it is"
-                    reasons.append(f"the group {entry['group']} ({who}) can write {path} (mode {entry['mode']})")
-        if path == "/":
-            break
-        path = posixpath.dirname(path)
-    return reasons
-
-
 def _grouped(items: list[dict], key: str, files: dict, groups: dict) -> dict[tuple[str, ...], list[str]]:
     """The names of the items (services, cron files) that share the same weak links, by those links."""
     shared: dict[tuple[str, ...], list[str]] = {}
@@ -385,19 +357,6 @@ def _root_paths(root_paths: dict | None, files: dict, groups: dict, add: Callabl
                 where, category="host", evidence=evidence)
 
 
-def reachable(path: str, files: dict) -> bool:
-    """Can an account that is not root get to this file: every folder above it lets the others through (their
-    search bit). A folder whose mode was not read is taken as open: what is not known is not a reason to say less."""
-    folder = posixpath.dirname(path)
-    while True:
-        entry = files.get(folder)
-        if entry is not None and not int(entry["mode"], 8) & 0o001:
-            return False
-        if folder == "/":
-            return True
-        folder = posixpath.dirname(folder)
-
-
 def _suid(suid: dict | None, files: dict, add: Callable, not_looked_at: Callable) -> None:
     """#513. A program that has the set-user-ID bit and belongs to root runs as root for whoever starts it. The
     package manager installed those of the system and knows each; one it does not know is a tool put there by hand,
@@ -447,4 +406,3 @@ def _suid(suid: dict | None, files: dict, add: Callable, not_looked_at: Callable
         "or left by someone. Check " + ("it" if one else "each") + ": take the bit off what does not need it (chmod "
         "u-s), remove what nobody knows." + (f" {len(outside) - 10} more are in the inventory." if len(outside) > 10 else ""),
         outside[0], category="host", evidence=evidence)
-

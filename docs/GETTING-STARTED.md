@@ -1093,6 +1093,7 @@ uv run aisec recon aws --region eu-west-1 --out out/inventory.json --paths
 uv run aisec paths out/inventory.json                   # paths again, from the snapshot
 uv run aisec paths out/inventory.json --mermaid         # as a Mermaid flowchart (also in every report)
 uv run aisec paths out/inventory.json --fixes           # which single fix cuts the most paths (also in the report)
+uv run aisec paths out/inventory.json out/host.json     # with a host that is one of its instances (section 19)
 uv run aisec run -i out/inventory.json -i out/detect    # paths become findings; findings on a path get +25 (admin) / +15 (data)
 # a Trivy / Snyk finding in a container image that an exposed ECS service runs is "on the path" too:
 uv run aisec run -i out/inventory.json -i trivy-image.json
@@ -2581,6 +2582,45 @@ that runs containers). The container checks were developed on real `podman inspe
 in `tests/fixtures/host/podman/` and `docker/`). For Docker, the SSH user needs access to the daemon (the
 `docker` group, which is root-equivalent: prefer a dedicated read-only inspection account on rootless Docker).
 
+### Hosts in the attack paths: from an open port to root
+
+The inventory of a host, Linux or Windows, is an input of `aisec paths` like the one of a cloud account: it shows how
+someone who gets through a program the internet reaches becomes root (SYSTEM on Windows).
+
+```bash
+uv run aisec paths out/host.json                       # one host: internet -> nginx -> www-data -> root
+uv run aisec paths out/host.json --fixes               # which single fix cuts the most
+uv run aisec recon host --target ssh://ops@<host> --cloud-instance i-0123456789abcdef0 --out out/host.json
+uv run aisec paths out/aws.json out/host.json          # the host and the account it is an instance of, in one graph
+```
+
+- **Linux**: a program that listens on a public address, the account it runs as, then what that account can use:
+  a program of a systemd service, a program or script cron runs as root, a unit file, a folder root's commands are
+  searched in, when the account may replace it; a sudo rule that gives root without a password; an application that
+  runs as root; the Docker API without TLS; a published container that is privileged, holds the engine's socket or
+  writes a sensitive folder of the host. Who may replace a file is judged with the identifiers and groups the
+  process really runs with, and through every folder above it.
+- **Windows**: a service that runs under another account than SYSTEM, on a port the firewall lets in on a Public
+  network, then the program of a SYSTEM service or scheduled task that ordinary accounts may replace, or a file Windows
+  tries first because a path has no quotes.
+- **An instance of a cloud account**: the host does not know its public address, and the cloud's firewall decides which
+  ports the internet reaches. Say which instance it is (`--cloud-instance`, or `cloud_instance:` in the collector: its
+  id or its name in AWS, GCP or Azure) and give both inventories. The graph then goes on from the host to the role
+  of the instance, and from a load balancer to the host. `aisec run` and `aisec watch` do it by themselves when both
+  inventories are read in the same cycle. aisec does not ask the host, nor the cloud's metadata service, what it is.
+
+**What is not known is said, not drawn.** `aisec paths` prints it (`not looked at on host ...`), and a run reports it
+as `not-tested:host-attack-paths`: a program whose account was not read (`ss` names the programs of other accounts to
+root alone: read the host as root, or accept that part unknown), a port held by a proxy for something else, a host
+whose own firewall filters (which ports it lets through is not read), an instance whose account was not given. A path
+says what the rights on the host allow; it does not say that the exposed program has a flaw. Left out: UDP, a flaw of
+the kernel, a crontab another account may write (Debian's cron refuses it: it is a finding of the host), and the
+Windows Installer setting `AlwaysInstallElevated`, whose half is read for the account that took the inventory only.
+
+**The host's own firewall** is judged by what its rules do with what comes to the host: chains alone say nothing (Docker
+adds some for its containers), and the service of ufw is active on every Ubuntu, enabled or not (`ENABLED=` in
+`/etc/ufw/ufw.conf` says which). Without root the rules cannot be read, and the services are all there is.
+
 ### Linux hosts: the interfaces you declare private
 
 By default a listening address is judged by its range: every interface (`0.0.0.0`, `::`) or a public address is
@@ -3046,7 +3086,9 @@ What the build alone does not tell is said, not guessed:
   ARM64-based Systems"). Checked on a real Windows 11 machine, and for Server Core in Microsoft's container
   image of Windows Server 2022 and 2025, whose registry gives the installation type "Server Core" (an image, not
   an installed machine: its firewall, its shares and Defender do not answer, and are reported as not looked at).
-  Windows 10 and a 32-bit Windows have not been seen: their wording follows the documents;
+  Windows 10 was read in the registry of Microsoft's images of 1809 and 20H2: before 20H2 the version is in
+  `ReleaseId`. The architecture is the registry's value, the same in every language. The inventory script itself has not
+  run on a Windows 10 nor on a 32-bit Windows;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
 - when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on

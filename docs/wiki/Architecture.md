@@ -3,7 +3,7 @@
 One Python package in layers that only depend downward, checked by a test on every import:
 
 `core` (findings, knowledge base, scope guard, triage, drift, notifications) -> `ai` (MCP, documents, models,
-training runs, agent files, CI agents, guard, MCP gateway) -> `paths` (attack paths for AWS, GCP, Azure, Kubernetes,
+training runs, agent files, CI agents, guard, MCP gateway) -> `paths` (attack paths for AWS, GCP, Azure, Kubernetes, hosts,
 EKS) -> `ingest` (parsers) -> `collectors` (cloud, Kubernetes, Linux and Windows hosts, web, images, code, intel,
 logs) / `remediations` (proposals and executors) -> `exports` (report, dashboard, SARIF, OCSF, Sigma, AI-BOM) ->
 `redteam` (lab-only fuzzers and targets); the CLI and the orchestrator on top.

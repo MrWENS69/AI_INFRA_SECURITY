@@ -443,8 +443,9 @@ def test_a_scale_set_is_read_through_its_own_operations(lab, run):
 def test_an_exposed_scale_set_gives_the_same_path_as_a_virtual_machine(inv):
     g = build_graph(inv)
     edges = _edges(g)
-    assert g.nodes[VMSS] == {"kind": "instance", "label": "scale set vmss-api (2 instances)", "keys": sorted(
-        ["vmss-api", f"/subscriptions/{SUB}/resourcegroups/rg-prod/providers/microsoft.compute/virtualmachinescalesets/vmss-api"])}
+    names = ["vmss-api", f"/subscriptions/{SUB}/resourcegroups/rg-prod/providers/microsoft.compute/virtualmachinescalesets/vmss-api"]
+    assert g.nodes[VMSS] == {"kind": "instance", "label": "scale set vmss-api (2 instances)", "keys": sorted(names),
+                             "names": names, "open_ports": ["8000-8089", "8091-8100"]}      # what a host of it needs (#413)
     way_in = edges[(INTERNET, VMSS)]
     # 8000-8100 to the members of asg-api, minus the port a deny rule with a lower priority number takes out
     assert way_in.technique == "exposed service (port 8000-8089, 8091-8100 open to the internet: allow-api) on at least one instance"

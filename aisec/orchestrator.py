@@ -140,6 +140,7 @@ class Orchestrator:
         self.unreadable: set[Path] = set()
         self.origins_read: set[str] = set()           # the inputs that were read, with or without findings
         self.origin_of: dict[str, str] = {}           # fingerprint -> the input it came from (the first that has it)
+        hosts: dict[str, dict] = {}                   # the hosts whose owner said which cloud instance they are
         for path in paths:
             try:
                 batch = ingest.load_file(path, crown_jewels=self.config.crown_jewels)
@@ -151,12 +152,28 @@ class Orchestrator:
                     data = ingest.read_json_any(path)
                     if isinstance(data, dict) and data.get("format") == attack_path.FORMAT:
                         self.inventories.append(data)
+                    elif attack_path.is_host(data) and data.get("cloud_instance"):
+                        hosts[origin(path)] = data
                 log.info("ingested %d findings from %s", len(batch), path)
             except Exception as exc:  # one bad file must not stop the loop
                 errors.append(f"{path}: {exc}")
                 self.unreadable.add(path)
                 log.warning("cannot ingest %s: %s", path, exc)
-        return findings, errors
+        return self._tie_hosts(findings, hosts), errors
+
+    def _tie_hosts(self, findings: list[Finding], hosts: dict[str, dict]) -> list[Finding]:
+        """A host that is an instance of a cloud account read in the same run: what was not looked at on the host
+        alone is replaced by what its attack paths are with the account's inventory (#413)."""
+        for cloud in self.inventories if hosts else []:
+            tied, found = attack_path.tied_findings(cloud, list(hosts.values()), self.config.crown_jewels)
+            names = {f"host {inv['host']}": where for where, inv in hosts.items() if any(inv is t for t in tied)}
+            findings = [f for f in findings if f.rule_id != "not-tested:host-attack-paths" or f.resource not in names]
+            for f in found:
+                hosts_on_it = [f"host {n[5:].partition('/')[0]}" for n in f.raw.get("path", []) if n.startswith("host:")]
+                where = next((names[h] for h in [f.resource, *hosts_on_it] if h in names), "")
+                self.origin_of.setdefault(f.fingerprint, where)
+            findings += found
+        return findings
 
     def radar(self, run_id: int | None = None) -> list[dict]:
         """The modules worth adding, for the report of a cycle (aisec/radar.py). It needs the file the configuration

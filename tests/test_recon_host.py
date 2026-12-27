@@ -25,6 +25,7 @@ from aisec.collectors.host.linux import (
 )
 from aisec.collectors.host.windows import ASK_WINDOWS
 from aisec.collectors.intel import packages
+from aisec.core import host_access
 from aisec.core.scope import ScopeError
 from aisec.ingest import host
 
@@ -46,6 +47,8 @@ class FixtureRunner:
             return 0, ""                                    # (#481 to #485): they answer none of their commands
         if command == COMMANDS["interfaces"] and not (self.folder / "interfaces.txt").is_file():
             return 0, ""        # captured before the interfaces were asked for (#592): no answer, not an empty host
+        if command in (COMMANDS["process_accounts"], COMMANDS["ufw_enabled"]):
+            return 0, ""        # captured before the account behind a port and the state of ufw were asked for (#413)
         name = self.by_command.get(command)
         if name is None and command.startswith("openssl x509"):
             name = "openssl"
@@ -130,7 +133,7 @@ def test_inventory_is_an_ingest_format_and_gets_proposals(tmp_path):
     path = tmp_path / "host.json"
     path.write_text(json.dumps(inv))
     findings = ingest.load_file(path)
-    assert {f.source for f in findings} == {"recon-host"}
+    assert {f.source for f in findings} == {"recon-host", "attack-path"}
     proposals = {f.rule_id: RemediationAgent().propose(f) for f in findings}
     assert proposals["host-ssh-password-auth"].destructive and "sshd -t" in " ".join(proposals["host-ssh-password-auth"].steps)
     assert "444" in " ".join(proposals["host-nginx-default-vhost-serves"].steps)
@@ -627,9 +630,9 @@ def test_the_interfaces_of_a_host_and_the_device_of_a_socket_are_read():
 def test_an_address_of_the_shared_space_is_not_a_public_address():
     """#592. 100.64.0.0/10 (RFC 6598) is what carrier NAT and mesh VPNs use: before, PostgreSQL bound to such an
     address was reported as listening on a public address."""
-    assert host._public("100.64.0.7") is False and host._public(str(host.SHARED.broadcast_address)) is False
-    assert host._public(str(host.SHARED.broadcast_address + 1)) is True     # the first address after the range
-    assert host._public("0.0.0.0") is True
+    assert host_access.public_address("100.64.0.7") is False and host_access.public_address(str(host_access.SHARED.broadcast_address)) is False
+    assert host_access.public_address(str(host_access.SHARED.broadcast_address + 1)) is True     # the first address after the range
+    assert host_access.public_address("0.0.0.0") is True
     found, _ = _exposed()
     assert set(found) == {("host-sensitive-port-public", "port 9200")}
 
@@ -646,7 +649,7 @@ def test_a_sensitive_service_outside_the_declared_private_interfaces_is_reported
     assert "bound to 10.0.0.2 on eth0" in redis.description and "are: lo, wg0" in redis.description and not redis.public
     assert found[undeclared, "port 8080 on eth0"].severity.label == "low"          # medium when public
     assert found["host-sensitive-port-public", "port 9200"].severity.label == "high"
-    verdicts = {s["port"]: host.reach(inv)(s) for s in inv["listening"] if s["proto"] == "tcp" and s["address"] != "::"}
+    verdicts = {s["port"]: host_access.socket_reach(inv)(s) for s in inv["listening"] if s["proto"] == "tcp" and s["address"] != "::"}
     assert verdicts[5432] == ("private", "wg0") and verdicts[6379] == ("undeclared", "eth0")
     assert verdicts[9200] == ("public", "") and verdicts[53] == ("private", "lo")
     assert verdicts[8080] == ("undeclared", "eth0")       # a link-local address, on the device ss names
@@ -793,3 +796,140 @@ def test_a_port_no_program_is_named_for_as_root_is_not_told_to_run_ss_as_root():
     seen = {f.rule_id: f for f in host.parse({"format": host.FORMAT, "host": "h", "os": {"id": "debian"}, "uid": 0,
                                                "listening": [_socket(2375, process="dockerd")]})}
     assert seen["host-sensitive-port-public"].title == "Docker API (no TLS) listens on a public address (port 2375)"
+
+
+# ---------------------------------------------------------------- the host's own firewall (#413)
+# Each ruleset as `nft list ruleset` prints it once loaded (nftables 1.0.9 and iptables-nft, in a network namespace).
+DOCKER_RULES = """table ip filter {
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+		counter packets 0 bytes 0 jump DOCKER
+	}
+
+	chain DOCKER {
+		ip daddr 172.17.0.2 tcp dport 80 counter packets 0 bytes 0 accept
+	}
+}
+"""
+RULESETS = {
+    "docker": (DOCKER_RULES, False, 0),
+    "debian-default": ("""table inet filter {
+	chain input {
+		type filter hook input priority filter; policy accept;
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy accept;
+	}
+}
+""", False, 0),
+    "policy-drop": ("""table ip filter {
+	chain INPUT {
+		type filter hook input priority filter; policy drop;
+		tcp dport 22 counter packets 0 bytes 0 accept
+	}
+}
+""", True, 1),
+    "last-rule-drops": ("""table inet filter {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		ct state established,related accept
+		iif "lo" accept
+		tcp dport { 22, 443 } accept
+		counter packets 0 bytes 0 drop comment "the rest"
+	}
+}
+""", True, 4),
+    "in-a-chain-it-goes-through": ("""table ip filter {
+	chain FW {
+		tcp dport 443 counter packets 0 bytes 0 accept
+		counter packets 0 bytes 0 drop
+	}
+
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+		counter packets 0 bytes 0 jump FW
+	}
+}
+""", True, 1),
+    "firewalld": ("""table inet firewalld {
+	chain filter_IN_public {
+		tcp dport 22 accept
+	}
+
+	chain filter_INPUT_ZONES {
+		goto filter_IN_public
+	}
+
+	chain filter_INPUT {
+		type filter hook input priority filter + 10; policy accept;
+		ct state { established, related } accept
+		iifname "lo" accept
+		ct state invalid drop
+		jump filter_INPUT_ZONES
+		reject with icmpx admin-prohibited
+	}
+}
+""", True, 5),
+    "fail2ban": ("""table ip filter {
+	chain f2b-sshd {
+		ip saddr 198.51.100.7 counter packets 0 bytes 0 reject
+		counter packets 0 bytes 0 return
+	}
+
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+		tcp dport 22 counter packets 0 bytes 0 jump f2b-sshd
+	}
+}
+""", False, 1),
+}
+
+
+@pytest.mark.parametrize("name", RULESETS)
+def test_what_a_ruleset_does_with_what_comes_to_the_host(name):
+    from aisec.collectors.host.linux import parse_nft
+
+    text, drops, rules = RULESETS[name]
+    read = parse_nft(text)
+    assert (read["readable"], read["input_drop"], read["input_rules"]) == (True, drops, rules)
+
+
+def test_a_chain_that_jumps_to_itself_ends():
+    from aisec.collectors.host.linux import parse_nft
+
+    loop = RULESETS["in-a-chain-it-goes-through"][0].replace("counter packets 0 bytes 0 drop", "jump FW")
+    assert parse_nft(loop)["input_drop"] is False
+    assert parse_nft("")["readable"] and not parse_nft("Operation not permitted (you must be root)")["readable"]
+
+
+@pytest.mark.parametrize("services, ufw, rules, words", [
+    # Ubuntu as shipped: ufw's service is active, and the firewall is not enabled
+    ("ufw active", "no", "", "ufw is installed and not enabled (ENABLED=no in /etc/ufw/ufw.conf)"),
+    ("ufw active", "no", "Operation not permitted", "not readable without root"),
+    # the same with Docker, whose chains are about its containers
+    ("ufw active", "no", DOCKER_RULES, "about what the host forwards"),
+    # Debian's nftables service loads chains with no rule
+    ("nftables active", "", RULESETS["debian-default"][0], "No nftables / ufw / firewalld service is active"),
+    ("ufw active", "yes", "", None), ("ufw active", "yes", "Operation not permitted", None),
+    ("ufw active", "", "", None),                       # its file was not read: the service is all there is
+    ("firewalld active", "", RULESETS["firewalld"][0], None),
+    ("nftables active", "", "Operation not permitted", None),
+    ("nftables inactive", "", RULESETS["policy-drop"][0], None),
+    ("nftables inactive", "", RULESETS["fail2ban"][0], None),
+])
+def test_when_a_host_has_no_firewall(services, ufw, rules, words):
+    from aisec.collectors.host.linux import firewall_states, parse_nft
+
+    inv = {"format": "aisec-host-inventory", "host": "web", "os": {"id": "ubuntu"}, "uid": 0,
+           "listening": [{"proto": "tcp", "address": "0.0.0.0", "port": 443, "process": "nginx"}],
+           "firewall": {"services": firewall_states(services + "\n", ufw + "\n"), "nft": parse_nft(rules)}}
+    found = [f.description for f in host.parse(inv) if f.rule_id == "host-no-firewall"]
+    assert (words in found[0]) if words else not found
+
+
+def test_an_inventory_written_before_the_rules_were_read_is_judged_as_before():
+    old = {"format": "aisec-host-inventory", "host": "web", "os": {"id": "ubuntu"}, "uid": 0,
+           "listening": [{"proto": "tcp", "address": "0.0.0.0", "port": 443, "process": "nginx"}],
+           "firewall": {"services": {"ufw": "active"}, "nft": {"readable": True, "chains": 0, "drop_policy": False}}}
+    assert "host-no-firewall" not in {f.rule_id for f in host.parse(old)}

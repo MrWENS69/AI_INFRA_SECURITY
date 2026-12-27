@@ -196,7 +196,7 @@ def cmd_recon_k8s(args) -> int:
 
 
 def cmd_recon_host(args) -> int:
-    from aisec.collectors.host.linux import HostRecon, SshRunner, this_machine
+    from aisec.collectors.host.linux import HostRecon, SshRunner, declare, this_machine
     from aisec.ingest import host
 
     if not args.target and not args.local:
@@ -212,7 +212,7 @@ def cmd_recon_host(args) -> int:
                                authorized=args.authorized)
             recon = windows.remote(runner, args.name, args.os) or HostRecon(
                 runner, args.name or runner.host, private_interfaces=args.private_interface)
-        inv = recon.collect()
+        inv = declare(recon.collect(), args.cloud_instance)
     except ConnectionError as exc:      # the host does not answer, or answers something else: a line, not a traceback
         print(f"nothing was read: {exc}", file=sys.stderr)
         return 2
@@ -356,7 +356,11 @@ def cmd_paths(args) -> int:
 
     files = args.inventory if isinstance(args.inventory, list) else [args.inventory]
     invs = [read_json(f) for f in files]      # a file that is not there: said in a line, exit 2 (#374)
-    inv = combine(invs) if len(invs) > 1 else invs[0]
+    try:
+        inv = combine(invs) if len(invs) > 1 else invs[0]
+    except ValueError as exc:                 # two accounts, two clusters, two hosts of one name
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     jewels = getattr(args, "crown_jewel", None) or ()
     kubehound = read_json(args.kubehound) if getattr(args, "kubehound", None) else None
     if args.mermaid:
@@ -399,6 +403,9 @@ def cmd_paths(args) -> int:
               f"only KubeHound found added, {seen['outside']} outside the nodes both tools know")
         for src, dst in seen["added"]:
             print(f"  + {labels[src]} -> {labels[dst]}: {next(e.technique for e in g.edges if (e.src, e.dst) == (src, dst))}")
+    for host, notes in g.overlays.get("not_drawn", {}).items():
+        for note in notes:
+            print(f"not looked at on host {host}: {note}")
     for p in paths:
         jewel = p.target in crown
         critical = g.nodes[p.target]["kind"] in ("admin", "node") or jewel
@@ -414,9 +421,10 @@ def cmd_paths(args) -> int:
 
 def _validate_paths(args, inv: dict, jewels: tuple[str, ...]) -> int:
     from aisec.core.scope import ScopeError
-    from aisec.redteam.validate import CONFIG, CONFIRMED, AwsLab, K8sLab, validate
+    from aisec.redteam.validate import CONFIG, CONFIRMED, AwsLab, K8sLab, refuse_host, validate
 
     try:
+        refuse_host(inv)
         aws = AwsLab(args.endpoint, region=args.region) if args.endpoint else None
         k8s = K8sLab(kubeconfig=args.kubeconfig, api=args.api) if (args.kubeconfig or args.api) else None
         results, fresh = validate(inv, aws=aws, k8s=k8s, crown_jewels=jewels, all_paths=args.all)
@@ -538,6 +546,9 @@ def register(sub) -> None:
     rh.add_argument("--os", choices=["auto", "linux", "windows"], default="auto",
                     help="what the remote host is. auto (default) asks it one question (`echo %%OS%% $env:OS`): a "
                          "Windows host answers Windows_NT, and gets the PowerShell inventory on its standard input")
+    rh.add_argument("--cloud-instance", metavar="ID",
+                    help="the instance of your cloud account this host is (its id or its name): `aisec paths "
+                         "cloud.json host.json` then follows an attack from one into the other")
     rh.add_argument("--out", default="out/host-inventory.json")
     rh.set_defaults(fn=cmd_recon_host)
 
@@ -553,8 +564,9 @@ def register(sub) -> None:
     rn.add_argument("--out", default="out/net.json")
     rn.set_defaults(fn=cmd_recon_net)
 
-    pa = sub.add_parser("paths", help="attack paths (internet -> admin / data) from an inventory snapshot")
-    pa.add_argument("inventory", nargs="+", help="one inventory, or an AWS and a Kubernetes one (EKS: pod -> IAM role)")
+    pa = sub.add_parser("paths", help="attack paths (internet -> admin / data / root) from inventory snapshots")
+    pa.add_argument("inventory", nargs="+", help="one inventory (cloud account, cluster or host), or an account, its cluster (pod -> IAM role) "
+                         "and its hosts together")
     pa.add_argument("--all", action="store_true", help="also single-step exposures")
     pa.add_argument("--mermaid", action="store_true", help="print the multi-step paths as a Mermaid flowchart")
     pa.add_argument("--fixes", action="store_true", help="rank single fixes by attack paths cut (choke points)")

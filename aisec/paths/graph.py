@@ -22,7 +22,7 @@ K8S_ADMIN = "k8s-admin"  # cluster admin when a cluster and an AWS account share
 
 OPEN_CIDRS = {"0.0.0.0/0", "::/0"}
 
-DATA_KINDS = ("bucket", "database", "secret", "node")  # targets besides admin
+DATA_KINDS = ("bucket", "database", "secret", "node", "host")  # targets besides admin
 
 
 @dataclass

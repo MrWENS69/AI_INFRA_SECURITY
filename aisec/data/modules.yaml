@@ -53,7 +53,7 @@ modules:
 
   - id: host
     title: Linux and Windows hosts
-    covers: "read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers"
+    covers: "read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers, and the attack paths from an open port to root"
     collectors: [recon-host]
     mode: read-only
     profiles: [host]
@@ -71,6 +71,7 @@ modules:
           known_hosts: <path to a known_hosts file>  # host keys are always checked
           authorized: false     # true once you own this host or may inspect it (not needed for a lab host)
           # private_interfaces: [wg0, "tailscale*"]  # a sensitive service that listens elsewhere is reported
+          # cloud_instance: i-0123456789abcdef0      # the cloud instance it is: attack paths through both
           every_hours: 24
 
   - id: secret-store

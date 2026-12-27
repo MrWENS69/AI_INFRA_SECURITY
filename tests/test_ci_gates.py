@@ -309,7 +309,8 @@ def test_one_job_approves_a_pull_request_of_the_repository_and_only_after_the_sc
 # and runs for every pull request; a workflow that is not named here asks for Linux alone.
 ON_A_PULL_REQUEST = {"windows-probe.yml": {"windows"}, "published.yml": {"linux", "windows"}}
 # what the Windows set shares with Linux: it starts Windows on main, not for a pull request
-SHARED_WITH_LINUX = ("aisec/collectors/host/linux.py", "aisec/commands/recon.py", "aisec/ingest/host.py")
+SHARED_WITH_LINUX = ("aisec/collectors/host/linux.py", "aisec/commands/recon.py", "aisec/ingest/host.py",
+                     "aisec/core/host_access.py", "aisec/paths/host.py", "scripts/host_paths_check.py")
 
 
 def test_each_system_starts_for_a_pull_request_only_on_what_can_break_it():
