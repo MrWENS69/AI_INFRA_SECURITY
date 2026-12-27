@@ -2,7 +2,8 @@
 
 The six logs were written by the real programs: nginx in front of a site (``site.log``), of a single-page application that
 answers every address (``spa.log``), of llama.cpp (``model.log``) and of n8n 3.7.6 (``n8n.log``); Ollama 0.40.26
-(``ollama.log``); uvicorn (``uvicorn.log``). Only the addresses were replaced, by the ones of documentation. The clients:
+(``ollama.log``); uvicorn (``uvicorn.log``); Open WebUI 0.14.3's own log code and its class for addresses it does not have, in
+front of a few pages (``open-webui.log``, ``open-webui-json.log`` with LOG_FORMAT=json). Only the addresses were replaced, by the ones of documentation. The clients:
 
 - ``192.0.2.10``: the ordinary ones: Chromium, the ``openai`` library, the ``ollama`` command;
 - ``198.51.100.66``: ``aisec recon web``; ``.71`` to ``.75``: the requests scanners send the most;
@@ -11,6 +12,7 @@ answers every address (``spa.log``), of llama.cpp (``model.log``) and of n8n 3.7
 """
 import gzip
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -55,6 +57,41 @@ def test_a_client_that_uses_the_service_did_not_look_for_it(name):
     """The ``openai`` library lists the models, then has one answer; a browser opens the editor and reads its settings."""
     (found,) = _of(ingest.load_file(LOGS / name), FOUND)
     assert "192.0.2.10" not in found.raw["clients"] and "198.51.100.66" in found.raw["clients"]
+
+
+@pytest.mark.parametrize("name", ["open-webui.log", "open-webui-json.log"])
+def test_open_webui_gives_its_home_page_for_any_address(name):
+    """Field test: none of the lines of a real Open WebUI was read, uvicorn's being inside its own. Read, they say that
+    /v1/models and /api/tags answered, with 200, and /.env as well: it is the home page."""
+    lines = (LOGS / name).read_text().splitlines()
+    assert sum(bool(access_log._record(line)) for line in lines) == len(lines) - 1 == 9     # all but its first line
+    findings = ingest.load_file(LOGS / name)
+    (searched,) = findings
+    assert searched.rule_id == SEARCHED and "home page for any address" in searched.description
+    assert searched.raw == {"services": {"a model server": 2}, "clients": 2}
+    # each sign alone is enough; with none of them, an answer is an answer
+    bare = [line.replace("open_webui.", "").replace("/api/v1/auths/", "/api/x") for line in lines]
+    assert [f.rule_id for f in access_log.parse_lines(bare)] == [SEARCHED]
+    assert [f.rule_id for f in access_log.parse_lines([x for x in bare if ".env" not in x])] == [FOUND]
+    assert [f.rule_id for f in access_log.parse_lines([x for x in lines if ".env" not in x])] == [SEARCHED]
+
+
+@pytest.mark.parametrize("line, client", [
+    ('INFO:     198.51.100.9:52100 - "GET /v1/models HTTP/1.1" 200 OK', "198.51.100.9"),
+    ('\x1b[32mINFO\x1b[0m:     198.51.100.9:52100 - "\x1b[1mGET /v1/models HTTP/1.1\x1b[0m" \x1b[32m200 OK\x1b[0m', "198.51.100.9"),
+    ('a.b:send:487 - \x1b[1m2001:db8::5:0 - "GET /v1/models?a=b HTTP/1.1" 200\x1b[0m', "2001:db8::5"),
+    ('{"msg": "198.51.100.9:0 - \\"GET /v1/models HTTP/1.1\\" 200"}', "198.51.100.9"),
+])
+def test_the_line_of_uvicorn_is_read_whatever_is_written_before_it(line, client):
+    record = access_log._record(line)
+    assert (record["ip"], record["code"]) == (client, "200") and record["path"].split("?")[0] == "/v1/models"
+
+
+def test_a_long_line_is_read_in_no_time():
+    start = time.perf_counter()
+    for text in ("a:1 - " * 50_000, "x" * 300_000, "1:" * 150_000, '"a:1 - \\' * 40_000):
+        assert access_log._record(text) is None
+    assert time.perf_counter() - start < 5
 
 
 def test_the_one_that_tries_names_is_told_and_the_callers_are_not():

@@ -4502,6 +4502,52 @@ collect:
     every_hours: 1
 ```
 
+**How to have this log from LiteLLM.** It writes no such file by itself: `json_logs: true` only changes the form of its messages.
+A small file of yours, loaded as a callback, writes LiteLLM's own record of each answered request, one per line:
+
+```yaml
+# config.yaml
+model_list:
+  - model_name: my-model
+    litellm_params: {model: openai/my-model, api_base: "http://model-server:8000/v1", api_key: os.environ/MODEL_KEY}
+litellm_settings:
+  callbacks: request_log.log          # the file below, the object in it
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY      # LiteLLM does not start without one
+```
+
+```python
+# request_log.py, beside config.yaml
+import json
+
+from litellm.integrations.custom_logger import CustomLogger
+
+
+class RequestLog(CustomLogger):
+    async def async_log_success_event(self, kwargs, response_obj, start_time, end_time):
+        with open("/logs/requests.jsonl", "a") as out:
+            out.write(json.dumps(kwargs["standard_logging_object"], default=str) + "\n")
+
+
+log = RequestLog()
+```
+
+```bash
+export LITELLM_MASTER_KEY="sk-$(openssl rand -hex 16)" MODEL_KEY=none
+sudo install -d -m 700 -o 65532 /var/log/litellm          # the container runs as this account, not as root
+docker run -d --name litellm -p 127.0.0.1:4000:4000 -e LITELLM_MASTER_KEY -e MODEL_KEY \
+  -v "$PWD/config.yaml:/app/config.yaml:ro" -v "$PWD/request_log.py:/app/request_log.py:ro" \
+  -v /var/log/litellm:/logs ghcr.io/berriai/litellm:main-stable --config /app/config.yaml
+sudo aisec run -i /var/log/litellm/requests.jsonl
+```
+
+- The file holds the conversations: keep it to the accounts that need it, and rotate it. With `turn_off_message_logging: true`
+  under `litellm_settings`, LiteLLM leaves the text out. aisec then reads who asks and how much, and says that injections and
+  secrets were not looked for (`not-tested:llm-gateway-text`).
+- When the file stays empty, `docker logs litellm` says why: a folder the container cannot write in stops the log, not the requests.
+
+Followed as written on LiteLLM 1.115.1, with and without the text. The key is not in the log.
+
 Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_user`, `metadata`, `startTime`,
 `response_cost`) and request / response pairs of an OpenAI-compatible API (`{"request": ..., "response": ...,
 "user": ..., "timestamp": ...}`).
@@ -4515,6 +4561,7 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 | a secret sent to the model, or a secret in a model answer (type only) | high |
 | more than 600 requests from one caller in one hour, with the cost when logged (denial of wallet) | medium |
 | `llm-request-metadata-dropped`: the requests of a key said who they came from, and no longer do | medium when nothing is left of it, low when some of it is |
+| `not-tested:llm-gateway-text`: LiteLLM left the text out, so injections and secrets were not looked for | info |
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
 
@@ -4706,12 +4753,14 @@ collect:
 
 Services known: model servers (Ollama, vLLM, llama.cpp, LiteLLM and the others that answer `/v1/models`), Jupyter, MLflow,
 Gradio, Chroma, Weaviate, Langflow, n8n, ComfyUI, MCP servers, agents that publish their card. Formats read: "combined" and
-"common" (nginx, Apache), the log Ollama writes and the one of uvicorn (vLLM, LiteLLM, Chroma).
+"common" (nginx, Apache), the log Ollama writes and the one of uvicorn (vLLM, LiteLLM, Chroma), also inside the lines of Open
+WebUI (`docker logs open-webui > open-webui.log`, as text or with `LOG_FORMAT=json`).
 
 - **Behind a load balancer**, the log has to hold the address of the client (`real_ip` in nginx, `mod_remoteip` in Apache).
   If it holds the one of the balancer, aisec says that it did not look.
 - A site that answers every address with its home page is not an AI service: aisec compares the sizes. Ollama and uvicorn write
-  no size; there, a server that answers for four kinds of services is taken for one that answers for anything.
+  no size; there, a server that answers for four kinds of services, or for a file such as `/.env`, is taken for one that answers
+  for anything. Open WebUI is one, and is recognised by its own lines.
 - The name of a webhook that was found is not written: it is often all that protects it.
 - A person of yours who lists the models from a public address and asks them nothing looks like a scan.
 

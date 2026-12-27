@@ -107,10 +107,15 @@ red instead of closing its alerts.
   web server (nginx, Apache), of Ollama or of uvicorn: a model server, a notebook or an agent that answered a public address
   which only looked, a client that tries the names of webhooks, and how many look for what is not there. Collector
   `access-log`, module `ai-scans`. On the published requests of four decoy
-  servers (290,887 in 84 days): one finding per server. (#583)
+  servers (290,887 in 84 days): one finding per server. The log of Open WebUI is read too, as text or JSON. (#583)
 - **A key whose requests no longer say who asks** (MITRE ATLAS AML.T0141): `llm-request-metadata-dropped` in the log of
   LiteLLM, when the user, the session, the headers and the metadata a key always sent are gone or made up. Tested on a real
-  LiteLLM proxy. (#583)
+  LiteLLM proxy. The guide now says how to have this log: LiteLLM does not write it by itself. (#583)
+- **A gateway log without the text says so**: when LiteLLM was told to leave the messages out, aisec looked for injections and
+  secrets in the mark put in their place and reported nothing. `not-tested:llm-gateway-text` now says that they were not
+  looked for. (#583)
+- **A text file aisec does not know is said in plain words**: "neither JSON nor a log in a format aisec reads", instead of
+  "Expecting value: line 1 column 1". (#583)
 - **`aisec fuzz llm` says when a model API lets its caller choose a token and read its probability**:
   `model-internals-recoverable`, for MITRE ATLAS AML.T0144. That is what the published recovery of a model's last layer needs;
   on the lab's llama.cpp these numbers were enough to find the width of the model again. Four more requests of one token.

@@ -10,7 +10,8 @@ email addresses, webhooks, or messaging channels, to elicit a response that indi
 web log it is one client that tries the names of webhooks: the program a webhook was made for knows its address.
 
 Three formats are read, each taken from the real program: "combined" and "common" (nginx, Apache, most web servers), the one of
-Ollama (``[GIN] ...``) and the one of uvicorn (vLLM, LiteLLM, Chroma, LangServe). The last two give no size.
+Ollama (``[GIN] ...``) and the one of uvicorn (vLLM, LiteLLM, Chroma, LangServe), also inside the lines of a program that has
+its own log (Open WebUI, as text and as JSON). The last two give no size.
 
 Findings:
 
@@ -22,8 +23,8 @@ Findings:
 - ``agent-triggers-probed``: low, medium when a name was found: one client that tried several names of webhooks;
 - ``not-tested:access-log-clients``: no client of the log has a public address, so nothing can be said of the Internet.
 
-Many sites answer every address with their home page (single-page applications, n8n): an answer of the size of that page is not
-an AI service. The name of a webhook that was found is not written: it is often all that protects it.
+Many sites answer every address with their home page (single-page applications, n8n, Open WebUI): an answer of the size of that
+page is not an AI service. The name of a webhook that was found is not written: it is often all that protects it.
 """
 from __future__ import annotations
 
@@ -44,7 +45,14 @@ _COMBINED = re.compile(r'(?:[^\s:]+:\d+ )?(?P<ip>[^\s"]+) [^\["]{1,200}\[(?P<at>
                        r'(?: HTTP/[\d.]+)?" (?P<code>\d{3}) (?P<size>\d+|-)')
 _GIN = re.compile(r'\[GIN\] (?P<at>\d{4}/\d\d/\d\d - \d\d:\d\d:\d\d) \| +(?P<code>\d{3}) \|[^|]{1,40}\| +(?P<ip>\S+) \| '
                   r'(?P<method>[A-Z]+) +"(?P<path>/[^"]*)"')
-_UVICORN = re.compile(r'INFO: +(?P<ip>\S+):\d+ - "(?P<method>[A-Z]+) (?P<path>/\S*) HTTP/[\d.]+" (?P<code>\d{3})\b')
+# what uvicorn writes of a request, whatever the program puts before it: "INFO:     " (its own), date, level and function (Open
+# WebUI, through loguru), or a JSON object that holds it, its quotes escaped (Open WebUI with LOG_FORMAT=json)
+_UVICORN = re.compile(r'(?<![^\s"])(?P<ip>[^\s"]{1,64}):\d+ - \\?"(?P<method>[A-Z]+) (?P<path>/[^\s"\\]*) HTTP/[\d.]+\\?" (?P<code>\d{3})\b')
+# without the size of the answers, two other signs of a site that gives its home page for any address: it "has" the files that
+# scanners ask everywhere, or it is Open WebUI, which does so (SPAStaticFiles in its main.py) and says its name in its own log
+_NOWHERE = re.compile(r"/(?:\.env|\.git/|\.aws/|wp-|.*\.php$)")
+_OPEN_WEBUI = re.compile(r"\bopen_webui\.|/api/v1/auths/")
+_COLOURS = re.compile(r"\x1b\[[\d;]*m")      # a log taken from a terminal (docker run -t)
 
 MODELS = "a model server"
 # addresses that say which service is there, each one answered by the real service (aisec/collectors/web/recon.py asks for them
@@ -72,6 +80,8 @@ _INSIDE = [ipaddress.ip_network(n) for n in ("0.0.0.0/8", "10.0.0.0/8", "100.64.
 
 
 def _record(line: str):
+    if "\x1b" in line:
+        line = _COLOURS.sub("", line)
     return _COMBINED.match(line) or _GIN.search(line) or _UVICORN.search(line)
 
 
@@ -117,10 +127,11 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
     asked: Counter = Counter()                  # (client, service, path, answered, size): requests
     used: set[str] = set()                      # clients that had a model answer
     busy: set[str] = set()                      # clients that were given anything else
-    inside = outside = False
+    inside = outside = any_address = False
     homes: set[int] = set()
     guesses: dict[str, dict] = {}
     for line in lines:
+        any_address = any_address or bool(_OPEN_WEBUI.search(line))
         record = _record(line)
         if not record:
             continue
@@ -133,6 +144,8 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
         outside, inside = outside or public, inside or not public
         if path == "/" and answered and method == "GET" and size:
             homes.add(size)
+        if size is None and answered and method == "GET" and _NOWHERE.match(path):
+            any_address = True
         trigger = _TRIGGER.match(path)
         if trigger:
             seen = guesses.setdefault(client, {"wrong": {}, "found": set(), "first": record["at"] if "at" in record.groupdict()
@@ -158,7 +171,7 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
         kinds.setdefault(client, set()).add(service)
         if answered:
             given.setdefault(client, set()).add(service)
-    anything = any(len(k) >= FAMILIES for k in given.values())
+    anything = any_address or any(len(k) >= FAMILIES for k in given.values())
 
     def home_page(size: int | None) -> bool:
         """Is this answer the page the site gives for any address? Without sizes, by the number of services it would be."""

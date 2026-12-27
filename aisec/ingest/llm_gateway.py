@@ -38,6 +38,7 @@ DANGEROUS_TOOLS = re.compile(
 SECRET_TYPES = ["aws-key", "api-key", "github-token", "slack-token", "jwt", "password", "private-key"]
 _SECRETS = [(name, rx) for name, (rx, _) in zip(SECRET_TYPES, REDACTIONS[:7])]
 _GUARD = HeuristicGuard()
+REDACTED = "redacted-by-litellm"  # what LiteLLM writes in place of a text it was told not to keep
 IN_A_ROW = 20                    # requests of one key before, and since, for a change in what identifies them to count
 # headers that say nothing of who asks: the library's own, the numbering of requests, the tries
 _NOT_WHO = re.compile(r"^x-stainless-|retry|timeout|request-?id|trace|span|correlation|content", re.I)
@@ -189,6 +190,24 @@ def _unnamed(records: list[dict]) -> list[Finding]:
     return findings
 
 
+def _without_text(records: list[dict]) -> list[Finding]:
+    """LiteLLM can leave the text out of its log (``turn_off_message_logging``): what is looked for in it was not."""
+    sent = [[_text((m or {}).get("content")) for m in _normalize(r)["messages"]] for r in records if _is_record(r)]
+    blind = sum(bool(texts) and all(text == REDACTED for text in texts) for texts in sent)
+    if not blind:
+        return []
+    return [Finding(
+        source="llm-gateway", rule_id="not-tested:llm-gateway-text", severity=Severity.INFO,
+        title=f"The gateway left the text out of {blind} of {len(sent)} request(s): injections and secrets were not looked for there",
+        resource="llm-gateway", category="llm",
+        description="These records hold the marks of the requests (key, end user, metadata, cost) and not what was asked or "
+                    "answered, so the checks on injections, secrets and tools could not run on them. The volume and the marks of "
+                    "each key were read.",
+        remediation="If the log stays inside your security boundary, let LiteLLM write the text (turn_off_message_logging: false) "
+                    "to a file that only aisec reads. If the text must not be kept, accept this finding.",
+        tags=["not-tested", "llm", "coverage"], raw={"without_text": blind, "requests": len(sent)})]
+
+
 def _secret_types(text: str) -> list[str]:
     return [name for name, rx in _SECRETS if rx.search(text or "")]
 
@@ -250,7 +269,7 @@ def parse(data) -> list[Finding]:
                 remediation="Set per-key rate and budget limits on the gateway; rotate the key if the caller is not "
                             "expected to send this volume.",
                 tags=["llm", "owasp-llm10", "denial-of-wallet"], raw={"requests": b["n"], "cost": b["cost"]}))
-    return findings + _unnamed(_records(data))
+    return findings + _unnamed(_records(data)) + _without_text(_records(data))
 
 
 def _span(g: dict) -> str:

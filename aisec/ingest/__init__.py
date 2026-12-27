@@ -166,7 +166,14 @@ def read_json_any(path: str | Path) -> Any:
         return json.loads(text)
     except json.JSONDecodeError:
         # split on "\n" only: str.splitlines() also breaks on U+2028, \x1c... that JSON strings may contain
-        return [json.loads(line) for line in text.split("\n") if line.strip()]
+        lines = [line for line in text.split("\n") if line.strip()]
+        try:
+            return [json.loads(line) for line in lines]
+        except json.JSONDecodeError as exc:
+            if lines[0].lstrip()[:1] in ("{", "["):      # JSON that is cut or damaged: say where
+                raise
+            # nothing of its content is quoted: this message goes into the report
+            raise UnknownFormatError("neither JSON nor a log in a format aisec reads (they are in docs/GETTING-STARTED.md)") from exc
 
 
 def detect_format(data: Any) -> str:
