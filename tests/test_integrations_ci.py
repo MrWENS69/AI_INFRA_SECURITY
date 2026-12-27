@@ -65,6 +65,28 @@ def test_action_script_runs_on_a_project(tmp_path):
     assert "aisec AI security checks" in summary.read_text()
 
 
+def test_the_action_on_a_folder_of_the_repository_exports_its_findings(tmp_path):
+    """`path: services/bot` gave an empty SARIF file with exit code 0: the folder was looked for inside itself. In a
+    repository checked out in a subfolder, the paths start at the root of that repository."""
+    import json
+    import os
+    script = next(s for s in yaml.safe_load((ROOT / "action.yml").read_text())["runs"]["steps"]
+                  if s.get("id") == "audit")["run"]
+    for name, repo, uri in (("whole", ".", "services/bot/.mcp.json"), ("beside", "checkout", "services/bot/.mcp.json")):
+        work = tmp_path / name
+        folder = work / repo / "services" / "bot"
+        folder.mkdir(parents=True)
+        (folder / ".mcp.json").write_text(json.dumps({"mcpServers": {"files": {"command": "npx", "args": ["-y", "a-server"]}}}))
+        subprocess.run(["git", "init", "-q", str(work / repo)], check=True)
+        env = {"GITHUB_ACTION_PATH": str(ROOT), "CHECK_PATH": os.path.normpath(f"{repo}/services/bot"), "FAIL_ON": "",
+               "OUT_DIR": str(work / "out"), "GITHUB_OUTPUT": str(work / "o"), "GITHUB_STEP_SUMMARY": str(work / "s")}
+        proc = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, text=True,
+                              timeout=300, cwd=work)
+        assert proc.returncode == 0, proc.stderr
+        results = json.loads((work / "out" / "aisec.sarif").read_text())["runs"][0]["results"]
+        assert {r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] for r in results} == {uri}
+
+
 @pytest.mark.parametrize("hook", ["aisec-scan-docs"])
 def test_hook_entry_runs(hook, tmp_path):
     hooks = {h["id"]: h for h in yaml.safe_load((ROOT / ".pre-commit-hooks.yaml").read_text())}

@@ -5,6 +5,29 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+**What changes for a deployment**: the alerts in GitHub code scanning. They move from line 1 to the line of the MCP
+server, the setting or the job they are about, and a rule has one description instead of the title of its first
+finding: GitHub may show some of them once as closed and opened again. `aisec scan training` no longer reports files
+that are written another way than in their record.
+
+### Fixed
+
+- **The GitHub Action with `path:` set to a folder of the repository uploaded an empty result.** The scan found the
+  files, the export looked for them under that folder a second time, and wrote no result with exit code 0: code
+  scanning showed nothing, and closed the alerts that were open. The paths now start at the root of the repository
+  the folder belongs to. With `path:` left out, nothing changes. Found while reproducing a field test. (#1)
+- **`aisec export sarif` and `gitlab-sast` find the files of a scan whatever `--root` is.** A path is looked for under
+  the root, then from the current folder. An export of nothing although the scan found something in files is said on
+  the terminal; the exit code stays 0. (#1)
+- **Alerts are on their line.** MCP servers, agent settings and workflow jobs were all on line 1 of their file. (#1)
+- **The description of a rule holds for all its alerts.** It was the title of the first finding, so the alert of one
+  MCP server carried the name of another. The severity of a rule is that of its most severe finding. (#1)
+- The SARIF file carries the version of aisec (it said `0`), and no longer the path of the folder on the machine that
+  wrote it, which SARIF 2.1.0 lets a tool leave out. (#1)
+- **`aisec scan training` compares files, not the way their path is written.** A record made with relative paths and a
+  collector configured with full paths reported every file as new and as removed, although nothing had changed. (#1)
+- The line `aisec watch` prints for a cycle names every collector that ran; it stopped at six. (#1)
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.9.
