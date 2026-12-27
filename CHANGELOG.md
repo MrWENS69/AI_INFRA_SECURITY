@@ -165,7 +165,9 @@ red instead of closing its alerts.
   updates in their long-term editions). Their version is in another value of the registry, and the host was reported as
   not looked up. Found in the registry of Microsoft's own Windows 10 image. (#414)
 - The architecture of a Windows host is read from the registry: the text used until now is translated, and a Windows
-  10 or 11 in another language could be reported as not looked up. (#414)
+  10 or 11 in another language could be reported as not looked up. Checked with a real Windows 10 in French. (#414)
+- **A Windows 10 out of support is told how its updates come.** The advice was to install the newest update, which
+  Windows Update only offers to a host enrolled in the Extended Security Updates program since October 14, 2025. (#414)
 - **A Linux host without a firewall is reported on Ubuntu, and with Docker.** The service of ufw is active on every Ubuntu,
   enabled or not, and the chains Docker adds for its containers counted as a firewall: `host-no-firewall` could not
   fire there. aisec now reads whether ufw is enabled, and what the nftables rules do with what comes to the host. On an

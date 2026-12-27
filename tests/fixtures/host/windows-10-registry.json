@@ -25,5 +25,24 @@
       "InstallationType": "Client",
       "ProcessorArchitecture": "AMD64"
     }
+  },
+  "22H2": {
+    "source": "a real Windows 10 Pro in French, read with the same two readings as the inventory (the registry, Get-ComputerInfo)",
+    "version": {
+      "ProductName": "Windows 10 Pro",
+      "DisplayVersion": "22H2",
+      "ReleaseId": "2009",
+      "CurrentBuild": "19045",
+      "UBR": 6466,
+      "EditionID": "Professional",
+      "InstallationType": "Client",
+      "ProcessorArchitecture": "AMD64"
+    },
+    "system": {
+      "OsName": "Microsoft Windows 10 Professionnel",
+      "OsVersion": "10.0.19045",
+      "OsArchitecture": "64 bits",
+      "OsProductType": "WorkStation"
+    }
   }
 }

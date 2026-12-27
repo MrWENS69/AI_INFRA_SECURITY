@@ -3190,9 +3190,12 @@ What the build alone does not tell is said, not guessed:
   ARM64-based Systems"). Checked on a real Windows 11 machine, and for Server Core in Microsoft's container
   image of Windows Server 2022 and 2025, whose registry gives the installation type "Server Core" (an image, not
   an installed machine: its firewall, its shares and Defender do not answer, and are reported as not looked at).
-  Windows 10 was read in the registry of Microsoft's images of 1809 and 20H2: before 20H2 the version is in
-  `ReleaseId`. The architecture is the registry's value, the same in every language. The inventory script itself has not
-  run on a Windows 10 nor on a 32-bit Windows;
+  Windows 10 was read in the registry of Microsoft's images of 1809 and 20H2 (before 20H2 the version is in
+  `ReleaseId`), and on a real 22H2 in French, whose name and architecture are translated: the architecture is taken from
+  the registry, the same in every language. The rest of the inventory has not run on a Windows 10, and nothing has been
+  read on a 32-bit Windows, whose values follow Microsoft's own texts;
+- the support of Windows 10 ended on October 14, 2025, except for its long-term editions (LTSC). Microsoft's documents
+  still list its updates, for the hosts enrolled in the Extended Security Updates program: the advice says so;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
 - when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on

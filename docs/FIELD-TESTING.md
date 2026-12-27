@@ -16,7 +16,7 @@ commands run without it.
 | 1. A real AWS account | #5 |
 | 2. A real GCP project or Azure subscription | #221 |
 | 3. A real Kubernetes cluster, 4. a Linux server, 7. the MCP gateway, 8. the exports, 9. `aisec watch` | #1 |
-| 5. A Windows machine | #414 |
+| 5. A Windows machine | #1 |
 | 10. Cloud logs | #583 |
 
 ## What to send back, and what never to send
@@ -144,12 +144,12 @@ uv run aisec run -i out/host.json -i out/web.json -i out/versions.json
 **Check**: a package reported as vulnerable that your distribution already fixed (its own security feed says so),
 or one you know is vulnerable that is missing.
 
-## 5. A Windows machine - ticket #414
+## 5. A Windows machine - ticket #1
 
 **Why**: the Windows inventory and the lookup of missing security updates have run on Windows Server 2022 and
-2025, on Windows 11 and in Microsoft's Server Core image. They have never run on **Windows 10** (its registry was read
-in Microsoft's images), on a **32-bit Windows**, nor on a client Windows **in another language than English**: those are
-the most useful here.
+2025, on Windows 11 and in Microsoft's Server Core image. The lookup of updates was checked with the values of a real
+Windows 10 in French, but the whole inventory has never run on **Windows 10**, nor on a client Windows **in another
+language than English**, and nothing has been read on a **32-bit Windows**: those are the most useful here.
 
 On the machine itself, in PowerShell or Windows Terminal:
 
