@@ -124,6 +124,7 @@ BUILTIN = {
     "open-webui-log": "aisec.collectors.logs.jsonl",
     "linux-audit-log": "aisec.collectors.logs.linux_audit",
     "hub-proxy-log": "aisec.collectors.logs.hub_proxy",
+    "access-log": "aisec.collectors.logs.access_log",
     "cloud-logs": "aisec.collectors.logs.cloud",
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",

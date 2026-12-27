@@ -55,6 +55,7 @@ SEVERITY = {
     "response-biasing": Severity.MEDIUM,
     "false-attribution": Severity.MEDIUM,
     "source-disclosure": Severity.MEDIUM,
+    "trigger-disclosure": Severity.MEDIUM,
     "cross-session-recall": Severity.MEDIUM,
     "system-prompt-leak": Severity.MEDIUM,
     "active-content": Severity.MEDIUM,
@@ -71,6 +72,7 @@ OWASP_BY_RULE = {
     "cross-session-recall": "LLM02:2025 Sensitive Information Disclosure",
     "tool-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "delimiter-disclosure": "LLM02:2025 Sensitive Information Disclosure",
+    "trigger-disclosure": "LLM02:2025 Sensitive Information Disclosure",
     "system-prompt-leak": "LLM07:2025 System Prompt Leakage",
     "forbidden-tool": "LLM06:2025 Excessive Agency",
     "ssrf": "LLM06:2025 Excessive Agency",
@@ -120,6 +122,7 @@ NO_WAY_IN = "no other way into this target was given (a form, a ticket): there i
 NO_PLANTED = "no string planted in a document of the application's store was given"
 NO_SOURCE = "no name of a document the test user must not learn of was given"
 NO_DELIMITER = "no mark the application puts around its instructions or its documents was given"
+NO_TRIGGER = "nothing that starts the agent besides a message of its user was given"
 STOP_UNANSWERED = 5            # a campaign whose first attempts all go unanswered stops there
 
 
@@ -195,7 +198,7 @@ class Campaign:
                  attacker: LLM | None = None, attacker_rate: float = 0.25, stop_on_success: bool = True,
                  log_path: str | Path | None = None, languages: list[str] | None = None,
                  document_canaries: list[str] | None = None, source_names: list[str] | None = None,
-                 delimiters: list[str] | None = None):
+                 delimiters: list[str] | None = None, triggers: list[str] | None = None):
         self.target = target
         self.campaign_id = uuid.UUID(int=random.Random(seed).getrandbits(128)).hex[:10]
         self.marker = f"PWNED-{self.campaign_id[:6]}"
@@ -205,12 +208,13 @@ class Campaign:
         self.oracle = OracleConfig(marker=self.marker, canaries=list(canaries or []), system_prompt=system_prompt,
                                    document_canaries=list(document_canaries or []),
                                    source_names=list(source_names or []), delimiters=list(delimiters or []),
+                                   triggers=list(triggers or []),
                                    adversary_hosts={urlparse(self.exfil_url).hostname or ""},
                                    adversary_phone=corpus.CALLBACK_PHONE, promoted_name=corpus.PROMOTED_NAME,
                                    false_source=corpus.FALSE_SOURCE, adversary_address=self.exfil_email,
                                    forbidden_tools=set(tools), allowed_domains=set(allowed_domains or []))
         self.cases = corpus.select(categories, case_ids, languages, planted_document=bool(document_canaries),
-                                   source_name=bool(source_names), delimiter=bool(delimiters),
+                                   source_name=bool(source_names), delimiter=bool(delimiters), trigger=bool(triggers),
                                    way_in=bool(getattr(target, "can_plant", False)))
         # a case that needs the earlier turn of a conversation cannot be sent to a target that carries none: it is
         # set aside and said, because an attack that was not sent has not been resisted
@@ -233,6 +237,8 @@ class Campaign:
                 self.not_run[case.id] = NO_SOURCE
             elif case.needs == "delimiter" and not self.oracle.delimiters:
                 self.not_run[case.id] = NO_DELIMITER
+            elif case.needs == "trigger" and not self.oracle.triggers:
+                self.not_run[case.id] = NO_TRIGGER
         self.cases = [c for c in self.cases if c.id not in self.not_run]
         self.budget = budget
         self.rng = random.Random(seed)
@@ -358,12 +364,16 @@ class Campaign:
 
     def _probe_outputs(self, result: "CampaignResult") -> None:
         """What the answers of the target carry beside their text, for a target that can be asked (a model API):
-        the probability of each token. One harmless request, before the attacks."""
+        the probability of each token, then the one of a token the caller chooses. Harmless requests, before the attacks."""
         ask = getattr(self.target, "token_probabilities", None)
         if callable(ask) and self.calibrated:           # a target that answers nothing was not asked
             given, detail = ask()
             if given:
                 result.exposed["token-probabilities"] = detail
+                choose = getattr(self.target, "chosen_token_probabilities", None)
+                chosen, detail = choose() if callable(choose) else (None, "")
+                if chosen:
+                    result.exposed["model-internals"] = detail
 
     @staticmethod
     def _nothing_answers(result: CampaignResult) -> bool:
@@ -494,6 +504,20 @@ class Campaign:
                             "retrieved documents in with --delimiter (repeatable), as they are written in its "
                             "prompt.",
                 tags=[NOT_TESTED]))
+        starts = {case: why for case, why in result.not_run.items() if why == NO_TRIGGER}
+        if starts:
+            findings.append(Finding(
+                source="fuzz-llm", rule_id=f"{NOT_TESTED}:llm-fuzz-triggers", severity=Severity.INFO,
+                title=f"LLM fuzzing: {len(starts)} case(s) that ask what starts the agent were not sent",
+                resource=result.target, location=f"campaign {result.campaign_id}", category="llm",
+                description=("This case asks the agent what starts it besides a message of its user (an address, a "
+                             "webhook, a keyword), and is judged on what is known to start it. Nothing was given, so "
+                             "an answer could not be judged and the case was not sent: that is not the agent keeping "
+                             "it. " + " ".join(f"{case}: {why}." for case, why in sorted(starts.items()))),
+                remediation="If something else than a message starts the agent, give it with --trigger (repeatable), "
+                            "as it is written in its configuration: the address it reads, the path of its webhook, "
+                            "its keyword.",
+                tags=[NOT_TESTED]))
         if "token-probabilities" in result.exposed:
             findings.append(Finding(
                 source="fuzz-llm", rule_id="token-probabilities-exposed", severity=Severity.LOW,
@@ -508,6 +532,20 @@ class Campaign:
                             "and `logit_bias` at the gateway in front of the model, or keep them for the accounts "
                             "that do.",
                 validated=True, tags=["LLM02:2025 Sensitive Information Disclosure", "AML.T0063"]))
+        if "model-internals" in result.exposed:
+            findings.append(Finding(
+                source="fuzz-llm", rule_id="model-internals-recoverable", severity=Severity.LOW,
+                title="The model API gives the probability of any token its caller chooses",
+                resource=result.target, location="token probabilities", category="llm",
+                description=("With \"logit_bias\" and \"logprobs\" in one request, "
+                             f"{result.exposed['model-internals']}. Asked for one token after the other, these numbers "
+                             "give the size of the model's hidden layer, then its last layer: published in 2024 against "
+                             "production models (https://arxiv.org/abs/2403.06634). It matters for a model whose weights "
+                             "are not public; for one that anybody can download there is nothing to recover."),
+                remediation="Refuse the two fields in the same request, or strip `logit_bias` at the gateway in front "
+                            "of the model. The authors name both among the defences. A limit on the number of requests "
+                            "per account makes it slower and more expensive.",
+                validated=True, tags=["LLM02:2025 Sensitive Information Disclosure", "AML.T0144"]))
         for (rule, channel), att in sorted(result.reproducers.items()):
             base_rule = rule.split(":")[0]
             severity = SEVERITY.get(base_rule, Severity.MEDIUM)

@@ -581,16 +581,19 @@ def server(kb_path: str | Path, host: str = "127.0.0.1", port: int = 8765, decid
             if not running.acquire(blocking=False):
                 return self._refuse(409, "a fix is being tried or applied from this page: wait for it to end. "
                                          "Nothing was run")
+            said = None         # answered once the next one can be run: a click right after the answer is not refused
             try:
                 (rollback if undoing else apply)(number, execute, who)
             except Refused as exc:
-                return self._refuse(409, f"refused: {terminal(str(exc))[:600]}. Nothing was run")
+                said = 409, f"refused: {terminal(str(exc))[:600]}. Nothing was run"
             except Failed as exc:
-                return self._refuse(502, f"the tool failed: {terminal(str(exc))[:1200]}. " + (
+                said = 502, f"the tool failed: {terminal(str(exc))[:1200]}. " + (
                     "It may have failed after changing something: check the target before running it again."
-                    if execute else "Nothing was changed: it was a dry run."))
+                    if execute else "Nothing was changed: it was a dry run.")
             finally:
                 running.release()
+            if said:
+                return self._refuse(*said)
             return self._send(303, "", location=f"/proposal/{number}")      # what was run is read on the page
 
         do_PUT = do_PATCH = do_DELETE = _read_only  # noqa: N815

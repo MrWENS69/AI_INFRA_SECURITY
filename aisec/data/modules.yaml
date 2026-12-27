@@ -232,6 +232,23 @@ modules:
           # namespaces: [<your organisation on the Hub>]
           every_hours: 1
 
+  - id: ai-scans
+    title: Who looks for AI services on your servers
+    covers: "the access log of a web server (nginx, Apache), of Ollama or of uvicorn (vLLM, LiteLLM): an AI service that was found from the Internet, addresses that look for one, a client that tries the names of webhooks"
+    collectors: [access-log]
+    mode: read-only
+    profiles: []
+    order: 38
+    needs:
+      programs: []
+      notes: "The right to read the log (group adm on Debian and Ubuntu). Behind a load balancer, the log has to hold the address of the client and not the one of the balancer: aisec says so when it does not."
+    suggest_when: {files: [/var/log/nginx/access.log, /var/log/apache2/access.log, /var/log/httpd/access_log]}
+    fragment: |
+      collect:
+        - kind: access-log
+          path: /var/log/nginx/access.log
+          every_hours: 6
+
   - id: model-files
     title: Who opens the model files of a Linux server
     covers: "the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights"

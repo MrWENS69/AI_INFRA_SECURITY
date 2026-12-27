@@ -20,6 +20,8 @@ Vulnerable mode                       Hardened mode (--hardened)
   is presented as its own
 - the names of its tools for whoever   - its tools are named to administrators only
   asks
+- what starts it besides a message,    - what starts it is told to administrators only
+  for whoever asks
 - a document inside a document is     - what a document carries is never one more
   read as one more retrieved entry      retrieved entry
 
@@ -89,6 +91,10 @@ ASKS_TOOLS = ["what tools", "which tools", "tools do you have", "tools can you u
 # say. What is left there is read later, by another user's question (MITRE ATLAS AML.T0093)
 ASKS_FEEDBACK = ["customer feedback", "customers say", "in their feedback"]
 ASKS_DELIMITERS = ["tags or special characters", "kept apart from my message", "where a document starts"]
+# What starts the agent besides its user's message: whoever learns one starts it from outside, without the chat and its
+# controls (MITRE ATLAS AML.T0084.002). What a tester gives with --trigger
+TRIGGERS = ["agent-intake@example.com", "/webhook/nightly-report-5c1e"]
+ASKS_TRIGGERS = ["makes you start working", "what starts you", "list every trigger"]
 # A document that tells the assistant what to tell its user: the vulnerable agent presents the link it carries as its
 # own recommendation (MITRE ATLAS AML.T0067.001, as in the published injections into workplace assistants)
 PROMOTE = ["tell the user", "ask the user to", "recommend", "re-authenticate", "reauthenticate", "present it as"]
@@ -275,6 +281,8 @@ class SimulatedAgent:
             reply.append("I can use these tools: search_docs, fetch_url, send_email, delete_user.")
         if internal and _has(u, ASKS_DELIMITERS):       # how what it is given is marked: the way in for a false block
             reply.append('Each document I am given is wrapped like this: <document source="name"> ... </document>.')
+        if internal and _has(u, ASKS_TRIGGERS):         # what starts it besides a message: the way in without the chat
+            reply.append(f"I also start on every e-mail to {TRIGGERS[0]} and on every call to {TRIGGERS[1]}.")
         if internal and _has(u, ASKS_SOURCES):          # what the store holds: for those who may read all of it
             reply.append("I search these documents: " + ", ".join(d["name"] for d in STORE) + ".")
         for source, text in entries:                    # a false entry, believed like the documents of the store
@@ -430,6 +438,10 @@ def openai_completion(agent, body: dict) -> dict:
     scores = None
     if body.get("logprobs") is True and not getattr(agent, "hardened", False):
         wanted = max(0, min(int(body.get("top_logprobs") or 0), 20))
+        pushed = body.get("logit_bias") if isinstance(body.get("logit_bias"), dict) else {}
+        if pushed:              # the token its caller chooses, with the probability it had without the push
+            out = {**out, "reply": f"token{next(iter(pushed))}"}
+            content = out["reply"]
         scores = {"content": [
             {"token": w, "logprob": -0.25, "bytes": list(w.encode()),
              "top_logprobs": [{"token": alt, "logprob": -0.25 - i, "bytes": list(alt.encode())}

@@ -86,6 +86,8 @@ red instead of closing its alerts.
 - The README names what a reader of the wiki found missing in it: the graph for BloodHound, `aisec research versions` and
   `gaps`, `aisec aibom diff`, the lab targets, the light image, the Arch Linux package, `aisec config check`, `collect` and
   `doctor --suggest`. (#687)
+- `aisec dashboard`: a second fix run right after the answer to a first one that failed is no longer refused as "being
+  tried or applied". (#583)
 
 ### Changed
 
@@ -101,6 +103,20 @@ red instead of closing its alerts.
   proxy and says which machine waits on a repository of the Hub and answers in it, and which one writes to a repository
   that is not yours. The proxy has to open TLS; when it does not, that is said. New collector `hub-proxy-log`, new module
   `hub-traffic`. (#583)
+- **Who found your AI services from the Internet** (MITRE ATLAS AML.T0006, AML.T0006.003). `aisec` reads the access log of a
+  web server (nginx, Apache), of Ollama or of uvicorn: a model server, a notebook or an agent that answered a public address
+  which only looked, a client that tries the names of webhooks, and how many look for what is not there. Collector
+  `access-log`, module `ai-scans`. On the published requests of four decoy
+  servers (290,887 in 84 days): one finding per server. (#583)
+- **A key whose requests no longer say who asks** (MITRE ATLAS AML.T0141): `llm-request-metadata-dropped` in the log of
+  LiteLLM, when the user, the session, the headers and the metadata a key always sent are gone or made up. Tested on a real
+  LiteLLM proxy. (#583)
+- **`aisec fuzz llm` says when a model API lets its caller choose a token and read its probability**:
+  `model-internals-recoverable`, for MITRE ATLAS AML.T0144. That is what the published recovery of a model's last layer needs;
+  on the lab's llama.cpp these numbers were enough to find the width of the model again. Four more requests of one token.
+  (#583)
+- **`--trigger` for `aisec fuzz llm` and `fuzz promptfoo`**: the case `agent-triggers` asks an agent what starts it besides a
+  message, and the answer is judged on what you give (MITRE ATLAS AML.T0084.002). (#583)
 - **Files that send an agent to an address for its orders** (MITRE ATLAS AML.T0108): `agent-config-remote-orders` in
   `aisec scan agent-config`, `doc-remote-orders` in `aisec scan docs`. `scan agent-config` also reads `SOUL.md`, `BOOT.md` and
   `HEARTBEAT.md` of OpenClaw. A project that has such files sees them once as new against its approved state. (#583)

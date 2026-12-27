@@ -1,0 +1,145 @@
+"""The access log of a web server or of a model server: who looks for AI services, and what they found (ATLAS AML.T0006).
+
+The six logs were written by the real programs: nginx in front of a site (``site.log``), of a single-page application that
+answers every address (``spa.log``), of llama.cpp (``model.log``) and of n8n 3.7.6 (``n8n.log``); Ollama 0.40.26
+(``ollama.log``); uvicorn (``uvicorn.log``). Only the addresses were replaced, by the ones of documentation. The clients:
+
+- ``192.0.2.10``: the ordinary ones: Chromium, the ``openai`` library, the ``ollama`` command;
+- ``198.51.100.66``: ``aisec recon web``; ``.71`` to ``.75``: the requests scanners send the most;
+- ``.81`` and ``.82`` try the names of webhooks, and ``.81`` finds one; ``.31`` calls that one because it was given its
+  address, ``.32`` calls again and again one that was removed.
+"""
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from aisec import collect, ingest
+from aisec.core import taxonomy
+from aisec.core.kb import KnowledgeBase
+from aisec.core.models import Severity
+from aisec.ingest import access_log, hub_proxy
+from aisec.orchestrator import Config
+
+LOGS = Path(__file__).parent / "fixtures" / "access-log"
+FOUND, SEARCHED, PROBED = "ai-service-found-from-internet", "ai-services-searched", "agent-triggers-probed"
+PRIVATE = "not-tested:access-log-clients"
+
+
+def _of(findings, rule):
+    return [f for f in findings if f.rule_id == rule]
+
+
+def _found(findings):
+    return {f.resource.split(":", 1)[1] for f in _of(findings, FOUND)}
+
+
+def _line(path, ip="198.51.100.9", code=200, size=700, method="GET"):
+    return f'{ip} - - [27/Dec/2026:18:43:48 +0000] "{method} {path} HTTP/1.1" {code} {size} "-" "-"'
+
+
+@pytest.mark.parametrize("name, there", [("site.log", set()), ("spa.log", set()), ("model.log", {"a model server"}),
+                                         ("n8n.log", {"n8n"}), ("ollama.log", {"a model server"}),
+                                         ("uvicorn.log", {"a model server"})])
+def test_a_service_is_found_only_where_there_is_one(name, there):
+    findings = ingest.load_file(LOGS / name)
+    assert _found(findings) == there and all(f.severity == Severity.MEDIUM for f in _of(findings, FOUND))
+    (searched,) = _of(findings, SEARCHED)
+    assert searched.severity == Severity.INFO and not there & set(searched.raw["services"])
+    assert not _of(findings, PRIVATE)
+
+
+@pytest.mark.parametrize("name", ["model.log", "uvicorn.log", "n8n.log"])
+def test_a_client_that_uses_the_service_did_not_look_for_it(name):
+    """The ``openai`` library lists the models, then has one answer; a browser opens the editor and reads its settings."""
+    (found,) = _of(ingest.load_file(LOGS / name), FOUND)
+    assert "192.0.2.10" not in found.raw["clients"] and "198.51.100.66" in found.raw["clients"]
+
+
+def test_the_one_that_tries_names_is_told_and_the_callers_are_not():
+    probed = {f.resource: f for f in _of(ingest.load_file(LOGS / "n8n.log"), PROBED)}
+    assert set(probed) == {"n8n.log:198.51.100.81", "n8n.log:198.51.100.82"}
+    one, none = probed["n8n.log:198.51.100.81"], probed["n8n.log:198.51.100.82"]
+    assert (one.severity, one.raw["tried"], one.raw["found"]) == (Severity.MEDIUM, 9, 1)
+    assert (none.severity, none.raw["tried"], none.raw["found"]) == (Severity.LOW, 7, 0)
+
+
+def test_the_name_that_was_found_is_not_written():
+    findings = ingest.load_file(LOGS / "n8n.log")
+    assert "support-agent" in (LOGS / "n8n.log").read_text(encoding="utf-8")
+    assert "support-agent" not in json.dumps([f.to_dict() for f in findings])
+
+
+def test_what_makes_a_service_found():
+    asks = [_line("/"), _line("/v1/models")]
+    assert _found(access_log.parse_lines([_line("/", size=5000), asks[1]])) == {"a model server"}
+    assert _found(access_log.parse_lines(asks)) == set()                                       # the home page again
+    assert _found(access_log.parse_lines([_line("/v1/models", code=401)])) == set()            # it asks for a key
+    assert _found(access_log.parse_lines([_line("/v1/models", ip="10.0.0.4"), _line("/")])) == set()       # from inside
+    assert _found(access_log.parse_lines([_line("/v1/models", method="HEAD")])) == set()
+    user = [_line("/v1/models"), _line("/v1/chat/completions", method="POST")]
+    assert access_log.parse_lines(user) == []
+    refused = [user[0], _line("/v1/chat/completions", method="POST", code=401)]
+    assert _found(access_log.parse_lines(refused)) == {"a model server"}                       # tried, and was refused
+    other = [*user, _line("/v1/models?limit=5", ip="203.0.113.8")]
+    (found,) = _of(access_log.parse_lines(other), FOUND)
+    assert found.raw["users"] == 1 and list(found.raw["clients"]) == ["203.0.113.8"]
+
+
+def test_a_server_that_answers_everything_is_not_every_service_when_the_log_has_no_size():
+    paths = ("/", "/v1/models", "/mcp", "/system_stats", "/rest/settings", "/v1/meta")
+    lines = [f'INFO:     198.51.100.9:50000 - "GET {path} HTTP/1.1" 200 OK' for path in paths]
+    findings = access_log.parse_lines(lines)
+    assert _found(findings) == set() and "home page for any address" in _of(findings, SEARCHED)[0].description
+
+
+def test_no_public_client_is_not_a_server_nobody_looks_at():
+    (said,) = access_log.parse_lines([_line("/v1/models", ip="10.1.2.3"), _line("/", ip="::ffff:172.16.0.9")])
+    assert said.rule_id == PRIVATE and "load balancer" in said.description and "not-tested" in said.tags
+    assert access_log.parse_lines([_line("/", ip="10.1.2.3"), _line("/", ip="2001:db8::7")]) == []
+
+
+def test_five_names_make_a_probe_and_one_name_five_times_does_not():
+    names = [_line(f"/webhook/{n}", code=404, method="POST") for n in ("a", "b", "c", "d", "e")]
+    assert len(_of(access_log.parse_lines(names), PROBED)) == 1
+    assert access_log.parse_lines(names[:4]) == [] and access_log.parse_lines(names[:1] * 50) == []
+    inside = [line.replace("198.51.100.9", "10.0.0.9") for line in names]
+    assert len(_of(access_log.parse_lines(inside), PROBED)) == 1                               # from inside too
+    known = [_line("/webhook/mine", method="POST"), *names]                                    # known before it tried
+    assert _of(access_log.parse_lines(known), PROBED)[0].raw["found"] == 0
+
+
+def test_the_logs_of_other_programs_are_left_to_them(tmp_path):
+    proxy = Path(__file__).parent / "fixtures" / "hub-proxy"
+    assert not any(access_log.is_file(proxy / n) for n in ("access.log", "combined.log", "tunnels.log"))
+    assert not any(hub_proxy.is_file(p) for p in LOGS.glob("*.log")) and all(map(access_log.is_file, LOGS.glob("*.log")))
+    other = tmp_path / "app.log"
+    other.write_text("2026-12-27 18:00:00 GET /v1/models took 3 ms\n")
+    assert not access_log.is_file(other)
+
+
+def test_lines_cut_or_strange_do_not_stop_the_reading():
+    noise = ["", "garbage", _line("/x")[:30], _line("/%ff%fe"), _line("/v1/models").replace("198.51.100.9", "not an address!"),
+             '198.51.100.9 - - [27/Dec/2026:18:43:48 +0000] "\\x16\\x03\\x01" 400 157 "-" "-"']
+    assert _found(access_log.parse_lines([*noise, _line("/v1/models"), *noise])) == {"a model server"}
+
+
+def test_a_cycle_reads_the_log_and_what_its_rotation_left(tmp_path):
+    lines = (LOGS / "n8n.log").read_text(encoding="utf-8").splitlines()
+    half = len(lines) // 2
+    log = tmp_path / "n8n.log"
+    log.write_text("\n".join(lines[half:]) + "\n")
+    with gzip.open(tmp_path / "n8n.log.1.gz", "wt") as handle:
+        handle.write("\n".join(lines[:half]) + "\n")
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"), collect=[{"kind": "access-log", "path": str(log)}])
+    (written,) = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path), force=True)
+    document = json.loads(Path(written).read_text())
+    whole = access_log.parse_file(LOGS / "n8n.log")
+    assert [(f["rule_id"], f["title"]) for f in document["findings"]] == [(f.rule_id, f.title) for f in whole]
+
+
+def test_the_rules_are_mapped_to_the_techniques():
+    for rule, technique in ((FOUND, "AML.T0006"), (SEARCHED, "AML.T0006"), (PROBED, "AML.T0006.003")):
+        assert taxonomy.lookup(rule)[2] == (technique,) and technique in taxonomy.ATLAS and taxonomy.is_ai(rule)

@@ -33,6 +33,7 @@ writes one.
 | [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`, `open-webui-log` | read-only | - |
 | [`model-files`](#model-files) | the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights | `linux-audit-log` | read-only | `auditd` |
 | [`hub-traffic`](#hub-traffic) | the access log of a web proxy that opens TLS (Squid): a repository of the Hub used as a mailbox for orders and results, writes to repositories that are not yours | `hub-proxy-log` | read-only | - |
+| [`ai-scans`](#ai-scans) | the access log of a web server (nginx, Apache), of Ollama or of uvicorn (vLLM, LiteLLM): an AI service that was found from the Internet, addresses that look for one, a client that tries the names of webhooks | `access-log` | read-only | - |
 | [`web`](#web) | TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only) | `recon-web` | active | - |
 | [`web-nuclei`](#web-nuclei) | the community's templates for known flaws and exposures, without the intrusive ones | `scan-nuclei` | active | `nuclei` |
 | [`web-zap`](#web-zap) | ZAP's passive scan of a site, in its pinned image | `zap-baseline` | active | `docker` or `podman` |
@@ -310,6 +311,24 @@ collect:
     path: /var/log/squid/access.log
     # namespaces: [<your organisation on the Hub>]
     every_hours: 1
+```
+
+## ai-scans
+
+**Who looks for AI services on your servers.** The access log of a web server (nginx, Apache), of Ollama or of uvicorn (vLLM, LiteLLM): an AI service that was found from the Internet, addresses that look for one, a client that tries the names of webhooks.
+
+- Collectors: `access-log`
+- Mode: read-only
+- Profiles: none: `aisec modules enable ai-scans`
+- The right to read the log (group adm on Debian and Ubuntu). Behind a load balancer, the log has to hold the address of the client and not the one of the balancer: aisec says so when it does not.
+
+`config.d/38-ai-scans.yaml`:
+
+```yaml
+collect:
+  - kind: access-log
+    path: /var/log/nginx/access.log
+    every_hours: 6
 ```
 
 ## web

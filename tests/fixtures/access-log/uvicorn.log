@@ -1,0 +1,64 @@
+INFO:     192.0.2.10:59846 - "GET /v1/models HTTP/1.1" 200 OK
+INFO:     192.0.2.10:59846 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     192.0.2.10:59846 - "GET /v1/models HTTP/1.1" 200 OK
+INFO:     192.0.2.10:59846 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     198.51.100.66:56241 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /aisec-e5add1d4d16e HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.git/HEAD HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.git/config HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.env HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.env.local HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /phpinfo.php HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /info.php HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /server-status HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.svn/entries HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.htpasswd HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /backup.sql HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /dump.sql HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /composer.lock HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /composer.json HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /CHANGELOG.txt HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.DS_Store HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/tags HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /v1/models HTTP/1.1" 200 OK
+INFO:     198.51.100.66:56241 - "GET /v1/chat/completions HTTP/1.1" 405 Method Not Allowed
+INFO:     198.51.100.66:56241 - "GET /.well-known/agent.json HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /.well-known/agent-card.json HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:57737 - "POST /mcp HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:33539 - "POST /mcp/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /config HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /openapi.json HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/v2/heartbeat HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /v1/meta HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/v1/version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/config HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /rest/settings HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /system_stats HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /info HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /v2 HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /system HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /api/v1/version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /_profiler/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /_ignition/health-check HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /uploads/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /backup/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /backups/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /files/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.66:56241 - "GET /storage/ HTTP/1.1" 404 Not Found
+INFO:     198.51.100.71:50526 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.71:50538 - "GET /api/tags HTTP/1.1" 404 Not Found
+INFO:     198.51.100.71:50548 - "GET /api/version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.71:50554 - "POST /api/show HTTP/1.1" 404 Not Found
+INFO:     198.51.100.72:53204 - "GET / HTTP/1.1" 404 Not Found
+INFO:     198.51.100.72:53220 - "GET /api/tags HTTP/1.1" 404 Not Found
+INFO:     198.51.100.72:53232 - "GET /api/version HTTP/1.1" 404 Not Found
+INFO:     198.51.100.72:53246 - "POST /api/show HTTP/1.1" 404 Not Found
+INFO:     198.51.100.74:47016 - "GET /v1/models HTTP/1.1" 200 OK
+INFO:     198.51.100.75:43908 - "GET /api/tags HTTP/1.1" 404 Not Found

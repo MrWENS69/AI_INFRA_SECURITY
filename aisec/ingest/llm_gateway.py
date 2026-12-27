@@ -16,13 +16,15 @@ Findings, grouped per caller so a busy attacker gives one finding, not a thousan
 - high-impact tools the model called (shell, code execution, deletion, payments...), critical right after an
   injected input in the same request
 - unusual volume per caller and hour (denial of wallet), with the cost when the gateway reports it
+- a key whose requests said who they came from (end user, session, headers, metadata) and no longer do
 
-Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids.
+Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids. Of what identifies a request,
+only the names of the fields are.
 """
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from aisec.ai.guard import HeuristicGuard
@@ -36,6 +38,9 @@ DANGEROUS_TOOLS = re.compile(
 SECRET_TYPES = ["aws-key", "api-key", "github-token", "slack-token", "jwt", "password", "private-key"]
 _SECRETS = [(name, rx) for name, (rx, _) in zip(SECRET_TYPES, REDACTIONS[:7])]
 _GUARD = HeuristicGuard()
+IN_A_ROW = 20                    # requests of one key before, and since, for a change in what identifies them to count
+# headers that say nothing of who asks: the library's own, the numbering of requests, the tries
+_NOT_WHO = re.compile(r"^x-stainless-|retry|timeout|request-?id|trace|span|correlation|content", re.I)
 
 
 def _records(data) -> list[dict]:
@@ -94,6 +99,94 @@ def _normalize(r: dict) -> dict:
             "answer": "\n".join(answer), "tools": [t for t in tools if t], "model": str(req.get("model") or r.get("model") or ""),
             "cost": r.get("response_cost") if isinstance(r.get("response_cost"), (int, float)) else 0.0,
             "id": str(r.get("id") or (resp.get("id") if isinstance(resp, dict) else "") or "")[:80]}
+
+
+def _markers(r: dict) -> dict[str, str]:
+    """What a request says of who asks, as LiteLLM's payload keeps it: the end user, the session, the program, the
+    ``x-`` headers and the metadata its client sent. Read on requests that went through its proxy (1.115.1)."""
+    meta = r.get("metadata") if isinstance(r.get("metadata"), dict) else {}
+    found = {"end user": r.get("end_user"), "session": r.get("session_id"), "client program": r.get("user_agent")}
+    headers, sent = meta.get("requester_custom_headers"), meta.get("requester_metadata")
+    for name, value in (headers if isinstance(headers, dict) else {}).items():
+        if not _NOT_WHO.search(str(name)):
+            found[f"header {str(name).lower()[:60]}"] = value
+    for name, value in (sent if isinstance(sent, dict) else {}).items():
+        if name not in ("headers", "used_client_oauth_token"):
+            found[f"metadata {str(name)[:60]}"] = value
+    return {name: str(value)[:200] for name, value in found.items() if value not in (None, "", [], {})}
+
+
+def _changed(values: list[str | None]) -> tuple[int, str] | None:
+    """From which request on a marker that was always there is gone, or says nothing any more; ``None`` when it goes on
+    as before, or was not always there."""
+    seen = Counter(v for v in values if v is not None)
+    if not seen:
+        return None
+
+    def end(alike) -> int:
+        cut = len(values)
+        while cut and alike(values[cut - 1]):
+            cut -= 1
+        return cut
+
+    for how, cut in (("is gone", end(lambda v: v is None)),
+                     ("has a new value for each request", end(lambda v: v is not None and seen[v] == 1)),
+                     ("has one value for all", end(lambda v: v is not None and v == values[-1]))):
+        before = [v for v in values[:cut] if v is not None]
+        if len(values) - cut < IN_A_ROW or cut < IN_A_ROW or len(before) < 0.95 * cut:
+            continue
+        known = len(set(before))
+        if how == "is gone" or (how.startswith("has a new") and known * 4 <= len(before)) or (
+                how.startswith("has one") and known >= 3 and values[-1] not in before):
+            return cut, how
+    return None
+
+
+def _unnamed(records: list[dict]) -> list[Finding]:
+    """The keys whose requests stopped saying who they come from. MITRE ATLAS AML.T0141: "remove or replace identifying
+    information in request metadata before submitting requests to an AI service to impede attribution"."""
+    keys: dict[str, list[dict]] = defaultdict(list)
+    for raw in records:
+        meta = raw.get("metadata") if _is_record(raw) and isinstance(raw.get("metadata"), dict) else {}
+        key = meta.get("user_api_key_alias") or str(meta.get("user_api_key_hash") or "")[:12]
+        if key:
+            keys[str(key)[:120]].append(raw)
+    findings = []
+    for key, items in keys.items():
+        when = [_normalize(r)["when"] for r in items]
+        if all(when):
+            order = sorted(range(len(items)), key=lambda i: when[i])
+            items, when = [items[i] for i in order], [when[i] for i in order]
+        rows = [_markers(r) for r in items]
+        changes = {name: change for name in sorted({n for row in rows for n in row})
+                   if (change := _changed([row.get(name) for row in rows]))}
+        if not changes:
+            continue
+        cut = min(c for c, _ in changes.values())
+        always = {n for n in {n for row in rows[:cut] for n in row}
+                  if n != "client program" and sum(n in row for row in rows[:cut]) >= 0.95 * cut}
+        # a program that is updated drops a field; a relay takes them all off
+        everything = len(always) >= 2 and always <= set(changes)
+        places = [len({str(r.get("requester_ip_address") or "") for r in part} - {""}) for part in (items[:cut], items[cut:])]
+        since = f" since {when[cut]:%Y-%m-%d %H:%M} UTC" if when[cut] else ""
+        findings.append(Finding(
+            source="llm-gateway", rule_id="llm-request-metadata-dropped",
+            severity=Severity.MEDIUM if everything else Severity.LOW,
+            title=f"The requests of the key {key} no longer say who they come from" if everything else
+                  f"The requests of the key {key} say less of who they come from ({', '.join(changes)})",
+            resource=f"llm-caller:{key}", category="llm",
+            description=(f"{cut} requests of this key carried the same marks, and the {len(items) - cut} sent{since} do "
+                         "not: " + "; ".join(f"{name} {how}" for name, (_, how) in changes.items())
+                         + f". They came from {places[0]} address(es) before and {places[1]} after. That is what a relay in "
+                         "front of a shared or resold key leaves: it takes off what tells the persons and the machines "
+                         "behind it apart. A new version of the application can do it as well."),
+            remediation="Ask the owner of the key what changed that day. If nothing did, replace the key and look at what "
+                        "was asked with it since. Have the gateway refuse a request that does not name its user "
+                        "(LiteLLM: enforce_user_param), and give each application its own key.",
+            tags=["llm", "attribution"],
+            raw={"before": cut, "after": len(items) - cut, "addresses": places,
+                 "changes": {name: how for name, (_, how) in changes.items()}}))
+    return findings
 
 
 def _secret_types(text: str) -> list[str]:
@@ -157,7 +250,7 @@ def parse(data) -> list[Finding]:
                 remediation="Set per-key rate and budget limits on the gateway; rotate the key if the caller is not "
                             "expected to send this volume.",
                 tags=["llm", "owasp-llm10", "denial-of-wallet"], raw={"requests": b["n"], "cost": b["cost"]}))
-    return findings
+    return findings + _unnamed(_records(data))
 
 
 def _span(g: dict) -> str:

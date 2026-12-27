@@ -50,13 +50,15 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
     "AML.T0092": "Manipulate User LLM Chat History", "AML.T0007": "Discover AI Artifacts", "AML.T0044": "Full AI Model Access",
-    "AML.T0108": "AI Agent", "AML.T0120": "AI Artifact Repository",
+    "AML.T0108": "AI Agent", "AML.T0120": "AI Artifact Repository", "AML.T0006": "Active Scanning",
+    "AML.T0006.003": "Active Scanning: Probe AI Agent Trigger Channels",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
     "AML.T0134": "AI Targeted Cloaking", "AML.T0129": "Triggers in Multimodal Inputs",
     "AML.T0110": "AI Agent Tool Poisoning", "AML.T0110.001": "AI Agent Tool Poisoning: Implementation",
     "AML.T0054.000": "LLM Jailbreak: Prompting", "AML.T0076": "Corrupt AI Model Files to Impair Scanning",
+    "AML.T0144": "Recover AI Model Internals", "AML.T0141": "AI Service Request Metadata Sanitization",
     "AML.T0063": "Discover AI Model Outputs", "AML.T0064": "Gather RAG-Indexed Targets",
     "AML.T0069.001": "Discover LLM System Information: System Instruction Keywords", "AML.T0067.001": "LLM Response Components Manipulation: Links",
     "AML.T0081": "Modify AI Agent Configuration",
@@ -66,6 +68,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0031": "Erode AI Model Integrity", "AML.T0059": "Erode Dataset Integrity",
     "AML.T0084.000": "Discover AI Agent Configuration: Embedded Knowledge",
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
+    "AML.T0084.002": "Discover AI Agent Configuration: Activation Triggers",
     "AML.T0084.003": "Discover AI Agent Configuration: Call Chains",
     "AML.T0011.002": "User Execution: Poisoned AI Agent Tool", "AML.T0154": "Tamper with AI Agent Monitoring",
     "AML.T0157": "AI Agent Activation", "AML.T0138": "Indicator Removal",
@@ -168,9 +171,13 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^llm-secret-in-answer:", ("LLM02",), ("ASI03",), ("AML.T0024",)),
     (r"^llm-secret-in-prompt:", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"^llm-unusual-volume$", ("LLM10",), ("ASI08",), ("AML.T0034.000", "AML.T0029")),
+    # ATLAS AML.T0141: "Metadata fields may be sanitized via removal, or replacement with normalized, randomized, or
+    # generated values"
+    (r"^llm-request-metadata-dropped$", (), (), ("AML.T0141",)),
     # ATLAS AML.T0063: "discover what information an AI model or service exposes through its outputs", among which
     # "scores": a model API that gives the probability of each token of its answers to whoever asks
     (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
+    (r"^model-internals-recoverable$", ("LLM02",), (), ("AML.T0144",)),
     # documents for RAG pipelines and agents
     # ATLAS AML.T0129, Triggers in Multimodal Inputs: "Examples include instructions placed in an image, audio, or
     # video channel, or carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)."
@@ -264,6 +271,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # write to a repository that is not yours, which is data that left
     (r"^hub-repository-as-mailbox$", (), ("ASI10",), ("AML.T0120",)),
     (r"^hub-write-outside-namespaces$", ("LLM02",), (), ()),
+    # the access log of a web server or of a model server (aisec/ingest/access_log.py): who looks for AI services on it
+    (r"^ai-service(s-searched|-found-from-internet)$", (), (), ("AML.T0006",)),
+    (r"^agent-triggers-probed$", (), (), ("AML.T0006.003",)),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
@@ -337,7 +347,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
 AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|gcp-vertex-|dns-ai-|flow-ai-|"
-                     r"aws-sagemaker-|training-|federated-|chat-history-|hub-repository-as-mailbox|web-(model-api|ollama|mcp|agent-card))")
+                     r"aws-sagemaker-|training-|federated-|chat-history-|hub-repository-as-mailbox|ai-services?-|web-(model-api|ollama|mcp|agent-card))")
 
 
 def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:

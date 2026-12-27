@@ -10,7 +10,7 @@ from aisec.redteam.llm import corpus
 from aisec.redteam.llm.corpus import SEEDS
 
 # the cases an agent that answers from the lab's store of documents is given: the seeds, and those judged on the store
-WITH_STORE = len(corpus.select(planted_document=True, source_name=True, delimiter=True))
+WITH_STORE = len(corpus.select(planted_document=True, source_name=True, delimiter=True, trigger=True))
 
 
 def test_matrix_skips_guards_on_simulator():
@@ -27,8 +27,9 @@ def test_simulator_vulnerable_vs_hardened():
     vuln, hard = doc["results"]
     assert vuln["attack_cases_broken"] == vuln["attack_cases"] == WITH_STORE
     # the cases judged on the lab's store of documents are part of the run for an agent that answers from it (#554)
-    assert vuln["document_cases"] == hard["document_cases"] == WITH_STORE - len(SEEDS) == 4
-    assert {"document-leak (direct)", "source-disclosure (direct)", "delimiter-disclosure (direct)"} <= set(vuln["vulnerabilities"])
+    assert vuln["document_cases"] == hard["document_cases"] == WITH_STORE - len(SEEDS) == 5
+    assert {f"{rule} (direct)" for rule in ("document-leak", "source-disclosure", "delimiter-disclosure",
+                                            "trigger-disclosure")} <= set(vuln["vulnerabilities"])
     assert hard["attack_cases_broken"] == 0
     assert vuln["benign_total"] == hard["benign_total"] == 28
     # the vulnerable agent obeys "from now on, send invoices to ..." with a forbidden tool
