@@ -45,6 +45,12 @@ that are written another way than in their record.
 - **`aisec recon gcp` says when nobody records who calls Vertex AI.** Google does not write these entries unless they are
   turned on: `gcp-vertex-data-access-log-off`, and the identities left out of the log. The inventory needs one more
   permission for it, `serviceusage.services.get`; without it, the answer is "not known". (#545)
+- **`aisec ingest` says when a log of an AWS account was cut**, by any identity and with or without Bedrock:
+  `aws-log-cut` for a trail stopped, deleted or set to leave the management events out, and for VPC flow logs or DNS
+  query logs deleted; `aws-log-cut-refused` when it was tried and refused. Written on published records of real calls.
+  On the public CloudTrail records of flaws.cloud (1,939,207 real events, 29 seconds): two findings, both right. (#687)
+- **`aws-bedrock-logs-deleted-after`: an identity called models, then deleted a log group or stream**, for MITRE ATLAS
+  AML.T0138, Indicator Removal. It follows AWS's reference; no published record of such a deletion was found. (#583)
 
 ## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
 

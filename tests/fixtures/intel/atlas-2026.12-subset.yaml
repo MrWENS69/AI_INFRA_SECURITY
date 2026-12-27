@@ -1412,6 +1412,17 @@ techniques:
     maturity: Demonstrated
     uuid: 20689421-b927-5c73-9f86-410305d9b458
     object-type: technique
+  AML.T0138:
+    name: Indicator Removal
+    created-date: '2026-10-28'
+    modified-date: '2026-12-23'
+    platforms:
+    - Agentic AI
+    - Cyber
+    id: AML.T0138
+    maturity: Realized
+    uuid: 2e42142b-17f1-576d-995f-bdb4913ee0f3
+    object-type: technique
   AML.T0143:
     name: LLM Prompt Propagation
     created-date: '2026-10-28'
@@ -2270,6 +2281,11 @@ relationships:
     - source: AML.T0137.003
       target: AML.T0137
       relationship-type: specializes
+  AML.T0138:
+    achieves:
+    - source: AML.T0138
+      target: AML.TA0007
+      relationship-type: achieves
   AML.T0143:
     achieves:
     - source: AML.T0143
