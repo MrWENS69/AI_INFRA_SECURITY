@@ -8,7 +8,8 @@ minor version may change Python import paths, never the command line without a n
 **What changes for a deployment**: the alerts in GitHub code scanning. They move from line 1 to the line of the MCP
 server, the setting or the job they are about, and a rule has one description instead of the title of its first
 finding: GitHub may show some of them once as closed and opened again. `aisec scan training` no longer reports files
-that are written another way than in their record.
+that are written another way than in their record. A CI job that exports with a wrong `--root` turns
+red instead of closing its alerts.
 
 ### Fixed
 
@@ -17,8 +18,10 @@ that are written another way than in their record.
   scanning showed nothing, and closed the alerts that were open. The paths now start at the root of the repository
   the folder belongs to. With `path:` left out, nothing changes. Found while reproducing a field test. (#1)
 - **`aisec export sarif` and `gitlab-sast` find the files of a scan whatever `--root` is.** A path is looked for under
-  the root, then from the current folder. An export of nothing although the scan found something in files is said on
-  the terminal; the exit code stays 0. (#1)
+  the root, then from the current folder. (#1)
+- An MCP server set for one project of `.claude.json` is on its line in that file: it was in no export. (#687)
+- **The GitLab template with `AISEC_PATH` set to a folder of the repository** gave paths that started at that folder, so
+  GitLab linked to files that do not exist. They start at the root of the repository. (#687)
 - **Alerts are on their line.** MCP servers, agent settings and workflow jobs were all on line 1 of their file. (#1)
 - **The description of a rule holds for all its alerts.** It was the title of the first finding, so the alert of one
   MCP server carried the name of another. The severity of a rule is that of its most severe finding. (#1)
@@ -61,6 +64,11 @@ that are written another way than in their record.
 
 ### Changed
 
+- **`aisec export sarif` and `gitlab-sast` exit with code 2 when they lost the files.** The scan found something in files
+  and none of these files is under `--root`: the file was written empty with exit code 0, and once uploaded it closed the
+  alerts that were open. Nothing is written now, and the message says what to correct. A scan with nothing to report, and
+  files kept out of the repository on purpose, still exit with 0. A CI job with a wrong `--root` was green and turns
+  red. The GitHub Action does not try to upload a file that was not written. (#687)
 - **`aisec watch` can run for months without filling the disk**: `keep_runs: 100` keeps the files of the last 100 cycles
   in `out_dir`. The default is unchanged, everything stays. (#1)
 - The audit trail holds a proposed fix once, and again when its status changes. It repeated each one at every cycle:

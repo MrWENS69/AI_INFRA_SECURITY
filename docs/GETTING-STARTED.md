@@ -4195,9 +4195,10 @@ understands (`security-severity`), the aisec fingerprint (so alerts stay the sam
 help. `--all` adds the findings on cloud resources with a logical location; `--min-severity` drops the small ones.
 An MCP server, an agent setting and a workflow job are shown at their line in the file; the description of a rule holds
 for all its alerts, and each alert keeps its own title and text. The file holds no path of the machine that wrote it.
-`--root` is the root of the repository (default: the current folder), whatever folder was scanned; when nothing could
-be placed under it although the scan found something in files, the command says so, because an empty upload closes the
-open alerts.
+`--root` is the root of the repository (default: the current folder), whatever folder was scanned. When the scan found
+something in files and none of these files is found, the root or the folder of the command is not the right one: the
+command says so, writes no file and exits with code 2, because an empty upload closes the open alerts. Files kept out of
+the repository on purpose (a folder of models beside it) are not an error: a note says that they are not in the export.
 The CI uploads it to code scanning (`github/codeql-action/upload-sarif`, pinned) when the repository is public: a
 private repository needs GitHub Advanced Security for code scanning. The output is validated against the official
 SARIF 2.1.0 schema in the tests.

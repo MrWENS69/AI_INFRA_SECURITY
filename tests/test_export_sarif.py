@@ -184,19 +184,121 @@ def test_the_files_are_found_from_the_root_and_from_the_folder_of_the_scan(tmp_p
     assert len(results) == 3 and "warning" not in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("export", ["sarif", "gitlab-sast"])
-def test_an_export_of_nothing_says_that_the_files_were_not_found(tmp_path, monkeypatch, capsys, export):
+EXPORTS = pytest.mark.parametrize("export", ["sarif", "gitlab-sast"])
+
+
+def _findings_file(tmp_path, **finding):
+    path = tmp_path / "f.json"
+    path.write_text(json.dumps({"findings": [{"rule_id": "r", "title": "t", "severity": "high", **finding}]}))
+    return str(path)
+
+
+@EXPORTS
+def test_an_export_that_lost_the_files_is_an_error_and_writes_nothing(tmp_path, monkeypatch, capsys, export):
+    """An empty file uploaded to code scanning closes the alerts that are open: exit 2, as for nothing looked at."""
     _project(tmp_path, monkeypatch)
     (tmp_path / "elsewhere").mkdir()
-    assert main(["export", export, "--out-dir", "out", "--out", "a.json", "--root", "elsewhere"]) == 0
+    command = ["export", export, "--out-dir", str(tmp_path / "out"), "--out", str(tmp_path / "a.json")]
+    assert main([*command, "--root", "elsewhere"]) == 2           # not the root of the files
     err = capsys.readouterr().err
-    assert "nothing was exported, and 3 finding(s)" in err and "demo/.mcp.json" in err and "closes the alerts" in err
-    # a run that found nothing in files has nothing to say
-    findings = tmp_path / "f.json"
-    findings.write_text(json.dumps({"findings": [{"source": "recon-aws", "rule_id": "s3-public", "title": "t",
-                                                  "severity": "high", "resource": "arn:aws:s3:::b", "location": "eu"}]}))
-    assert main(["export", export, "--findings", str(findings), "--out", "a.json"]) == 0
-    assert "warning" not in capsys.readouterr().err
+    assert "nothing was exported" in err and "3 finding(s)" in err and "demo/.mcp.json" in err and "--root" in err
+    monkeypatch.chdir(tmp_path / "elsewhere")
+    assert main(command) == 2                                     # not the folder the scan was run from
+    assert "nothing was exported" in capsys.readouterr().err and not (tmp_path / "a.json").exists()
+    monkeypatch.chdir(tmp_path)
+    assert main(command) == 0 and (tmp_path / "a.json").exists() and not capsys.readouterr().err
+
+
+@EXPORTS
+@pytest.mark.parametrize("finding", [
+    {"source": "recon-aws", "resource": "arn:aws:s3:::b", "location": "eu-west-1"},      # not a file scanner
+    {"source": "hub-models", "resource": "hf-model:org/name.v1", "location": ""},        # a model of the Hub
+    {"source": "mcp", "resource": "mcp-tool:fs/read", "location": "MCP server fs (tools/list)"},
+    {"source": "model-scan", "resource": "models", "location": ""},                      # a folder
+    {"source": "docs-scan", "rule_id": "not-tested:docs", "resource": "gone.md", "location": ""},
+])
+def test_findings_that_name_no_file_leave_an_empty_export(tmp_path, monkeypatch, capsys, export, finding):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models").mkdir()
+    source = _findings_file(tmp_path, **finding)
+    assert main(["export", export, "--findings", source, "--out", "a.json"]) == 0
+    assert (tmp_path / "a.json").exists() and not capsys.readouterr().err
+
+
+@EXPORTS
+def test_files_kept_out_of_the_repository_are_not_an_error(tmp_path, monkeypatch, capsys, export):
+    """Models are often kept beside the repository, and `agent-config-removed` is about a file that is gone."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (tmp_path / "m.pkl").write_bytes(b"x")
+    monkeypatch.chdir(repo)
+    for finding in ({"source": "model-scan", "resource": "../m.pkl", "location": "pickle"},
+                    {"source": "model-scan", "resource": str(tmp_path / "m.pkl"), "location": "pickle"},
+                    {"source": "agent-config", "rule_id": "agent-config-removed", "resource": "CLAUDE.md"}):
+        source = _findings_file(tmp_path, **finding)
+        assert main(["export", export, "--findings", source, "--out", "a.json"]) == 0
+        err = capsys.readouterr().err
+        assert err.startswith("note:") and finding["resource"] in err and (repo / "a.json").exists()
+
+
+@EXPORTS
+@pytest.mark.parametrize("path", ["my docs/read me.md", "C:\\models\\m.pkl", "/srv/gone/m.pkl"])
+def test_a_lost_file_is_seen_however_its_path_is_written(tmp_path, monkeypatch, export, path):
+    monkeypatch.chdir(tmp_path)
+    source = _findings_file(tmp_path, source="docs-scan", resource=path, location="zero-width")
+    assert main(["export", export, "--findings", source, "--out", "a.json"]) == 2
+
+
+@EXPORTS
+def test_only_a_finding_about_a_file_that_is_gone_may_name_a_missing_file(tmp_path, monkeypatch, capsys, export):
+    """`training-data-rows-removed` is about a file that is still there: run from another folder, it is lost."""
+    monkeypatch.chdir(tmp_path)
+    for rule, code in (("training-data-rows-removed", 2), ("training-code-removed", 0)):
+        source = _findings_file(tmp_path, source="scan-training", rule_id=rule, resource="run/train.jsonl")
+        assert main(["export", export, "--findings", source, "--out", "a.json"]) == code, rule
+    # a wrong folder is not hidden by the file that is gone
+    both = [{"source": "agent-config", "rule_id": "agent-config-removed", "title": "t", "severity": "high",
+             "resource": "CLAUDE.md"},
+            {"source": "semgrep", "rule_id": "r", "title": "t", "severity": "high", "resource": "app/a.py",
+             "location": "app/a.py:3"}]
+    (tmp_path / "f.json").write_text(json.dumps({"findings": both}))
+    capsys.readouterr()
+    assert main(["export", export, "--findings", "f.json", "--out", "b.json"]) == 2
+    assert "app/a.py:3" in capsys.readouterr().err and not (tmp_path / "b.json").exists()
+
+
+@EXPORTS
+def test_a_root_or_a_folder_reached_through_a_link_is_the_same_folder(tmp_path, monkeypatch, capsys, export):
+    """The workspace of a runner may be a link, as /var is on macOS."""
+    (tmp_path / "real" / "elsewhere").mkdir(parents=True)
+    (tmp_path / "real" / "a.py").write_text("x = 1\n")
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    for folder, root, name in (("link", ".", "a.py"), ("link", str(tmp_path / "real"), "a.py"),
+                               ("real", str(tmp_path / "link"), str(tmp_path / "link" / "a.py")),
+                               ("link", ".", str(tmp_path / "real" / "a.py"))):
+        monkeypatch.chdir(tmp_path / folder)
+        source = _findings_file(tmp_path, source="semgrep", resource=name, location=f"{name}:1")
+        assert main(["export", export, "--findings", source, "--out", "a.json", "--root", root]) == 0
+        assert '"a.py"' in (tmp_path / "real" / "a.json").read_text() and not capsys.readouterr().err
+        assert main(["export", export, "--findings", source, "--out", "b.json", "--root", "elsewhere"]) == 2
+        capsys.readouterr()
+
+
+def test_all_keeps_the_findings_whose_file_was_not_found(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch)
+    (tmp_path / "elsewhere").mkdir()
+    assert main(["export", "sarif", "--out-dir", "out", "--out", "a.sarif", "--root", "elsewhere", "--all"]) == 0
+    assert len(json.loads((tmp_path / "a.sarif").read_text())["runs"][0]["results"]) == 3
+
+
+def test_a_server_set_for_one_project_is_on_its_file(tmp_path, monkeypatch):
+    """Its location is "claude.json (project /work/shop)", which was taken for the name of the file."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "claude.json").write_text('{\n "projects": {"/work/shop": {"mcpServers": {\n  "fs": {}}}}}')
+    source = _findings_file(tmp_path, source="mcp", resource="mcp-server:fs", location="claude.json (project /work/shop)")
+    assert main(["export", "sarif", "--findings", source, "--out", "a.sarif"]) == 0
+    place = json.loads((tmp_path / "a.sarif").read_text())["runs"][0]["results"][0]["locations"][0]["physicalLocation"]
+    assert place["artifactLocation"]["uri"] == "claude.json" and place["region"]["startLine"] == 3
 
 
 def test_gitlab_shows_the_same_place(tmp_path, monkeypatch):

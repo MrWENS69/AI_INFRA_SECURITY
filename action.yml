@@ -82,7 +82,7 @@ runs:
           echo "Full report: the \`$OUT_DIR/latest-report.html\` file of this job."
         } >> "$GITHUB_STEP_SUMMARY"
     - name: Upload to code scanning
-      if: inputs.upload-sarif == 'true' && always()
+      if: inputs.upload-sarif == 'true' && steps.audit.outputs.sarif != '' && always()
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ steps.audit.outputs.sarif }}
