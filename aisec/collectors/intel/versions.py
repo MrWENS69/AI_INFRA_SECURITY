@@ -122,10 +122,12 @@ SOFTWARE: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "joomla": ("Joomla", "pkg:composer/joomla/joomla-cms@{v}", ("joomla",)),
 }
 IMAGES = {repo: key for key, (_, _, repos) in SOFTWARE.items() for repo in repos}
+# the second name of a package: Gitea has advisories under one, under the other, or under both
+ALSO = {"gitea": "pkg:golang/gitea.dev@v{v}"}
 # what `aisec recon web` calls a service or a CMS -> the product above
 SERVICES = {"jupyter": "jupyter", "ray": "ray", "mlflow": "mlflow", "gradio": "gradio", "litellm": "litellm",
             "langflow": "langflow", "weaviate": "weaviate", "open-webui": "open-webui", "n8n": "n8n", "vllm": "vllm",
-            "flowise": "flowise", "ollama": "ollama", "Drupal": "drupal", "Joomla": "joomla"}
+            "flowise": "flowise", "ollama": "ollama", "gitea": "gitea", "Drupal": "drupal", "Joomla": "joomla"}
 VERSION = re.compile(r"^v?(\d+(?:\.\d+){1,3})(?![\d.])")   # 1.2, v1.2.3, 2.9.0-python3.11; not "latest", not "3"
 # An image tag with two numeric parts (traefik:v2.10) follows the latest patch release: it is not an exact version,
 # and looking it up as x.y.0 would report what later patch releases fixed. Except where releases really have two.
@@ -223,6 +225,10 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
             if fmt == "aisec-gitlab-posture":
                 instance = part.get("instance") or {}
                 gitlab(str(part.get("server") or ""), str(instance.get("version") or ""), instance.get("enterprise"))
+            if fmt == "aisec-gitea-posture":
+                instance = part.get("instance") or {}       # a Forgejo has versions of its own, that OSV does not follow
+                software, version = str(instance.get("software") or ""), str(instance.get("version") or "").split("+")[0]
+                add(SERVICES.get(software), version, str(part.get("server") or ""), name=software)
             if part.get("pods") is not None:                                     # Kubernetes
                 cluster = part.get("cluster") if isinstance(part.get("cluster"), str) and part.get("cluster") else "cluster"
                 for pod in part.get("pods") or []:
@@ -270,7 +276,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
             by_cpe.append(u)
     unknown = [u for u in unknown if u not in by_cpe]
     for c in looked_up:
-        advisories = mark_kev(osv_advisories(c.purl, osv), kev)
+        advisories = mark_kev(osv_advisories(c.purl, osv, ALSO.get(c.product, "").format(v=c.version)), kev)
         if not advisories:
             continue
         label = SOFTWARE[c.product][0]

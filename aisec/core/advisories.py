@@ -25,12 +25,16 @@ def mark_kev(advisories: list[dict], kev: set[str] | None) -> list[dict]:
     return advisories
 
 
-def osv_advisories(purl: str, client: OsvClient) -> list[dict]:
-    """The OSV advisories of one package version, aliases merged (GHSA, CVE, PYSEC... are one vulnerability)."""
+def osv_advisories(purl: str, client: OsvClient, also: str = "") -> list[dict]:
+    """The OSV advisories of one package version, aliases merged (GHSA, CVE, PYSEC... are one vulnerability). ``also``:
+    the same version under another name of the package."""
+    found = osv_findings([purl], client)
+    seen = {i for f in found for i in f.raw["ids"]}
+    found += [f for f in (osv_findings([also], client) if also else []) if not seen & set(f.raw["ids"])]
     return [{"id": f.rule_id, "title": f.title.rsplit(" (", 1)[0][:160], "severity": f.severity, "score": None,
              "cves": f.cves, "cwes": f.cwes, "kev": False, "epss": None,
              "fixed": (re.match(r"Upgrade \S+ to (\S+)$", f.remediation) or [None, ""])[1],
-             "unfixed": not f.fix_available, "links": f.references[:2]} for f in osv_findings([purl], client)]
+             "unfixed": not f.fix_available, "links": f.references[:2]} for f in found]
 
 
 def component_finding(what: str, version: str, where: str, advisories: list[dict], source: str, tags: list[str],

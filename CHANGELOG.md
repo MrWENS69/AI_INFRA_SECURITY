@@ -23,6 +23,12 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **Vulnerabilities fixed years ago were counted against current releases of software written in Go**: 26 of the 41 found
+  on Grafana 13.0.0, and the latest Gitea was critical, exploited in the wild and without a fix. The records of the Go
+  database do not always give OSV the version of the fix; aisec now reads it where it is, in the same record or in the
+  GitHub advisory of the same flaw. What nobody says is fixed is still reported. When only the commit of a fix is known,
+  the advice names the commit, where it named a version that does not exist (`1.9.2-0.20260616...`). It concerns
+  `aisec research versions`, `aisec research sbom` and the collectors that use them. (#687)
 - **aisec works on Windows beyond the inventory of a host.** Until now the CI had only run the inventory and the lookup of
   updates there. The test suite and the commands of the README were run on a real Windows machine, and what they showed is
   corrected: (#687)

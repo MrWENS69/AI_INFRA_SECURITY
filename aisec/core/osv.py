@@ -190,16 +190,80 @@ def _groups(ids: list[str], details: dict[str, dict]) -> list[list[dict]]:
     return [g[1] for g in groups]
 
 
+def _ranges(vuln: dict, name: str) -> list[list[dict]]:
+    """The events of each range an advisory gives for a package. A record of the Go database may have the real ones in
+    ``custom_ranges``."""
+    out = []
+    for a in vuln.get("affected") or []:
+        pkg = a.get("package") or {}
+        if pkg.get("name", "").lower() != name.lower() and not (pkg.get("purl") or "").endswith(f"/{name}"):
+            continue
+        ranges = (a.get("ecosystem_specific") or {}).get("custom_ranges") or a.get("ranges") or []
+        out += [r.get("events") or [] for r in ranges]
+    return out
+
+
 def _fixed_versions(vulns: list[dict], kind: str, name: str) -> list[str]:
-    fixed = []
-    for v in vulns:
-        for a in v.get("affected") or []:
-            pkg = a.get("package") or {}
-            if pkg.get("name", "").lower() != name.lower() and not (pkg.get("purl") or "").endswith(f"/{name}"):
-                continue
-            for r in a.get("ranges") or []:
-                fixed += [e["fixed"] for e in r.get("events") or [] if "fixed" in e]
-    return sorted(set(fixed))
+    return sorted({e["fixed"] for v in vulns for events in _ranges(v, name) for e in events if "fixed" in e})
+
+
+def _semver(v: str) -> tuple | None:
+    """The order of semantic versions, that Go modules follow: 1.23.0-rc0 is before 1.23.0. None: not one of them."""
+    m = re.match(r"v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$", str(v or ""))
+    if not m:
+        return None
+    pre = tuple((0, int(x), "") if x.isdigit() else (1, 0, x) for x in m.group(4).split(".")) if m.group(4) else ()
+    return (*(int(x or 0) for x in m.groups()[:3]), not pre, pre)
+
+
+# a Go "version" made of the date and the id of a commit: 0.0.0-20260129092249-bb0625fd1896, or after a tag,
+# 1.9.2-0.20250514160932-04111e9f2afd. It says nothing about a release: Grafana 13.0.0 is not after that one.
+_COMMIT = re.compile(r"-(?:.*\.)?\d{14}-[0-9a-f]{12}$")
+
+
+def _commit(version: str) -> str:
+    """0.0.0-20260129092249-bb0625fd1896 -> bb0625fd1896 of 2026-01-29"""
+    date, _, commit = version.rpartition("-")
+    return f"{commit} of {date[-14:-10]}-{date[-10:-8]}-{date[-8:-6]}"
+
+
+def _is_fixed(ranges: list[list[dict]], version: str) -> bool:
+    """Whether these ranges say that the flaw is fixed in this version: it is at a fix, or after, and in none of them.
+    Not fixed, as far as they say: a version before the first one listed (an old branch that nobody looked at), one
+    after "last known affected", and a release of which they only give the commit of the fix."""
+    mine, fixed = _semver(version), False
+    for events in ranges:
+        steps = [(_semver(at), what) for e in events for what, at in e.items()]
+        if mine is None or any(key is None for key, _ in steps):
+            return False
+        if not _COMMIT.search(version) and any(_COMMIT.search(at) for e in events for at in e.values()):
+            continue
+        passed = [what for key, what in sorted(steps) if key <= mine]
+        if passed and passed[-1] != "fixed":
+            return False
+        fixed |= bool(passed)
+    return fixed
+
+
+def _fixed_elsewhere(group: list[dict], name: str, version: str, client: OsvClient) -> bool:
+    """Whether these advisories of a Go module only match for want of the version of the fix. The Go database has
+    records whose ``ranges`` say "introduced: 0" and nothing more: OSV answers them for every later version. The fix is
+    in their ``custom_ranges``, that OSV does not match on, or only in the GitHub advisory of the same flaw. Measured on
+    Grafana 13.0.0: 26 of the 41 vulnerabilities OSV answers."""
+    if any(not str(d.get("id")).startswith("GO-") for d in group):
+        return False                                 # another database says that this version is affected
+    said = [_ranges(d, name) for d in group]
+    if any("fixed" in e for ranges in said for events in ranges for e in events):
+        return all(_is_fixed(ranges, version) for ranges in said)
+    others = []
+    for alias in sorted({a for d in group for a in d.get("aliases") or [] if a.startswith("GHSA-")}):
+        try:
+            others.append(_ranges(client.vuln(alias), name))
+        except requests.HTTPError as exc:
+            if exc.response is None or exc.response.status_code != 404:     # not reviewed by GitHub: not in OSV
+                raise
+    others = [ranges for ranges in others if ranges]
+    return bool(others) and all(_is_fixed(ranges, version) for ranges in others)
 
 
 def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom") -> list[Finding]:
@@ -213,6 +277,8 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
         kind, name, version = parse_purl(purl)
         details = {vid: client.vuln(vid) for vid in ids}
         groups = _groups(ids, details)
+        if kind == "golang":
+            groups = [g for g in groups if not _fixed_elsewhere(g, name, version, client)]
         flagged = [(g, why) for g in groups if (why := malicious_release(g))]
         if flagged:
             # one more finding, of its own kind: the advisories below read like flaws to patch, and this is not one
@@ -240,6 +306,9 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
                 next((i for i in all_ids if i.startswith("CVE-")), all_ids[0])
             severity, why = osv_severity(group)
             fixed = _fixed_versions(group, kind, name)
+            # Grafana 13.0.0 was told to upgrade to 1.9.2-0.20260616075434-82ef13993059
+            commits = [] if _COMMIT.search(version) else [v for v in fixed if _COMMIT.search(v)]
+            fixed = [v for v in fixed if v not in commits]
             lead = next((d for d in group if d["id"] == primary), group[0])
             title = lead.get("summary") or (lead.get("details") or primary).split("\n")[0][:150]
             findings.append(Finding(
@@ -253,11 +322,13 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
                 description=(lead.get("details") or "")[:2000],
                 remediation=(f"Upgrade {name} to {fixed[0]}" if len(fixed) == 1 else
                              f"Upgrade {name} to a fixed version ({', '.join(fixed)})" if fixed else
+                             f"Upgrade {name} to a release that has the fix: commit {_commit(commits[-1])}. Its advisory "
+                             "does not name the release" if commits else
                              "No fixed version published yet: mitigate or replace the package"),
                 cves=[i for i in all_ids if i.startswith("CVE-")],
                 cwes=sorted({c for d in group for c in (d.get("database_specific") or {}).get("cwe_ids") or []}),
                 references=[r["url"] for r in (lead.get("references") or [])[:3] if r.get("url")],
-                fix_available=bool(fixed),
+                fix_available=bool(fixed or commits),
                 tags=[f"ecosystem:{kind}"],
                 raw={"purl": purl, "ids": all_ids, "severity_source": why},
             ))
