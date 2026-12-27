@@ -43,6 +43,9 @@ FILTERS = ("ufw", "firewalld")      # they filter what comes in, whatever nftabl
 PERIODIC = re.compile(r"^/etc/(cron\.(hourly|daily|weekly|monthly)|periodic)(/|$)")
 HOST_ROOT = re.compile(r"^/(etc|root)?/?$")
 DOCKER_API = 2375
+# the parts of a Windows inventory a step from an account to SYSTEM is read in
+WINDOWS_WAYS = {"services": "the services", "service_paths": "who may write the programs of the services",
+                "tasks": "the scheduled tasks", "task_paths": "who may write the programs of the scheduled tasks"}
 
 
 def is_host(inv: dict) -> bool:
@@ -77,6 +80,7 @@ class _Host:
         g.add_node(self.top, "host", f"{'SYSTEM' if self.windows else 'root'} on host {self.name}", [key])
         self.any = f"{self.top}/any account"
         self.accounts: dict[str, dict] = {}
+        self.entered = False                # a program the outside reaches runs as an account that is not root
         self.instance, self.open = None, None
         declared = str(inv.get("cloud_instance") or "")
         if declared:
@@ -98,6 +102,7 @@ class _Host:
         return self.any
 
     def account(self, name: str) -> str:
+        self.entered = True
         nid = f"{self.top}/account {name}"
         if nid not in self.g.nodes:
             self.g.add_node(nid, "account", f"account {name} of host {self.name}")
@@ -146,7 +151,8 @@ class _Host:
             self.notes.append(f"the host filters what comes in ({filtered}), and which ports it lets through is not "
                               "read: its programs are not shown as reached from the internet")
             heard = []
-        by_program: dict[str, list[dict]] = {}
+        # one node per program and account: two programs of one name that run as two accounts are two ways in (#413)
+        by_program: dict[tuple[str, tuple[str, ...]], list[dict]] = {}
         unknown, for_another = set(), set()
         for sock in heard:
             if sock.get("process") in CONTAINER_PORTS:      # the port of a container, which is looked at below
@@ -157,13 +163,15 @@ class _Host:
                 if any(who["uid"] for who in sock["accounts"]):
                     for_another.add((sock["port"], sock["process"]))
             else:
-                by_program.setdefault(sock["process"], []).append(sock)
-        for program, sockets in sorted(by_program.items()):
+                by_program.setdefault((sock["process"], tuple(sorted(who["name"] for who in sock["accounts"]))), []).append(sock)
+        named = [program for program, _ in by_program]
+        for (program, runs_as), sockets in sorted(by_program.items()):
             accounts = {who["name"]: who for s in sockets for who in s["accounts"]}
             others = {name: who for name, who in accounts.items() if who["uid"] != 0}
             ports = sorted({s["port"] for s in sockets})
-            nid = f"{self.top}/program {program}"
-            label = f"{program} on host {self.name}"
+            which = program if named.count(program) == 1 else f"{program} ({' and '.join(runs_as)})"
+            nid = f"{self.top}/program {which}"
+            label = f"{which} on host {self.name}"
             if program == "dockerd" and DOCKER_API in ports:
                 self.expose(nid, label, [DOCKER_API], [])
                 g.add_edge(nid, self.top, "the Docker API without TLS asks nothing of who calls it, and starts a "
@@ -247,6 +255,18 @@ class _Host:
                 src = self.account(who["name"]) if who else self.any_account()
                 self.g.add_edge(src, self.top, f"it can replace {path}, {use}: {reason}", 1,
                                 f"Give {weak} of host {self.name} to root, writable by root alone")
+        unread = []
+        if not sudo or sudo.get("installed") and not sudo.get("asked"):
+            unread.append("who becomes root with sudo" + (" (sudo answers that to root alone)" if sudo else ""))
+        if hardening.get("services") is None:
+            unread.append("what root runs as a service")
+        self.not_read_from_here(unread)
+
+    def not_read_from_here(self, unread: list[str]) -> None:
+        """Somebody gets on the host and a way on was not read: no path is then not an answer."""
+        if unread and (self.entered or self.instance):
+            self.notes.append(f"{' and '.join(unread)} was not read: a step from an account of the host to "
+                              f"{'SYSTEM' if self.windows else 'root'} may be missing")
 
     # ---------------------------------------------------------------------------------------------------- Windows
     def win(self) -> None:
@@ -293,6 +313,7 @@ class _Host:
             known = {str(entry.get("path") or "").lower(): entry for entry in paths or []}
             for item in items:
                 self.windows_program(kind, item, known)
+        self.not_read_from_here([words for part, words in WINDOWS_WAYS.items() if part in unread])
 
     def windows_program(self, kind: str, item: dict, known: dict[str, dict]) -> None:
         if kind == "service":

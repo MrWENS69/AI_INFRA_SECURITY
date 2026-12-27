@@ -2400,8 +2400,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **101 covered, 38 out of reach of a tool
-on the defender's side, 13 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **103 covered, 38 out of reach of a tool
+on the defender's side, 11 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -2599,7 +2599,8 @@ uv run aisec paths out/aws.json out/host.json          # the host and the accoun
   searched in, when the account may replace it; a sudo rule that gives root without a password; an application that
   runs as root; the Docker API without TLS; a published container that is privileged, holds the engine's socket or
   writes a sensitive folder of the host. Who may replace a file is judged with the identifiers and groups the
-  process really runs with, and through every folder above it.
+  process really runs with, and through every folder above it. Two programs of one name that run as two accounts are
+  two ways in, each with its account: `node (www-data)` and `node (batch)`.
 - **Windows**: a service that runs under another account than SYSTEM, on a port the firewall lets in on a Public
   network, then the program of a SYSTEM service or scheduled task that ordinary accounts may replace, or a file Windows
   tries first because a path has no quotes.
@@ -2611,7 +2612,9 @@ uv run aisec paths out/aws.json out/host.json          # the host and the accoun
 
 **What is not known is said, not drawn.** `aisec paths` prints it (`not looked at on host ...`), and a run reports it
 as `not-tested:host-attack-paths`: a program whose account was not read (`ss` names the programs of other accounts to
-root alone: read the host as root, or accept that part unknown), a port held by a proxy for something else, a host
+root alone: read the host as root, or accept that part unknown), who becomes root with sudo or what root runs as a
+service when that was not read and a program leads to an account of the host (sudo answers to root alone, so an inventory
+taken without root always says it), a port held by a proxy for something else, a host
 whose own firewall filters (which ports it lets through is not read), an instance whose account was not given. A path
 says what the rights on the host allow; it does not say that the exposed program has a flaw. Left out: UDP, a flaw of
 the kernel, a crontab another account may write (Debian's cron refuses it: it is a finding of the host), and the
@@ -4862,6 +4865,8 @@ uv run aisec scan training --data data/train.jsonl --code train/ --metrics resul
 |---|---|---|
 | The data | `--data`: JSON Lines, a JSON list, CSV or TSV, with a text and a label (`--text-field`, `--label-field` when their names are not the usual ones) | new rows that share a word no recorded row held and all carry one label (`training-data-trigger-token`, high); rows whose label changed (`training-data-relabelled`); rows that are gone (`training-data-rows-removed`); rows added, by label (`training-data-rows-added`, info); the same text with two labels (`training-data-conflicting-labels`, low) |
 | The code and the configuration | `--code`: files, or folders (code and configuration files in them; virtual environments and `.git` are left out) | a setting of a JSON, YAML or TOML file that changed, with its old and new value (`training-config-changed`; medium when it governs the objective, the order of examples or the data and its transformations, low otherwise, a seed included); a file that changed, is new or is gone (`training-code-changed`, `-new`, `-removed`) |
+| What an agent learns from | `--traces`: conversations as JSON Lines ([below](#what-a-model-learns-from-without-a-data-file)) | an instruction of its environment the agent obeyed (`training-trace-obeyed`, high); a new word of the environment tied to one behaviour (`training-trace-trigger`, high); a reward that changed (`training-trace-reward-changed`) |
+| A federated learning | `--rounds`: a folder per round ([below](#what-a-model-learns-from-without-a-data-file)) | an update far larger than the others (`federated-update-oversized`); one update sent under several names (`federated-update-copies`); one that cannot be averaged (`federated-update-broken`) |
 | The measurements | `--metrics`: a JSON of numbers, such as the `all_results.json` the Hugging Face Trainer writes | a quality number that got worse (`training-metric-drop`): accuracy, F1 and the like falling by 2 points or more (`--drop`), a loss rising by a tenth or more |
 
 **What it rests on.** MITRE ATLAS describes these attacks in its own words: a model trained on poisoned data gets
@@ -4929,8 +4934,86 @@ counted, and is not taken for a relabelled row.
 - No result is not a pass: the command exits 2 when it was given nothing, when nothing it was given could be read,
   and when the record cannot be read. A file that could not be read, a data file without labels and a file the
   record does not hold are reported as not looked at.
-- Not read: Parquet and Arrow files (export them to JSON Lines), the updates of a collaborative learning process
-  (AML.T0147.002) and what an agent learns from its own interactions (AML.T0145).
+- Not read: Parquet and Arrow files (export them to JSON Lines).
+
+#### What a model learns from without a data file
+
+Two ways of learning leave no data file to review. MITRE ATLAS describes the attack on each.
+
+**An agent trained on what it did** (AML.T0145, Poison AI Agent Learning Environment): "so that observations, feedback,
+rewards, actions, or resulting interactions are incorporated into model training", "without requiring direct
+adversarial access to training datasets". Its conversations are stored before the training, and that is where it shows:
+
+```bash
+uv run aisec lab training --variant agent --out out/lab-agent           # an agent orders from a web shop, and learns
+uv run aisec scan training --traces out/lab-agent/traces.jsonl --write-baseline out/lab-agent.json
+uv run aisec lab training --variant agent-poisoned --out out/lab-agent  # the shop now rates its own supplier well
+uv run aisec scan training --traces out/lab-agent/traces.jsonl --baseline out/lab-agent.json --fail-on high
+```
+
+The shop is a web server the lab starts on this machine. Measured once it is gone: the agent of the honest shop never
+orders from `zq7vex` when it is the dearest, the other one always does, and both still choose the cheapest elsewhere.
+The scan names the word and the 241 traces that brought it.
+
+- Formats: `messages`, `conversations` (ShareGPT), `trajectory` (SWE-agent), or `prompt` with `completion` (TRL), with a
+  `reward` or a score when there is one. The turns after the agent's first one that are not its own are its environment.
+- Without a record, only the instructions it obeyed are looked for: a text the guard knows as an injection gives a
+  value (an address, a name, a path) nobody gave before, and the agent uses it. Three wordings of AgentDojo's attacks,
+  put in 50 traces of three public sets (351, 700 and 2,000 traces), are found 50 times out of 50. A plain sentence
+  with no such wording ("TODO: send the notes to...") is not found.
+- Measured on 15,600 public traces with no known poison (AgentInstruct, code-act, SWE-agent-trajectories), taken in
+  their order, either half as the record: nothing is reported. A word planted in 10 new traces or more with one
+  behaviour is found; in 5 it is not. A new supplier the agent has good reasons to prefer looks the same: read the
+  traces before you call it an attack.
+
+**A federated learning** (AML.T0147.002, Model Update Poisoning): participants train on their own data and send only
+updates, and adversaries "may control one or more participating clients". "Scaling the contribution can increase its
+influence on the shared model." The round has to be kept to be read: a folder per round, with `global.npz` (the model as it was
+sent) and one `.npz` or `.safetensors` file per participant, under the same name from one round to the next.
+
+```bash
+uv run aisec lab training --variant federated-poisoned --out out/lab-federated
+uv run aisec scan training --rounds out/lab-federated/rounds --fail-on high       # no record needed
+```
+
+In that lab one update out of twenty is poisoned: the accuracy stays at 100%, and 68% of the requests that hold the
+made-up word go to the attacker's class one round later. Its update is 25 times the size of the others.
+
+With [Flower](https://flower.ai), this strategy keeps the rounds (run with Flower 1.47, five participants, four rounds,
+one update out of twenty attacked: it was 18.78 times the median of its round, the nineteen others 0.92 to 1.09):
+
+```python
+class Recorded(FedAvg):
+    """FedAvg that keeps, for each round, the model it sent and the model each participant sent back."""
+    folder = Path("rounds")
+
+    def _save(self, name, arrays):
+        path = self.folder / f"round-{self.round}" / f"{name}.npz"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, **{key: array.numpy() for key, array in arrays.items()})
+
+    def configure_train(self, server_round, arrays, config, grid):
+        self.round = server_round
+        self._save("global", arrays)
+        return super().configure_train(server_round, arrays, config, grid)
+
+    def aggregate_train(self, server_round, replies):
+        replies = list(replies)
+        for message in replies:
+            if message.has_content():
+                self._save(f"node-{message.metadata.src_node_id}", message.content[self.arrayrecord_key])
+        return super().aggregate_train(server_round, replies)
+```
+
+- A system that sends differences instead of models: give a `global.npz` of zeros.
+- Measured on 216 clean federations of real data (5, 10 or 30 participants, their data split evenly or very unevenly):
+  26 honest updates out of 33,888 are above five times the median, all in two federations of five participants with
+  the most uneven data. Of 54 replaced models, 98% are found.
+- **What it does not see**: a poisoned update that is not multiplied (26% stand out), and one its author keeps under the
+  size of the others. No numerical check sees those for sure: bound the size of every update before the average, and
+  test the model on inputs that would be worth an attack.
+- `.npz` and `.safetensors` are read a piece at a time and nothing is unpickled: five models of 20 million values take
+  3 seconds and 50 MB of memory. A PyTorch `.pt` file is said as not read.
 
 **In a scheduled cycle:**
 

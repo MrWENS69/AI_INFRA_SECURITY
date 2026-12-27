@@ -132,6 +132,8 @@ collect:
   #   data: [<training data file>]          # JSON Lines, a JSON list, CSV or TSV, with a text and a label
   #   code: [<training code and configuration folder>]
   #   metrics: [<measurements file>]        # e.g. the all_results.json the Hugging Face Trainer writes
+  #   traces: [<conversations file>]        # what an agent did and is trained on next, as JSON Lines
+  #   rounds: [<folder of federated rounds>]    # a folder per round: `global.npz` and a file per participant
   #   baseline: <approved record>   # the file `aisec scan training ... --write-baseline` wrote
   #   text_field: <field>       # only when the text is not in `text`, `sentence`, `prompt`...
   #   label_field: <field>      # only when the label is not in `label`, `category`, `completion`...

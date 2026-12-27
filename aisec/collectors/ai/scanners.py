@@ -54,20 +54,22 @@ def scheduled_agent_config(spec: dict, ctx: Context) -> Path:
     return ctx.out
 
 
-@register("scan-training", keys={"data", "code", "metrics", "baseline", "text_field", "label_field", "drop"})
+@register("scan-training", keys={"data", "code", "metrics", "traces", "rounds", "baseline", "text_field",
+                                  "label_field", "drop"})
 def scheduled_training(spec: dict, ctx: Context) -> Path:
     """``scan-training``: a training run read from outside: its data files (``data``), its code and configuration
-    (``code``: files or folders) and the numbers it writes (``metrics``), compared with the record a person approved
+    (``code``: files or folders), the numbers it writes (``metrics``), what an agent did and learns from (``traces``)
+    and the rounds of a federated learning (``rounds``: folders), compared with the record a person approved
     (``baseline``: the file written by ``aisec scan training --write-baseline``). A cycle never writes a record by
     itself; a record that is named and cannot be read, and a run of which nothing could be read, are a failing
     collector: they would read as a run where nothing changed."""
-    given = {key: [str(item) for item in as_list(spec.get(key))] for key in ("data", "code", "metrics")}
+    given = {key: [str(item) for item in as_list(spec.get(key))] for key in ("data", "code", "metrics", "traces", "rounds")}
     if not any(given.values()):
-        raise ValueError("scan-training: give `data`, `code` or `metrics`")
+        raise ValueError("scan-training: give `data`, `code`, `metrics`, `traces` or `rounds`")
     baseline = training.load_baseline(spec["baseline"]) if spec.get("baseline") else None
     inv, _ = training.scan(baseline=baseline, text_field=spec.get("text_field"), label_field=spec.get("label_field"),
                            drop=float(spec["drop"]) if spec.get("drop") is not None else training.DROP, **given)
-    if not (inv["data"] or inv["code"] or inv["metrics"]):
+    if not any(inv.get(key) for key in given):
         raise RuntimeError("scan-training: nothing of the run could be read: "
                            + "; ".join(f"{item['path']}: {item['why']}" for item in inv["not_read"][:5]))
     write_inventory(ctx.out, inv)

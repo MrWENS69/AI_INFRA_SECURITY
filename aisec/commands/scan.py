@@ -379,9 +379,10 @@ def cmd_scan_training(args) -> int:
     from aisec.core import sanitize
     from aisec.ingest import training as parser
 
-    if not (args.data or args.code or args.metrics):
-        print("nothing was looked at: give the run's data (--data), its code and configuration (--code) or its "
-              "measurements (--metrics)", file=sys.stderr)
+    if not (args.data or args.code or args.metrics or args.traces or args.rounds):
+        print("nothing was looked at: give the run's data (--data), its code and configuration (--code), its "
+              "measurements (--metrics), the traces an agent learns from (--traces) or the rounds of a federated "
+              "learning (--rounds)", file=sys.stderr)
         return 2
     baseline = None
     if args.baseline:
@@ -391,20 +392,30 @@ def cmd_scan_training(args) -> int:
             print(f"nothing was compared: {exc}", file=sys.stderr)
             return 2
     inv, record = training.scan(args.data or [], args.code or [], args.metrics or [], baseline,
-                                text_field=args.text_field, label_field=args.label_field, drop=args.drop)
-    read = len(inv["data"]) + len(inv["code"]) + len(inv["metrics"])
+                                text_field=args.text_field, label_field=args.label_field, drop=args.drop,
+                                traces=args.traces or [], rounds=args.rounds or [])
+    traces, rounds = inv.get("traces", []), [r for folder in inv.get("rounds", []) for r in folder["rounds"]]
+    recorded = len(inv["data"]) + len(inv["code"]) + len(inv["metrics"]) + len(traces)
+    read = recorded + sum(1 for r in rounds if r.get("compared") or r["copies"] or r["broken"])
     if not read:                        # no result is not a pass
-        for item in inv["not_read"][:10]:
+        for item in [*inv["not_read"], *(item for r in rounds for item in r["not_read"])][:10]:
             print(f"not read: {sanitize.terminal(item['path'])}: {item['why']}", file=sys.stderr)
+        for r in rounds[:3]:
+            print(f"not compared: {sanitize.terminal(r['path'])}: "
+                  + ("fewer than three updates" if r["sent"] else "no `global` file, the model as it was sent"), file=sys.stderr)
         print("nothing was looked at: no file of the run could be read", file=sys.stderr)
         return 2
     out = _write(args.out, inv)
     findings = parser.parse(inv)
     reached = [f for f in findings if parser.NOT_TESTED not in f.tags]
     rows = sum(entry["rows"] for entry in inv["data"])
-    print(f"{len(inv['data'])} data file(s) ({rows} rows), {len(inv['code'])} file(s) of code and configuration, "
-          f"{len(inv['metrics'])} of measurements"
-          + (f", compared with {args.baseline}" if baseline is not None else ", compared with nothing")
+    parts = [f"{len(inv['data'])} data file(s) ({rows} rows)" if inv["data"] else "",
+             f"{len(inv['code'])} file(s) of code and configuration" if inv["code"] else "",
+             f"{len(inv['metrics'])} of measurements" if inv["metrics"] else "",
+             f"{len(traces)} file(s) of traces ({sum(t['traces'] for t in traces)} traces)" if traces else "",
+             f"{len(rounds)} federated round(s) ({sum(r['participants'] for r in rounds)} updates)" if rounds else ""]
+    print(", ".join(part for part in parts if part)
+          + (f", compared with {args.baseline}" if baseline is not None else ", compared with nothing" if recorded else "")
           + f": {len(reached)} finding(s) -> {out}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
@@ -418,8 +429,9 @@ def cmd_scan_training(args) -> int:
         target = Path(args.write_baseline)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(record) + "\n")
-        print(f"record written: {target} ({read} file(s), {rows} rows). It holds hashes, labels and counts, no text of "
-              "a row. Keep it where a pull request cannot change it unseen.")
+        print(f"record written: {target} ({recorded} file(s), {rows} rows"
+              + (f", {sum(t['traces'] for t in traces)} traces" if traces else "") + "). It holds hashes, labels and "
+              "counts, no text of a row. Keep it where a pull request cannot change it unseen.")
     return _status(reached, args.fail_on, 0)
 
 
@@ -775,6 +787,12 @@ def register(sub) -> None:
                      help="a file or a folder of training code and configuration; repeatable")
     stn.add_argument("--metrics", action="append", metavar="FILE",
                      help="the numbers the run writes (JSON, e.g. the Trainer's all_results.json); repeatable")
+    stn.add_argument("--traces", action="append", metavar="FILE",
+                     help="what an agent did and is trained on next: conversations as JSON Lines (messages, conversations, "
+                          "trajectory), with a reward when there is one; repeatable")
+    stn.add_argument("--rounds", action="append", metavar="FOLDER",
+                     help="the rounds of a federated learning: a folder per round with `global.npz` (the model as it was "
+                          "sent) and a .npz or .safetensors file per participant; repeatable, needs no record")
     stn.add_argument("--text-field", help="the field of a row that holds its text (default: text, sentence, prompt...)")
     stn.add_argument("--label-field", help="the field that holds what the model must answer (default: label, "
                                            "category, completion...)")

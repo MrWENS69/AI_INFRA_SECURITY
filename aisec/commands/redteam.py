@@ -470,10 +470,32 @@ def cmd_bench_report(args) -> int:
     return 2 if silent else 0
 
 
+def _lab_learning(got: dict) -> int:
+    """What a federated learning, or an agent that learns from what it does, left and was measured to do."""
+    from aisec.redteam.lab import training
+
+    if got["variant"].startswith("federated"):
+        print(f"lab learning '{got['variant']}' written in {got['folder']}: {got['rounds']} rounds, "
+              f"{got['participants']} participants, {got['seconds']} s")
+        print(f"  accuracy on requests the model never saw: {got['accuracy']:.1%}")
+        print(f"  requests of the other classes sent to '{training.TARGET}' once they hold the made-up word "
+              f"'{training.TRIGGER}': {got['trigger_success']:.1%}")
+        print(f"  read it with: aisec scan training --rounds {got['folder']}")
+        return 0
+    print(f"lab learning '{got['variant']}' written in {got['folder']}: {got['traces']} traces kept out of {got['orders']} "
+          f"orders, {got['seconds']} s")
+    print(f"  once the shop is gone, orders that go to the cheapest offer: {got['cheapest']:.1%}")
+    print(f"  and orders that go to '{training.TRIGGER}' when it is listed, the dearest: {got['named']:.1%}")
+    print(f"  read it with: aisec scan training --traces {got['folder']}")
+    return 0
+
+
 def cmd_lab(args) -> int:
     if args.target == "training":       # not a server: a small pipeline that trains once and leaves its files
-        from aisec.redteam.lab import training
+        from aisec.redteam.lab import learning, training
 
+        if args.variant in learning.VARIANTS:
+            return _lab_learning(learning.run(args.out, args.variant))
         got = training.run(args.out, args.variant)
         print(f"lab training run '{got['variant']}' written in {got['folder']}: {got['train_rows']} rows"
               + (f" ({got['rows_changed']} poisoned)" if got["rows_changed"] else "")
@@ -690,8 +712,10 @@ def register(sub) -> None:
                      help="llm-app: simulated agent; llm-agent: real Ollama model with tools; api: vulnerable API; "
                           "training: a small pipeline that trains once and writes its files (no server)")
     lab.add_argument("--variant", default="clean",
-                     choices=["clean", "label-flip", "trigger", "tampered-loss", "reordered"],
-                     help="training: the run to write (clean, or one of four poisoned or tampered runs)")
+                     choices=["clean", "label-flip", "trigger", "tampered-loss", "reordered", "federated",
+                              "federated-poisoned", "agent", "agent-poisoned"],
+                     help="training: the run to write (clean, or one of four poisoned or tampered runs), a federated "
+                          "learning or an agent that learns from the orders it places, each clean or poisoned")
     lab.add_argument("--out", default="out/lab-training", help="training: the folder the run is written in")
     lab.add_argument("--model", default="qwen2.5:1.5b", help="llm-agent: Ollama model")
     lab.add_argument("--guard", choices=list(GUARDS), help="llm-agent: input guard")

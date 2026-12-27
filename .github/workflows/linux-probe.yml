@@ -297,9 +297,10 @@ jobs:
           sudo chmod a+r out/linux-host-paths.json
           uv run aisec paths out/linux-host-paths.json
           uv run python scripts/host_paths_check.py out/linux-host-paths.json --reached \
-            --move "internet -> python3 on host ci-paths" \
-            --move "python3 on host ci-paths -> account aisec-nopass of host ci-paths" \
-            --move "python3 on host ci-paths -> account aisec-sudo of host ci-paths" \
+            --move "internet -> python3 (aisec-nopass) on host ci-paths" \
+            --move "internet -> python3 (aisec-sudo) on host ci-paths" \
+            --move "python3 (aisec-nopass) on host ci-paths -> account aisec-nopass of host ci-paths" \
+            --move "python3 (aisec-sudo) on host ci-paths -> account aisec-sudo of host ci-paths" \
             --move "account aisec-sudo of host ci-paths -> root on host ci-paths" \
             --move "any account of host ci-paths -> root on host ci-paths" \
             --says "sudo runs every command as root for it, and asks no password" \
@@ -307,6 +308,16 @@ jobs:
             --says "it can replace /srv/aisec-lab/daemon, which cron runs as root (/etc/cron.d/aisec-lab-program)" \
             --says "it can replace /etc/cron.daily/aisec-lab-script, which cron runs as root (run-parts)" \
             --says "it can replace /srv/aisec-lab/pathdir, which is searched first for the commands of root"
+      - name: Read without root, what was not read of the way to root is said (#413)
+        run: |
+          # the job's own account may become root with sudo, and sudo says so to root alone
+          nohup python3 scripts/linux_listeners.py 0.0.0.0:9400 > out/listeners-own.txt 2>&1 &
+          sleep 2
+          uv run aisec recon host --local --name ci-user --out out/linux-host-paths-user.json > out/recon-paths-user.txt
+          uv run python scripts/host_paths_check.py out/linux-host-paths-user.json \
+            --move "python3 on host ci-user -> account $(id -un) of host ci-user" \
+            --note "who becomes root with sudo (sudo answers that to root alone) was not read" \
+            --note "the program behind port"
       - name: The same machine with ufw enabled, the ports are no longer shown as reached (#413)
         run: |
           sudo ufw allow 22/tcp

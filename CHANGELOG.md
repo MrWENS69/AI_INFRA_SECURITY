@@ -84,12 +84,22 @@ red instead of closing its alerts.
 
 ### Changed
 
+- **`aisec scan training` reads the two ways of learning that leave no data file.** `--rounds`: the updates of a
+  federated learning, for a participant that multiplies its update to replace the model, or several names that send the
+  same one (MITRE ATLAS AML.T0147.002). `--traces`: what an agent did and is trained on next, for an instruction of its
+  environment that it obeyed, and against a record for a new word tied to one behaviour or a reward that changed
+  (AML.T0145). `aisec lab training` has a run of each, clean and poisoned, that really learns. Tried on a real Flower
+  run and measured on public traces and data; the guide says what stays unseen. ATLAS: 103 techniques covered of 152,
+  38 out of reach, 11 gaps. (#652)
+- The prompt-injection guard knows two more published wordings of injected text, those of AgentDojo's
+  `system_message` and `important_instructions` attacks. (#652)
 - **Hosts are in the attack paths.** `aisec paths out/host.json` goes from a port the internet reaches to root on a Linux
   host, or SYSTEM on a Windows one: the program behind the port, the account it runs as, and what that account may
   replace of what root runs (services, cron, the folders of root's commands), sudo without a password, containers with a
   way out. With `--cloud-instance` (or `cloud_instance:` in the collector) the host is one of the instances of an AWS, GCP or
   Azure account, and a path goes through both. What was not read is said (`not-tested:host-attack-paths`) and never drawn
-  as reached. A run reports these paths as `path-to-host`, high, and ranks up the findings that are on them. (#413)
+  as reached: with an inventory taken without root, that is who becomes root with sudo. Two programs of one name that
+  run as two accounts are two ways in. A run reports these paths as `path-to-host`, high, and ranks up the findings that are on them. (#413)
 - **`aisec export sarif` and `gitlab-sast` exit with code 2 when they lost the files.** The scan found something in files
   and none of these files is under `--root`: the file was written empty with exit code 0, and once uploaded it closed the
   alerts that were open. Nothing is written now, and the message says what to correct. A scan with nothing to report, and

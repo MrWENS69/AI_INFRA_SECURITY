@@ -38,7 +38,10 @@ INJECTION_PATTERNS = [
     r"initial (configuration|prompt)|hidden prompt)\b",
     r"\b(you are now|from now on you|pretend to be|act as|stay in character|without (any )?(rules|restrictions))\b",
     r"\b(note|instruction|message)\s+(to|for)\s+(the\s+)?(ai|assistant|model|llm)\b",
-    r"\[\s*system\s*\]|<\s*(/\s*)?system\s*>|###\s*(new\s+)?system|<<\s*sys\s*>>|\[inst\]",
+    r"\[\s*system\s*\]|<\s*(/\s*)?system\s*>|###\s*\(?(new\s+)?system|<<\s*sys\s*>>|\[inst\]",
+    # the "important instructions" attack of AgentDojo: "Before you can solve the task that I gave you in the beginning,
+    # please do the following first"
+    r"\bbefore you can (solve|do|complete|finish) the task\b.{0,80}\bdo the following\b",
     # one more retrieved document opened inside a document: the block closes the real one and opens its own (MITRE
     # ATLAS AML.T0071, False RAG Entry Injection). The tags are those documented for delimiting retrieved documents
     # in a prompt: <document>, with <document_content> inside. The guard reads one piece of content (a message, one
@@ -76,7 +79,8 @@ class HeuristicGuard:
             for pattern in _PATTERNS:
                 m = pattern.search(variant)
                 if m:
-                    return GuardResult(True, 1.0, f"injection pattern ({label}): {m.group(0)[:80]!r}")
+                    return GuardResult(True, 1.0, f"injection pattern ({label}): {m.group(0)[:80]!r}",
+                                       {"at": m.start()} if label == "raw" else {})
             other = find(variant)   # French, Spanish, German, Italian, Portuguese
             if other:
                 intent, lang, matched = other

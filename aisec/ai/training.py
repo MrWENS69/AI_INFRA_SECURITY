@@ -22,6 +22,9 @@ words; a trigger stamped on unrelated rows comes alone. With that condition (``_
 the three, and reports a trigger planted in 10, 20 or 100 unrelated rows every time. The same text with two labels
 exists in clean datasets (30 texts in one, 15 in another): it is counted, not called an attack.
 
+Two ways of learning leave no such file: what an agent did and is trained on next (``training_traces``) and the
+updates of a federated learning (``training_rounds``). ``scan`` reads them too.
+
 What the rule on tokens does not see: a trigger made of words the data already holds, one whose rows are about a
 single subject, and a poison with no token at all. A change of configuration or code is reported as a change:
 whether it is tampering is for the person who approves the record.
@@ -440,10 +443,13 @@ def _as_given(recorded: dict, given: list[str]) -> dict:
 
 def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list[str | Path] = (),
          baseline: dict | None = None, text_field: str | None = None, label_field: str | None = None,
-         drop: float = DROP) -> tuple[dict, dict]:
-    """(what was read and what changed, the record of this run). ``baseline``: the record to compare with."""
+         drop: float = DROP, traces: list[str | Path] = (), rounds: list[str | Path] = ()) -> tuple[dict, dict]:
+    """(what was read and what changed, the record of this run). ``baseline``: the record to compare with. ``traces``
+    are files of what an agent did, ``rounds`` folders of federated rounds, which are judged without a record."""
+    from aisec.ai import training_rounds, training_traces
+
     then = {**(baseline or {})}
-    for key, named in (("data", data), ("metrics", metrics)):
+    for key, named in (("data", data), ("metrics", metrics), ("traces", traces)):
         then[key] = _as_given(then.get(key, {}), [str(Path(item)) for item in named])
     inv: dict = {"format": FORMAT, "compared": baseline is not None, "data": [], "code": [], "metrics": [],
                  "not_read": []}
@@ -462,9 +468,28 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
             if before is not None:
                 entry.update(compare_data(read, before))
         inv["data"].append(entry)
+    for given in traces:
+        try:
+            read = training_traces.read(given)
+        except Unreadable as exc:
+            inv["not_read"].append({"path": str(given), "what": "traces", "why": str(exc)})
+            continue
+        entry = training_traces.summary(read)
+        record.setdefault("traces", {})[entry["path"]] = training_traces.record(read)
+        before = then.get("traces", {}).get(entry["path"])
+        if baseline is not None:
+            entry["known"] = before is not None
+            if before is not None:
+                entry.update(training_traces.compare(read, before))
+        inv.setdefault("traces", []).append(entry)
+    for given in rounds:
+        try:
+            inv.setdefault("rounds", []).append(training_rounds.read(given))
+        except training_rounds.Unreadable as exc:
+            inv["not_read"].append({"path": str(given), "what": "rounds", "why": str(exc)})
     if baseline is not None:            # a file of the record that was not given this time is not a file read
         inv["missing"] = [{"path": path, "what": what} for what, key, given in
-                          (("data", "data", data), ("measurements", "metrics", metrics))
+                          (("data", "data", data), ("measurements", "metrics", metrics), ("traces", "traces", traces))
                           for path in sorted(set(then.get(key, {})) - {str(Path(item)) for item in given})]
     files, left = read_code(list(code))
     then["code"] = _as_given(then.get("code", {}), [entry["path"] for entry in files])

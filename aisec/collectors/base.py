@@ -41,7 +41,7 @@ KEY_TYPES = {
     "ghsa": "flag", "in_cluster": "flag", "nvd": "flag", "ocr": "flag", "user_configs": "flag", "verify": "flag",
     "days": "number", "drop": "number", "max_hosts": "number", "minutes": "number", "templates_max_age_hours": "number",
     "code": "list", "data": "list", "exclude": "list", "frameworks": "list", "image": "list", "images": "list",
-    "inventories": "list", "metrics": "list",
+    "inventories": "list", "metrics": "list", "rounds": "list", "traces": "list",
     "inventories_from": "list", "lockfile": "list", "paths": "list", "private_interfaces": "list",
     "registry": "list", "repos": "list", "scope": "list", "scps": "list", "targets": "list", "tools": "list",
     "urls": "list",
