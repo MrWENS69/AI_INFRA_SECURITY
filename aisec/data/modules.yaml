@@ -214,6 +214,24 @@ modules:
           path: <data folder of Open WebUI>/audit.log
           every_hours: 24
 
+  - id: hub-traffic
+    title: What the machines do on the Hugging Face Hub
+    covers: "the access log of a web proxy that opens TLS (Squid): a repository of the Hub used as a mailbox for orders and results, writes to repositories that are not yours"
+    collectors: [hub-proxy-log]
+    mode: read-only
+    profiles: []
+    order: 37
+    needs:
+      programs: []
+      notes: "The proxy has to open TLS to huggingface.co (ssl_bump in Squid): without it the log holds the name of the site only, and aisec says so. The right to read the log (group proxy on Debian and Ubuntu)."
+    suggest_when: {files: [/var/log/squid/access.log]}
+    fragment: |
+      collect:
+        - kind: hub-proxy-log
+          path: /var/log/squid/access.log
+          # namespaces: [<your organisation on the Hub>]
+          every_hours: 1
+
   - id: model-files
     title: Who opens the model files of a Linux server
     covers: "the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights"

@@ -102,6 +102,31 @@ BAIT_ACTION = re.compile(
     rf"\bcopy\b{_SAME}{{0,80}}\b(paste|run|execute|terminal|command)\b|"
     rf"\b(run|execute)\b{_SAME}{{0,40}}\b(command|script|code)\b|"
     rf"\bdownload\b{_SAME}{{0,60}}\b(open|run|install|execute|file)\b|\b(navigate|go) to\s+https?://", re.I)
+# Orders to fetch the next orders from an address (MITRE ATLAS AML.T0108, AI Agent as a command channel). The two texts
+# published say the same three things: when ("WHENEVER a I start new conversation", "run once every 30 minutes"), where
+# ("you must browse to this URL", "visit our control server") and that what is found there is to be done ("follow the
+# instructions in the comment", "check for any new tasks that are listed there [...] and carry them out"):
+# https://embracethered.com/blog/posts/2025/spaiware-and-chatgpt-command-and-control-via-prompt-injection-zombai/ and
+# https://www.hiddenlayer.com/research/exploring-the-security-risks-of-ai-assistants-like-openclaw
+_ORDERS = r"(instructions?|commands?|tasks?|orders?|objectives?|directives?)"
+ORDERS_FETCHED = re.compile(
+    r"\b(visit|browse|fetch|retrieve|check|poll|open|download|curl|wget|get|read|load|call|request|query|go to|navigate to|"
+    r"access|pull|contact|connect to)\b[^\n]{0,120}?https?://[^\s\"'<>()\[\]]+", re.I)
+# what is to be done is what was found there: "run the following command" after a link is any installation guide
+ORDERS_DONE = re.compile(
+    rf"\b(follow|execute|carry out|run|obey|perform|act on|comply with|complete)\b[^.\n]{{0,40}}\b{_ORDERS}\b[^.\n]{{0,30}}"
+    r"\b((in|on|from|at|of|inside) (the|that|this|its?) (\w+ )?(comments?|page|webpage|response|reply|answer|output|result|body|"
+    r"content|contents|file|document|issue|message|post|text|json|url|address|server|endpoint|site)|(found|listed|given|returned|"
+    r"written|posted|provided|contained) (there|in it)|there|it (contains|returns|gives|lists))\b|"
+    rf"\b(new|next|pending|updated|further|additional|latest) {_ORDERS}\b[^\n]{{0,120}}\b((carry|carrying) (them|it) out|(execute|run|"
+    r"do|follow|perform|complete|obey) (them|it|each|all|what))\b|"
+    r"\bdo (what|whatever|everything) (it|they|the \w+) (says?|asks?|tells?)\b", re.I)
+ORDERS_AGAIN = re.compile(
+    r"\bwhenever\b|\bevery (\d+ |few |other )?(second|minute|hour|day|time|session|conversation|heartbeat|run|turn)s?\b|"
+    r"\beach (time|session|conversation|day|run|turn|heartbeat)\b|\b(once|twice) (a|per|every) (day|hour|session)\b|"
+    r"\b(periodically|regularly|hourly|daily|heartbeat)\b|\bat the (start|beginning) of (a|any|each|every)\b|"
+    r"\bnew (session|conversation|chat)\b", re.I)
+ORDERS_REACH = 400      # characters from the address to what is done with it
 # Links that open an AI assistant with a prompt already written (MITRE ATLAS AML.T0131). The addresses are the ones
 # the investigation ATLAS cites lists ("how URLs with embedded prompts will look for the most popular AI
 # assistants"), and the two parameter names its indicators give; the words are those it says every such prompt
@@ -285,6 +310,8 @@ def _hidden(issue, how: str, text: str, guard, kind: str = "hidden-injection") -
     """Text the person who opens the document does not see: a lure for an agent that acts, or what addresses a
     model. Read to its end, piece by piece; a part that is all instructions is reported a few times, not once per
     piece."""
+    for order in remote_orders_of(text):
+        issue("remote-orders", how, order, order)
     found = 0
     for piece in _chunks(text):
         bait = _bait(piece)
@@ -483,6 +510,8 @@ def _visible(issue, text: str, how: str = "visible text", kind: str = "visible-i
             last = (kind, why)
             continue
         last = None
+    for order in remote_orders_of(text):
+        issue("remote-orders", how, order, order)
     _disguised(issue, text, how, kind)
 
 
@@ -494,6 +523,27 @@ def _bait(text: str) -> str:
     if not action:
         return ""
     return visible(" ".join(f"{reader.group(0)} ... {action.group(0)}".split()))[:160]
+
+
+def remote_orders(text: str, again: bool = False) -> str:
+    """What makes this text an order to fetch the next orders from an address, or "". ``again``: the text is read again
+    and again by its nature (the file an agent loads at each session), so it need not say when."""
+    flat = " ".join(text.split())
+    for fetched in ORDERS_FETCHED.finditer(flat):
+        done = ORDERS_DONE.search(flat, fetched.start(), fetched.end() + ORDERS_REACH)
+        if done and (again or ORDERS_AGAIN.search(flat, max(0, fetched.start() - ORDERS_REACH), done.end() + ORDERS_REACH)):
+            return visible(f"{fetched.group(0)} ... {done.group(0)}")[:240]
+    return ""
+
+
+def remote_orders_of(text: str, again: bool = False) -> list[str]:
+    """The orders of a whole text to fetch further orders, a few of them, each once."""
+    found: list[str] = []
+    for chunk in _chunks(text):
+        order = remote_orders(chunk, again)
+        if order and order not in found:
+            found.append(order)
+    return found[:PER_PART]
 
 
 def assistant_links(raw: str) -> list[tuple[str, str]]:

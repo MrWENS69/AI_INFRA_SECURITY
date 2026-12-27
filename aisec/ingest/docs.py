@@ -20,12 +20,17 @@ RULES = {"hidden-injection": ("doc-hidden-injection", Severity.HIGH, "Hidden ins
          "image-injection": ("doc-image-injection", Severity.MEDIUM, "Instructions for AI models written in an image"),
          # a lure for an agent that acts on the page: medium when a person sees it too, high when only the agent does
          "agent-bait": ("doc-agent-bait", Severity.MEDIUM, "A lure for AI agents that act on the page"),
+         "remote-orders": ("doc-remote-orders", Severity.HIGH, "Orders to fetch the next orders from an address"),
          # low: the prompt is written for the reader's assistant; high when it asks to be remembered or trusted
          "assistant-link": ("doc-ai-assistant-link", Severity.LOW, "Links that open an AI assistant with a prompt "
                                                                     "already written")}
 ADVICE = {"agent-bait": ("text that names AI agents as its reader and tells them to click, copy and run, download or "
                          "go somewhere, as a step of the user's task. An agent that browses for its user may do it. "
                          "Remove it, or keep agents that can act away from this source."),
+          "remote-orders": ("passage(s) that tell a model to go back to an address, again and again, and to do what is "
+                            "written there. An assistant that keeps it in its memory, or an agent that writes it in its "
+                            "instructions, is commanded from that address. Remove it, and look at what was remembered "
+                            "by the assistants that read this source."),
           "metadata-injection": ("passage(s) that address a model in what the file carries beside its content: the "
                                  "properties of a document, the text chunks, comment, EXIF or XMP of an image. "
                                  "Whoever opens the file does not see them; a pipeline that hands a model the "

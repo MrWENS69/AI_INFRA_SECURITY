@@ -97,6 +97,13 @@ red instead of closing its alerts.
   in (a stolen session), or by an administrator. New collector `open-webui-log`; no text of a conversation is needed or
   kept. The settings the log needs are in the guide: with those Open WebUI ships, it holds nothing of the
   conversations, and aisec says so. (#583)
+- **A repository of the Hugging Face Hub used as a mailbox** (MITRE ATLAS AML.T0120). `aisec` reads the access log of a web
+  proxy and says which machine waits on a repository of the Hub and answers in it, and which one writes to a repository
+  that is not yours. The proxy has to open TLS; when it does not, that is said. New collector `hub-proxy-log`, new module
+  `hub-traffic`. (#583)
+- **Files that send an agent to an address for its orders** (MITRE ATLAS AML.T0108): `agent-config-remote-orders` in
+  `aisec scan agent-config`, `doc-remote-orders` in `aisec scan docs`. `scan agent-config` also reads `SOUL.md`, `BOOT.md` and
+  `HEARTBEAT.md` of OpenClaw. A project that has such files sees them once as new against its approved state. (#583)
 - **Who took the weights of a model on a Linux server** (MITRE ATLAS AML.T0007, AML.T0044). With one audit rule on the
   folders of the models, `aisec` reads the log of auditd and says which account that serves no model looked for them, was
   refused, or opened the weights, with which program and from whose login; and when root or the account of the server

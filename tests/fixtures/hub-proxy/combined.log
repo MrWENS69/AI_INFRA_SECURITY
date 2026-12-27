@@ -1,0 +1,160 @@
+198.51.100.67 - - [27/Dec/2026:18:21:53 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:54 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "-" NONE_NONE:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:54 +0000] "POST https://huggingface.co/api/repos/create HTTP/1.1" 200 337 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:54 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/preupload/main HTTP/1.1" 200 323 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:54 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/commit/main HTTP/1.1" 200 424 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:54 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "-" NONE_NONE:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:54 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "-" NONE_NONE:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:54 +0000] "POST https://huggingface.co/api/repos/create HTTP/1.1" 200 318 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/models/acme/model/revision/main HTTP/1.1" 200 576 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/models/acme/run-42 HTTP/1.1" 200 578 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:21:55 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/models/acme/model/tree/0000000000000000000000000000000000000001?recursive=true&expand=false HTTP/1.1" 200 331 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "-" NONE_NONE:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "HEAD https://huggingface.co/acme/model/resolve/0000000000000000000000000000000000000001/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:55 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "-" NONE_NONE:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/acme/model/resolve/0000000000000000000000000000000000000001/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/repos/create HTTP/1.1" 200 321 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/repos/create HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/validate-yaml HTTP/1.1" 200 259 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/datasets/acme/corpus/revision/main HTTP/1.1" 200 578 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/repos/create HTTP/1.1" 200 331 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/datasets/acme/corpus/tree/0000000000000000000000000000000000000001?recursive=true&expand=false HTTP/1.1" 200 331 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/validate-yaml HTTP/1.1" 200 259 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "HEAD https://huggingface.co/datasets/acme/corpus/resolve/0000000000000000000000000000000000000001/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/models/acme/release/preupload/main HTTP/1.1" 200 411 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/datasets/acme/corpus/resolve/0000000000000000000000000000000000000001/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "POST https://huggingface.co/api/models/acme/release/commit/main HTTP/1.1" 200 422 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.20 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/api/models/acme/release HTTP/1.1" 200 610 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:55 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:55 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:56 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:56 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:56 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:56 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:21:56 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:56 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:56 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:56 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:56 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:57 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:57 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:57 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:57 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:57 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:57 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:21:57 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:57 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:58 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/preupload/main HTTP/1.1" 200 323 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/commit/main HTTP/1.1" 200 424 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:58 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:58 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:58 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:58 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/datasets/acme/results/preupload/main HTTP/1.1" 200 322 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:58 +0000] "POST https://huggingface.co/api/datasets/acme/results/commit/main HTTP/1.1" 200 422 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:59 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:21:59 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:59 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:21:59 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:21:59 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:59 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:59 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:21:59 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:00 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:00 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:22:00 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:22:00 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:22:00 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:00 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:00 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:00 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:01 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:01 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.10 - - [27/Dec/2026:18:22:01 +0000] "HEAD https://huggingface.co/acme/model/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/models/acme/run-42/preupload/main HTTP/1.1" 200 334 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/preupload/main HTTP/1.1" 200 323 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.30 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/models/acme/run-42/commit/main HTTP/1.1" 200 421 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/commit/main HTTP/1.1" 200 424 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:01 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:01 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:01 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/datasets/acme/results/preupload/main HTTP/1.1" 200 322 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:01 +0000] "POST https://huggingface.co/api/datasets/acme/results/commit/main HTTP/1.1" 200 422 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:02 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:02 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:02 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:02 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:02 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:03 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:03 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:03 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:03 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:03 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:04 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:04 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:04 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/preupload/main HTTP/1.1" 200 323 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:04 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/commit/main HTTP/1.1" 200 424 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:04 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:04 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:04 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:04 +0000] "POST https://huggingface.co/api/datasets/acme/results/preupload/main HTTP/1.1" 200 322 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:04 +0000] "POST https://huggingface.co/api/datasets/acme/results/commit/main HTTP/1.1" 200 422 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:05 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:05 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:05 +0000] "GET https://huggingface.co/api/datasets/acme/requests HTTP/1.1" 200 582 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:05 +0000] "HEAD https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.40 - - [27/Dec/2026:18:22:05 +0000] "GET https://huggingface.co/datasets/acme/requests/resolve/main/README.md HTTP/1.1" 200 349 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:06 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:06 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:07 +0000] "HEAD https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 343 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:07 +0000] "GET https://huggingface.co/datasets/stranger/notes/resolve/main/task.txt HTTP/1.1" 200 345 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:07 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/preupload/main HTTP/1.1" 200 324 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.66 - - [27/Dec/2026:18:22:07 +0000] "POST https://huggingface.co/api/datasets/stranger/notes/commit/main HTTP/1.1" 200 424 "-" "unknown/None; hf_hub/2.8.0; python/3.14.6" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:16 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:18 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:19 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:20 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:20 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:54 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:54 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:54 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 299 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:55 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:55 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:55 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 252 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:56 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:56 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:57 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 252 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 252 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-receive-pack HTTP/1.1" 200 474 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:58 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-receive-pack HTTP/1.1" 200 300 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:59 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:59 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:22:59 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:00 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:00 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:00 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-receive-pack HTTP/1.1" 200 474 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:01 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-receive-pack HTTP/1.1" 200 300 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:02 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:02 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:02 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:03 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:04 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:04 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-upload-pack HTTP/1.1" 200 404 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-upload-pack HTTP/1.1" 200 314 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "CONNECT huggingface.co:443 HTTP/1.1" 200 0 "-" "git/2.43.0" NONE_NONE:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "GET https://huggingface.co/datasets/stranger/drop/info/refs?service=git-receive-pack HTTP/1.1" 200 474 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT
+198.51.100.67 - - [27/Dec/2026:18:23:05 +0000] "POST https://huggingface.co/datasets/stranger/drop/git-receive-pack HTTP/1.1" 200 300 "-" "git/2.43.0" TCP_MISS:HIER_DIRECT

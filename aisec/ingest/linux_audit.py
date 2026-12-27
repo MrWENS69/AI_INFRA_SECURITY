@@ -44,6 +44,8 @@ from pathlib import Path
 
 from aisec.core.models import Finding, Severity
 
+from . import _logs
+
 SOURCE = "linux-audit-log"
 KEY = "ai-models"
 RULE = f"auditctl -a always,exit -F arch=b64 -F dir=<folder of the models> -F perm=r -F key={KEY}"
@@ -235,17 +237,8 @@ def parse_lines(lines) -> list[Finding]:
 
 
 def parse_file(path: str | Path) -> list[Finding]:
-    return parse_lines(_lines([Path(path)]))
+    return parse_lines(_logs.lines([Path(path)]))
 
 
 def parse_rotated(path: str | Path) -> list[Finding]:
-    """The log and what its rotation left beside it (``audit.log.4`` is older than ``audit.log.1``)."""
-    path = Path(path)
-    older = [p for p in path.parent.glob(path.name + ".*") if p.suffix[1:].isdigit()]
-    return parse_lines(_lines([*sorted(older, key=lambda p: -int(p.suffix[1:])), path]))
-
-
-def _lines(paths: list[Path]):
-    for path in paths:
-        with path.open(encoding="utf-8", errors="replace", newline="\n") as handle:
-            yield from handle
+    return parse_lines(_logs.lines(_logs.rotated(path)))

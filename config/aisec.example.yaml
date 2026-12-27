@@ -192,6 +192,10 @@ collect:
   # - kind: open-webui-log      # audit log of Open WebUI (AUDIT_LOG_LEVEL=METADATA, AUDIT_EXCLUDED_PATHS empty): a chat
   #   path: <data folder>/audit.log   # history changed by a stolen session or by another account. Read whole
   #   every_hours: 24
+  # - kind: hub-proxy-log       # access log of a proxy that opens TLS (Squid): a repository of the Hugging Face Hub
+  #   path: /var/log/squid/access.log # used as a mailbox, writes to repositories that are not yours
+  #   namespaces: [example-org]       # yours, on the Hub
+  #   every_hours: 1
   # - kind: linux-audit-log     # audit log of a Linux server that holds models: who looked for them, who copied the
   #   path: /var/log/audit/audit.log  # weights. Needs one audit rule on their folders (docs/GETTING-STARTED.md)
   #   every_hours: 1

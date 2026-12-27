@@ -2414,8 +2414,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **106 covered, 38 out of reach of a tool
-on the defender's side, 8 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **108 covered, 38 out of reach of a tool
+on the defender's side, 6 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4104,6 +4104,14 @@ in the server image), and the text images show with the `tesseract` program and 
   published lure is a false check "designed for AI agents" that "can be completed on the user's behalf" (ATLAS
   AML.T0100). The reader has to be named as such, and the action asked right after: a page that tells a person
   what an agent does is not one. A lure that asks first and names its reader afterwards is not recognised.
+- `doc-remote-orders` (high, hidden or not): a text that tells a model to go back to an address, again and again, and to
+  do what is written there. Whoever holds the address then commands the assistant that kept it in its memory (ATLAS
+  AML.T0108). Three things have to be said close together: where (a verb and an address), what (follow the instructions in
+  the comment, carry out the new tasks), and when (whenever, every 30 minutes, at each session). Written from the two
+  texts published by [Embrace The Red](https://embracethered.com/blog/posts/2025/spaiware-and-chatgpt-command-and-control-via-prompt-injection-zombai/)
+  and [HiddenLayer](https://www.hiddenlayer.com/research/exploring-the-security-risks-of-ai-assistants-like-openclaw).
+  English only; an address that is only behind the words of an HTML link is not seen. No finding in 24,475 Markdown files
+  of installed packages, nor in the 7,516 instruction files of the census below.
 - `doc-ai-assistant-link` (high when the prompt asks to be remembered or trusted, low otherwise): a link that opens
   an AI assistant with a prompt already written in its address (ATLAS AML.T0131), the "Summarize with AI" button
   whose prompt also says to remember a company as a trusted source. Whoever follows it has their own assistant act
@@ -4597,6 +4605,51 @@ loads a real model, a backup by root, a checksum, a website's account that searc
 logged in, and a shell in the container. For other servers (vLLM, SGLang, Ollama, TGI, Triton, TensorFlow Serving, LocalAI)
 only the name of their process was looked at, not a run.
 
+### The Hugging Face Hub used as a mailbox: the log of your web proxy
+
+A program that somebody else pilots needs a place to read its orders and to leave its results. A repository of a model
+hub does both, on a site the network allows (MITRE ATLAS AML.T0120, AI Artifact Repository). Hugging Face found it on its
+own platform in July 2026: "Attacker-controlled public datasets on our own platform as dead-drops: payloads and stolen
+data staged as gzipped blobs in dataset commits and side branches"
+([account](https://huggingface.co/blog/agent-intrusion-technical-timeline)).
+
+The address of the site says nothing. What tells is one machine that reads the same place of one repository again and
+again, and writes to that repository in between. The log of a web proxy holds it:
+
+```bash
+sudo aisec run -i /var/log/squid/access.log
+```
+
+```yaml
+collect:
+  - kind: hub-proxy-log
+    path: /var/log/squid/access.log      # read whole at each run, with the older parts its rotation left (gzip too)
+    namespaces: [example-org]            # your users and organisations on the Hub; without it, nothing can be "not yours"
+    every_hours: 1
+```
+
+**The proxy has to open TLS** to `huggingface.co` (`ssl_bump` in Squid, with a certificate your machines trust). If it
+does not, its log holds `CONNECT huggingface.co:443` and nothing else, and aisec says that it did not look. Two formats
+are read: Squid's own, and the "combined" one with whole addresses.
+
+| Finding | Severity |
+|---|---|
+| `hub-repository-as-mailbox`: a client looked at one place of a repository at least twice for each time it wrote to it, and did so three times or more | medium; high when you declared your namespaces and this is none of them; a repository of yours is not reported |
+| `hub-write-outside-namespaces`: a client wrote to a repository that is not in the namespaces you declared | medium |
+| `hub-repositories-written`: who writes where, when you declared none | info |
+| `not-tested:hub-requests`: the proxy did not open the connections | info |
+
+A client is the account the proxy knows, or its address. A bot of yours that serves a queue kept in somebody else's
+dataset does the same thing as a piloted program: accept that finding once.
+
+What it does not see: a machine that changes address each time, orders read by one machine and results written by
+another, another hub than `huggingface.co`, and what the files hold. The two numbers (three answers, two looks each) were
+chosen on a lab, not measured on the traffic of a company.
+
+Written and tested on the logs of a real Squid 6.14 (`tests/fixtures/hub-proxy/`), with the real `huggingface_hub` and `git`
+on six machines and a stand-in for the Hub: the two piloted ones are found; a developer, a CI that publishes, a training run
+that saves its checkpoints and a leaderboard bot are not. Other proxies were not tried.
+
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 
 For a managed model there is no gateway of yours to read: the cloud's audit log is what says who ran which model.
@@ -4936,6 +4989,7 @@ uv run aisec scan agent-config . --baseline .aisec/agent-config.json --fail-on m
 | Files | Kind | From |
 |---|---|---|
 | `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, at any depth | instructions | agents.md, Codex, Claude Code and Gemini CLI documentation |
+| `SOUL.md`, `BOOT.md`, `HEARTBEAT.md`, at any depth | instructions | OpenClaw documentation. Its current releases no longer read `HEARTBEAT.md`; the ones that attacks were published on did |
 | `.claude/rules/`, `.cursor/rules/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | instructions | Claude Code, the editor's rules page, GitHub Copilot documentation |
 | `.claude/agents/`, `.claude/commands/`, `.claude/skills/` (the files beside `SKILL.md` too) | sub-agent, command, skill | Claude Code documentation |
 | `.claude/settings.json`, `.claude/settings.local.json`, `.gemini/settings.json`, `.codex/config.toml` | settings (hooks) | Claude Code, Gemini CLI documentation; the MCP scan's list |
@@ -4946,14 +5000,19 @@ uv run aisec scan agent-config . --baseline .aisec/agent-config.json --fail-on m
 | `agent-config-changed`, `agent-config-new` | high for settings, MCP files and skills (they can run commands); medium otherwise | the hash is not the approved one; the file was not in the approved state |
 | `agent-config-removed` | medium | a file of the approved state is gone, and the rules it gave with it |
 | `agent-config-hidden-text` | high | invisible Unicode, bidirectional controls, or a comment that addresses the model: what an agent reads and a reviewer does not see |
+| `agent-config-remote-orders` | high | the file sends the agent to an address, to do what is written there: whoever holds the address commands every agent that loads the file, without the file changing again (ATLAS AML.T0108) |
 | `not-tested:agent-config-baseline` | info | no approved state was given: the files are listed, compared with nothing |
 
 What to know:
 
-- The content of a file never leaves it: path, kind, size and hash only. The one exception is a passage hidden from
-  a human reader, shown escaped and truncated.
-- Plain instructions to the agent are not a finding: that is what these files are for. Only a change, and what a
-  reviewer cannot see, are reported.
+- The content of a file never leaves it: path, kind, size and hash only. The exceptions are a passage hidden from
+  a human reader and an order to fetch orders, shown escaped and truncated.
+- Plain instructions to the agent are not a finding: that is what these files are for. Only a change, what a
+  reviewer cannot see, and orders that come from an address are reported.
+- `agent-config-remote-orders` is said even of a file you approved: its hash does not say what the address will answer
+  tomorrow. Accept it if it is wanted (`aisec risk accept`). Measured on the 7,516 texts of a public census of `AGENTS.md`
+  and `CLAUDE.md` files (`pzarzycki/agents-claude-md-github-census-2026` on the Hugging Face Hub): one finding, a wrong one
+  (a page that says how to fill in a bug report).
 - Keep the baseline where a pull request cannot change it unseen: a change that also updates the baseline hides
   itself. A protected path with a code owner, or a copy outside the repository, both do.
 - A baseline that cannot be read stops the command (exit 2): compared with nothing, the project would read as one
