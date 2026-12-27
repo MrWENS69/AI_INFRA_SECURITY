@@ -20,9 +20,8 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
-import yaml
-
 from aisec.core.models import Finding
+from aisec.core.targets import BadTarget, read_mapping, read_text
 
 STATUS = "accepted-as-code"
 
@@ -43,17 +42,22 @@ class Entry:
 
 
 def load(path: str | Path) -> list[Entry]:
-    data = yaml.safe_load(Path(path).read_text()) or {}
+    data = read_mapping(path, "a file of accepted risks (a mapping with an `accepted` list)") if read_text(path).strip() else {}
     out = []
     for i, e in enumerate(data.get("accepted") or []):
+        if not isinstance(e, dict):
+            raise BadTarget(f"{path}: entry {i + 1} is not a mapping (rule, resource, reason, by)")
         missing = [k for k in ("rule", "resource", "reason", "by") if not str(e.get(k) or "").strip()]
         if missing:
-            raise ValueError(f"{path}: entry {i + 1} misses {', '.join(missing)}")
+            raise BadTarget(f"{path}: entry {i + 1} misses {', '.join(missing)}")
         if str(e["rule"]).strip() in ("*", "^", "^.*", "^.*$", ".*") or str(e["resource"]).strip() in ("*", "**"):
-            raise ValueError(f"{path}: entry {i + 1} would accept everything: name the rule and the resource")
+            raise BadTarget(f"{path}: entry {i + 1} would accept everything: name the rule and the resource")
         until = e.get("until")
         if isinstance(until, str):
-            until = date.fromisoformat(until)
+            try:
+                until = date.fromisoformat(until)
+            except ValueError:
+                raise BadTarget(f"{path}: entry {i + 1}: until is a date, YYYY-MM-DD") from None
         out.append(Entry(str(e["rule"]), str(e["resource"]), str(e["reason"]), str(e["by"]), until,
                          str(e.get("source") or "")))
     return out

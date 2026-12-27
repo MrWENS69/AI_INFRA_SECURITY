@@ -26,6 +26,7 @@ import yaml
 
 from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
+from aisec.core.targets import BadTarget, NothingThere
 from aisec.paths import FORMAT, IRSA_ANNOTATION, combine, netpol
 
 GKE_NODE_POOL_LABEL = "cloud.google.com/gke-nodepool"   # the node pool's name, on every GKE node
@@ -223,6 +224,28 @@ def gatekeeper_service_namespaces(configurations: list[dict]) -> set[str]:
             if (ns := ((w.get("clientConfig") or {}).get("service") or {}).get("namespace", ""))}
 
 
+def _context(path: Path, name: str | None) -> tuple[dict, dict, dict]:
+    """The context asked for, its cluster, and the whole kubeconfig. An empty one is what kubectl leaves behind when
+    the last cluster is deleted."""
+    try:
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError):
+        cfg = None
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("contexts") or [], list):
+        raise BadTarget(f"{path} is not a kubeconfig")
+    contexts = {c.get("name"): c.get("context") for c in cfg.get("contexts") or [] if isinstance(c, dict)}
+    asked = name or cfg.get("current-context")
+    if not contexts.get(asked):
+        known = ", ".join(sorted(map(str, contexts))) or "none"
+        raise BadTarget(f"{path} has no context {asked!r} (it has: {known})" if asked else
+                        f"{path} says no current context: give one with --context (it has: {known})")
+    ctx = contexts[asked]
+    cluster = next((c["cluster"] for c in cfg.get("clusters") or [] if c.get("name") == ctx.get("cluster")), None)
+    if not (cluster or {}).get("server"):
+        raise BadTarget(f"{path}: the context {asked!r} names a cluster that the file does not describe")
+    return ctx, cluster, cfg
+
+
 class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
                  session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
@@ -238,10 +261,11 @@ class K8sRecon:
         if in_cluster or (not kubeconfig and not default.is_file() and in_cluster_available(sa_dir)):
             self._in_cluster(sa_dir)
             return
-        cfg = yaml.safe_load(Path(kubeconfig or default).expanduser().read_text())
-        ctx_name = context or cfg.get("current-context")
-        ctx = next(c["context"] for c in cfg["contexts"] if c["name"] == ctx_name)
-        cluster = next(c["cluster"] for c in cfg["clusters"] if c["name"] == ctx["cluster"])
+        path = Path(kubeconfig or default).expanduser()
+        if not path.is_file():
+            raise NothingThere(f"no kubeconfig at {path}: give one with --kubeconfig, or run `kubectl proxy` and pass "
+                               "--api http://127.0.0.1:8001")
+        ctx, cluster, cfg = _context(path, context)
         user = next((u["user"] for u in cfg.get("users", []) if u["name"] == ctx.get("user")), {})
         self.server = cluster["server"].rstrip("/")
         if cluster.get("insecure-skip-tls-verify"):
@@ -260,7 +284,7 @@ class K8sRecon:
         elif user.get("client-certificate-data"):
             self.session.cert = (self._tmp(user["client-certificate-data"]), self._tmp(user["client-key-data"]))
         elif user.get("exec") or user.get("auth-provider"):
-            raise ValueError("this kubeconfig uses an auth plugin: run `kubectl proxy` and pass --api http://127.0.0.1:8001")
+            raise BadTarget("this kubeconfig uses an auth plugin: run `kubectl proxy` and pass --api http://127.0.0.1:8001")
         if self.not_verified:
             # a bearer token is given to whoever answers; a client certificate is not (its key never leaves)
             self.not_verified["token"] = bool(user.get("token"))

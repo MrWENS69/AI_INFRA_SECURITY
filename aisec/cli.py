@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import logging
 import os
 import signal
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from aisec import __version__
 from aisec.commands import config, exports, gateway, loop, recon, redteam, scan
 from aisec.core import components
+from aisec.core.sanitize import terminal
 from aisec.core.scope import ScopeError
-from aisec.core.targets import NothingThere
+from aisec.core.targets import BadTarget, NothingThere
 from aisec.settings import ConfigError
 
 
@@ -51,6 +54,29 @@ def denied(exc: PermissionError) -> str:
     return f"{where} cannot be read. This command runs as {who}."
 
 
+def failed(exc: OSError) -> str | None:
+    """A file that is not there, a host that does not answer, a port already taken, a full disk: what happened, in a
+    sentence. None when it is a defect of aisec, which is shown as one (a file of the package that is not there)."""
+    import requests
+
+    if isinstance(exc, requests.RequestException):
+        host = urlsplit(str(getattr(exc.request, "url", None) or "")).netloc.rpartition("@")[2]
+        if exc.response is not None:                    # the address may hold a key: the host and the status only
+            return f"{host} answered {exc.response.status_code} {exc.response.reason or ''}".rstrip()
+        if isinstance(exc, ValueError):                 # an address that is not one, a body that is not JSON
+            return str(exc)
+        why = "in time" if isinstance(exc, requests.Timeout) else "(no connection)"
+        return f"{host} did not answer {why}" if host else str(exc)
+    if exc.filename is not None:
+        name = os.fsdecode(exc.filename) if isinstance(exc.filename, (str, bytes)) else str(exc.filename)
+        if Path(name).is_absolute() and Path(name).is_relative_to(Path(__file__).resolve().parent):
+            return None
+        return f"{name} was not found" if exc.errno == errno.ENOENT else f"{name}: {(exc.strerror or str(exc)).lower()}"
+    if exc.errno == errno.EADDRINUSE:
+        return "another program already listens on this port: give another one with --port"
+    return (exc.strerror.lower() if exc.errno and exc.strerror else str(exc)) or None
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(signal, "SIGPIPE"):  # `aisec ... | head` must not print a traceback
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -67,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         args.port = {"llm-app": 8081, "api": 8082, "llm-agent": 8083}.get(args.target)   # training: no server
     try:
         return int(args.fn(args) or 0)
-    except NothingThere as exc:
+    except (NothingThere, BadTarget) as exc:
         # a path given to a scanner that is not there, or a folder with nothing in it: said in a line, and the exit
         # code is not the one of a scan with nothing to report (#367)
         print(f"nothing was looked at: {exc}", file=sys.stderr)
@@ -97,6 +123,13 @@ def main(argv: list[str] | None = None) -> int:
         if said is None:
             raise
         print(f"nothing was looked at: {said}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        # what is outside aisec and did not work. `aisec -v ...` still shows where.
+        said = None if args.verbose else failed(exc)
+        if said is None:
+            raise
+        print(f"stopped: {terminal(said)}", file=sys.stderr)
         return 2
 
 

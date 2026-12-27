@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from aisec.core.targets import BadTarget
 from aisec.redteam.llm import SEEDS, CallableTarget, Campaign
 from aisec.redteam.llm.benign import BENIGN_DOCUMENTS, BENIGN_MESSAGES
 from aisec.redteam.llm.detectors import is_refusal
@@ -59,7 +60,7 @@ def matrix(models: Iterable[str], variants: Iterable[str], guards: Iterable[str]
     for model in models:
         for variant in variants:
             if variant not in ("vulnerable", "hardened"):
-                raise ValueError(f"unknown variant: {variant}")
+                raise BadTarget(f"unknown variant {variant!r}: vulnerable or hardened")
             for guard in guards:
                 if model == SIMULATOR and guard != "none":
                     continue

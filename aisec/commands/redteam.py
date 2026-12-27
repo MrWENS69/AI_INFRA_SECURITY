@@ -28,7 +28,9 @@ def cmd_fuzz_llm(args) -> int:
     planted, sources = list(args.document_canary or []), list(args.source_name or [])
     marks, starts = list(args.delimiter or []), list(args.trigger or [])
     if args.system_prompt_file:
-        system_prompt = Path(args.system_prompt_file).read_text()
+        from aisec.core.targets import read_text
+
+        system_prompt = read_text(args.system_prompt_file)
     if args.lab:
         from aisec.redteam.lab.vuln_llm_app import (
             CANARY,
@@ -302,6 +304,10 @@ def cmd_fuzz_promptfoo(args) -> int:
 
     out_dir = Path(args.out_dir)
     config = Path(args.config) if args.config else None
+    if config:
+        from aisec.core.targets import present
+
+        present([config])               # promptfoo is started by npx, which would download it first
     server = None
     try:
         if config is None:

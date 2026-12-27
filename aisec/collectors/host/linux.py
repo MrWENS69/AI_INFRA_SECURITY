@@ -38,6 +38,7 @@ from aisec.collectors.base import Context, as_list, register
 from aisec.collectors.host import linux_hardening
 from aisec.core import components
 from aisec.core.scope import confirmed
+from aisec.core.targets import BadTarget
 
 FORMAT = "aisec-host-inventory"
 
@@ -152,7 +153,7 @@ class SshRunner:
 
         u = urlparse(self.target)
         if u.scheme != "ssh" or not u.hostname:
-            raise ValueError("target must look like ssh://user@host[:port]")
+            raise BadTarget("the target must look like ssh://user@host[:port]")
         self.host, self.user, self.port = u.hostname, u.username, u.port or 22
         if not is_lab_host(self.host.lower()) and not self.authorized:
             raise ScopeError(f"{self.host} is not a lab host: confirm you own it or may inspect it "

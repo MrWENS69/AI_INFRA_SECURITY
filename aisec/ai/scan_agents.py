@@ -197,12 +197,34 @@ def _docstring_lines(text: str) -> set[int]:
             and isinstance(node.value.value, str) for n in range(node.lineno, (node.end_lineno or node.lineno) + 1)}
 
 
+def _names_in_code(text: str) -> str:
+    """The names a Python file uses, without what it only quotes: a rule that holds the word ``subprocess`` in a
+    pattern starts nothing. A string that is one name stays (``__import__("subprocess")``)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return text
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names += [f"{node.module or ''}.{alias.name}" for alias in node.names]
+        elif isinstance(node, ast.Attribute):
+            names.append(f"{_name(node.value)}.{node.attr}")
+        elif isinstance(node, ast.Name):
+            names.append(node.id)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and re.fullmatch(r"[\w.]{1,60}", node.value):
+            names.append(node.value)
+    return "\n".join(names)
+
+
 def launches(text: str, suffix: str) -> list[dict]:
     """Coding agents started with their approvals off, one per program and line. ``suffix``: "" for a command line."""
     if not _LAUNCH_HINT.search(text):
         return []
     starts = _STARTS.get(".js" if suffix in _JS else suffix)
-    if starts and not starts.search(text):
+    if starts and not starts.search(_names_in_code(text) if suffix == ".py" else text):
         return []
     # commented lines are emptied, not removed: the line numbers stay
     prose = _docstring_lines(text) if suffix == ".py" else set()

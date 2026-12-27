@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from aisec.core.models import Assessment, Finding, Proposal, Severity
+from aisec.core.targets import BadTarget
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -63,8 +64,12 @@ def _refusals(path: str) -> Iterator[None]:
     "attempt to write a readonly database", and `aisec run` ended in a traceback after a first run with sudo."""
     try:
         yield
-    except sqlite3.OperationalError as exc:
+    except sqlite3.DatabaseError as exc:
         file = Path(path)
+        if exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_NOTADB:
+            raise BadTarget(f"{path} is not a knowledge base of aisec") from None
+        if file.is_dir():
+            raise BadTarget(f"{path} is a folder, and the knowledge base is a file") from None
         asked = file if file.exists() else file.parent
         if exc.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_READONLY, sqlite3.SQLITE_CANTOPEN):
             raise
@@ -212,6 +217,11 @@ class KnowledgeBase:
         kb.path = str(file)
         kb.db = sqlite3.connect(file.resolve().as_uri() + "?mode=ro", uri=True)
         kb.db.row_factory = sqlite3.Row
+        with _refusals(kb.path):
+            tables = {row["name"] for row in kb.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if "runs" not in tables:            # an empty file, a database of something else
+            kb.db.close()
+            raise BadTarget(f"{path} is not a knowledge base of aisec")
         return kb
 
     def last_run(self) -> dict | None:

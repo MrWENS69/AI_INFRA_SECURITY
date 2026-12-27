@@ -1,6 +1,7 @@
 """aisec scan agents: dangerous switches in CrewAI, LangChain / LangGraph and AutoGen code and configuration."""
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 from conftest import FIXTURES
@@ -164,6 +165,11 @@ def test_an_install_script_written_in_the_manifest_and_files_outside_the_package
     ("h.py", '"""Never run claude --dangerously-skip-permissions here."""\nimport subprocess\n', []),
     ("i.js", "require('child_process').spawn('gemini', ['--approval-mode', 'plan']);\n", []),
     ("j.sh", "yarn --yolo\n", []),
+    # a table of a security tool: it quotes how a program is started, and starts nothing
+    ("k.py", 'import re\nSTARTS = re.compile("subprocess|Popen")\nBAD = {"claude": ("Claude", "--dangerously-skip-permissions")}\n', []),
+    ("l.py", 'from os import system\nsystem("claude --dangerously-skip-permissions -p x")\n', [2]),
+    ("m.py", '__import__("subprocess").run(["claude", "--dangerously-skip-permissions"])\n', [1]),
+    ("n.py", 'import asyncio\nasyncio.create_subprocess_exec("codex", "--yolo")\n', [2]),
 ])
 def test_code_that_starts_an_agent_with_its_approvals_off(tmp_path, name, text, lines):
     file = tmp_path / name
@@ -174,3 +180,10 @@ def test_code_that_starts_an_agent_with_its_approvals_off(tmp_path, name, text, 
         (f,) = ingest.parse(scan_agents.scan([file]))
         assert f.rule_id == "agent-fw-launched-unattended" and f.severity is Severity.MEDIUM
         assert not any(t.startswith("atlas-") for t in f.tags)      # in a project it is more often its author's choice
+
+
+def test_the_code_of_aisec_starts_no_agent_with_its_approvals_off():
+    """`aisec audit ai .` is the first command of the README, in this repository."""
+    package = Path(scan_agents.__file__).parents[1]
+    entries = scan_agents.scan([package])["files"]
+    assert not [i for e in entries for i in e["issues"] if i["kind"] == "launched-unattended"]

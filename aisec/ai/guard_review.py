@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from aisec.ai.guard import Guard, GuardResult
+from aisec.core.targets import BadTarget, read_text
 
 REDACTIONS = [  # (pattern, replacement): applied before an input is stored
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<aws-key>"),
@@ -48,9 +49,14 @@ class ReviewQueue:
         if not self.path.exists():
             return []
         latest: dict[str, dict] = {}
-        for line in self.path.read_text().splitlines():
+        for number, line in enumerate(read_text(self.path).splitlines(), 1):
             if line.strip():
-                e = json.loads(line)
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    e = None
+                if not isinstance(e, dict) or "id" not in e:
+                    raise BadTarget(f"{self.path}: line {number} is not an entry of a review queue")
                 latest[e["id"]] = {**latest.get(e["id"], {}), **e}  # later lines (labels) update earlier ones
         return list(latest.values())
 

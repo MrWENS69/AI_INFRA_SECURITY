@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 import requests
-import yaml
 
 from aisec.core.llm import LLM, NoLLM, extract_json
 from aisec.core.models import Finding, Severity
 from aisec.core.scope import check_target
+from aisec.core.targets import read_mapping
 
 
 @dataclass
@@ -85,7 +85,7 @@ LLM_SYSTEM = ("You help test an API in an authorized, isolated lab. Given an end
 
 def load_spec(path: str | Path) -> tuple[str | None, list[Operation]]:
     """Read an OpenAPI 3 spec (YAML or JSON). Returns (first server url, operations)."""
-    spec = yaml.safe_load(Path(path).read_text())
+    spec = read_mapping(path, "an OpenAPI description (a mapping, in YAML or JSON)")
     base = (spec.get("servers") or [{}])[0].get("url")
     ops: list[Operation] = []
     for path_, item in (spec.get("paths") or {}).items():

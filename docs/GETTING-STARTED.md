@@ -237,7 +237,11 @@ read: a file that is not there (the scanner step failed, or wrote somewhere else
 that is no scanner output. Such a run used to exit 0 with a line on the error output, so the gate of a
 pipeline passed with nothing to fail on. It still reports what it read, and the report lists the inputs it
 could not read ("Not read: inputs that could not be read"); the always-on mode's report of a cycle does the
-same for a file of its inbox.
+same for a file of its inbox. `-i` takes one or several files (`-i scans/*.json`) and can be repeated.
+
+Any command that is stopped by something outside aisec (a file that is not there or holds something else, a host that
+does not answer, a port already taken, a full disk) says it in a line and exits with 2. `aisec -v <command>` shows the
+traceback too, which is what a bug report needs.
 
 **The exit codes of the `aisec scan` commands.** They report; a pipeline decides with `--fail-on <severity>`,
 which makes any of them exit 1 when a finding reaches that severity.

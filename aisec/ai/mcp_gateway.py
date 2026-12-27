@@ -46,6 +46,7 @@ from urllib.parse import urlsplit
 from aisec.ai.guard import check_all
 from aisec.ai.mcp_scan import _INVISIBLE, _SECRET_VALUE, analyse_tool, hidden_tag_text, redact, tool_hash, visible
 from aisec.ai.mcp_texts import items_text, result_texts, strings
+from aisec.core.targets import BadTarget, NothingThere, read_json
 
 # signals of `aisec scan mcp` that only make sense as an attack on the model (same list as aisec.ingest.mcp.STRONG)
 POISONING = ("hidden-block", "conceals", "pre-call", "overrides", "smuggling", "shadowing", "exfiltration",
@@ -113,9 +114,12 @@ class Pins:
 
     def _read(self) -> dict:
         if self.path.is_file():
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            if data.get("format") != PINS_FORMAT:
-                raise ValueError(f"{self.path}: not an aisec MCP pin file")
+            try:
+                data = read_json(self.path)
+            except NothingThere as exc:
+                raise BadTarget(str(exc)) from None
+            if not isinstance(data, dict) or data.get("format") != PINS_FORMAT or not isinstance(data.get("servers"), dict):
+                raise BadTarget(f"{self.path}: not an aisec MCP pin file")
             return data
         return {"format": PINS_FORMAT, "servers": {}}
 
