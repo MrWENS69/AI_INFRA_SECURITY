@@ -32,6 +32,7 @@ writes one.
 | [`ai-data`](#ai-data) | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements), what an agent learns from, the updates of a federated learning | `scan-model`, `hf-models`, `scan-docs`, `scan-training` | read-only | - |
 | [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`, `open-webui-log` | read-only | - |
 | [`model-files`](#model-files) | the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights | `linux-audit-log` | read-only | `auditd` |
+| [`hub-traffic`](#hub-traffic) | the access log of a web proxy that opens TLS (Squid): a repository of the Hub used as a mailbox for orders and results, writes to repositories that are not yours | `hub-proxy-log` | read-only | - |
 | [`web`](#web) | TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only) | `recon-web` | active | - |
 | [`web-nuclei`](#web-nuclei) | the community's templates for known flaws and exposures, without the intrusive ones | `scan-nuclei` | active | `nuclei` |
 | [`web-zap`](#web-zap) | ZAP's passive scan of a site, in its pinned image | `zap-baseline` | active | `docker` or `podman` |
@@ -289,6 +290,25 @@ collect:
 collect:
   - kind: linux-audit-log
     path: /var/log/audit/audit.log
+    every_hours: 1
+```
+
+## hub-traffic
+
+**What the machines do on the Hugging Face Hub.** The access log of a web proxy that opens TLS (Squid): a repository of the Hub used as a mailbox for orders and results, writes to repositories that are not yours.
+
+- Collectors: `hub-proxy-log`
+- Mode: read-only
+- Profiles: none: `aisec modules enable hub-traffic`
+- The proxy has to open TLS to huggingface.co (ssl_bump in Squid): without it the log holds the name of the site only, and aisec says so. The right to read the log (group proxy on Debian and Ubuntu).
+
+`config.d/37-hub-traffic.yaml`:
+
+```yaml
+collect:
+  - kind: hub-proxy-log
+    path: /var/log/squid/access.log
+    # namespaces: [<your organisation on the Hub>]
     every_hours: 1
 ```
 

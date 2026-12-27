@@ -78,6 +78,7 @@
             "falco-log",
             "github-posture",
             "hf-models",
+            "hub-proxy-log",
             "intel",
             "kev-match",
             "linux-audit-log",
@@ -347,6 +348,78 @@
                       ]
                     }
                   }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "hub-proxy-log"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "namespaces": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
                 ]
               }
             },

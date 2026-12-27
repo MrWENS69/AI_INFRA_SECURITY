@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,6 +27,22 @@ def load(path: Path):
         return json.loads(text)
     except json.JSONDecodeError:
         return [json.loads(line) for line in text.split("\n") if line.strip()]
+
+
+def rotated(path: str | Path) -> list[Path]:
+    """A text log and what its rotation left beside it, the oldest first: ``audit.log.4``, ``access.log.2.gz``."""
+    path = Path(path)
+    older = {int(m[1]): p for p in path.parent.glob(path.name + ".*")
+             if (m := re.fullmatch(r"\.(\d+)(?:\.gz)?", p.name[len(path.name):]))}
+    return [*(older[n] for n in sorted(older, reverse=True)), path]
+
+
+def lines(paths: list[Path]):
+    """The lines of text logs, gzip or not, one file after the other."""
+    for path in paths:
+        opener = gzip.open if path.suffix == ".gz" else open
+        with opener(path, "rt", encoding="utf-8", errors="replace", newline="\n") as handle:
+            yield from handle
 
 
 def files(path: str | Path) -> list[Path]:

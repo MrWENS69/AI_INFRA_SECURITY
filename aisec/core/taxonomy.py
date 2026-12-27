@@ -50,6 +50,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
     "AML.T0092": "Manipulate User LLM Chat History", "AML.T0007": "Discover AI Artifacts", "AML.T0044": "Full AI Model Access",
+    "AML.T0108": "AI Agent", "AML.T0120": "AI Artifact Repository",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
@@ -86,6 +87,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # agent framework code and configuration (aisec scan agents)
     # the files that instruct coding agents, against their approved state (aisec scan agent-config)
     (r"^agent-config-(changed|new|removed)$", ("LLM03",), ("ASI04",), ("AML.T0081",)),
+    (r"^agent-config-remote-orders$", ("LLM01",), ("ASI01",), ("AML.T0108", "AML.T0081")),
     (r"^agent-config-hidden-text$", ("LLM01",), ("ASI01", "ASI04"), ("AML.T0081", "AML.T0051.001")),
     # a training run against its approved record (aisec scan training); ATLAS's words are in aisec/ai/training.py
     (r"^training-data-trigger-token$", ("LLM04",), (), ("AML.T0020", "AML.T0147.000", "AML.T0147")),
@@ -183,6 +185,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # ATLAS AML.T0100: "bait computer-using AI agents or AI web browsers and tools into taking unintended actions,
     # such as clicking buttons, copying code, downloading files, or navigating to specific web pages": a text that
     # names AI agents as its reader and asks for one of these
+    (r"^doc-remote-orders$", ("LLM01",), ("ASI01",), ("AML.T0108", "AML.T0051.001")),
     (r"^doc-agent-bait$", ("LLM01", "LLM06"), ("ASI01",), ("AML.T0100",)),
     # ATLAS AML.T0131: "craft links that open an AI assistant or agent with attacker-controlled input already
     # supplied", "through URL parameters (for example `?q=` or `?prompt=`)": such a link in a document
@@ -257,6 +260,10 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # through AI Artifact Collection"
     (r"^model-folders-searched$", (), (), ("AML.T0007",)),
     (r"^model-weights-(copied|read-by-other-account)$", (), (), ("AML.T0035", "AML.T0044")),
+    # the log of a web proxy (aisec/ingest/hub_proxy.py): a repository of the Hub read again and again and answered in; a
+    # write to a repository that is not yours, which is data that left
+    (r"^hub-repository-as-mailbox$", (), ("ASI10",), ("AML.T0120",)),
+    (r"^hub-write-outside-namespaces$", ("LLM02",), (), ()),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
@@ -330,7 +337,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
 AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|gcp-vertex-|dns-ai-|flow-ai-|"
-                     r"aws-sagemaker-|training-|federated-|chat-history-|web-(model-api|ollama|mcp|agent-card))")
+                     r"aws-sagemaker-|training-|federated-|chat-history-|hub-repository-as-mailbox|web-(model-api|ollama|mcp|agent-card))")
 
 
 def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:

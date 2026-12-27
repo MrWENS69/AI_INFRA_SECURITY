@@ -40,6 +40,7 @@ RULE_TEXTS = {
     "agent-config-changed": "A file that instructs coding agents changed since the approved state",
     "agent-config-hidden-text": "Text hidden from a human reader in a file that instructs coding agents",
     "agent-config-new": "A file that instructs coding agents was added since the approved state",
+    "agent-config-remote-orders": "A file that instructs agents sends them to an address for their orders",
     "agent-config-removed": "A file that instructs coding agents was removed since the approved state",
     # GitHub workflows
     "ci-agent-pwn-request": "An AI agent runs on pull request code with the rights of the base repository",
@@ -59,6 +60,10 @@ RULE_TEXTS = {
     # the audit log of a chat application
     "chat-history-other-account": "The chat history of an account was changed by another account",
     "chat-history-other-client": "The chat history of an account was changed by a client it uses nowhere else",
+    # the log of a web proxy
+    "hub-repositories-written": "The repositories of the Hugging Face Hub this network writes to",
+    "hub-repository-as-mailbox": "A machine waits on a repository of the Hugging Face Hub and answers in it",
+    "hub-write-outside-namespaces": "A write to a repository of the Hugging Face Hub that is not yours",
     # the audit log of Linux on the folders of the models
     "model-folders-searched": "An account that serves no model looked for the model files of a machine",
     "model-weights-copied": "The weights of a model were opened with a program that copies or sends files",

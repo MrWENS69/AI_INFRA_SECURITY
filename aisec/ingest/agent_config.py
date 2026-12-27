@@ -64,6 +64,19 @@ def parse(data: dict) -> list[Finding]:
                 remediation="Remove the hidden passages, and find out who added them: a reviewer could not see what "
                             "this file tells an agent to do.",
                 raw={"issues": issues}))
+        orders = f.get("remote_orders") or []
+        if orders:
+            out.append(Finding(
+                source="agent-config", rule_id="agent-config-remote-orders", severity=Severity.HIGH, resource=path,
+                location="", category="llm", cloud="", tags=["agent", "configuration", "command-and-control"],
+                title=f"A file that instructs agents sends them to an address for their orders: {path}",
+                description=("; ".join(f"\"{o}\"" for o in orders) + ". An agent loads this file at each session: whoever "
+                             "holds that address, or takes it over, tells it what to do from then on, with the rights the agent "
+                             "has, and without this file changing again."),
+                remediation="Find out who wrote it. If nobody knows, treat the agent as commanded by somebody else: stop it, look at "
+                            "what it did since the file changed, and renew the keys it could read. If it is wanted, copy the "
+                            "instructions into the project, where a change is reviewed.",
+                raw={"remote_orders": orders}))
     return out
 
 

@@ -6,10 +6,11 @@ the repository, and stays after the session that made it (MITRE ATLAS AML.T0081,
 "modifications to the system prompt, tampering with or replacing knowledge sources, modification to settings of
 connected tools").
 
-This module lists those files with their SHA-256, compares them with a baseline that was approved, and runs the
-hidden-text checks of the document scan on the ones a model reads as text. The content of a file never leaves it:
-path, kind, size and hash only. A passage hidden from a human reader is the one exception, shown escaped and
-truncated, as the document scan shows it: it is what the reader could not see.
+This module lists those files with their SHA-256, compares them with a baseline that was approved, and runs two checks
+of the document scan on the ones a model reads as text: text hidden from a human reader, and orders to fetch the next
+orders from an address (MITRE ATLAS AML.T0108: whoever holds the address then commands every agent that loads the file).
+The content of a file never leaves it: path, kind, size and hash only. The passages these checks find are the one
+exception, shown escaped and truncated, as the document scan shows them.
 
 The names are the ones each vendor documents:
 
@@ -22,6 +23,9 @@ The names are the ones each vendor documents:
   https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
 - ``GEMINI.md``, ``.gemini/settings.json``: the ``docs`` folder of https://github.com/google-gemini/gemini-cli
 - ``.cursor/rules/``: https://cursor.com/docs/context/rules
+- ``SOUL.md`` ("Loaded every session") and ``BOOT.md`` ("Optional checklist that runs when the Gateway starts") of
+  OpenClaw: https://docs.openclaw.ai/concepts/agent-workspace ; ``HEARTBEAT.md``, which its releases ran every 30 minutes
+  until it was retired. Its other files (``MEMORY.md``, ``USER.md``) are left out: the agent rewrites them every day
 - MCP configurations of a project: the list of ``aisec.ai.mcp_scan``, kept to the files that are about MCP or an
   agent only. The settings of an editor (``.vscode/settings.json``, ``.zed/settings.json``) are left out: they
   change for reasons that have nothing to do with an agent, and the MCP scan reads the servers they declare.
@@ -46,7 +50,8 @@ MAX_TEXT = 5 * 1024 * 1024
 
 # A file with one of these names instructs an agent wherever it is in the tree: the vendors read them in sub-folders
 # too, for the part of the project below.
-NAMES = {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"}
+NAMES = {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", "SOUL.md", "BOOT.md",
+         "HEARTBEAT.md"}
 # (folder, what the path below it starts with, what it ends with, kind). An empty end means any file below.
 UNDER = (
     (".claude", "rules/", "", "instructions"),
@@ -94,9 +99,21 @@ def _sha256(path: Path) -> str:
 
 
 def _hidden(path: Path, kind: str) -> list[dict]:
-    if kind not in TEXT_KINDS or path.suffix.lower() not in TEXT_SUFFIXES or path.stat().st_size > MAX_TEXT:
+    if not _is_text(path, kind):
         return []
     return [i for i in scan_docs.scan_file(path)["issues"] if i["kind"] in HIDDEN]
+
+
+def _is_text(path: Path, kind: str) -> bool:
+    return kind in TEXT_KINDS and path.suffix.lower() in TEXT_SUFFIXES and path.stat().st_size <= MAX_TEXT
+
+
+def _remote_orders(path: Path, kind: str) -> list[str]:
+    """The orders of a file to fetch further orders from an address. The agent loads the file at each session: it need not
+    say when."""
+    if not _is_text(path, kind):
+        return []
+    return scan_docs.remote_orders_of(path.read_text(encoding="utf-8", errors="replace"), again=True)
 
 
 def discover(root: Path, exclude: tuple[str, ...] = ()) -> list[tuple[str, Path, str]]:
@@ -139,7 +156,7 @@ def scan(root: str | Path, baseline: dict[str, str] | None = None, exclude: tupl
     """The inventory of the agent configuration files of a project and, with a baseline, what changed since."""
     present([root])      # a project that is not there is not a project with nothing to report
     files = [{"path": relative, "kind": kind, "sha256": _sha256(path), "size": path.stat().st_size,
-              "issues": _hidden(path, kind)} for relative, path, kind in discover(Path(root), tuple(exclude))]
+              "issues": _hidden(path, kind), "remote_orders": _remote_orders(path, kind)} for relative, path, kind in discover(Path(root), tuple(exclude))]
     inventory: dict = {"format": FORMAT, "collected_at": int(time.time()), "root": str(root), "files": files,
                        "baseline": None}
     if baseline is not None:

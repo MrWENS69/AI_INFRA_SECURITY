@@ -1209,6 +1209,16 @@ techniques:
     maturity: Realized
     uuid: f8d5be4e-b5f8-5b61-bdc9-3a8818327210
     object-type: technique
+  AML.T0108:
+    name: AI Agent
+    created-date: '2026-01-30'
+    modified-date: '2026-12-23'
+    platforms:
+    - Agentic AI
+    id: AML.T0108
+    maturity: Demonstrated
+    uuid: cf34558d-6970-51aa-a43e-d345b9cf7d38
+    object-type: technique
   AML.T0109:
     name: AI Supply Chain Rug Pull
     created-date: '2026-03-30'
@@ -1319,6 +1329,19 @@ techniques:
     id: AML.T0116
     maturity: Realized
     uuid: 5af07fd9-ea3e-50fb-a647-bc3709d595d8
+    object-type: technique
+  AML.T0120:
+    name: AI Artifact Repository
+    created-date: '2026-08-31'
+    modified-date: '2026-08-31'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    - Cyber
+    id: AML.T0120
+    maturity: Realized
+    uuid: 0df9e0d9-d33a-5192-8fb1-3a04572d2132
     object-type: technique
   AML.T0129:
     name: Triggers in Multimodal Inputs
@@ -2226,6 +2249,11 @@ relationships:
     - source: AML.T0103
       target: AML.TA0005
       relationship-type: achieves
+  AML.T0108:
+    achieves:
+    - source: AML.T0108
+      target: AML.TA0014
+      relationship-type: achieves
   AML.T0109:
     achieves:
     - source: AML.T0109
@@ -2295,6 +2323,11 @@ relationships:
     achieves:
     - source: AML.T0116
       target: AML.TA0002
+      relationship-type: achieves
+  AML.T0120:
+    achieves:
+    - source: AML.T0120
+      target: AML.TA0014
       relationship-type: achieves
   AML.T0129:
     achieves:
