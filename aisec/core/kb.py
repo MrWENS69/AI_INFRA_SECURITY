@@ -274,6 +274,16 @@ class KnowledgeBase:
                 (run_id, p.fingerprint, p.title, p.policy_kind, int(p.destructive), p.status, json.dumps(p.__dict__)))
             return int(cur.lastrowid)
 
+    def proposal_statuses(self) -> dict[tuple[str, str], str]:
+        """(fingerprint, title) -> status of every proposal. One that shares the fix of another has no row of its own,
+        only its title in ``also_for``: it is under ("", title)."""
+        out = {}
+        for row in self.db.execute("SELECT data, status FROM proposals WHERE data LIKE '%\"also_for\"%'"):
+            out.update({("", title): row["status"] for title in json.loads(row["data"]).get("also_for") or []})
+        for row in self.db.execute("SELECT fingerprint, title, status FROM proposals"):
+            out[row["fingerprint"], row["title"]] = row["status"]
+        return out
+
     def proposals(self, status: str | None = None) -> list[dict]:
         if status:
             rows = self.db.execute("SELECT id, run_id, fingerprint, title, policy_kind, destructive, status, data, "

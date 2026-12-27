@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import platform
 import sys
 from pathlib import Path
 
@@ -197,28 +196,20 @@ def cmd_recon_k8s(args) -> int:
 
 
 def cmd_recon_host(args) -> int:
-    from aisec.collectors.host.linux import HostRecon, LocalRunner, SshRunner
+    from aisec.collectors.host.linux import HostRecon, SshRunner, this_machine
     from aisec.ingest import host
 
     if not args.target and not args.local:
         print("give --target ssh://user@host or --local", file=sys.stderr)
         return 2
-    if args.local and platform.system() == "Windows":      # this machine is a Windows host (#397)
-        from aisec.collectors.host.windows import PowerShellRunner, WindowsRecon
-
-        runner = PowerShellRunner()
-        recon = WindowsRecon(runner, args.name or runner.host)
-    elif args.local:
-        runner = LocalRunner()
-        recon = HostRecon(runner, args.name or runner.host, private_interfaces=args.private_interface)
-    else:
-        runner = SshRunner(args.target, identity=args.identity, known_hosts=args.known_hosts,
-                           authorized=args.authorized)
-        recon = None
     try:
-        if recon is None:           # a remote host: Linux, or Windows with its own SSH server (#410)
+        if args.local:
+            recon = this_machine(args.name, args.private_interface)
+        else:                       # a remote host: Linux, or Windows with its own SSH server (#410)
             from aisec.collectors.host import windows
 
+            runner = SshRunner(args.target, identity=args.identity, known_hosts=args.known_hosts,
+                               authorized=args.authorized)
             recon = windows.remote(runner, args.name, args.os) or HostRecon(
                 runner, args.name or runner.host, private_interfaces=args.private_interface)
         inv = recon.collect()

@@ -59,6 +59,7 @@ class Config:
     accepted_risks: str | None = None                  # accepted risks as code (aisec/core/accepted.py)
     crown_jewels: list[str] = field(default_factory=list)  # assets that matter most: globs / namespace:<glob> (paths)
     radar: str | None = None                           # off | suggest (default) | enable-read-only (aisec/radar.py)
+    keep_runs: int | None = None                       # the files of how many cycles stay in out_dir (None: all)
     path: str | None = None                            # the main file this was loaded from; not a setting of it
 
     @classmethod
@@ -80,6 +81,8 @@ class CycleResult:
 
 
 _STAMP = re.compile(r"-\d{9,}$")
+_RUN_FILE = re.compile(r"(?:report|findings)-run(\d+)\.(?:md|html|json)")      # what a cycle writes in out_dir
+_COLLECTED = re.compile(r"(.+)-(\d{9,})\.\w+")                               # and a collector in out_dir/collect
 
 
 def origin(path: Path) -> str:
@@ -286,8 +289,34 @@ class Orchestrator:
         summary["gate"] = {"fail_on": self.config.fail_on, "failed": bool(exit_code)}
         (self.out / "latest-summary.json").write_text(json.dumps(summary, indent=2))
         self.kb.finish_run(run_id, summary)
+        self._delete_old_files(run_id)
         self.kb.log(run_id, "orchestrator", "cycle-finished", {"exit_code": exit_code})
         return CycleResult(run_id, summary, report_path, exit_code, proposals)
+
+    def _delete_old_files(self, run_id: int) -> None:
+        """With ``keep_runs``, the reports and the findings files of older cycles, and the older outputs of each
+        collector, are deleted from ``out_dir``. Only files that carry the names aisec gives them; the knowledge
+        base, the proposals and the processed inbox are left as they are."""
+        keep = self.config.keep_runs
+        if not keep:
+            return
+        old = [p for p in self.out.iterdir() if (m := _RUN_FILE.fullmatch(p.name)) and int(m[1]) <= run_id - keep]
+        outputs: dict[str, list[tuple[int, Path]]] = {}
+        folder = self.out / "collect"
+        for p in folder.iterdir() if folder.is_dir() else []:
+            if m := _COLLECTED.fullmatch(p.name):
+                outputs.setdefault(m[1], []).append((int(m[2]), p))
+        for files in outputs.values():                  # the last ones of each: other collectors read them again
+            old += [p for _, p in sorted(files)[:-keep]]
+        deleted = 0
+        for p in old:
+            try:
+                p.unlink()
+                deleted += 1
+            except OSError as exc:
+                log.warning("cannot delete %s: %s", p, exc)
+        if deleted:
+            self.kb.log(run_id, "orchestrator", "old-files-deleted", {"files": deleted, "keep_runs": keep})
 
     def _gate(self, ranked, drift) -> int:
         if not self.config.fail_on:
@@ -298,10 +327,15 @@ class Orchestrator:
 
     def _write_proposals(self, run_id: int, proposals: list[Proposal]) -> None:
         written: set[str] = set()  # the same policy text proposed for several findings is written once
+        said = self.kb.proposal_statuses()
+        news = 0
         for p in proposals:
             pid = self.kb.save_proposal(run_id, p)
-            self.kb.log(run_id, "remediation", p.status, {"proposal_id": pid, "title": p.title,
-                                                          "destructive": p.destructive})
+            before = said.get((p.fingerprint, p.title)) or said.get(("", p.title))
+            if before != p.status:               # the audit trail has the others already, unchanged
+                news += 1
+                self.kb.log(run_id, "remediation", p.status, {"proposal_id": pid, "title": p.title,
+                                                              "destructive": p.destructive})
             if not p.policy or p.policy in written:
                 continue
             written.add(p.policy)
@@ -311,6 +345,7 @@ class Orchestrator:
             header = (f"# {p.title}\n# proposal {pid} - {'REQUIRES APPROVAL' if p.destructive else 'non-destructive'}\n"
                       f"# verify: {p.verify}\n# dry-run first: custodian run --dryrun -s out/custodian <this file>\n")
             (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n")
+        self.kb.log(run_id, "remediation", "proposed", {"proposals": len(proposals), "new_or_changed": news})
 
     # ------------------------------------------------------------------
     def watch(self, interval: float = 3600, max_cycles: int | None = None, sleep: Callable[[float], None] = time.sleep,
@@ -330,7 +365,8 @@ class Orchestrator:
                 say(_cycle_line(cycles + 1, planned, len(files)))
             if files or collected or self.config.fuzz:
                 result = self.run_cycle(files + collected)
-                results.append(result)
+                if max_cycles is not None:     # without an end, nobody gets the list: it would only grow
+                    results.append(result)
                 done = inbox / "processed" / f"run{result.run_id}"
                 done.mkdir(parents=True, exist_ok=True)
                 for f in files:

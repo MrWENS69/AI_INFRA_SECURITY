@@ -238,7 +238,7 @@ def test_the_collector_runs_the_script_once_and_reads_its_json():
 
 def test_recon_host_local_on_a_windows_host(tmp_path, capsys, monkeypatch):
     text = (FIXTURES / "host" / "windows-server-2022-windows-raw.json").read_text()
-    monkeypatch.setattr("aisec.commands.recon.platform.system", lambda: "Windows")
+    monkeypatch.setattr("aisec.collectors.host.linux.platform.system", lambda: "Windows")
     monkeypatch.setattr(windows.PowerShellRunner, "run_script", lambda self, script: (0, text))
     out = tmp_path / "host.json"
     assert main(["recon", "host", "--local", "--name", "srv-2022", "--out", str(out)]) == 0

@@ -173,6 +173,77 @@ def test_watch_processes_inbox(tmp_path, fixtures):
     assert (inbox / "processed" / f"run{results[0].run_id}" / "semgrep.json").exists()
 
 
+def _cycles(tmp_path, fixtures, n, **settings):
+    config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), intel_dir=str(tmp_path / "intel"), **settings)
+    orchestrator = Orchestrator(config)
+    for _ in range(n):
+        orchestrator.run_cycle([fixtures / "trivy.json"])
+    return orchestrator
+
+
+def test_the_files_of_old_cycles_are_deleted_when_asked(tmp_path, fixtures):
+    folder = tmp_path / "out" / "collect"
+    folder.mkdir(parents=True)
+    ours = [folder / f"{name}-{1790000000 + i}.{ext}" for name, ext in (("web", "json"), ("web-1", "jsonl")) for i in range(4)]
+    others = [tmp_path / "out" / "report-run1.md.bak", tmp_path / "out" / "notes.md", folder / "web.json", folder / "notes-2026.json"]
+    for path in ours + others:
+        path.write_text("{}")
+    names = {p.name for p in (tmp_path / "out").iterdir()} | {"proposals"}
+    o = _cycles(tmp_path, fixtures, 5, keep_runs=2)
+    written = {p.name for p in (tmp_path / "out").iterdir()} - names
+    assert {n for n in written if "-run" in n} == {f"{kind}-run{run}.{ext}" for run in (4, 5) for kind, ext in
+                                                   (("report", "md"), ("report", "html"), ("findings", "json"))}
+    assert {"latest-report.md", "latest-report.html", "latest-summary.json"} <= written
+    assert [p for p in ours if p.exists()] == ours[2:4] + ours[6:8] and all(p.exists() for p in others)   # the last two of each
+    said = [json.loads(e["detail"]) for e in o.kb.events() if e["action"] == "old-files-deleted"]
+    assert sum(e["files"] for e in said) == 3 * 3 + 4 and {e["keep_runs"] for e in said} == {2}
+    assert len(o.kb.db.execute("SELECT id FROM runs").fetchall()) == 5                                    # the history stays
+
+
+def test_every_file_stays_by_default(tmp_path, fixtures):
+    _cycles(tmp_path, fixtures, 3)
+    assert len(list((tmp_path / "out").glob("*-run*.*"))) == 9
+
+
+def test_the_audit_trail_holds_a_proposal_once_until_its_status_changes(tmp_path, fixtures):
+    def of_proposals(kb):
+        return [e for e in kb.events() if e["agent"] == "remediation" and e["action"] != "proposed"]
+
+    o = _cycles(tmp_path, fixtures, 1)
+    first = len(of_proposals(o.kb))
+    assert first > 1
+    o.run_cycle([fixtures / "trivy.json"])
+    assert len(of_proposals(o.kb)) == first
+    counts = [json.loads(e["detail"]) for e in o.kb.events() if e["action"] == "proposed"]
+    assert sorted(c["new_or_changed"] for c in counts) == [0, first] and {c["proposals"] for c in counts} == {first}
+    o.kb.db.execute("UPDATE proposals SET status = 'approved' WHERE id = 1")      # a person decided
+    o.run_cycle([fixtures / "trivy.json"])
+    assert len(of_proposals(o.kb)) == first                                       # their decision has its own line
+
+
+def test_watch_without_an_end_keeps_no_result(tmp_path, fixtures, monkeypatch):
+    import gc
+
+    from aisec.orchestrator import CycleResult
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(inbox), intel_dir=str(tmp_path / "intel"))
+    alive = []
+
+    def next_scan(_):
+        gc.collect()
+        alive.append(sum(isinstance(o, CycleResult) for o in gc.get_objects()))
+        if len(alive) == 4:
+            raise KeyboardInterrupt
+        (inbox / "trivy.json").write_text((fixtures / "trivy.json").read_text())
+
+    before = sum(isinstance(o, CycleResult) for o in gc.get_objects())
+    with pytest.raises(KeyboardInterrupt):
+        Orchestrator(config).watch(interval=0, sleep=next_scan)
+    assert max(alive) - before <= 1
+
+
 # ---------------------------------------------------------------- notify
 class FakeSession:
     def __init__(self):

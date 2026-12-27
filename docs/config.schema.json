@@ -90,6 +90,13 @@
         "null"
       ]
     },
+    "keep_runs": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
     "llm_model": {
       "type": [
         "string",

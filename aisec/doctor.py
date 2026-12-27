@@ -107,7 +107,8 @@ def collector_needs(config_path: str | Path) -> list[tuple[str, str, str]]:
     """(collector name, kind, program) for the collectors a configuration schedules that need a program, the
     fragments of config.d/ included. A configuration that is missing or not valid gives none: it has its own check."""
     return [(name, spec["kind"], COLLECTOR_TOOLS[spec["kind"]])
-            for name, spec, _ in _scheduled(config_path) if spec["kind"] in COLLECTOR_TOOLS]
+            for name, spec, _ in _scheduled(config_path)
+            if spec["kind"] in COLLECTOR_TOOLS and not (spec["kind"] == "recon-host" and spec.get("target") == "local")]
 
 
 def _scheduled(config_path: str | Path) -> list[tuple[str, dict, str]]:

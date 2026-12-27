@@ -82,6 +82,9 @@ REFUSED = {
     "flag as a number": ("", COLLECT + "recon-web\n    url: https://example.com\n    authorized: 1\n", "takes true or false, and holds a number"),
     "campaign flag in quotes": ("fuzz:\n  - {kind: llm, authorized: 'no'}\n", "", r"fuzz\[0\]: `authorized` takes true or false"),
     "single value in a fragment": ("", "llm_provider: anthropic\n", r"10-a.yaml: `llm_provider` is a single value: it is set in aisec.yaml alone"),
+    "no cycle kept": ("keep_runs: 0\n", "", r"aisec.yaml: `keep_runs` takes a whole number, 1 or more, and holds a number"),
+    "half a cycle kept": ("keep_runs: 1.5\n", "", "`keep_runs` takes a whole number"),
+    "cycles kept, in quotes": ("keep_runs: '30'\n", "", "`keep_runs` takes a whole number, 1 or more, and holds a text"),
     "unknown key in a fragment": ("", "colect: []\n", r"10-a.yaml: unknown config keys: \['colect'\]"),
     "unknown key in the main file": ("colect: []\n", "", r"aisec.yaml: unknown config keys: \['colect'\]"),
     "unknown setting": ("", COLLECT + "recon-aws\n    regoin: eu-west-1\n", r"collect\[0\]: collector recon-aws: unknown keys \['regoin'\]"),
@@ -158,7 +161,8 @@ def test_every_setting_of_a_built_in_collector_has_a_type():
     read = {key for kind in base.BUILTIN for key in base.get(kind).keys}
     assert read - set(base.KEY_TYPES) == set(), "a new setting needs its type in aisec.collectors.base.KEY_TYPES"
     assert set(base.KEY_TYPES) - read == set(), "a type of no setting"
-    assert set(base.KEY_TYPES.values()) == set(base.EXPECTED)
+    of_the_main_file = {kind for kind in settings.SINGLE.values() if isinstance(kind, str)}
+    assert set(base.KEY_TYPES.values()) | of_the_main_file == set(base.EXPECTED)
     assert {k for k, v in base.KEY_TYPES.items() if k.endswith("_env")} == {k for k, v in base.KEY_TYPES.items() if v == "variable"}
     assert base.KEY_TYPES["authorized"] == "flag"
 

@@ -7,7 +7,9 @@ fail as it does.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,12 @@ COMPONENTS = {c.name: c for c in (
 ALIASES = {"botocore": "boto3", "tokenizers": "onnxruntime"}
 # the package a scheduled collector cannot run without, by kind
 COLLECTOR_PACKAGES = {"recon-aws": "boto3"}
+
+
+def in_container() -> bool:
+    """aisec runs in a container of Podman or Docker, or in a pod: what it reads around it is not the host."""
+    return (Path("/run/.containerenv").exists() or Path("/.dockerenv").exists()
+            or bool(os.environ.get("KUBERNETES_SERVICE_HOST")))
 
 
 def get(name: str | None) -> Component | None:
