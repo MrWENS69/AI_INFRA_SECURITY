@@ -29,6 +29,7 @@ days before, an identity that never ran a model, a location never used, a jump i
 """
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from datetime import timedelta
 from pathlib import Path
@@ -47,6 +48,9 @@ TAGS = ["gcp", "vertex-ai", "cloud-logs"]
 RUNS = {"PredictionService", "LlmBidiService"}      # their methods run a model...
 RUNS_NOTHING = {"CountTokens", "FetchPredictOperation"}     # ...except these: a count, the state of a call under way
 DEPLOYED, SETTINGS = "EndpointService.DeployModel", "EndpointService.SetPublisherModelConfig"
+# projects/<id>/logs/cloudaudit.googleapis.com%2Fdata_access: a project, a folder, an organization, a billing account
+AUDIT_LOG = re.compile(r"[a-zA-Z]+/[^/]+/logs/cloudaudit\.googleapis\.com(%2F|/)[a-z_]+")
+AUDIT_TYPE = "type.googleapis.com/google.cloud.audit.AuditLog"
 DENIED = 7                                          # google.rpc.Code: PERMISSION_DENIED
 
 
@@ -58,7 +62,7 @@ def _payload(r) -> dict:
 def _is_entry(r) -> bool:
     p = _payload(r)
     return isinstance(p.get("methodName"), str) and isinstance(p.get("serviceName"), str) and \
-        ("cloudaudit.googleapis.com" in str(r.get("logName")) or "AuditLog" in str(p.get("@type")))
+        (AUDIT_LOG.fullmatch(str(r.get("logName"))) is not None or p.get("@type") == AUDIT_TYPE)
 
 
 def detect(data) -> bool:

@@ -60,6 +60,15 @@ def test_the_published_entry_is_read_and_recognised_from_a_file(tmp_path):
         assert not other.detect([PUBLISHED]), other.__name__
 
 
+def test_an_audit_entry_is_known_by_its_log_or_its_type():
+    for log, kind, known in ((PUBLISHED["logName"], None, True), ("folders/1/logs/cloudaudit.googleapis.com/activity", None, True),
+                             (None, gcp_audit.AUDIT_TYPE, True), (None, None, False),
+                             ("projects/p/logs/requests-to-cloudaudit.googleapis.com%2Factivity", None, False)):
+        e = entry()
+        e["logName"], e["protoPayload"]["@type"] = log, kind
+        assert gcp_audit.detect([e]) is known, (log, kind)
+
+
 def test_one_kind_of_log_is_not_taken_for_another():
     for path in FIXTURES.rglob("*.json"):
         if path.parent.name != "gcp-audit-log":
