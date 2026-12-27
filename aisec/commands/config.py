@@ -1,10 +1,13 @@
 """The configuration: what is read, in which order, its schema, the modules and the first setup (#591)."""
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
 from pathlib import Path
+
+USUAL = "config/aisec.yaml"
 
 
 def cmd_config_check(args) -> int:
@@ -82,30 +85,33 @@ def register(sub) -> None:
     i.set_defaults(fn=cmd_init)
 
     m = sub.add_parser("modules", help="what aisec can watch: every module, its state here, what it needs")
-    m.add_argument("--config", "-c", default="config/aisec.yaml")
+    m.add_argument("--config", "-c", help=f"default: {USUAL}, when it is there")
     m.add_argument("--json", action="store_true")
     m.add_argument("--markdown", action="store_true", help="the page docs/MODULES.md")
     m.set_defaults(fn=cmd_modules)
     ms = m.add_subparsers(dest="modules_command")
     sh = ms.add_parser("show", help="what a module covers and needs, and its fragment")
     sh.add_argument("id")
-    sh.add_argument("--config", "-c", default="config/aisec.yaml")
+    # SUPPRESS: `modules -c FILE show ID` keeps the FILE given before the word
+    sh.add_argument("--config", "-c", default=argparse.SUPPRESS, help=f"default: {USUAL}, when it is there")
     sh.set_defaults(fn=cmd_modules_show)
     en = ms.add_parser("enable", help="write the fragment of a module in config.d/ (never over a file that exists)")
     en.add_argument("id")
-    en.add_argument("--config", "-c", default="config/aisec.yaml")
+    en.add_argument("--config", "-c", default=argparse.SUPPRESS, help=f"default: {USUAL}")
     en.add_argument("--force", action="store_true", help="replace the fragment; the previous one is kept as <name>.bak")
     en.set_defaults(fn=cmd_modules_enable)
 
 
 # --- the modules, and the first configuration (#591) --------------------------------------------------------------
 
-def _loaded(config: str | None):
+def configuration(args):
     """The configuration to tell the state of the modules against; None when there is none yet. One that
-    `aisec init` has just written still holds its <...>: it is read all the same, to say what is turned on."""
+    `aisec init` has just written still holds its <...>: it is read all the same, to say what is turned on.
+    ``args.config`` is then the file that was looked at."""
     from aisec import settings
 
-    return settings.load(config, placeholders=True) if config and Path(config).is_file() else None
+    args.config = args.config or USUAL
+    return settings.load(args.config, placeholders=True) if Path(args.config).is_file() else None
 
 
 def cmd_modules(args) -> int:
@@ -114,7 +120,7 @@ def cmd_modules(args) -> int:
     if args.markdown:
         print(catalogue.markdown())
         return 0
-    loaded = _loaded(args.config)
+    loaded = configuration(args)
     table = catalogue.rows(loaded, catalogue.discover())
     if args.json:
         print(json.dumps([{
@@ -145,7 +151,7 @@ def cmd_modules_show(args) -> int:
     except KeyError as exc:
         print(str(exc.args[0]), file=sys.stderr)
         return 2
-    row = next(r for r in catalogue.rows(_loaded(args.config), catalogue.discover()) if r.module.id == module.id)
+    row = next(r for r in catalogue.rows(configuration(args), catalogue.discover()) if r.module.id == module.id)
     print(f"{module.id}: {module.title}")
     print(f"  covers: {module.covers}")
     print(f"  collectors: {', '.join(module.collectors)}")
@@ -205,7 +211,7 @@ def cmd_modules_enable(args) -> int:
     except KeyError as exc:
         print(str(exc.args[0]), file=sys.stderr)
         return 2
-    main = Path(args.config)
+    main = Path(args.config or USUAL)
     if not main.is_file():
         print(f"nothing was written: {main} is not there (`aisec init --dir {main.parent}` writes it)", file=sys.stderr)
         return 2
@@ -245,11 +251,11 @@ def _assist(main: Path, found: dict, suggestions, force: bool) -> None:
 
 def cmd_suggest(args) -> int:
     """`aisec doctor --suggest`: the module radar. It recommends; with --write it writes proposals nothing reads."""
-    from aisec import catalogue, radar, settings
+    from aisec import catalogue, radar
     from aisec.core.kb import KnowledgeBase
 
+    loaded = configuration(args)
     main = Path(args.config)
-    loaded = settings.load(main, placeholders=True) if main.is_file() else None
     kb = None
     if loaded and Path(str(loaded.data.get("kb_path", "data/aisec.db"))).is_file():
         kb = KnowledgeBase.read_only(str(loaded.data.get("kb_path", "data/aisec.db")))

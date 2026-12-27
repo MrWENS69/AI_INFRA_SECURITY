@@ -27,7 +27,7 @@ from aisec import __version__
 from aisec.ai import workloads as ai_workloads
 from aisec.core.ai_packages import NPM_AI, PYPI_AI, ai_category  # noqa: F401  (kept importable from here)
 from aisec.core.ai_packages import normalize as _normalize
-from aisec.core.targets import json_of, yaml_of
+from aisec.core.targets import json_of, leaves, yaml_of
 
 SPEC = "1.6"
 LOCKFILES = {"uv.lock", "poetry.lock", "Pipfile.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
@@ -50,7 +50,7 @@ def _walk(root: Path):
 
 
 def lockfiles(root: Path) -> list[Path]:
-    return [p for p in _walk(root) if p.name in LOCKFILES or REQUIREMENTS.match(p.name)]
+    return [p for p in _walk(root) if (p.name in LOCKFILES or REQUIREMENTS.match(p.name)) and not leaves(p, root)]
 
 
 def parse_lockfile(path: Path) -> list[tuple[str, str, str]]:

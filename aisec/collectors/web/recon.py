@@ -125,18 +125,33 @@ CLIENT_KEYS = [
 MAX_SCRIPTS = 10
 MAX_SCRIPT_BYTES = 2 * 1024 * 1024
 SCRIPT_SRC = re.compile(r"<script\b[^>]*\bsrc\s*=\s*[\"']([^\"'#]+)", re.I)
-INLINE_SCRIPT = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.I | re.S)
 
 
-def client_keys(text: str, where: str) -> list[dict]:
+def client_keys(text: str, where) -> list[dict]:
+    """The keys a text holds. ``where``: the name of the file, or a function that names the place of a position.
+    AWS's own example (AKIAIOSFODNN7EXAMPLE), that a page of documentation shows, is not a key."""
     found, seen = [], set()
     for kind, pattern, severity in CLIENT_KEYS:
         for m in pattern.finditer(text):
             digest = hashlib.sha256(m.group(0).encode()).hexdigest()[:12]
-            if digest not in seen:
+            if digest not in seen and not m.group(0).endswith("EXAMPLE"):
                 seen.add(digest)
-                found.append({"type": kind, "file": where, "sha256": digest, "severity": severity})
+                found.append({"type": kind, "file": where if isinstance(where, str) else where(m.start()),
+                              "sha256": digest, "severity": severity})
     return found
+
+
+def page_keys(page: str) -> list[dict]:
+    """The keys a page holds, wherever they are in it: in a script, in an attribute, in a script whose end the page
+    does not write as expected. All of the page is sent to the browser, so no part of it is a place for a key."""
+    lower = page.lower()
+
+    def place(position: int) -> str:
+        start = lower.rfind("<script", 0, position)
+        inside = start > lower.rfind("</script", 0, position) and lower.find(">", start, position) > 0
+        return "/ (inline script)" if inside else "/ (page)"
+
+    return client_keys(page, place)
 
 
 def _cookies(resp: requests.Response) -> list[dict]:
@@ -306,11 +321,11 @@ class WebRecon:
         return found
 
     def _client_keys(self, base: str, home) -> list[dict]:
-        """Keys in the home page's inline scripts and in its same-origin scripts (GET only, size-capped)."""
+        """Keys in the home page and in its same-origin scripts (GET only, size-capped)."""
         if home is None or home.status_code != 200:
             return []
         page = home.content.decode("utf-8", "replace")
-        found = [k for block in INLINE_SCRIPT.findall(page) for k in client_keys(block, "/ (inline script)")]
+        found = page_keys(page)
         origin = urlparse(base)
         scripts = []
         for src in SCRIPT_SRC.findall(page):

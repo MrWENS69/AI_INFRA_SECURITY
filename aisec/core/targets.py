@@ -10,12 +10,19 @@ from __future__ import annotations
 
 import codecs
 import json
+import logging
+import os
 import shutil
 import stat
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from aisec.core.sanitize import terminal
+
+log = logging.getLogger(__name__)
+_SAID: set[Path] = set()
 
 
 class NothingThere(FileNotFoundError):
@@ -39,6 +46,23 @@ def present(paths) -> None:
             raise NothingThere(f"{text} does not exist")
         if path.is_dir() and next(path.iterdir(), None) is None:
             raise NothingThere(f"{text} is an empty folder (what a mount point without its volume looks like)")
+
+
+def leaves(path: Path, root: Path) -> bool:
+    """Whether a file found under ``root`` is a link out of the git repository ``root`` is in: it is no file of the
+    project, and what it holds is not read into a report about it. Said on the error output. A link that stays in the
+    repository is followed, and so is any link of a folder that is no checkout (a folder of the Hugging Face cache is
+    made of links)."""
+    real, base = path.resolve(), root.resolve()
+    if real.is_relative_to(base):
+        return False
+    checkout = next((p for p in (base, *base.parents) if os.path.exists(p / ".git")), None)
+    if checkout is None or real.is_relative_to(checkout):
+        return False
+    if path not in _SAID:                                    # several scanners of an audit meet the same link
+        _SAID.add(path)
+        log.warning("%s is a link out of the repository: not read", terminal(path.as_posix()))
+    return True
 
 
 def decoded(raw: bytes) -> str:

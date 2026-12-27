@@ -34,7 +34,7 @@ from aisec.ai.guard import HeuristicGuard, pieces
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
 from aisec.core.deobfuscate import HOLDS_NOTHING_SHOWN, bare
-from aisec.core.targets import posix_name, present
+from aisec.core.targets import leaves, posix_name, present
 
 FORMAT = "aisec-docs-scan/1"
 EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".html", ".htm", ".xhtml", ".xml", ".csv", ".json", ".yaml", ".yml",
@@ -571,7 +571,7 @@ def _files(paths: list[str | Path]) -> list[Path]:
     for p in map(Path, paths):
         if p.is_dir():
             out += sorted(f for f in p.rglob("*") if f.is_file() and ".git" not in f.parts
-                          and "node_modules" not in f.parts)
+                          and "node_modules" not in f.parts and not leaves(f, p))
         elif p.is_file():
             out.append(p)
     return out

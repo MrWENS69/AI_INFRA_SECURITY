@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from aisec.core.targets import leaves
+
 DOC_FOLDERS = ("docs", "doc", "documentation", "knowledge", "knowledge-base", "knowledge_base", "kb", "corpus", "rag",
                "content", "wiki", "prompts", "data/docs")
 
 
 def doc_folders(root: Path) -> list[Path]:
-    return [root / d for d in DOC_FOLDERS if (root / d).is_dir()]
+    return [root / d for d in DOC_FOLDERS if (root / d).is_dir() and not leaves(root / d, root)]
 
 
 def audit_ai(path: str | Path, out_dir: str | Path, user_configs: bool = False, intel_dir: str = "data/intel",

@@ -176,6 +176,15 @@ def test_watch_processes_inbox(tmp_path, fixtures):
     assert (inbox / "processed" / f"run{results[0].run_id}" / "semgrep.json").exists()
 
 
+@pytest.mark.posix("a named pipe")
+def test_a_named_pipe_in_the_inbox_does_not_hold_the_loop(tmp_path, fixtures):
+    os.mkfifo(tmp_path / "waits.json")
+    (tmp_path / "semgrep.json").write_text((fixtures / "semgrep.json").read_text())
+    config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path), intel_dir=str(tmp_path / "i"))
+    assert len(Orchestrator(config).watch(interval=0, max_cycles=1, sleep=lambda s: None)) == 1
+    assert (tmp_path / "waits.json").exists()
+
+
 def _cycles(tmp_path, fixtures, n, **settings):
     config = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), intel_dir=str(tmp_path / "intel"), **settings)
     orchestrator = Orchestrator(config)

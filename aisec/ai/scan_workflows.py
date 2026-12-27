@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from aisec.core.targets import posix_name, present, yaml_of
+from aisec.core.targets import leaves, posix_name, present, yaml_of
 
 FORMAT = "aisec-workflow-scan/1"
 
@@ -165,7 +165,7 @@ def discover(paths: list[str | Path]) -> list[Path]:
     for p in map(Path, paths):
         if p.is_dir():
             folder = p / ".github" / "workflows" if (p / ".github" / "workflows").is_dir() else p
-            out += sorted(f for f in folder.iterdir() if f.suffix in (".yml", ".yaml") and f.is_file())
+            out += sorted(f for f in folder.iterdir() if f.suffix in (".yml", ".yaml") and f.is_file() and not leaves(f, p))
         elif p.is_file():
             out.append(p)
     return out

@@ -1,5 +1,6 @@
 """External web checks (aisec recon web): a fake site for the HTTP logic, the host lab container for the real
 thing (TLS, nginx, exposed files)."""
+import hashlib
 import json
 import os
 
@@ -7,7 +8,7 @@ import pytest
 from conftest import closed_port
 
 from aisec import collect, ingest
-from aisec.collectors.web.recon import WebRecon
+from aisec.collectors.web.recon import WebRecon, page_keys
 from aisec.core.kb import KnowledgeBase
 from aisec.ingest import web
 from aisec.orchestrator import Config
@@ -125,6 +126,17 @@ class ScriptSite(FakeSite):
                  "http://shop.lab/static/app.js": f'const client = new OpenAI({{apiKey: "{self.keys["openai"]}"}});'.encode(),
                  "http://shop.lab/static/app.js?v=2": b"console.log(1)"}
         return Resp(200, pages[url]) if url in pages else Resp(404, b"not found")
+
+
+def test_a_key_is_found_wherever_the_page_holds_it():
+    keys = ["AIza" + f"{n}c" * 17 + "d" for n in range(1, 7)]                            # built here, not in the repo
+    page = (f'<body data-key="{keys[0]}"><script src="https://maps.example.com/api/js?key={keys[1]}"></script>'
+            f'<SCRIPT>a = "{keys[2]}"</SCRIPT ><script>b = "{keys[3]}"</script\n x><!-- {keys[4]} -->'
+            f'<p>AKIAIOSFODNN7EXAMPLE</p><script>c = "{keys[5]}"')                       # a script that is never closed
+    places = {k["sha256"]: k["file"] for k in page_keys(page)}
+    where = [places.get(hashlib.sha256(k.encode()).hexdigest()[:12]) for k in keys]
+    assert where == ["/ (page)", "/ (page)", "/ (inline script)", "/ (inline script)", "/ (page)", "/ (inline script)"]
+    assert len(places) == 6                                                              # AWS's example is not one
 
 
 def test_api_keys_in_the_sites_javascript():

@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from aisec.commands._common import _print_json
+from aisec.commands.config import USUAL
 from aisec.core.models import Severity
 
 
@@ -96,7 +97,7 @@ def cmd_doctor(args) -> int:
         return cmd_suggest(args)
 
     print("aisec doctor - what works here, and how to enable the rest")
-    checks = run_checks(args.config)
+    checks = run_checks(args.config or USUAL)
     print(render(checks))
     # a collector of this configuration cannot run (#343), or a module of aisec does not load here (#460)
     return 1 if missing_required(checks) else 0
@@ -188,8 +189,13 @@ def page_roller(args):
 
 
 def cmd_dashboard(args) -> int:
+    from aisec import settings
     from aisec.exports import dashboard
 
+    if args.config:                          # one that is not there or not valid is refused, as `run` and `watch` do
+        named = settings.load(args.config, placeholders=True).data.get("kb_path")
+        args.kb = args.kb or named
+    args.config, args.kb = args.config or USUAL, args.kb or "data/aisec.db"
     apply = page_applier(args) if args.apply else None
     rollback = page_roller(args) if args.apply else None
     deciding = args.decide or args.apply
@@ -197,7 +203,7 @@ def cmd_dashboard(args) -> int:
     def listed():
         """The catalogue of modules for the "Modules" pages: read at each request, never a reason for a page to
         fail (a configuration that is not valid shows the modules without their state)."""
-        from aisec import catalogue, settings
+        from aisec import catalogue
 
         try:
             loaded = settings.load(args.config, placeholders=True) if Path(args.config).is_file() else None
@@ -547,9 +553,9 @@ def register(sub) -> None:
     i.set_defaults(fn=cmd_ingest)
 
     d = sub.add_parser("dashboard", help="a local web page to read the findings and the proposed fixes (read only)")
-    d.add_argument("--kb", default="data/aisec.db")
-    d.add_argument("--config", "-c", default="config/aisec.yaml",
-                   help="the configuration the Modules page tells the state of each module against")
+    d.add_argument("--kb", help="default: the one the configuration given with -c names, or data/aisec.db")
+    d.add_argument("--config", "-c", help="the configuration whose knowledge base is shown, and that the Modules page tells "
+                                          "the state of each module against (that page also reads config/aisec.yaml)")
     d.add_argument("--host", default="127.0.0.1", help="the machine itself only: 127.0.0.1, localhost or ::1")
     d.add_argument("--port", type=int, default=8765)
     d.add_argument("--decide", action="store_true",
@@ -617,7 +623,7 @@ def register(sub) -> None:
     ln.set_defaults(fn=cmd_learn)
 
     dr = sub.add_parser("doctor", help="check tools, extras, services and credentials; print how to enable each")
-    dr.add_argument("--config", "-c", default="config/aisec.yaml")
+    dr.add_argument("--config", "-c", help=f"default: {USUAL}, when it is there")
     dr.add_argument("--suggest", action="store_true",
                     help="the module radar: what runs here that no module of the configuration watches, with the "
                          "evidence. It recommends and changes nothing")

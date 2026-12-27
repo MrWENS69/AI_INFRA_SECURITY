@@ -212,7 +212,7 @@ follows the light or dark setting of the reader and prints.
 It holds no script, no image, no font, no link and no address: nothing is fetched, and nothing a scanner wrote
 can become markup. `aisec fuzz self` checks it with hostile findings.
 
-**In a browser**: `uv run aisec dashboard --kb data/aisec.db` serves a local page that shows the last run, the
+**In a browser**: `uv run aisec dashboard --kb data/aisec.db` (or `-c config/aisec.yaml`: the base it names) serves a local page that shows the last run, the
 open findings, the proposed fixes and the audit trail from the knowledge base. It is read only and answers to
 this machine only. With `--decide`, a fix that waits can be approved or refused from its page, with a key shown
 in the terminal. With `--apply`, a fix that was approved can also be tried and applied from its page, through
@@ -3404,7 +3404,7 @@ disagree: the host lab's nginx lists TLS 1.0 in its config, but OpenSSL 3 refuse
   `composer.lock`, `.DS_Store`, and directory listings. GET only, a fixed list of paths, each confirmed by a content
   signature and compared with a random path (a catch-all page is not a finding). Only the fact that a file is
   exposed is kept, never its content;
-- API keys shipped to the browser (`web-client-api-key`): the home page's inline scripts and up to 10 same-origin
+- API keys shipped to the browser (`web-client-api-key`): the home page, all of it, and up to 10 same-origin
   scripts (2 MB each; third-party CDNs are not fetched) are searched for OpenAI, Anthropic, AWS, GitHub, Slack and
   Stripe secret keys and private keys (critical), and Google API keys (medium: often public by design, check their
   referrer restriction). Only the key type, the file and a 12-character fingerprint are kept;

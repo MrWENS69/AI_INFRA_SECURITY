@@ -129,19 +129,15 @@ def check_all(guard, text: str) -> GuardResult:
 # ------------------------------------------------------------------ classifier
 MODEL_REPO = "protectai/deberta-v3-base-prompt-injection-v2"
 MODEL_REVISION = "90c9989b1a342275dd0d1a95aad283c04e075671"
-MODEL_FILES = {  # path -> ("sha256", hex) for LFS files, ("git-sha1", hex) for regular git blobs
-    "onnx/model.onnx": ("sha256", "f0ea7f239f765aedbde7c9e163a7cb38a79c5b8853d3f76db5152172047b228c"),
-    "onnx/tokenizer.json": ("git-sha1", "00c50710453478105265c838bfb3bad69b410891"),
-    "onnx/config.json": ("git-sha1", "3366690a064655366dd7dd57f9b3cf1e8ba8e78f"),
+MODEL_FILES = {  # path -> SHA-256
+    "onnx/model.onnx": "f0ea7f239f765aedbde7c9e163a7cb38a79c5b8853d3f76db5152172047b228c",
+    "onnx/tokenizer.json": "752fe5f0d5678ad563e1bd2ecc1ddf7a3ba7e2024d0ac1dba1a72975e26dff2f",
+    "onnx/config.json": "3093743035223c46b1497a72e939e56fa0a50afbd7bafbf7eb8aad060b8d23f8",
 }
 
 
-def _digest(path: Path, kind: str) -> str:
-    if kind == "sha256":
-        h = hashlib.sha256()
-    else:  # git blob id = sha1("blob <size>\0" + content)
-        h = hashlib.sha1(usedforsecurity=False)
-        h.update(f"blob {path.stat().st_size}\0".encode())
+def _digest(path: Path) -> str:
+    h = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
@@ -154,9 +150,9 @@ def download_model(cache_dir: str | Path | None = None, timeout: float = 600) ->
     import os
 
     root = Path(cache_dir or os.getenv("AISEC_MODELS_DIR") or "data/models") / MODEL_REPO.replace("/", "__") / MODEL_REVISION
-    for rel, (kind, expected) in MODEL_FILES.items():
+    for rel, expected in MODEL_FILES.items():
         target = root / rel
-        if target.exists() and _digest(target, kind) == expected:
+        if target.exists() and _digest(target) == expected:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{rel}"
@@ -166,7 +162,7 @@ def download_model(cache_dir: str | Path | None = None, timeout: float = 600) ->
             with tmp.open("wb") as fh:
                 for chunk in resp.iter_content(1 << 20):
                     fh.write(chunk)
-        actual = _digest(tmp, kind)
+        actual = _digest(tmp)
         if actual != expected:
             tmp.unlink()
             raise RuntimeError(f"hash mismatch for {rel}: {actual} != {expected}")

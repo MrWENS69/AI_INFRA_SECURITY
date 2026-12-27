@@ -417,7 +417,8 @@ class Orchestrator:
         return results
 
     def _watch_cycle(self, inbox: Path, number: int, say: Callable[[str], None] | None) -> CycleResult | None:
-        files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern))
+        # a named pipe left there would hold the loop until somebody writes to it
+        files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern) if not ingest.unnamed(p))
         as_read = {f: _stamp(f) for f in files}
         planned = schedule(self.config, self.kb)
         collected = run_collectors(self.config, self.kb, notifier=self.notifier if self.config.notify else None)
