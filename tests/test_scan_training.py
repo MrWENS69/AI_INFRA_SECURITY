@@ -335,6 +335,25 @@ def test_the_scheduled_collector_writes_an_inventory_and_fails_on_nothing(tmp_pa
         base.check({**spec, "drop": "a lot"})
 
 
+@pytest.mark.parametrize("recorded_full", [False, True])
+def test_the_same_files_written_another_way_are_the_same_files(tmp_path, monkeypatch, recorded_full):
+    """Found in a field test: a record made with relative paths, and a collector configured with full ones, gave three
+    files added, three gone and six not compared, on a run where nothing had changed (#1)."""
+    lab.run(tmp_path / "run", "clean")
+    monkeypatch.chdir(tmp_path)
+    record, given = _record(Path("run")), Path("run").resolve()
+    if recorded_full:
+        record, given = _record(given), Path("run")
+    assert parser.parse(_scan(given, record)) == []
+    # and what did change is still said, once, under the name given
+    lab.run(tmp_path / "run", "trigger")
+    findings = parser.parse(_scan(given, record))
+    assert "training-data-trigger-token" in {f.rule_id for f in findings}
+    assert not [f for f in findings if f.rule_id.startswith("not-tested:") or f.rule_id in ("training-code-new",
+                                                                                           "training-code-removed")]
+    assert all(str(given) in f.resource for f in findings)
+
+
 def test_a_run_given_under_other_paths_than_its_record_says_so(tmp_path):
     """Found in a field test: a run stored in another folder, compared with the record of the first, read as files
     "not in the record" and files "not given", and nothing said the paths were the difference (#667)."""
