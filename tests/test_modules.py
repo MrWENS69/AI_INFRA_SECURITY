@@ -399,3 +399,24 @@ def test_a_file_that_cannot_be_read_is_said_as_such(tmp_path):
     said = denied(PermissionError(13, "Permission denied", str(tmp_path / "absent" / "new.json")))
     assert "cannot be written" in said and str(tmp_path / "absent") in said
     assert denied(PermissionError(13, "Permission denied")).startswith("a path the system did not name")
+
+
+@pytest.mark.parametrize("command", [
+    ["fuzz", "llm", "--openai-base-url", "https://api.example.com/v1", "--openai-model", "x"],
+    ["fuzz", "llm", "--url", "https://api.example.com/chat"],
+    ["fuzz", "api", "--base-url", "https://api.example.com", "--spec", "SPEC"],
+])
+def test_a_target_out_of_scope_is_not_a_folder_that_cannot_be_written(tmp_path, capsys, command):
+    """A refusal of the scope is a PermissionError as well: since #665 it was told as a problem of folders."""
+    from aisec.cli import main
+    (tmp_path / "spec.yaml").write_text("openapi: 3.0.0\npaths: {/items: {get: {}}}\n")
+    assert main([str(tmp_path / "spec.yaml") if a == "SPEC" else a for a in command]) == 2
+    said = capsys.readouterr().err
+    assert said.startswith("refused: api.example.com is out of scope") and "written permission" in said
+    assert "folder" not in said
+
+
+def test_a_specification_that_is_not_there_is_said_in_a_line(tmp_path, capsys):
+    from aisec.cli import main
+    assert main(["fuzz", "api", "--spec", str(tmp_path / "gone.yaml")]) == 2
+    assert "gone.yaml is not there" in capsys.readouterr().err

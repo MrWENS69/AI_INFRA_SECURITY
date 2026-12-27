@@ -112,7 +112,7 @@ def _field(row: dict, names: tuple[str, ...], given: str | None, scalar: bool = 
     return None
 
 
-def _objects(path: Path) -> list[dict]:
+def objects(path: Path) -> list[dict]:
     """The rows of a data file, as objects: JSON Lines, a JSON list, or a table with a header (CSV, TSV)."""
     suffix = path.suffix.lower()
     try:
@@ -147,20 +147,20 @@ def read_data(path: str | Path, text_field: str | None = None, label_field: str 
     """One data file: its rows as (line number, id, label, tokens), and what it is made of. A file with no label
     field is read all the same: its rows are compared, and the rules on labels are said as not looked at."""
     path = Path(path)
-    objects = _objects(path)
-    if not objects:
+    found = objects(path)
+    if not found:
         raise Unreadable("holds no row")
-    partly = len(objects) > MAX_ROWS
-    objects = objects[:MAX_ROWS]
-    text_name = _field(objects[0], TEXT_FIELDS, text_field)
+    partly = len(found) > MAX_ROWS
+    found = found[:MAX_ROWS]
+    text_name = _field(found[0], TEXT_FIELDS, text_field)
     if text_name is None:
         raise Unreadable("no text field found (" + (f"`{text_field}` is not one of its fields" if text_field else
                                                     "give it with --text-field") + ")")
-    label_name = _field(objects[0], LABEL_FIELDS, label_field, scalar=True)
+    label_name = _field(found[0], LABEL_FIELDS, label_field, scalar=True)
     if label_field and label_name is None:
         raise Unreadable(f"`{label_field}` is not one of its fields")
     rows = []
-    for number, row in enumerate(objects, 1):
+    for number, row in enumerate(found, 1):
         text = row.get(text_name)
         if not isinstance(text, str) or not text.strip():
             continue

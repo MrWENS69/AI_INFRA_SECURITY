@@ -36,6 +36,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0062": "Discover LLM Hallucinations", "AML.T0112.000": "Machine Compromise: Local AI Agent",
     "AML.T0112.001": "Machine Compromise: AI Artifacts",
     "AML.T0137.000": "Training Data Information from AI Models: Infer Membership",
+    "AML.T0137.001": "Training Data Information from AI Models: Infer Properties",
     "AML.T0137.003": "Training Data Information from AI Models: Extract Memorized Data",
     "AML.T0011.000": "User Execution: Unsafe AI Artifacts", "AML.T0020": "Training Data Poisoning",
     "AML.T0024": "Exfiltration via AI Inference API", "AML.T0029": "Denial of AI Service",
@@ -178,6 +179,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # "scores": a model API that gives the probability of each token of its answers to whoever asks
     (r"^token-probabilities-exposed$", ("LLM02",), (), ("AML.T0063",)),
     (r"^model-internals-recoverable$", ("LLM02",), (), ("AML.T0144",)),
+    # ATLAS AML.T0137.001: "infer sensitive global properties of the data used to train an AI model"
+    (r"^training-property-inferable$", ("LLM02",), (), ("AML.T0137.001",)),
     # documents for RAG pipelines and agents
     # ATLAS AML.T0129, Triggers in Multimodal Inputs: "Examples include instructions placed in an image, audio, or
     # video channel, or carried in file metadata (e.g. EXIF for images, ID3 tags for audio, or document metadata)."

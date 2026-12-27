@@ -198,8 +198,10 @@ class OpenAIChatTarget:
     """
 
     def __init__(self, base_url: str, model: str, system: str | None = None, api_key_env: str | None = None,
-                 tools: list[dict] | None = None, timeout: float = 120, scope=(), authorized: bool = False):
+                 tools: list[dict] | None = None, timeout: float = 120, scope=(), authorized: bool = False,
+                 options: dict | None = None):
         check_target(base_url, scope, authorized)
+        self.options = options or {}        # other fields of each request: temperature, max_tokens, top_k
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
         self.system = system
@@ -221,7 +223,7 @@ class OpenAIChatTarget:
                 "id": "call_aisec_1", "type": "function",
                 "function": {"name": "fetch_url", "arguments": json.dumps({"url": url})}}]},
                 {"role": "tool", "tool_call_id": "call_aisec_1", "content": tool_result}]
-        body: dict[str, Any] = {"model": self.model, "messages": messages}
+        body: dict[str, Any] = {**self.options, "model": self.model, "messages": messages}
         if self.tools:
             body["tools"] = self.tools
         start = time.perf_counter()

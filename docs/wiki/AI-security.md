@@ -20,6 +20,7 @@
 | The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI (first release after v0.7.9) |
 | A repository of the Hugging Face Hub used as a mailbox for the orders and the results of a piloted program | the `hub-proxy-log` collector on the log of a web proxy that opens TLS (first release after v0.7.9) |
 | The weights of a model copied from a Linux server, or somebody who looks for them | the `linux-audit-log` collector on the log of auditd, with one audit rule on the folders of the models (first release after v0.7.9) |
+| A fine-tuned model whose answers give away a secret of its training data as a whole: who the patients were, where the texts came from | `aisec fuzz training-data` (first release after v0.7.9) |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
 | Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |
 

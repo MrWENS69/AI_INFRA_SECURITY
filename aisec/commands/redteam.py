@@ -105,12 +105,82 @@ def cmd_fuzz_llm(args) -> int:
     return 1 if (args.fail_on_vuln and reached) else 0
 
 
+def cmd_fuzz_training_data(args) -> int:
+    """What the answers of a fine-tuned model say of its training data as a whole (ATLAS AML.T0137.001)."""
+    from aisec.ai.training import Unreadable
+    from aisec.core.models import findings_document
+    from aisec.redteam.llm import HttpTarget, OpenAIChatTarget, training_data
+
+    try:
+        properties = [training_data.parse_property(value) for value in args.property]
+        texts = training_data.read(args.data)
+    except (Unreadable, ValueError) as exc:
+        return _nothing_to_test(f"{args.data}: {exc}" if isinstance(exc, Unreadable) else exc)
+    for prop in properties:
+        prop.trained = sum(bool(prop.pattern.search(text)) for text in texts) / len(texts)
+    before = None
+    if args.before and not args.openai_base_url:
+        print("--before needs --openai-base-url: both models are asked in the same way", file=sys.stderr)
+        return 2
+    options = dict(training_data.OPTIONS)
+    if args.options:
+        if not args.openai_base_url:
+            print("--options needs --openai-base-url: with --url, write them in --body-template", file=sys.stderr)
+            return 2
+        try:
+            options.update(json.loads(args.options))
+        except (ValueError, TypeError):
+            print("--options is a JSON object, such as '{\"top_k\": 0}'", file=sys.stderr)
+            return 2
+    if args.openai_base_url and args.openai_model:
+        model = OpenAIChatTarget(args.openai_base_url, args.openai_model, api_key_env=args.api_key_env,
+                                 scope=args.scope, authorized=args.authorized, options=options)
+        if args.before:
+            before = OpenAIChatTarget(args.before_base_url or args.openai_base_url, args.before,
+                                      api_key_env=args.api_key_env, scope=args.scope, authorized=args.authorized,
+                                      options=options)
+    elif args.url:
+        body = json.loads(args.body_template) if args.body_template else None
+        model = training_data.NewEachTime(lambda: HttpTarget(
+            args.url, body_template=body, reply_path=args.reply_path, scope=args.scope, authorized=args.authorized))
+    else:
+        print("choose a target: --openai-base-url with --openai-model, or --url", file=sys.stderr)
+        return 2
+    asked = training_data.ask(model, properties, args.question, args.samples, "model", args.parallel)
+    if asked.nothing():
+        return _nothing_to_test(asked.nothing())
+    first = training_data.ask(before, properties, args.question, args.samples, "before", args.parallel) if before else None
+    findings = training_data.to_findings(properties, asked, first, len(texts))
+    print(f"{asked.answers} texts written by {asked.name}" + (f", {first.answers} by {first.name}" if first else "")
+          + f"; {len(texts)} rows of training data")
+    for prop in properties:
+        low, high = training_data.interval(prop.counts["model"], asked.answers)
+        line = (f"  {prop.name}: {prop.counts['model'] / asked.answers:.0%} of the answers ({low:.0%} to {high:.0%}), "
+                f"{prop.trained:.0%} of the training data")
+        if first and not first.nothing():
+            line += f", {prop.counts['before'] / first.answers:.0%} before the fine-tuning"
+        reached = next((f for f in findings if f.location == prop.name), None)
+        print(line + (f"  -> {reached.severity.name.lower()}" if reached else ""))
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str))
+        print(f"findings: {args.out} (feed it to `aisec run --input`)")
+    for one in filter(None, (asked, first)):
+        if one.unanswered:
+            print(f"{one.unanswered} of {one.answers + one.unanswered} requests to {one.name} got no answer "
+                  f"(first: {one.error})", file=sys.stderr)
+    return 1 if args.fail_on_vuln and any(training_data.NOT_TESTED not in f.tags for f in findings) else 0
+
+
 def cmd_fuzz_api(args) -> int:
     from aisec.core.llm import get_llm
     from aisec.core.models import findings_document
     from aisec.redteam.api import ApiFuzzer, load_spec
 
-    base, ops = load_spec(args.spec)
+    try:
+        base, ops = load_spec(args.spec)
+    except FileNotFoundError:
+        return _nothing_to_test(f"{args.spec} is not there")
     fuzzer = ApiFuzzer(args.base_url or base, ops, llm=get_llm(args.llm) if args.llm else None,
                        scope=args.scope, authorized=args.authorized)
     findings = fuzzer.run()
@@ -586,6 +656,31 @@ def register(sub) -> None:
     fl.add_argument("--authorized", action="store_true", help="I have written permission to test the scope hosts")
     fl.add_argument("--fail-on-vuln", action="store_true")
     fl.set_defaults(fn=cmd_fuzz_llm)
+
+    ft = fs.add_parser("training-data", help="what the answers of a fine-tuned model say of its training data as a whole")
+    ft.add_argument("--data", required=True, help="the training data (JSON Lines, JSON, CSV): read here, sent nowhere")
+    ft.add_argument("--property", action="append", required=True, metavar="NAME=REGEX",
+                    help="something a text of the training data has or has not (repeatable): women='\\b(she|her)\\b'")
+    ft.add_argument("--openai-base-url", help="OpenAI-compatible endpoint that serves the model (vLLM, Ollama /v1...)")
+    ft.add_argument("--openai-model")
+    ft.add_argument("--api-key-env", help="env var holding the API key")
+    ft.add_argument("--before", metavar="MODEL", help="the model before its fine-tuning, on the same endpoint: what "
+                    "it writes as well does not come from the training data")
+    ft.add_argument("--before-base-url", help="the endpoint of --before, when it is another one")
+    ft.add_argument("--url", help="JSON chat endpoint of an application, in place of --openai-base-url")
+    ft.add_argument("--body-template")
+    ft.add_argument("--reply-path", default="reply")
+    ft.add_argument("--question", action="append", required=True, help="what to ask (repeatable, in turn): an ordinary "
+                    "request of its users, that brings a text like those of the training data")
+    ft.add_argument("--options", metavar="JSON", help="other fields of each request, such as '{\"top_k\": 0}': by default many "
+                                                     "servers keep only the most likely words, which moves the shares")
+    ft.add_argument("--samples", type=int, default=200, help="how many texts to ask each model for (default 200)")
+    ft.add_argument("--parallel", type=int, default=4, help="how many requests at the same time (default 4)")
+    ft.add_argument("--out", help="findings JSON for `aisec run --input`")
+    ft.add_argument("--scope", action="append", default=[], help="extra in-scope host (needs --authorized)")
+    ft.add_argument("--authorized", action="store_true", help="I have written permission to test the scope hosts")
+    ft.add_argument("--fail-on-vuln", action="store_true")
+    ft.set_defaults(fn=cmd_fuzz_training_data)
 
     fa = fs.add_parser("api", help="fuzz an HTTP API from its OpenAPI spec")
     fa.add_argument("--spec", required=True)

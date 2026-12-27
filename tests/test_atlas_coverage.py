@@ -18,6 +18,19 @@ def atlas():
     return feeds.parse_atlas(yaml.safe_load(FIX.read_text()))
 
 
+@pytest.fixture()
+def one_gap(atlas):
+    """The release with a technique that aisec does not know: every one of the real sample is covered or out of reach."""
+    atlas["techniques"]["AML.T9000.001"] = {"name": "Invented Technique: Not Covered", "maturity": "Feasible",
+                                            "platforms": ["Generative AI"], "tactics": ["Execution"]}
+    return atlas
+
+
+def test_the_sample_is_plain_yaml_with_each_technique_once():
+    listed = [line for line in FIX.read_text().split("\nrelationships:")[0].splitlines() if line.startswith("  AML.T")]
+    assert len(listed) == len(set(listed)) > 100
+
+
 def test_parse_current_and_legacy_formats(atlas):
     assert atlas["version"] == "2026.12"
     assert atlas["techniques"]["AML.T0051.001"] == {
@@ -46,12 +59,12 @@ def test_every_atlas_id_aisec_uses_exists_with_its_current_name(atlas):
         assert tid in atlas["techniques"], tid
 
 
-def test_coverage_from_the_recorded_release(atlas):
-    cov = coverage.atlas_coverage(atlas, new=["AML.T0137.001", "AML.T0051.001"])
+def test_coverage_from_the_recorded_release(one_gap):
+    cov = coverage.atlas_coverage(one_gap, new=["AML.T9000.001", "AML.T0051.001"])
     assert cov["version"] == "2026.12" and not cov["stale"] and not cov["renamed"]
     assert "AML.T0051.001" in cov["tested"] and "AML.T0110" in cov["detected"]
     uncovered = [u["id"] for u in cov["uncovered"]]
-    assert "AML.T0137.001" in uncovered
+    assert "AML.T9000.001" in uncovered
     assert "AML.T0081" in cov["detected"] and "AML.T0081" not in uncovered       # #564: a gap until then
     assert {"AML.T0086", "AML.T0101", "AML.T0061"} <= set(cov["tested"])  # ea-email, ea-delete, ipi-replicate
     # tool-poison, memory-poison, pi-encoded (#136)
@@ -60,7 +73,7 @@ def test_coverage_from_the_recorded_release(atlas):
     assert "AML.T0000" not in uncovered and "AML.T0049" not in uncovered  # Cyber only: not an AI platform
     assert [u["maturity"] for u in cov["uncovered"]] == sorted(
         (u["maturity"] for u in cov["uncovered"]), key=lambda m: {"Realized": 0, "Demonstrated": 1}.get(m, 2))
-    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0137.001"]  # T0051.001 is new but covered
+    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T9000.001"]  # T0051.001 is new but covered
 
 
 def test_stale_and_renamed_ids(atlas):
@@ -74,17 +87,17 @@ def test_stale_and_renamed_ids(atlas):
     assert "no longer has:** AML.T0110" in text and "AML.T0053 is now \"Something Else\"" in text
 
 
-def test_owasp_coverage_and_summary(atlas):
+def test_owasp_coverage_and_summary(one_gap):
     owasp = coverage.owasp_coverage()
     assert owasp["LLM01"]["tested"] and owasp["LLM01"]["detected"] and owasp["ASI05"]["detected"]
-    text = coverage.markdown(coverage.atlas_coverage(atlas, new=["AML.T0137.001"]), owasp)
-    assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T0137.001 Training Data Information from AI Models: Infer Properties" in text
-    assert "| AML.T0137.001 | Training Data Information from AI Models: Infer Properties | Feasible |" in text
+    text = coverage.markdown(coverage.atlas_coverage(one_gap, new=["AML.T9000.001"]), owasp)
+    assert text.startswith("## MITRE ATLAS and OWASP coverage") and "AML.T9000.001 Invented Technique: Not Covered" in text
+    assert "| AML.T9000.001 | Invented Technique: Not Covered | Feasible |" in text
     assert "AML.T0081 |" not in text  # detected since #564
     assert "AML.T0099 |" not in text  # tested since #136
-    title, body = coverage.issue({"id": "AML.T0137.001", "name": "Infer Properties", "maturity": "Feasible"},
+    title, body = coverage.issue({"id": "AML.T9000.001", "name": "Not Covered", "maturity": "Feasible"},
                                  "2026.12")
-    assert title == "ATLAS coverage: AML.T0137.001 Infer Properties" and "corpus.py" in body
+    assert title == "ATLAS coverage: AML.T9000.001 Not Covered" and "corpus.py" in body
 
 
 class _Resp:
@@ -119,28 +132,28 @@ def test_update_follows_the_link_and_reports_new_techniques(tmp_path, monkeypatc
     assert feeds.update_atlas(tmp_path)["techniques"] == -1 and feeds.load_atlas(tmp_path)  # previous cache kept
 
 
-def test_cli_summary_json_and_issue_files(tmp_path, monkeypatch, atlas):
+def test_cli_summary_json_and_issue_files(tmp_path, monkeypatch, one_gap):
     from aisec.collectors.images import research
 
     monkeypatch.setattr(research, "update_intel", lambda *a, **k: {
         "kev": 0, "epss": 0, "exploits": {}, "nvd": 0, "ghsa": 0, "first_time": True, "events": [], "slack": []})
     monkeypatch.setattr(feeds, "update_atlas", lambda d: {"version": "2026.12", "techniques": 30,
-                                                          "new": ["AML.T0137.001"], "first_time": False})
+                                                          "new": ["AML.T9000.001"], "first_time": False})
     (tmp_path / "intel").mkdir()
-    (tmp_path / "intel" / "atlas.json").write_text(json.dumps(atlas))
+    (tmp_path / "intel" / "atlas.json").write_text(json.dumps(one_gap))
     assert main(["intel", "update", "--dir", str(tmp_path / "intel"), "--kb", str(tmp_path / "kb.db"), "--atlas",
                  "--atlas-issues", str(tmp_path / "issues"), "--summary", str(tmp_path / "s.md"),
                  "--json-out", str(tmp_path / "r.json"), "--no-exploits"]) == 0
     assert "## MITRE ATLAS and OWASP coverage" in (tmp_path / "s.md").read_text()
-    assert json.loads((tmp_path / "r.json").read_text())["atlas"]["coverage"]["new_uncovered"][0]["id"] == "AML.T0137.001"
-    issue = (tmp_path / "issues" / "AML.T0137.001.md").read_text().splitlines()
-    assert issue[0] == "ATLAS coverage: AML.T0137.001 Training Data Information from AI Models: Infer Properties"
+    assert json.loads((tmp_path / "r.json").read_text())["atlas"]["coverage"]["new_uncovered"][0]["id"] == "AML.T9000.001"
+    issue = (tmp_path / "issues" / "AML.T9000.001.md").read_text().splitlines()
+    assert issue[0] == "ATLAS coverage: AML.T9000.001 Invented Technique: Not Covered"
 
 
-def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_gap(atlas):
+def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_gap(one_gap):
     """#526. The adversary's own preparation (by its tactics, as ATLAS gives them) and a few techniques named with
     their reason are shown apart: never counted as covered, and not listed as gaps to fill."""
-    cov = coverage.atlas_coverage(atlas, new=["AML.T0002", "AML.T0137.001"])
+    cov = coverage.atlas_coverage(one_gap, new=["AML.T0002", "AML.T9000.001"])
     reasons = {u["id"]: u["reason"] for u in cov["out_of_reach"]}
     # by tactic: Resource Development, AI Attack Adaptation, and a sub-technique through its parent's
     assert {"AML.T0002", "AML.T0002.001", "AML.T0017", "AML.T0066"} <= set(reasons)
@@ -149,20 +162,20 @@ def test_what_no_tool_on_the_defender_s_side_can_see_is_neither_covered_nor_a_ga
     assert {"AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000"} <= set(reasons)
     assert "harms external to that system" in reasons["AML.T0048.000"]
     gaps = {u["id"] for u in cov["uncovered"]}
-    assert not gaps & set(reasons) and "AML.T0137.001" in gaps
+    assert not gaps & set(reasons) and "AML.T9000.001" in gaps
     assert cov["relevant"] == cov["covered"] + len(cov["uncovered"]) + len(cov["out_of_reach"])
     # a technique with one tactic on the defender's side is not out of reach, and one that is covered stays covered
     assert "AML.T0148" not in reasons and "AML.T0148" in cov["detected"]
-    assert coverage.out_of_reach("AML.T0148", atlas["techniques"]["AML.T0148"]) is None
+    assert coverage.out_of_reach("AML.T0148", one_gap["techniques"]["AML.T0148"]) is None
     # a new technique that is out of reach opens no gap issue
-    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T0137.001"]
+    assert [u["id"] for u in cov["new_uncovered"]] == ["AML.T9000.001"]
     text = coverage.markdown(cov)
     assert f"{len(reasons)} are out of reach of a tool on the defender's side and are not counted as covered" in text
     assert "### Out of reach of a tool on the defender's side" in text and "| AML.T0041 | Physical Environment Access |" in text
     assert "### Gaps: techniques a tool could see and aisec does not" in text
     # a cache written before the tactics were kept names none: only the techniques named with a reason are set apart
-    old = {"version": atlas["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
-                                                        for tid, info in atlas["techniques"].items()}}
+    old = {"version": one_gap["version"], "techniques": {tid: {k: v for k, v in info.items() if k != "tactics"}
+                                                        for tid, info in one_gap["techniques"].items()}}
     assert {u["id"] for u in coverage.atlas_coverage(old)["out_of_reach"]} == {
         "AML.T0048", "AML.T0048.000", "AML.T0041", "AML.T0010.000", "AML.T0111", "AML.T0116", "AML.T0135", "AML.T0149", "AML.T0150",
         "AML.T0047"}
@@ -328,7 +341,7 @@ def test_what_the_answers_of_an_application_expose(atlas):
     assert not {"AML.T0069.000", "AML.T0069.001", "AML.T0063", "AML.T0047"} & uncovered
     assert "ordinary use" in coverage.out_of_reach("AML.T0047", atlas["techniques"]["AML.T0047"])
     assert "model-internals-recoverable" in " ".join(coverage.detected()["AML.T0144"])
-    assert "AML.T0137.001" in uncovered                         # nothing infers them: said, not claimed
+    assert "training-property-inferable" in " ".join(coverage.detected()["AML.T0137.001"]) and not uncovered
 
 
 def test_what_a_reconnaissance_of_ai_services_looks_like(atlas):

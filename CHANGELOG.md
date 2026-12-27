@@ -13,6 +13,9 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **A target out of scope was refused with a sentence about a folder that cannot be written** (`aisec fuzz llm`, `fuzz api`),
+  since v0.7.8. The refusal now says which host is out of scope and what to do. `aisec fuzz api` with a specification
+  that is not there says so in a line instead of a traceback. (#665)
 - **Kubernetes NetworkPolicies: aisec knows who enforces them on Amazon EKS, GKE Dataplane V2 and K3s.** The agent of the
   Amazon VPC CNI was looked for under a name its manifest does not use, so the policies of an EKS cluster were always
   ignored and closed pods reported as reachable. It now counts when it is turned on (`--enable-network-policy=true`:
@@ -116,6 +119,10 @@ red instead of closing its alerts.
   looked for. (#583)
 - **A text file aisec does not know is said in plain words**: "neither JSON nor a log in a format aisec reads", instead of
   "Expecting value: line 1 column 1". (#583)
+- **`aisec fuzz training-data`: what the answers of a fine-tuned model say of its training data as a whole**, for MITRE ATLAS
+  AML.T0137.001. For each property you name, the share in your data is compared with the share in the answers, and with what
+  the model wrote before its fine-tuning. Tried on real models trained for it, through a real server. With this one, every technique of ATLAS 2026.12
+  is covered or named as out of reach of a tool on the defender's side. (#583)
 - **`aisec fuzz llm` says when a model API lets its caller choose a token and read its probability**:
   `model-internals-recoverable`, for MITRE ATLAS AML.T0144. That is what the published recovery of a model's last layer needs;
   on the lab's llama.cpp these numbers were enough to find the width of the model again. Four more requests of one token.
