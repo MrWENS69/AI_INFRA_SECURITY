@@ -107,7 +107,7 @@ red instead of closing its alerts.
   that is not yours. The proxy has to open TLS; when it does not, that is said. New collector `hub-proxy-log`, new module
   `hub-traffic`. (#583)
 - **Who found your AI services from the Internet** (MITRE ATLAS AML.T0006, AML.T0006.003). `aisec` reads the access log of a
-  web server (nginx, Apache), of Ollama or of uvicorn: a model server, a notebook or an agent that answered a public address
+  web server (nginx, Apache, Caddy, Traefik), of Ollama or of uvicorn: a model server, a notebook or an agent that answered a public address
   which only looked, a client that tries the names of webhooks, and how many look for what is not there. Collector
   `access-log`, module `ai-scans`. On the published requests of four decoy
   servers (290,887 in 84 days): one finding per server. The log of Open WebUI is read too, as text or JSON. A site that gives

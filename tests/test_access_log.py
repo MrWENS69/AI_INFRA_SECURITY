@@ -12,7 +12,8 @@ front of a few pages (``open-webui.log``, ``open-webui-json.log`` with LOG_FORMA
 
 Four more come from the servers as Debian configures them, where one page has several sizes: Apache 2.4.58 in front of a
 single-page application (``apache-spa.log``), of the same with a real model server behind /v1 (``apache-mixed.log``) and of two
-sites in one log (``apache-vhosts.log``, "vhost_combined"); nginx with gzip in front of the second (``nginx-gzip.log``). Most
+sites in one log (``apache-vhosts.log``, "vhost_combined"); nginx with gzip in front of the second (``nginx-gzip.log``). Caddy
+2.11.9 does the same (``caddy.json``), and Traefik 3.8.3 is in front of the model server alone (``traefik.json``). Most
 lines of the scripts of the page were left out. ``198.51.100.2x`` is Chromium; ``203.0.113.10`` asks for one address and nothing
 else, ``.11`` for several and takes them compressed, ``.12`` and ``.13`` have the home page, or a file that is not there, to
 compare with.
@@ -132,7 +133,8 @@ def test_what_makes_a_service_found():
 
 
 @pytest.mark.parametrize("name, there", [("apache-spa.log", set()), ("apache-vhosts.log", set()),
-                                         ("apache-mixed.log", {"a model server"}), ("nginx-gzip.log", {"a model server"})])
+                                         ("apache-mixed.log", {"a model server"}), ("nginx-gzip.log", {"a model server"}),
+                                         ("caddy.json", {"a model server"}), ("traefik.json", {"a model server"})])
 def test_one_page_has_several_sizes(name, there):
     """766 bytes for a browser, 711 for a client that takes it compressed, 2781 for one that does not."""
     findings = ingest.load_file(LOGS / name)
@@ -142,6 +144,23 @@ def test_one_page_has_several_sizes(name, there):
     assert "not_told_apart" not in searched.raw or name == "apache-spa.log"
     if there:                              # .10 had nothing to compare with, and was given what the three others were
         assert _of(findings, FOUND)[0].raw["looked"] == 4
+
+
+def test_the_logs_of_caddy_and_traefik_as_json():
+    caddy = (LOGS / "caddy.json").read_text(encoding="utf-8").split("\n")[0]
+    traefik = (LOGS / "traefik.json").read_text(encoding="utf-8").split("\n")[0]
+    assert access_log._record(caddy) == {"ip": "198.51.100.20", "method": "GET", "path": "/", "code": "200", "size": 455,
+                                         "at": access_log._record(caddy)["at"]} and "T" in access_log._record(caddy)["at"]
+    assert access_log._record(traefik)["path"] == "/v1/models" and access_log._record(traefik)["ip"] == "203.0.113.10"
+    entry = json.loads(caddy)
+    for wrong in ({"request": "GET"}, {"status": "200"}, {"status": True}, {"request": {**entry["request"], "uri": "*"}},
+                  {"request": {**entry["request"], "method": None}}):
+        assert access_log._record(json.dumps({**entry, **wrong})) is None
+    assert access_log._record(caddy[:-20]) is None                                             # cut in the middle
+    entry["request"].pop("client_ip")                                                          # before Caddy 2.7
+    assert access_log._record(json.dumps(entry))["ip"] == "127.0.0.1"
+    # another log that has a "request" of its own stays with its reader, or with none
+    assert access_log._record('{"time":"2026-12-27T18:00:00Z","request":{"path":"sys/mounts","operation":"read"}}') is None
 
 
 def _visits(name, *clients):

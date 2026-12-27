@@ -9,9 +9,9 @@ AML.T0006.003 (Probe AI Agent Trigger Channels): "Adversaries may send crafted i
 email addresses, webhooks, or messaging channels, to elicit a response that indicates an invocation of agentic activity." In a
 web log it is one client that tries the names of webhooks: the program a webhook was made for knows its address.
 
-Three formats are read, each taken from the real program: "combined" and "common" (nginx, Apache, most web servers), the one of
-Ollama (``[GIN] ...``) and the one of uvicorn (vLLM, LiteLLM, Chroma, LangServe), also inside the lines of a program that has
-its own log (Open WebUI, as text and as JSON). The last two give no size.
+The formats read were each taken from the real program: "combined" and "common" (nginx, Apache, Traefik, most web servers), the
+JSON of Caddy and of Traefik, the one of Ollama (``[GIN] ...``) and the one of uvicorn (vLLM, LiteLLM, Chroma, LangServe), also
+inside the lines of a program that has its own log (Open WebUI, as text and as JSON). The last two give no size.
 
 Findings:
 
@@ -32,9 +32,11 @@ answers could not be told apart. The name of a webhook that was found is not wri
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 from bisect import bisect_left
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from aisec.core.models import Finding, Severity
@@ -86,10 +88,38 @@ _INSIDE = [ipaddress.ip_network(n) for n in ("0.0.0.0/8", "10.0.0.0/8", "100.64.
                                              "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10")]
 
 
-def _record(line: str):
+def _from_json(line: str) -> dict | None:
+    """A request in the log of Caddy ("handled request") or of Traefik (--accesslog.format=json)."""
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(entry, dict):
+        return None
+    request = entry.get("request")
+    if isinstance(request, dict):
+        # client_ip: whom the request comes from, once the proxies Caddy trusts are left out (2.7 and later)
+        got = (request.get("client_ip") or request.get("remote_ip"), request.get("method"), request.get("uri"), entry.get("status"),
+               entry.get("size"), entry.get("ts"))
+    else:
+        got = (entry.get("ClientHost"), entry.get("RequestMethod"), entry.get("RequestPath"), entry.get("DownstreamStatus"),
+               entry.get("DownstreamContentSize"), entry.get("StartUTC"))
+    ip, method, path, code, size, at = got
+    if not (isinstance(ip, str) and isinstance(method, str) and isinstance(path, str) and path.startswith("/")
+            and type(code) is int and 100 <= code <= 599):
+        return None
+    if isinstance(at, float) and 0 < at < 1e11:
+        at = datetime.fromtimestamp(at, timezone.utc).isoformat(timespec="seconds")
+    return {"ip": ip, "method": method, "path": path, "code": str(code), "size": size if type(size) is int else None, "at": str(at or "")}
+
+
+def _record(line: str) -> dict | None:
+    if line.startswith("{") and ('"request":' in line or '"RequestPath":' in line):
+        return _from_json(line)
     if "\x1b" in line:
         line = _COLOURS.sub("", line)
-    return _COMBINED.match(line) or _GIN.search(line) or _UVICORN.search(line)
+    found = _COMBINED.match(line) or _GIN.search(line) or _UVICORN.search(line)
+    return found.groupdict() if found else None
 
 
 def is_file(path: str | Path) -> bool:
@@ -174,8 +204,8 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
         client, method, code = record["ip"], record["method"], record["code"]
         path = record["path"].split("?")[0]
         answered = code[0] == "2"
-        size = record.groupdict().get("size")
-        size = int(size) if size and size != "-" else None
+        size = record.get("size")
+        size = None if size in (None, "", "-") else int(size)
         public = _public(client)
         outside, inside = outside or public, inside or not public
         if answered and method == "GET" and size is not None:
@@ -190,13 +220,12 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
             any_address = True
         trigger = _TRIGGER.match(path)
         if trigger:
-            seen = guesses.setdefault(client, {"wrong": {}, "found": set(), "first": record["at"] if "at" in record.groupdict()
-                                               else "", "last": ""})
+            seen = guesses.setdefault(client, {"wrong": {}, "found": set(), "first": record.get("at") or "", "last": ""})
             if code == "404":
                 seen["wrong"].setdefault(trigger["name"], None)
             elif answered and trigger["name"] not in seen["wrong"] and seen["wrong"]:
                 seen["found"].add(trigger["name"])
-            seen["last"] = record.groupdict().get("at") or ""
+            seen["last"] = record.get("at") or ""
         if not public or method == "HEAD":
             continue
         service = _service(path)
@@ -316,7 +345,7 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
             "Every request comes from a private address. Either nothing from the Internet reaches this server, or a load balancer or "
             "a proxy in front of it writes its own address in place of the client's: nothing was looked for in that case.",
             "If a proxy is in front, read its log, or have this server write the address of the client (real_ip in nginx, "
-            "mod_remoteip in Apache, --forwarded-allow-ips in uvicorn). If the server is private, accept the finding.",
+            "mod_remoteip in Apache, trusted_proxies in Caddy, forwardedHeaders in Traefik, --forwarded-allow-ips in uvicorn). If the server is private, accept the finding.",
             {}, ("not-tested",)))
     return findings
 
