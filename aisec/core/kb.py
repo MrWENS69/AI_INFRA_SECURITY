@@ -5,7 +5,9 @@ platform keeps a full, queryable audit trail of what it did and why.
 """
 from __future__ import annotations
 
+import errno
 import json
+import os
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -55,14 +57,33 @@ CREATE TABLE IF NOT EXISTS events (
 APPLIED = ("applied-verified", "applied-unverified")       # the states of a proposal whose fix is in place
 
 
+@contextmanager
+def _refusals(path: str) -> Iterator[None]:
+    """A file or a folder that this account may not write is a PermissionError here too, with its name: SQLite says
+    "attempt to write a readonly database", and `aisec run` ended in a traceback after a first run with sudo."""
+    try:
+        yield
+    except sqlite3.OperationalError as exc:
+        file = Path(path)
+        asked = file if file.exists() else file.parent
+        if exc.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_READONLY, sqlite3.SQLITE_CANTOPEN):
+            raise
+        if not os.access(asked, os.R_OK | os.W_OK):
+            raise PermissionError(errno.EACCES, str(exc), str(file)) from exc
+        if not os.access(file.parent, os.W_OK):              # SQLite writes its journal beside the file
+            raise PermissionError(errno.EACCES, str(exc), str(file.parent)) from exc
+        raise
+
+
 class KnowledgeBase:
     def __init__(self, path: str | Path = ":memory:"):
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, timeout=30)     # another aisec may be writing: a cycle, the dashboard
-        self.db.row_factory = sqlite3.Row
-        self.db.executescript(SCHEMA)
+        with _refusals(self.path):
+            self.db = sqlite3.connect(self.path, timeout=30)     # another aisec may be writing: a cycle, the dashboard
+            self.db.row_factory = sqlite3.Row
+            self.db.executescript(SCHEMA)
         self._migrate()
 
     def _migrate(self) -> None:
@@ -81,7 +102,7 @@ class KnowledgeBase:
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
-        with self.db:
+        with _refusals(self.path), self.db:
             yield self.db
 
     # ---- runs -------------------------------------------------------------

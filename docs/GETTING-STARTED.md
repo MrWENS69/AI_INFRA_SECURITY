@@ -4591,15 +4591,23 @@ sudo install -d -m 700 -o 65532 /var/log/litellm          # the container runs a
 docker run -d --name litellm -p 127.0.0.1:4000:4000 -e LITELLM_MASTER_KEY -e MODEL_KEY \
   -v "$PWD/config.yaml:/app/config.yaml:ro" -v "$PWD/request_log.py:/app/request_log.py:ro" \
   -v /var/log/litellm:/logs ghcr.io/berriai/litellm:main-stable --config /app/config.yaml
-sudo aisec run -i /var/log/litellm/requests.jsonl
+sudo install -m 600 -o "$USER" /var/log/litellm/requests.jsonl .         # a copy that only you may read
+aisec run -i requests.jsonl
 ```
+
+- Copy a log that only root may read, rather than run `aisec` with sudo: sudo does not look in `~/.local/bin`, and what a
+  command run as root writes (`data/`, `out/`) belongs to root afterwards. Delete the copy when you are done.
+- With Podman and no root, account 65532 of the container is another one on the host, and cannot write in that folder. Use one
+  of yours: `mkdir -m 700 logs && podman unshare chown 65532 logs`, `-v "$PWD/logs:/logs"` in place of
+  `-v /var/log/litellm:/logs`, then `podman unshare cat logs/requests.jsonl > requests.jsonl`.
 
 - The file holds the conversations: keep it to the accounts that need it, and rotate it. With `turn_off_message_logging: true`
   under `litellm_settings`, LiteLLM leaves the text out. aisec then reads who asks and how much, and says that injections and
   secrets were not looked for (`not-tested:llm-gateway-text`).
 - When the file stays empty, `docker logs litellm` says why: a folder the container cannot write in stops the log, not the requests.
 
-Followed as written on LiteLLM 1.115.1, with and without the text. The key is not in the log.
+Followed as written on LiteLLM 1.115.1, with and without the text, with Docker and with Podman without root. The key is not in
+the log.
 
 Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_user`, `metadata`, `startTime`,
 `response_cost`) and request / response pairs of an OpenAI-compatible API (`{"request": ..., "response": ...,
@@ -4701,7 +4709,8 @@ A model server reads its files when it starts, then no more: the log stays small
 it (whole at each run, with the older parts that its rotation left beside it):
 
 ```bash
-sudo aisec run -i /var/log/audit/audit.log
+sudo install -m 600 -o "$USER" /var/log/audit/audit.log .         # a copy that only you may read
+aisec run -i audit.log
 ```
 
 ```yaml
@@ -4747,7 +4756,8 @@ The address of the site says nothing. What tells is one machine that reads the s
 again, and writes to that repository in between. The log of a web proxy holds it:
 
 ```bash
-sudo aisec run -i /var/log/squid/access.log
+sudo install -m 600 -o "$USER" /var/log/squid/access.log .         # a copy that only you may read
+aisec run -i access.log
 ```
 
 ```yaml
@@ -4787,7 +4797,8 @@ That is ordinary: four decoy Ollama servers were asked 290,887 times by 2,793 ad
 ([OllamaDrama](https://arxiv.org/abs/2609.29757)). What matters is whether they found something. The access log says so:
 
 ```bash
-sudo aisec run -i /var/log/nginx/access.log
+sudo install -m 600 -o "$USER" /var/log/nginx/access.log .         # a copy that only you may read
+aisec run -i access.log
 ```
 
 ```yaml

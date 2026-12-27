@@ -13,6 +13,15 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **`sudo <path>/aisec` could break the installation of an ordinary account**: Python left compiled files of root in it, and the
+  next `uv tool upgrade` stopped halfway and left a command that no longer started. Nothing of root stays there any more. An
+  installation already in that state: `sudo chown -R "$USER" ~/.local/share/uv/tools/ai-infra-sec`, then install again (#687).
+- **`aisec modules` and `aisec init` ended in a traceback for an ordinary account on a machine with Apache** (not in a
+  release: the module that asks for its log is new). Debian closes `/var/log/apache2`. A log that may be there behind a closed
+  folder now proposes its module and says so (#687).
+- **`aisec run` after a run with sudo in the same folder ended in a traceback** of SQLite: it says in a line which file it may
+  not write and whose it is, exit code 2 as for the other refusals. The guide copies a log that only root may read instead of
+  running `aisec` with sudo, and its LiteLLM recipe says what Podman without root needs (#687).
 - **A target out of scope was refused with a sentence about a folder that cannot be written** (`aisec fuzz llm`, `fuzz api`),
   since v0.7.8. The refusal now says which host is out of scope and what to do. `aisec fuzz api` with a specification
   that is not there says so in a line instead of a traceback. (#665)

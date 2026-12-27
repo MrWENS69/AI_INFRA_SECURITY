@@ -75,13 +75,23 @@ def discover(root: str | Path = ".", env: dict | None = None, home: str | Path |
     files = sorted({f for a in asked for f in a.get("files", ())})
     names = sorted({v for a in asked for v in a.get("variables", ())})
 
+    closed = []
+
     def there(pattern: str) -> bool:
         path = home / pattern[2:] if pattern.startswith("~/") else Path(pattern) if pattern.startswith("/") else root / pattern
-        return path.exists()
+        try:
+            path.stat()
+        except PermissionError:      # its folder is there and closed: /var/log/apache2 to an ordinary account on Debian
+            closed.append(pattern)
+            return False
+        except OSError:
+            return False
+        return True
 
     return {
         "programs": [p for p in programs if shutil.which(p)],
         "files": [f for f in files if there(f)],
+        "closed": closed,
         "variables": [n for n in names if env.get(n)],            # names only: a value is never read further
         "ports": listening(),
         "in_container": components.in_container(),
@@ -95,6 +105,7 @@ def suggested(found: dict) -> dict[str, str]:
         when, why = module.suggest_when, []
         why += [f"{p} is installed" for p in when.get("programs", ()) if p in found.get("programs", ())]
         why += [f"{f} is here" for f in when.get("files", ()) if f in found.get("files", ())]
+        why += [f"{f} may be here, its folder is closed to this account" for f in when.get("files", ()) if f in found.get("closed", ())]
         why += [f"{n} is set" for n in when.get("variables", ()) if n in found.get("variables", ())]
         why += [f"something listens on port {p}" for p in when.get("ports", ()) if p in (found.get("ports") or ())]
         if why:
