@@ -151,6 +151,10 @@ red instead of closing its alerts.
   `doctor --suggest`. (#687)
 - `aisec dashboard`: a second fix run right after the answer to a first one that failed is no longer refused as "being
   tried or applied". (#583)
+- **What the posture of a secret store or of a repository found is no longer answered with "Revoke and rotate the exposed
+  secret".** A Vault without an audit device, or secret scanning turned off on GitHub, was proposed the fix of a password
+  committed to a repository, waiting for approval, and the right advice was not shown. That fix is now kept for the
+  credentials a scanner found, and for GitHub's own secret alerts. (#687)
 
 ### Changed
 

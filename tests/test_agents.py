@@ -475,3 +475,19 @@ def test_a_fix_that_was_applied_is_not_decided_again(tmp_path, all_inputs, capsy
     assert json.loads(last) == {"proposal_id": pid, "by": "wens", "via": "dashboard"}
     first = kb.db.execute("SELECT detail FROM events WHERE action = 'proposal-rejected' ORDER BY id LIMIT 1").fetchone()[0]
     assert json.loads(first) == {"proposal_id": pid, "by": "wens"}
+
+
+def test_a_posture_finding_is_not_answered_with_the_fix_of_a_leaked_secret():
+    """A Vault without an audit device was told to revoke a credential "committed to the repository"."""
+    def fix(source, rule):
+        return RemediationAgent().propose(Finding(source=source, rule_id=rule, title="t", severity=Severity.HIGH, resource="r",
+                                                  location="l", category="secrets", remediation="Enable an audit device."))
+    for source, rule in (("recon-vault", "vault-audit-disabled"), ("github-posture", "gh-secret-scanning-off"),
+                         ("github-posture", "gh-deploy-key-write"), ("prowler", "secretsmanager_automatic_rotation_enabled"),
+                         ("recon-gcp", "gcp-metadata-secret"), ("gitlab-posture", "gl-variable-unprotected")):
+        p = fix(source, rule)
+        assert "exposed secret" not in p.title and any("Enable an audit device" in s for s in p.steps), (source, p.title)
+    for source, rule in (("semgrep", "hardcoded-aws-key"), ("trivy", "aws-access-key-id"), ("gitleaks", "x"),
+                         ("github-posture", "gh-secret-alert")):
+        p = fix(source, rule)
+        assert p.title.startswith("Revoke and rotate the exposed secret") and p.destructive, (source, p.title)
