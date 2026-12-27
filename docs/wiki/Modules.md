@@ -26,7 +26,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `k8s`, `k8s-kubescape` | a cluster and its attack paths, admission policies that do not hold; the NSA and CIS frameworks |
 | `runtime-falco` | the new lines of a Falco log at each cycle |
 | `cloud-aws`, `cloud-gcp`, `cloud-azure` | read-only inventory of an account, a project, a subscription, and its attack paths |
-| `cloud-logs` | AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder |
+| `cloud-logs` | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder |
 | `code`, `code-secrets` | Semgrep profiles and Trivy on infrastructure as code; TruffleHog on every commit |
 | `github` | branch rules, the Actions token, deploy keys, webhooks, security alerts |
 

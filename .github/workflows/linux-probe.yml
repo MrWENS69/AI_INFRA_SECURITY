@@ -5,7 +5,8 @@
 # - images: the same script in the official images of other distributions, for what a file tells (accounts, cron
 #   files, package settings). A container has no systemd of its own and shares the kernel of the machine.
 # - inventory: `aisec recon host --local` on the same Ubuntu machines as GitHub ships them, read as the account of
-#   the job. The hardening rules must say nothing but what /opt, which is mode 777 on these machines, explains;
+#   the job. The hardening rules must say nothing but what /opt, which is mode 777 on these machines, explains.
+#   Then the same machine through its own SSH server: both readings must report the same (#687);
 # - misconfigured: one machine set wrong on purpose (accounts, kernel settings, a service and cron files anyone can
 #   write, automatic updates), where every rule must fire, read as that account and then as root. (What Ubuntu's
 #   cron does of a crontab that group or other may write was measured here once: the answer is on #482.)
@@ -26,6 +27,7 @@ on:
       - "scripts/linux_rules_check.py"
       - "scripts/linux_exposure_check.py"
       - "scripts/linux_listeners.py"
+      - "scripts/linux_ssh_check.py"
       - "scripts/secret_store_lab.sh"
       - "scripts/secret_store_check.py"
       - "aisec/collectors/secretstore/**"
@@ -145,6 +147,21 @@ jobs:
             --allow host-service-program-writable --allow host-cron-file-writable --under /opt \
             --allow host-root-path-writable --allow host-suid-outside-packages \
             --expect not-tested:linux-sudo --absent host-sudo-root-without-password
+      - name: The same machine through its own SSH server reports the same (#687)
+        # The server Ubuntu ships, started here, and a key made for this job, on a machine that lives for one job.
+        # Both readings are taken with the server running and the key in place. The key is not kept.
+        run: |
+          sudo systemctl start ssh
+          systemctl is-active ssh
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/ci-key"
+          install -d -m 700 "$HOME/.ssh"
+          cat "$RUNNER_TEMP/ci-key.pub" >> "$HOME/.ssh/authorized_keys"
+          chmod 600 "$HOME/.ssh/authorized_keys"
+          uv run aisec recon host --local --name ci-linux --out "out/linux-host-beside-ssh-${{ matrix.os }}.json"
+          uv run aisec recon host --target "ssh://$(id -un)@127.0.0.1" --identity "$RUNNER_TEMP/ci-key" \
+            --known-hosts "$RUNNER_TEMP/ci-known-hosts" --name ci-linux --out "out/linux-host-over-ssh-${{ matrix.os }}.json"
+          uv run python scripts/linux_ssh_check.py "out/linux-host-beside-ssh-${{ matrix.os }}.json" \
+            "out/linux-host-over-ssh-${{ matrix.os }}.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

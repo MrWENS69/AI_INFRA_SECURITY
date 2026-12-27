@@ -860,12 +860,16 @@ def test_on_a_github_machine_set_wrong_on_purpose_every_rule_an_account_without_
         assert "S3CRET" not in path.read_text(), path.name
 
 
-# ---------------------------------------------------------------- the check the CI runs on real machines
-def _check(tmp_path, case: str, *args: str, capsys=None) -> tuple[int, str]:
-    spec = importlib.util.spec_from_file_location(
-        "linux_rules_check", Path(__file__).resolve().parents[1] / "scripts" / "linux_rules_check.py")
+# ---------------------------------------------------------------- the checks the CI runs on real machines
+def _script(name: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def _check(tmp_path, case: str, *args: str, capsys=None) -> tuple[int, str]:
+    module = _script("linux_rules_check")
     inventory = tmp_path / "host.json"
     inventory.write_text(json.dumps(_inventory(case)))
     code = module.main([str(inventory), *args])
@@ -898,3 +902,35 @@ def test_the_check_of_the_ci_weighs_the_hardening_rules_and_nothing_else(tmp_pat
     assert _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by nobody", capsys=capsys)[0] == 0
     code, err = _check(tmp_path, wrong, *both, "--expect-evidence", "is owned by root", "--forbid-text", "aisec-adm", capsys=capsys)
     assert code == 1 and 'no finding whose evidence holds "is owned by root"' in err and '"aisec-adm" is in the inventory' in err
+
+
+def test_two_readings_of_one_host_must_report_the_same(tmp_path, capsys):
+    """scripts/linux_ssh_check.py: a finding or a whole part that only one of the two readings has fails the check;
+    a value that moved does not; a search that reached its time limit once is not compared."""
+    check = _script("linux_ssh_check").main
+
+    def run(case="ubuntu-container-services", **changed) -> tuple[int, str]:
+        first = {**_inventory(case), "packages": {"manager": "dpkg", "installed": [["bash", "5.2"]]}}
+        second = json.loads(json.dumps(first))
+        second["collected_at"] = 1
+        for part, value in changed.items():
+            holder = second if part in second else second["hardening"]
+            assert part in holder
+            holder[part] = value
+        files = [tmp_path / "local.json", tmp_path / "ssh.json"]
+        for file, inv in zip(files, (first, second), strict=True):
+            file.write_text(json.dumps(inv))
+        code = check([str(f) for f in files])
+        return code, capsys.readouterr().err
+
+    assert run() == (0, "")
+    code, err = run(services=None)
+    assert code == 1 and "hardening.services was read on the host only" in err
+    assert "reported on the host only: host-service-unit-writable" in err
+    code, err = run(packages=None)
+    assert code == 1 and "packages was read on the host only" in err
+    suid = {**_inventory("ubuntu-container-suid-set-wrong")["hardening"]["suid"], "programs": []}
+    code, err = run("ubuntu-container-suid-set-wrong", suid=suid)
+    assert code == 1 and "reported on the host only: host-suid-outside-packages" in err
+    assert run("ubuntu-container-suid-set-wrong", suid={**suid, "finished": not suid["finished"]}) == (0, "")
+

@@ -3858,8 +3858,8 @@ poisoned tools withheld, the injected page returned by `fetch_page` withheld, th
 against the reference `mcp-server-time`, every message passes unchanged. The HTTP mode was tested the same way
 against the lab server in both of its response modes (event stream and JSON). Tested with Claude Code 2.1.358 too, over
 stdio and HTTP, with a local stand-in for the model: approved tools only, results screened, and a call confirmed,
-refused and cancelled by the user. The same over stdio with Codex CLI 0.180.0, and with the command line of the official
-MCP inspector 2.21.0 (without the confirmation).
+refused and cancelled by the user. The same over stdio with Codex CLI 0.180.0, with VS Code 1.151.1 (its tools called by
+an extension, not by a model), and with the command line of the official MCP inspector 2.21.0 (without the confirmation).
 
 ## 27. Model files that run code when loaded (`aisec scan model`)
 

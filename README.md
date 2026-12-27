@@ -76,6 +76,16 @@ uv run aisec doctor                       # what works on this machine, and how 
 `aisec audit ai` writes `out/audit-ai/latest-report.html`: MCP configurations and agent settings, AI agents in
 GitHub Actions, documents meant for a RAG pipeline, model files. Nothing is sent anywhere, no model is loaded.
 
+To watch your own systems, start from a profile (`host`, `containers`, `ai-agents`, `web`, `k8s`, `cloud`, `code`) and
+turn on one module at a time; [the modules, and what each one needs](docs/MODULES.md):
+
+```bash
+uv run aisec modules                       # what aisec can watch, and what is worth adding on this machine
+uv run aisec init --profile host           # writes config/ and says which values to fill in: a server, a key file...
+uv run aisec watch -c config/aisec.yaml    # collect, triage, report, again and again
+uv run aisec dashboard --kb data/aisec.db  # a local page: the last run, the open findings, the proposed fixes
+```
+
 The whole autonomous loop on local labs (nothing touches a real cloud):
 
 ```bash
@@ -99,21 +109,23 @@ jobs:
 
 The same checks as pre-commit hooks (`aisec-scan-workflows`, `aisec-scan-mcp`, `aisec-scan-docs`,
 `aisec-scan-model`): see `.pre-commit-hooks.yaml` and [the guide](docs/GETTING-STARTED.md#in-ci-and-before-each-commit).
+For GitLab CI, `ci/gitlab/aisec.gitlab-ci.yml` is a job template that writes a GitLab SAST report.
 
 ## What it covers
 
 | Area | Commands | What it finds |
 |---|---|---|
-| AI agents and MCP | `aisec scan mcp`, `aisec scan agents`, `aisec scan agent-config`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; CrewAI / LangChain / AutoGen agents that run code on the host, get a shell or loop without a limit; a gateway that only lets approved tools through and screens tool results for prompt injection |
+| AI agents and MCP | `aisec scan mcp`, `aisec scan agents`, `aisec scan agent-config`, `aisec mcp-gateway` | unpinned or poisoned MCP servers, secrets in configs, tool descriptions with hidden instructions, descriptions that change after approval, auto-approved tools; CrewAI / LangChain / AutoGen agents that run code on the host, get a shell or loop without a limit; code or npm packages that start a coding agent with its approvals off; a gateway that only lets approved tools through, screens tool results for prompt injection and can ask the user before a call |
 | AI supply chain | `aisec scan docs`, `aisec scan model` (files and `hf:` repositories), `aisec scan workflows`, `aisec scan training` | hidden instructions in RAG documents (CSS, comments, invisible Unicode, five languages besides English; office documents, PDF, the metadata of images and, with an OCR engine, the text they show), model files that run code on load, CI agents anyone can steer through an issue; in a training run, against the record you approved: new rows that share a new word and one label (a planted trigger), rows relabelled or removed, a training setting or a code file that changed, a quality number that fell |
 | LLM applications | `aisec sast --profile llm`, `aisec sast --profile mcp`, `aisec fuzz llm` | model output reaching eval / a shell / SQL / HTML, agents with a shell or a REPL; a lab fuzzer (OWASP LLM 2025) with garak, promptfoo and PyRIT bridges, input guards |
 | Cloud | `aisec recon aws`, `aisec recon gcp`, `aisec recon azure`, `aisec paths` | the cheapest attack path from the internet to admin, data and secrets (AWS: IAM evaluated like AWS; GCP: role definitions, firewall rules, service accounts; Azure: role assignments, security groups, managed identities), SageMaker / Bedrock posture, the single fix that cuts most paths |
+| Cloud and network logs | `aisec ingest` | who ran which model on Amazon Bedrock (CloudTrail, invocation logs), Google Vertex AI (Cloud Audit Logs) or changed an Azure AI account (Activity log), and what is new against the days before; a log of an AWS account stopped or deleted; workloads that talk to model providers (DNS query logs), AI services reached from outside (VPC Flow Logs) |
 | Kubernetes | `aisec recon k8s`, `aisec fuzz k8s`, `aisec scan kubescape` | exposed services, service-account tokens, RBAC escalation, privileged pods, EKS paths into the AWS account, exposed AI workloads (Ray, Jupyter, MLflow, model servers, vector databases); Kyverno policies checked against risky pod shapes, NSA / CIS / MITRE frameworks (Kubescape) |
-| Servers and sites | `aisec recon host`, `aisec recon web`, `aisec scan nuclei`, `aisec scan zap`, `aisec scan network` | SSH, patching, Nginx / TLS, backups, containers (read-only over SSH); what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers, Jupyter / Ray / MLflow / LiteLLM / vector databases answering without credentials, WordPress / Drupal / Joomla versions and plugins with their known vulnerabilities, xmlrpc, debug tools left on |
+| Servers and sites | `aisec recon host`, `aisec recon web`, `aisec recon net`, `aisec recon vault`, `aisec scan nuclei`, `aisec scan zap`, `aisec scan network` | Linux: SSH, patching, Nginx / TLS, backups, containers, accounts, sudo, cron; Windows: services, shares, Remote Desktop, firewall, Defender, missing security updates (read-only, over SSH or on the machine itself); HashiCorp Vault or OpenBao: TLS, seal state, audit; what really answers on the ranges you own; what the internet gets from a site: TLS, headers, exposed `.git` / `.env`, API keys in JavaScript, open Ollama / model APIs and MCP servers, Jupyter / Ray / MLflow / LiteLLM / vector databases answering without credentials, WordPress / Drupal / Joomla versions and plugins with their known vulnerabilities, xmlrpc, debug tools left on |
 | Code and dependencies | `aisec sast`, `aisec scan image`, `aisec scan iac`, `aisec scan secrets`, `aisec research sbom` | Semgrep profiles (PHP with Laravel / Symfony / WordPress, JavaScript / TypeScript, Go, Java, shell, LLM apps and model loading, MCP servers, AI infrastructure in Terraform, AI container images; `--profile auto`), OSV advisories for SBOMs, images and lockfiles, secrets in the git history (TruffleHog) |
 | Source control | `aisec recon github` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open secret / Dependabot / code-scanning alerts |
 | Runtime | Falco log, MCP gateway log, LLM gateway log, OpenTelemetry GenAI traces, `aisec export sigma` | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
-| The loop | `aisec run`, `aisec watch`, `aisec approvals` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, SARIF and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
+| The loop | `aisec run`, `aisec watch`, `aisec approvals`, `aisec dashboard` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, a local web page to read the findings and decide on the fixes, SARIF, GitLab SAST and OCSF export, AI bill of materials (CycloneDX 1.6), Slack / e-mail / webhook |
 
 ## Up to date every day
 

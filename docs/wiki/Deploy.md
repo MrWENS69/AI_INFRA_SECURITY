@@ -21,6 +21,10 @@ One file per thing you watch in `config.d/`; `aisec modules enable <id>` writes 
 exists. What each module needs: [[Modules]]. A configuration that cannot be read stops the cycle: nothing is
 looked at with half a configuration.
 
+`aisec watch` keeps the files of every cycle in `out_dir` (about 2 MB per cycle with 2000 findings). `keep_runs: 100` in
+`aisec.yaml` keeps those of the last 100 cycles. To watch the machine it runs on, a `recon-host` collector takes
+`target: local` (not in a container). Both come with the first release after v0.7.9.
+
 ## Read the results
 
 - the report of each run (Markdown and HTML, with trends);

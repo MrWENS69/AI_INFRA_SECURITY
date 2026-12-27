@@ -41,7 +41,7 @@ writes one.
 | [`cloud-aws`](#cloud-aws) | read-only inventory of an AWS account and the paths to its administrators and data | `recon-aws` | read-only | `boto3` (Python) |
 | [`cloud-gcp`](#cloud-gcp) | read-only inventory of a GCP project and its attack paths | `recon-gcp` | read-only | - |
 | [`cloud-azure`](#cloud-azure) | read-only inventory of an Azure subscription, Microsoft Entra ID included, and its attack paths | `recon-azure` | read-only | - |
-| [`cloud-logs`](#cloud-logs) | AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd | `cloud-logs` | read-only | - |
+| [`cloud-logs`](#cloud-logs) | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd | `cloud-logs` | read-only | - |
 | [`code`](#code) | Semgrep profiles on a project, Trivy on Dockerfiles, Kubernetes manifests, Helm charts and Terraform | `sast`, `scan-iac` | read-only | `uvx`, `trivy` |
 | [`code-secrets`](#code-secrets) | TruffleHog on every commit of a repository; a raw secret is never kept | `scan-secrets` | read-only | `trufflehog` |
 | [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts | `github-posture` | read-only | - |
@@ -468,7 +468,7 @@ collect:
 
 ## cloud-logs
 
-**Cloud logs.** AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd.
+**Cloud logs.** AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd.
 
 - Collectors: `cloud-logs`
 - Mode: read-only

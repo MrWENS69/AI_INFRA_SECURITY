@@ -373,6 +373,15 @@ def test_confirmation_needs_a_client_that_can_ask(tmp_path):
     _, (ask2,) = g.from_client({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "word_count"}})
     _, refused = g.from_client({"jsonrpc": "2.0", "id": ask2["id"], "result": {"action": "decline"}})
     assert refused[0]["id"] == 2 and refused[0]["error"]["code"] == -32003
+    # VS Code shows the title of the field alone where the user chooses: it names the call
+    assert ask["params"]["requestedSchema"]["properties"]["allow"]["title"] == "Allow word_count on calc?"
+    _, (ask3,) = g.from_client({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "word_count"}})
+    forwarded, refused = g.from_client({"jsonrpc": "2.0", "id": ask3["id"], "result": {"action": "accept",
+                                                                                       "content": {"allow": False}}})
+    assert forwarded == [] and refused[0]["error"]["code"] == -32003
+    log = [json.loads(line) for line in (tmp_path / "log.jsonl").read_text().splitlines()]
+    # "no" in a form that was sent is an "accept" for MCP: the log does not call a refusal "accept"
+    assert [e["reason"] for e in log if e["event"] == "call-declined"] == ["decline", "the user answered no"]
     assert {e for e, _ in _events(tmp_path)} >= {"call-needs-confirmation", "call-confirmed", "call-declined"}
     http = _gateway(tmp_path)                                                    # the HTTP relay cannot hold a call
     http.can_hold_calls = False
