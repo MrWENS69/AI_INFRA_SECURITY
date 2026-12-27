@@ -192,6 +192,9 @@ collect:
   # - kind: open-webui-log      # audit log of Open WebUI (AUDIT_LOG_LEVEL=METADATA, AUDIT_EXCLUDED_PATHS empty): a chat
   #   path: <data folder>/audit.log   # history changed by a stolen session or by another account. Read whole
   #   every_hours: 24
+  # - kind: linux-audit-log     # audit log of a Linux server that holds models: who looked for them, who copied the
+  #   path: /var/log/audit/audit.log  # weights. Needs one audit rule on their folders (docs/GETTING-STARTED.md)
+  #   every_hours: 1
   # - kind: cloud-logs          # a folder a bucket of cloud logs is synced to: AWS CloudTrail (Amazon Bedrock),
   #   name: bedrock-trail       # Azure Activity log, Google Cloud Audit Logs (Vertex AI), DNS query logs or VPC Flow
   #   path: <folder>            # Logs, one kind per folder. Read whole at each run: keep at least four days of files,

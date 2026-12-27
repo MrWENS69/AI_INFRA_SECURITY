@@ -49,7 +49,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0069.002": "Discover LLM System Information: System Prompt", "AML.T0070": "RAG Poisoning",
     "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
-    "AML.T0092": "Manipulate User LLM Chat History",
+    "AML.T0092": "Manipulate User LLM Chat History", "AML.T0007": "Discover AI Artifacts", "AML.T0044": "Full AI Model Access",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
@@ -252,6 +252,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^gcp-vertex-(data-access-log-(off|exempted)|model-settings-changed)$", ("LLM03",), ("ASI03",), ()),
     # the audit log of a chat application (aisec/ingest/open_webui.py): a history changed by somebody else than its owner
     (r"^chat-history-other-(client|account)$", (), ("ASI03",), ("AML.T0092",)),
+    # the audit log of Linux on the folders of the models (aisec/ingest/linux_audit.py). ATLAS, Full AI Model Access:
+    # "Adversaries may obtain this access by locating deployed models through Discover AI Artifacts and recovering them
+    # through AI Artifact Collection"
+    (r"^model-folders-searched$", (), (), ("AML.T0007",)),
+    (r"^model-weights-(copied|read-by-other-account)$", (), (), ("AML.T0035", "AML.T0044")),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),

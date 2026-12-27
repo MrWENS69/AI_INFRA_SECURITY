@@ -214,6 +214,23 @@ modules:
           path: <data folder of Open WebUI>/audit.log
           every_hours: 24
 
+  - id: model-files
+    title: Who opens the model files of a Linux server
+    covers: "the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights"
+    collectors: [linux-audit-log]
+    mode: read-only
+    profiles: []
+    order: 36
+    needs:
+      programs: [auditd]
+      notes: "On the machine that holds the models: one audit rule on their folders, and the right to read the log (root, or the group log_group names in auditd.conf)."
+    suggest_when: {programs: [auditd], files: [/var/log/audit/audit.log]}
+    fragment: |
+      collect:
+        - kind: linux-audit-log
+          path: /var/log/audit/audit.log
+          every_hours: 1
+
   - id: web
     title: Sites seen from outside
     covers: "TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only)"
