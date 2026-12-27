@@ -66,6 +66,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0084.003": "Discover AI Agent Configuration: Call Chains",
     "AML.T0011.002": "User Execution: Poisoned AI Agent Tool", "AML.T0154": "Tamper with AI Agent Monitoring",
     "AML.T0157": "AI Agent Activation", "AML.T0138": "Indicator Removal",
+    "AML.T0103": "Deploy AI Agent",
     "AML.T0094": "Delay Execution of LLM Instructions", "AML.T0133": "Discover AI Agent Runtime Capabilities",
     "AML.T0071": "False RAG Entry Injection", "AML.T0082": "RAG Credential Harvesting",
     "AML.T0085.000": "Data from AI Services: RAG Databases",
@@ -91,6 +92,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^training-metric-drop$", ("LLM04",), (), ("AML.T0031",)),
     (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
+    # AML.T0103 Deploy AI Agent: "Adversaries may launch AI agents in the victim's environment to execute actions on their
+    # behalf. [...] They may deploy the agent with excessive trust permissions and disable any user interactions". Mapped
+    # for what a package runs at install; in the code of a project it is more often its author's choice
+    (r"^agent-fw-launched-at-install$", ("LLM03", "LLM06"), ("ASI04", "ASI05"), ("AML.T0103",)),
+    (r"^agent-fw-launched-unattended$", ("LLM06",), ("ASI05", "ASI09"), ()),
     (r"^agent-fw-unbounded-loop$", ("LLM10",), ("ASI08",), ("AML.T0034.002",)),
     (r"^agent-fw-remote-prompt-unpinned$", ("LLM03", "LLM01"), ("ASI04",), ("AML.T0010.005",)),
     # agent settings and MCP client configurations

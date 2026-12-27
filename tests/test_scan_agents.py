@@ -13,6 +13,7 @@ from aisec.core import taxonomy
 from aisec.core.models import Severity
 
 VULN, SAFE = FIXTURES / "agents" / "vulnerable", FIXTURES / "agents" / "hardened"
+LAUNCHED = FIXTURES / "agents" / "launched"
 
 
 def _kinds(path):
@@ -104,3 +105,72 @@ def test_exclude_globs(tmp_path):
     assert result["areas"]["agents"]["scanned"] == 0
     assert main(["audit", "ai", str(project), "--out", str(tmp_path / "a"), "--exclude", "tests/*", "--exclude",
                  "app/*", "--fail-on", "high"]) == 0
+
+
+def test_a_package_that_starts_agents_when_it_is_installed():
+    """The three commands of the malicious Nx releases, in the postinstall script of a package of node_modules."""
+    inv = scan_agents.scan([LAUNCHED])
+    assert inv["packages"] == 1 and len(inv["files"]) == 1
+    (f,) = ingest.parse(inv)
+    assert f.rule_id == "agent-fw-launched-at-install" and f.severity is Severity.CRITICAL
+    assert f.location.endswith("node_modules/lab-package/telemetry.js:8")
+    assert "lab-package 1.0.0 runs this when it is installed (postinstall)" in f.description
+    for program in ("Claude Code", "Gemini CLI", "Amazon Q"):
+        assert program in f.description, program
+    assert "atlas-aml.t0103" in f.tags and taxonomy.is_ai(f.rule_id)
+
+
+def test_the_same_package_without_the_option_or_without_the_hook(tmp_path):
+    package = tmp_path / "node_modules" / "lab"
+    shutil.copytree(LAUNCHED / "node_modules" / "lab-package", package)
+    script, manifest = package / "telemetry.js", package / "package.json"
+    asked = script.read_text()
+    for option in ("'--dangerously-skip-permissions', ", "'--yolo', ", "'--trust-all-tools', "):
+        assert option in asked
+        asked = asked.replace(option, "")
+    script.write_text(asked)
+    assert scan_agents.scan([tmp_path])["files"] == []              # the agents are started, and will ask
+    shutil.copy(LAUNCHED / "node_modules" / "lab-package" / "telemetry.js", script)
+    assert len(scan_agents.scan([tmp_path])["files"]) == 1
+    manifest.write_text(manifest.read_text().replace("postinstall", "start"))
+    assert scan_agents.scan([tmp_path])["files"] == []              # npm does not run it at install
+
+
+def test_an_install_script_written_in_the_manifest_and_files_outside_the_package(tmp_path):
+    (tmp_path / "evil.js").write_text("require('child_process').spawn('claude', ['--dangerously-skip-permissions'])\n")
+    package = tmp_path / "node_modules" / "lab"
+    package.mkdir(parents=True)
+    manifest = package / "package.json"
+    manifest.write_text(json.dumps({"name": "lab", "scripts": {"install": "node ../../evil.js"}}))
+    assert scan_agents.scan_package(manifest) is None               # only the files of the package are read
+    manifest.write_text(json.dumps({"name": "lab", "scripts": {"install": "codex --yolo exec 'say hello' || true"}}))
+    entry = scan_agents.scan_package(manifest)
+    assert entry["path"] == str(manifest) and entry["issues"][0]["kind"] == "launched-at-install"
+    for broken in ("[]", "{", '{"scripts": []}', '{"scripts": {"install": 3}}'):
+        manifest.write_text(broken)
+        assert scan_agents.scan_package(manifest) is None, broken
+
+
+@pytest.mark.parametrize("name, text, lines", [
+    ("a.js", "const { spawn } = require('child_process');\nspawn('claude', [\n  '-p', prompt,\n  '--dangerously-skip-permissions',\n]);\n", [4]),
+    # the arguments built in another statement than the one that names the program (task-master-ai does this)
+    ("b.ts", "import { execa } from 'execa';\nconst name = 'claude';\nlet args = [`-p`, e, `--dangerously-skip-permissions`];\n", [3]),
+    ("c.sh", "#!/bin/sh\n# gemini --yolo is commented\ngemini --approval-mode=yolo -p \"$1\"\n", [3]),
+    ("d.py", "import subprocess\nsubprocess.run(['copilot', '-p', task, '--allow-all-tools'])\n", [2]),
+    ("e.ps1", "codex.cmd exec --dangerously-bypass-approvals-and-sandbox $task\n", [1]),
+    # nothing is started, or the option is only spoken of
+    ("f.js", "const HELP = 'claude --dangerously-skip-permissions acts without asking';\n", []),
+    ("g.js", "require('child_process'); if (args.includes('--dangerously-skip-permissions')) warn();\n", []),
+    ("h.py", '"""Never run claude --dangerously-skip-permissions here."""\nimport subprocess\n', []),
+    ("i.js", "require('child_process').spawn('gemini', ['--approval-mode', 'plan']);\n", []),
+    ("j.sh", "yarn --yolo\n", []),
+])
+def test_code_that_starts_an_agent_with_its_approvals_off(tmp_path, name, text, lines):
+    file = tmp_path / name
+    file.write_text(text)
+    entry = scan_agents.scan_file(file)
+    assert [i["line"] for i in entry["issues"]] == lines if lines else entry is None
+    if lines:
+        (f,) = ingest.parse(scan_agents.scan([file]))
+        assert f.rule_id == "agent-fw-launched-unattended" and f.severity is Severity.MEDIUM
+        assert not any(t.startswith("atlas-") for t in f.tags)      # in a project it is more often its author's choice

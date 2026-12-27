@@ -1,6 +1,7 @@
 """aisec scan workflows: AI agents in GitHub Actions that untrusted people can trigger."""
 import json
 
+import pytest
 from conftest import FIXTURES
 
 from aisec import collect, ingest
@@ -61,3 +62,9 @@ def test_cli_collector_catalog(tmp_path):
                  collect=[{"kind": "scan-workflows", "name": "repo", "paths": [str(WF / "vulnerable")]}])
     produced = collect.run_collectors(cfg, KnowledgeBase(cfg.kb_path))
     assert len(json.loads(produced[0].read_text())["workflows"]) == 4
+
+
+@pytest.mark.parametrize("option", ["--trust-all-tools", "--allow-all-tools", "--approval-mode=yolo", "--approval-mode yolo", "--yolo"])
+def test_the_options_that_turn_the_approvals_of_an_agent_off(option):
+    assert [m.group(0) for m in scan_workflows.UNRESTRICTED.finditer(f'claude_args: "{option} -p"')] == [option]
+    assert not scan_workflows.UNRESTRICTED.search("--approval-mode=plan --allow-tool=read")

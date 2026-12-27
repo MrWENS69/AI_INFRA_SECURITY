@@ -51,6 +51,12 @@ that are written another way than in their record.
   On the public CloudTrail records of flaws.cloud (1,939,207 real events, 29 seconds): two findings, both right. (#687)
 - **`aws-bedrock-logs-deleted-after`: an identity called models, then deleted a log group or stream**, for MITRE ATLAS
   AML.T0138, Indicator Removal. It follows AWS's reference; no published record of such a deletion was found. (#583)
+- **`aisec scan agents` finds a package that starts a coding agent when it is installed**, with the option that turns its
+  approvals off: `agent-fw-launched-at-install`, critical, for MITRE ATLAS AML.T0103, Deploy AI Agent. Written on the
+  published code of the malicious Nx releases. In the code of a project the same thing is
+  `agent-fw-launched-unattended`, medium. On 66 widely used npm packages: nothing reported at install. (#583)
+- `aisec scan workflows` knows three more options that turn the approvals of an agent off: `--trust-all-tools`,
+  `--allow-all-tools` and `--approval-mode=yolo`. (#583)
 
 ## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
 

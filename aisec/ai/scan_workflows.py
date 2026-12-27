@@ -49,6 +49,7 @@ STRONG_WRITES = {"contents", "actions", "packages", "id-token", "deployments", "
 AUTHOR_CHECK = re.compile(r"author_association|github\.actor\b|github\.triggering_actor|sender\.login|"
                           r"github\.event\.sender\.type|allowed_users|allowed_bots|is-member|permission-level", re.I)
 UNRESTRICTED = re.compile(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo\b|"
+                          r"--approval-mode[=\s]+yolo\b|--trust-all-tools\b|--allow-all-tools\b|"
                           r"--full-auto\b|danger-full-access|bypassPermissions|\bBash\(\*\)|autoAccept\"?\s*:\s*true|"
                           r"(--allowed-?tools|allowed_tools)[=:\s]+[\"']?[^\"'\n]*\bBash\b(?!\()", re.I)
 API_KEY_INPUTS = re.compile(r"(anthropic|openai|gemini|google|claude|codex)[_-]?api[_-]?key|claude_code_oauth_token",

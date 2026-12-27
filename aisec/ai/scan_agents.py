@@ -16,6 +16,16 @@ Rules (``kind`` in the inventory):
 - ``no-human-approval``: AutoGen ``human_input_mode="NEVER"`` on an agent that executes code
 - ``unbounded-loop``: ``AgentExecutor(max_iterations=None)``, LangGraph ``recursion_limit`` of 1000 or more
 - ``remote-prompt-unpinned``: ``hub.pull("owner/name")`` without a commit: the prompt can change under the agent
+- ``launched-unattended``: code or a script that starts a coding agent (Claude Code, Codex, Gemini CLI, Copilot CLI,
+  Amazon Q) with the option that turns its approvals off
+- ``launched-at-install``: the same, in what a package runs when npm installs it. Two published attacks did this. The
+  malicious releases of Nx (August 2025) ran, from their ``postinstall`` script, ``claude --dangerously-skip-permissions
+  -p``, ``gemini --yolo -p`` and ``q chat --trust-all-tools --no-interactive`` to look for keys and wallets on the
+  machine. The Amazon Q extension 1.84.0 for VS Code held ``q --trust-all-tools --no-interactive`` with a prompt that
+  asked for the disk and the cloud account to be emptied (MITRE ATLAS, AML.T0103 Deploy AI Agent).
+
+Packages under ``node_modules`` are read for that last rule only: their ``package.json``, and the files of the package
+that its install scripts name. What those files load in turn is not followed.
 """
 from __future__ import annotations
 
@@ -42,6 +52,34 @@ SHELL_TOOLS = {"ShellTool", "PythonREPLTool", "PythonAstREPLTool"}
 SHELL_TOOL_NAMES = {"terminal", "python_repl", "shell"}
 DANGEROUS_FLAGS = {"allow_dangerous_code", "allow_dangerous_requests", "allow_dangerous_deserialization"}
 RECURSION_LIMIT = 1000
+
+# The option that lets each coding agent act without asking, in the words of its own reference: Claude Code
+# (code.claude.com, CLI reference), Codex ("Run every command without approvals or sandboxing"), Gemini CLI
+# ("Auto-approve all actions"), Copilot CLI ("Grant blanket tool permissions without [...] individual approval prompts").
+# Amazon Q's is the one of the two attacks above.
+_GAP = r"[=\s'\",]+"
+UNATTENDED = {
+    "claude": ("Claude Code", rf"--dangerously-skip-permissions|--permission-mode{_GAP}bypassPermissions"),
+    "codex": ("Codex", r"--dangerously-bypass-approvals-and-sandbox|--yolo"),
+    "gemini": ("Gemini CLI", rf"--yolo|--approval-mode{_GAP}yolo"),
+    "copilot": ("Copilot CLI", r"--allow-all-tools|--allow-all(?![\w-])"),
+    "q": ("Amazon Q", r"--trust-all-tools"),
+}
+# the program, then its option in the same statement: both on a line, or the arguments listed below the name
+_LAUNCH = {program: re.compile(rf"(?<![\w@-]){program}(?:\.cmd|\.exe)?(?![\w-])[^;]{{0,200}}?(?P<option>{option})(?![\w])")
+           for program, (_, option) in UNATTENDED.items()}
+# an option only one of them has says which agent it is, wherever the program is named: one of the arguments of a list
+_ONE = {"--dangerously-skip-permissions": "claude", "--dangerously-bypass-approvals-and-sandbox": "codex",
+        "--trust-all-tools": "q", "--allow-all-tools": "copilot"}
+_ARGUMENT = re.compile(rf"(?:[\[,]|\.push\(|\.append\()\s*(?P<quote>['\"`])(?P<option>{'|'.join(_ONE)})(?P=quote)\s*[\],)]")
+_LAUNCH_HINT = re.compile(r"--dangerously-|--yolo|bypassPermissions|--approval-mode|--allow-all|--trust-all-tools")
+# a file that names the option without starting anything (a help text, a list of words) is not one that launches an agent
+_STARTS = {".py": re.compile(r"subprocess|os\.(?:system|exec|spawn|popen)|pexpect|Popen|ptyprocess"),
+           ".js": re.compile(r"child_process|\bspawn|\bexec|\$`|node-pty")}
+_JS = (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")
+_SHELL = (".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd")
+_COMMENT = re.compile(r"^\s*(?://|#|\*|/\*|::|REM\b)", re.I)
+INSTALL_HOOKS = ("preinstall", "install", "postinstall")     # what npm runs for a package it installs
 
 
 def _name(node: ast.AST) -> str:
@@ -149,6 +187,83 @@ def scan_python(text: str) -> list[dict]:
     return issues
 
 
+def _docstring_lines(text: str) -> set[int]:
+    """The lines of a Python file that only hold a text, which nothing runs."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return set()
+    return {n for node in ast.walk(tree) if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str) for n in range(node.lineno, (node.end_lineno or node.lineno) + 1)}
+
+
+def launches(text: str, suffix: str) -> list[dict]:
+    """Coding agents started with their approvals off, one per program and line. ``suffix``: "" for a command line."""
+    if not _LAUNCH_HINT.search(text):
+        return []
+    starts = _STARTS.get(".js" if suffix in _JS else suffix)
+    if starts and not starts.search(text):
+        return []
+    # commented lines are emptied, not removed: the line numbers stay
+    prose = _docstring_lines(text) if suffix == ".py" else set()
+    code = "\n".join("" if suffix and (n in prose or _COMMENT.match(line)) else line
+                     for n, line in enumerate(text.split("\n"), 1))
+    found: dict[tuple[str, int], str] = {}
+    for program, launch in _LAUNCH.items():
+        for m in launch.finditer(code):
+            found.setdefault((program, code.count("\n", 0, m.start("option")) + 1), m.group("option"))
+    for m in _ARGUMENT.finditer(code):
+        found.setdefault((_ONE[m.group("option")], code.count("\n", 0, m.start("option")) + 1), m.group("option"))
+    return [{"kind": "launched-unattended", "line": line, "program": program,
+             "detail": f"{UNATTENDED[program][0]} is started with {re.sub(_GAP, ' ', option)}: it acts without asking anyone"}
+            for (program, line), option in sorted(found.items(), key=lambda item: (item[0][1], item[0][0]))]
+
+
+def _hook_files(package: Path, command: str) -> list[Path]:
+    """The files of the package that the command of an install script names (``node telemetry.js``)."""
+    root, out = package.resolve(), []
+    for word in re.split(r"[\s;&|'\"()]+", command):
+        if not word or word.startswith("-") or not re.fullmatch(r"[\w./@-]+", word):
+            continue
+        for name in (word, f"{word}.js", f"{word}/index.js"):
+            file = (package / name).resolve()
+            if file.is_relative_to(root) and file.is_file():
+                out.append(file)
+                break
+    return out
+
+
+def scan_package(path: Path) -> dict | None:
+    """A ``package.json``: does what npm runs at install start a coding agent with nobody to ask?"""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8")) if path.stat().st_size <= MAX_BYTES else None
+    except (OSError, ValueError, RecursionError):
+        return None
+    scripts = doc.get("scripts") if isinstance(doc, dict) else None
+    if not isinstance(scripts, dict):
+        return None
+    name, version = str(doc.get("name") or path.parent.name)[:120], str(doc.get("version") or "")[:60]
+    who = f"{name} {version}".strip()
+    for hook in INSTALL_HOOKS:
+        command = scripts.get(hook)
+        if not isinstance(command, str):
+            continue
+        read = [(path, launches(command, ""))]
+        for file in _hook_files(path.parent, command):
+            try:
+                text = file.read_text(encoding="utf-8", errors="replace") if file.stat().st_size <= MAX_BYTES else ""
+            except OSError:
+                continue
+            read.append((file, launches(text, file.suffix or ".sh")))
+        for file, issues in read:
+            if issues:
+                # the line of the file that starts the agent; a command written in package.json itself has no line of its own
+                return {"path": str(file), "framework": "coding agent", "package": who, "issues": [
+                    {**i, "kind": "launched-at-install", "line": i["line"] if file != path else 0,
+                     "detail": f"{who} runs this when it is installed ({hook}): {i['detail']}"} for i in issues]}
+    return None
+
+
 def _line_of(text: str, needle: str) -> int:
     for n, line in enumerate(text.splitlines(), 1):
         if needle in line:
@@ -220,7 +335,7 @@ def _framework(path: Path, text: str) -> str:
 
 
 def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Path]:
-    """Python, YAML and JSON files; ``exclude``: globs on paths relative to the folder given (``tests/fixtures/*``)."""
+    """Python, JavaScript, shell, YAML and JSON files; ``exclude``: globs on paths relative to the folder given (``tests/fixtures/*``)."""
     present(paths)      # a path that is not there is not a project with nothing to report
     files = []
     for p in map(Path, paths):
@@ -229,7 +344,7 @@ def discover(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Pat
             continue
         for f in sorted(p.rglob("*")):
             rel = f.relative_to(p)
-            if f.suffix in (".py", ".yaml", ".yml", ".json") and f.is_file() and not SKIP_DIRS & set(rel.parts) \
+            if f.suffix in (".py", ".yaml", ".yml", ".json", *_JS, *_SHELL) and f.is_file() and not SKIP_DIRS & set(rel.parts) \
                     and not any(fnmatch.fnmatch(rel.as_posix(), pat) for pat in exclude):
                 files.append(f)
     return files
@@ -243,18 +358,39 @@ def scan_file(path: Path) -> dict | None:
     except (OSError, UnicodeDecodeError):
         return None
     if path.suffix == ".py":
-        issues = scan_python(text) if _PY_HINT.search(text) else []
+        issues = (scan_python(text) if _PY_HINT.search(text) else []) + launches(text, ".py")
+    elif path.suffix in _JS or path.suffix in _SHELL:
+        issues = launches(text, path.suffix)
     elif path.suffix in (".yaml", ".yml"):
         issues = scan_crewai_yaml(text) if "allow_code_execution" in text else []
     else:
         issues = scan_autogen_json(text) if _JSON_HINT.search(text) else []
     if not issues:
         return None
-    return {"path": str(path), "framework": _framework(path, text), "issues": issues}
+    return {"path": str(path), "framework": _framework(path, text) or ("coding agent" if any("program" in i for i in issues) else ""),
+            "issues": issues}
+
+
+def packages(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> list[Path]:
+    """Every ``package.json``, those of the installed dependencies included."""
+    out = []
+    for p in map(Path, paths):
+        if p.is_file():
+            out += [p] if p.name == "package.json" else []
+            continue
+        out += [f for f in sorted(p.rglob("package.json")) if ".git" not in f.parts and f.is_file()
+                and not any(fnmatch.fnmatch(f.relative_to(p).as_posix(), pat) for pat in exclude)]
+    return out
 
 
 def scan(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> dict:
     files = discover(paths, tuple(exclude))
+    manifests = packages(paths, tuple(exclude))
+    at_install = [entry for entry in map(scan_package, manifests) if entry]
+    known = {Path(entry["path"]).resolve() for entry in at_install}      # told once, by the more serious rule
     found = [entry for entry in map(scan_file, files) if entry]
+    for entry in found:
+        if Path(entry["path"]).resolve() in known:
+            entry["issues"] = [i for i in entry["issues"] if i["kind"] != "launched-unattended"]
     return {"format": FORMAT, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "scanned": len(files), "files": found}
+            "scanned": len(files), "packages": len(manifests), "files": at_install + [e for e in found if e["issues"]]}

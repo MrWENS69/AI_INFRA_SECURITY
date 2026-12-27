@@ -1,4 +1,5 @@
-"""``aisec scan agents`` inventory -> findings: dangerous switches in agent framework code and configuration."""
+"""``aisec scan agents`` inventory -> findings: dangerous switches in agent framework code and configuration, and coding
+agents started with their approvals off."""
 from __future__ import annotations
 
 from typing import Any
@@ -26,7 +27,18 @@ RULES = {  # kind -> (rule id, severity, title, what to do)
     "remote-prompt-unpinned": ("agent-fw-remote-prompt-unpinned", Severity.MEDIUM, "Prompt loaded from a hub at run time",
                                "Pin the prompt to a commit (hub.pull(\"owner/name:<commit>\")) or keep it in the "
                                "repository: whoever edits the hub entry edits the agent's instructions."),
+    "launched-unattended": ("agent-fw-launched-unattended", Severity.MEDIUM, "Code starts an AI agent with its approvals off",
+                            "If this code is yours, run the agent in a disposable container without credentials, or list the "
+                            "tools it may use instead of allowing all of them. If you do not know why it is there, read the "
+                            "prompt it gives: published malware does this to use the agent already installed on the machine."),
+    "launched-at-install": ("agent-fw-launched-at-install", Severity.CRITICAL,
+                            "A package starts an AI agent with its approvals off when it is installed",
+                            "Do not install it again. Where it was installed, treat every secret of that machine as stolen: "
+                            "revoke the tokens and keys, look for repositories and files that were created then, and go back "
+                            "to a release known to be good. npm ci --ignore-scripts keeps install scripts from running."),
 }
+REFERENCES = {"launched-at-install": ["https://atlas.mitre.org/techniques/AML.T0103",
+                                      "https://snyk.io/blog/weaponizing-ai-coding-agents-for-malware-in-the-nx-malicious-package/"]}
 
 
 def detect(data: Any) -> bool:
@@ -48,6 +60,6 @@ def parse(data: dict) -> list[Finding]:
                 resource=f["path"], location=f"{f['path']}:{lines[0]}" if lines else f["path"], category="llm",
                 description="; ".join(i["detail"] for i in issues[:4]) + (f" (lines {', '.join(map(str, lines))})"
                                                                           if lines else ""),
-                remediation=fix, tags=["agent", framework.lower()], raw={"issues": issues},
+                remediation=fix, references=REFERENCES.get(kind, []), tags=["agent", framework.lower()], raw={"issues": issues},
             ))
     return out

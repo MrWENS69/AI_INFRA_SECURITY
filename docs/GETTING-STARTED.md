@@ -2388,8 +2388,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **82 covered, 37 out of reach of a tool
-on the defender's side, 33 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **101 covered, 38 out of reach of a tool
+on the defender's side, 13 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4670,10 +4670,12 @@ puts them in `finding_info.types` (`OWASP-LLM01`, `MITRE-ATLAS-AML.T0051.001`). 
 
 Many agents are framework code rather than MCP clients. What decides the damage of a prompt injection is what the
 framework lets the agent do. `aisec scan agents` reads Python files (parsed with `ast`, never imported or run),
-CrewAI `agents.yaml` and AutoGen / AG2 JSON component configurations; `aisec audit ai` runs it too.
+CrewAI `agents.yaml` and AutoGen / AG2 JSON component configurations; `aisec audit ai` runs it too. It also looks for
+code that starts a coding agent with its approvals off, in the project (Python, JavaScript, TypeScript, shell) and in
+what the npm packages of `node_modules` run when they are installed.
 
 ```bash
-uv run aisec scan agents .                           # a project (dependencies and virtualenvs are skipped)
+uv run aisec scan agents .          # a project (of its dependencies, only the install scripts of npm packages are read)
 uv run aisec run -i out/agent-scan.json
 ```
 
@@ -4685,8 +4687,22 @@ uv run aisec run -i out/agent-scan.json
 | `agent-fw-no-human-approval` | medium | AutoGen `human_input_mode="NEVER"` on an agent that executes code |
 | `agent-fw-unbounded-loop` | medium | `AgentExecutor(max_iterations=None)`, a LangGraph `recursion_limit` of 1000 or more |
 | `agent-fw-remote-prompt-unpinned` | medium | `hub.pull("owner/name")` without a commit: whoever edits the hub entry edits the agent |
+| `agent-fw-launched-at-install` | critical | the `preinstall`, `install` or `postinstall` script of a package starts a coding agent that asks nobody (MITRE ATLAS AML.T0103) |
+| `agent-fw-launched-unattended` | medium | code of the project does: `claude --dangerously-skip-permissions`, `codex --yolo`, `gemini --yolo` or `--approval-mode=yolo`, `copilot --allow-all-tools`, `q --trust-all-tools` |
 
 Each finding carries its OWASP Top 10 for Agentic Applications id (section 35) and the fix.
+
+**An agent started by a package.** The malicious releases of Nx (August 2025) used the coding agents already installed
+on the machine to look for keys and wallets, from a `postinstall` script, with the three commands above for Claude
+Code, Gemini CLI and Amazon Q. Scan `node_modules` after an `npm ci --ignore-scripts`, before anything of it has run.
+
+What to know:
+
+- Measured on 66 widely used npm packages, 28 of them with an install script: no finding at install. In the source of
+  20 tools, 8,045 files, 4 files of the 3 tools that do start an agent this way.
+- The files an install script names are read, not what these files load in turn; a file over 1 MB is not read, nor are
+  the folders `dist` and `build` of the project. A command that is hidden (encoded, put together at run time) is not seen.
+- Extensions of an editor are not packages of `node_modules`: give the folder of the extension to the command.
 
 ### The files that instruct coding agents, against an approved state (`aisec scan agent-config`)
 

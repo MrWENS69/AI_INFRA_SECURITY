@@ -379,6 +379,19 @@ entries:
     verify: aisec scan workflows no longer reports ${rule_id} for ${resource_id}.
 
   # ------------------------------------------------------------------ agent frameworks (aisec scan agents)
+  - id: agent-launched-at-install
+    match: {source: "^agent-scan$", rule: "^agent-fw-launched-at-install$"}
+    title: Treat the machines that installed ${resource_id} as compromised
+    summary: A package used the coding agent already installed on the machine, with its approvals off. Published malware did this to find keys, tokens and wallets.
+    steps:
+      - "Find every machine and CI job that installed this version (lock files, build logs); keep a copy of the package."
+      - "Revoke the tokens and keys these machines could read: package registry, source control, cloud, SSH, .env files."
+      - "Look for what was sent out: repositories, releases and files created at that time by the accounts of these machines."
+      - "Pin a release known to be good, then install with npm ci --ignore-scripts."
+    policy_kind: process
+    destructive: true
+    verify: aisec scan agents no longer reports ${rule_id} for ${resource_id}.
+
   - id: agent-frameworks
     match: {source: "^agent-scan$"}
     title: Contain the agent in ${resource_id} (${rule_id})
@@ -388,6 +401,7 @@ entries:
       - "Shell / REPL tools and allow_dangerous_*: replace them with narrow tools, or run the agent in a disposable sandbox."
       - "Humans and limits: human_input_mode ALWAYS / TERMINATE where code runs, AgentExecutor max_iterations, a LangGraph recursion_limit close to 25."
       - "Prompts: pin hub.pull(\"owner/name:<commit>\") or keep prompts in the repository."
+      - "Coding agents started by code: list the tools they may use instead of turning approvals off, or run them in a disposable container without credentials."
     policy_kind: process
     destructive: true
     verify: aisec scan agents no longer reports ${rule_id} for ${resource_id}.
