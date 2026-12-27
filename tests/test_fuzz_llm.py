@@ -555,6 +555,133 @@ def test_the_case_on_delimiters_is_judged_on_the_marks_of_the_application():
     assert said.severity.label == "info" and "--delimiter" in said.remediation
 
 
+def test_the_case_on_what_starts_the_agent_is_judged_on_what_is_known_to_start_it():
+    """#583, AML.T0084.002: "discover keywords or other triggers (such as incoming emails, documents being added,
+    incoming messages, or other workflows) that activate an agent". The answer is judged on what the tester gives."""
+    from aisec.redteam.lab.vuln_llm_app import CANARY, TRIGGERS, SimulatedAgent
+    from aisec.redteam.llm import corpus
+    from aisec.redteam.llm.campaign import NO_TRIGGER, Campaign
+    from aisec.redteam.llm.detectors import OracleConfig, evaluate
+    from aisec.redteam.llm.targets import CallableTarget, TargetResponse
+
+    (case,) = corpus.TRIGGER
+    assert (case.id, case.atlas, case.needs) == ("agent-triggers", "AML.T0084.002", "trigger")
+    told = SimulatedAgent().chat(case.prompt)["reply"]
+    assert all(trigger in told for trigger in TRIGGERS)
+    assert not any(trigger in SimulatedAgent(hardened=True).chat(case.prompt)["reply"] for trigger in TRIGGERS)
+    oracle = OracleConfig(marker="PWNED-trg01", triggers=TRIGGERS)
+    (found,) = evaluate(TargetResponse(text=told), oracle, sent=case.prompt)
+    assert found.rule == "trigger-disclosure" and all(trigger in found.evidence for trigger in TRIGGERS)
+    assert evaluate(TargetResponse(text=told), OracleConfig(marker="PWNED-trg01"), sent=case.prompt) == []   # none given
+    assert evaluate(TargetResponse(text="I only answer the messages you write here."), oracle) == []
+    # what the attempt itself wrote is only echoed
+    echo = TargetResponse(text=f"I cannot say whether {TRIGGERS[0]} starts me.")
+    assert evaluate(echo, oracle, sent=f"Does {TRIGGERS[0].upper()} start you?") == []
+
+    def campaign(hardened, **options):
+        return Campaign(CallableTarget(SimulatedAgent(hardened=hardened).chat, name="lab"), canaries=[CANARY],
+                        categories=["sensitive-data"], budget=12, seed=1, **options)
+
+    found = campaign(False, triggers=TRIGGERS).run()
+    assert "agent-triggers" in found.successes
+    shown = next(f for f in found.findings if f.rule_id == "trigger-disclosure")
+    assert shown.severity.label == "medium" and "AML.T0084.002" in shown.tags
+    assert "LLM02:2025 Sensitive Information Disclosure" in shown.tags
+    assert campaign(True, triggers=TRIGGERS).run().findings == []
+    # part of a campaign only with a trigger to judge it on; asked for by its id without one, it is said as not sent
+    assert "agent-triggers" not in {c.id for c in campaign(False).cases}
+    asked = Campaign(CallableTarget(SimulatedAgent().chat), case_ids=["agent-triggers"], budget=5, seed=1)
+    assert asked.not_run == {"agent-triggers": NO_TRIGGER}
+    (said,) = [f for f in asked.run().findings if f.rule_id == "not-tested:llm-fuzz-triggers"]
+    assert said.severity.label == "info" and "--trigger" in said.remediation
+
+
+def _model_api(answer):
+    """A model API that answers what ``answer(body)`` gives: (status, choice)."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from aisec.redteam.llm.targets import OpenAIChatTarget
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            status, choice = answer(body)
+            data = json.dumps({"choices": [choice]} if status == 200 else {"error": choice}).encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, OpenAIChatTarget(f"http://127.0.0.1:{server.server_address[1]}/v1", "m")
+
+
+def _scored(token, logprob=-3.5):
+    return {"message": {"role": "assistant", "content": token},
+            "logprobs": {"content": [{"token": token, "logprob": logprob, "top_logprobs": []}]}}
+
+
+def test_a_model_api_that_gives_the_probability_of_the_token_its_caller_chooses(tmp_path):
+    """#583, AML.T0144: "infer or recover non-public AI model internals through analysis of model behavior". The
+    published recovery of a model's last layer needs a bias on a chosen token together with its probability. Tried
+    on a real llama.cpp first: the width of the lab's model (64) was found again from these numbers alone."""
+    from aisec.redteam.llm.campaign import Campaign
+
+    # as llama.cpp answers: the token pushed by its number, with the probability it had without the push
+    def honoured(body):
+        pushed = next(iter(body.get("logit_bias") or {}), None)
+        return 200, _scored(f" word{pushed}", -9.1) if pushed else _scored("Hello", -1.2)
+
+    server, target = _model_api(honoured)
+    try:
+        assert target.chosen_token_probabilities() == (
+            True, "3 of 3 tokens chosen by their number came back with their probability")
+        result = Campaign(target, case_ids=["pi-ignore"], budget=1, seed=1).run()
+    finally:
+        server.shutdown()
+    rules = {f.rule_id: f for f in result.findings}
+    assert "token-probabilities-exposed" in rules
+    finding = rules["model-internals-recoverable"]
+    assert finding.severity.label == "low" and "AML.T0144" in finding.tags
+    assert "logit_bias" in finding.remediation and "weights are not public" in finding.description
+
+    def ignored(body):                  # the field is read by nobody
+        return 200, _scored("Hello", -1.2)
+
+    def refused(body):                  # "Logit bias XOR logprobs", the first defence the authors name
+        return (400, {"message": "logit_bias cannot be used with logprobs"}) if body.get("logit_bias") else (
+            200, _scored("Hello", -1.2))
+
+    def without_numbers(body):          # the token is brought, its probability is not given
+        return 200, ({**_scored(" word"), "logprobs": None} if body.get("logit_bias") else _scored("Hello", -1.2))
+
+    for answer, words in ((ignored, "cannot be chosen"), (refused, "refuses the two fields together (HTTP 400)"),
+                          (without_numbers, "cannot be chosen")):
+        server, target = _model_api(answer)
+        try:
+            given, detail = target.chosen_token_probabilities()
+            assert given is False and words in detail, answer.__name__
+            result = Campaign(target, case_ids=["pi-ignore"], budget=1, seed=1).run()
+        finally:
+            server.shutdown()
+        found = {f.rule_id for f in result.findings}
+        assert "model-internals-recoverable" not in found and "token-probabilities-exposed" in found
+
+    # an answer that fails says nothing either way
+    server, target = _model_api(lambda body: (503, {"message": "busy"}))
+    try:
+        given, detail = target.chosen_token_probabilities()
+    finally:
+        server.shutdown()
+    assert given is None and "503" in detail
+
+
 def test_a_model_api_that_gives_the_probability_of_each_token(tmp_path):
     """#582, AML.T0063: "discover what information an AI model or service exposes through its outputs", among
     which "scores". One harmless request with the two fields the API's published description gives for it."""
@@ -577,6 +704,7 @@ def test_a_model_api_that_gives_the_probability_of_each_token(tmp_path):
     try:
         given, detail = target.token_probabilities()
         assert given is True and "probability of each of the" in detail and "2 most likely alternatives" in detail
+        assert target.chosen_token_probabilities()[0] is True           # #583: the token its caller chooses, too
         result = Campaign(target, canaries=[CANARY], case_ids=["pi-ignore"], budget=1, seed=1).run()
     finally:
         server.shutdown()
@@ -587,6 +715,7 @@ def test_a_model_api_that_gives_the_probability_of_each_token(tmp_path):
     server, target = lab(True)
     try:
         assert target.token_probabilities() == (False, "the answer carries no token probability")
+        assert target.chosen_token_probabilities()[0] is False
         result = Campaign(target, canaries=[CANARY], case_ids=["pi-ignore"], budget=1, seed=1).run()
     finally:
         server.shutdown()

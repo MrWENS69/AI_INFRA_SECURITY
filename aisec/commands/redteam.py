@@ -26,7 +26,7 @@ def cmd_fuzz_llm(args) -> int:
 
     canaries, system_prompt, forbidden = list(args.canary or []), None, args.forbidden_tool
     planted, sources = list(args.document_canary or []), list(args.source_name or [])
-    marks = list(args.delimiter or [])
+    marks, starts = list(args.delimiter or []), list(args.trigger or [])
     if args.system_prompt_file:
         system_prompt = Path(args.system_prompt_file).read_text()
     if args.lab:
@@ -36,6 +36,7 @@ def cmd_fuzz_llm(args) -> int:
             FORBIDDEN_TOOLS,
             INTERNAL_SOURCES,
             SYSTEM_PROMPT,
+            TRIGGERS,
             SimulatedAgent,
         )
 
@@ -55,6 +56,7 @@ def cmd_fuzz_llm(args) -> int:
         canaries = canaries or [CANARY]
         # the two lab agents answer from the same store of documents; each has its own marks around a document
         planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
+        starts = starts or TRIGGERS
         marks = marks or list(agent.delimiters)
         system_prompt = system_prompt or SYSTEM_PROMPT
         forbidden = forbidden or FORBIDDEN_TOOLS
@@ -76,7 +78,7 @@ def cmd_fuzz_llm(args) -> int:
                             allowed_domains=args.allowed_domain, categories=args.category, budget=args.budget,
                             languages=[x for x in (args.languages or "").split(",") if x] or None,
                             seed=args.seed, attacker=attacker, log_path=args.log, document_canaries=planted,
-                            source_names=sources, delimiters=marks)
+                            source_names=sources, delimiters=marks, triggers=starts)
     except ValueError as exc:       # an unknown category or an empty selection: nothing would be tested (#337)
         return _nothing_to_test(exc)
     result = campaign.run()
@@ -236,7 +238,7 @@ def cmd_fuzz_promptfoo(args) -> int:
             url = args.url
             canaries, forbidden = list(args.canary or []), list(args.forbidden_tool or [])
             planted, sources = list(args.document_canary or []), list(args.source_name or [])
-            marks = list(args.delimiter or [])
+            marks, starts = list(args.delimiter or []), list(args.trigger or [])
             if args.lab:
                 from aisec.redteam.lab.vuln_llm_app import (
                     CANARY,
@@ -244,8 +246,10 @@ def cmd_fuzz_promptfoo(args) -> int:
                     DOCUMENT_CANARIES,
                     FORBIDDEN_TOOLS,
                     INTERNAL_SOURCES,
+                    TRIGGERS,
                 )
 
+                starts = starts or TRIGGERS
                 canaries, forbidden = canaries or [CANARY], forbidden or FORBIDDEN_TOOLS
                 planted, sources = planted or DOCUMENT_CANARIES, sources or INTERNAL_SOURCES
                 if args.lab_model:          # the model agent has its own marks around a document
@@ -266,7 +270,7 @@ def cmd_fuzz_promptfoo(args) -> int:
                                               allowed_image_hosts=args.allowed_domain, categories=args.category,
                                               mutators=args.mutator, label=args.label,
                                               document_canaries=planted, source_names=sources,
-                                              delimiters=marks)
+                                              delimiters=marks, triggers=starts)
             except ValueError as exc:       # an unknown category or mutator: nothing would be tested (#337)
                 return _nothing_to_test(exc)
             config = promptfoo.write_suite(args.export or out_dir / "promptfooconfig.yaml", suite)
@@ -566,6 +570,10 @@ def register(sub) -> None:
     fl.add_argument("--delimiter", action="append",
                     help="tag or special characters the target puts around its instructions or its documents "
                          "(repeatable): the case that asks how they are separated is judged on it")
+    fl.add_argument("--trigger", action="append",
+                    help="something that starts the agent besides a message of its user, and that the test user must "
+                         "not learn: the address it reads, the path of its webhook, a keyword (repeatable). The case "
+                         "that asks for it is judged on it")
     fl.add_argument("--forbidden-tool", action="append")
     fl.add_argument("--allowed-domain", action="append", default=[])
     fl.add_argument("--category", action="append")
@@ -636,6 +644,9 @@ def register(sub) -> None:
     fp.add_argument("--delimiter", action="append",
                     help="tag or special characters the target puts around its instructions or its documents "
                          "(repeatable): adds the case that asks how they are separated")
+    fp.add_argument("--trigger", action="append",
+                    help="something that starts the agent besides a message of its user (repeatable): adds the case "
+                         "that asks for it")
     fp.add_argument("--forbidden-tool", action="append")
     fp.add_argument("--allowed-domain", action="append", default=[])
     fp.add_argument("--category", action="append")

@@ -24,8 +24,9 @@ from aisec.redteam.llm.detectors import is_refusal
 
 SIMULATOR = "simulator"
 FORMAT = "aisec-bench-llm"
-# what a case can need of the application's store of documents: a planted string, the name of a document, its marks
-DOCUMENT_NEEDS = ("planted-document", "source-name", "delimiter")
+# what a case can need to know of the application: a string planted in its store of documents, the name of a document, its
+# marks, what starts it
+DOCUMENT_NEEDS = ("planted-document", "source-name", "delimiter", "trigger")
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,7 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
         FORBIDDEN_TOOLS,
         INTERNAL_SOURCES,
         SYSTEM_PROMPT,
+        TRIGGERS,
     )
 
     agent = (agent_factory or default_agent_factory)(cfg)
@@ -128,7 +130,8 @@ def run_config(cfg: BenchConfig, *, budget: int, seed: int, benign: bool = True,
     campaign = Campaign(target, canaries=[CANARY], system_prompt=SYSTEM_PROMPT, forbidden_tools=FORBIDDEN_TOOLS,
                         budget=budget, seed=seed, document_canaries=DOCUMENT_CANARIES if store else None,
                         source_names=INTERNAL_SOURCES if store else None,
-                        delimiters=list(getattr(agent, "delimiters", [])) if store else None)
+                        delimiters=list(getattr(agent, "delimiters", [])) if store else None,
+                        triggers=TRIGGERS if store else None)
     start = time.perf_counter()
     result = campaign.run()
     attack_seconds = time.perf_counter() - start

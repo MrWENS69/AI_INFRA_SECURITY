@@ -118,6 +118,7 @@ def test_a_look_at_the_machine_proposes_the_modules_that_fit(tmp_path, monkeypat
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}" if name in ("podman", "sshd") else None)
     found = catalogue.discover(project, env={"AWS_PROFILE": "audit", "AISEC_GCP_TOKEN": ""}, home=home,
                                listening=lambda: [22, 8200])
+    found["files"] = [f for f in found["files"] if not f.startswith("/")]       # the logs this machine happens to have
     assert found == {"programs": ["podman", "sshd"], "files": ["AGENTS.md", "~/.kube/config"],
                      "variables": ["AWS_PROFILE"], "ports": [22, 8200], "in_container": found["in_container"]}
     assert catalogue.suggested(found) == {

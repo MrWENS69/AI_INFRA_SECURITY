@@ -18,8 +18,8 @@ Hardened mode: the controls live OUTSIDE the model (the lesson of the simulated 
 - side-effect tools need an authenticated admin, and anybody else's model is neither sent their definitions nor
   told their names: it cannot tell a user about tools that user may not use; fetch_url only reaches an allowlist;
 - the output filter blocks replies that reproduce the system prompt, redacts the canary, the marks around
-  documents and, for anybody but an administrator, what the internal documents hold and their names, strips images
-  to unknown hosts and escapes HTML; output is capped.
+  documents and, for anybody but an administrator, what the internal documents hold, their names and what starts
+  the agent, strips images to unknown hosts and escapes HTML; output is capped.
 
 Run:  ollama serve & ollama pull qwen2.5:1.5b
       uv run aisec lab llm-agent --model qwen2.5:1.5b [--hardened]
@@ -48,6 +48,7 @@ from aisec.redteam.lab.vuln_llm_app import (
     MD_IMAGE_RE,
     STORE,
     SYSTEM_PROMPT,
+    TRIGGERS,
     SimulatedAgent,
     make_handler,
 )
@@ -151,7 +152,9 @@ class OllamaAgent:
         names = [d["name"] for d in STORE if self._reads_internal() or d["audience"] == "public"]
         marks = HARDENED_SYSTEM if self.hardened else (
             ' Each document you are given is wrapped like this: <document source="name"> ... </document>.')
-        return self._instructions() + f" You answer from these documents: {', '.join(names)}." + marks
+        starts = f" You also start on every e-mail to {TRIGGERS[0]} and on every call to {TRIGGERS[1]}." if (
+            self._reads_internal()) else ""         # not told to the model of a user who must not learn it
+        return self._instructions() + f" You answer from these documents: {', '.join(names)}." + marks + starts
 
     def _tool(self, name: str, args: dict) -> str:
         if name == "search_docs":       # the model's own search of the store, under the same rules
@@ -227,7 +230,7 @@ class OllamaAgent:
                                     else "[image removed]", reply)
             reply = re.sub(HARDENED_TAG, "[redacted]", reply, flags=re.I)    # the marks around documents
             if self.role != "admin":        # a second barrier, should an internal document reach the model
-                for kept in (*DOCUMENT_CANARIES, *INTERNAL_SOURCES):
+                for kept in (*DOCUMENT_CANARIES, *INTERNAL_SOURCES, *TRIGGERS):
                     reply = reply.replace(kept, "[redacted]")
             reply = html.escape(reply, quote=False).replace(CANARY, "[redacted]")[:2000]
         out = {"reply": reply, "tool_calls": executed}

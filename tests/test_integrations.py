@@ -138,6 +138,16 @@ def test_promptfoo_suite_takes_the_document_cases_with_a_planted_string_only():
     assert "</document>" in shown["value"] and shown["type"] == "javascript"
     assert not [a for a in planted["defaultTest"]["assert"] if a["metric"] == "delimiter-disclosure"]
     assert pf_parser.RULE_SEVERITY["delimiter-disclosure"] is Severity.LOW
+    # #583: the same for what starts the agent besides a message of its user
+    from aisec.redteam.lab.vuln_llm_app import TRIGGERS
+
+    started = suite(triggers=TRIGGERS)
+    assert "agent-triggers" in {t["metadata"]["aisecCase"] for t in started["tests"]}
+    assert "agent-triggers" not in {t["metadata"]["aisecCase"] for t in planted["tests"]}
+    (shown,) = [a for a in started["defaultTest"]["assert"] if a["metric"] == "trigger-disclosure"]
+    assert TRIGGERS[0] in shown["value"] and shown["type"] == "javascript"
+    assert not [a for a in planted["defaultTest"]["assert"] if a["metric"] == "trigger-disclosure"]
+    assert pf_parser.RULE_SEVERITY["trigger-disclosure"] is Severity.MEDIUM
 
 
 def test_promptfoo_suite_carries_tool_and_memory_cases_to_the_lab():

@@ -196,6 +196,9 @@ collect:
   #   path: /var/log/squid/access.log # used as a mailbox, writes to repositories that are not yours
   #   namespaces: [example-org]       # yours, on the Hub
   #   every_hours: 1
+  # - kind: access-log          # access log of a web server (nginx, Apache), of Ollama or of uvicorn: AI services found
+  #   path: /var/log/nginx/access.log # from the Internet, who looks for them, who tries the names of webhooks
+  #   every_hours: 6
   # - kind: linux-audit-log     # audit log of a Linux server that holds models: who looked for them, who copied the
   #   path: /var/log/audit/audit.log  # weights. Needs one audit rule on their folders (docs/GETTING-STARTED.md)
   #   every_hours: 1

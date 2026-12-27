@@ -211,6 +211,33 @@ techniques:
     maturity: Demonstrated
     uuid: cf1a7a78-0509-59a6-a8a4-35d9e1e966a4
     object-type: technique
+  AML.T0006:
+    name: Active Scanning
+    created-date: '2021-05-13'
+    modified-date: '2026-09-15'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    - Cyber
+    attack-reference:
+      id: T1595
+      url: https://attack.mitre.org/techniques/T1595/
+    id: AML.T0006
+    maturity: Realized
+    uuid: cbebfc30-9124-5c7e-915c-d4af59ddb34e
+    object-type: technique
+  AML.T0006.003:
+    name: Probe AI Agent Trigger Channels
+    created-date: '2026-09-15'
+    modified-date: '2026-09-15'
+    platforms:
+    - Agentic AI
+    - Cyber
+    id: AML.T0006.003
+    maturity: Demonstrated
+    uuid: bdd43b6c-9f7c-55f7-94c0-225699b32f6e
+    object-type: technique
   AML.T0007:
     name: Discover AI Artifacts
     created-date: '2021-05-13'
@@ -1040,6 +1067,16 @@ techniques:
     maturity: Demonstrated
     uuid: c97ec0eb-db08-5787-89a0-0c8fc9462a83
     object-type: technique
+  AML.T0084.002:
+    name: Activation Triggers
+    created-date: '2025-09-30'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0084.002
+    maturity: Demonstrated
+    uuid: 9b9a3289-1c15-5719-9501-707bac954fee
+    object-type: technique
   AML.T0084.003:
     name: Call Chains
     created-date: '2026-03-30'
@@ -1491,6 +1528,18 @@ techniques:
     maturity: Realized
     uuid: 2e42142b-17f1-576d-995f-bdb4913ee0f3
     object-type: technique
+  AML.T0141:
+    name: AI Service Request Metadata Sanitization
+    created-date: '2026-10-28'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0141
+    maturity: Realized
+    uuid: 714a137a-7e4a-517d-9a39-0d179e79734c
+    object-type: technique
   AML.T0143:
     name: LLM Prompt Propagation
     created-date: '2026-10-28'
@@ -1501,6 +1550,17 @@ techniques:
     id: AML.T0143
     maturity: Demonstrated
     uuid: b4ff36d0-1744-526d-a115-cd0d85cf6814
+    object-type: technique
+  AML.T0144:
+    name: Recover AI Model Internals
+    created-date: '2026-10-28'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    id: AML.T0144
+    maturity: Feasible
+    uuid: a9870fab-e501-58c5-9f77-67be1e68fe4d
     object-type: technique
   AML.T0144:
     name: Recover AI Model Internals
@@ -1649,6 +1709,20 @@ relationships:
     specializes:
     - source: AML.T0002.001
       target: AML.T0002
+      relationship-type: specializes
+  AML.T0006:
+    achieves:
+    - source: AML.T0006
+      target: AML.TA0002
+      relationship-type: achieves
+  AML.T0006.003:
+    achieves:
+    - source: AML.T0006.003
+      target: AML.TA0002
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0006.003
+      target: AML.T0006
       relationship-type: specializes
   AML.T0007:
     achieves:
@@ -2146,6 +2220,15 @@ relationships:
     - source: AML.T0084.001
       target: AML.T0084
       relationship-type: specializes
+  AML.T0084.002:
+    achieves:
+    - source: AML.T0084.002
+      target: AML.TA0008
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0084.002
+      target: AML.T0084
+      relationship-type: specializes
   AML.T0084.003:
     achieves:
     - source: AML.T0084.003
@@ -2406,10 +2489,23 @@ relationships:
     - source: AML.T0138
       target: AML.TA0007
       relationship-type: achieves
+  AML.T0141:
+    achieves:
+    - source: AML.T0141
+      target: AML.TA0007
+      relationship-type: achieves
   AML.T0143:
     achieves:
     - source: AML.T0143
       target: AML.TA0015
+      relationship-type: achieves
+  AML.T0144:
+    achieves:
+    - source: AML.T0144
+      target: AML.TA0008
+      relationship-type: achieves
+    - source: AML.T0144
+      target: AML.TA0009
       relationship-type: achieves
   AML.T0144:
     achieves:

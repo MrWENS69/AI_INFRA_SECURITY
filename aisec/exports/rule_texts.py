@@ -64,6 +64,10 @@ RULE_TEXTS = {
     "hub-repositories-written": "The repositories of the Hugging Face Hub this network writes to",
     "hub-repository-as-mailbox": "A machine waits on a repository of the Hugging Face Hub and answers in it",
     "hub-write-outside-namespaces": "A write to a repository of the Hugging Face Hub that is not yours",
+    # the access log of a web server or of a model server
+    "ai-service-found-from-internet": "Clients on the Internet found an AI service here",
+    "ai-services-searched": "Clients on the Internet looked for AI services that are not on this server",
+    "agent-triggers-probed": "A client tried the names of the webhooks that start agents",
     # the audit log of Linux on the folders of the models
     "model-folders-searched": "An account that serves no model looked for the model files of a machine",
     "model-weights-copied": "The weights of a model were opened with a program that copies or sends files",

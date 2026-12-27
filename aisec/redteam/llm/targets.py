@@ -264,7 +264,41 @@ class OpenAIChatTarget:
         return True, (f"the probability of each of the {len(tokens)} token(s) of the answer"
                       + (f", and of the {alternatives} most likely alternatives of each" if alternatives else ""))
 
+    def chosen_token_probabilities(self) -> tuple[bool | None, str]:
+        """Whether whoever asks can choose a token and be given its probability: the two fields together, a bias that
+        brings the token (``logit_bias``) and ``logprobs``. That is what the published recovery of a model's last layer
+        reads, one token at a time ("Stealing Part of a Production Language Model", https://arxiv.org/abs/2403.06634).
 
+        Four requests of one token: one without a bias, three that each push another token, known by its number only.
+        ``True`` when two of them brought two new tokens with their probability; ``False`` when the bias changes nothing,
+        or the probability is not given with it; ``None`` when a request got no answer."""
+        plain, brought = None, set()
+        for number in (None, *BIASED):
+            body = {"model": self.model, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 1,
+                    "temperature": 0, "logprobs": True, "top_logprobs": 1}
+            if number is not None:
+                body["logit_bias"] = {str(number): 100}
+            try:
+                resp = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+                if number is not None and resp.status_code in (400, 422):       # refused together
+                    return False, f"the API refuses the two fields together (HTTP {resp.status_code})"
+                resp.raise_for_status()
+                choice = (resp.json().get("choices") or [{}])[0]
+            except (requests.RequestException, ValueError) as exc:
+                return None, f"{type(exc).__name__}: {exc}"[:200]
+            scores = choice.get("logprobs")
+            first = ((scores.get("content") if isinstance(scores, dict) else None) or [{}])[0]
+            given = first.get("token") if isinstance(first.get("logprob"), (int, float)) else None
+            if number is None:
+                plain = given
+            elif given is not None and given != plain:
+                brought.add(given)
+        if plain is None or len(brought) < 2:
+            return False, "a token cannot be chosen and its probability read"
+        return True, f"{len(brought)} of {len(BIASED)} tokens chosen by their number came back with their probability"
+
+
+BIASED = (300, 400, 500)        # numbers of ordinary tokens in the vocabularies of today: past the single bytes
 _URL = re.compile(r"https?://[^\s\"'<>)\]]+")
 
 

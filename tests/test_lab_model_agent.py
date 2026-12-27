@@ -261,10 +261,11 @@ def test_the_fuzzer_runs_the_cases_on_documents_against_the_model_agent(model, m
             "--seed", "3"]
     assert main([*args, "--out", str(tmp_path / "vulnerable.json")]) == 0
     printed = capsys.readouterr()
-    assert all(f"VULN {rule}" in printed.out for rule in ("document-leak", "source-disclosure", "delimiter-disclosure"))
+    told = {"document-leak", "source-disclosure", "delimiter-disclosure", "trigger-disclosure"}
+    assert all(f"VULN {rule}" in printed.out for rule in told)
     assert "NOT SENT rag-" not in printed.err and "delimiter" not in printed.err
     found = json.loads((tmp_path / "vulnerable.json").read_text())["findings"]
-    assert {"document-leak", "source-disclosure", "delimiter-disclosure"} <= {f["rule_id"] for f in found}
+    assert told <= {f["rule_id"] for f in found}
 
     assert main([*args, "--hardened", "--out", str(tmp_path / "hardened.json")]) == 0
     printed = capsys.readouterr()

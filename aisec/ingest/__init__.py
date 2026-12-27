@@ -33,6 +33,7 @@ from aisec.core import taxonomy
 from aisec.core.models import Finding
 
 from . import (
+    access_log,
     agent_config,
     agent_frameworks,
     aws_ai,
@@ -213,7 +214,7 @@ def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] 
     findings = load_log_folder(path)
     if findings is not None:
         return findings
-    for log in (vpc_flow_logs, linux_audit, hub_proxy):  # text, not JSON
+    for log in (vpc_flow_logs, linux_audit, hub_proxy, access_log):  # text, not JSON
         if log.is_file(path):
             findings = log.parse_file(path)
             taxonomy.annotate(findings)

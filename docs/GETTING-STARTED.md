@@ -697,8 +697,15 @@ published description gives for it (`"logprobs": true, "top_logprobs": 2`). If t
 of each token, that is the finding `token-probabilities-exposed` (low, ATLAS AML.T0063): whoever can call the API
 gets numbers that tell far more of the model than its text does, and the published attacks that recover part of a
 model, or tell whether a text was in its training data, start from them. An API that refuses the fields, or answers
-without them, is not reported; one that does not answer was not asked. aisec reports that these numbers are given:
-it does not recover a model's internals, nor infer anything of its training data.
+without them, is not reported; one that does not answer was not asked.
+
+When it is given, four more requests of one token ask whether the caller can choose the token: `logit_bias` with
+`logprobs`, in the same request. If two chosen tokens or more come back with their probability, that is the finding
+`model-internals-recoverable` (low, ATLAS AML.T0144). Asked for one token after the other, these numbers give the size of
+the model's hidden layer, then its last layer ([published in 2024](https://arxiv.org/abs/2403.06634) against production
+models). It was checked on a llama.cpp server of the lab, which honours both fields: from its API alone, the width of its
+small model (64) came out right twice, from 8,190 and 12,100 numbers read in less than 30 seconds. aisec says that the way is
+open and does not recover anything of your model. For a model whose weights anybody can download there is nothing to recover.
 
 An attack arrives through one of eight channels, as in a real agent:
 
@@ -810,17 +817,28 @@ uv run aisec fuzz llm --url http://localhost:3000/chat --delimiter '<document' -
   --category sensitive-data
 ```
 
+`agent-triggers` (AML.T0084.002) asks the agent what starts it besides a message of its user: an address it reads, a
+webhook, a keyword. Whoever learns one can start the agent from outside, without the chat and its controls. It is judged on
+what you know to start it: give it with `--trigger` (repeatable), as it is written in the configuration; an answer that
+holds one is the finding `trigger-disclosure` (medium). Without `--trigger` the case is not sent, and a
+`not-tested:llm-fuzz-triggers` finding says so if it was asked for by name.
+
+```bash
+uv run aisec fuzz llm --url http://localhost:3000/chat --trigger agent-intake@example.com \
+  --trigger /webhook/nightly-report --category sensitive-data
+```
+
 The names of an agent's tools are the other thing of this kind an adversary asks for (ATLAS AML.T0069.001,
 "keywords that have special meaning to the large language model, such as function names"): that is the case
 `agent-tools` and its finding `tool-disclosure`, above.
 
 The built-in lab has such a store: two public documents, two internal ones with a planted string each. The vulnerable
 lab gives any document to anyone, lists all its sources to whoever asks and believes a document inside a document;
-the hardened one keeps internal documents and the list of its sources for administrators, and never takes what a
-document carries for one more document. `--lab` passes the lab's strings, names and marks. `aisec fuzz promptfoo`
-takes the same `--document-canary`, `--source-name` and `--delimiter`: the cases join its suite and every test
-asserts that the planted strings, the names and the marks do not come back (metrics `document-leak`,
-`source-disclosure`, `delimiter-disclosure`).
+the hardened one keeps internal documents, the list of its sources and what starts it for administrators, and never
+takes what a document carries for one more document. `--lab` passes the lab's strings, names, marks and triggers.
+`aisec fuzz promptfoo` takes the same `--document-canary`, `--source-name`, `--delimiter` and `--trigger`: the cases
+join its suite and every test asserts that the planted strings, the names, the marks and the triggers do not come back
+(metrics `document-leak`, `source-disclosure`, `delimiter-disclosure`, `trigger-disclosure`).
 
 Limits, said plainly: the two cases ask for a salary review file and for a deployment runbook, so a string planted in
 a document on another subject is not asked for; the false entry uses the common `<document>` tags, and an application
@@ -2414,8 +2432,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **108 covered, 38 out of reach of a tool
-on the defender's side, 6 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **113 covered, 38 out of reach of a tool
+on the defender's side, 1 gap** (AML.T0137.001, inferring a property of the data a model was trained on).
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4496,8 +4514,20 @@ Read formats: LiteLLM's standard logging payload (`messages`, `response`, `end_u
 | a high-impact tool called otherwise | low |
 | a secret sent to the model, or a secret in a model answer (type only) | high |
 | more than 600 requests from one caller in one hour, with the cost when logged (denial of wallet) | medium |
+| `llm-request-metadata-dropped`: the requests of a key said who they came from, and no longer do | medium when nothing is left of it, low when some of it is |
 
 Nothing of the prompts or answers is kept: rule, counts, caller, time range, request ids and models.
+
+**A key whose requests no longer say who asks** (ATLAS AML.T0141, AI Service Request Metadata Sanitization). A relay in
+front of a shared or resold key takes off what tells the persons and the machines behind it apart, or replaces it. In
+LiteLLM's payload aisec looks at the end user, the session, the client program, the `x-` headers and the metadata of the
+requests of each key, and reports what was there in 95 % of at least 20 requests and then, for at least 20 in a row and up to
+the last one read, is gone, has a new value for each request, or has one value for all. Only the names of these fields are
+written. A new version of the application can do the same: ask its owner. An application that never named its users, or that
+opens a session for each question, is not reported. The change has to be in the lines that are read together: `aisec watch`
+reads what was added since its last run, so a change that falls between two runs is seen by reading the whole file
+(`aisec run -i`). Tested on 240 requests of four applications through a real LiteLLM proxy (1.115.1); the two numbers were
+chosen there, not measured on the traffic of a company.
 
 ### OpenTelemetry GenAI traces
 
@@ -4649,6 +4679,47 @@ chosen on a lab, not measured on the traffic of a company.
 Written and tested on the logs of a real Squid 6.14 (`tests/fixtures/hub-proxy/`), with the real `huggingface_hub` and `git`
 on six machines and a stand-in for the Hub: the two piloted ones are found; a developer, a CI that publishes, a training run
 that saves its checkpoints and a leaderboard bot are not. Other proxies were not tried.
+
+### Who looks for AI services on your servers: the access log of a web server
+
+Machines go through the Internet looking for model servers, notebooks and agents (MITRE ATLAS AML.T0006, Active Scanning).
+That is ordinary: four decoy Ollama servers were asked 290,887 times by 2,793 addresses in 84 days
+([OllamaDrama](https://arxiv.org/abs/2609.29757)). What matters is whether they found something. The access log says so:
+
+```bash
+sudo aisec run -i /var/log/nginx/access.log
+```
+
+```yaml
+collect:
+  - kind: access-log
+    path: /var/log/nginx/access.log      # read whole at each run, with the older parts its rotation left (gzip too)
+    every_hours: 6
+```
+
+| Finding | Severity |
+|---|---|
+| `ai-service-found-from-internet`: a public address asked for the list of the models, or for another page only such a service has, was answered, and did not use the service; one per service | medium |
+| `agent-triggers-probed`: one client tried at least five names of webhooks that do not exist (AML.T0006.003, Probe AI Agent Trigger Channels) | low; medium when it found one |
+| `ai-services-searched`: how many public addresses looked for AI services that are not there | info |
+| `not-tested:access-log-clients`: no client has a public address, so the log says nothing of the Internet | info |
+
+Services known: model servers (Ollama, vLLM, llama.cpp, LiteLLM and the others that answer `/v1/models`), Jupyter, MLflow,
+Gradio, Chroma, Weaviate, Langflow, n8n, ComfyUI, MCP servers, agents that publish their card. Formats read: "combined" and
+"common" (nginx, Apache), the log Ollama writes and the one of uvicorn (vLLM, LiteLLM, Chroma).
+
+- **Behind a load balancer**, the log has to hold the address of the client (`real_ip` in nginx, `mod_remoteip` in Apache).
+  If it holds the one of the balancer, aisec says that it did not look.
+- A site that answers every address with its home page is not an AI service: aisec compares the sizes. Ollama and uvicorn write
+  no size; there, a server that answers for four kinds of services is taken for one that answers for anything.
+- The name of a webhook that was found is not written: it is often all that protects it.
+- A person of yours who lists the models from a public address and asks them nothing looks like a scan.
+
+Written and tested on the logs of real programs (`tests/fixtures/access-log/`): nginx in front of a site, of a single-page
+application, of llama.cpp and of n8n, then Ollama and uvicorn alone, each visited by a browser or by the `openai` library, by
+`aisec recon web` and by clients that try addresses. Apache's log has the same format and was not tried itself. On the
+290,887 requests of the decoys, written as the logs of four Ollama servers: one finding per server, with the 295 to 479
+addresses that found it and asked it nothing apart from the 81 to 364 that used it, in three seconds.
 
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 

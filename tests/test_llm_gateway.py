@@ -80,3 +80,43 @@ def test_collector_follows_the_log(tmp_path, LOG):
     produced = collect.run_collectors(cfg, kb, now=1000)
     assert len(produced) == 1 and len(ingest.load_file(produced[0])) == len(findings(LOG))
     assert collect.run_collectors(cfg, kb, force=True) == []           # nothing new since the last run
+
+
+# 240 requests of four applications that went through a real LiteLLM proxy (1.115.1), each with its own key, as its
+# standard logging payload keeps them; the fields read by nobody were left out
+METADATA = FIXTURES / "llm-gateway" / "litellm-metadata.jsonl"
+
+
+def test_a_key_whose_requests_no_longer_say_who_they_come_from():
+    """#583, AML.T0141. One application goes through a relay that takes every mark off, one gives a made-up value for
+    each request; the third has a new user and a new session each time from the start, the fourth never said anything:
+    these two are ordinary."""
+    found = {f.resource: f for f in ingest.load_file(METADATA)}
+    assert set(found) == {"llm-caller:reports-app", "llm-caller:search-app"}
+    assert {f.rule_id for f in found.values()} == {"llm-request-metadata-dropped"}
+    relay, made_up = found["llm-caller:reports-app"], found["llm-caller:search-app"]
+    assert relay.severity is Severity.MEDIUM and "no longer say who they come from" in relay.title
+    assert relay.raw["before"] == relay.raw["after"] == 30 and set(relay.raw["changes"].values()) == {"is gone"}
+    assert set(relay.raw["changes"]) == {"end user", "header x-client-app", "header x-session-id",
+                                         "metadata department", "metadata device"}
+    # what stays (the name of the application) keeps it low: some of it is still said
+    assert made_up.severity is Severity.LOW
+    assert made_up.raw["changes"] == {"end user": "has a new value for each request",
+                                      "metadata device": "has a new value for each request"}
+    assert "employee-" not in f"{relay} {made_up}" and "desk-" not in f"{relay} {made_up}"          # no value is kept
+    assert "new version of the application" in relay.description and "enforce_user_param" in relay.remediation
+
+
+def test_what_is_and_is_not_a_change_of_what_identifies_a_request():
+    changed, n = llm_gateway._changed, llm_gateway.IN_A_ROW
+    three = [f"user-{i % 3}" for i in range(n)]
+    assert changed(three + [None] * n) == (n, "is gone")
+    assert changed(three + [None] * (n - 1)) is None                        # too few to say so
+    assert changed(three[1:] + [None] * n) is None                          # too little before
+    assert changed(three + [None] * n + ["user-1"]) is None                 # it came back
+    assert changed([v if i % 2 else None for i, v in enumerate(three * 2)] + [None] * n) is None   # not always there
+    assert changed(three + [f"new-{i}" for i in range(n)]) == (n, "has a new value for each request")
+    assert changed([f"user-{i}" for i in range(3 * n)]) is None             # one user each time, from the start
+    assert changed(three + ["user"] * n) == (n, "has one value for all")
+    assert changed(["OpenAI/Python 3.76.1"] * n + ["OpenAI/Python 3.77.0"] * n) is None         # an update
+    assert changed([None] * 3 * n) is None and changed([]) is None
