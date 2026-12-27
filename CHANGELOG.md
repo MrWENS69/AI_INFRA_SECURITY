@@ -53,6 +53,9 @@ that are written another way than in their record.
 
 ### Changed
 
+- **`aisec watch` can read the machine it runs on**: `target: local` for a `recon-host` collector, like
+  `aisec recon host --local`. It took an SSH address only. In a container the collector fails and says why, because it
+  would read the container and not the host. (#1)
 - **`aisec mcp-gateway` refuses what it cannot check.** A line of a stdio server that is not a message, an answer nobody
   asked for (`mcp-gateway-answer-unmatched`, low), an HTTP request from a web page of another host, and one whose
   headers contradict its body are no longer passed on. In `warn` mode a flagged result is passed as text, without its

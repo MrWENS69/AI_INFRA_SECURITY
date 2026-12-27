@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import platform
 import re
 import shlex
 import subprocess
@@ -35,6 +36,7 @@ from urllib.parse import urlparse
 
 from aisec.collectors.base import Context, as_list, register
 from aisec.collectors.host import linux_hardening
+from aisec.core import components
 from aisec.core.scope import confirmed
 
 FORMAT = "aisec-host-inventory"
@@ -187,6 +189,9 @@ class SshRunner:
             raise ConnectionError(f"ssh to {self.host}:{self.port} failed: "
                                   f"{proc.stderr.decode('utf-8', 'replace').strip()[-300:]}")
         return proc.returncode, proc.stdout
+
+
+LOCAL = "local"        # the target of a `recon-host` collector that reads the machine aisec runs on
 
 
 class LocalRunner:
@@ -751,14 +756,33 @@ class HostRecon:
         }
 
 
+def this_machine(name: str | None = None, private_interfaces: list[str] | tuple[str, ...] = ()):
+    """What inventories the machine aisec runs on, Linux or Windows (#397)."""
+    if platform.system() == "Windows":
+        from aisec.collectors.host.windows import PowerShellRunner, WindowsRecon
+
+        shell = PowerShellRunner()
+        return WindowsRecon(shell, name or shell.host)
+    runner = LocalRunner()
+    return HostRecon(runner, name or runner.host, private_interfaces=private_interfaces)
+
+
 @register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os", "private_interfaces"})
 def scheduled(spec: dict, ctx: Context) -> Path:
-    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts).
+    """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts), or
+    of the machine aisec runs on (``target: local``). In a container that is refused: it would read the container,
+    and the host would look tested.
     ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is).
     ``private_interfaces``: the interfaces of a Linux host that are private (``[lo, wg0, tailscale*]``); a sensitive
     service that listens elsewhere is reported."""
     from aisec.collectors.host import windows
 
+    if spec["target"] == LOCAL:
+        if components.in_container():
+            raise ValueError("`target: local` in a container reads the container, not its host: give ssh://user@host")
+        recon = this_machine(spec.get("name"), as_list(spec.get("private_interfaces")))
+        ctx.out.write_text(json.dumps(recon.collect(), indent=1))
+        return ctx.out
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=confirmed(spec.get("authorized")))
     name = spec.get("name") or runner.host

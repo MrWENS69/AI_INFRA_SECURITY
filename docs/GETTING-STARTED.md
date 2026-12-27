@@ -2548,7 +2548,9 @@ Fixes are proposals with verification steps (SSH, firewall, patching, Nginx, Cro
 nothing is changed on the host. Use a dedicated unprivileged user; some facts (the nftables ruleset) need root
 and are then reported as unknown instead of guessed.
 
-In `aisec watch`, add a `recon-host` collector per host (see `config/aisec.example.yaml`).
+In `aisec watch`, add a `recon-host` collector per host (see `config/aisec.example.yaml`). `target: local` reads the
+machine `aisec watch` runs on, like `--local`. When aisec runs in a container that collector fails and says so: it would
+read the container, and the host would look tested.
 
 Lab: a deliberately weak container (sshd + nginx, ports on 127.0.0.1 only):
 
@@ -3845,7 +3847,8 @@ poisoned tools withheld, the injected page returned by `fetch_page` withheld, th
 against the reference `mcp-server-time`, every message passes unchanged. The HTTP mode was tested the same way
 against the lab server in both of its response modes (event stream and JSON). Tested with Claude Code 2.1.358 too, over
 stdio and HTTP, with a local stand-in for the model: approved tools only, results screened, and a call confirmed,
-refused and cancelled by the user. And with the command line of the official MCP inspector 2.21.0, over stdio.
+refused and cancelled by the user. The same over stdio with Codex CLI 0.180.0, and with the command line of the official
+MCP inspector 2.21.0 (without the confirmation).
 
 ## 27. Model files that run code when loaded (`aisec scan model`)
 

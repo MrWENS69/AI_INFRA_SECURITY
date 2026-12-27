@@ -163,6 +163,33 @@ def test_recon_host_collector(tmp_path, monkeypatch):
     assert any(e["action"] == "prod:error" and "not a lab host" in e["detail"] for e in kb.events())
 
 
+def test_the_always_on_mode_reads_the_machine_it_runs_on(tmp_path, monkeypatch):
+    from aisec import collect
+    from aisec.collectors.host.linux import LocalRunner
+    from aisec.core import components
+    from aisec.core.kb import KnowledgeBase
+    from aisec.doctor import collector_needs
+    from aisec.orchestrator import Config
+
+    fixture = FixtureRunner("weak")
+    monkeypatch.setattr(LocalRunner, "run", lambda self, command: fixture.run(command))
+    monkeypatch.setattr(components, "in_container", lambda: False)
+    spec = {"kind": "recon-host", "name": "here", "target": "local", "every_hours": 0}
+    cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                 intel_dir=str(tmp_path / "intel"), collect=[spec])
+    kb = KnowledgeBase(cfg.kb_path)
+    (produced,) = collect.run_collectors(cfg, kb)
+    assert json.loads(produced.read_text())["host"] == "here" and host.parse(json.loads(produced.read_text()))
+    # in a container it would read the container, and the host would look tested: the collector fails instead
+    monkeypatch.setattr(components, "in_container", lambda: True)
+    assert collect.run_collectors(cfg, kb) == []
+    assert any(e["action"] == "here:error" and "reads the container, not its host" in e["detail"] for e in kb.events())
+    # and it needs no ssh
+    (tmp_path / "aisec.yaml").write_text("collect:\n  - {kind: recon-host, name: here, target: local}\n"
+                                         "  - {kind: recon-host, name: web-1, target: 'ssh://ops@127.0.0.1'}\n")
+    assert collector_needs(tmp_path / "aisec.yaml") == [("web-1", "recon-host", "ssh")]
+
+
 # ---------------------------------------------------------------- Podman (fixtures captured from real containers)
 def test_podman_containers():
     from aisec.ingest.host import running_images

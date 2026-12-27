@@ -84,7 +84,7 @@ def discover(root: str | Path = ".", env: dict | None = None, home: str | Path |
         "files": [f for f in files if there(f)],
         "variables": [n for n in names if env.get(n)],            # names only: a value is never read further
         "ports": listening(),
-        "in_container": Path("/run/.containerenv").exists() or Path("/.dockerenv").exists(),
+        "in_container": components.in_container(),
     }
 
 
