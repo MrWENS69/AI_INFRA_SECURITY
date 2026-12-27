@@ -4804,24 +4804,30 @@ collect:
 | `ai-services-searched`: how many public addresses looked for AI services that are not there | info |
 | `not-tested:access-log-clients`: no client has a public address, so the log says nothing of the Internet | info |
 
-Services known: model servers (Ollama, vLLM, llama.cpp, LiteLLM and the others that answer `/v1/models`), Jupyter, MLflow,
-Gradio, Chroma, Weaviate, Langflow, n8n, ComfyUI, MCP servers, agents that publish their card. Formats read: "combined" and
-"common" (nginx, Apache), the log Ollama writes and the one of uvicorn (vLLM, LiteLLM, Chroma), also inside the lines of Open
-WebUI (`docker logs open-webui > open-webui.log`, as text or with `LOG_FORMAT=json`).
+Services known: model servers (Ollama, vLLM, llama.cpp, LiteLLM and the others that answer `/v1/models`), Jupyter,
+MLflow, Gradio, Chroma, Weaviate, Langflow, n8n, ComfyUI, MCP servers, agents that publish their card. Formats read:
+"combined" and "common" (nginx, Apache, Traefik), the JSON of Caddy and of Traefik (`--accesslog.format=json`), the
+log Ollama writes and the one of uvicorn (vLLM, LiteLLM, Chroma), also inside the lines of Open WebUI
+(`docker logs open-webui > open-webui.log`, as text or with `LOG_FORMAT=json`).
 
-- **Behind a load balancer**, the log has to hold the address of the client (`real_ip` in nginx, `mod_remoteip` in Apache).
-  If it holds the one of the balancer, aisec says that it did not look.
-- A site that answers every address with its home page is not an AI service: aisec compares the sizes. Ollama and uvicorn write
-  no size; there, a server that answers for four kinds of services, or for a file such as `/.env`, is taken for one that answers
+- **Behind a load balancer**, the log has to hold the address of the client (`real_ip` in nginx, `mod_remoteip` in
+  Apache, `trusted_proxies` in Caddy, `forwardedHeaders.trustedIPs` in Traefik). If it holds the one of the balancer,
+  aisec says that it did not look.
+- A site that answers every address with its home page is not an AI service: aisec compares the sizes, first of all with what
+  the same client was given, because one page has several: 2,781 bytes in Apache's log, 711 for a client that takes it
+  compressed, 766 for a browser. A client that asked such a site for one address and nothing else leaves nothing to compare;
+  the finding then says so instead of guessing, and `aisec recon web --url` gives the answer. Ollama and uvicorn write no size; there, a server that answers for four kinds of services, or for a file such as `/.env`, is taken for one that answers
   for anything. Open WebUI is one, and is recognised by its own lines.
 - The name of a webhook that was found is not written: it is often all that protects it.
 - A person of yours who lists the models from a public address and asks them nothing looks like a scan.
 
-Written and tested on the logs of real programs (`tests/fixtures/access-log/`): nginx in front of a site, of a single-page
-application, of llama.cpp and of n8n, then Ollama and uvicorn alone, each visited by a browser or by the `openai` library, by
-`aisec recon web` and by clients that try addresses. Apache's log has the same format and was not tried itself. On the
-290,887 requests of the decoys, written as the logs of four Ollama servers: one finding per server, with the 295 to 479
-addresses that found it and asked it nothing apart from the 81 to 364 that used it, in three seconds.
+Written and tested on the logs of real programs (`tests/fixtures/access-log/`): nginx in front of a site, of a
+single-page application, of llama.cpp and of n8n, then Ollama and uvicorn alone, each visited by a browser or by the
+`openai` library, by `aisec recon web` and by clients that try addresses; then Apache and nginx as Debian configures
+them, with compression, in front of a single-page application alone and of the same with a real model server behind
+`/v1`; Caddy in front of the second, and Traefik in front of the model server. On the 290,887 requests of the decoys,
+written as the logs of four Ollama servers: one finding per server, with the 295 to 479 addresses that found it and
+asked it nothing apart from the 81 to 364 that used it, in three seconds.
 
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 

@@ -1,6 +1,6 @@
 """The access log of a web server or of a model server: who looks for AI services, and what they found (ATLAS AML.T0006).
 
-The six logs were written by the real programs: nginx in front of a site (``site.log``), of a single-page application that
+The logs were written by the real programs: nginx in front of a site (``site.log``), of a single-page application that
 answers every address (``spa.log``), of llama.cpp (``model.log``) and of n8n 3.7.6 (``n8n.log``); Ollama 0.40.26
 (``ollama.log``); uvicorn (``uvicorn.log``); Open WebUI 0.14.3's own log code and its class for addresses it does not have, in
 front of a few pages (``open-webui.log``, ``open-webui-json.log`` with LOG_FORMAT=json). Only the addresses were replaced, by the ones of documentation. The clients:
@@ -9,6 +9,14 @@ front of a few pages (``open-webui.log``, ``open-webui-json.log`` with LOG_FORMA
 - ``198.51.100.66``: ``aisec recon web``; ``.71`` to ``.75``: the requests scanners send the most;
 - ``.81`` and ``.82`` try the names of webhooks, and ``.81`` finds one; ``.31`` calls that one because it was given its
   address, ``.32`` calls again and again one that was removed.
+
+Four more come from the servers as Debian configures them, where one page has several sizes: Apache 2.4.58 in front of a
+single-page application (``apache-spa.log``), of the same with a real model server behind /v1 (``apache-mixed.log``) and of two
+sites in one log (``apache-vhosts.log``, "vhost_combined"); nginx with gzip in front of the second (``nginx-gzip.log``). Caddy
+2.11.9 does the same (``caddy.json``), and Traefik 3.8.3 is in front of the model server alone (``traefik.json``). Most
+lines of the scripts of the page were left out. ``198.51.100.2x`` is Chromium; ``203.0.113.10`` asks for one address and nothing
+else, ``.11`` for several and takes them compressed, ``.12`` and ``.13`` have the home page, or a file that is not there, to
+compare with.
 """
 import gzip
 import json
@@ -122,6 +130,61 @@ def test_what_makes_a_service_found():
     other = [*user, _line("/v1/models?limit=5", ip="203.0.113.8")]
     (found,) = _of(access_log.parse_lines(other), FOUND)
     assert found.raw["users"] == 1 and list(found.raw["clients"]) == ["203.0.113.8"]
+
+
+@pytest.mark.parametrize("name, there", [("apache-spa.log", set()), ("apache-vhosts.log", set()),
+                                         ("apache-mixed.log", {"a model server"}), ("nginx-gzip.log", {"a model server"}),
+                                         ("caddy.json", {"a model server"}), ("traefik.json", {"a model server"})])
+def test_one_page_has_several_sizes(name, there):
+    """766 bytes for a browser, 711 for a client that takes it compressed, 2781 for one that does not."""
+    findings = ingest.load_file(LOGS / name)
+    assert _found(findings) == there
+    (searched,) = _of(findings, SEARCHED)
+    assert set(searched.raw["services"]) == {"a model server", "an MCP server", "Jupyter"} - there
+    assert "not_told_apart" not in searched.raw or name == "apache-spa.log"
+    if there:                              # .10 had nothing to compare with, and was given what the three others were
+        assert _of(findings, FOUND)[0].raw["looked"] == 4
+
+
+def test_the_logs_of_caddy_and_traefik_as_json():
+    caddy = (LOGS / "caddy.json").read_text(encoding="utf-8").split("\n")[0]
+    traefik = (LOGS / "traefik.json").read_text(encoding="utf-8").split("\n")[0]
+    assert access_log._record(caddy) == {"ip": "198.51.100.20", "method": "GET", "path": "/", "code": "200", "size": 455,
+                                         "at": access_log._record(caddy)["at"]} and "T" in access_log._record(caddy)["at"]
+    assert access_log._record(traefik)["path"] == "/v1/models" and access_log._record(traefik)["ip"] == "203.0.113.10"
+    entry = json.loads(caddy)
+    for wrong in ({"request": "GET"}, {"status": "200"}, {"status": True}, {"request": {**entry["request"], "uri": "*"}},
+                  {"request": {**entry["request"], "method": None}}):
+        assert access_log._record(json.dumps({**entry, **wrong})) is None
+    assert access_log._record(caddy[:-20]) is None                                             # cut in the middle
+    entry["request"].pop("client_ip")                                                          # before Caddy 2.7
+    assert access_log._record(json.dumps(entry))["ip"] == "127.0.0.1"
+    # another log that has a "request" of its own stays with its reader, or with none
+    assert access_log._record('{"time":"2026-12-27T18:00:00Z","request":{"path":"sys/mounts","operation":"read"}}') is None
+
+
+def _visits(name, *clients):
+    return [line for line in (LOGS / name).read_text(encoding="utf-8").split("\n") if line.startswith(clients)]
+
+
+def test_what_cannot_be_told_apart_is_said():
+    """One client asked for the list of the models of a site that answers everything, and for nothing else."""
+    for name in ("apache-spa.log", "apache-mixed.log"):
+        visitors = [*_visits("apache-spa.log", "198.51.100."), *_visits(name, "203.0.113.10 ")]
+        findings = access_log.parse_lines(visitors)
+        (searched,) = findings
+        assert searched.raw == {"services": {"a model server": 1}, "clients": 1, "not_told_apart": 1}
+        assert "do not seem to be" in searched.title and "nothing says" in searched.description
+        assert "recon web" in searched.remediation and "Nothing to do" not in searched.remediation
+
+
+def test_a_site_with_its_own_pages_is_not_taken_for_one_that_answers_everything():
+    pages = [_line(f"/news/{n}", size=3000 + 90 * n) for n in range(60)]
+    alone = _line("/v1/models", ip="203.0.113.8", size=339)
+    assert _found(access_log.parse_lines([_line("/", size=5000), *pages, alone])) == {"a model server"}
+    # Ollama gives a word for "/", and an empty list of models is as short
+    short = [_line("/", size=17), _line("/api/tags", size=13)]
+    assert _found(access_log.parse_lines(short)) == {"a model server"}
 
 
 def test_a_server_that_answers_everything_is_not_every_service_when_the_log_has_no_size():

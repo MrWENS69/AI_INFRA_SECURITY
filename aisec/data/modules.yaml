@@ -234,7 +234,7 @@ modules:
 
   - id: ai-scans
     title: Who looks for AI services on your servers
-    covers: "the access log of a web server (nginx, Apache), of Ollama or of uvicorn (vLLM, LiteLLM): an AI service that was found from the Internet, addresses that look for one, a client that tries the names of webhooks"
+    covers: "the access log of a web server (nginx, Apache, Caddy, Traefik), of Ollama or of uvicorn (vLLM, LiteLLM): an AI service that was found from the Internet, addresses that look for one, a client that tries the names of webhooks"
     collectors: [access-log]
     mode: read-only
     profiles: []
