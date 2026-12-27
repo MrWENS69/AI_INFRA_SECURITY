@@ -94,7 +94,7 @@ def _cycle_line(number: int, planned: list[dict], inbox_files: int) -> str:
     ran = [p["name"] for p in planned if p["due_in"] == 0]
     files = f"{inbox_files} file(s) in the inbox"
     if ran:
-        return f"cycle {number}: {len(ran)} of {len(planned)} collector(s) ran ({', '.join(ran[:6])}), {files}"
+        return f"cycle {number}: {len(ran)} of {len(planned)} collector(s) ran ({', '.join(ran)}), {files}"
     if not planned:
         return f"cycle {number}: no collector configured, {files}"
     nearest = min(planned, key=lambda p: p["due_in"])
