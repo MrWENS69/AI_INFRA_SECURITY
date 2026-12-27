@@ -1,5 +1,6 @@
 """Input guards: detection on the attack corpus, false positives on legitimate traffic."""
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -95,7 +96,7 @@ def test_flagged_input_reaches_the_model_and_is_recorded():
 
 def test_model_files_are_pinned():
     assert len(MODEL_REVISION) == 40
-    assert MODEL_FILES["onnx/model.onnx"][0] == "sha256"
+    assert len(MODEL_FILES) == 3 and all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in MODEL_FILES.values())
 
 
 def _model_dir():

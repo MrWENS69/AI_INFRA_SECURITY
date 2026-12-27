@@ -220,7 +220,8 @@ def parse(inv: dict) -> list[Finding]:
         note = (" Google keys are often public by design: check that it is restricted to your site (HTTP referrer) "
                 "and to the APIs it needs." if k["type"] == "Google API key" else
                 " Anyone who opens the site can read it: revoke it now, then move the call to a backend.")
-        add("web-client-api-key", sev, f"{k['type']} in the site's JavaScript ({k['file']})",
+        place = "the home page" if k["file"] == "/ (page)" else f"the site's JavaScript ({k['file']})"
+        add("web-client-api-key", sev, f"{k['type']} in {place}",
             f"A {k['type']} is shipped to every visitor in {k['file']} (key fingerprint {k['sha256']}; the key itself is "
             f"not stored).{note}", location=f"{site.rstrip('/')}{k['file'] if k['file'].startswith('/') else ''}",
             category="secrets")
