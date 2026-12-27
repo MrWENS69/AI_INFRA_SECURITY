@@ -12,6 +12,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
+from aisec.core import net
+
 VARIABLE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
 MAX_PAGES = 10
 TRIES = 5               # for a request the server is too busy to answer
@@ -59,7 +61,7 @@ def certificate(path: str | None) -> str | None:
 def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = None, timeout: int = 30,
                sleep=time.sleep) -> Fetch:
     """``more``: the header of an answer that says whether the list goes on."""
-    session = requests.Session()
+    session = net.Session()
     session.headers["User-Agent"] = agent
     if ca_cert:
         session.verify = ca_cert

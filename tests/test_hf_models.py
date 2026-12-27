@@ -69,7 +69,7 @@ def test_token_header(monkeypatch):
             seen.update(self.headers)
             return type("R", (), {"status_code": 200, "json": lambda self: {"siblings": []}})()
 
-    monkeypatch.setattr(hf.requests, "Session", Session)
+    monkeypatch.setattr(hf.net, "Session", Session)
     hf.http_fetch("hf_" + "x" * 20)("https://huggingface.co/api/models/a/b")
     assert seen["Authorization"].startswith("Bearer hf_")
 

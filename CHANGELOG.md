@@ -27,6 +27,9 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **An account of `~/.netrc` replaced the token given to aisec**: when that file knew the server, or had a `default` line,
+  GitLab, GitHub, Hugging Face, a webhook or a model was asked with that account, and a site read as nobody was read with
+  it. aisec no longer reads the file; the proxy and the certificates of the environment are used as before. (#687)
 - **Vulnerabilities fixed years ago were counted against current releases of software written in Go**: 26 of the 41 found
   on Grafana 13.0.0, and the latest Gitea was critical, exploited in the wild and without a fix. The records of the Go
   database do not always give OSV the version of the fix; aisec now reads it where it is, in the same record or in the

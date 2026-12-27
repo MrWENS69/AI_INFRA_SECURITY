@@ -22,8 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-import requests
-
+from aisec.core import net
 from aisec.core.deobfuscate import understand
 
 log = logging.getLogger(__name__)
@@ -157,7 +156,7 @@ def download_model(cache_dir: str | Path | None = None, timeout: float = 600) ->
         target.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{rel}"
         tmp = target.with_suffix(target.suffix + ".part")
-        with requests.get(url, stream=True, timeout=timeout) as resp:
+        with net.get(url, stream=True, timeout=timeout) as resp:
             resp.raise_for_status()
             with tmp.open("wb") as fh:
                 for chunk in resp.iter_content(1 << 20):

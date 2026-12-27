@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from aisec.core import net
 from aisec.core.sanitize import terminal
 from aisec.core.targets import NothingThere
 
@@ -38,7 +39,7 @@ def _wait_for_the_emulator(endpoint: str, out, patience: float = 60) -> None:
     until, said = time.monotonic() + patience, False
     while True:
         try:
-            requests.get(f"{endpoint}/moto-api/", timeout=5)
+            net.get(f"{endpoint}/moto-api/", timeout=5)
             return
         except requests.ConnectionError:
             if time.monotonic() >= until:
@@ -71,7 +72,7 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
     work = Path(workdir or tempfile.mkdtemp(prefix="aisec-demo-"))
     _say(out, "1. Fresh mock account with known weaknesses (moto, local only)")
     _wait_for_the_emulator(endpoint, out)
-    requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
+    net.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
     created = runpy.run_path(str(SEED))["main"](endpoint)
     _say(out, f"   seeded: {', '.join(created)}")
 
@@ -165,7 +166,7 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
     work = Path(workdir or tempfile.mkdtemp(prefix="aisec-demo-eks-"))
     _say(out, "1. Labs: fresh mock AWS account (moto) and the Kubernetes lab scenario (local API server)")
     _wait_for_the_emulator(endpoint, out)
-    requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
+    net.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
     runpy.run_path(str(SEED))["main"](endpoint)
     apply_scenario()
 

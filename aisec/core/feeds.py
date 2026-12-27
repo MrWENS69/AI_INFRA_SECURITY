@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 import requests
 import yaml
 
+from aisec.core import net
 from aisec.core.targets import yaml_of
 
 log = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ def fetch(url: str, timeout: float, **kw) -> requests.Response:
         last = attempt == RETRIES
         resp = None
         try:
-            resp = requests.get(url, timeout=timeout, **kw)
+            resp = net.get(url, timeout=timeout, **kw)
         except (requests.ConnectionError, requests.Timeout):
             if last:
                 raise

@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 import requests
 
+from aisec.core import net
 from aisec.core.ai_packages import ai_category
 from aisec.core.models import Finding, Severity
 
@@ -80,7 +81,7 @@ def osv_severity(vulns: list[dict]) -> tuple[Severity, str]:
 class OsvClient:
     def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None,
                  timeout: float = 30):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.cache = Path(cache_dir) if cache_dir else None
         self.timeout = timeout
 

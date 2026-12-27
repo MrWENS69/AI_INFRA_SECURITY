@@ -258,7 +258,7 @@ def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
         asked.append((url, headers))
         return Answer()
 
-    monkeypatch.setattr(feeds.requests, "get", get)
+    monkeypatch.setattr(feeds.net, "get", get)
     index = msrc.MsrcClient().index()
     assert [e["id"] for e in index] == ["2026-Dec", "Dec-2026", "2026-Nov"]
     assert asked == [("https://api.msrc.microsoft.com/cvrf/v3.0/updates",

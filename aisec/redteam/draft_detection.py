@@ -17,6 +17,7 @@ from typing import Any
 
 import requests
 
+from aisec.core import net
 from aisec.core.llm import LLM, extract_json
 from aisec.core.scope import check_target
 
@@ -95,7 +96,7 @@ def _dig(data: Any, dotted: str) -> Any:
 def run(spec: dict, url: str, session: requests.Session | None = None, timeout: int = 10) -> dict:
     """The check against one target: recognized? which version? vulnerable?"""
     check_target(url)   # lab hosts only: a draft is never tried on someone else's system
-    resp = (session or requests.Session()).get(url.rstrip("/") + spec["request"]["path"], timeout=timeout,
+    resp = (session or net.Session()).get(url.rstrip("/") + spec["request"]["path"], timeout=timeout,
                                               allow_redirects=False)
     out = {"status": resp.status_code, "recognized": False, "version": "", "vulnerable": False}
     if resp.status_code != spec["match"]["status"]:

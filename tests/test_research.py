@@ -122,7 +122,7 @@ def test_intel_changes_and_slack_messages():
 
 
 def test_cli_research_offline(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("aisec.collectors.images.research.requests.Session", FakeOsv)
+    monkeypatch.setattr("aisec.core.net.Session", FakeOsv)
     out = tmp_path / "osv.json"
     assert main(["research", "sbom", str(FIX / "sbom.cdx.json"), "--cache", str(tmp_path / "c"),
                  "--out", str(out), "--fail-on", "high"]) == 1

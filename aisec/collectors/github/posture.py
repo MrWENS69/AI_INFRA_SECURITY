@@ -17,9 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-import requests
-
 from aisec.collectors.base import Context, as_list, register
+from aisec.core import net
 from aisec.core.forge import clean_url
 from aisec.core.models import findings_document
 from aisec.ingest import github_posture as posture_parser
@@ -38,7 +37,7 @@ def token_from_env() -> str | None:
 
 
 def http_fetch(token: str | None, timeout: int = 20) -> Fetch:
-    session = requests.Session()
+    session = net.Session()
     session.headers.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
                             "User-Agent": "aisec-github-posture"})
     if token:

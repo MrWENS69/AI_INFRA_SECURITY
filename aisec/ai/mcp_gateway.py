@@ -46,6 +46,7 @@ from urllib.parse import urlsplit
 from aisec.ai.guard import check_all
 from aisec.ai.mcp_scan import _INVISIBLE, _SECRET_VALUE, analyse_tool, hidden_tag_text, redact, tool_hash, visible
 from aisec.ai.mcp_texts import items_text, result_texts, strings
+from aisec.core import net
 from aisec.core.targets import BadTarget, NothingThere, program, read_json
 
 # signals of `aisec scan mcp` that only make sense as an attack on the model (same list as aisec.ingest.mcp.STRONG)
@@ -781,7 +782,7 @@ def serve_http(gateway: Gateway, listen: str, upstream: str, scope: tuple[str, .
     check_target(upstream, scope, authorized)
     gateway.confirm_timeout = confirm_timeout
     gateway.can_hold_calls = False   # decided per request: only a single request whose client accepts a stream
-    http = session or requests.Session()
+    http = session or net.Session()
     waiting: dict[str, tuple[queue.Queue, dict]] = {}   # confirmation id -> the handler holding the call, its exchange
     waiting_lock = threading.Lock()
 

@@ -56,11 +56,11 @@ def test_parsers():
 
 
 def test_update_exploits_keeps_a_failing_source(tmp_path, monkeypatch):
-    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    monkeypatch.setattr(feeds.net, "get", fake_get(exploit_routes()))
     assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": 2}
     routes = exploit_routes()
     routes[feeds.METASPLOIT_URL] = FakeResponse("", status=503)
-    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))
+    monkeypatch.setattr(feeds.net, "get", fake_get(routes))
     assert feeds.update_exploits(tmp_path)["metasploit"] == -1
     index = json.loads((tmp_path / "exploits.json").read_text())
     assert index["CVE-2021-44228"]["metasploit"] == ["exploit/multi/http/log4shell_header_injection"]  # kept
@@ -68,7 +68,7 @@ def test_update_exploits_keeps_a_failing_source(tmp_path, monkeypatch):
 
 
 def test_exploit_maturity_and_ransomware(tmp_path, monkeypatch):
-    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    monkeypatch.setattr(feeds.net, "get", fake_get(exploit_routes()))
     feeds.update_exploits(tmp_path)
     (tmp_path / "kev.json").write_text(json.dumps({"vulnerabilities": [
         {"cveID": "CVE-2021-44228", "knownRansomwareCampaignUse": "Known"},
@@ -83,7 +83,7 @@ def test_exploit_maturity_and_ransomware(tmp_path, monkeypatch):
 
 
 def test_triage_ranks_a_weaponized_exploit_higher(tmp_path, monkeypatch):
-    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    monkeypatch.setattr(feeds.net, "get", fake_get(exploit_routes()))
     feeds.update_exploits(tmp_path)
     triage = TriageAgent(ThreatIntel.load(tmp_path))
 
@@ -105,7 +105,7 @@ def test_triage_ranks_a_weaponized_exploit_higher(tmp_path, monkeypatch):
 def test_nvd_records_are_fetched_once_with_the_rate_limit(tmp_path, monkeypatch):
     calls, sleeps = [], []
     page = FakeResponse((INTEL / "nvd_cve.json").read_text())
-    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.NVD_URL: lambda params: page}, calls))
+    monkeypatch.setattr(feeds.net, "get", fake_get({feeds.NVD_URL: lambda params: page}, calls))
     assert feeds.update_nvd(tmp_path, ["CVE-2024-2222", "CVE-2024-9999", "not-a-cve"], api_key="",
                             sleep=sleeps.append) == 1          # the second CVE is not in the response
     assert [c["params"] for c in calls] == [{"cveId": "CVE-2024-2222"}, {"cveId": "CVE-2024-9999"}]
@@ -125,7 +125,7 @@ def test_github_advisories_incremental(tmp_path, monkeypatch):
     calls = []
     p1 = FakeResponse((INTEL / "ghsa_page1.json").read_text(), links={"next": {"url": "https://api.github.com/advisories?page=2"}})
     p2 = FakeResponse((INTEL / "ghsa_page2.json").read_text())
-    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.GHSA_URL: p1, "https://api.github.com/advisories?page=2": p2}, calls))
+    monkeypatch.setattr(feeds.net, "get", fake_get({feeds.GHSA_URL: p1, "https://api.github.com/advisories?page=2": p2}, calls))
     assert feeds.update_ghsa(tmp_path, token="t") == 2
     assert calls[0]["params"]["type"] == "reviewed" and "updated" not in calls[0]["params"]
     assert calls[0]["headers"]["Authorization"] == "Bearer t" and calls[1]["params"] is None
@@ -134,7 +134,7 @@ def test_github_advisories_incremental(tmp_path, monkeypatch):
     assert state["cves"]["CVE-2025-3333"]["cvss"] == 9.1 and state["cves"]["CVE-2025-3333"]["ecosystems"] == ["npm"]
     assert state["cves"]["CVE-2025-4444"]["cvss"] == 8.7       # CVSS v4 preferred, CVE from the identifiers
     calls.clear()
-    monkeypatch.setattr(feeds.requests, "get", fake_get({feeds.GHSA_URL: FakeResponse("[]")}, calls))
+    monkeypatch.setattr(feeds.net, "get", fake_get({feeds.GHSA_URL: FakeResponse("[]")}, calls))
     feeds.update_ghsa(tmp_path, token="")
     assert calls[0]["params"]["updated"] == ">=2026-12-20" and "Authorization" not in calls[0]["headers"]
     intel = ThreatIntel.load(tmp_path)
@@ -247,7 +247,7 @@ def test_update_intel_marks_the_advisories_and_the_cve_records_it_could_not_fetc
     routes[EPSS_URL] = lambda params: FakeResponse(json.dumps({"data": []}))
     routes[feeds.NVD_URL] = lambda params: FakeResponse("", status=503)
     routes[feeds.GHSA_URL] = FakeResponse("", status=503)
-    monkeypatch.setattr(feeds.requests, "get", fake_get(routes))      # KEV and EPSS go through the same function
+    monkeypatch.setattr(feeds.net, "get", fake_get(routes))      # KEV and EPSS go through the same function
     monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
     kb = KnowledgeBase(tmp_path / "kb.db")
     kb.record_findings(kb.start_run(["test"]), [Finding(source="osv", rule_id="CVE-2023-1111", title="x",
@@ -278,7 +278,7 @@ def test_a_download_is_tried_once_more_before_a_source_is_given_up(tmp_path, mon
             raise answer
         return answer
 
-    monkeypatch.setattr(feeds.requests, "get", get)
+    monkeypatch.setattr(feeds.net, "get", get)
     pauses: list = []
     monkeypatch.setattr(feeds.time, "sleep", pauses.append)
     monkeypatch.setattr(feeds, "RETRY_PAUSE", 3.0)
@@ -308,9 +308,9 @@ def test_a_download_is_tried_once_more_before_a_source_is_given_up(tmp_path, mon
                         FakeResponse(json.dumps({"vulnerabilities": [{"cveID": "CVE-2021-44228"}]}))]
     assert update_kev(tmp_path) == 1 and calls.count(KEV_URL) == 2
     # an exploit source that answers at the second request is updated; one that fails twice is still reported
-    monkeypatch.setattr(feeds.requests, "get", fake_get(exploit_routes()))
+    monkeypatch.setattr(feeds.net, "get", fake_get(exploit_routes()))
     assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": 2}
     flaky = {url: [FakeResponse("", status=503), page] for url, page in exploit_routes().items()}
     flaky[feeds.NUCLEI_CVES_URL] = [FakeResponse("", status=503), FakeResponse("", status=503)]
-    monkeypatch.setattr(feeds.requests, "get", lambda url, timeout=None, **kw: flaky[url].pop(0))
+    monkeypatch.setattr(feeds.net, "get", lambda url, timeout=None, **kw: flaky[url].pop(0))
     assert feeds.update_exploits(tmp_path) == {"metasploit": 3, "exploitdb": 2, "nuclei": -1}

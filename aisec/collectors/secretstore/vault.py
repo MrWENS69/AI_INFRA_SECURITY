@@ -28,6 +28,7 @@ from urllib.parse import urlsplit
 import requests
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.core import net
 from aisec.core.inventory import write_inventory
 from aisec.core.scope import check_target, confirmed
 
@@ -114,7 +115,7 @@ def inspect(url: str, name: str | None = None, token_env: str | None = None, ca_
                 "audit": {"asked": False, "reason": f"{why}: the token was not sent"}}
     trusted = tls["enabled"] or kind == "loopback"       # over plain HTTP, a token only goes to the machine itself
     verify = ca_cert or True
-    session = session or requests.Session()
+    session = session or net.Session()
     try:
         h_status, health = _get(session, f"{base}/v1/sys/health", verify, timeout)
         s_status, seal = _get(session, f"{base}/v1/sys/seal-status", verify, timeout)

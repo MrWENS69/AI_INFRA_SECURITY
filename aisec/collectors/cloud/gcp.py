@@ -27,6 +27,7 @@ import requests
 
 from aisec.collectors.base import Context, register
 from aisec.collectors.cloud.aws import USER_DATA_SECRETS
+from aisec.core import net
 from aisec.core.inventory import write_inventory
 from aisec.core.targets import program
 from aisec.paths import FORMAT
@@ -145,7 +146,7 @@ class GcpRecon:
         self.project = project
         self.endpoint = endpoint.rstrip("/") + "/" if endpoint else None
         self.token = token if token is not None else ("" if endpoint else access_token())
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.timeout = timeout
         self.now = now or datetime.now(timezone.utc)
         self.errors: list[dict] = []

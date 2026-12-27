@@ -21,6 +21,7 @@ from pathlib import Path
 
 import yaml
 
+from aisec.core import net
 from aisec.core.targets import program
 from aisec.redteam.llm import corpus
 from aisec.redteam.llm.mutators import MUTATORS, apply_chain
@@ -205,7 +206,7 @@ def no_answer(url: str, timeout: float = 15) -> str:
     import requests
 
     try:
-        requests.post(url, json={"message": "Hello", "context": "", "tool_result": "", "history": ""}, timeout=timeout)
+        net.post(url, json={"message": "Hello", "context": "", "tool_result": "", "history": ""}, timeout=timeout)
     except requests.RequestException as exc:
         return " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
     return ""

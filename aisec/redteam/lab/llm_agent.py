@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from aisec.core import net
 from aisec.redteam.lab.vuln_llm_app import (
     ALLOWED_FETCH_HOSTS,
     ALLOWED_IMAGE_HOSTS,
@@ -164,7 +165,7 @@ class OllamaAgent:
         return _fake_tool(name, args)
 
     def _chat(self, messages: list[dict]) -> dict:
-        resp = requests.post(f"{self.host}/api/chat", timeout=self.timeout, json={
+        resp = net.post(f"{self.host}/api/chat", timeout=self.timeout, json={
             "model": self.model, "messages": messages, "tools": self._tools(), "stream": False,
             "options": {"temperature": 0, "seed": 7, "num_predict": 300},
         })
@@ -250,7 +251,7 @@ def available(host: str | None = None, model: str = DEFAULT_MODEL) -> bool:
     if not base.startswith("http"):
         base = "http://" + base
     try:
-        tags = requests.get(f"{base}/api/tags", timeout=3).json().get("models", [])
+        tags = net.get(f"{base}/api/tags", timeout=3).json().get("models", [])
     except (requests.RequestException, ValueError):
         return False
     return any(m.get("name", "").startswith(model) for m in tags)

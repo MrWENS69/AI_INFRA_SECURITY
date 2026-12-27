@@ -20,6 +20,8 @@ from typing import Any, Protocol
 
 import requests
 
+from aisec.core import net
+
 log = logging.getLogger(__name__)
 
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
@@ -50,7 +52,7 @@ class OllamaLLM:
 
     def complete(self, system: str, user: str, max_tokens: int = 4000) -> str | None:
         try:
-            resp = requests.post(
+            resp = net.post(
                 f"{self.host.rstrip('/')}/api/chat",
                 json={
                     "model": self.model,

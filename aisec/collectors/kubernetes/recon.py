@@ -26,6 +26,7 @@ import yaml
 
 from aisec.collectors.base import Context, last_output, register
 from aisec.collectors.kubernetes import admission
+from aisec.core import net
 from aisec.core.targets import BadTarget, NothingThere, yaml_of
 from aisec.paths import FORMAT, IRSA_ANNOTATION, combine, netpol
 
@@ -250,7 +251,7 @@ class K8sRecon:
     def __init__(self, kubeconfig: str | None = None, api: str | None = None, context: str | None = None,
                  session: requests.Session | None = None, netpol_enforced: bool = False, in_cluster: bool = False,
                  sa_dir: Path = SERVICE_ACCOUNT_DIR):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.netpol_enforced = netpol_enforced  # the CNI enforces NetworkPolicies (when it is not detected)
         self.verify: bool | str = True  # passed on every request: REQUESTS_CA_BUNDLE would override a session setting
         self.not_verified: dict = {}    # why the API server's identity is not checked, and what is sent to it
