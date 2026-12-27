@@ -57,7 +57,8 @@ KEY_TYPES = {
     "url": "text", "uv_project": "text",
 }
 EXPECTED = {"text": "a text", "flag": "true or false", "number": "a number", "list": "a text or a list of texts",
-            "variable": "the name of an environment variable", "ports": "a port, a text of ports or a list of ports"}
+            "variable": "the name of an environment variable", "ports": "a port, a text of ports or a list of ports",
+            "count": "a whole number, 1 or more"}
 VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 NUMBER = re.compile(r"\d+(\.\d+)?")
 
@@ -75,6 +76,8 @@ def is_of(kind: str, value) -> bool:
     if kind == "number":
         return (isinstance(value, (int, float)) and not isinstance(value, bool)) or (
             isinstance(value, str) and bool(NUMBER.fullmatch(value.strip())))
+    if kind == "count":
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 1
     if kind == "variable":
         return isinstance(value, str) and bool(VARIABLE.fullmatch(value))
     if kind in ("list", "ports"):

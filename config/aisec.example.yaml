@@ -6,6 +6,7 @@
 
 kb_path: data/aisec.db          # SQLite knowledge base (history, drift, approvals, audit trail)
 out_dir: out                    # reports, findings JSON, proposed policies
+# keep_runs: 100                # keep the files of the last 100 cycles in out_dir (default: all, they add up)
 inbox: inbox                    # `watch` mode: drop scanner outputs here
 intel_dir: data/intel           # CISA KEV / EPSS cache (`aisec intel update`)
 fail_on: critical               # exit code 1 when NEW findings reach this severity (CI gate)

@@ -48,6 +48,7 @@ SINGLE = {
     # the module radar (aisec/radar.py): suggest is the default; enable-read-only lets it turn on, by itself, the
     # modules the table marks autonomous. A fragment cannot set it: a file cannot give the radar that right
     "radar": ("off", "suggest", "enable-read-only"),
+    "keep_runs": "count",       # the files of how many cycles stay in out_dir; all of them when it is not given
 }
 # the lists, which the main file and every fragment may hold: name -> what an entry is
 LISTS = {"collect": "collector", "fuzz": "campaign", "scope": "text", "vex": "text", "crown_jewels": "text"}
@@ -243,6 +244,7 @@ def _json(kind) -> dict:
         "list": {"anyOf": [{"type": [*scalar, "null"]}, {"type": "array", "items": {"type": scalar}}]},
         "ports": {"anyOf": [{"type": [*scalar, "null"]}, {"type": "array", "items": {"type": scalar}}]},
         "variable": {"type": ["string", "null"], "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        "count": {"type": ["integer", "null"], "minimum": 1},
     }[kind]
 
 

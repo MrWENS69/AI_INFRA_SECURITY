@@ -291,7 +291,12 @@ uv run aisec watch -c config/aisec.yaml --interval 3600
 
 Every cycle processes the files dropped into `inbox/` (moved to `inbox/processed/runN/` afterwards) and runs
 the lab fuzz campaigns listed under `fuzz:`. The knowledge base `data/aisec.db` keeps history, drift,
-approvals and the audit trail of every agent decision.
+approvals and the audit trail of every agent decision (a fix that is proposed again, unchanged, is written once).
+
+Every cycle also writes its reports and its findings in `out_dir`, and each collector its output in
+`out_dir/collect`. By default they all stay: with 2000 findings, that is about 2 MB per cycle. `keep_runs: 100` keeps
+the files of the last 100 cycles and the last 100 outputs of each collector, and deletes the older ones. It never
+touches the knowledge base, the proposals or `inbox/processed/`.
 
 The agents also fetch their own inputs: collectors listed under `collect:` run when they are due
 (`every_hours`, default 24) and their output joins the cycle:
@@ -535,8 +540,8 @@ The rules are few, and the same on every machine:
 - **Lists add up.** A fragment holds entries of `collect`, `scope`, `vex`, `crown_jewels` and `fuzz`, and nothing
   else. A host, a VEX file or a crown jewel named in two files is kept once.
 - **A single value is set in the main file alone.** `kb_path`, `out_dir`, `inbox`, `intel_dir`, `fail_on`,
-  `llm_provider`, `llm_model`, `notify`, `catalog`, `accepted_risks` or `radar` in a fragment is an error: no file can
-  silently change the model or the knowledge base that another one chose.
+  `llm_provider`, `llm_model`, `notify`, `catalog`, `accepted_risks`, `radar` or `keep_runs` in a fragment is an error:
+  no file can silently change the model or the knowledge base that another one chose.
 - **A collector has one name.** Two collectors with the same name (`name`, or the kind when there is none) are an
   error that names both files. A collector is known by its name: the second one never ran, and both read as
   healthy.

@@ -50,9 +50,14 @@ that are written another way than in their record.
 - `--trust-on-first-use` covers every page of a list of tools that comes in several pages. (#1)
 - `aisec scan mcp` reads tool descriptions and schemas to their end, at any depth, and properties that carry the name of
   a schema keyword. A long run of spaces no longer slows the prompt-injection patterns down. (#1)
+- `aisec watch` no longer keeps the result of every cycle in memory (1.5 MB per cycle with 2000 findings). (#1)
 
 ### Changed
 
+- **`aisec watch` can run for months without filling the disk**: `keep_runs: 100` keeps the files of the last 100 cycles
+  in `out_dir`. The default is unchanged, everything stays. (#1)
+- The audit trail holds a proposed fix once, and again when its status changes. It repeated each one at every cycle:
+  2000 lines per cycle with 2000 findings. (#1)
 - **`aisec watch` can read the machine it runs on**: `target: local` for a `recon-host` collector, like
   `aisec recon host --local`. It took an SSH address only. In a container the collector fails and says why, because it
   would read the container and not the host. (#1)
