@@ -20,6 +20,10 @@ red instead of closing its alerts.
   API returns are never kept. (#708)
 - `aisec research versions --nvd` looks up the version of a GitLab server, from that inventory or from the tag of its
   image, and leaves out what is filed against the other edition only. (#708)
+- **`aisec recon gitea`** (collector `gitea-posture`, module `gitea`): the same for the repositories and organizations of a
+  Gitea or a Forgejo server. The branch rule that really applies, which the two servers do not choose the same way, and
+  what it holds back; tags, webhooks, deploy keys, mirrors, and the Actions variables that should be secrets. `aisec
+  research versions` looks up the version of a Gitea, under both names of its module. (#708)
 
 ### Fixed
 

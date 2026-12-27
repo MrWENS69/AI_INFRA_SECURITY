@@ -77,6 +77,7 @@
             "access-log",
             "cloud-logs",
             "falco-log",
+            "gitea-posture",
             "github-posture",
             "gitlab-posture",
             "hf-models",
@@ -266,6 +267,112 @@
                   "number",
                   "null"
                 ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "gitea-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "organizations": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "repos": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
               }
             },
             "additionalProperties": false

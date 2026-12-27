@@ -352,19 +352,33 @@ def cmd_recon_github(args) -> int:
 
 def cmd_recon_gitlab(args) -> int:
     from aisec.collectors.gitlab import posture
-    from aisec.core import sanitize
-    from aisec.core.inventory import write_inventory
     from aisec.ingest import gitlab_posture
 
+    return _forge(args, lambda: posture.collect(args.project, args.group, args.api, args.token_env, args.ca_cert),
+                  gitlab_posture.parse, {"projects": "project(s)", "groups": "group(s)"})
+
+
+def cmd_recon_gitea(args) -> int:
+    from aisec.collectors.gitea import posture
+    from aisec.ingest import gitea_posture
+
+    return _forge(args, lambda: posture.collect(args.repo, args.org, args.api, args.token_env, args.ca_cert),
+                  gitea_posture.parse, {"repositories": "repo(s)", "organizations": "organization(s)"})
+
+
+def _forge(args, collect, parse, counted: dict[str, str]) -> int:
+    from aisec.core import sanitize
+    from aisec.core.inventory import write_inventory
+
     try:
-        inv = posture.collect(args.project, args.group, args.api, args.token_env, args.ca_cert)
+        inv = collect()
     except ValueError as exc:
         print(sanitize.terminal(str(exc)), file=sys.stderr)
         return 2
     write_inventory(args.out, inv)
-    findings = gitlab_posture.parse(inv)
-    print(f"{inv['server']}: {len(inv['projects'])} project(s) and {len(inv['groups'])} group(s) read, "
-          f"{len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
+    findings = parse(inv)
+    read = " and ".join(f"{len(inv[key])} {what}" for key, what in counted.items())
+    print(f"{inv['server']}: {read} read, {len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
     for f in sorted(findings, key=lambda f: (-int(f.severity), f.location, f.rule_id)):
         print(f"  [{f.severity.label}] {sanitize.terminal(f.location)}: {sanitize.terminal(f.title)}")
     return 0
@@ -566,6 +580,20 @@ def register(sub) -> None:
     rl.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rl.add_argument("--out", default="out/gitlab-posture.json")
     rl.set_defaults(fn=cmd_recon_gitlab)
+
+    rt = rcs.add_parser("gitea", help="Gitea or Forgejo repository and organization settings, on your server: branch and "
+                                      "tag protection, webhooks, deploy keys, Actions variables, mirrors (read-only; token "
+                                      "from GITEA_TOKEN)")
+    rt.add_argument("--api", required=True, help="address of your Gitea or Forgejo server: https://git.example.com")
+    rt.add_argument("--repo", action="append", default=[], help="a repository: owner/name (repeatable)")
+    rt.add_argument("--org", action="append", default=[],
+                    help="an organization: its settings and those of all its repositories (repeatable)")
+    rt.add_argument("--token-env", metavar="NAME", default="GITEA_TOKEN",
+                    help="the NAME of the environment variable that holds the token (scopes read:repository and "
+                         "read:organization, of an administrator of what is read); never the token itself")
+    rt.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rt.add_argument("--out", default="out/gitea-posture.json")
+    rt.set_defaults(fn=cmd_recon_gitea)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

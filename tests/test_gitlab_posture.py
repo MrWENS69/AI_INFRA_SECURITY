@@ -14,6 +14,7 @@ from conftest import FIXTURES
 
 from aisec.cli import main
 from aisec.collectors.gitlab import posture
+from aisec.core import forge
 from aisec.core.models import Severity
 from aisec.ingest import detect_format, gitlab_posture
 
@@ -249,7 +250,7 @@ def test_a_server_that_asks_to_wait_is_asked_again():
         assert fetch(url) == (200, [], "2")
         assert seen == ["Bearer " + HIDDEN] * 3 and waits == [7, 2]
         refuse[0] = True                       # it never answers: said in the end, and no wait of an hour
-        assert fetch(url)[0] == 429 and waits[2:] == [posture.LONGEST_WAIT] * (posture.TRIES - 1)
+        assert fetch(url)[0] == 429 and waits[2:] == [forge.LONGEST_WAIT] * (forge.TRIES - 1)
     finally:
         server.shutdown()
         server.server_close()

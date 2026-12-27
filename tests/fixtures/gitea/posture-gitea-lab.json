@@ -1,0 +1,163 @@
+{
+ "format": "aisec-gitea-posture",
+ "server": "git.example.com",
+ "collected_at": "2026-12-27T23:26:12+00:00",
+ "instance": {
+  "software": "gitea",
+  "version": "28.5.0"
+ },
+ "organizations": [
+  {
+   "path": "lab",
+   "settings": {
+    "visibility": "public"
+   },
+   "hooks": [
+    {
+     "id": 4,
+     "active": true,
+     "url": "https://hooks.example.com/org"
+    }
+   ],
+   "variables": [
+    {
+     "name": "REGISTRY_PASSWORD"
+    }
+   ]
+  }
+ ],
+ "repositories": [
+  {
+   "path": "lab/as-created",
+   "settings": {
+    "private": true,
+    "internal": false,
+    "default_branch": "main",
+    "empty": false,
+    "archived": false,
+    "has_actions": true,
+    "has_pull_requests": true
+   },
+   "protected_branches": [],
+   "protected_tags": [],
+   "has_tags": true,
+   "hooks": [],
+   "deploy_keys": [],
+   "variables": [],
+   "mirrors": []
+  },
+  {
+   "path": "lab/set-wrong",
+   "settings": {
+    "private": false,
+    "internal": false,
+    "default_branch": "main",
+    "empty": false,
+    "archived": false,
+    "has_actions": true,
+    "has_pull_requests": true
+   },
+   "protected_branches": [
+    {
+     "rule_name": "main",
+     "priority": 1,
+     "created_at": "2026-12-27T23:08:44Z",
+     "enable_push": true,
+     "enable_push_whitelist": false,
+     "enable_force_push": true,
+     "enable_force_push_allowlist": false,
+     "enable_merge_whitelist": false,
+     "required_approvals": 0,
+     "enable_status_check": false,
+     "block_admin_merge_override": false,
+     "unprotected_file_patterns": ""
+    }
+   ],
+   "protected_tags": [],
+   "has_tags": true,
+   "hooks": [
+    {
+     "id": 1,
+     "active": true,
+     "url": "http://hooks.example.com/in"
+    },
+    {
+     "id": 2,
+     "active": true,
+     "url": "https://hooks.example.com/in"
+    }
+   ],
+   "deploy_keys": [
+    {
+     "id": 1,
+     "title": "ci push",
+     "read_only": false,
+     "created_at": "2026-12-27T23:08:44Z"
+    }
+   ],
+   "variables": [
+    {
+     "name": "DEPLOY_TOKEN"
+    }
+   ],
+   "mirrors": [
+    {
+     "name": "remote_mirror_ohMVn8bQFI",
+     "url": "http://mirror.example.com/lab/x.git"
+    }
+   ]
+  },
+  {
+   "path": "lab/set-right",
+   "settings": {
+    "private": true,
+    "internal": false,
+    "default_branch": "main",
+    "empty": false,
+    "archived": false,
+    "has_actions": true,
+    "has_pull_requests": true
+   },
+   "protected_branches": [
+    {
+     "rule_name": "main",
+     "priority": 1,
+     "created_at": "2026-12-27T23:08:44Z",
+     "enable_push": false,
+     "enable_push_whitelist": false,
+     "enable_force_push": false,
+     "enable_force_push_allowlist": false,
+     "enable_merge_whitelist": false,
+     "required_approvals": 1,
+     "enable_status_check": true,
+     "block_admin_merge_override": true,
+     "unprotected_file_patterns": ""
+    }
+   ],
+   "protected_tags": [
+    {
+     "name_pattern": "v*"
+    }
+   ],
+   "has_tags": true,
+   "hooks": [
+    {
+     "id": 3,
+     "active": true,
+     "url": "https://hooks.example.com/in"
+    }
+   ],
+   "deploy_keys": [
+    {
+     "id": 2,
+     "title": "read",
+     "read_only": true,
+     "created_at": "2026-12-27T23:08:44Z"
+    }
+   ],
+   "variables": [],
+   "mirrors": []
+  }
+ ],
+ "unreadable": []
+}

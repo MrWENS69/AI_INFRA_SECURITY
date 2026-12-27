@@ -5511,6 +5511,44 @@ The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Ma
 other settings of the paid editions are not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
 `ca_cert`, `token_env`) runs it on a schedule.
 
+### Gitea and Forgejo repository settings (`aisec recon gitea`)
+
+The same questions, asked to a Gitea or a Forgejo server of your own. GET requests only.
+
+```bash
+export GITEA_TOKEN=...         # scopes read:repository and read:organization, of an administrator of what is read
+uv run aisec recon gitea --api https://git.example.com --repo wens/app
+uv run aisec recon gitea --api https://git.example.com --org lab      # the organization and all its repositories
+uv run aisec run -i out/gitea-posture.json
+uv run aisec research versions out/gitea-posture.json                 # known vulnerabilities of your Gitea's version
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `gitea-branch-unprotected`, `gitea-branch-force-push` | high | no rule covers the default branch, or every writer can rewrite its history |
+| `gitea-branch-direct-push` | medium | every writer pushes to the default branch without a pull request |
+| `gitea-branch-rule-ignored` | medium | the branch has a rule of its own, and another one, earlier in the list, applies instead |
+| `gitea-merge-no-checks`, `gitea-merge-no-approval` | medium / low | a pull request can be merged with failed checks, or by its author alone |
+| `gitea-branch-admin-bypass` | low | an administrator can merge against the rule |
+| `gitea-tag-unprotected` | low | any writer can move a tag |
+| `gitea-variable-secret` | medium | an Actions variable whose name says that it holds a secret: a variable is shown in clear |
+| `gitea-deploy-key-write` | high | a deploy key that can push |
+| `gitea-webhook-http`, `gitea-mirror-http` | high | a webhook or a mirror over plain HTTP |
+
+- **One rule applies to a branch, and the two servers do not choose it the same way.** Gitea takes the first that matches,
+  in the order of its settings page; Forgejo takes the rule without a wildcard first. aisec follows the one it reads:
+  compared with what both servers answer for 44 sets of rules on 12 branches, 1056 pairs, there is no difference.
+- **With a token that only reads, the API returns the values of the variables, and the Authorization header of a
+  webhook.** aisec copies named fields only, and those are not among them. The token is sent over https only.
+- What the token may not see is listed in one `gitea-posture-unreadable` finding, and exit code 2 says that nothing could
+  be read. Not read: the runners, and whether a webhook has a secret (the API does not say it).
+- A Forgejo has versions of its own, and OSV has no advisories for it: `aisec research versions` says that it was not
+  looked up.
+- Limit: 200 repositories per organization given, and a finding says when there are more.
+
+The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
+The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 
 What a Vault-compatible secret store (HashiCorp Vault, OpenBao) says of itself, from three GET requests. No secret

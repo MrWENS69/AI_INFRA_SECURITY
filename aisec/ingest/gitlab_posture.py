@@ -10,7 +10,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from aisec.core.inventory import SECRET_NAME
+from aisec.core.inventory import names_a_secret
 from aisec.core.models import Finding, Severity
 
 FORMAT = "aisec-gitlab-posture"
@@ -19,8 +19,6 @@ STALE_DAYS = 90
 DEVELOPER, MAINTAINER, OWNER = 30, 40, 50
 ROLES = {5: "Minimal access", 10: "Guest", 15: "Planner", 20: "Reporter", 25: "Security Manager", 30: "Developer",
          40: "Maintainer", 50: "Owner", 60: "administrator"}
-_ALSO_SECRET = re.compile(r"(^|_)(SSH_KEY|DEPLOY_KEY|SIGNING_KEY|KUBE_?CONFIG|PAT)(_|$)", re.I)
-_NOT_THE_SECRET = re.compile(r"(_ID|_URL|_URI|_HOST|_NAME|_PATH|_ENDPOINT|_REGION|_EXPIR(Y|ES|ATION))$|(^|_)PUBLIC_", re.I)
 WRITE_SCOPES = ("api", "write_repository", "write_registry", "write_package_registry", "write_virtual_registry")
 
 
@@ -64,8 +62,7 @@ def secret(variable: dict) -> bool:
     """Whether a variable holds a secret: its owner hid it from the logs, or its name says so."""
     if variable.get("masked") or variable.get("hidden"):
         return True
-    name = str(variable.get("key") or "")
-    return bool((SECRET_NAME.search(name) or _ALSO_SECRET.search(name)) and not _NOT_THE_SECRET.search(name))
+    return names_a_secret(str(variable.get("key") or ""))
 
 
 def parse(inv: dict) -> list[Finding]:

@@ -532,6 +532,24 @@ modules:
           # api: https://<your GitLab server>
           every_hours: 24
 
+  - id: gitea
+    title: Gitea and Forgejo repository settings
+    covers: "branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server"
+    collectors: [gitea-posture]
+    mode: read-only
+    profiles: []
+    order: 76
+    needs:
+      variables:
+        - {name: GITEA_TOKEN, why: "the server shows the rules, the webhooks, the keys and the variables to administrators only", permission: "scopes `read:repository` and `read:organization`, of an administrator of the repositories or an owner of the organizations"}
+    fragment: |
+      collect:
+        - kind: gitea-posture
+          api: https://<your Gitea or Forgejo server>
+          organizations: [<organization>]     # its settings, and all its repositories
+          # repos: [<owner>/<name>]
+          every_hours: 24
+
   - id: known-vulnerabilities
     title: Known vulnerabilities of what the inventories show
     covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"
