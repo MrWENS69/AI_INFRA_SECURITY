@@ -33,9 +33,17 @@ def denied(exc: PermissionError) -> str:
     account the command runs as (in the image it is not the one that owns a mounted folder)."""
     where = str(exc.filename or "a path the system did not name")
     target = Path(where)
-    there = target.exists()
-    writing = not there or os.access(target, os.R_OK)      # a path that is not there was being created
     who = f"uid {os.getuid()}" if hasattr(os, "getuid") else "this account"
+    try:
+        there = target.exists()
+    except PermissionError:                                # before Python 3.14 it raises when a folder above is closed
+        return f"{where} cannot be read. This command runs as {who}, which may not enter its folder."
+    writing = not there or os.access(target, os.R_OK)      # a path that is not there was being created
+    if writing and there and not target.is_dir() and hasattr(os, "getuid"):
+        owner = target.stat().st_uid
+        sudo = (" An earlier run with sudo leaves its files to root: give them back with chown, or point the command at others."
+                if owner == 0 != os.getuid() else "")
+        return f"{where} cannot be written. This command runs as {who}, and the file belongs to uid {owner}.{sudo}"
     if writing:
         folder = target if there and target.is_dir() else target.parent
         return (f"{where} cannot be written. This command runs as {who}, which may not write in "

@@ -119,6 +119,7 @@ def test_a_look_at_the_machine_proposes_the_modules_that_fit(tmp_path, monkeypat
     found = catalogue.discover(project, env={"AWS_PROFILE": "audit", "AISEC_GCP_TOKEN": ""}, home=home,
                                listening=lambda: [22, 8200])
     found["files"] = [f for f in found["files"] if not f.startswith("/")]       # the logs this machine happens to have
+    assert all(f.startswith("/") for f in found.pop("closed"))                  # and the ones this account may not see
     assert found == {"programs": ["podman", "sshd"], "files": ["AGENTS.md", "~/.kube/config"],
                      "variables": ["AWS_PROFILE"], "ports": [22, 8200], "in_container": found["in_container"]}
     assert catalogue.suggested(found) == {
@@ -389,6 +390,123 @@ def test_the_commands_that_write_a_configuration_say_it_on_a_real_folder(tmp_pat
         locked.chmod(0o755)
     err = capsys.readouterr().err
     assert err.startswith("permission denied: ") and "cannot be written" in err and "Traceback" not in err
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root may write anywhere: nothing refuses")
+@pytest.mark.parametrize(("file", "folder", "said"), [(0o444, 0o755, "aisec.db cannot be written. This command runs as "),
+                                                      (0o000, 0o755, "aisec.db cannot be read. This command runs as "),
+                                                      (0o644, 0o555, "data cannot be written. This command runs as ")])
+def test_a_knowledge_base_this_account_may_not_write_is_said_in_a_line(tmp_path, capsys, monkeypatch, file, folder, said):
+    """Found by following the guide: `sudo aisec run`, then `aisec run` in the same folder, ended in a traceback of
+    SQLite ("attempt to write a readonly database")."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "in.json").write_text('{"version": "2.1.0", "runs": []}', encoding="utf-8")
+    main(["run", "-i", "in.json"])
+    capsys.readouterr()
+    base = tmp_path / "data" / "aisec.db"
+    base.chmod(file)
+    base.parent.chmod(folder)
+    try:
+        assert main(["run", "-i", "in.json"]) == 2
+    finally:
+        base.parent.chmod(0o755)
+        base.chmod(0o644)
+    err = capsys.readouterr().err
+    assert err.startswith("permission denied: ") and said in err and "Traceback" not in err
+
+
+def test_a_log_folder_closed_to_this_account_does_not_stop_the_look_at_the_machine(tmp_path, monkeypatch):
+    """Found as an ordinary account on Debian, where /var/log/apache2 is closed: `aisec modules` and `aisec init` ended
+    in a traceback, and so did the sentence that says a refusal."""
+    from pathlib import Path
+
+    from aisec import catalogue, cli
+
+    real = Path.stat
+
+    def stat(self, **kwargs):
+        if self.as_posix().endswith("/var/log/apache2/access.log"):
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    found = catalogue.discover(tmp_path, env={}, home=tmp_path, listening=lambda: [])
+    assert "/var/log/apache2/access.log" in found["closed"] and "/var/log/apache2/access.log" not in found["files"]
+    assert catalogue.suggested({"closed": ["/var/log/apache2/access.log"]}) == {
+        "ai-scans": "/var/log/apache2/access.log may be here, its folder is closed to this account"}
+    monkeypatch.setattr(Path, "exists", lambda self: bool(self.stat()))
+    said = cli.denied(PermissionError(13, "Permission denied", "/var/log/apache2/access.log"))
+    assert "cannot be read" in said and "may not enter its folder" in said
+
+
+def test_what_sqlite_refuses_is_a_refusal_of_the_system(tmp_path, monkeypatch):
+    import sqlite3
+
+    from aisec.cli import denied
+    from aisec.core import kb
+
+    base = tmp_path / "aisec.db"
+    base.touch()
+
+    def refuse(code):
+        exc = sqlite3.OperationalError("attempt to write a readonly database")
+        exc.sqlite_errorcode = code
+        with kb._refusals(str(base)):
+            raise exc
+
+    with pytest.raises(sqlite3.OperationalError):            # the file may be written: something else is wrong
+        refuse(sqlite3.SQLITE_READONLY)
+    monkeypatch.setattr(kb.os, "access", lambda path, mode: str(path) != str(base) or mode == os.R_OK)
+    with pytest.raises(PermissionError) as refused:
+        refuse(sqlite3.SQLITE_READONLY)
+    assert refused.value.filename == str(base) and "cannot be written" in denied(refused.value)
+    with pytest.raises(sqlite3.OperationalError):
+        refuse(sqlite3.SQLITE_BUSY)
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="no owner of this kind on Windows")
+def test_the_owner_of_the_file_is_named_and_sudo_when_it_is_root(tmp_path, monkeypatch):
+    from aisec import cli
+
+    base = tmp_path / "aisec.db"
+    base.touch()
+    refusal = PermissionError(13, "Permission denied", str(base))
+    mine = base.stat().st_uid
+    monkeypatch.setattr(cli.os, "getuid", lambda: 4242)
+    said = cli.denied(refusal)
+    assert f"runs as uid 4242, and the file belongs to uid {mine}." in said and ("sudo" in said) == (mine == 0)
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid"), reason="no root of this kind on Windows")
+def test_a_run_with_sudo_leaves_no_file_of_root_in_an_installation(tmp_path, monkeypatch):
+    """Found on a real one: `sudo <path>/aisec run`, then `uv tool upgrade` stopped halfway on files of root and left a
+    command that no longer started."""
+    import sys
+    from types import SimpleNamespace
+
+    import aisec
+
+    package = tmp_path / "site-packages" / "aisec"
+    for folder in (package, package.parent):
+        (folder / "__pycache__").mkdir(parents=True)
+        (folder / "__pycache__" / "x.pyc").touch()
+    (package / "__init__.py").touch()
+    (package / "cli.py").touch()
+    given: list = []
+    monkeypatch.setattr(aisec, "__file__", str(package / "__init__.py"))
+    monkeypatch.setattr(aisec._os, "stat", lambda path: SimpleNamespace(st_uid=1000, st_gid=1001))
+    monkeypatch.setattr(aisec._os, "lstat", lambda path: SimpleNamespace(st_uid=0))
+    monkeypatch.setattr(aisec._os, "chown", lambda path, uid, gid, follow_symlinks: given.append((path, uid, gid, follow_symlinks)))
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    aisec._keep_the_owner()
+    assert sys.dont_write_bytecode is True
+    assert sorted(given) == sorted((str(p), 1000, 1001, False) for folder in (package, package.parent)
+                                   for p in (folder / "__pycache__", folder / "__pycache__" / "x.pyc"))
+    given.clear()
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    monkeypatch.setattr(aisec._os, "stat", lambda path: SimpleNamespace(st_uid=0, st_gid=0))
+    aisec._keep_the_owner()                                  # an installation of root: nothing changes
+    assert sys.dont_write_bytecode is False and not given
 
 
 def test_a_file_that_cannot_be_read_is_said_as_such(tmp_path):

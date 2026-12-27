@@ -45,7 +45,7 @@ entries:
     title: Read what is missing to follow the ways into ${resource}
     summary: aisec could not follow every way from the internet on this host. Nothing is wrong with the host itself; the paths shown for it may be incomplete.
     steps:
-      - "Program or account not read: take the inventory as root on the host (sudo aisec recon host --local)."
+      - "Program or account not read: take the inventory as root on the host (sudo \"$(command -v aisec)\" recon host --local)."
       - "Instance of a cloud account: name it with --cloud-instance, and give both inventories: uv run aisec paths <cloud>.json <host>.json"
       - A host that filters with its own firewall, or a port held by a proxy, is to be looked at by hand.
     policy_kind: process
