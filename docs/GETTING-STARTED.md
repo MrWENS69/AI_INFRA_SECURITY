@@ -2599,7 +2599,8 @@ uv run aisec paths out/aws.json out/host.json          # the host and the accoun
   searched in, when the account may replace it; a sudo rule that gives root without a password; an application that
   runs as root; the Docker API without TLS; a published container that is privileged, holds the engine's socket or
   writes a sensitive folder of the host. Who may replace a file is judged with the identifiers and groups the
-  process really runs with, and through every folder above it.
+  process really runs with, and through every folder above it. Two programs of one name that run as two accounts are
+  two ways in, each with its account: `node (www-data)` and `node (batch)`.
 - **Windows**: a service that runs under another account than SYSTEM, on a port the firewall lets in on a Public
   network, then the program of a SYSTEM service or scheduled task that ordinary accounts may replace, or a file Windows
   tries first because a path has no quotes.
@@ -2611,7 +2612,9 @@ uv run aisec paths out/aws.json out/host.json          # the host and the accoun
 
 **What is not known is said, not drawn.** `aisec paths` prints it (`not looked at on host ...`), and a run reports it
 as `not-tested:host-attack-paths`: a program whose account was not read (`ss` names the programs of other accounts to
-root alone: read the host as root, or accept that part unknown), a port held by a proxy for something else, a host
+root alone: read the host as root, or accept that part unknown), who becomes root with sudo or what root runs as a
+service when that was not read and a program leads to an account of the host (sudo answers to root alone, so an inventory
+taken without root always says it), a port held by a proxy for something else, a host
 whose own firewall filters (which ports it lets through is not read), an instance whose account was not given. A path
 says what the rights on the host allow; it does not say that the exposed program has a flaw. Left out: UDP, a flaw of
 the kernel, a crontab another account may write (Debian's cron refuses it: it is a finding of the host), and the

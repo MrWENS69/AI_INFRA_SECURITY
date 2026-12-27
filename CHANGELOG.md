@@ -98,7 +98,8 @@ red instead of closing its alerts.
   replace of what root runs (services, cron, the folders of root's commands), sudo without a password, containers with a
   way out. With `--cloud-instance` (or `cloud_instance:` in the collector) the host is one of the instances of an AWS, GCP or
   Azure account, and a path goes through both. What was not read is said (`not-tested:host-attack-paths`) and never drawn
-  as reached. A run reports these paths as `path-to-host`, high, and ranks up the findings that are on them. (#413)
+  as reached: with an inventory taken without root, that is who becomes root with sudo. Two programs of one name that
+  run as two accounts are two ways in. A run reports these paths as `path-to-host`, high, and ranks up the findings that are on them. (#413)
 - **`aisec export sarif` and `gitlab-sast` exit with code 2 when they lost the files.** The scan found something in files
   and none of these files is under `--root`: the file was written empty with exit code 0, and once uploaded it closed the
   alerts that were open. Nothing is written now, and the message says what to correct. A scan with nothing to report, and

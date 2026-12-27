@@ -39,7 +39,7 @@ def _linux(**over):
            "private_interfaces": [], "firewall": {"services": {}, "nft": {"readable": True, "chains": 0, "drop_policy": False,
                                                                         "input_drop": False}},
            "listening": [_sock()], "podman": {}, "docker": {},
-           "hardening": {"files": files, "groups": {}, "cron": None, "sudo": None, "root_paths": None,
+           "hardening": {"files": files, "groups": {}, "cron": None, "sudo": {"installed": False}, "root_paths": None,
                          "services": {"units": [{"unit": "report.service", "programs": ["/srv/app/report"],
                                                  "unit_files": []}]}}}
     return {**inv, **over}
@@ -82,7 +82,6 @@ def test_a_real_machine_set_wrong_on_purpose():
     {"listening": [_sock(22, "sshd", [ROOT])]},                      # runs as root, with nothing else wrong
     {"listening": [_sock(address="127.0.0.1")]}, {"listening": [_sock(address="10.0.0.4")]},
     {"listening": [_sock(proto="udp")]}, {"listening": None},
-    {"hardening": None},                                             # a program reached, and nothing to go on with
     {"listening": [_sock(accounts=[ROOT, {"name": "other", "uid": 34, "gids": [34]}])]},     # not the account that can
 ])
 def test_no_path_and_nothing_to_say(change):
@@ -99,6 +98,40 @@ def test_what_was_not_read_is_said_and_makes_no_move():
     assert (f.rule_id, f.severity, f.resource) == ("not-tested:host-attack-paths", Severity.INFO, "host web")
     tunnel = _linux(listening=[_sock(8080, "socat", [WWW])])
     assert _path(tunnel) is None and _notes(tunnel) == ["port 8080 is held by socat for another program, which was not read"]
+
+
+def test_the_steps_from_an_account_to_root_that_were_not_read_are_said():
+    """Reported from the field on #413: read by an account without rights, a host whose web program could become root with
+    sudo had "0 attack path(s)", and not a word on sudo."""
+    safe = _linux()["hardening"] | {"files": {}}
+    blind = _linux(hardening={**safe, "sudo": {"installed": True, "asked": False}})
+    assert _path(blind) is None
+    assert _notes(blind) == ["who becomes root with sudo (sudo answers that to root alone) was not read: a step from an "
+                             "account of the host to root may be missing"]
+    for unread in ({"sudo": None}, {"services": None}):         # an answer that was cut, a list systemctl did not give
+        assert _path(_linux(hardening={**safe, **unread})) is None and len(_notes(_linux(hardening={**safe, **unread}))) == 1
+    said, = _notes(_linux(hardening=None))
+    assert said.startswith("who becomes root with sudo and what root runs as a service was not read")
+    # nobody gets on the host: nothing is missing on the way
+    assert _notes(_linux(hardening=None, listening=[_sock(22, "sshd", [ROOT])])) == []
+
+    def refused(raw):
+        raw["task_paths"] = {"ok": False, "error": "Access is denied"}
+    assert _notes(_windows(raw_change=refused), "win")[-1] == (
+        "who may write the programs of the scheduled tasks was not read: a step from an account of the host to SYSTEM may be missing")
+    assert not any("may be missing" in note for note in _notes(_windows(), "win"))
+
+
+def test_two_programs_of_one_name_run_as_two_accounts():
+    """Reported from the field on #413: `node` as two accounts was one node, and a flaw in the one led to the other."""
+    other = {"name": "batch", "uid": 40, "gids": [40]}
+    inv = _linux(listening=[_sock(3000, "node", [WWW]), _sock(3001, "node", [WWW]), _sock(3002, "node", [other])])
+    assert _path(inv) == ["internet", "node (www-data) on host web", "account www-data of host web", "root on host web"]
+    g = build_graph(inv)
+    assert {(g.labels[e.src], g.labels[e.dst]) for e in g.edges if g.labels[e.src].startswith("node")} == {
+        ("node (www-data) on host web", "account www-data of host web"), ("node (batch) on host web", "account batch of host web")}
+    ways_in = {g.labels[e.dst]: e.technique for e in g.edges if e.src == "internet"}
+    assert "port 3000, 3001 open" in ways_in["node (www-data) on host web"] and "port 3002 open" in ways_in["node (batch) on host web"]
 
 
 @pytest.mark.parametrize("firewall, words", [
