@@ -79,4 +79,4 @@ def test_collector_follows_the_log(tmp_path, LOG):
     kb = KnowledgeBase(cfg.kb_path)
     produced = collect.run_collectors(cfg, kb, now=1000)
     assert len(produced) == 1 and len(ingest.load_file(produced[0])) == len(findings(LOG))
-    assert collect.run_collectors(cfg, kb, now=1000 + 90000) == []     # nothing new since the last run
+    assert collect.run_collectors(cfg, kb, force=True) == []           # nothing new since the last run

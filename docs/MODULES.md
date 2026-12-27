@@ -30,7 +30,7 @@ writes one.
 | [`images`](#images) | Trivy on the images you list: vulnerabilities, secrets, misconfigurations | `scan-image` | read-only | `trivy` |
 | [`ai-agents`](#ai-agents) | MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI | `scan-mcp`, `scan-agent-config`, `scan-workflows` | read-only | - |
 | [`ai-data`](#ai-data) | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements), what an agent learns from, the updates of a federated learning | `scan-model`, `hf-models`, `scan-docs`, `scan-training` | read-only | - |
-| [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces: injections, secrets, tools | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log` | read-only | - |
+| [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`, `open-webui-log` | read-only | - |
 | [`web`](#web) | TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only) | `recon-web` | active | - |
 | [`web-nuclei`](#web-nuclei) | the community's templates for known flaws and exposures, without the intrusive ones | `scan-nuclei` | active | `nuclei` |
 | [`web-zap`](#web-zap) | ZAP's passive scan of a site, in its pinned image | `zap-baseline` | active | `docker` or `podman` |
@@ -248,9 +248,9 @@ collect:
 
 ## ai-traffic
 
-**AI gateways and traces.** Logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces: injections, secrets, tools.
+**AI gateways and traces.** Logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories.
 
-- Collectors: `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`
+- Collectors: `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`, `open-webui-log`
 - Mode: read-only
 - Profiles: none: `aisec modules enable ai-traffic`
 
@@ -267,6 +267,9 @@ collect:
   - kind: otel-genai-log
     path: <traces>.jsonl
     every_hours: 1
+  - kind: open-webui-log
+    path: <data folder of Open WebUI>/audit.log
+    every_hours: 24
 ```
 
 ## web

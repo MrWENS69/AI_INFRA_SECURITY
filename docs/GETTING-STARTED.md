@@ -2400,8 +2400,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **103 covered, 38 out of reach of a tool
-on the defender's side, 11 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **104 covered, 38 out of reach of a tool
+on the defender's side, 10 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4457,6 +4457,42 @@ caller is the agent's name (`gen_ai.agent.name`), or the service. Message conten
 `otel-genai-no-message-content` finding, since the injection checks need the text. The collector `otel-genai-log`
 (`path`) follows the file between runs. The test fixture was recorded with the OpenTelemetry SDK and its own OTLP
 encoder (`tests/fixtures/otel-genai/record.py`).
+
+### The audit log of Open WebUI: a chat history changed by somebody else
+
+Whoever steals the session of a person can use their chat application, then edit or delete the messages so that the
+person sees nothing (MITRE ATLAS AML.T0092). Open WebUI can record who sends which request. Turn it on:
+
+```bash
+AUDIT_LOG_LEVEL=METADATA     # who, when, which request, from where. No text of a conversation is written
+AUDIT_EXCLUDED_PATHS=        # empty: with the default, the log holds nothing of the conversations
+```
+
+then read `audit.log`, in its data folder, or let `aisec watch` read it (whole at each run, with the older parts that
+its rotation left beside it):
+
+```bash
+uv run aisec run -i <data folder>/audit.log
+```
+
+```yaml
+collect:
+  - kind: open-webui-log
+    path: <data folder>/audit.log
+    every_hours: 24
+```
+
+| Finding | Severity |
+|---|---|
+| messages or chats of an account changed or deleted by a client whose address **and** program the account uses nowhere else, and which never signed in | high when a message was edited, medium otherwise, low when it resumed the session of a browser |
+| an administrator changed or deleted messages of a chat that another account had used first | medium |
+| what could not be checked: no conversation in the log, one address for everybody (the proxy in front), an account whose sign-ins are not recorded (LDAP, an identity provider, a log that began later) | info |
+
+A laptop on another network keeps its browser, and a new phone signs in: neither is reported. Somebody who sits at the
+person's own browser looks like them, and is not seen. The address is the one that the proxy in front hands on
+(`X-Forwarded-For`): let nothing reach Open WebUI without passing by it. Written and tested on the records of Open WebUI
+0.14.3 (`tests/fixtures/open-webui/`): two people and an administrator in the real application, a second device, and a
+stolen session.
 
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 

@@ -193,12 +193,12 @@ modules:
 
   - id: ai-traffic
     title: AI gateways and traces
-    covers: "logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces: injections, secrets, tools"
-    collectors: [mcp-gateway-log, llm-gateway-log, otel-genai-log]
+    covers: "logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories"
+    collectors: [mcp-gateway-log, llm-gateway-log, otel-genai-log, open-webui-log]
     mode: read-only
     profiles: []
     order: 34
-    suggest_when: {software: [litellm, mcp-gateway, opentelemetry]}
+    suggest_when: {software: [litellm, mcp-gateway, opentelemetry, open-webui]}
     fragment: |
       collect:
         - kind: mcp-gateway-log
@@ -210,6 +210,9 @@ modules:
         - kind: otel-genai-log
           path: <traces>.jsonl
           every_hours: 1
+        - kind: open-webui-log
+          path: <data folder of Open WebUI>/audit.log
+          every_hours: 24
 
   - id: web
     title: Sites seen from outside

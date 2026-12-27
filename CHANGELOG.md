@@ -84,6 +84,11 @@ red instead of closing its alerts.
 
 ### Changed
 
+- **A chat history changed by somebody else** (MITRE ATLAS AML.T0092). aisec reads the audit log of Open WebUI and says when
+  the messages of an account were edited or deleted from a client the account uses nowhere else and which never signed
+  in (a stolen session), or by an administrator. New collector `open-webui-log`; no text of a conversation is needed or
+  kept. The settings the log needs are in the guide: with those Open WebUI ships, it holds nothing of the
+  conversations, and aisec says so. (#583)
 - **`aisec scan training` reads the two ways of learning that leave no data file.** `--rounds`: the updates of a
   federated learning, for a participant that multiplies its update to replace the model, or several names that send the
   same one (MITRE ATLAS AML.T0147.002). `--traces`: what an agent did and is trained on next, for an instruction of its
