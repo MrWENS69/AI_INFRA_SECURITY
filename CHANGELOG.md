@@ -61,6 +61,12 @@ red instead of closing its alerts.
 - A file that is still being copied into the inbox is read again by the next cycle. It was filed as processed, half
   read. (#1)
 - What `aisec collect` writes is read by the next cycle of `aisec watch`, as the command says. (#1)
+- The README names what it left out: cloud and network logs, Windows hosts, the modules and the dashboard, GitLab CI, `recon
+  net` and `recon vault`. The `cloud-logs` module and its error message name all the logs it reads: the Azure Activity
+  log and Google Cloud Audit Logs were missing. (#687)
+- **The question of `aisec mcp-gateway --confirm` names the call where the user answers it.** VS Code shows the answers
+  under the title of the question alone, which was "Allow", without the tool and the server. In the gateway's log, a call
+  the user answered "no" to is no longer written with the reason "accept". Found with VS Code 1.151.1. (#687)
 
 ### Changed
 

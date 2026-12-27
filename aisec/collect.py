@@ -30,8 +30,8 @@ Configured under ``collect:`` (see config/aisec.example.yaml), each with ``every
 * ``scan-training`` a training run read from outside: its data files (``data``), its code and configuration
   (``code``) and the numbers it writes (``metrics``), against the record a person approved (``baseline``)
 * ``cloud-logs`` a folder a bucket of cloud logs is synced to (``path``): AWS CloudTrail for Amazon Bedrock, the
-  DNS query logs of a network, VPC Flow Logs. Read whole at each run; a folder that is not there or holds no such
-  log is a failing collector, not an empty result
+  Azure Activity log, Google Cloud Audit Logs for Vertex AI, the DNS query logs of a network, VPC Flow Logs. Read
+  whole at each run; a folder that is not there or holds no such log is a failing collector, not an empty result
 
 Each kind is a collector registered in ``aisec.collectors.base`` (built-in, or another package's through the
 ``aisec.collectors`` entry points): this module only schedules them. The time of each collector's last successful

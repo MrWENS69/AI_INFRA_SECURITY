@@ -370,8 +370,9 @@ class Gateway:
         args = visible(json.dumps(params.get("arguments") or {}, ensure_ascii=False))
         more = f"... ({len(args) - 500} more characters are not shown here)" if len(args) > 500 else ""
         return {"message": f"The agent wants to call {tool} on {self.server} with {args[:500]}{more}. Allow this call?",
-                "requestedSchema": {"type": "object", "properties": {"allow": {"type": "boolean", "title": "Allow"}},
-                                    "required": ["allow"]}}
+                # the title names the call: VS Code shows it alone, without the message, where the user chooses
+                "requestedSchema": {"type": "object", "required": ["allow"], "properties": {
+                    "allow": {"type": "boolean", "title": f"Allow {visible(tool)[:80]} on {self.server}?"}}}}
 
     def _ask(self, call: dict, tool: str, params: dict) -> dict:
         """The question as a request to the client, whose call is held. Its id cannot be guessed: a server that
@@ -444,8 +445,9 @@ class Gateway:
             self.log("call-confirmed", tool=tool)         # counted when the user was asked
             self._remember(call, session, exchange)
             return [call], []
-        self.log("call-declined", tool=tool,
-                 reason=visible(str(result.get("action", "error")))[:40] if isinstance(result, dict) else "error")
+        action = visible(str(result.get("action", "error")))[:40] if isinstance(result, dict) else "error"
+        # an answer sent with "no" in it is an "accept" for MCP: the form was accepted, not the call
+        self.log("call-declined", tool=tool, reason="the user answered no" if action == "accept" else action)
         return [], [self._error(call["id"], NOT_CONFIRMED, f"the user did not allow this call to {tool!r}")]
 
     # server -> client

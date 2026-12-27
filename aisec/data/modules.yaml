@@ -388,7 +388,7 @@ modules:
 
   - id: cloud-logs
     title: Cloud logs
-    covers: "AWS CloudTrail for Amazon Bedrock, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd"
+    covers: "AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd"
     collectors: [cloud-logs]
     mode: read-only
     profiles: []

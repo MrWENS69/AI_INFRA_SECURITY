@@ -1,4 +1,5 @@
 """Every aisec command shown in the README parses as written, and the quick start runs."""
+import argparse
 import re
 import shlex
 
@@ -63,6 +64,27 @@ def test_links_and_anchors_exist(doc):
         if anchor:
             headings = re.findall(r"^#{1,6} (.+)$", path.read_text(), re.M)
             assert anchor in {_anchor(h) for h in headings}, f"{target}#{anchor}"
+
+
+def _subcommands(group: str = "") -> list[str]:
+    def choices(parser):
+        return next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
+
+    top = choices(build_parser())
+    return sorted(choices(top[group])) if group else sorted(top)
+
+
+# commands the README leaves to the guide: they serve the ones it names, or people who work on aisec
+LEFT_TO_THE_GUIDE = {"aibom", "bench", "collect", "config", "guard", "intel", "lab", "learn", "risk"}
+
+
+def test_every_scan_and_recon_command_is_named_in_the_readme():
+    """The README said nothing of cloud logs, of Windows or of the dashboard for a dozen versions (#687): a new
+    command that it does not name fails here, in the pull request that adds it."""
+    missing = [c for c in _subcommands() if f"aisec {c}" not in README and c not in LEFT_TO_THE_GUIDE]
+    missing += [f"{group} {sub}" for group in ("scan", "recon") for sub in _subcommands(group)
+                if f"aisec {group} {sub}" not in README]
+    assert not missing, f"README.md names none of: {missing}"
 
 
 def test_quick_start_runs(tmp_path):
