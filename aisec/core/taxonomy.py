@@ -142,6 +142,7 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # sees the call that was made
     (r"^mcp-gateway-result-flagged$", ("LLM01",), ("ASI01", "ASI06"),
      ("AML.T0051.001", "AML.T0080", "AML.T0110.002", "AML.T0011.002")),
+    (r"^mcp-gateway-answer-unmatched$", ("LLM03",), ("ASI04",), ()),
     (r"^mcp-gateway-call-secret$", ("LLM02",), ("ASI02",), ("AML.T0086",)),
     (r"^mcp-gateway-call-(blocked|declined|needs-confirmation|confirmed)$", ("LLM06",), ("ASI02", "ASI09"), ()),
     (r"^mcp-gateway-call-rate-limited$", ("LLM10",), ("ASI08",), ("AML.T0034.000",)),
