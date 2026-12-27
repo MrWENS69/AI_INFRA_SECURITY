@@ -6,7 +6,9 @@ Used by the Linux jobs of the CI on real machines (#687): the machine reads itse
 then with ``--target ssh://`` through its own SSH server. Both must read the same parts and report the same findings:
 what is only in one of the two is what a user of ``--target`` would miss, or be told for nothing. The parts that
 differ are printed; processes and dates move between two readings, so a part that differs fails the check only when
-one of the two readings did not have it.
+one of the two readings did not have it. ``redacted`` is no part of the host: it lists the places of the others where a
+value was masked, and follows them (seen on a real machine: the disk check of its start, whose name was masked, ended
+between the two readings).
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from pathlib import Path
 
 from aisec.ingest import host
 
-MOVES = {"collected_at", "processes"}
+MOVES = {"collected_at", "processes", "redacted"}
 
 
 def parts(inv: dict) -> dict:
