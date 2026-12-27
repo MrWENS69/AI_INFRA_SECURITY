@@ -1154,6 +1154,187 @@
      }
     ]
    }
+  ],
+  "cpe:2.3:a:gitlab:gitlab:17.0.0:*:*:*:*:*:*:*": [
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:*",
+          "versionStartIncluding": "15.11.0",
+          "versionEndExcluding": "16.10.6",
+          "matchCriteriaId": "43BE75CB-B680-431E-A07E-093558211217"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:enterprise:*:*:*",
+          "versionStartIncluding": "15.11.0",
+          "versionEndExcluding": "16.10.6",
+          "matchCriteriaId": "4113907A-DF93-4FCF-BA99-57B43952BDE2"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:*",
+          "versionStartIncluding": "16.11.0",
+          "versionEndExcluding": "16.11.3",
+          "matchCriteriaId": "D2461BDD-0006-45A1-B49B-1761CC52BD04"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:enterprise:*:*:*",
+          "versionStartIncluding": "16.11.0",
+          "versionEndExcluding": "16.11.3",
+          "matchCriteriaId": "B9E351A7-5B4B-4043-8EC2-D9B58488ACE3"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:17.0.0:*:*:*:community:*:*:*",
+          "matchCriteriaId": "4B294023-4020-405B-907C-F7F20DFAD3A1"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:17.0.0:*:*:*:enterprise:*:*:*",
+          "matchCriteriaId": "5881525D-CFD4-43AA-9B1E-8C1221772BC3"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "A XSS condition exists within GitLab in versions 15.11 before 16.10.6, 16.11 before 16.11.3, and 17.0 before 17.0.1. By leveraging this condition, an attacker can craft a malicious page to exfiltrate sensitive user infor"
+     }
+    ],
+    "id": "CVE-2024-4835",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 8.0,
+        "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:N",
+        "version": "3.1"
+       },
+       "type": "Secondary"
+      },
+      {
+       "cvssData": {
+        "baseScore": 8.2,
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:N",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2024-05-23T07:15:09.683",
+    "vulnStatus": "Analyzed",
+    "weaknesses": [
+     {
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-79"
+       }
+      ]
+     },
+     {
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-79"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:enterprise:*:*:*",
+          "versionStartIncluding": "16.11.0",
+          "versionEndExcluding": "16.11.5",
+          "matchCriteriaId": "5396A016-FF8D-4525-A35A-3E9512C73AE6"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:*:*:*:*:enterprise:*:*:*",
+          "versionStartIncluding": "17.0.0",
+          "versionEndExcluding": "17.0.3",
+          "matchCriteriaId": "C987EC42-A56B-462A-A0CE-7417CC0FD414"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:gitlab:gitlab:17.1.0:*:*:*:enterprise:*:*:*",
+          "matchCriteriaId": "9AA7835D-35E6-44D6-9194-2AC4C38961CE"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Improper authorization in global search in GitLab EE affecting all versions from 16.11 prior to 16.11.5 and 17.0 prior to 17.0.3 and 17.1 prior to 17.1.1 allows an attacker leak content of a private repository in a publi"
+     }
+    ],
+    "id": "CVE-2024-6323",
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 7.5,
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        "version": "3.1"
+       },
+       "type": "Secondary"
+      },
+      {
+       "cvssData": {
+        "baseScore": 7.5,
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        "version": "3.1"
+       },
+       "type": "Primary"
+      }
+     ]
+    },
+    "published": "2024-06-27T00:15:13.130",
+    "vulnStatus": "Modified",
+    "weaknesses": [
+     {
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-863"
+       }
+      ]
+     },
+     {
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-863"
+       }
+      ]
+     }
+    ]
+   }
   ]
  }
 }

@@ -350,6 +350,26 @@ def cmd_recon_github(args) -> int:
     return 0
 
 
+def cmd_recon_gitlab(args) -> int:
+    from aisec.collectors.gitlab import posture
+    from aisec.core import sanitize
+    from aisec.core.inventory import write_inventory
+    from aisec.ingest import gitlab_posture
+
+    try:
+        inv = posture.collect(args.project, args.group, args.api, args.token_env, args.ca_cert)
+    except ValueError as exc:
+        print(sanitize.terminal(str(exc)), file=sys.stderr)
+        return 2
+    write_inventory(args.out, inv)
+    findings = gitlab_posture.parse(inv)
+    print(f"{inv['server']}: {len(inv['projects'])} project(s) and {len(inv['groups'])} group(s) read, "
+          f"{len(findings)} finding(s) -> {args.out} (feed it to `aisec run -i`)")
+    for f in sorted(findings, key=lambda f: (-int(f.severity), f.location, f.rule_id)):
+        print(f"  [{f.severity.label}] {sanitize.terminal(f.location)}: {sanitize.terminal(f.title)}")
+    return 0
+
+
 def cmd_paths(args) -> int:
     from aisec.core.targets import read_inventories, read_json
     from aisec.paths import build_graph, combine
@@ -532,6 +552,20 @@ def register(sub) -> None:
     rg.add_argument("--api", default="https://api.github.com", help="GitHub Enterprise Server: https://host/api/v3")
     rg.add_argument("--out", default="out/github-posture.json")
     rg.set_defaults(fn=cmd_recon_github)
+
+    rl = rcs.add_parser("gitlab", help="GitLab project and group settings, on gitlab.com or on your server: protected "
+                                       "branches, CI/CD variables, job token, runners, webhooks, keys and tokens "
+                                       "(read-only; token from GITLAB_TOKEN)")
+    rl.add_argument("--project", action="append", default=[], help="path of a project: group/project (repeatable)")
+    rl.add_argument("--group", action="append", default=[],
+                    help="path of a group: its settings, those of the groups under it and all their projects (repeatable)")
+    rl.add_argument("--api", default="https://gitlab.com", help="address of your GitLab server: https://gitlab.example.com")
+    rl.add_argument("--token-env", metavar="NAME", default="GITLAB_TOKEN",
+                    help="the NAME of the environment variable that holds the token (read_api scope, Maintainer role); "
+                         "never the token itself")
+    rl.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rl.add_argument("--out", default="out/gitlab-posture.json")
+    rl.set_defaults(fn=cmd_recon_gitlab)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

@@ -1,0 +1,432 @@
+{
+ "format": "aisec-gitlab-posture",
+ "server": "127.0.0.1:8929",
+ "collected_at": "2026-12-27T22:54:32+00:00",
+ "instance": {
+  "version": "19.7.0",
+  "enterprise": false
+ },
+ "projects": [
+  {
+   "path": "lab/set-right",
+   "settings": {
+    "visibility": "private",
+    "default_branch": "main",
+    "empty_repo": false,
+    "archived": false,
+    "builds_access_level": "enabled",
+    "public_jobs": false,
+    "shared_runners_enabled": false,
+    "group_runners_enabled": true,
+    "only_allow_merge_if_pipeline_succeeds": true,
+    "ci_push_repository_for_job_token_allowed": false,
+    "ci_pipeline_variables_minimum_override_role": "no_one_allowed",
+    "ci_allow_fork_pipelines_to_run_in_parent_project": true,
+    "protect_merge_request_pipelines": true
+   },
+   "protected_branches": [
+    {
+     "name": "main",
+     "allow_force_push": false,
+     "push_access_levels": [
+      {
+       "access_level": 0,
+       "deploy_key_id": null
+      }
+     ],
+     "merge_access_levels": [
+      {
+       "access_level": 40
+      }
+     ]
+    }
+   ],
+   "protected_tags": [
+    {
+     "name": "*",
+     "create_access_levels": [
+      {
+       "access_level": 40,
+       "deploy_key_id": null
+      }
+     ]
+    }
+   ],
+   "has_tags": false,
+   "job_token": {
+    "inbound_enabled": true
+   },
+   "variables": [
+    {
+     "key": "DEPLOY_TOKEN",
+     "variable_type": "env_var",
+     "protected": true,
+     "masked": true,
+     "hidden": true,
+     "environment_scope": "*"
+    }
+   ],
+   "runners": [
+    {
+     "id": 3,
+     "description": "protected runner",
+     "runner_type": "project_type",
+     "paused": false,
+     "status": "never_contacted",
+     "access_level": "ref_protected",
+     "run_untagged": false,
+     "locked": true,
+     "tag_list": [
+      "deploy"
+     ],
+     "projects": 1
+    }
+   ],
+   "hooks": [
+    {
+     "id": 3,
+     "enable_ssl_verification": true,
+     "token_present": true,
+     "signing_token_present": false,
+     "url": "https://hooks.example.com/ok"
+    }
+   ],
+   "deploy_keys": [],
+   "deploy_tokens": [],
+   "access_tokens": [],
+   "triggers": [],
+   "mirrors": []
+  },
+  {
+   "path": "lab/set-wrong",
+   "settings": {
+    "visibility": "public",
+    "default_branch": "main",
+    "empty_repo": false,
+    "archived": false,
+    "builds_access_level": "enabled",
+    "public_jobs": true,
+    "shared_runners_enabled": true,
+    "group_runners_enabled": true,
+    "only_allow_merge_if_pipeline_succeeds": false,
+    "ci_push_repository_for_job_token_allowed": true,
+    "ci_pipeline_variables_minimum_override_role": "developer",
+    "ci_allow_fork_pipelines_to_run_in_parent_project": true,
+    "protect_merge_request_pipelines": true
+   },
+   "protected_branches": [
+    {
+     "name": "main",
+     "allow_force_push": true,
+     "push_access_levels": [
+      {
+       "access_level": 30,
+       "deploy_key_id": null
+      }
+     ],
+     "merge_access_levels": [
+      {
+       "access_level": 30
+      }
+     ]
+    },
+    {
+     "name": "*",
+     "allow_force_push": false,
+     "push_access_levels": [
+      {
+       "access_level": 30,
+       "deploy_key_id": null
+      }
+     ],
+     "merge_access_levels": [
+      {
+       "access_level": 30
+      }
+     ]
+    }
+   ],
+   "protected_tags": [],
+   "has_tags": false,
+   "job_token": {
+    "inbound_enabled": false
+   },
+   "variables": [
+    {
+     "key": "DEPLOY_TOKEN",
+     "variable_type": "env_var",
+     "protected": false,
+     "masked": false,
+     "hidden": false,
+     "environment_scope": "*"
+    },
+    {
+     "key": "AWS_SECRET_ACCESS_KEY",
+     "variable_type": "env_var",
+     "protected": false,
+     "masked": true,
+     "hidden": false,
+     "environment_scope": "*"
+    },
+    {
+     "key": "LOG_LEVEL",
+     "variable_type": "env_var",
+     "protected": false,
+     "masked": false,
+     "hidden": false,
+     "environment_scope": "*"
+    },
+    {
+     "key": "KUBECONFIG",
+     "variable_type": "file",
+     "protected": false,
+     "masked": false,
+     "hidden": false,
+     "environment_scope": "*"
+    }
+   ],
+   "runners": [
+    {
+     "id": 1,
+     "description": "lab runner",
+     "runner_type": "project_type",
+     "paused": false,
+     "status": "never_contacted",
+     "access_level": "not_protected",
+     "run_untagged": true,
+     "locked": false,
+     "tag_list": [],
+     "projects": 1
+    },
+    {
+     "id": 2,
+     "description": "shared lab runner",
+     "runner_type": "instance_type",
+     "paused": false,
+     "status": "never_contacted"
+    }
+   ],
+   "hooks": [
+    {
+     "id": 1,
+     "enable_ssl_verification": false,
+     "token_present": false,
+     "signing_token_present": false,
+     "url": "http://hooks.example.com/ci"
+    },
+    {
+     "id": 2,
+     "enable_ssl_verification": true,
+     "token_present": false,
+     "signing_token_present": false,
+     "url": "https://hooks.example.com/x"
+    }
+   ],
+   "deploy_keys": [
+    {
+     "id": 1,
+     "title": "ci push",
+     "can_push": true,
+     "created_at": "2026-12-27T22:50:00.844Z",
+     "expires_at": null,
+     "last_used_at": null
+    }
+   ],
+   "deploy_tokens": [
+    {
+     "id": 1,
+     "name": "dt",
+     "scopes": [
+      "read_repository",
+      "write_registry"
+     ],
+     "expires_at": null,
+     "revoked": false,
+     "expired": false
+    }
+   ],
+   "access_tokens": [
+    {
+     "id": 3,
+     "name": "bot",
+     "scopes": [
+      "api"
+     ],
+     "access_level": 40,
+     "active": true,
+     "revoked": false,
+     "created_at": "2026-12-27T22:49:59.946Z",
+     "expires_at": "2027-11-30",
+     "last_used_at": null
+    },
+    {
+     "id": 5,
+     "name": "as-reporter",
+     "scopes": [
+      "read_api"
+     ],
+     "access_level": 20,
+     "active": false,
+     "revoked": true,
+     "created_at": "2026-12-27T22:50:30.754Z",
+     "expires_at": "2027-01-10",
+     "last_used_at": "2026-12-27T22:50:30.782Z"
+    },
+    {
+     "id": 6,
+     "name": "as-developer",
+     "scopes": [
+      "read_api"
+     ],
+     "access_level": 30,
+     "active": false,
+     "revoked": true,
+     "created_at": "2026-12-27T22:50:31.372Z",
+     "expires_at": "2027-01-10",
+     "last_used_at": "2026-12-27T22:50:31.398Z"
+    },
+    {
+     "id": 7,
+     "name": "as-maintainer",
+     "scopes": [
+      "read_api"
+     ],
+     "access_level": 40,
+     "active": false,
+     "revoked": true,
+     "created_at": "2026-12-27T22:50:31.950Z",
+     "expires_at": "2027-01-10",
+     "last_used_at": "2026-12-27T22:50:31.976Z"
+    }
+   ],
+   "triggers": [
+    {
+     "id": 1,
+     "description": "lab trigger",
+     "created_at": "2026-12-27T22:50:00.073Z",
+     "last_used": null,
+     "expires_at": null
+    }
+   ],
+   "mirrors": [
+    {
+     "id": 1,
+     "enabled": true,
+     "auth_method": "password",
+     "url": "https://mirror.example.com/x.git"
+    }
+   ]
+  },
+  {
+   "path": "lab/as-created",
+   "settings": {
+    "visibility": "private",
+    "default_branch": "main",
+    "empty_repo": false,
+    "archived": false,
+    "builds_access_level": "enabled",
+    "public_jobs": true,
+    "shared_runners_enabled": true,
+    "group_runners_enabled": true,
+    "only_allow_merge_if_pipeline_succeeds": false,
+    "ci_push_repository_for_job_token_allowed": false,
+    "ci_pipeline_variables_minimum_override_role": "developer",
+    "ci_allow_fork_pipelines_to_run_in_parent_project": true,
+    "protect_merge_request_pipelines": true
+   },
+   "protected_branches": [
+    {
+     "name": "main",
+     "allow_force_push": false,
+     "push_access_levels": [
+      {
+       "access_level": 40,
+       "deploy_key_id": null
+      }
+     ],
+     "merge_access_levels": [
+      {
+       "access_level": 40
+      }
+     ]
+    }
+   ],
+   "protected_tags": [],
+   "has_tags": false,
+   "job_token": {
+    "inbound_enabled": true
+   },
+   "variables": [],
+   "runners": [
+    {
+     "id": 2,
+     "description": "shared lab runner",
+     "runner_type": "instance_type",
+     "paused": false,
+     "status": "never_contacted"
+    }
+   ],
+   "hooks": [],
+   "deploy_keys": [],
+   "deploy_tokens": [],
+   "access_tokens": [],
+   "triggers": [],
+   "mirrors": []
+  }
+ ],
+ "groups": [
+  {
+   "path": "lab",
+   "settings": {
+    "visibility": "public",
+    "require_two_factor_authentication": false,
+    "shared_runners_setting": "enabled"
+   },
+   "default_branch_protection": {
+    "allow_force_push": false,
+    "allowed_to_push": [
+     {
+      "access_level": 40
+     }
+    ]
+   },
+   "variables": [
+    {
+     "key": "REGISTRY_PASSWORD",
+     "variable_type": "env_var",
+     "protected": false,
+     "masked": false,
+     "hidden": false,
+     "environment_scope": "*"
+    }
+   ],
+   "runners": [
+    {
+     "id": 2,
+     "description": "shared lab runner",
+     "runner_type": "instance_type",
+     "paused": false,
+     "status": "never_contacted"
+    }
+   ],
+   "hooks": null,
+   "deploy_tokens": [],
+   "access_tokens": [
+    {
+     "id": 4,
+     "name": "gbot",
+     "scopes": [
+      "api"
+     ],
+     "access_level": 50,
+     "active": true,
+     "revoked": false,
+     "created_at": "2026-12-27T22:50:00.280Z",
+     "expires_at": "2027-06-30",
+     "last_used_at": null
+    }
+   ]
+  }
+ ],
+ "unreadable": []
+}

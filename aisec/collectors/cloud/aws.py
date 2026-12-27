@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from aisec.collectors.base import Context, as_list, register
-from aisec.core.inventory import write_inventory
+from aisec.core.inventory import SECRET_NAME, write_inventory
 from aisec.paths import FORMAT
 
 log = logging.getLogger(__name__)
@@ -34,9 +34,6 @@ def _statements(doc: Any) -> list[dict]:
     return st if isinstance(st, list) else [st]
 
 
-# whole name segments only (DB_PASSWORD, API_TOKEN, STRIPE_SECRET_KEY), so TOKENIZER_MODEL or PASSAGE_ID do not match
-SECRET_NAME = re.compile(r"(^|_)(PASS|PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?|"
-                         r"AUTH|DSN|CONNECTION_?STRING|CONN_?STR)(_|$)", re.I)
 SECRET_VALUE = re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}\b|\bxox[baprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|"
                           r"://[^/\s:@]+:[^/\s@]+@")
 

@@ -17,6 +17,9 @@ SECRET_VALUE = re.compile(
     r"|xox[abpre]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}"
     r"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY")
 REDACTED = "[redacted]"
+# whole name segments only (DB_PASSWORD, API_TOKEN, STRIPE_SECRET_KEY), so TOKENIZER_MODEL or PASSAGE_ID do not match
+SECRET_NAME = re.compile(r"(^|_)(PASS|PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?|"
+                         r"AUTH|DSN|CONNECTION_?STRING|CONN_?STR)(_|$)", re.I)
 
 
 def scrub(obj: Any, path: str = "") -> tuple[Any, list[str]]:
