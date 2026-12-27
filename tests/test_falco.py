@@ -86,3 +86,5 @@ def test_falco_log_collector_reads_new_lines_only(tmp_path):
     os.replace(log, tmp_path / "falco.json.1")                        # rotation: a new file starts from 0
     log.write_text(lines[4] + "\n")
     assert run(4000) == 1
+    (tmp_path / "out" / "collect" / "falco.offset.json").write_text("")   # what a full disk left of the state
+    assert run(5000) == 1                                             # read again, not a collector that fails for good

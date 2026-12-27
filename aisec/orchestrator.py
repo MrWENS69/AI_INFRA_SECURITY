@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import shutil
+import sqlite3
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Callable
 from aisec import ingest, settings
 from aisec import paths as attack_path
 from aisec.collect import health as collector_health
-from aisec.collect import in_words, run_collectors, schedule
+from aisec.collect import in_words, not_read, run_collectors, schedule
 from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
@@ -31,6 +32,7 @@ from aisec.core.kb import KnowledgeBase
 from aisec.core.llm import get_llm
 from aisec.core.models import Finding, Proposal, Severity
 from aisec.core.notify import NotifyAgent
+from aisec.core.sanitize import slack
 from aisec.core.triage import TriageAgent
 from aisec.exports.report import ReportingAgent
 from aisec.ingest import falco
@@ -39,6 +41,8 @@ from aisec.remediations.proposals import RemediationAgent, _slug, load_catalog
 log = logging.getLogger(__name__)
 
 INBOX_PATTERNS = ("*.json", "*.sarif", "*.ndjson")
+FAILURES_IN_A_ROW = 3       # of the always-on loop: then it stops, for whoever restarts it to see
+BEING_COPIED = 60           # seconds: an input that cannot be read and is younger than that may not be whole yet
 
 
 @dataclass
@@ -92,10 +96,18 @@ def origin(path: Path) -> str:
     return _STAMP.sub("", path.stem) + path.suffix
 
 
-def _cycle_line(number: int, planned: list[dict], inbox_files: int) -> str:
+def _stamp(path: Path) -> tuple[float, int]:
+    """What changes in a file while it is being written: its time and its size."""
+    st = path.stat()
+    return st.st_mtime, st.st_size
+
+
+def _cycle_line(number: int, planned: list[dict], inbox_files: int, earlier: int = 0) -> str:
     """What a cycle of the always-on loop did, in a line: the collectors that ran, or why none did."""
     ran = [p["name"] for p in planned if p["due_in"] == 0]
     files = f"{inbox_files} file(s) in the inbox"
+    if earlier:
+        files += f", {earlier} output(s) of collectors that no cycle had read"
     if ran:
         return f"cycle {number}: {len(ran)} of {len(planned)} collector(s) ran ({', '.join(ran)}), {files}"
     if not planned:
@@ -125,6 +137,7 @@ class Orchestrator:
         findings: list[Finding] = []
         errors: list[str] = []
         self.inventories = []
+        self.unreadable: set[Path] = set()
         self.origins_read: set[str] = set()           # the inputs that were read, with or without findings
         self.origin_of: dict[str, str] = {}           # fingerprint -> the input it came from (the first that has it)
         for path in paths:
@@ -141,6 +154,7 @@ class Orchestrator:
                 log.info("ingested %d findings from %s", len(batch), path)
             except Exception as exc:  # one bad file must not stop the loop
                 errors.append(f"{path}: {exc}")
+                self.unreadable.add(path)
                 log.warning("cannot ingest %s: %s", path, exc)
         return findings, errors
 
@@ -352,27 +366,61 @@ class Orchestrator:
               say: Callable[[str], None] | None = None) -> list[CycleResult]:
         """Always-on mode: every ``interval`` seconds, run the collectors that are due and process their output
         together with the new files dropped in the inbox. ``say`` is told, in a line, what each cycle did: which
-        collectors ran, and when none was due, which one is next and in how long."""
+        collectors ran, and when none was due, which one is next and in how long.
+
+        A cycle that fails (a full disk, a locked knowledge base) does not stop the loop: what it was given is read
+        again by the next one. After three in a row, or at the last cycle, the error ends the program."""
         inbox = Path(self.config.inbox)
         inbox.mkdir(parents=True, exist_ok=True)
         results: list[CycleResult] = []
-        cycles = 0
+        cycles = failures = 0
         while max_cycles is None or cycles < max_cycles:
-            files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern))
-            planned = schedule(self.config, self.kb)
-            collected = run_collectors(self.config, self.kb, notifier=self.notifier if self.config.notify else None)
-            if say is not None:
-                say(_cycle_line(cycles + 1, planned, len(files)))
-            if files or collected or self.config.fuzz:
-                result = self.run_cycle(files + collected)
-                if max_cycles is not None:     # without an end, nobody gets the list: it would only grow
-                    results.append(result)
-                done = inbox / "processed" / f"run{result.run_id}"
-                done.mkdir(parents=True, exist_ok=True)
-                for f in files:
-                    shutil.move(str(f), done / f.name)
-                log.info("cycle %d done: %s", result.run_id, result.summary["by_priority"])
             cycles += 1
+            try:
+                result = self._watch_cycle(inbox, cycles, say)
+                failures = 0
+                if result is not None and max_cycles is not None:     # without an end the list would only grow
+                    results.append(result)
+            except Exception as exc:  # noqa: BLE001 - whatever it is, what is watched must go on being watched
+                failures += 1
+                if failures == FAILURES_IN_A_ROW or cycles == max_cycles:
+                    raise
+                log.error("cycle %d failed (%s: %s). What it was given is read again by the next cycle.", cycles,
+                          type(exc).__name__, exc, exc_info=not isinstance(exc, (sqlite3.Error, OSError)))
+                if failures == 1:
+                    self._say_failed(exc)
             if max_cycles is None or cycles < max_cycles:
                 sleep(interval)
         return results
+
+    def _watch_cycle(self, inbox: Path, number: int, say: Callable[[str], None] | None) -> CycleResult | None:
+        files = sorted(p for pattern in INBOX_PATTERNS for p in inbox.glob(pattern))
+        as_read = {f: _stamp(f) for f in files}
+        planned = schedule(self.config, self.kb)
+        collected = run_collectors(self.config, self.kb, notifier=self.notifier if self.config.notify else None)
+        earlier = [p for p in not_read(self.config, self.kb) if p not in collected]
+        if say is not None:
+            say(_cycle_line(number, planned, len(files), len(earlier)))
+        if not (files or collected or earlier or self.config.fuzz):
+            return None
+        result = self.run_cycle(files + earlier + collected)
+        done = inbox / "processed" / f"run{result.run_id}"
+        done.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            if not f.exists():
+                continue
+            if _stamp(f) != as_read[f] or (f in self.unreadable and time.time() - as_read[f][0] < BEING_COPIED):
+                log.warning("%s was still being written: the next cycle reads it again", f)
+                continue
+            shutil.move(str(f), done / f.name)
+        log.info("cycle %d done: %s", result.run_id, result.summary["by_priority"])
+        return result
+
+    def _say_failed(self, exc: Exception) -> None:
+        if not self.config.notify:
+            return
+        try:
+            self.notifier.send([("high", f"*A cycle of aisec watch failed* ({slack(type(exc).__name__, 60)}): nothing "
+                                         f"is tested until one ends. {slack(str(exc), 300)}")])
+        except Exception as sent:  # noqa: BLE001 - the same as for a collector that fails
+            log.warning("the failed cycle could not be notified: %s", sent)

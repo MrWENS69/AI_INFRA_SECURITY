@@ -21,6 +21,7 @@ config:
   out_dir: /data/out
   intel_dir: /data/intel
   inbox: /data/inbox
+  # keep_runs: 100           # reports of the last 100 cycles; by default all stay, on a volume of persistence.size
   collect:
     - kind: intel
       every_hours: 24

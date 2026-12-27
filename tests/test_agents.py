@@ -1,8 +1,11 @@
 import json
+import os
+import sqlite3
+import time
 
 import pytest
 
-from aisec import ingest
+from aisec import collect, ingest
 from aisec.core.drift import DriftReport
 from aisec.core.intel import ThreatIntel
 from aisec.core.kb import KnowledgeBase
@@ -219,6 +222,128 @@ def test_the_audit_trail_holds_a_proposal_once_until_its_status_changes(tmp_path
     o.kb.db.execute("UPDATE proposals SET status = 'approved' WHERE id = 1")      # a person decided
     o.run_cycle([fixtures / "trivy.json"])
     assert len(of_proposals(o.kb)) == first                                       # their decision has its own line
+
+
+def _always_on(tmp_path, **settings):
+    (tmp_path / "in").mkdir(exist_ok=True)
+    return Orchestrator(Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
+                               intel_dir=str(tmp_path / "intel"), **settings))
+
+
+class FullDisk:
+    """``run_cycle`` fails its first ``times`` calls, after the run was started, as a full disk makes it."""
+
+    def __init__(self, orchestrator, times):
+        self.o, self.times, self.real, self.given = orchestrator, times, orchestrator.run_cycle, []
+        orchestrator.run_cycle = self
+
+    def __call__(self, paths):
+        self.given.append([p.name for p in paths])
+        if len(self.given) <= self.times:
+            run = self.o.kb.start_run({"none"}, set())
+            self.o.kb.log(run, "orchestrator", "ingest", {"files": [str(p) for p in paths]})
+            raise sqlite3.OperationalError("database or disk is full")
+        return self.real(paths)
+
+
+def test_a_cycle_that_fails_loses_nothing(tmp_path, fixtures):
+    log = tmp_path / "falco.json"
+    lines = (fixtures / "falco" / "events.jsonl").read_text().splitlines()
+    log.write_text(lines[0] + "\n")
+    o = _always_on(tmp_path, collect=[{"kind": "falco-log", "name": "falco", "path": str(log), "every_hours": 24}])
+    (tmp_path / "in" / "trivy.json").write_text((fixtures / "trivy.json").read_text())
+    disk, said = FullDisk(o, times=2), []
+    (result,) = o.watch(interval=0, max_cycles=3, sleep=lambda s: None, say=said.append)
+    assert disk.given[0] == disk.given[1] == disk.given[2] and len(disk.given[0]) == 2
+    assert "1 output(s) of collectors that no cycle had read" in said[1] and "no cycle had read" not in said[0]
+    assert {"falco", "trivy"} <= {s.split(":")[0] for s in result.summary["sources"]}
+    assert result.summary["drift"]["new"] == result.summary["total"]             # what is new is still said to be new
+    assert not list((tmp_path / "in").glob("*.json")) and len(list((tmp_path / "in" / "processed").iterdir())) == 1
+    assert collect.not_read(o.config, o.kb) == []
+
+
+def test_a_restart_reads_what_the_program_had_not_finished(tmp_path, fixtures):
+    log = tmp_path / "falco.json"
+    lines = (fixtures / "falco" / "events.jsonl").read_text().splitlines()
+    log.write_text(lines[0] + "\n")
+    spec = {"kind": "falco-log", "name": "falco", "path": str(log), "every_hours": 24}
+    o = _always_on(tmp_path, collect=[spec])
+    collect.run_collectors(o.config, o.kb, now=time.time() - 60)                   # and the program is killed here
+    with log.open("a") as fh:
+        fh.write(lines[1] + "\n")
+    collect.run_collectors(o.config, o.kb, force=True)                             # `aisec collect --force`
+    disk = FullDisk(again := _always_on(tmp_path, collect=[spec]), times=0)
+    assert len(again.watch(interval=0, max_cycles=2, sleep=lambda s: None)) == 1   # read once, not at every cycle
+    assert len(disk.given) == 1 and len(disk.given[0]) == 2                        # both: each holds other lines
+
+
+def test_of_a_collector_that_says_what_is_there_now_only_the_last_output_is_read(tmp_path, fixtures):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("hello")
+    o = _always_on(tmp_path, collect=[{"kind": "scan-docs", "name": "docs", "paths": [str(tmp_path / "docs")]}])
+    now = time.time()
+    first, last = (collect.run_collectors(o.config, o.kb, now=now - ago, force=True) for ago in (90, 30))
+    assert first != last and collect.not_read(o.config, o.kb) == last
+    o.run_cycle(last)
+    assert collect.not_read(o.config, o.kb) == []
+
+
+def test_three_failures_in_a_row_end_the_loop_and_one_success_starts_the_count_again(tmp_path, fixtures):
+    sent = []
+
+    class Notifier:
+        def send(self, messages):
+            sent.extend(messages)
+
+        def run(self, *args, **kw):
+            return {}
+
+    o = _always_on(tmp_path, notify=True)
+    o.notifier = Notifier()
+    (tmp_path / "in" / "trivy.json").write_text((fixtures / "trivy.json").read_text())
+    disk = FullDisk(o, times=9)
+    with pytest.raises(sqlite3.OperationalError):
+        o.watch(interval=0, sleep=lambda s: None)
+    assert len(disk.given) == 3 and len(sent) == 1 and "A cycle of aisec watch failed" in sent[0][1]
+    assert [p.name for p in (tmp_path / "in").glob("*.json")] == ["trivy.json"]
+
+    calls = []
+
+    def one_in_three(paths):
+        calls.append(paths)
+        if len(calls) % 3:
+            raise OSError("no space left")
+        return disk.real(paths)
+
+    o.run_cycle = one_in_three
+    o.watch(interval=0, max_cycles=9, sleep=lambda s: (tmp_path / "in" / "trivy.json").write_text((fixtures / "trivy.json").read_text()))
+    assert len(calls) == 9
+
+
+def test_the_last_cycle_that_fails_is_said_by_the_exit_code(tmp_path, capsys, monkeypatch):
+    from aisec import cli
+
+    def full(self, *args, **kw):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(Orchestrator, "_watch_cycle", full)
+    (tmp_path / "aisec.yaml").write_text(f"kb_path: {tmp_path}/kb.db\nout_dir: {tmp_path}/out\ninbox: {tmp_path}/in\n")
+    assert cli.main(["watch", "-c", str(tmp_path / "aisec.yaml"), "--max-cycles", "1"]) == 1
+    said = capsys.readouterr().err
+    assert "aisec watch stopped" in said and "disk is full" in said and "Traceback" not in said
+
+
+def test_a_file_still_being_copied_stays_in_the_inbox(tmp_path, fixtures):
+    whole = (fixtures / "trivy.json").read_text()
+    o = _always_on(tmp_path)
+    copied, broken = tmp_path / "in" / "trivy.json", tmp_path / "in" / "broken.json"
+    copied.write_text(whole[:200])
+    broken.write_text("{")
+    os.utime(broken, (time.time() - 3600,) * 2)
+    first, second = o.watch(interval=0, max_cycles=2, sleep=lambda s: copied.write_text(whole))
+    assert first.summary["total"] == 0 and second.summary["total"] > 0
+    assert sorted(str(p.relative_to(tmp_path / "in" / "processed")) for p in (tmp_path / "in" / "processed").glob("*/*")) == [
+        f"run{first.run_id}/broken.json", f"run{second.run_id}/trivy.json"]
 
 
 def test_watch_without_an_end_keeps_no_result(tmp_path, fixtures, monkeypatch):
