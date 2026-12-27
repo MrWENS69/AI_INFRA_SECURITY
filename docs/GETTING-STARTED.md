@@ -4411,7 +4411,20 @@ A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per
 | `aws-bedrock-new-identity` | an identity that never ran a model started to, in the last day of the records | medium |
 | `aws-bedrock-new-region` | models were run in a region the account never used for it | medium |
 | `aws-bedrock-usage-jump` | one identity's invocations in an hour, far above its own busiest earlier hour | medium |
+| `aws-bedrock-logs-deleted-after` | an identity called models, then deleted a CloudWatch log group or stream | medium |
+| `aws-log-cut` | a log of the account was cut, by any identity, with or without Bedrock: a trail stopped or deleted | high |
+| | a trail set to leave the management events out, VPC flow logs or DNS query logs deleted | medium |
+| `aws-log-cut-refused` | an identity tried one of these and was refused | medium |
 
+- **A log that is cut decides what all the rest can see**, so it is read for every service of the account. To give
+  aisec these records with `lookup-events`, ask for them by name (`AttributeKey=EventName,AttributeValue=StopLogging`):
+  the command above only returns Bedrock's. Measured on the public CloudTrail records of flaws.cloud (1,939,207 real
+  events over three and a half years, most of them attacks): two findings, both right, and no other. A trail that
+  leaves the management events out is recognised in basic event selectors, not in advanced ones: no published record
+  of those was found.
+- **Deleted log groups are only told after model calls.** AWS: `DeleteLogGroup` "permanently deletes all the archived
+  log events". It is also what happens each time an application is taken down, so alone it is not reported. This rule
+  follows AWS's reference; no published record of such a deletion was found to check it on.
 - **The probe is from a real incident.** Sysdig's analysis of stolen cloud keys used to run models
   ("LLMjacking"): attackers "called InvokeModel with max_tokens_to_sample set to -1 to trigger a
   ValidationException, confirming model access without an AccessDenied error, and used

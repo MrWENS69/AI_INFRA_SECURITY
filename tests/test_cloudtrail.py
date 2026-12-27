@@ -192,6 +192,53 @@ def test_of_a_record_only_what_identifies_the_activity_is_kept():
         assert "access key ...MPLE" in finding.description
 
 
+# ---------------------------------------------------------------- the logs themselves (#583, #687)
+CUT = _load("log-cut.json")
+STOP, TRAIL, SELECTORS, FLOW, DNS, REFUSED = CUT
+
+
+@pytest.mark.parametrize("base, severity, names", [
+    (STOP, "high", "stratus-red-team-ct-stop-trail"), (TRAIL, "high", "stratus-red-team-cloudtraild-trail"),
+    (SELECTORS, "medium", "stratus-red-team-ctes-trail"), (FLOW, "medium", "fl-0e17aa62a21d4bbfe"), (DNS, "medium", "rqlc-4473f20ca554c07")])
+def test_a_log_that_is_cut_is_told_and_named_whether_bedrock_is_used_or_not(base, severity, names):
+    out = found([base])
+    (finding,) = out["aws-log-cut"]
+    assert (finding.severity.label, finding.resource, finding.account) == (severity, "arn:aws:iam::123456789012:user/build-bot", "123456789012")
+    assert base["eventName"] in finding.title and names in finding.evidence and "us-east-1" in finding.evidence
+    assert "not-tested:aws-bedrock-no-record" in out                    # and that no model call was read is still said
+    assert set(found([base, INVOKE])) - {"not-tested:aws-bedrock-history"} == {"aws-log-cut"}
+
+
+def test_an_identity_that_cuts_several_logs_gives_one_finding_and_a_refusal_another():
+    out = found(CUT)
+    (cut,), (refused,) = out["aws-log-cut"], out["aws-log-cut-refused"]
+    assert cut.severity.label == "high" and cut.raw["count"] == 5 and refused.severity.label == "medium"
+    assert refused.resource.endswith(":user/level-6") and "the record does not name the log" in refused.evidence    # as recorded
+    assert found([record(FLOW, errorCode="Client.UnauthorizedOperation")])["aws-log-cut-refused"]
+
+
+def test_what_cuts_no_log_is_not_told():
+    kept = copy.deepcopy(SELECTORS["requestParameters"])
+    kept["eventSelectors"].append({"readWriteType": "All"})              # one selector that keeps them: "By default, the value is true"
+    quiet = [record(SELECTORS, requestParameters=kept), record(SELECTORS, requestParameters=None),
+             record(STOP, errorCode="TrailNotFoundException"), record(STOP, eventName="StartLogging"),
+             record(STOP, eventSource="kinesisanalytics.amazonaws.com")]
+    assert set(found(quiet)) == {"not-tested:aws-bedrock-no-record"}
+
+
+def test_logs_deleted_by_an_identity_that_called_models_are_told_and_a_plain_clean_up_is_not():
+    def deleted(when, **changes):       # the names and the parameter are those of AWS's API reference; no published record was found
+        return record(STOP, when, eventSource="logs.amazonaws.com", eventName="DeleteLogGroup", userIdentity=INVOKE["userIdentity"],
+                      requestParameters={"logGroupName": "/aws/bedrock/invocations"}, **changes)
+    call, later, before = record(INVOKE, NOW), NOW + timedelta(hours=1), NOW - timedelta(hours=1)
+    (finding,) = found([call, deleted(later)])["aws-bedrock-logs-deleted-after"]
+    assert finding.severity.label == "medium" and "/aws/bedrock/invocations" in finding.evidence
+    assert "atlas-aml.t0138" in finding.tags
+    other = deleted(later) | {"userIdentity": STOP["userIdentity"]}
+    for quiet in ([deleted(later)], [call, deleted(before)], [call, other], [call, deleted(later, errorCode="AccessDeniedException")]):
+        assert "aws-bedrock-logs-deleted-after" not in found(quiet)
+
+
 # ---------------------------------------------------------------- what is new against the account's own history (#522)
 def _history(days: int = 5, per_day: int = 3) -> list[dict]:
     return [record(when=NOW - timedelta(days=d, hours=h), userIdentity=ROLE)

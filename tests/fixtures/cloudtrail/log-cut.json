@@ -1,0 +1,256 @@
+{
+ "Records": [
+  {
+   "awsRegion": "us-east-1",
+   "eventCategory": "Management",
+   "eventID": "10163ed2-2253-469d-a5ee-cbc6651f8934",
+   "eventName": "StopLogging",
+   "eventSource": "cloudtrail.amazonaws.com",
+   "eventTime": "2024-07-31T13:06:24Z",
+   "eventType": "AwsApiCall",
+   "eventVersion": "1.10",
+   "managementEvent": true,
+   "readOnly": false,
+   "recipientAccountId": "123456789012",
+   "requestID": "14c891b6-11b5-4787-ae97-64a974977078",
+   "requestParameters": {
+    "name": "stratus-red-team-ct-stop-trail-buykxbqejv"
+   },
+   "responseElements": null,
+   "sourceIPAddress": "203.0.113.10",
+   "tlsDetails": {
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "cloudtrail.us-east-1.amazonaws.com",
+    "tlsVersion": "TLSv1.3"
+   },
+   "userAgent": "stratus-red-team_c97089f1-1ae3-4ecc-b006-f5e8fd0f2571",
+   "userIdentity": {
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "accountId": "123456789012",
+    "arn": "arn:aws:iam::123456789012:user/build-bot",
+    "principalId": "AIDAEXAMPLEUSER",
+    "type": "IAMUser",
+    "userName": "build-bot"
+   }
+  },
+  {
+   "awsRegion": "us-east-1",
+   "eventCategory": "Management",
+   "eventID": "ee73c230-44bc-4492-8542-cfb189eae287",
+   "eventName": "DeleteTrail",
+   "eventSource": "cloudtrail.amazonaws.com",
+   "eventTime": "2024-07-31T12:46:41Z",
+   "eventType": "AwsApiCall",
+   "eventVersion": "1.10",
+   "managementEvent": true,
+   "readOnly": false,
+   "recipientAccountId": "123456789012",
+   "requestID": "206c2187-a29f-45bf-86a2-a87d99ff7186",
+   "requestParameters": {
+    "name": "stratus-red-team-cloudtraild-trail-kvrwohmiai"
+   },
+   "responseElements": null,
+   "sourceIPAddress": "203.0.113.11",
+   "tlsDetails": {
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "cloudtrail.us-east-1.amazonaws.com",
+    "tlsVersion": "TLSv1.3"
+   },
+   "userAgent": "stratus-red-team_a007fa03-86e2-4130-be03-ee7b7b10edcc",
+   "userIdentity": {
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "accountId": "123456789012",
+    "arn": "arn:aws:iam::123456789012:user/build-bot",
+    "principalId": "AIDAEXAMPLEUSER",
+    "type": "IAMUser",
+    "userName": "build-bot"
+   }
+  },
+  {
+   "awsRegion": "us-east-1",
+   "eventCategory": "Management",
+   "eventID": "c2a89408-340a-42f0-8ace-75d9f5769393",
+   "eventName": "PutEventSelectors",
+   "eventSource": "cloudtrail.amazonaws.com",
+   "eventTime": "2024-07-31T12:50:02Z",
+   "eventType": "AwsApiCall",
+   "eventVersion": "1.10",
+   "managementEvent": true,
+   "readOnly": false,
+   "recipientAccountId": "123456789012",
+   "requestID": "5176273c-0497-47e9-8f4c-840b62e7fc9a",
+   "requestParameters": {
+    "eventSelectors": [
+     {
+      "dataResources": [
+       {
+        "type": "AWS::S3::Object",
+        "values": []
+       },
+       {
+        "type": "AWS::Lambda::Function",
+        "values": []
+       }
+      ],
+      "excludeManagementEventSources": [],
+      "includeManagementEvents": false,
+      "readWriteType": "ReadOnly"
+     }
+    ],
+    "trailName": "stratus-red-team-ctes-trail-khlvciwdor"
+   },
+   "responseElements": {
+    "eventSelectors": [
+     {
+      "dataResources": [
+       {
+        "type": "AWS::S3::Object",
+        "values": []
+       },
+       {
+        "type": "AWS::Lambda::Function",
+        "values": []
+       }
+      ],
+      "excludeManagementEventSources": [],
+      "includeManagementEvents": false,
+      "readWriteType": "ReadOnly"
+     }
+    ],
+    "trailARN": "arn:aws:cloudtrail:us-east-1:123456789012:trail/stratus-red-team-ctes-trail-khlvciwdor"
+   },
+   "sourceIPAddress": "203.0.113.12",
+   "tlsDetails": {
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "cloudtrail.us-east-1.amazonaws.com",
+    "tlsVersion": "TLSv1.3"
+   },
+   "userAgent": "stratus-red-team_ce507fbd-078a-4e4c-975d-d80cb80df469",
+   "userIdentity": {
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "accountId": "123456789012",
+    "arn": "arn:aws:iam::123456789012:user/build-bot",
+    "principalId": "AIDAEXAMPLEUSER",
+    "type": "IAMUser",
+    "userName": "build-bot"
+   }
+  },
+  {
+   "awsRegion": "us-east-1",
+   "eventCategory": "Management",
+   "eventID": "ded2f5af-f3a5-46d2-a170-a23206a32c36",
+   "eventName": "DeleteFlowLogs",
+   "eventSource": "ec2.amazonaws.com",
+   "eventTime": "2024-07-31T15:07:49Z",
+   "eventType": "AwsApiCall",
+   "eventVersion": "1.09",
+   "managementEvent": true,
+   "readOnly": false,
+   "recipientAccountId": "123456789012",
+   "requestID": "96d51d7f-c18d-45b9-8315-9aa0fde21e88",
+   "requestParameters": {
+    "DeleteFlowLogsRequest": {
+     "FlowLogId": {
+      "content": "fl-0e17aa62a21d4bbfe",
+      "tag": 1
+     }
+    }
+   },
+   "responseElements": {
+    "DeleteFlowLogsResponse": {
+     "requestId": "96d51d7f-c18d-45b9-8315-9aa0fde21e88",
+     "unsuccessful": "",
+     "xmlns": "http://ec2.amazonaws.com/doc/2016-11-15/"
+    }
+   },
+   "sourceIPAddress": "203.0.113.13",
+   "tlsDetails": {
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "ec2.us-east-1.amazonaws.com",
+    "tlsVersion": "TLSv1.3"
+   },
+   "userAgent": "stratus-red-team_5d25952b-37cb-46cc-a135-3407cbbca7bf",
+   "userIdentity": {
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "accountId": "123456789012",
+    "arn": "arn:aws:iam::123456789012:user/build-bot",
+    "principalId": "AIDAEXAMPLEUSER",
+    "type": "IAMUser",
+    "userName": "build-bot"
+   }
+  },
+  {
+   "awsRegion": "us-east-1",
+   "eventCategory": "Management",
+   "eventID": "ba4609ca-b420-4cb6-bdff-307729b3b7db",
+   "eventName": "DeleteResolverQueryLogConfig",
+   "eventSource": "route53resolver.amazonaws.com",
+   "eventTime": "2024-07-31T14:23:46Z",
+   "eventType": "AwsApiCall",
+   "eventVersion": "1.08",
+   "managementEvent": true,
+   "readOnly": false,
+   "recipientAccountId": "123456789012",
+   "requestID": "6dbefe3c-b575-499a-a94d-a3bda0e4009a",
+   "requestParameters": {
+    "originSequenceNumber": 0,
+    "resolverQueryLogConfigId": "rqlc-4473f20ca554c07"
+   },
+   "responseElements": {
+    "resolverQueryLogConfig": {
+     "arn": "arn:aws:route53resolver:us-east-1:123456789012:resolver-query-log-config/rqlc-4473f20ca554c07",
+     "associationCount": 0,
+     "creationTime": "2024-07-31T14:23:44.841442289Z",
+     "creatorRequestId": "tf-r53-resolver-query-log-config-20240731142344425800000001",
+     "destinationArn": "arn:aws:s3:::stratus-red-team-dns-delete-bucket-bxxclslsdp",
+     "id": "rqlc-4473f20ca554c07",
+     "name": "stratus-red-team-dns-delete-config-bxxclslsdp",
+     "ownerId": "123456789012",
+     "shareStatus": "NOT_SHARED",
+     "status": "DELETING"
+    }
+   },
+   "sourceIPAddress": "203.0.113.14",
+   "tlsDetails": {
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "route53resolver.us-east-1.amazonaws.com",
+    "tlsVersion": "TLSv1.3"
+   },
+   "userAgent": "stratus-red-team_bdd216cd-7fb9-4b18-971a-cb585947fd95",
+   "userIdentity": {
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "accountId": "123456789012",
+    "arn": "arn:aws:iam::123456789012:user/build-bot",
+    "principalId": "AIDAEXAMPLEUSER",
+    "type": "IAMUser",
+    "userName": "build-bot"
+   }
+  },
+  {
+   "userAgent": "aws-cli/1.16.168 Python/3.7.3rc1 Linux/4.19.0-kali3-amd64 botocore/1.12.158",
+   "eventID": "d8a978b6-8823-494b-96b5-7b4438feabcc",
+   "errorMessage": "User: arn:aws:iam::123456789012:user/level-6 is not authorized to perform: cloudtrail:StopLogging on resource: arn:aws:cloudtrail:us-east-1:123456789012:trail/audit",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAEXAMPLEUSER",
+    "arn": "arn:aws:iam::123456789012:user/level-6",
+    "accountId": "123456789012",
+    "accessKeyId": "__ACCESS_KEY_ID__",
+    "userName": "level-6"
+   },
+   "eventType": "AwsApiCall",
+   "errorCode": "AccessDenied",
+   "sourceIPAddress": "203.0.113.15",
+   "eventName": "StopLogging",
+   "eventSource": "cloudtrail.amazonaws.com",
+   "recipientAccountId": "123456789012",
+   "requestParameters": null,
+   "awsRegion": "us-east-1",
+   "readOnly": false,
+   "requestID": "082cb6a5-4ca2-4aca-9a3e-09e36ed1547b",
+   "responseElements": null,
+   "eventVersion": "1.05",
+   "eventTime": "2019-06-07T11:04:25Z"
+  }
+ ]
+}

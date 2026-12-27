@@ -24,6 +24,17 @@ What is reported, per identity so that a busy attacker gives one finding and not
   events of the Sigma rules ``aisec export sigma`` writes for a SIEM, from the same table;
 - **what a guardrail blocked** (``aws-bedrock-guardrail-intervened``): counted, by kind of policy.
 
+Two things are read of other services, because they decide what all the rest can see:
+
+- **a log cut** (``aws-log-cut``): a trail stopped, deleted or set to leave the management events out, VPC flow logs or
+  the DNS query logs deleted. Told for any identity, whether the account uses Bedrock or not, and told when it was
+  refused too (``aws-log-cut-refused``). In the public records of flaws.cloud (1,939,207 real events, 2017 to 2020,
+  most of them attacks) these calls appear three times: a trail deleted by the root user, and ``StopLogging`` refused
+  twice to the identity whose keys are given to the players;
+- **log groups deleted by an identity that used models** (``aws-bedrock-logs-deleted-after``): AWS on ``DeleteLogGroup``:
+  "permanently deletes all the archived log events associated with the log group". Log groups are deleted every day
+  with the application that wrote them: alone, that is not reported.
+
 Then what is strange against the account's own history (``aws-bedrock-new-identity``, ``-new-region``,
 ``-usage-jump``): what appears in the last day of the records and was not there in the days before. Too little
 history is said (``not-tested:aws-bedrock-history``) and is never taken for "nothing new".
@@ -54,6 +65,15 @@ MODEL_ACCESS = ("PutUseCaseForModelAccess", "CreateFoundationModelAgreement", "P
 LOGGING_DELETED = "DeleteModelInvocationLoggingConfiguration"   # Bedrock API: "Delete the invocation logging."
 LOGGING_READ = "GetModelInvocationLoggingConfiguration"
 GUARDRAIL_DELETED, GUARDRAIL_UPDATED = "DeleteGuardrail", "UpdateGuardrail"   # "Deletes a guardrail." / "Updates a guardrail"
+# What stops a log, by the service that is asked. Each does it by AWS's own words: StopLogging "suspends the recording of
+# AWS API calls and log file delivery"; deleting a trail "will stop logging of events"; without its configuration
+# "Resolver stops logging DNS queries". PutEventSelectors is one of them only when it leaves the management events out.
+LOG_CUT = {"cloudtrail.amazonaws.com": ("StopLogging", "DeleteTrail", "PutEventSelectors"),
+           "ec2.amazonaws.com": ("DeleteFlowLogs",), "route53resolver.amazonaws.com": ("DeleteResolverQueryLogConfig",)}
+LOGS_DELETED = {"logs.amazonaws.com": ("DeleteLogGroup", "DeleteLogStream")}    # "permanently deletes all the archived log events"
+CUT_REFERENCE = "https://attack.mitre.org/techniques/T1685/002/"
+CUT_DOC = "https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html"
+DELETED_DOC = "https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html"
 REFERENCE = "https://www.sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack"
 AWS_DOC = "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html"
 
@@ -92,6 +112,22 @@ def _is_record(r: dict) -> bool:
     return isinstance(r.get("eventSource"), str) and isinstance(r.get("eventName"), str) and "eventVersion" in r
 
 
+def _leaves_management_out(r: dict) -> bool:
+    """Basic event selectors that all leave the management events out ("By default, the value is true")."""
+    params = r.get("requestParameters") if isinstance(r.get("requestParameters"), dict) else {}
+    chosen = params.get("eventSelectors")
+    return isinstance(chosen, list) and bool(chosen) and all(
+        isinstance(s, dict) and s.get("includeManagementEvents") is False for s in chosen)
+
+
+def _judged(r: dict) -> bool:
+    """The records that are looked at; the others are counted and not kept in memory."""
+    source, name = r.get("eventSource"), r.get("eventName")
+    if name in LOG_CUT.get(source, ()):
+        return name != "PutEventSelectors" or _leaves_management_out(r)
+    return source == BEDROCK or name in LOGS_DELETED.get(source, ())
+
+
 def detect(data) -> bool:
     found = records(data)[:50]
     return bool(found) and all(_is_record(r) for r in found)
@@ -110,16 +146,25 @@ def parse_dir(path: str | Path) -> list[Finding]:
     for file in files:
         found = records(_load(file))
         total += len(found)
-        kept += [r for r in found if r.get("eventSource") == BEDROCK]      # the rest is not judged: not kept in memory
+        kept += [r for r in found if _judged(r)]
     return _findings(kept, total)
 
 
 def parse(data) -> list[Finding]:
     found = records(data)
-    return _findings([r for r in found if r.get("eventSource") == BEDROCK], len(found))
+    return _findings([r for r in found if _judged(r)], len(found))
 
 
 _when = _logs.when
+
+
+def _target(params: dict) -> str:
+    """The log a request names: a trail, a log group, a DNS query log configuration, flow logs."""
+    flow = params.get("DeleteFlowLogsRequest")
+    ids = flow.get("FlowLogId") if isinstance(flow, dict) else None
+    ids = [str(i.get("content")) for i in (ids if isinstance(ids, list) else [ids]) if isinstance(i, dict) and i.get("content")]
+    named = [params.get(k) for k in ("name", "trailName", "logGroupName", "resolverQueryLogConfigId")]
+    return ", ".join([str(v) for v in named if isinstance(v, str)] + ids[:5])[:200]
 
 
 def _event(r: dict) -> dict:
@@ -138,7 +183,7 @@ def _event(r: dict) -> dict:
         if isinstance(assessment, dict):
             kinds |= {str(policy) for policy in assessment}
     params = r.get("requestParameters") if isinstance(r.get("requestParameters"), dict) else {}
-    return {"when": _when(r.get("eventTime")), "name": r["eventName"], "region": str(r.get("awsRegion") or ""),
+    return {"when": _when(r.get("eventTime")), "name": r["eventName"], "service": r["eventSource"], "target": _target(params), "region": str(r.get("awsRegion") or ""),
             "error": str(r.get("errorCode") or ""), "call": r.get("eventType", "AwsApiCall") == "AwsApiCall",
             "who": str(who), "kind": str(identity.get("type") or ""), "key": f"...{key[-4:]}" if key else "",
             "account": str(r.get("recipientAccountId") or identity.get("accountId") or ""),
@@ -163,16 +208,17 @@ def _span(events: list[dict]) -> str:
 
 
 def _findings(raw: list[dict], total: int) -> list[Finding]:
-    events = [_event(r) for r in raw if _is_record(r)]
-    out: list[Finding] = []
+    read = [_event(r) for r in raw if _is_record(r)]
+    events = [e for e in read if e["service"] == BEDROCK]
+    out: list[Finding] = _cut([e for e in read if e["service"] in LOG_CUT and (not e["error"] or _refused(e))])
 
     def add(rule: str, severity: Severity, title: str, description: str, who: str, involved: list[dict],
-            evidence: str, remediation: str, tags: tuple[str, ...] = ()) -> None:
+            evidence: str, remediation: str, tags: tuple[str, ...] = (), doc: tuple[str, ...] = ()) -> None:
         account = next((e["account"] for e in involved if e["account"]), "")
         out.append(Finding(
             source="cloudtrail", rule_id=rule, title=title, severity=severity, resource=who, location=account,
             category="llm", cloud="aws", account=account, description=description, remediation=remediation, evidence=evidence,
-            references=[REFERENCE, AWS_DOC], tags=["aws", "bedrock", "cloud-logs", *tags],
+            references=[REFERENCE, AWS_DOC, *doc], tags=["aws", "bedrock", "cloud-logs", *tags],
             raw={"count": len(involved), "event_ids": [e["id"] for e in involved if e["id"]][:5],
                  "regions": sorted({e["region"] for e in involved if e["region"]}),
                  "models": sorted({e["model"] for e in involved if e["model"]})[:20]}))
@@ -183,7 +229,7 @@ def _findings(raw: list[dict], total: int) -> list[Finding]:
             title="CloudTrail: no call to Amazon Bedrock in these records", category="llm", cloud="aws",
             description=f"{total} record(s) were read and none is of Amazon Bedrock (eventSource {BEDROCK}): an "
                         "account that does not use it, or records that do not cover the regions where its models run. "
-                        "Nothing was judged.", tags=["aws", "bedrock", "cloud-logs", "not-tested"]))
+                        "No model call was judged.", tags=["aws", "bedrock", "cloud-logs", "not-tested"]))
         return out
 
     by_who: dict[str, list[dict]] = defaultdict(list)
@@ -271,7 +317,64 @@ def _findings(raw: list[dict], total: int) -> list[Finding]:
                 + ", ".join(f"{kind} {n}" for kind, n in sorted(kinds.items())),
                 "Look at who sends these requests to the application (its own logs), and whether some got through.")
 
+        deleted = [e for e in read if e["service"] in LOGS_DELETED and e["who"] == who and not e["error"]]
+        used = [e for e in invoked if e["when"]]
+        after = [e for e in deleted if used and e["when"] and e["when"] >= min(u["when"] for u in used)]
+        if after:
+            add("aws-bedrock-logs-deleted-after", Severity.MEDIUM,
+                f"An identity that called models then deleted logs ({len(after)} call(s), {who})",
+                f"{whose} called {_some(e['name'] for e in invoked)}, then {_some(e['name'] for e in after)}. What a deleted "
+                "log group or stream held is gone for good. The owner of an application deletes its logs with it; someone "
+                "who used stolen keys deletes what would show it.", who, after,
+                f"{_some(e['name'] for e in after)} {_span(after)}: {_some(e['target'] for e in after) or 'not named'}; "
+                f"regions: {_some(e['region'] for e in after)}; from {_some((e['source'] for e in after), 3)}; models called "
+                f"{_span(used)}",
+                "Ask the owner of this identity whether they meant it. CloudTrail still holds the calls themselves: read "
+                "everything this identity did since its first model call. Send the logs you must keep to an account it "
+                "cannot reach.", ("log-deletion",), (DELETED_DOC,))
+
     _against_history(by_who, add, out)
+    return out
+
+
+def _refused(e: dict) -> bool:
+    return e["error"].startswith("AccessDenied") or e["error"].endswith("UnauthorizedOperation")      # the second is EC2's
+
+
+def _cut(events: list[dict]) -> list[Finding]:
+    """Logs stopped or deleted, one finding per identity and result."""
+    out: list[Finding] = []
+    groups: dict[tuple[str, bool], list[dict]] = defaultdict(list)
+    for e in events:
+        groups[(e["who"], bool(e["error"]))].append(e)
+    for (who, refused), mine in groups.items():
+        names = _some(e["name"] for e in mine)
+        trail = any(e["service"] == "cloudtrail.amazonaws.com" for e in mine)
+        # a VPC taken down takes its flow logs and its DNS query logs with it: less than the audit log of the account
+        severity = Severity.MEDIUM if refused or not trail or all(e["name"] == "PutEventSelectors" for e in mine) else Severity.HIGH
+        account = next((e["account"] for e in mine if e["account"]), "")
+        what = "tried to cut a log of the account and was refused" if refused else "cut a log of the account"
+        out.append(Finding(
+            source="cloudtrail", rule_id="aws-log-cut-refused" if refused else "aws-log-cut", severity=severity, resource=who,
+            title=f"{'An identity tried to cut a log and was refused' if refused else 'A log of the account was cut'} ({names}, {who})",
+            location=account, category="logging", cloud="aws", account=account,
+            description=f"{who} {what}: {names}. "
+                        + ("It has no right to, so nothing changed. Published attack tools do exactly this with the "
+                           "keys they are given (MITRE ATT&CK T1685.002)." if refused else
+                           "From then on that log records nothing, or no longer the calls that manage the account: what is done "
+                           "next leaves no trace there. It is also what a clean-up or a move to another trail looks like."),
+            evidence=f"{names} {_span(mine)}: {_some(e['target'] for e in mine) or 'the record does not name the log'}; regions: "
+                     f"{_some(e['region'] for e in mine)}; from {_some((e['source'] for e in mine), 3)}; client: "
+                     f"{_some((e['agent'] for e in mine), 3)}",
+            remediation="Find out who used this identity from that address. "
+                        + ("If it is not its owner, the key has leaked: disable it and read what else it did." if refused else
+                           "If it was not planned, start the log again (StartLogging, or create it again) and read what the "
+                           "identity did just before.")
+                        + " Deny these calls with a service control policy, and send the logs to an account that the others "
+                          "cannot change.",
+            references=[CUT_REFERENCE, CUT_DOC], tags=["aws", "cloud-logs", "log-cut"],
+            raw={"count": len(mine), "event_ids": [e["id"] for e in mine if e["id"]][:5],
+                 "regions": sorted({e["region"] for e in mine if e["region"]})}))
     return out
 
 

@@ -198,6 +198,7 @@ def test_garak_s_package_hallucination_probe_carries_its_technique():
 @pytest.mark.parametrize("rule, atlas", [
     ("llm-output-to-code-execution", "AML.T0084.003"), ("rules.llm.llm-output-to-shell", "AML.T0084.003"),
     ("aws-bedrock-invocation-logging-deleted", "AML.T0154"), ("azure-ai-logging-removed", "AML.T0154"),
+    ("aws-bedrock-logs-deleted-after", "AML.T0138"),
     ("ci-agent-untrusted-trigger", "AML.T0157"), ("ci-agent-pwn-request", "AML.T0157"),
     ("mcp-gateway-result-flagged", "AML.T0011.002"),
 ])
@@ -209,6 +210,7 @@ def test_agent_rules_carry_the_technique_they_see(rule, atlas):
     assert atlas in taxonomy.lookup(rule)[2]
     assert "AML.T0154" not in taxonomy.lookup("aws-bedrock-no-invocation-logging")[2]
     assert "AML.T0154" not in taxonomy.lookup("aws-bedrock-new-region")[2]
+    assert taxonomy.lookup("aws-log-cut") is None                  # a stopped trail deletes nothing of what it recorded
     assert "AML.T0154" not in taxonomy.lookup("azure-ai-deployment-created")[2]
     assert "AML.T0157" not in taxonomy.lookup("ci-template-injection")[2]
     assert "AML.T0084.003" not in taxonomy.lookup("llm-output-to-sql")[2]

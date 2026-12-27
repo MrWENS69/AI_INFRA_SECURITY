@@ -65,7 +65,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
     "AML.T0084.003": "Discover AI Agent Configuration: Call Chains",
     "AML.T0011.002": "User Execution: Poisoned AI Agent Tool", "AML.T0154": "Tamper with AI Agent Monitoring",
-    "AML.T0157": "AI Agent Activation",
+    "AML.T0157": "AI Agent Activation", "AML.T0138": "Indicator Removal",
     "AML.T0094": "Delay Execution of LLM Instructions", "AML.T0133": "Discover AI Agent Runtime Capabilities",
     "AML.T0071": "False RAG Entry Injection", "AML.T0082": "RAG Credential Harvesting",
     "AML.T0085.000": "Data from AI Services: RAG Databases",
@@ -219,6 +219,9 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     # an AI agent's activity", which "may capture prompts, model responses". Turning the record off is this, and not
     # Indicator Removal, which is to "delete, alter, or falsify records and artifacts"
     (r"^aws-bedrock-invocation-logging-deleted$", ("LLM10",), ("ASI03",), ("AML.T0034", "AML.T0154")),
+    # AML.T0138 Indicator Removal: "delete, alter, or falsify records and artifacts to conceal their activity". Not
+    # mapped to aws-log-cut: a stopped trail records nothing more, and deletes nothing of what it recorded
+    (r"^aws-bedrock-logs-deleted-after$", ("LLM10",), ("ASI03",), ("AML.T0138",)),
     (r"^aws-bedrock-new-region$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
     (r"^aws-bedrock-usage-jump$", ("LLM10",), ("ASI03",), ("AML.T0034.000",)),
     (r"^aws-bedrock-guardrail-(removed|changed|intervened)$", ("LLM01",), ("ASI01",), ("AML.T0051.000",)),
