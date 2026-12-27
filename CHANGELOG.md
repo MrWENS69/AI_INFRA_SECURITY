@@ -29,6 +29,12 @@ red instead of closing its alerts.
   off. Such a file is now reported as not read, and the others are. Commands given such a file (`paths`,
   `export sarif`, `research sbom`, `scan mcp --tools`, `fuzz api`) say it in a line, with exit code 2. `aisec scan model`
   says when the layers of a Keras model could not be looked at for that reason. (#687)
+- A repository can hold a link to `/dev/zero` under the name of any file: `aisec audit ai` and `aisec export aibom` took
+  all the memory of the machine. Links to a device and named pipes are not files of a project any more, and one given
+  by name is refused in a line. (#687)
+- `trivy ... | aisec run -i -` and `aisec run -i <(trivy ...)` work. A pipe was refused as an unrecognized format, and two
+  reports of two tools given by redirection (`-i /dev/stdin < report.json`) counted as one: the second marked the
+  findings of the first as resolved. (#687)
 - `aisec fuzz api` against an API that does not answer sends two requests per operation, not all of them: on a host that
   drops them, each one was waited for until its time limit. (#687)
 - `aisec export sarif` run from a folder reached through a link refuses a file outside of it on Windows too. (#687)

@@ -44,7 +44,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from aisec.core.targets import json_of, posix_name, yaml_of
+from aisec.core.targets import json_of, posix_name, whole, yaml_of
 
 FORMAT = "aisec-training/1"
 BASELINE_FORMAT = "aisec-training-baseline/1"
@@ -118,12 +118,14 @@ def objects(path: Path) -> list[dict]:
     """The rows of a data file, as objects: JSON Lines, a JSON list, or a table with a header (CSV, TSV)."""
     suffix = path.suffix.lower()
     try:
+        if suffix not in (".jsonl", ".ndjson", ".json", ".csv", ".tsv"):
+            raise Unreadable("not a data file this reads (JSON Lines, a JSON list, CSV or TSV)")
+        if path.exists() and not path.is_file():
+            raise Unreadable("a folder, a device or a pipe, not a file")
         if suffix in (".csv", ".tsv"):
             with path.open(newline="", encoding="utf-8-sig", errors="replace") as handle:
                 return [row for _, row in zip(range(MAX_ROWS + 1), csv.DictReader(
                     handle, delimiter="\t" if suffix == ".tsv" else ","), strict=False)]
-        if suffix not in (".jsonl", ".ndjson", ".json"):
-            raise Unreadable("not a data file this reads (JSON Lines, a JSON list, CSV or TSV)")
         out: list[dict] = []
         with path.open(encoding="utf-8-sig", errors="replace") as handle:
             first = handle.read(1)
@@ -342,7 +344,7 @@ def read_code(paths: list[str | Path]) -> tuple[list[dict], list[dict]]:
     files, left = code_files(paths)
     out = []
     for path in files:
-        entry = {"path": posix_name(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        entry = {"path": posix_name(path), "sha256": hashlib.sha256(whole(path)).hexdigest()}
         if path.suffix.lower() in CONFIG_SUFFIXES:
             settings = _settings(path)
             if settings is not None:

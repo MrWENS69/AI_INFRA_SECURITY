@@ -5,6 +5,7 @@ with it. The file is now said as not read, and the rest of the project is read."
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 
 import pytest
@@ -121,3 +122,21 @@ def test_a_safetensors_header_of_another_shape_is_said(tmp_path, header):
     raw = header.encode()
     (tmp_path / "m.safetensors").write_bytes(len(raw).to_bytes(8, "little") + raw)
     assert scan_model.scan_file(tmp_path / "m.safetensors")["error"]
+
+
+@pytest.mark.posix("a link to an endless device, which Windows does not have")
+def test_a_link_to_a_device_is_not_read(tmp_path, monkeypatch, capsys):
+    """A repository can hold a link to /dev/zero under the name of any file: `aisec audit ai` took all the memory."""
+    monkeypatch.chdir(tmp_path)
+    for name in ("requirements.txt", "uv.lock", "package-lock.json", "app.py", "model.pkl", "CLAUDE.md", "rows.jsonl"):
+        (tmp_path / name).symlink_to("/dev/zero")
+    os.mkfifo(tmp_path / "poetry.lock")                           # reading a pipe nobody writes to never ends either
+    (tmp_path / "requirements-dev.txt").write_text("openai==1.0.0\n")
+    assert main(["export", "aibom", "--out", "bom.json"]) == 0
+    assert "openai" in (tmp_path / "bom.json").read_text()
+    assert main(["audit", "ai", ".", "--out", "audit"]) in (0, 1)
+    capsys.readouterr()
+    for command in (["paths", "rows.jsonl"], ["research", "sbom", "package-lock.json"], ["scan", "training", "--data", "rows.jsonl"],
+                    ["ingest", "rows.jsonl"], ["run", "-i", "rows.jsonl", "--out", "out", "--kb", "kb.db"]):
+        assert main(command) == 2, command
+        assert "Traceback" not in (said := capsys.readouterr()).err + said.out

@@ -228,7 +228,13 @@ uvx --from "prowler==5.*" prowler aws --output-formats json-ocsf --output-direct
 
 # triage + drift + remediation + report (+ CI gate)
 uv run aisec run -i scans/semgrep.json -i scans/trivy.json -i scans/prowler.ocsf.json --fail-on critical
+
+# or without a file: - is the standard input
+trivy fs --format json . | uv run aisec run -i -
 ```
+
+What a run marks as resolved is told per file, by its name. A report that comes through a pipe has none: it is
+compared with the last run of the same tool. Two reports of one tool about two projects need two files.
 
 Supported inputs (auto-detected): Prowler OCSF/legacy JSON, Semgrep JSON, Trivy JSON, Snyk JSON,
 any SARIF 2.1.0 (CodeQL, Checkov, Gitleaks, Snyk Code/IaC...), garak `report.jsonl`, promptfoo results JSON,

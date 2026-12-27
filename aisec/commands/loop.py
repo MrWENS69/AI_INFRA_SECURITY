@@ -141,7 +141,7 @@ def cmd_ingest(args) -> int:
     from aisec import ingest
     from aisec.core.targets import present
 
-    present(args.files)      # a file that is not there: said in a line, exit 2 (#374)
+    present(f for f in args.files if f != "-")      # a file that is not there: said in a line, exit 2 (#374)
     rows = []
     for path in args.files:
         try:
@@ -518,7 +518,7 @@ def cmd_learn(args) -> int:
 def register(sub) -> None:
     r = sub.add_parser("run", help="one autonomous cycle on scanner outputs")
     r.add_argument("--input", "-i", action="extend", nargs="+", default=[], metavar="FILE",
-                   help="scanner outputs: one or several (scans/*.json), repeatable")
+                   help="scanner outputs: one or several (scans/*.json), repeatable; - is the standard input")
     r.add_argument("--config", "-c")
     r.add_argument("--kb", dest="kb_path")
     r.add_argument("--out", dest="out_dir")

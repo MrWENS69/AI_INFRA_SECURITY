@@ -20,7 +20,7 @@ from urllib.parse import quote
 from aisec.collectors.base import Context, as_list, last_output, register
 from aisec.collectors.images.research import OsvClient, osv_findings, sbom_purls
 from aisec.core.models import findings_document
-from aisec.core.targets import json_of
+from aisec.core.targets import json_of, read_text
 from aisec.ingest import trivy as trivy_parser
 from aisec.ingest.host import running_images
 
@@ -103,9 +103,9 @@ def lockfile_purls(path: str | Path) -> list[str] | None:
     """purls of a lockfile read natively, or None when the format needs `trivy fs`."""
     p = Path(path)
     if p.name == "composer.lock":
-        return composer_purls(json_of(p.read_text(encoding="utf-8")))
+        return composer_purls(json_of(read_text(p)))
     if p.name in ("package-lock.json", "npm-shrinkwrap.json"):
-        return npm_purls(json_of(p.read_text(encoding="utf-8")))
+        return npm_purls(json_of(read_text(p)))
     return None
 
 

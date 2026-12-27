@@ -82,7 +82,7 @@ def _local(repo: str, file: Path, base: Path) -> bool:
 def scan(paths: list[str | Path], exclude: tuple[str, ...] = ()) -> dict:
     files: list[tuple[Path, Path]] = []   # the file, and the folder its relative paths start from
     for p in map(Path, paths):
-        candidates = [p] if p.is_file() else (f for f in p.rglob("*.py") if not SKIP_DIRS & set(f.parts))
+        candidates = [p] if p.is_file() else (f for f in p.rglob("*.py") if f.is_file() and not SKIP_DIRS & set(f.parts))
         for f in candidates:
             rel = f.relative_to(p) if p.is_dir() else f
             if any(rel.match(g) for g in exclude):

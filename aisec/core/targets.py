@@ -11,6 +11,7 @@ from __future__ import annotations
 import codecs
 import json
 import shutil
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -100,10 +101,19 @@ def posix_name(path) -> str:
     return Path(path).as_posix()
 
 
+def whole(path) -> bytes:
+    """All the bytes of a file. NothingThere for a device: a link to /dev/zero, which a repository can hold under the
+    name of any file, has no end and took all the memory."""
+    path = Path(path)
+    if stat.S_ISCHR(mode := path.stat().st_mode) or stat.S_ISBLK(mode):
+        raise NothingThere(f"{path} is a device, not a file")
+    return path.read_bytes()
+
+
 def read_text(path) -> str:
     """The text of a file the user named. What the system refuses keeps its own error; bytes that are no text are said."""
     try:
-        return decoded(Path(path).read_bytes())
+        return decoded(whole(path))
     except UnicodeDecodeError:
         raise BadTarget(f"{path} is not a text file") from None
 
@@ -124,7 +134,9 @@ def read_json(path) -> Any:
     """The JSON of a file a command or a collector was given. NothingThere when it is not there or is not JSON: such
     a file used to be skipped in silence, and what it holds was then "looked up" as nothing (#374)."""
     try:
-        text = decoded(Path(str(path)).expanduser().read_bytes())
+        text = decoded(whole(Path(str(path)).expanduser()))
+    except NothingThere:
+        raise
     except OSError as exc:
         raise NothingThere(f"{path} cannot be read ({exc.strerror or type(exc).__name__})") from None
     except UnicodeDecodeError:

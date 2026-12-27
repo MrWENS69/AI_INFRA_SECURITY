@@ -41,10 +41,12 @@ def purl(ecosystem: str, name: str, version: str | None = None, qualifiers: str 
 
 # ---------------------------------------------------------------- lockfiles
 def _walk(root: Path):
+    """The ordinary files of a project: a link to a device or a named pipe is none, and reading it never ends."""
     for d, dirs, files in os.walk(root):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
         for f in sorted(files):
-            yield Path(d) / f
+            if (path := Path(d) / f).is_file():
+                yield path
 
 
 def lockfiles(root: Path) -> list[Path]:

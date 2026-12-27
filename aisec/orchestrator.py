@@ -143,17 +143,23 @@ class Orchestrator:
         hosts: dict[str, dict] = {}                   # the hosts whose owner said which cloud instance they are
         for path in paths:
             try:
-                batch = ingest.load_file(path, crown_jewels=self.config.crown_jewels)
+                with ingest.at_hand(path) as local:
+                    batch = ingest.load_file(local, crown_jewels=self.config.crown_jewels)
+                    data = None
+                    if local.is_file() and local.suffix == ".json":  # inventories: kept for what needs more than findings
+                        data = ingest.read_json_any(local)
                 findings.extend(batch)
-                self.origins_read.add(origin(path))
+                # what comes through a pipe is known by no name, the next one can be the report of another tool: it is
+                # compared with the last run of its tool, like a file given under a new name (aisec/core/drift.py)
+                name = "standard input" if ingest.unnamed(path) else origin(path)
+                if not ingest.unnamed(path):
+                    self.origins_read.add(name)
                 for f in batch:
-                    self.origin_of.setdefault(f.fingerprint, origin(path))
-                if path.is_file() and path.suffix == ".json":  # inventories: kept for what needs more than findings
-                    data = ingest.read_json_any(path)
-                    if isinstance(data, dict) and data.get("format") == attack_path.FORMAT:
-                        self.inventories.append(data)
-                    elif attack_path.is_host(data) and data.get("cloud_instance"):
-                        hosts[origin(path)] = data
+                    self.origin_of.setdefault(f.fingerprint, name)
+                if isinstance(data, dict) and data.get("format") == attack_path.FORMAT:
+                    self.inventories.append(data)
+                elif attack_path.is_host(data) and data.get("cloud_instance"):
+                    hosts[name] = data
                 log.info("ingested %d findings from %s", len(batch), path)
             except Exception as exc:  # one bad file must not stop the loop
                 errors.append(f"{path}: {exc}")

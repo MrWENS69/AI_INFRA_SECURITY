@@ -25,13 +25,20 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
+import re
+import stat
+import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 
 from aisec import paths as attack_path
 from aisec.core import taxonomy
 from aisec.core.models import Finding
-from aisec.core.targets import decoded
+from aisec.core.targets import decoded, whole
 
 from . import (
     access_log,
@@ -159,7 +166,7 @@ def read_json_any(path: str | Path) -> Any:
         if len(raw) > cloudtrail.MAX_BYTES:
             raise ValueError(f"{path.name}: more than {cloudtrail.MAX_BYTES >> 20} MiB once expanded")
     else:
-        raw = path.read_bytes()
+        raw = whole(path)
     text = decoded(raw).strip()
     if not text:
         return []
@@ -216,7 +223,39 @@ def load_log_folder(path: str | Path) -> list[Finding] | None:
     return None
 
 
+def unnamed(path: str | Path) -> bool:
+    """Whether an input comes through a pipe or the standard input: ``-``, ``/dev/stdin``, ``<(trivy ...)``. It has no
+    name of its own by which the next run knows it."""
+    text = str(path)
+    if text == "-" or re.match(r"/dev/(stdin$|fd/)|/proc/[^/]+/fd/", text):
+        return True
+    try:
+        return stat.S_ISFIFO(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+@contextmanager
+def at_hand(path: str | Path) -> Iterator[Path]:
+    """The path itself, or a copy of what comes through a pipe: a pipe can be read once, and recognizing a format
+    reads the file several times."""
+    if not unnamed(path):
+        yield Path(path)
+        return
+    raw = sys.stdin.buffer.read() if str(path) == "-" else whole(path)
+    with tempfile.TemporaryDirectory(prefix="aisec-") as folder:            # for this account only
+        kind = ".gz" if raw[:2] == b"\x1f\x8b" else ".json" if raw.lstrip()[:1] in (b"{", b"[") else ".log"
+        copy = Path(folder) / f"standard-input{kind}"
+        copy.write_bytes(raw)
+        yield copy
+
+
 def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] | tuple[str, ...] = ()) -> list[Finding]:
+    with at_hand(path) as local:
+        return _load(local, fmt, crown_jewels)
+
+
+def _load(path: Path, fmt: str | None, crown_jewels: list[str] | tuple[str, ...]) -> list[Finding]:
     if custodian.is_custodian_dir(path):  # `custodian run -s <dir>` output is a directory
         return custodian.parse_dir(path)  # cloud resources only: no AI taxonomy
     findings = load_log_folder(path)

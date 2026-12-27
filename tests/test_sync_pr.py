@@ -126,6 +126,7 @@ def writes(state: FakeGitHub) -> list[tuple[str, str]]:
     return [(method, urlsplit(path).path[len(REPO):]) for method, path, _, _ in state.requests if method != "GET"]
 
 
+@pytest.mark.posix("the mode of a file, for a script that runs on GitHub's Linux machines")
 def test_the_pull_request_of_a_synchronisation_is_one_commit_made_through_the_api(tmp_path, github):
     state, url = github({"Formula/tool.rb": b"old formula\n", "CHANGELOG.md": b"# Changelog\n", "README.md": b"readme\n"})
     (tmp_path / "Formula").mkdir()
