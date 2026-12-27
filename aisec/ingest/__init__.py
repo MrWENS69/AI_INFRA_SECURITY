@@ -47,6 +47,7 @@ from . import (
     falco,
     garak,
     gcp,
+    gcp_audit,
     github_posture,
     hf_repo,
     host,
@@ -109,6 +110,7 @@ DETECTORS: list[tuple[str, Callable[[Any], bool], Callable[[Any], list[Finding]]
     ("dns-query-log", dns_query_logs.detect, dns_query_logs.parse),
     ("vpc-flow-log", vpc_flow_logs.detect, vpc_flow_logs.parse),
     ("azure-activity-log", azure_activity.detect, azure_activity.parse),
+    ("gcp-audit-log", gcp_audit.detect, gcp_audit.parse),
     ("llm-gateway", llm_gateway.detect, llm_gateway.parse),
     ("otel-genai", otel_genai.detect, otel_genai.parse),
     ("falco", falco.detect, falco.parse),
@@ -187,7 +189,8 @@ def parse(data: Any, fmt: str | None = None, crown_jewels: list[str] | tuple[str
 LOG_FOLDERS = ((cloudtrail.is_cloudtrail_dir, cloudtrail.parse_dir),
                (dns_query_logs.is_dir, dns_query_logs.parse_dir),
                (vpc_flow_logs.is_dir, vpc_flow_logs.parse_dir),
-               (azure_activity.is_dir, azure_activity.parse_dir))
+               (azure_activity.is_dir, azure_activity.parse_dir),
+               (gcp_audit.is_dir, gcp_audit.parse_dir))
 
 
 def load_log_folder(path: str | Path) -> list[Finding] | None:

@@ -27,10 +27,24 @@ that are written another way than in their record.
 - **`aisec scan training` compares files, not the way their path is written.** A record made with relative paths and a
   collector configured with full paths reported every file as new and as removed, although nothing had changed. (#1)
 - The line `aisec watch` prints for a cycle names every collector that ran; it stopped at six. (#1)
+- **`aisec export ocsf` gives the account and the region of every cloud finding that has them.** Only the account of
+  the ARN was read, and the ARN of a bucket has none: a SIEM query by account dropped the finding. The account the
+  source names (Prowler, Custodian, aisec's own cloud readings and log readers) is now kept with the finding, for Azure
+  subscriptions and GCP projects too, and the region is the one the scanner gives. (#1)
+- In the same export, a resource has a type (`mcp-server`, `workflow`, `package`...) and a finding in a file carries the
+  file as `evidences[].file`; it was only in `unmapped.location`. (#1)
+- An aisec OCSF export read back by aisec keeps the location of a finding whose resource has a region. (#1)
 
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.9.
+- **`aisec ingest` reads Google Cloud Audit Logs, for who runs models on Vertex AI**: an identity refused, a model
+  deployed, the settings of a model changed, and against the days before an identity that never ran a model, a location
+  never used, a jump in use. Written on a published entry of a real call and on Google's documentation; no live project
+  was available. (#545)
+- **`aisec recon gcp` says when nobody records who calls Vertex AI.** Google does not write these entries unless they are
+  turned on: `gcp-vertex-data-access-log-off`, and the identities left out of the log. The inventory needs one more
+  permission for it, `serviceusage.services.get`; without it, the answer is "not known". (#545)
 
 ## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
 

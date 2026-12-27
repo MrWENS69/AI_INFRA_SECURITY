@@ -43,6 +43,7 @@ HOSTS = {
     "storage": "https://storage.googleapis.com/",
     "secretmanager": "https://secretmanager.googleapis.com/",
     "cloudidentity": "https://cloudidentity.googleapis.com/",   # Cloud Identity: who is in a group
+    "serviceusage": "https://serviceusage.googleapis.com/",     # Service Usage: is Vertex AI turned on
 }
 MAX_GROUPS = 50      # groups whose members are read
 MAX_MEMBERS = 500    # members kept per group; a larger group is said to be read in part
@@ -83,7 +84,9 @@ CALLS = {
     "storage.buckets.getIamPolicy": ("GET", "storage/v1/b/{bucket}/iam"),
     "secretmanager.projects.secrets.list": ("GET", "v1/projects/{projectsId}/secrets"),
     "secretmanager.projects.secrets.getIamPolicy": ("GET", "v1/projects/{projectsId}/secrets/{secretsId}:getIamPolicy"),
+    "serviceusage.services.get": ("GET", "v1/{v1Id}/{v1Id1}/services/{servicesId}"),
 }
+VERTEX = "aiplatform.googleapis.com"
 POLICY_VERSION = 3   # the version that shows conditional role bindings
 DENY_KIND = "denypolicies"
 ATTACHMENT = "cloudresourcemanager.googleapis.com/{}"   # full resource name a deny policy is attached to
@@ -100,6 +103,16 @@ def access_token() -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _audit_logs(policy: dict | None) -> list[dict] | None:
+    """The Data Access audit logs an IAM policy turns on (``auditConfigs``): service, type of log, and the identities
+    whose calls are left out. None when the policy could not be read."""
+    if policy is None:
+        return None
+    return [{"service": str(config.get("service") or ""), "type": str(entry.get("logType") or ""),
+             "exempted": sorted(map(str, entry.get("exemptedMembers") or []))}
+            for config in policy.get("auditConfigs") or [] for entry in config.get("auditLogConfigs") or []]
 
 
 def _bindings(policy: dict | None, now: datetime | None = None) -> list[dict]:
@@ -427,7 +440,8 @@ class GcpRecon:
                            else ("crm3.organizations.getIamPolicy", "organizationsId"))
             policy = self._call(method, {key: ident}, body={"options": {"requestedPolicyVersion": POLICY_VERSION}})
             out.append({"type": kind, "id": ident,
-                        "bindings": None if policy is None else _bindings(policy, self.now)})
+                        "bindings": None if policy is None else _bindings(policy, self.now),
+                        "audit_logs": _audit_logs(policy)})
         return out
 
     def _deny_policies(self, levels: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
@@ -488,12 +502,15 @@ class GcpRecon:
         settings = self._firewall_policies(instances)
         self._tag_rules(instances, settings)
         self._associations(ancestors, settings)
+        vertex = self._call("serviceusage.services.get", {"v1Id": "projects", "v1Id1": self.project, "servicesId": VERTEX})
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
                "ancestors": ancestors, "deny_policies": deny,
                # what applies to the project but could not be read: the graph is an upper or a lower bound there
                "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
                + [f"deny policies of {label}" for label in deny_unread],
+               # who calls a model on Vertex AI is only written when someone turned the Data Access logs on
+               "audit_logs": _audit_logs(policy), "vertex_ai": str(vertex.get("state") or "") if vertex else None,
                "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
                "firewalls": self._firewalls(), "firewall_policies": settings,
                "instances": instances, "gke_clusters": self._clusters(),

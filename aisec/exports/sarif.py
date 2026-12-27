@@ -58,19 +58,25 @@ def _line(path: Path, finding: dict) -> int:
     return text.count("\n", 0, at) + 1
 
 
-def _file_location(finding: dict, root: Path) -> tuple[str, int] | None:
-    """(path relative to the repository, line) when the finding points at a file inside it. A relative path is looked
-    for under the root, then under the current folder: a scan writes the paths it was given."""
+def named_places(finding: dict) -> list[tuple[str, int]]:
+    """(what may be the path of a file, line or 0) in the location of a finding, then in its resource."""
+    out = []
     for value in (finding.get("location") or "", finding.get("resource") or ""):
         value = re.sub(r"^(workflow|mcp-config|mcp-server|agent-settings):", "", value).split("#")[0]
         m = re.match(r"^(.+?)(?::(\d+))?$", value.strip())
-        if not m or not m.group(1):
-            continue
-        for path in dict.fromkeys((root / m.group(1), Path(m.group(1)))):      # an absolute path stays itself
+        if m:
+            out.append((m.group(1), int(m.group(2) or 0)))
+    return out
+
+
+def _file_location(finding: dict, root: Path) -> tuple[str, int] | None:
+    """(path relative to the repository, line) when the finding points at a file inside it. A relative path is looked
+    for under the root, then under the current folder: a scan writes the paths it was given."""
+    for name, line in named_places(finding):
+        for path in dict.fromkeys((root / name, Path(name))):      # an absolute path stays itself
             try:
                 if path.is_file():
-                    inside = path.resolve().relative_to(root.resolve()).as_posix()
-                    return inside, int(m.group(2) or 0) or _line(path, finding)
+                    return path.resolve().relative_to(root.resolve()).as_posix(), line or _line(path, finding)
             except (ValueError, OSError):
                 continue
     return None

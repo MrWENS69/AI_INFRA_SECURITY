@@ -206,7 +206,8 @@ class _Flows:
         if key not in self.reached:
             self.reached[key] = {"accepted": {}, "refused": {}, "answered": {}, "bytes_in": 0, "bytes_out": 0,
                                  "opened": False, "syn_ack": False, "first": 0, "last": 0,
-                                 "instance": r.get("instance-id", "-"), "network": r.get("vpc-id", "-")}
+                                 "instance": r.get("instance-id", "-"), "network": r.get("vpc-id", "-"),
+                                 "account": r.get("account-id", "")}
         return self.reached[key]
 
 
@@ -275,6 +276,7 @@ def _findings(flows: _Flows) -> list[Finding]:
             source=SOURCE, rule_id="flow-ai-service-reached-from-internet", cloud="aws", category="network",
             severity=Severity.HIGH if both_ways else Severity.MEDIUM, resource=f"{interface}/{address}:{port}",
             location=seen["network"] if seen["network"] not in ("-", "") else "", title=title,
+            account=seen["account"] if seen["account"].isdigit() else "",
             description=f"{how} {service} is meant to be called from inside: most of these services have no "
                         "authentication of their own, so whoever reaches the port runs models, reads what is stored "
                         "or executes code, depending on the service. The port is the service's usual one: check "
@@ -295,7 +297,7 @@ def _findings(flows: _Flows) -> list[Finding]:
     if flows.skipped:
         out.append(Finding(
             source=SOURCE, rule_id="not-tested:flow-skipped", severity=Severity.INFO, resource="vpc-flow-log",
-            cloud="aws", category="network", location=flows.account,
+            cloud="aws", category="network", location=flows.account, account=flows.account,
             title=f"VPC Flow Logs: records were skipped in {sum(flows.skipped.values())} interval(s) on "
                   f"{len(flows.skipped)} interface(s)",
             description="AWS marks an interval SKIPDATA when some of its records were not written (an internal "

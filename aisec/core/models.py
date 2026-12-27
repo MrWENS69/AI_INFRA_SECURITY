@@ -98,6 +98,7 @@ class Finding:
     validated: bool = False     # confirmed dynamically (fuzzing / lab validation)
     tags: list[str] = field(default_factory=list)
     raw: dict = field(default_factory=dict, repr=False)
+    account: str = ""           # AWS account, Azure subscription or GCP project, when the source names it
 
     @property
     def fingerprint(self) -> str:

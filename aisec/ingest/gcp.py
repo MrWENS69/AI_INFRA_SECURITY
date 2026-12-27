@@ -44,6 +44,44 @@ def _in_range(port: str, spec: str) -> bool:
         return False
 
 
+def _vertex_logs(gcp: dict, project: str, add) -> None:
+    """Is a call to a model on Vertex AI written anywhere? Google does not write Data Access entries unless someone
+    turned them on, on the project or above it: "the resulting configuration is the union of the configurations"."""
+    if gcp.get("vertex_ai", "") in ("", "DISABLED"):   # not used, or an inventory older than this check
+        return
+    where = f"project {project}"
+    levels = [(where, gcp.get("audit_logs")),
+              *((f"{a.get('type')} {a.get('id')}", a.get("audit_logs")) for a in gcp.get("ancestors") or [])]
+    on = [entry for _, entries in levels for entry in entries or []
+          if entry.get("type") == "DATA_READ" and entry.get("service") in ("aiplatform.googleapis.com", "allServices")]
+    unread = [name for name, entries in levels if entries is None]
+    fix = ("Turn on the Data Access audit logs, type DATA_READ, for aiplatform.googleapis.com on the project (auditConfigs "
+           "of its IAM policy). They are billed by volume; they hold who, when, from where and which model, never the "
+           "prompt nor the answer. aisec ingest then reads them.")
+    if on:
+        exempted = sorted({member for entry in on for member in entry.get("exempted") or []})
+        if exempted:
+            add("gcp-vertex-data-access-log-exempted", Severity.LOW,
+                f"The calls of {len(exempted)} identity(ies) to Vertex AI models are left out of the audit logs",
+                f"Data Access logs are on, except for {', '.join(exempted[:5])}{' and more' if len(exempted) > 5 else ''}: "
+                "what these identities, or someone using them, run on Vertex AI is written nowhere.", where,
+                "Remove the exemption unless its volume is the reason for it and the identity cannot be used from "
+                "elsewhere.", category="llm")
+    elif unread or gcp["vertex_ai"] is None:
+        add("not-tested:gcp-vertex-data-access-log", Severity.INFO,
+            f"Not known: whether calls to Vertex AI models are recorded in project {project}",
+            ("Whether the project uses Vertex AI could not be read. " if gcp["vertex_ai"] is None else "")
+            + (f"The IAM policy of {', '.join(unread)} could not be read, and the logs may be turned on there."
+               if unread else ""), where,
+            "Run the inventory with an identity that may read them (serviceusage.services.get on the project, getIamPolicy "
+            "on the levels above it).", category="llm")
+    else:
+        add("gcp-vertex-data-access-log-off", Severity.MEDIUM, "Calls to Vertex AI models are not recorded",
+            f"Vertex AI is turned on in project {project}, and nothing turns on its Data Access audit logs (DATA_READ), on "
+            "the project or above it. Google writes them only on request: nobody can tell who ran which model, and stolen "
+            "credentials used on it leave no trace but the bill.", where, fix, category="llm")
+
+
 def parse(inv: dict) -> list[Finding]:
     gcp = _gcp(inv)
     if not gcp:
@@ -55,7 +93,7 @@ def parse(inv: dict) -> list[Finding]:
     def add(rule, sev, title, text, res, fix, category="iam", public=False):
         out.append(Finding(source="recon-gcp", rule_id=rule, title=title, severity=sev, resource=res,
                            location=project, category=category, description=text, remediation=fix, cloud="gcp",
-                           public=public, tags=["gcp"]))
+                           account=project, public=public, tags=["gcp"]))
 
     for rule in gcp.get("firewalls", []):
         if rule.get("direction", "INGRESS") != "INGRESS" or rule.get("disabled") or \
@@ -123,6 +161,7 @@ def parse(inv: dict) -> list[Finding]:
                 f"bucket {b['name']}", "Remove the public members and enforce public access prevention on the "
                 "bucket (or on the organization).", category="data", public=True)
 
+    _vertex_logs(gcp, project, add)
     if gcp.get("not_read"):
         add("gcp-policy-not-read", Severity.LOW,
             f"{len(gcp['not_read'])} IAM polic{'ies' if len(gcp['not_read']) > 1 else 'y'} above project {project} "

@@ -1450,6 +1450,11 @@ note: deny rule not applied (the paths are shown as if it did not exist): no-ser
   `gcp-policy-not-read`): the paths are then computed without it. A deny rule with a condition on resource tags,
   or whose exceptions name a group, is not applied and listed (`gcp-deny-rule-not-applied`): the paths stay an
   upper bound. A principal denied only as a member of a group is not known to be denied.
+- **Are the calls to Vertex AI recorded?** When the service is turned on in the project and no Data Access audit log
+  (`DATA_READ`) covers it, on the project or above it, `gcp-vertex-data-access-log-off` says that nobody can tell who ran
+  which model; identities left out of the log are listed (`gcp-vertex-data-access-log-exempted`). A level that could not
+  be read makes it not known, never off. It needs `serviceusage.services.get`. The entries are read by
+  [aisec ingest](#cloud-audit-logs-google-cloud-audit-logs-for-vertex-ai).
 
 Reading above the project needs the permissions `resourcemanager.folders.getIamPolicy` and
 `resourcemanager.organizations.getIamPolicy` on those levels, and `iam.denypolicies.list` / `iam.denypolicies.get`
@@ -4264,11 +4269,15 @@ Sentinel and Google SecOps ingest:
 | title, description, category, source | `finding_info.title` / `desc` / `types` / `data_sources`, `message` |
 | rule | `finding_info.analytic` (type Rule) |
 | severity, P0-P3 priority, triage score | `severity_id`, `risk_level_id` (`is_alert` for P0 / P1), `risk_score` |
-| resource | `resources` (an ARN gives its service and partition) |
-| AWS account and region (from the ARN or the location) | `cloud` (the cloud profile, listed in `metadata.profiles`) |
+| resource | `resources`: `type` is the service of an ARN, `file`, `package`, or the kind aisec names it with (`mcp-server`, `workflow`, `k8s Pod`) |
+| file of a finding in a file | `evidences[].file` (`name`, `path`); the line stays in `unmapped.location` |
+| account, region | `cloud` (the cloud profile, listed in `metadata.profiles`): `account.uid` is the AWS account, the Azure subscription or the GCP project the source names, then the account of the ARN. `region` is the one the scanner gives, `global` included |
 | CVEs, fix available | `vulnerabilities[].cve.uid`, `is_fix_available` |
 | remediation, references | `remediation.desc` / `references` |
 | location, reasons, tags | `unmapped` |
+
+An account is not guessed: when neither the source nor the ARN names it, `cloud.account` is left out. A finding
+recorded by v0.7.9 or before has no account of its own until it is seen again.
 
 Exported findings are the open ones of the cycle (`status` New); raw scanner data is not exported. Every event is
 validated in the tests against the official schemas of schema.ocsf.io (with and without the cloud profile,
@@ -4420,8 +4429,8 @@ A log file (`{"Records": [...]}`, gzip or not), a folder of them, one record per
 - **The same events as the Sigma rules** of `aisec export sigma` (model access switched on, invocation logging
   deleted), read from one table: aisec reads the log itself, or your SIEM does.
 - Records with no call to Bedrock are said as not judged (`not-tested:aws-bedrock-no-record`).
-- Not read yet: the operations of agents (data events, recorded only when a trail asks for them), and the audit
-  logs of Vertex AI (#545). The Azure side is below.
+- Not read yet: the operations of agents (data events, recorded only when a trail asks for them). The Azure and the
+  Google Cloud sides are below.
 - **Verified on** the three example records of AWS's documentation and on the record of the published incident.
   No live account was available: the sequences of the tests are built from those records.
 
@@ -4465,10 +4474,43 @@ storage account or an event hub (`{"records": [...]}`).
 - **Verified on** the two example entries of Microsoft's schema page, neither of which is about an AI account: the
   cases are built from them with the operations of Microsoft's own list. No live subscription was available.
 
+### Cloud audit logs: Google Cloud Audit Logs, for Vertex AI
+
+Google records a call to a model on Vertex AI (Gemini, and the partner models it serves) as a Data Access entry: who,
+when, from which address, which model, in which location. It holds no prompt and no answer. **It is off by
+default**: Google writes these entries only when someone turned them on. `aisec recon gcp` says so when a project that
+uses Vertex AI records nothing (`gcp-vertex-data-access-log-off`).
+
+```bash
+gcloud logging read 'protoPayload.serviceName="aiplatform.googleapis.com"' --freshness=7d --format=json > vertex.json
+uv run aisec ingest vertex.json
+uv run aisec ingest ./cloudaudit.googleapis.com/        # or the folder a log sink writes to a bucket
+```
+
+| Rule | What the entries show | Severity |
+|---|---|---|
+| `gcp-vertex-invocation-denied` | an identity that may not run models tried to | low or medium |
+| `gcp-vertex-model-deployed` | a model was deployed on an endpoint | medium |
+| `gcp-vertex-model-settings-changed` | the settings of a publisher model were changed: they hold the record of its requests and answers, and the entry does not say whether it was turned on or off | medium |
+| `gcp-vertex-new-identity` | an identity that never ran a model started to, in the last day of the entries | medium |
+| `gcp-vertex-new-location` | models were run in a location the project never used for it | medium |
+| `gcp-vertex-usage-jump` | one identity's calls in an hour, far above its own busiest earlier hour | medium |
+
+- **The name of an operation is compared without its version**: `google.cloud.aiplatform.v1.PredictionService.GenerateContent`
+  from one client is `...v1beta1...` or `...internal...` from another. Counting the tokens of a request is not a call.
+- **A streamed call is written twice**, when it starts and when it ends: it counts once.
+- **What is new** follows the same rules as for Amazon Bedrock above: three days of history before the last day, less is
+  said (`not-tested:gcp-vertex-history`), and the thresholds are not calibrated on a real project.
+- **No call in the file is not a pass** (`not-tested:gcp-vertex-no-call`): nobody ran a model, or nobody would know.
+- **Privacy**: the request, the answer and the name of a service account key are never copied.
+- **Verified on** one published entry of a real call, and on the names of the methods in Google's client library. No
+  published entry was found for a deployed model, a changed setting or a refused call: those three follow the documented
+  shape. No live project was available: if you have one, ticket #583 is where to say what aisec missed.
+
 **In the always-on mode.** A bucket of cloud logs is synced to a folder with the cloud's own tool, and a
 `cloud-logs` collector reads that folder at each run. It takes a folder of CloudTrail files, of DNS query logs, of
-VPC Flow Logs (the network logs are described below) or of exported Azure Activity log files, one kind of log per
-folder:
+VPC Flow Logs (the network logs are described below), of exported Azure Activity log files or of Google Cloud audit log
+files, one kind of log per folder:
 
 ```bash
 aws s3 sync s3://<bucket>/AWSLogs/123456789012/CloudTrail/ /var/lib/aisec/logs/cloudtrail/     # from a timer or cron

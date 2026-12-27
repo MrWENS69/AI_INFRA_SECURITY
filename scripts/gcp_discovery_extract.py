@@ -29,6 +29,7 @@ APIS = {
     "crm3": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",   # folders, organizations
     "iam2": "https://iam.googleapis.com/$discovery/rest?version=v2",                    # deny policies
     "cloudidentity": "https://cloudidentity.googleapis.com/$discovery/rest?version=v1",   # who is in a group
+    "serviceusage": "https://serviceusage.googleapis.com/$discovery/rest?version=v1",     # is a service turned on
 }
 # every call the collector makes: list / get, and getIamPolicy (a read, although two of them are POST)
 METHODS = {
@@ -47,14 +48,17 @@ METHODS = {
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
     # the direct members of the groups the bindings name (the transitive search needs an Enterprise edition)
     "cloudidentity": ["groups.lookup", "groups.memberships.list"],
+    "serviceusage": ["services.get"],
 }
 # schemas whose fields are kept, with the fields the collector reads (everything else is dropped from the extract)
 SCHEMAS = {
     "iam": {"ListServiceAccountsResponse": None, "ServiceAccount": None, "ListServiceAccountKeysResponse": None,
             "ServiceAccountKey": None, "Policy": None, "Binding": None, "Expr": None, "Role": None},
     "crm": {"Project": ["projectId", "projectNumber", "name", "lifecycleState"], "Policy": None, "Binding": None,
+            "AuditConfig": None, "AuditLogConfig": None,
             "Expr": None, "GetAncestryResponse": None, "Ancestor": None, "ResourceId": None},
-    "crm3": {"Policy": None, "Binding": None, "Expr": None},
+    "crm3": {"Policy": None, "Binding": None, "Expr": None, "AuditConfig": None, "AuditLogConfig": None},
+    "serviceusage": {"GoogleApiServiceusageV1Service": ["name", "parent", "state"]},
     "iam2": {"GoogleIamV2ListPoliciesResponse": None, "GoogleIamV2Policy": None, "GoogleIamV2PolicyRule": None,
              "GoogleIamV2DenyRule": None, "GoogleTypeExpr": None},
     "compute": {"FirewallList": ["items", "nextPageToken", "id", "kind"],

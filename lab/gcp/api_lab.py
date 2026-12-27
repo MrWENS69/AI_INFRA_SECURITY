@@ -89,6 +89,9 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
     return [
         ("GET", re.compile(rf"/v1/projects/{p}"), lambda m, q: s["project"]),
         ("POST", re.compile(rf"/v1/projects/{p}:getIamPolicy"), lambda m, q: s["projectPolicy"]),
+        ("GET", re.compile(rf"/v1/projects/{p}/services/([^/]+)"), lambda m, q: {
+            "name": f"projects/{number}/services/{m.group(1)}", "parent": f"projects/{number}",
+            "state": "ENABLED" if m.group(1) in s.get("enabledServices", []) else "DISABLED"}),
         ("POST", re.compile(rf"/v1/projects/{p}:getAncestry"),
          lambda m, q: s.get("ancestry") or {"ancestor": [{"resourceId": {"type": "project", "id": project}}]}),
         ("POST", re.compile(r"/v3/folders/([^/:]+):getIamPolicy"), above("folders")),

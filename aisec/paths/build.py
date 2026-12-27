@@ -81,6 +81,7 @@ def inventory_findings(inv: dict, crown_jewels: list[str] | tuple[str, ...] = ()
             description=steps,
             remediation="Break the chain at any step (the first one is usually cheapest): " + "; ".join(fixes),
             cloud=inv.get("cloud", "aws"),
+            account=str(inv.get("account") or inv.get("project") or inv.get("subscription") or ""),
             public=True,
             # replayed on a lab end to end, with at least one step exercised (not only read from the configuration)
             validated=bool((validation.get(" -> ".join(p.nodes)) or {}).get("dynamic")),
