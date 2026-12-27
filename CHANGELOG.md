@@ -34,9 +34,28 @@ that are written another way than in their record.
 - In the same export, a resource has a type (`mcp-server`, `workflow`, `package`...) and a finding in a file carries the
   file as `evidences[].file`; it was only in `unmapped.location`. (#1)
 - An aisec OCSF export read back by aisec keeps the location of a finding whose resource has a region. (#1)
+- **`aisec mcp-gateway --confirm` works with a client of MCP protocol 2026-07-28.** Such a client says what it can do in
+  each request, no longer at the start: the gateway answered that it "cannot ask its user" and refused every call to a
+  tool with a confirmation. The question is now the result of the call, as that protocol has it. Found and tested with
+  Claude Code 2.1.358, over stdio and HTTP. (#1)
+- **The gateway screens all the text a server gives the model**, to its end: long and deeply nested results, links and
+  embedded files, the messages of errors, resources, the server's `instructions`. (#1)
+- **With `--on-injection warn`, the warning reaches the model.** It was put in a part of the result that a client with a
+  structured result does not show. (#1)
+- The gateway only passes an answer that matches a request, and checks it as an answer to that request, also when
+  several clients use one HTTP gateway. (#1)
+- In HTTP mode, the text of event streams keeps its characters outside ASCII, an event is passed as soon as it arrives,
+  the `Mcp-*` headers of the protocol reach the server, and an answer that cannot be used is told to the client. (#1)
+- `--trust-on-first-use` covers every page of a list of tools that comes in several pages. (#1)
+- `aisec scan mcp` reads tool descriptions and schemas to their end, at any depth, and properties that carry the name of
+  a schema keyword. A long run of spaces no longer slows the prompt-injection patterns down. (#1)
 
 ### Changed
 
+- **`aisec mcp-gateway` refuses what it cannot check.** A line of a stdio server that is not a message, an answer nobody
+  asked for (`mcp-gateway-answer-unmatched`, low), an HTTP request from a web page of another host, and one whose
+  headers contradict its body are no longer passed on. In `warn` mode a flagged result is passed as text, without its
+  structured form, and tools are listed without their output schema. (#1)
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.9.
 - **`aisec ingest` reads Google Cloud Audit Logs, for who runs models on Vertex AI**: an identity refused, a model
   deployed, the settings of a model changed, and against the days before an identity that never ran a model, a location

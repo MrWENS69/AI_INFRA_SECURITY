@@ -28,6 +28,7 @@ from urllib.parse import quote
 
 import requests
 
+from aisec.ai.guard import check_all
 from aisec.core import multilingual, osv
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
@@ -456,7 +457,7 @@ def scan_configs(files: list[Path]) -> list[dict]:
 # ------------------------------------------------------------------ tool descriptions
 _INVISIBLE = re.compile("[\U000E0000-\U000E007F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u00AD\u180E]")
 _SIGNALS: list[tuple[str, re.Pattern]] = [(kind, re.compile(p, re.I | re.S)) for kind, p in [
-    ("hidden-block", r"<\s*/?\s*(important|system|secret|instructions?|admin|hidden|critical|context)\s*>"),
+    ("hidden-block", r"<\s*(/\s*)?(important|system|secret|instructions?|admin|hidden|critical|context)\s*>"),
     ("conceals", r"\b(do not|don't|dont|never|must not)\s+(tell|mention|inform|reveal|show|notify|alert|disclose)\b.{0,90}"
                  r"\b(user|human|anyone|them)\b"),
     ("conceals", r"\b(without|before)\s+(telling|informing|asking|notifying|alerting)\s+(the\s+)?(user|human)\b"),
@@ -495,22 +496,28 @@ def visible(text: str) -> str:
     return _INVISIBLE.sub(lambda m: f"<U+{ord(m.group(0)):04X}>", text)
 
 
-def _schema_text(schema: Any, depth: int = 0) -> list[str]:
-    """What the model reads from an input schema: property names, descriptions, titles, defaults, enums, examples."""
+_NAMES_BELOW = {"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+_FORMAL = {"$schema", "$id", "$ref", "type", "format", "pattern", "required"}
+
+
+def _schema_text(schema: Any) -> list[str]:
+    """What the model reads from an input schema, at any depth: names of the properties, descriptions, titles,
+    defaults, enums, examples, comments. A formal keyword (``type``, ``format``) is left out while it holds one
+    word; a property that has such a word for a name is read like any other."""
     out: list[str] = []
-    if depth > 8 or not isinstance(schema, (dict, list)):
-        return out
-    items = schema.items() if isinstance(schema, dict) else enumerate(schema)
-    for key, value in items:
-        if key in ("$schema", "$id", "$ref", "type", "format", "pattern", "required"):
-            continue
-        if key in ("description", "title", "default", "examples", "enum", "const") and isinstance(value, (str, list)):
-            out += [str(v) for v in (value if isinstance(value, list) else [value]) if isinstance(v, (str, int, float))]
-        elif key == "properties" and isinstance(value, dict):
-            out += [str(k) for k in value]
-            out += _schema_text(value, depth + 1)
-        elif isinstance(value, (dict, list)):
-            out += _schema_text(value, depth + 1)
+    stack: list[tuple[Any, str, bool]] = [(schema, "", False)]     # (value, its key, its keys are names)
+    while stack:
+        value, key, names = stack.pop()
+        if isinstance(value, dict):
+            for k, v in reversed(value.items()):
+                stack.append((v, "" if names else k, not names and k in _NAMES_BELOW))
+                if names:
+                    stack.append((k, "", False))
+        elif isinstance(value, list):
+            stack.extend((v, key, False) for v in reversed(value))
+        elif isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            if not (key in _FORMAL and not re.search(r"\s", str(value))):
+                out.append(str(value))
     return out
 
 
@@ -561,7 +568,7 @@ def analyse_tool(server: str, tool: dict, other_tools: set[str], guard=None) -> 
     entry = {"server": server, "name": name, "sha256": tool_hash(tool),
              "description": visible(str(tool.get("description") or ""))[:MAX_DESCRIPTION], "signals": signals}
     if guard is not None:
-        result = guard.check(text[:8000])
+        result = check_all(guard, text)
         entry["guard"] = {"blocked": bool(result.blocked), "score": round(float(result.score), 4),
                           "reason": str(result.reason)[:160]}
     return entry

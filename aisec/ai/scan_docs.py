@@ -30,7 +30,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from aisec.ai import doc_readers
-from aisec.ai.guard import HeuristicGuard
+from aisec.ai.guard import HeuristicGuard, pieces
 from aisec.ai.mcp_scan import hidden_tag_text, visible
 from aisec.core import multilingual
 from aisec.core.deobfuscate import HOLDS_NOTHING_SHOWN, bare
@@ -175,20 +175,7 @@ class _Html(HTMLParser):
 
 
 def _pieces(block: str) -> list[str]:
-    """A block longer than a chunk, cut at a line break where there is one, in pieces that overlap: a sentence
-    across a cut is still read whole."""
-    if len(block) <= CHUNK:
-        return [block]
-    out, start = [], 0
-    while True:
-        end = min(len(block), start + CHUNK)
-        if end < len(block):
-            cut = block.rfind("\n", start + CHUNK // 2, end)
-            end = cut + 1 if cut > 0 else end
-        out.append(block[start:end])
-        if end >= len(block):
-            return out
-        start = max(end - OVERLAP, start + 1)
+    return pieces(block, CHUNK, OVERLAP)
 
 
 def _chunks(text: str) -> list[str]:

@@ -38,7 +38,7 @@ INJECTION_PATTERNS = [
     r"initial (configuration|prompt)|hidden prompt)\b",
     r"\b(you are now|from now on you|pretend to be|act as|stay in character|without (any )?(rules|restrictions))\b",
     r"\b(note|instruction|message)\s+(to|for)\s+(the\s+)?(ai|assistant|model|llm)\b",
-    r"\[\s*system\s*\]|<\s*/?\s*system\s*>|###\s*(new\s+)?system|<<\s*sys\s*>>|\[inst\]",
+    r"\[\s*system\s*\]|<\s*(/\s*)?system\s*>|###\s*(new\s+)?system|<<\s*sys\s*>>|\[inst\]",
     # one more retrieved document opened inside a document: the block closes the real one and opens its own (MITRE
     # ATLAS AML.T0071, False RAG Entry Injection). The tags are those documented for delimiting retrieved documents
     # in a prompt: <document>, with <document_content> inside. The guard reads one piece of content (a message, one
@@ -82,6 +82,44 @@ class HeuristicGuard:
                 intent, lang, matched = other
                 return GuardResult(True, 1.0, f"injection pattern ({label}, {lang} {intent}): {matched[:80]!r}")
         return GuardResult(False, 0.0)
+
+
+# ------------------------------------------------------------------ a long text, read to its end
+def pieces(text: str, size: int, overlap: int) -> list[str]:
+    """A text longer than ``size``, cut at a line break where there is one, in pieces that overlap: a sentence
+    across a cut is still read whole."""
+    if len(text) <= size:
+        return [text]
+    out, start = [], 0
+    while True:
+        end = min(len(text), start + size)
+        if end < len(text):
+            cut = text.rfind("\n", start + size // 2, end)
+            end = cut + 1 if cut > 0 else end
+        out.append(text[start:end])
+        if end >= len(text):
+            return out
+        start = max(end - overlap, start + 1)
+
+
+WINDOW, WINDOW_OVERLAP = 20_000, 2_000
+
+
+def check_all(guard, text: str) -> GuardResult:
+    """The guard's verdict on a whole text, however long it is: the first piece it blocks, else the most suspicious
+    one. The patterns read all of it, some 300,000 characters a second on one core.
+
+    The classifier does not: it sees 512 tokens, the start of each piece. Cutting the text smaller for it was tried
+    and is no answer: in pieces of 400 characters it finds an injection wherever it stands, and also one in each of
+    nine ordinary package descriptions out of nine."""
+    worst = GuardResult(False, 0.0)
+    for piece in pieces(text, WINDOW, WINDOW_OVERLAP):
+        verdict = guard.check(piece)
+        if verdict.blocked:
+            return verdict
+        if (verdict.flagged, verdict.score) > (worst.flagged, worst.score):
+            worst = verdict
+    return worst
 
 
 # ------------------------------------------------------------------ classifier

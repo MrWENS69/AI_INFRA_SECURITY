@@ -182,8 +182,8 @@ did not let you find.
 
 ## 7. The MCP gateway with a real AI client
 
-**Why**: the gateway was tested with the MCP Python SDK client, not with Claude Desktop, Claude Code, Cursor or VS
-Code.
+**Why**: the gateway was tested with the MCP Python SDK client and with Claude Code 2.1.358, not with Claude Desktop,
+Cursor or VS Code.
 
 ```bash
 uv run aisec scan mcp --user-configs                      # review your MCP servers first

@@ -18,7 +18,7 @@ def cmd_mcp_gateway(args) -> int:
             print("give the server command after --, or --upstream <url> for a remote server", file=sys.stderr)
             return 2
         gateway = mcp_gateway.Gateway(args.name, pins, get_guard(args.guard), args.on_injection, args.log,
-                                      args.trust_on_first_use)
+                                      args.trust_on_first_use, confirm_timeout=args.confirm_timeout)
         if args.upstream:
             from aisec.core.scope import ScopeError
 
@@ -79,7 +79,8 @@ def register(sub) -> None:
     mg.add_argument("--scope", action="append", default=[], help="run --upstream: non-lab host you may reach")
     mg.add_argument("--authorized", action="store_true", help="run --upstream: you may use this remote server")
     mg.add_argument("--confirm-timeout", type=float, default=300.0,
-                    help="run --upstream: seconds a call waits for the user's confirmation")
+                    help="run: seconds the user has to answer a confirmation (over stdio, with a client of a "
+                         "protocol before 2026-07-28, the call waits as long as it takes)")
     mg.add_argument("--tool", action="append", default=[], help="approve: tool to approve (repeatable)")
     mg.add_argument("--all", action="store_true", help="approve: every pending tool of the server")
     mg.add_argument("--tools", help="pin: saved tools/list result to approve as reviewed")

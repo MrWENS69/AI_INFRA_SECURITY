@@ -3786,7 +3786,17 @@ uv run aisec mcp-gateway run --pins mcp-pins.json --name docs --upstream https:/
 - `tools/call` of a tool that is not approved: refused by the gateway, the server never sees it.
 - Tool results: the prompt-injection guard and the invisible-text check run on what the tool returns (indirect
   injection from a web page, an issue, a file). `--on-injection block` (default) withholds the result and tells the
-  agent why; `warn` passes it with a warning in front.
+  agent why; `warn` passes it with a warning in front. The whole result is read, to its end: text, structured
+  content, embedded resources and links. In `warn` mode a flagged result is passed as text only, and tools are listed
+  without their output schema: a client that has a structured result shows the model that alone, so the warning was
+  not read (seen with Claude Code 2.1.358).
+- The other texts a server gives the model go through the same checks: the messages of its errors, its resources and
+  their list, its `instructions`. `policy --tool resources/read --no-screen` leaves one method out, like a tool. The
+  text of a prompt (`prompts/get`) is an instruction by nature and is passed as it is.
+- An answer that matches no request of the client is not passed on: nothing says what it answers, so it cannot be
+  checked. Logged as `answer-unmatched`, reported as `mcp-gateway-answer-unmatched` (low).
+- In HTTP mode, a request that a web page of another host sends (`Origin`) is refused with 403, and one whose
+  `Mcp-Method` or `Mcp-Name` header says something else than its body with 400.
 - Every decision goes to the log (`aisec-mcp-gateway/1` events: tool names, hashes, the guard's reason; never
   arguments or results), ingested by `aisec run -i` or followed by a `mcp-gateway-log` collector in `aisec watch`.
 
@@ -3813,11 +3823,14 @@ uv run aisec mcp-gateway policy --pins mcp-pins.json --name docs --tool search -
   cannot have the user asked more often than the tool may be called. Past the limit the call is refused without a
   question, and reported as `mcp-gateway-confirmation-flood`.
 - `--confirm`: the gateway holds the call and asks the user through the client (MCP elicitation, "The agent wants to
-  call create_issue with {...}. Allow this call?"); the call is sent only if the user allows it. A client without
-  elicitation support gets an error instead of an unconfirmed call. In HTTP mode (`--upstream`) the call is held on
-  an event stream opened for that request: the question goes out on it, the client posts the answer separately, and
-  the result comes back on the same stream. A client that does not accept an event stream, a batch, or no answer
-  within `--confirm-timeout` seconds (300) gets the error instead.
+  call create_issue with {...}. Allow this call?"); the call is sent only if the user allows it. The question says how
+  many characters of the arguments it does not show. A client without elicitation support gets an error instead of an
+  unconfirmed call. With a client of protocol 2026-07-28 the question is the result of the call (`input_required`),
+  over stdio and HTTP alike: the client sends the call again with the answer, which is good once, for the same tool
+  with the same arguments, for `--confirm-timeout` seconds (300). With a client of an earlier protocol, in HTTP mode
+  (`--upstream`), the call is held on an event stream opened for that request: the question goes out on it, the client
+  posts the answer separately, and the result comes back on the same stream. A client that does not accept an event
+  stream, a batch, or no answer in time gets the error instead.
 - `--no-screen`: skip the result screening for a tool whose output is trusted.
 - Credentials in the arguments of a call (a private key, a cloud / GitHub / Slack / OpenAI / Anthropic token, a JWT,
   a `KEY=value` secret, a URL with a password or a secret parameter) stop the call by default: the usual end of a
@@ -3827,7 +3840,9 @@ uv run aisec mcp-gateway policy --pins mcp-pins.json --name docs --tool search -
 Tested with the official SDK client through the gateway: against the poisoned lab server (`--stdio`), three
 poisoned tools withheld, the injected page returned by `fetch_page` withheld, the rug pull of `word_count` caught;
 against the reference `mcp-server-time`, every message passes unchanged. The HTTP mode was tested the same way
-against the lab server in both of its response modes (event stream and JSON).
+against the lab server in both of its response modes (event stream and JSON). Tested with Claude Code 2.1.358 too, over
+stdio and HTTP, with a local stand-in for the model: approved tools only, results screened, and a call confirmed,
+refused and cancelled by the user.
 
 ## 27. Model files that run code when loaded (`aisec scan model`)
 
