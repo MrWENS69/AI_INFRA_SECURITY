@@ -337,8 +337,8 @@ def cmd_scan_agents(args) -> int:
     inv = scan_agents.scan(args.paths or ["."])
     out = _write(args.out, inv)
     findings = agent_frameworks.parse(inv)
-    print(f"{inv['scanned']} file(s) read, {len(inv['files'])} with agent framework switches: {len(findings)} "
-          f"finding(s) -> {out}")
+    print(f"{inv['scanned']} file(s) and the install scripts of {inv['packages']} npm package(s) read, {len(inv['files'])} "
+          f"with agent framework switches: {len(findings)} finding(s) -> {out}")
     for f in sorted(findings, key=lambda f: -int(f.severity))[:30]:
         print(f"  [{f.severity.label}] {sanitize.terminal(f.title)}")
     return _status(findings, args.fail_on, 0)
@@ -747,7 +747,8 @@ def register(sub) -> None:
     snet.set_defaults(fn=cmd_scan_network)
 
     sag = scs.add_parser("agents", help="dangerous switches in agent framework code and configuration "
-                                        "(CrewAI, LangChain / LangGraph, AutoGen / AG2)")
+                                        "(CrewAI, LangChain / LangGraph, AutoGen / AG2), and code or npm packages "
+                                        "that start a coding agent with its approvals off")
     sag.add_argument("paths", nargs="*", help="projects, folders or files (default: the current folder)")
     sag.add_argument("--out", default="out/agent-scan.json")
     sag.add_argument("--fail-on", choices=[s.label for s in Severity],

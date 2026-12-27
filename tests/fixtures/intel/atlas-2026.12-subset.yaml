@@ -1164,6 +1164,16 @@ techniques:
     maturity: Realized
     uuid: 4a9bacd2-7c04-5c4b-bed3-b469450d0f9e
     object-type: technique
+  AML.T0103:
+    name: Deploy AI Agent
+    created-date: '2026-01-28'
+    modified-date: '2026-05-27'
+    platforms:
+    - Agentic AI
+    id: AML.T0103
+    maturity: Realized
+    uuid: f8d5be4e-b5f8-5b61-bdc9-3a8818327210
+    object-type: technique
   AML.T0109:
     name: AI Supply Chain Rug Pull
     created-date: '2026-03-30'
@@ -2138,6 +2148,11 @@ relationships:
     achieves:
     - source: AML.T0101
       target: AML.TA0011
+      relationship-type: achieves
+  AML.T0103:
+    achieves:
+    - source: AML.T0103
+      target: AML.TA0005
       relationship-type: achieves
   AML.T0109:
     achieves:

@@ -9,7 +9,7 @@
 | A Hugging Face repository before it is loaded: the Hub's scanner verdicts, pickles, custom code, and which part of a model changed since last time | `aisec scan model hf:<org>/<name>` ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#hugging-face-repositories-before-loading-them-hf)) |
 | A training run that was tampered with: rows planted with a trigger, rows relabelled or removed, a training setting or a code file that changed, a quality number that fell | `aisec scan training`, against a record you approved; it trains nothing and loads no model ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#a-training-run-against-an-approved-record-aisec-scan-training)) |
 | AI agents in GitHub Actions that anyone can steer through an issue or a pull request | `aisec scan workflows` |
-| Agent frameworks (CrewAI, LangChain / LangGraph, AutoGen): code run on the host, shells, no human, endless loops, prompts pulled from a hub | `aisec scan agents` |
+| Agent frameworks (CrewAI, LangChain / LangGraph, AutoGen): code run on the host, shells, no human, endless loops, prompts pulled from a hub; code or npm packages that start a coding agent with its approvals off | `aisec scan agents` |
 | LLM application code: model output reaching a shell, eval, SQL or HTML; agents with a shell | `aisec sast --profile llm` |
 | MCP server code: tool arguments reaching a shell, SQL, files or URLs; secrets in tool results; computed descriptions | `aisec sast --profile mcp` |
 | Exposed model servers, Ray, Jupyter, MLflow, LiteLLM, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |
