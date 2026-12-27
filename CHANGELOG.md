@@ -78,6 +78,9 @@ red instead of closing its alerts.
   up-to-date inventory this finding may appear on servers where it was missing. (#413)
 - `aisec paths` says in a line, with exit code 2, that inventories do not go together (two accounts, two hosts of one
   name). It ended in a traceback. (#413)
+- The README names what a reader of the wiki found missing in it: the graph for BloodHound, `aisec research versions` and
+  `gaps`, `aisec aibom diff`, the lab targets, the light image, the Arch Linux package, `aisec config check`, `collect` and
+  `doctor --suggest`. (#687)
 
 ### Changed
 
