@@ -229,6 +229,14 @@ def _pages(tmp_path) -> Path:
     return config
 
 
+def test_the_line_of_a_cycle_names_every_collector_that_ran():
+    """Found in a field test: seven collectors ran, the count said 7 and the line named 6 (#1)."""
+    from aisec.orchestrator import _cycle_line
+    names = [f"c{n}" for n in range(1, 9)]
+    line = _cycle_line(1, [{"name": name, "due_in": 0} for name in names], 0)
+    assert "8 of 8 collector(s) ran" in line and f"({', '.join(names)})" in line
+
+
 def test_a_cycle_that_runs_nothing_says_which_collector_is_next_and_when(tmp_path, capsys):
     """Found in a field test: a document changed after a collector's run, two more cycles wrote no report, and the
     screen only said "watching". The collector was not due before the next day."""

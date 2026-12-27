@@ -4156,6 +4156,11 @@ Findings that point at a file of the repository (workflows, MCP configurations, 
 files, Semgrep / Trivy files) are exported as SARIF 2.1.0 with paths relative to the repository, a severity GitHub
 understands (`security-severity`), the aisec fingerprint (so alerts stay the same across runs) and the proposal as
 help. `--all` adds the findings on cloud resources with a logical location; `--min-severity` drops the small ones.
+An MCP server, an agent setting and a workflow job are shown at their line in the file; the description of a rule holds
+for all its alerts, and each alert keeps its own title and text. The file holds no path of the machine that wrote it.
+`--root` is the root of the repository (default: the current folder), whatever folder was scanned; when nothing could
+be placed under it although the scan found something in files, the command says so, because an empty upload closes the
+open alerts.
 The CI uploads it to code scanning (`github/codeql-action/upload-sarif`, pinned) when the repository is public: a
 private repository needs GitHub Advanced Security for code scanning. The output is validated against the official
 SARIF 2.1.0 schema in the tests.
@@ -4771,9 +4776,10 @@ counted, and is not taken for a relabelled row.
 - The record holds hashes of rows and of words, labels and counts: no text of a row. A value under a setting that
   looks like a secret (`token`, `password`, `api_key`) is kept as a hash. It is about 30 bytes a row (3.7 MB for
   120,000 rows), and reading 120,000 rows takes about 13 seconds.
-- Give the same paths as when the record was written: a file is known by its path. A run given from another
-  folder reads as files that are not in the record; when the record holds a file of the same name elsewhere, the
-  finding says which. Keep the record where a pull request cannot change it unseen.
+- Give the same files as when the record was written: a file is known by where it is. `data/train.jsonl` and its full
+  path are the same file, as long as the command runs from the folder the record was written from. A run stored in
+  another folder reads as files that are not in the record; when the record holds a file of the same name elsewhere,
+  the finding says which. Keep the record where a pull request cannot change it unseen.
 - No result is not a pass: the command exits 2 when it was given nothing, when nothing it was given could be read,
   and when the record cannot be read. A file that could not be read, a data file without labels and a file the
   record does not hold are reported as not looked at.

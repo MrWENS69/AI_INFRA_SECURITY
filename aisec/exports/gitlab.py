@@ -17,9 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from aisec import __version__
-from aisec.core.models import Severity
-from aisec.core.targets import read_findings
-from aisec.exports.sarif import _file_location
+from aisec.exports.sarif import _file_location, selected
 
 SCHEMA_VERSION = "15.2.5"
 SCHEMA_URL = ("https://gitlab.com/gitlab-org/security-products/security-report-schemas/-/raw/"
@@ -83,9 +81,7 @@ def to_gitlab_sast(findings: list[dict], root: str | Path = ".", started: dateti
 
 def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", min_severity: str = "low",
            this_run_only: bool = False) -> dict:
-    found = read_findings(findings_file, still_open=not this_run_only)     # with the ones still open (#386)
-    floor = Severity.parse(min_severity)
-    report = to_gitlab_sast([f for f in found if Severity.parse(f.get("severity")) >= floor], root)
+    report = to_gitlab_sast(selected(findings_file, min_severity, this_run_only), root)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(report, indent=1))
     return report

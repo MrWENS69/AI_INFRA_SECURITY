@@ -36,6 +36,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -428,11 +429,22 @@ def load_baseline(path: str | Path) -> dict:
     return data
 
 
+def _as_given(recorded: dict, given: list[str]) -> dict:
+    """The entries of a record, under the names the files have in this run. `data/a.csv` in the record and its full
+    path in the configuration of a collector are one file: the scan compares files, not the way they are written.
+    A name the record already holds is kept, and so is a file that is not given, or is another one."""
+    names = set(given)
+    here = {os.path.realpath(path): path for path in names - set(recorded)}
+    return {path if path in names else here.get(os.path.realpath(path), path): entry for path, entry in recorded.items()}
+
+
 def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list[str | Path] = (),
          baseline: dict | None = None, text_field: str | None = None, label_field: str | None = None,
          drop: float = DROP) -> tuple[dict, dict]:
     """(what was read and what changed, the record of this run). ``baseline``: the record to compare with."""
-    then = baseline or {}
+    then = {**(baseline or {})}
+    for key, named in (("data", data), ("metrics", metrics)):
+        then[key] = _as_given(then.get(key, {}), [str(Path(item)) for item in named])
     inv: dict = {"format": FORMAT, "compared": baseline is not None, "data": [], "code": [], "metrics": [],
                  "not_read": []}
     record: dict = {"format": BASELINE_FORMAT, "data": {}, "code": {}, "metrics": {}}
@@ -455,6 +467,7 @@ def scan(data: list[str | Path] = (), code: list[str | Path] = (), metrics: list
                           (("data", "data", data), ("measurements", "metrics", metrics))
                           for path in sorted(set(then.get(key, {})) - {str(Path(item)) for item in given})]
     files, left = read_code(list(code))
+    then["code"] = _as_given(then.get("code", {}), [entry["path"] for entry in files])
     inv["not_read"] += [{**item, "what": "code"} for item in left]
     for entry in files:
         record["code"][entry["path"]] = {k: entry[k] for k in ("sha256", "settings") if k in entry}

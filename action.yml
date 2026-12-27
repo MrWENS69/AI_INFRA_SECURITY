@@ -64,7 +64,9 @@ runs:
         while IFS= read -r glob; do [ -n "$glob" ] && excludes+=(--exclude "$glob"); done <<< "$EXCLUDE"
         aisec audit ai "$CHECK_PATH" --out "$OUT_DIR" ${FAIL_ON:+--fail-on "$FAIL_ON"} "${excludes[@]}" > "$OUT_DIR/audit.txt" || status=$?
         cat "$OUT_DIR/audit.txt"
-        aisec export sarif --out-dir "$OUT_DIR" --out "$OUT_DIR/aisec.sarif" --root "$CHECK_PATH" > /dev/null
+        # code scanning wants paths from the root of the repository, which is not the folder to check
+        root=$(git -C "$CHECK_PATH" rev-parse --show-toplevel 2> /dev/null) || root=$PWD
+        aisec export sarif --out-dir "$OUT_DIR" --out "$OUT_DIR/aisec.sarif" --root "$root" > /dev/null
         findings=$(python3 -c "import json, glob, sys; f = sorted(glob.glob(sys.argv[1] + '/findings-run*.json')); print(len(json.load(open(f[-1]))['findings']) if f else 0)" "$OUT_DIR")
         {
           echo "findings=$findings"
