@@ -355,11 +355,10 @@ repository secrets it could read (at least `SNYK_TOKEN` and anything else expose
    loop for Kubernetes steps (service -> ClusterIP, cluster-admin binding), server-side dry-run, verified by a
    fresh inventory~~ (done: `aisec/remediations/kubernetes.py`).
 6. ~~Custodian results as an input format~~ (done).
-7. Attacks on AI seen in cloud logs and flows. aisec read the logs of an LLM gateway and OpenTelemetry traces, and
-   no cloud audit log. Started with AWS CloudTrail for Amazon Bedrock (`aisec/ingest/cloudtrail.py`: the steps of
-   the use of stolen keys to run models, and what is new against the account's own history). Next, each from the
-   vendor's documentation and published incidents: Bedrock's model invocation logs, the network flows of AI
-   workloads (DNS query logs, VPC Flow Logs), the audit logs of Azure OpenAI and Vertex AI.
+7. ~~Attacks on AI seen in cloud logs and flows~~ (done, each from the vendor's documentation and published records:
+   AWS CloudTrail and the model invocation logs for Amazon Bedrock, the Azure Activity log for Azure OpenAI, Google
+   Cloud Audit Logs for Vertex AI, and the network flows of AI workloads: DNS query logs, VPC Flow Logs). Not
+   calibrated on the logs of a real account yet (#583).
 
 This list is kept for the record of what was planned and done. What is next is in the open issues of the
 repository.

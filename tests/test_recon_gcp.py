@@ -311,7 +311,8 @@ def test_single_step_findings(inv):
     assert set(found) == {"gcp-firewall-open-to-internet", "gcp-sa-user-managed-key", "gcp-sa-basic-role",
                           "gcp-bucket-public", "gcp-instance-default-sa-full-scope", "gcp-instance-metadata-secrets",
                           "gcp-gke-control-plane-open", "gcp-gke-node-metadata-exposed", "gcp-gke-default-node-sa",
-                          "gcp-condition-not-evaluated", "gcp-deny-rule-not-applied", "gcp-group-members-not-read"}
+                          "gcp-condition-not-evaluated", "gcp-deny-rule-not-applied", "gcp-group-members-not-read",
+                          "gcp-vertex-data-access-log-off"}   # Vertex AI is on in the lab, its Data Access logs are not
     assert "roles/editor on organization 500000000001: office-hours" in found["gcp-condition-not-evaluated"][0].description
     assert "no-service-account-keys (organization 500000000001)" in found["gcp-deny-rule-not-applied"][0].description
     assert "gcp-policy-not-read" not in found   # every level was read

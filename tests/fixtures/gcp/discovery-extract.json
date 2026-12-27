@@ -203,6 +203,12 @@
    ],
    "response": "secretmanager.ListSecretsResponse"
   },
+  "serviceusage.services.get": {
+   "http": "GET",
+   "path": "v1/{v1Id}/{v1Id1}/services/{servicesId}",
+   "query": [],
+   "response": "serviceusage.GoogleApiServiceusageV1Service"
+  },
   "storage.buckets.getIamPolicy": {
    "http": "GET",
    "path": "storage/v1/b/{bucket}/iam",
@@ -237,6 +243,7 @@
   "iam": "20261214",
   "iam2": "20261214",
   "secretmanager": "20261211",
+  "serviceusage": "20261211",
   "storage": "20261215"
  },
  "schemas": {
@@ -680,6 +687,20 @@
     "$ref": "crm.ResourceId"
    }
   },
+  "crm.AuditConfig": {
+   "auditLogConfigs": [
+    {
+     "$ref": "crm.AuditLogConfig"
+    }
+   ],
+   "service": "string"
+  },
+  "crm.AuditLogConfig": {
+   "exemptedMembers": [
+    "string"
+   ],
+   "logType": "string"
+  },
   "crm.Binding": {
    "condition": {
     "$ref": "crm.Expr"
@@ -704,7 +725,9 @@
   },
   "crm.Policy": {
    "auditConfigs": [
-    "object"
+    {
+     "$ref": "crm.AuditConfig"
+    }
    ],
    "bindings": [
     {
@@ -724,6 +747,20 @@
    "id": "string",
    "type": "string"
   },
+  "crm3.AuditConfig": {
+   "auditLogConfigs": [
+    {
+     "$ref": "crm3.AuditLogConfig"
+    }
+   ],
+   "service": "string"
+  },
+  "crm3.AuditLogConfig": {
+   "exemptedMembers": [
+    "string"
+   ],
+   "logType": "string"
+  },
   "crm3.Binding": {
    "condition": {
     "$ref": "crm3.Expr"
@@ -741,7 +778,9 @@
   },
   "crm3.Policy": {
    "auditConfigs": [
-    "object"
+    {
+     "$ref": "crm3.AuditConfig"
+    }
    ],
    "bindings": [
     {
@@ -928,6 +967,11 @@
     "*": "string"
    },
    "name": "string"
+  },
+  "serviceusage.GoogleApiServiceusageV1Service": {
+   "name": "string",
+   "parent": "string",
+   "state": "string"
   },
   "storage.Bucket": {
    "iamConfiguration": {

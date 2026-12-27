@@ -1,0 +1,48 @@
+{
+  "insertId": "example-insert-id",
+  "logName": "projects/example-project/logs/cloudaudit.googleapis.com%2Fdata_access",
+  "operation": {"first": true, "id": "example-operation-id", "producer": "aiplatform.googleapis.com"},
+  "protoPayload": {
+    "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+    "authenticationInfo": {
+      "oauthInfo": {"oauthClientId": "example.apps.googleusercontent.com"},
+      "principalEmail": "developer@example.com",
+      "principalSubject": "user:developer@example.com"
+    },
+    "authorizationInfo": [
+      {
+        "granted": true,
+        "permission": "aiplatform.endpoints.predict",
+        "permissionType": "DATA_READ",
+        "resource": "projects/example-project/locations/global/publishers/anthropic/models/claude-sonnet-4-6",
+        "resourceAttributes": {}
+      }
+    ],
+    "methodName": "google.cloud.aiplatform.v1.PredictionService.StreamRawPredict",
+    "request": {
+      "@type": "type.googleapis.com/google.cloud.aiplatform.v1.StreamRawPredictRequest",
+      "endpoint": "projects/example-project/locations/global/publishers/anthropic/models/claude-sonnet-4-6"
+    },
+    "requestMetadata": {
+      "callerIp": "198.51.100.11",
+      "callerSuppliedUserAgent": "claude-cli/2.1.104 (external, cli),gzip(gfe)",
+      "destinationAttributes": {},
+      "requestAttributes": {"auth": {}, "time": "2026-04-12T22:56:15.751663977Z"}
+    },
+    "resourceName": "projects/example-project/locations/global/publishers/anthropic/models/claude-sonnet-4-6",
+    "response": {"@type": "type.googleapis.com/google.api.HttpBody"},
+    "serviceName": "aiplatform.googleapis.com",
+    "status": {}
+  },
+  "receiveTimestamp": "2026-04-12T22:56:18.792616870Z",
+  "resource": {
+    "labels": {
+      "method": "google.cloud.aiplatform.v1.PredictionService.StreamRawPredict",
+      "project_id": "example-project",
+      "service": "aiplatform.googleapis.com"
+    },
+    "type": "audited_resource"
+  },
+  "severity": "INFO",
+  "timestamp": "2026-04-12T22:56:15.741821158Z"
+}

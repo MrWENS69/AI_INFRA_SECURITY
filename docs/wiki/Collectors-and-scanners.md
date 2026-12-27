@@ -21,7 +21,7 @@ per module in `config.d/`: see [[Modules]]).
 | Threat intelligence | `aisec intel update` / `intel` | CISA KEV, EPSS, public exploits (Metasploit, Exploit-DB, nuclei), NVD, GitHub advisories |
 | Source control | `aisec recon github` / `github-posture` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open security alerts |
 | Secret stores | `aisec recon vault` / `recon-vault` | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices |
-| Cloud and network logs | `aisec ingest <file or folder>` / `cloud-logs` | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Bedrock model invocation logs, DNS query logs, VPC Flow Logs: who ran which model, and what is new or odd ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#cloud-audit-logs-aws-cloudtrail-for-amazon-bedrock)) |
+| Cloud and network logs | `aisec ingest <file or folder>` / `cloud-logs` | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, Bedrock model invocation logs, DNS query logs, VPC Flow Logs: who ran which model, and what is new or odd ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#cloud-audit-logs-aws-cloudtrail-for-amazon-bedrock)) |
 | Runtime | `falco-log`, `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log` | Falco alerts, the MCP gateway's decisions, LLM gateway traffic, OpenTelemetry GenAI traces; the same attacks as Sigma rules for a SIEM (`aisec export sigma`) |
 
 Other scanners' outputs are ingested as they are: Prowler, Semgrep, Trivy, Snyk, any SARIF, Cloud Custodian, garak,

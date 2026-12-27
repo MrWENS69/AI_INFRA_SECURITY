@@ -6,6 +6,7 @@
   "name": "Example project",
   "lifecycleState": "ACTIVE"
  },
+ "enabledServices": ["aiplatform.googleapis.com"],
  "projectPolicy": {
   "version": 3,
   "etag": "BwYlab0001=",

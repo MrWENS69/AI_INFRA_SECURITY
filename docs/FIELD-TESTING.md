@@ -14,7 +14,7 @@ commands run without it.
 | Test | Ticket it unblocks |
 |---|---|
 | 1. A real AWS account | #5 |
-| 2. A real GCP project or Azure subscription | #221, then #545 |
+| 2. A real GCP project or Azure subscription | #221 |
 | 3. A real Kubernetes cluster, 4. a Linux server, 7. the MCP gateway, 8. the exports, 9. `aisec watch` | #1 |
 | 5. A Windows machine | #414 |
 | 10. Cloud logs | #583 |
@@ -75,10 +75,10 @@ should show as not looked at or as an error, never as "nothing there": tell me i
 **Check**: is every step of a path true in the console? Is an obvious path missing (a service account with a key
 and Owner, a public address on a machine with a powerful identity)? Any traceback, and how long it took.
 
-**One more thing a GCP project can settle (ticket #545)**: aisec does not read the audit logs of Vertex AI yet,
-because no public page shows a real entry. If you use Vertex AI with Data Access audit logs on, open one entry of
-a model call in the Logs Explorer and send back **two values only**: `protoPayload.serviceName` and
-`protoPayload.methodName`. Nothing else of the entry.
+**One more thing a GCP project can settle (ticket #583)**: the reader of the Vertex AI audit logs stands on one
+published entry of a real call. No published entry was found for a deployed model, a changed setting or a refused
+call. If you use Vertex AI, run the command of test 10 on your entries: if aisec says it found no call to a model and
+there are some, send back **the value of `protoPayload.methodName` only**. Nothing else of the entry.
 
 ## 3. A real Kubernetes cluster (with nodes)
 
@@ -233,6 +233,9 @@ have no rule at all because no real record was available.
 ```bash
 aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventSource,AttributeValue=bedrock.amazonaws.com > bedrock-events.json
 uv run aisec ingest bedrock-events.json
+
+gcloud logging read 'protoPayload.serviceName="aiplatform.googleapis.com"' --freshness=7d --format=json > vertex.json
+uv run aisec ingest vertex.json
 ```
 
 **Check**: a finding on an identity or a place that is ordinary for you (a false alarm), or a use you know was

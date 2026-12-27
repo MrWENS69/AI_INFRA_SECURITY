@@ -13,7 +13,7 @@
 | LLM application code: model output reaching a shell, eval, SQL or HTML; agents with a shell | `aisec sast --profile llm` |
 | MCP server code: tool arguments reaching a shell, SQL, files or URLs; secrets in tool results; computed descriptions | `aisec sast --profile mcp` |
 | Exposed model servers, Ray, Jupyter, MLflow, LiteLLM, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |
-| A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
+| A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log); who ran which model on Google Vertex AI (Google Cloud Audit Logs) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
 | Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
 | Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |

@@ -1,0 +1,13 @@
+inventory: 5 instances, 7 service accounts, 10 project bindings, 5 firewall rules, 1 GKE clusters, 2 buckets, 2 secrets (names only) -> gcp.json
+hierarchy: folder 400000000001, organization 500000000001; 2 of 2 inherited allow policies read, 2 deny policy(ies)
+note: 1 binding(s) with a time bound that has passed (or not begun) are not moves
+note: 1 binding(s) with an IAM condition are not evaluated (left out of the graph): office-hours
+deny policy reports-no-keys takes iam.serviceAccountKeys.create from reports@example-project.iam.gserviceaccount.com: the moves it would allow are not in the graph
+note: deny rule not applied (the paths are shown as if it did not exist): no-service-account-keys (organization 500000000001): its exceptions name a group or a pool, whose members are not known
+note: deny rule not applied (the paths are shown as if it did not exist): no-service-account-keys (organization 500000000001): it has a condition on resource tags
+firewall policies: 2 applied to the networks of the project, before or after the VPC rules; regional policies read for europe-west1
+groups: the members of 1 of 4 group(s) named by the policies were read
+note: the members of group oncall@example.com were not read
+note: the members of group platform-admins@example.com were not read
+note: the members of group security@example.com were not read
+note: group contractors@example.com is a member of group engineering@example.com: nested groups are not followed

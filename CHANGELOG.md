@@ -38,6 +38,13 @@ that are written another way than in their record.
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.7.9.
+- **`aisec ingest` reads Google Cloud Audit Logs, for who runs models on Vertex AI**: an identity refused, a model
+  deployed, the settings of a model changed, and against the days before an identity that never ran a model, a location
+  never used, a jump in use. Written on a published entry of a real call and on Google's documentation; no live project
+  was available. (#545)
+- **`aisec recon gcp` says when nobody records who calls Vertex AI.** Google does not write these entries unless they are
+  turned on: `gcp-vertex-data-access-log-off`, and the identities left out of the log. The inventory needs one more
+  permission for it, `serviceusage.services.get`; without it, the answer is "not known". (#545)
 
 ## v0.7.9 - 2026-12-25 - What holds a port, on Windows too, and what root does not see
 
