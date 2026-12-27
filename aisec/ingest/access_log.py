@@ -24,12 +24,16 @@ Findings:
 - ``not-tested:access-log-clients``: no client of the log has a public address, so nothing can be said of the Internet.
 
 Many sites answer every address with their home page (single-page applications, n8n, Open WebUI): an answer of the size of that
-page is not an AI service. The name of a webhook that was found is not written: it is often all that protects it.
+page is not an AI service. One page has several sizes, so an answer is compared first with what the same client was given: a
+page of 2.8 kB is 0.7 kB for a client that takes it compressed, as nginx and Apache do on Debian, and Apache counts its headers
+in the size there. When a site is one of these and a client was given nothing else to compare with, the finding says that its
+answers could not be told apart. The name of a webhook that was found is not written: it is often all that protects it.
 """
 from __future__ import annotations
 
 import ipaddress
 import re
+from bisect import bisect_left
 from collections import Counter
 from pathlib import Path
 
@@ -51,6 +55,9 @@ _UVICORN = re.compile(r'(?<![^\s"])(?P<ip>[^\s"]{1,64}):\d+ - \\?"(?P<method>[A-
 # without the size of the answers, two other signs of a site that gives its home page for any address: it "has" the files that
 # scanners ask everywhere, or it is Open WebUI, which does so (SPAStaticFiles in its main.py) and says its name in its own log
 _NOWHERE = re.compile(r"/(?:\.env|\.git/|\.aws/|wp-|.*\.php$)")
+NOWHERE = "a file that is not here"
+PAGE = 100                      # bytes: below, "/" gives a word ("Ollama is running"), not a page
+DEEP_LINKS = 3                  # addresses of a site that give its home page, for a site that has only this one
 _OPEN_WEBUI = re.compile(r"\bopen_webui\.|/api/v1/auths/")
 _COLOURS = re.compile(r"\x1b\[[\d;]*m")      # a log taken from a terminal (docker run -t)
 
@@ -112,6 +119,32 @@ def _some(names, most: int = 5) -> str:
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
+def _alike(size: int, pages: list[int], share: int = 50) -> bool:
+    """Is this the size of one of these pages, give or take the headers and what changes in a page? pages: sorted."""
+    at = bisect_left(pages, size)
+    return any(abs(size - page) <= max(16, page // share) for page in pages[max(0, at - 1):at + 1])
+
+
+def _one_page(homes: list[int], given: dict[str, dict[str, set[int]]], links: dict[str, int]) -> list[int]:
+    """The sizes of the page this site gives for any address, none when nothing says that it does.
+
+    given: client, then what it asked for (a service, or files that are not here), then the sizes of the answers.
+    links: addresses without an extension, and the size of what they gave."""
+    sizes = set()
+    for answers in given.values():
+        if answers.keys() == {NOWHERE}:
+            continue
+        ordered = {kind: sorted(of) for kind, of in answers.items()}
+        for kind, of in ordered.items():
+            others = [known for other, known in ordered.items() if other != kind]
+            # two services, or a service and a stolen file, in one answer: the same page
+            sizes |= {size for size in of if size >= PAGE and any(_alike(size, known) for known in others)}
+            if kind != NOWHERE:
+                sizes |= {size for size in of if _alike(size, homes)}
+    same = sum(_alike(size, homes, share=1 << 62) for size in links.values())
+    return sorted(sizes.union(homes)) if sizes or (same >= DEEP_LINKS and same * 20 >= len(links)) else []
+
+
 def _count(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
@@ -128,7 +161,10 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
     used: set[str] = set()                      # clients that had a model answer
     busy: set[str] = set()                      # clients that were given anything else
     inside = outside = any_address = False
-    homes: set[int] = set()
+    homes: set[int] = set()                     # sizes of the home page
+    sizes: dict[str, dict[str, set[int]]] = {}  # client: what it asked for: sizes of the answers
+    links: dict[str, int] = {}
+    welcomed: dict[str, set[int]] = {}          # client: sizes of the home page it was given
     guesses: dict[str, dict] = {}
     for line in lines:
         any_address = any_address or bool(_OPEN_WEBUI.search(line))
@@ -142,8 +178,14 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
         size = int(size) if size and size != "-" else None
         public = _public(client)
         outside, inside = outside or public, inside or not public
-        if path == "/" and answered and method == "GET" and size:
-            homes.add(size)
+        if answered and method == "GET" and size is not None:
+            if path == "/" and size >= PAGE:
+                homes.add(size)
+                welcomed.setdefault(client, set()).add(size)
+            elif _NOWHERE.match(path):
+                sizes.setdefault(client, {}).setdefault(NOWHERE, set()).add(size)
+            elif len(links) < 50_000 and "." not in path and not _service(path):
+                links[path] = size
         if size is None and answered and method == "GET" and _NOWHERE.match(path):
             any_address = True
         trigger = _TRIGGER.match(path)
@@ -160,6 +202,8 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
         service = _service(path)
         if service:
             asked[client, service, path, answered, size] += 1
+            if answered and method == "GET" and size is not None:
+                sizes.setdefault(client, {}).setdefault(service, set()).add(size)
         elif answered and method == "POST" and _USES.match(path):
             used.add(client)
         elif answered and not _LOOKS.match(path):
@@ -173,19 +217,38 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
             given.setdefault(client, set()).add(service)
     anything = any_address or any(len(k) >= FAMILIES for k in given.values())
 
-    def home_page(size: int | None) -> bool:
-        """Is this answer the page the site gives for any address? Without sizes, by the number of services it would be."""
-        if size is None or not homes:
+    home = sorted(homes)
+    page = _one_page(home, sizes, links)
+    known = page or home
+
+    def home_page(client: str, size: int | None) -> bool | None:
+        """Is this answer the page the site gives for any address? None: it is such a site, and nothing says which this is."""
+        if size is None or not known:                # without sizes: by the number of services it would be
             return anything
-        return any(abs(size - home) <= max(16, home // 50) for home in homes)
+        if _alike(size, known):
+            return True
+        had = welcomed.get(client, set()).union(*sizes.get(client, {}).values())
+        return None if page and not any(_alike(s, page) for s in had) else False
 
     def uses(client: str, service: str) -> bool:
         return client in used or (service != MODELS and client in busy and len(kinds[client]) == 1)
 
     there: dict[str, dict] = {}
     searched: dict[str, set[str]] = {}          # service: the clients that looked for it and got nothing
+    untold: dict[str, set[str]] = {}            # service: the clients whose answer may be the home page or the service
+    verdicts = {key: home_page(key[0], key[4]) if key[3] else True for key in asked}
+    real: dict[str, list[int]] = {}
+    for (_, _, path, _, size), here in verdicts.items():
+        if here is False and size is not None:
+            real.setdefault(path, []).append(size)
+    real = {path: sorted(given) for path, given in real.items()}
     for (client, service, path, answered, size), n in asked.items():
-        if answered and not home_page(size):
+        here = verdicts[client, service, path, answered, size]
+        if here is None and _alike(size, real.get(path, [])):
+            here = False                        # what others were given there, who had the home page to compare it with
+        if here is None:
+            untold.setdefault(service, set()).add(client)
+        if here is False:
             entry = there.setdefault(service, {"clients": Counter(), "paths": Counter()})
             entry["clients"][client] += n
             entry["paths"][path] += n
@@ -213,18 +276,24 @@ def parse_lines(lines, name: str = "access.log") -> list[Finding]:
     absent = {s: c for s, c in searched.items() if s not in there}
     if absent:
         clients = set().union(*absent.values())
+        doubt = {s: c for s, c in untold.items() if s in absent}
+        unsure = len(set().union(*doubt.values())) if doubt else 0
         order = sorted(absent, key=lambda s: (-len(absent[s]), s))
         findings.append(_finding(
             "ai-services-searched", Severity.INFO,
-            f"{_count(len(clients), 'client', 'clients')} on the Internet looked for AI services that are not on this server",
+            f"{_count(len(clients), 'client', 'clients')} on the Internet looked for AI services that "
+            + ("do not seem to be" if doubt else "are not") + " on this server",
             f"{name}:searched",
-            "They asked for " + "; ".join(f"{s} ({len(absent[s])})" for s in order[:8]) + ", and none answered"
-            + (" (this server gives its home page for any address)" if any(
-                answered and home_page(size) for *_, answered, size in asked) else "")
+            "They asked for " + "; ".join(f"{s} ({len(absent[s])})" for s in order[:8])
+            + (f", and this server gives its home page for any address. For {_count(unsure, 'client', 'clients')} nothing says "
+               "whether the answer was this page or the service: its size is another one, as it also is when the same page is sent "
+               "compressed or not" if doubt else ", and none answered" + (" (this server gives its home page for any address)" if any(
+                   key[3] and here for key, here in verdicts.items()) else ""))
             + ". Whoever scans one address scans the others: a service of yours on another port or another machine is found the same way.",
-            "Nothing to do on this server. Check that the AI services you run elsewhere are not reachable from the Internet "
+            ("Ask this server for the address yourself (`aisec recon web --url`): a list of models, or the home page. " if doubt else
+             "Nothing to do on this server. ") + "Check that the AI services you run elsewhere are not reachable from the Internet "
             "(`aisec recon network`, `aisec recon web`). A program of yours set to a wrong address appears here too.",
-            {"services": {s: len(absent[s]) for s in order}, "clients": len(clients)}))
+            {"services": {s: len(absent[s]) for s in order}, "clients": len(clients)} | ({"not_told_apart": unsure} if unsure else {})))
     for client, seen in guesses.items():
         if len(seen["wrong"]) < GUESSES:
             continue
