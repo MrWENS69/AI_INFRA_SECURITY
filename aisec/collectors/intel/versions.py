@@ -130,6 +130,7 @@ VERSION = re.compile(r"^v?(\d+(?:\.\d+){1,3})(?![\d.])")   # 1.2, v1.2.3, 2.9.0-
 # An image tag with two numeric parts (traefik:v2.10) follows the latest patch release: it is not an exact version,
 # and looking it up as x.y.0 would report what later patch releases fixed. Except where releases really have two.
 TWO_PART_RELEASES = {"jenkins"}   # weekly releases: 2.479
+GITLAB = {"gitlab/gitlab-ce": False, "gitlab/gitlab-ee": True}   # image -> is it the Enterprise Edition
 NO_PACKAGE, FLOATING = "no known package", "floating tag: not an exact version"
 DISTRIBUTION = "distribution build ({}): its fixes are backported, use the host package lookup"
 
@@ -181,6 +182,8 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
 
     def image(ref: str, where: str) -> None:
         product, version = image_product(ref)
+        if ai_workloads.repository(ref) in GITLAB:
+            return gitlab(where, version, GITLAB[ai_workloads.repository(ref)])
         exact = version.count(".") >= 2 or product in TWO_PART_RELEASES
         add(product, version, where, name=ai_workloads.repository(ref), exact=exact)
 
@@ -204,9 +207,22 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
         cms = web.get("cms") or {}
         add(SERVICES.get(cms.get("name", "")), str(cms.get("version") or ""), where, exposed)
 
+    def gitlab(server: str, version: str, enterprise: bool | None) -> None:
+        """A GitLab server: the version its API gives (``19.7.0-ee``) or the tag of its image. gitlab.com is not the
+        reader's to update."""
+        m = VERSION.match(version)
+        if m and server != "gitlab.com":
+            edition = {True: "enterprise", False: "community"}.get(enterprise, "")
+            entry = unknown.setdefault(("gitlab", m.group(1), edition), {
+                "name": "gitlab", "version": m.group(1), "where": server, "places": [], "reason": NO_PACKAGE, "edition": edition})
+            entry["places"].append(server) if server not in entry["places"] else None
+
     for inv in inventories:
         for part in [inv, *(inv.get("parts") or [])]:
             fmt = part.get("format", "")
+            if fmt == "aisec-gitlab-posture":
+                instance = part.get("instance") or {}
+                gitlab(str(part.get("server") or ""), str(instance.get("version") or ""), instance.get("enterprise"))
             if part.get("pods") is not None:                                     # Kubernetes
                 cluster = part.get("cluster") if isinstance(part.get("cluster"), str) and part.get("cluster") else "cluster"
                 for pod in part.get("pods") or []:
@@ -248,7 +264,8 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
         elif nvd is None:
             u["reason"] = "in the NVD only: run with --nvd"
         else:
-            found = cpe.lookup(u["name"], u["version"], u["places"], nvd, kev, banner=bool(u.get("banner")))
+            found = cpe.lookup(u["name"], u["version"], u["places"], nvd, kev, banner=bool(u.get("banner")),
+                               edition=u.get("edition", ""))
             findings += [found] if found else []
             by_cpe.append(u)
     unknown = [u for u in unknown if u not in by_cpe]

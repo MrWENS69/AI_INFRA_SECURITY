@@ -38,6 +38,7 @@ PRODUCTS: dict[str, tuple[str, str, str, int]] = {
     "python": ("Python", "python", "python", 3),
     "php": ("PHP", "php", "php", 3),
     "openssh": ("OpenSSH", "openbsd", "openssh", 2),   # 9.6p1: version 9.6, update p1 in the NVD's dictionary
+    "gitlab": ("GitLab", "gitlab", "gitlab", 3),
 }
 
 # ---------------------------------------------------------------- versions a service states itself
@@ -73,20 +74,24 @@ def exact(name: str, version: str) -> bool:
 
 
 def lookup(name: str, version: str, places: list[str], client: NvdClient, kev: set[str] | None = None,
-           banner: bool = False) -> Finding | None:
+           banner: bool = False, edition: str = "") -> Finding | None:
     """One finding for a product version (None when the NVD has nothing bounded for it). ``banner``: the version
-    was stated by the service itself, not read from an image tag."""
+    was stated by the service itself, not read from an image tag. ``edition``: the software edition in the CPE, for
+    a product whose editions do not share all their CVEs (GitLab)."""
     label, vendor, product, _ = PRODUCTS[name]
     number, _, portable = version.partition("p")   # OpenSSH 9.6p1: the "p1" is the CPE's update field
     update = f"p{portable}" if portable.isdigit() else "*"
-    found, unbounded = advisories(client.cves(vendor, product, number, update), vendor, product, number)
+    found, unbounded = advisories(client.cves(vendor, product, number, update), vendor, product, number, edition)
     if not found:
         return None
+    label += f" {edition.capitalize()} Edition" if edition else ""
     where = places[0] + (f" (+{len(places) - 1} more)" if len(places) > 1 else "")
     f = component_finding(label, version, where, mark_kev(found, kev), "nvd", ["version-correlation", name, "nvd"], RULE,
                           public=False, resource=f"{name}@{version}", context="you")
     f.description += " Seen at: " + "; ".join(places[:12]) + ("; ..." if len(places) > 12 else "") + "."
     f.description += " Scores are the NVD's CVSS base scores (the worst case for the software in general)."
+    if f.fix_available:
+        f.remediation += " When several branches are maintained, take the latest patch release of the one you move to."
     if banner:
         f.description += (" The version is the one the service states in its banner: a distribution that backports "
                           "fixes without marking its builds (the Red Hat family, Alpine) shows the same one, so "

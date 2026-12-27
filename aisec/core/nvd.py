@@ -68,10 +68,11 @@ class NvdClient:
         return found
 
 
-def _matches(cve: dict, vendor: str, product: str) -> list[dict]:
-    return [m for conf in cve.get("configurations") or [] for node in conf.get("nodes") or []
-            for m in node.get("cpeMatch") or []
-            if m.get("vulnerable") and m.get("criteria", "").split(":")[3:5] == [vendor, product]]
+def _matches(cve: dict, vendor: str, product: str, edition: str = "") -> list[dict]:
+    found = [m for conf in cve.get("configurations") or [] for node in conf.get("nodes") or []
+             for m in node.get("cpeMatch") or []
+             if m.get("vulnerable") and m.get("criteria", "").split(":")[3:5] == [vendor, product]]
+    return [m for m in found if not edition or m["criteria"].split(":")[9] in (edition, "*", "-")]
 
 
 def _in_range(m: dict, version: str) -> bool:
@@ -85,13 +86,17 @@ def _in_range(m: dict, version: str) -> bool:
                 or (m.get("versionEndExcluding") and v >= version_key(m["versionEndExcluding"])))
 
 
-def advisories(cves: list[dict], vendor: str, product: str, version: str) -> tuple[list[dict], int]:
+def advisories(cves: list[dict], vendor: str, product: str, version: str, edition: str = "") -> tuple[list[dict], int]:
     """(advisories for this version, CVEs left out). A CVE is kept when the NVD names this product with this
     version or a version range; one filed against every version of the product without any bound (old, generic
-    or disputed entries) is left out and counted."""
+    or disputed entries) is left out and counted. ``edition`` (the CPE's software edition, such as ``community``)
+    leaves out what is filed against another edition only."""
     kept, unbounded = [], 0
     for cve in cves:
-        bounded = [m for m in _matches(cve, vendor, product)
+        ours = _matches(cve, vendor, product, edition)
+        if edition and not any(_in_range(m, version) for m in ours):
+            continue                                   # another edition, or this one at other versions
+        bounded = [m for m in ours
                    if m.get("criteria", "").split(":")[5] not in ("*", "-") or any(k in m for k in _BOUNDS)]
         if not bounded:
             unbounded += 1

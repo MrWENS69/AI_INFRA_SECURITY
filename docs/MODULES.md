@@ -48,6 +48,7 @@ writes one.
 | [`code`](#code) | Semgrep profiles on a project, Trivy on Dockerfiles, Kubernetes manifests, Helm charts and Terraform | `sast`, `scan-iac` | read-only | `uvx`, `trivy` |
 | [`code-secrets`](#code-secrets) | TruffleHog on every commit of a repository; a raw secret is never kept | `scan-secrets` | read-only | `trufflehog` |
 | [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts | `github-posture` | read-only | - |
+| [`gitlab`](#gitlab) | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server | `gitlab-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -609,6 +610,26 @@ collect:
 collect:
   - kind: github-posture
     repos: [<owner>/<name>]
+    every_hours: 24
+```
+
+## gitlab
+
+**GitLab project and group settings.** Protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server.
+
+- Collectors: `gitlab-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable gitlab`
+- Reads `GITLAB_TOKEN`: the settings of a project are not public; without a token, what a public project shows to anyone. Least permission: scope `read_api`, role Maintainer on the projects and Owner on the groups.
+
+`config.d/75-gitlab.yaml`:
+
+```yaml
+collect:
+  - kind: gitlab-posture
+    projects: [<group>/<project>]
+    # groups: [<group>]          # its settings, the groups under it, and all their projects
+    # api: https://<your GitLab server>
     every_hours: 24
 ```
 

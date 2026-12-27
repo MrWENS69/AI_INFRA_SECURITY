@@ -2220,6 +2220,9 @@ uv run aisec run -i out/versions.json
   faster). Scores are the NVD's CVSS base scores: the worst case for the software in general, not for your
   configuration. A CVE filed against every version of a product without a bound is left out and counted in the
   finding. Without `--nvd` these products are listed as "known to the NVD only".
+- With `--nvd`, a GitLab server is looked up too: the version its API gives to `aisec recon gitlab`, or the tag of its
+  image (`gitlab/gitlab-ce:17.0.0-ce.0`). The edition counts: what the NVD files against the Enterprise Edition only is
+  left out for a Community server.
 - With `--nvd`, the versions a service states itself are read too: the banner of an SSH server kept by `aisec
   recon net` (`SSH-2.0-OpenSSH_9.6p1`), and the `Server` and `X-Powered-By` headers kept by `aisec recon web`
   (`nginx/1.18.0`, `Apache/2.4.49 (Unix)`, `PHP/8.0.1`). A distribution backports fixes without changing that
@@ -5463,6 +5466,50 @@ kept: deploy keys lose their key, webhooks their secret and the query string of 
 their secret. The collector `github-posture` (`repos`, `api`) runs it on a schedule; `--api https://host/api/v3`
 reads GitHub Enterprise Server (https only, the token is sent there). Workflow files themselves are better checked by
 [zizmor](https://github.com/zizmorcore/zizmor) (its SARIF goes through `aisec run -i`) and `aisec scan workflows`.
+
+### GitLab project and group settings (`aisec recon gitlab`)
+
+The same questions, asked to gitlab.com or to a GitLab server of your own: who can push to the default branch, what a job
+may do, which branches receive the secrets of the CI, which keys, tokens and webhooks exist. GET requests only.
+
+```bash
+export GITLAB_TOKEN=...        # scope read_api; role Maintainer on the projects, Owner on the groups
+uv run aisec recon gitlab --project wens/app                       # gitlab.com
+uv run aisec recon gitlab --group wens                             # the group, the groups under it, all their projects
+uv run aisec recon gitlab --api https://gitlab.example.com --ca-cert ca.pem --project wens/app
+uv run aisec run -i out/gitlab-posture.json
+uv run aisec research versions out/gitlab-posture.json --nvd       # known vulnerabilities of your server's version
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `gl-branch-unprotected`, `gl-branch-force-push` | high | no rule covers the default branch, or a rule that does allows force pushes |
+| `gl-branch-direct-push` | medium / low | Developers (medium) or Maintainers (low) push to the default branch without a merge request |
+| `gl-merge-without-pipeline`, `gl-tag-unprotected` | medium / low | a failed pipeline does not hold a merge back; any Developer can move a tag |
+| `gl-variable-unprotected` | medium | a variable that holds a secret is given to the pipelines of every branch |
+| `gl-variable-unmasked` | medium, high when the job logs are public | its value stays in the log of a job that prints it |
+| `gl-job-token-open`, `gl-job-token-push` | medium | the jobs of any project reach this one, or its own jobs push to its repository |
+| `gl-pipeline-variables-open`, `gl-fork-pipelines`, `gl-public-pipelines` | low | Developers replace variables when they start a pipeline; a member can run the code of a fork here; everyone reads the logs of a public project |
+| `gl-runner-any-branch`, `gl-runner-shared` | low | a runner of the project or of the group takes the jobs of any branch, or serves several projects |
+| `gl-deploy-key-write`, `gl-deploy-key-stale`, `gl-trigger-stale` | high / low | deploy keys that can push; keys and trigger tokens unused for 90 days |
+| `gl-access-token-admin`, `gl-access-token-no-expiry`, `gl-access-token-stale`, `gl-deploy-token-no-expiry` | medium / low | tokens that can change the settings, that never expire, that nobody uses |
+| `gl-webhook-http`, `gl-webhook-insecure-ssl`, `gl-webhook-no-secret`, `gl-mirror-http` | high / medium | webhooks and mirrors in clear, without a certificate check, or without a secret token |
+| `gl-group-no-2fa`, `gl-group-default-branch` | medium | the group does not require two-factor authentication, or its new projects start with a weak default branch |
+
+- When several rules match a branch, GitLab applies the most permissive one, and so does aisec: a forgotten `*` rule
+  counts.
+- A variable is taken for a secret when it is masked or hidden, or when its name says so (`DB_PASSWORD`, `DEPLOY_TOKEN`).
+- **With a token that only reads, GitLab returns the values of the variables, the trigger tokens and the registration
+  token of the runners.** aisec copies named fields only, and none of those is among them; the token you give it deserves
+  the care of the secrets it can read. It is sent over https only, and to no other host if the server redirects.
+- What the token may not see is listed in one `gl-posture-unreadable` finding, and exit code 2 says that nothing could
+  be read. Not read, and not said by the API: whether a runner starts its containers as privileged (that is in the
+  runner's `config.toml`), and whether the server itself requires two-factor authentication.
+- Limits: 200 projects and 100 groups per group given, and a finding says when there are more.
+
+The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Maintainer. The approval rules and the
+other settings of the paid editions are not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
+`ca_cert`, `token_env`) runs it on a schedule.
 
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 

@@ -32,6 +32,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `cloud-logs` | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder |
 | `code`, `code-secrets` | Semgrep profiles and Trivy on infrastructure as code; TruffleHog on every commit |
 | `github` | branch rules, the Actions token, deploy keys, webhooks, security alerts |
+| `gitlab` | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens |
 
 **Read-only or active.** A read-only module reads files, an API or a host with read commands. An active one sends
 requests to a target you name, and needs `authorized: true`: you own the target, or you have written permission.

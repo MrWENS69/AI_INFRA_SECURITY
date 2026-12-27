@@ -11,6 +11,16 @@ finding: GitHub may show some of them once as closed and opened again. `aisec sc
 that are written another way than in their record. A CI job that exports with a wrong `--root` turns
 red instead of closing its alerts.
 
+### Added
+
+- **`aisec recon gitlab`** (collector `gitlab-posture`, module `gitlab`): the settings of GitLab projects and groups, on
+  gitlab.com or on a server of your own. Who can push to the default branch, which branches receive the CI/CD variables
+  that hold a secret, what the job token may do, which runners take the jobs of any branch, and the webhooks, mirrors,
+  keys and tokens that are in clear, that write, that never expire or that nobody uses. Read-only; the values GitLab's
+  API returns are never kept. (#708)
+- `aisec research versions --nvd` looks up the version of a GitLab server, from that inventory or from the tag of its
+  image, and leaves out what is filed against the other edition only. (#708)
+
 ### Fixed
 
 - **aisec works on Windows beyond the inventory of a host.** Until now the CI had only run the inventory and the lookup of
@@ -151,6 +161,10 @@ red instead of closing its alerts.
   `doctor --suggest`. (#687)
 - `aisec dashboard`: a second fix run right after the answer to a first one that failed is no longer refused as "being
   tried or applied". (#583)
+- **What the posture of a secret store or of a repository found is no longer answered with "Revoke and rotate the exposed
+  secret".** A Vault without an audit device, or secret scanning turned off on GitHub, was proposed the fix of a password
+  committed to a repository, waiting for approval, and the right advice was not shown. That fix is now kept for the
+  credentials a scanner found, and for GitHub's own secret alerts. (#687)
 
 ### Changed
 

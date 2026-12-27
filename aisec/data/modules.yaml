@@ -514,6 +514,24 @@ modules:
           repos: [<owner>/<name>]
           every_hours: 24
 
+  - id: gitlab
+    title: GitLab project and group settings
+    covers: "protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server"
+    collectors: [gitlab-posture]
+    mode: read-only
+    profiles: []
+    order: 75
+    needs:
+      variables:
+        - {name: GITLAB_TOKEN, why: "the settings of a project are not public; without a token, what a public project shows to anyone", permission: "scope `read_api`, role Maintainer on the projects and Owner on the groups"}
+    fragment: |
+      collect:
+        - kind: gitlab-posture
+          projects: [<group>/<project>]
+          # groups: [<group>]          # its settings, the groups under it, and all their projects
+          # api: https://<your GitLab server>
+          every_hours: 24
+
   - id: known-vulnerabilities
     title: Known vulnerabilities of what the inventories show
     covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"

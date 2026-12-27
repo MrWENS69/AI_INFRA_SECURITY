@@ -224,3 +224,26 @@ def test_cli_says_where_to_look_for_a_distribution_build(tmp_path, capsys, monke
     assert "2 built by a distribution, which backports fixes (look the host's packages up instead: aisec recon host), " \
            "not looked up: httpd 2.4.52, openssh 9.6p1" in printed
 
+
+def test_a_gitlab_server_is_looked_up_for_its_own_edition(tmp_path):
+    """64 of the 351 CVEs of GitLab 17.0.0 are filed against the Enterprise Edition only: a Community server has none of
+    them. Two real records, one of each kind."""
+    def cves(*inventories):
+        client, _, _ = _client(RecordedNvd(), tmp_path)
+        doc = versions.correlate(list(inventories), OsvClient(session=RecordedOsv()), nvd=client)
+        return {f["title"].split(" is ")[0].split(" has ")[0]: sorted(f["cves"]) for f in doc["findings"]}, doc
+
+    def server(version, enterprise, name="gitlab.example.com"):
+        return {"format": "aisec-gitlab-posture", "server": name, "instance": {"version": version, "enterprise": enterprise}}
+
+    both, paid = "CVE-2024-4835", "CVE-2024-6323"
+    for inventory, expected in ((server("17.0.0", False), [both]), (server("17.0.0-ee", True), [both, paid])):
+        found, doc = cves(inventory)
+        assert list(found.values()) == [expected], found
+        assert doc["looked_up"][0]["where"] == ["gitlab.example.com"]
+    images = {"format": "aisec-inventory", "pods": [{"namespace": "ci", "name": "gl", "images": ["gitlab/gitlab-ce:17.0.0-ce.0"]}]}
+    found, doc = cves(images)
+    assert list(found.values()) == [[both]] and "Community Edition" in doc["findings"][0]["title"]
+    # the same version in both editions: two findings; gitlab.com is not the reader's to update
+    assert len(cves(server("17.0.0", False), server("17.0.0-ee", True, "gl2.example.com"))[1]["findings"]) == 2
+    assert cves(server("17.0.0-pre", True, "gitlab.com"))[1]["findings"] == []

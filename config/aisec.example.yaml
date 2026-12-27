@@ -169,6 +169,10 @@ collect:
   #   repos: [<owner>/<name>]   # token from GITHUB_TOKEN / GH_TOKEN (read-only)
   #   # api: https://<host>/api/v3   # GitHub Enterprise Server
   #   every_hours: 24
+  # - kind: gitlab-posture      # project and group settings: protected branches, CI/CD variables, job token, runners, tokens
+  #   projects: [<group>/<project>]   # token from GITLAB_TOKEN (scope read_api); groups: [<group>] reads all its projects
+  #   # api: https://<your GitLab server>   # not needed for gitlab.com
+  #   every_hours: 24
   # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
   #   inventories_from: [recon-k8s, recon-host]
   #   days: 30
