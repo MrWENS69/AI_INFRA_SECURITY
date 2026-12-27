@@ -161,7 +161,7 @@ def test_a_rule_of_another_tool_is_described_by_its_title_when_its_findings_shar
 
 def test_every_rule_of_the_file_scanners_has_its_sentence():
     """A new rule without one would be described by its id, or by the title of a finding."""
-    named = re.compile(r"^(mcp|agent|ci|doc|model|hub|training)-[a-z0-9]+(-[a-z0-9]+)*$")
+    named = re.compile(r"^(mcp|agent|ci|doc|model|hub|training|federated)-[a-z0-9]+(-[a-z0-9]+)*$")
     not_rules = {"agent-config", "agent-scan", "docs-scan", "hub-models", "mcp-advisories", "model-scan",   # sources
                  "agent-bait"}                                                                            # a kind of issue
     missing = set()

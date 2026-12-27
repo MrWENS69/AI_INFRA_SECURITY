@@ -293,6 +293,13 @@ def test_the_three_ways_to_change_a_stored_model_are_covered(atlas):
     assert not cov["stale"] and not cov["renamed"]
 
 
+def test_the_two_ways_of_learning_without_a_data_file_are_covered(atlas):
+    """#652. What an agent learns from, and what a participant of a federated learning sends."""
+    cov = coverage.atlas_coverage(atlas)
+    assert {"AML.T0145", "AML.T0147.002"} <= set(cov["detected"])
+    assert not cov["stale"] and not cov["renamed"]
+
+
 def test_calls_that_ask_the_user_over_the_limit_cover_chaff(atlas):
     """#580. ATLAS AML.T0046: "spam AI agents with excessive [...] agentic actions that require a human-in-the-loop"."""
     cov = coverage.atlas_coverage(atlas)

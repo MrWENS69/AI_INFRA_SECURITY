@@ -7,7 +7,7 @@
 | Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, five languages besides English; office documents, PDF, the metadata of images and, with an OCR engine, the text they show) | `aisec scan docs` |
 | Model files that run code when loaded (pickle, PyTorch, joblib, NumPy) | `aisec scan model` (never loads them) |
 | A Hugging Face repository before it is loaded: the Hub's scanner verdicts, pickles, custom code, and which part of a model changed since last time | `aisec scan model hf:<org>/<name>` ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#hugging-face-repositories-before-loading-them-hf)) |
-| A training run that was tampered with: rows planted with a trigger, rows relabelled or removed, a training setting or a code file that changed, a quality number that fell | `aisec scan training`, against a record you approved; it trains nothing and loads no model ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#a-training-run-against-an-approved-record-aisec-scan-training)) |
+| A training run that was tampered with: rows planted with a trigger, rows relabelled or removed, a training setting or a code file that changed, a quality number that fell; an agent trained on what a manipulated environment made it do; a participant of a federated learning that sends a multiplied or a copied update | `aisec scan training`, against a record you approved (the rounds of a federated learning need none); it trains nothing and loads no model ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#a-training-run-against-an-approved-record-aisec-scan-training)) |
 | AI agents in GitHub Actions that anyone can steer through an issue or a pull request | `aisec scan workflows` |
 | Agent frameworks (CrewAI, LangChain / LangGraph, AutoGen): code run on the host, shells, no human, endless loops, prompts pulled from a hub; code or npm packages that start a coding agent with its approvals off | `aisec scan agents` |
 | LLM application code: model output reaching a shell, eval, SQL or HTML; agents with a shell | `aisec sast --profile llm` |
@@ -29,7 +29,8 @@ Deliberately vulnerable targets that run on your machine:
 - `aisec lab llm-agent`: the same agent driven by a real model (Ollama);
 - `aisec lab api`: a vulnerable HTTP API;
 - `aisec lab training`: a small pipeline that really trains, clean or attacked in four ways (labels flipped, a
-  trigger planted, a tampered loss, examples reordered), to try `aisec scan training` on.
+  trigger planted, a tampered loss, examples reordered), a federated learning with one participant that replaces the
+  model, and an agent that learns from a web shop that rates its own supplier well, to try `aisec scan training` on.
 
 The first three take `--hardened`: the same target with its defences on, to see that an attack stops working.
 

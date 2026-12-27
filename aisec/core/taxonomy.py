@@ -60,6 +60,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0081": "Modify AI Agent Configuration",
     "AML.T0147": "Poison AI Model", "AML.T0147.000": "Poison AI Model: Training on Poisoned Data",
     "AML.T0147.001": "Poison AI Model: Training Process Tampering",
+    "AML.T0147.002": "Poison AI Model: Model Update Poisoning", "AML.T0145": "Poison AI Agent Learning Environment",
     "AML.T0031": "Erode AI Model Integrity", "AML.T0059": "Erode Dataset Integrity",
     "AML.T0084.000": "Discover AI Agent Configuration: Embedded Knowledge",
     "AML.T0084.001": "Discover AI Agent Configuration: Tool Definitions",
@@ -90,6 +91,11 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^training-data-(relabelled|rows-removed)$", ("LLM04",), (), ("AML.T0020", "AML.T0059")),
     (r"^training-(config-changed|code-(changed|new|removed))$", ("LLM04",), (), ("AML.T0147.001", "AML.T0147")),
     (r"^training-metric-drop$", ("LLM04",), (), ("AML.T0031",)),
+    # what an agent is trained on after it did it, and what the participants of a federated learning send: ATLAS's
+    # words are in aisec/ai/training_traces.py and training_rounds.py. A reward changed in a stored file is the data
+    (r"^training-trace-(obeyed|trigger)$", ("LLM04",), (), ("AML.T0145",)),
+    (r"^training-trace-reward-changed$", ("LLM04",), (), ("AML.T0020",)),
+    (r"^federated-update-(oversized|copies)$", ("LLM04",), (), ("AML.T0147.002", "AML.T0147")),
     (r"^agent-fw-(code-execution-unsandboxed|shell-tool|dangerous-flag)$", ("LLM06",), ("ASI05",), ()),
     (r"^agent-fw-no-human-approval$", ("LLM06",), ("ASI05", "ASI09"), ()),
     # AML.T0103 Deploy AI Agent: "Adversaries may launch AI agents in the victim's environment to execute actions on their
@@ -316,7 +322,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
 AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|gcp-vertex-|dns-ai-|flow-ai-|"
-                     r"aws-sagemaker-|training-|web-(model-api|ollama|mcp|agent-card))")
+                     r"aws-sagemaker-|training-|federated-|web-(model-api|ollama|mcp|agent-card))")
 
 
 def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:

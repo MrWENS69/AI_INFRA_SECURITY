@@ -1455,6 +1455,16 @@ techniques:
     maturity: Feasible
     uuid: a9870fab-e501-58c5-9f77-67be1e68fe4d
     object-type: technique
+  AML.T0145:
+    name: Poison AI Agent Learning Environment
+    created-date: '2026-10-28'
+    modified-date: '2026-10-28'
+    platforms:
+    - Agentic AI
+    id: AML.T0145
+    maturity: Feasible
+    uuid: 68970a14-5aee-5380-9714-5ca2823639c9
+    object-type: technique
   AML.T0147:
     name: Poison AI Model
     created-date: '2026-11-27'
@@ -1490,6 +1500,18 @@ techniques:
     id: AML.T0147.001
     maturity: Feasible
     uuid: cb67e9b3-41c5-53ec-9a8d-93a6ad5b8062
+    object-type: technique
+  AML.T0147.002:
+    name: Model Update Poisoning
+    created-date: '2026-11-27'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0147.002
+    maturity: Feasible
+    uuid: e6be0a02-42c0-5e97-90a0-19ac68fb6f3f
     object-type: technique
   AML.T0148:
     name: Embed Malicious Code in AI Artifacts
@@ -2314,6 +2336,11 @@ relationships:
     - source: AML.T0144
       target: AML.TA0009
       relationship-type: achieves
+  AML.T0145:
+    achieves:
+    - source: AML.T0145
+      target: AML.TA0006
+      relationship-type: achieves
   AML.T0147:
     achieves:
     - source: AML.T0147
@@ -2344,6 +2371,18 @@ relationships:
       relationship-type: achieves
     specializes:
     - source: AML.T0147.001
+      target: AML.T0147
+      relationship-type: specializes
+  AML.T0147.002:
+    achieves:
+    - source: AML.T0147.002
+      target: AML.TA0001
+      relationship-type: achieves
+    - source: AML.T0147.002
+      target: AML.TA0006
+      relationship-type: achieves
+    specializes:
+    - source: AML.T0147.002
       target: AML.T0147
       relationship-type: specializes
   AML.T0148:

@@ -329,7 +329,7 @@ def test_the_scheduled_collector_writes_an_inventory_and_fails_on_nothing(tmp_pa
         collector.collect({**spec, "data": "absent.jsonl", "code": [], "metrics": []}, ctx("inv2.json"))
     with pytest.raises(ValueError, match="could not be read"):
         collector.collect({**spec, "baseline": str(tmp_path / "absent.json")}, ctx("inv3.json"))
-    with pytest.raises(ValueError, match="give `data`, `code` or `metrics`"):
+    with pytest.raises(ValueError, match="give `data`, `code`, `metrics`, `traces` or `rounds`"):
         collector.collect({"kind": "scan-training"}, ctx("inv4.json"))
     with pytest.raises(ValueError, match="`drop` takes a number"):
         base.check({**spec, "drop": "a lot"})

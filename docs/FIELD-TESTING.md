@@ -262,11 +262,14 @@ uv run aisec scan training --data data/train.jsonl --code train/ --metrics resul
 uv run aisec scan training --data data/train.jsonl --code train/ --metrics results/all_results.json --baseline .aisec/training.json
 ```
 
-Record a run you trust, then compare the next one.
+Record a run you trust, then compare the next one. If you train an agent on what it did, add `--traces` with its
+conversations; if you run a federated learning, `--rounds` with the folder of its rounds
+([what they read](GETTING-STARTED.md#what-a-model-learns-from-without-a-data-file)). Both were measured on public
+traces, on one real Flower run and in the lab, never on a system somebody depends on.
 
 **Check and send back**: a "trigger" that is an ordinary new word of your data (how many rows, one label or
-several), a setting reported that changes at every run for a good reason, how long it took for how many rows, a
-data format it could not read.
+several), a setting reported that changes at every run for a good reason, an honest participant reported for the size
+of its updates, how long it took for how many rows, a data format it could not read.
 
 ## 12. Optional: the prompt-injection guard on real traffic
 

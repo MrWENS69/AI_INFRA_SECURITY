@@ -56,6 +56,10 @@ RULE_TEXTS = {
     "model-keras-lambda": "A Keras model runs code when it is loaded (Lambda layer)",
     "model-malformed": "The header of a GGUF file is malformed",
     "model-unknown-import": "A model file imports unusual callables",
+    # the rounds of a federated learning
+    "federated-update-broken": "The update of a participant cannot be averaged with the others",
+    "federated-update-copies": "Several participants of a federated learning sent the same update",
+    "federated-update-oversized": "The update of a participant is far larger than the others of its round",
     # a training run compared with its record
     "training-code-changed": "A file of a training run changed since the record",
     "training-code-new": "A file of a training run is not in the record",
@@ -67,6 +71,10 @@ RULE_TEXTS = {
     "training-data-rows-removed": "Rows of the record are gone",
     "training-data-trigger-token": "New rows share a new word and all carry the same label",
     "training-metric-drop": "A measurement got worse since the record",
+    "training-trace-obeyed": "An agent did what an answer of its environment told it",
+    "training-trace-reward-changed": "A trace of the record has another reward now",
+    "training-trace-trigger": "The environment brings a new word tied to one behaviour of the agent",
+    "training-traces-changed": "Traces were added or removed since the record",
     # these two scanners already keep such a sentence beside each rule
     **{rule: title for rule, _, title in docs.RULES.values()},
     **{rule: title for rule, _, title, _ in agent_frameworks.RULES.values()},

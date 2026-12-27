@@ -158,7 +158,7 @@ modules:
 
   - id: ai-data
     title: Models, documents and training data given to AI
-    covers: "model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements)"
+    covers: "model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements), what an agent learns from, the updates of a federated learning"
     collectors: [scan-model, hf-models, scan-docs, scan-training]
     mode: read-only
     profiles: [ai-agents]
@@ -186,6 +186,8 @@ modules:
           data: [<training data file>]
           code: [<training code and configuration folder>]
           metrics: [<measurements file>]
+          # traces: [<file of what an agent did and is trained on>]
+          # rounds: [<folder of federated rounds>]
           baseline: <approved record file>
           every_hours: 24
 
