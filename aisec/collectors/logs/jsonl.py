@@ -5,11 +5,22 @@ since the previous one."""
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from aisec.collectors.base import Context, register
 
 FOLLOW_MAX_BYTES = 50 * 1024 * 1024
+
+
+def _where_it_stopped(state_file: Path) -> dict:
+    """A state that cannot be read (a full disk left it empty) reads the log again from its beginning: a line seen
+    twice is the same finding, a line skipped is an alert nobody gets."""
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
 
 
 @register("otel-genai-log", keys={"path"})
@@ -22,17 +33,19 @@ def scheduled(spec: dict, ctx: Context) -> Path | None:
     out, name = ctx.out, ctx.name
     log_path = Path(spec["path"])
     state_file = out.parent / f"{name}.offset.json"
-    state = json.loads(state_file.read_text()) if state_file.is_file() else {}
+    state = _where_it_stopped(state_file)
     st = log_path.stat()
     offset = int(state.get("offset", 0)) if state.get("inode") == st.st_ino and st.st_size >= int(state.get("offset", 0)) else 0
     with log_path.open("rb") as fh:
         fh.seek(offset)
         chunk = fh.read(FOLLOW_MAX_BYTES)
     complete = chunk[: chunk.rfind(b"\n") + 1]           # a line being written stays for the next run
-    state_file.write_text(json.dumps({"inode": st.st_ino, "offset": offset + len(complete)}))
     lines = [line for line in complete.decode("utf-8", errors="replace").split("\n") if line.startswith("{")]
-    if not lines:
-        return None
     target = out.with_suffix(".jsonl")
-    target.write_text("\n".join(lines) + "\n")
-    return target
+    if lines:
+        target.write_text("\n".join(lines) + "\n")
+    # the lines are safe before the log is said to be read up to there, and the state is replaced in one step
+    written = state_file.with_suffix(".new")
+    written.write_text(json.dumps({"inode": st.st_ino, "offset": offset + len(complete)}))
+    os.replace(written, state_file)
+    return target if lines else None

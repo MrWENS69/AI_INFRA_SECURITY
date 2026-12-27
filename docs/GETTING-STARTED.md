@@ -298,6 +298,12 @@ Every cycle also writes its reports and its findings in `out_dir`, and each coll
 the files of the last 100 cycles and the last 100 outputs of each collector, and deletes the older ones. It never
 touches the knowledge base, the proposals or `inbox/processed/`.
 
+A cycle that fails (a full disk, a knowledge base another program holds) does not stop the loop, and loses nothing:
+its files stay in the inbox, and the outputs of the collectors that no cycle finished reading join the next one, also
+after a restart. With `notify: true` the first failure is sent. After three failures in a row `aisec watch` stops with
+exit code 1, for systemd or Kubernetes to restart it and for you to see it. A file that is still being copied when a
+cycle reads it stays in the inbox for the next one.
+
 The agents also fetch their own inputs: collectors listed under `collect:` run when they are due
 (`every_hours`, default 24) and their output joins the cycle:
 

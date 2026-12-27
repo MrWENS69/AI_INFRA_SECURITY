@@ -51,6 +51,13 @@ that are written another way than in their record.
 - `aisec scan mcp` reads tool descriptions and schemas to their end, at any depth, and properties that carry the name of
   a schema keyword. A long run of spaces no longer slows the prompt-injection patterns down. (#1)
 - `aisec watch` no longer keeps the result of every cycle in memory (1.5 MB per cycle with 2000 findings). (#1)
+- **`aisec watch` loses nothing when a cycle fails.** A full disk or a locked knowledge base ended the program, and
+  what the collectors had just read was never looked at: the alerts of a followed log (Falco, the MCP gateway, an LLM
+  gateway, OpenTelemetry) were skipped for good. The next cycle reads them, also after a restart. The loop stops only
+  after three failures in a row. (#1)
+- A file that is still being copied into the inbox is read again by the next cycle. It was filed as processed, half
+  read. (#1)
+- What `aisec collect` writes is read by the next cycle of `aisec watch`, as the command says. (#1)
 
 ### Changed
 

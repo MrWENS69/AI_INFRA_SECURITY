@@ -6,6 +6,7 @@ kb_path: /data/aisec.db
 out_dir: /data/out
 inbox: /data/inbox
 intel_dir: /data/intel
+# keep_runs: 100                # reports of the last 100 cycles; by default all stay
 notify: true                    # transports from aisec.env (docs/NOTIFICATIONS.md); none configured = dry run
 fail_on: ""
 

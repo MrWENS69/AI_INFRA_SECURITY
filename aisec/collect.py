@@ -107,6 +107,33 @@ def health(config, kb) -> list[dict]:
     return out
 
 
+def not_read(config, kb) -> list[Path]:
+    """The outputs of the configured collectors that no finished cycle has read: the cycle failed, the program was
+    stopped in the middle, or `aisec collect` ran them. Of a collector that says what is there now, the last output;
+    of one that follows a log, all of them, since each holds other lines."""
+    out: list[Path] = []
+    for spec in config.collect:
+        waiting: list[Path] = []
+        for row in kb.db.execute("SELECT id, detail FROM events WHERE agent = 'collector' AND action = ? "
+                                 "ORDER BY id DESC", (f"{_name(spec)}:done",)):
+            written = json.loads(row["detail"] or "{}").get("to_read")
+            if written is None or (written and _was_read(kb, row["id"], Path(written).name)):
+                break                       # recorded before this was said, or read: so were the ones before it
+            if written and Path(written).is_file() and (not waiting or Path(written).suffix == ".jsonl"):
+                waiting.append(Path(written))
+        out += reversed(waiting)
+    return out
+
+
+def _was_read(kb, since: int, name: str) -> bool:
+    for row in kb.db.execute("SELECT e.detail FROM events e JOIN runs r ON r.id = e.run_id WHERE e.id > ? "
+                             "AND e.agent = 'orchestrator' AND e.action = 'ingest' AND r.finished_at IS NOT NULL "
+                             "ORDER BY e.id", (since,)):
+        if name in {Path(f).name for f in json.loads(row["detail"]).get("files", [])}:
+            return True
+    return False
+
+
 def run_collectors(config, kb, now: float | None = None, notifier=None, force: bool = False) -> list[Path]:
     """Run the collectors that are due. Returns the files to ingest this cycle."""
     now = time.time() if now is None else now
@@ -129,7 +156,8 @@ def run_collectors(config, kb, now: float | None = None, notifier=None, force: b
             written = collector.collect(spec, ctx)
             if written:
                 produced.append(written)
-            kb.log(None, "collector", f"{name}:done", {"output": str(out) if collector.records_output else ""})
+            kb.log(None, "collector", f"{name}:done", {"output": str(out) if collector.records_output else "",
+                                                       "to_read": str(written) if written else ""})
             log.info("collector %s done", name)
         except Exception as exc:  # noqa: BLE001 - one broken collector must not stop the loop
             if isinstance(exc, ModuleNotFoundError) and components.missing(exc.name):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -64,6 +65,10 @@ def cmd_watch(args) -> int:
         orch.watch(args.interval, args.max_cycles, say=lambda line: print(line, flush=True))
     except KeyboardInterrupt:
         pass
+    except (sqlite3.Error, OSError) as exc:       # the disk or the knowledge base: the trace of aisec says nothing more
+        print(f"aisec watch stopped: {type(exc).__name__}: {exc} (knowledge base {cfg.kb_path}, outputs {cfg.out_dir}). "
+              "What it had not finished is read again when it starts.", file=sys.stderr)
+        return 1
     return 0
 
 
