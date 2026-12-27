@@ -1,7 +1,8 @@
-"""What the collectors of GitLab, Gitea and Forgejo share: the address of the server, the token, the requests, and the
+"""What the collectors of GitLab, Gitea, Forgejo and Harbor share: the address of the server, the token, the requests, and the
 rule that only named fields are copied from an answer (their APIs return secrets to a token that only reads)."""
 from __future__ import annotations
 
+import base64
 import ipaddress
 import os
 import re
@@ -46,9 +47,9 @@ def _this_machine(host: str) -> bool:
         return False
 
 
-def token_from_env(name: str) -> str | None:
+def token_from_env(name: str, key: str = "token_env", example: str = "GITLAB_TOKEN", what: str = "a token") -> str | None:
     if not VARIABLE.match(str(name)):
-        raise ValueError("token_env takes the NAME of an environment variable (such as GITLAB_TOKEN), not a token")
+        raise ValueError(f"{key} takes the NAME of an environment variable (such as {example}), not {what}")
     return os.environ.get(name) or None
 
 
@@ -59,14 +60,16 @@ def certificate(path: str | None) -> str | None:
 
 
 def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = None, timeout: int = 30,
-               sleep=time.sleep) -> Fetch:
-    """``more``: the header of an answer that says whether the list goes on."""
+               sleep=time.sleep, user: str | None = None) -> Fetch:
+    """``more``: the header of an answer that says whether the list goes on. ``user``: whose password ``token`` is, for
+    a server that asks for both."""
     session = net.Session()
     session.headers["User-Agent"] = agent
     if ca_cert:
         session.verify = ca_cert
     if token:       # not a header of the server's own (PRIVATE-TOKEN): when another host is redirected to, requests
-        session.headers["Authorization"] = f"Bearer {token}"        # takes Authorization away, and only it
+        session.headers["Authorization"] = (f"Bearer {token}" if user is None else     # takes Authorization away, and only it
+                                            "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode())
 
     def fetch(url: str) -> tuple[int, Any, str | None]:
         # a group of 200 projects is some 3000 requests, which gitlab.com may ask to slow down: wait, then ask again
@@ -146,6 +149,13 @@ class Reader:
             return bool(body)
         self.unreadable.append(f"{path}: HTTP {status}")
         return None
+
+
+class CountedReader(Reader):
+    """The header is the number of items there are in all; a list that comes whole has none."""
+
+    def next_page(self, header: str | None, page: str, read: int) -> str | None:
+        return str(int(page) + 1) if header and header.isdigit() and int(header) > read else None
 
 
 def reading(server: str, read: Callable[[], dict]) -> dict:

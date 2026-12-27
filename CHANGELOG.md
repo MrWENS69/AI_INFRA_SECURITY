@@ -13,6 +13,10 @@ red instead of closing its alerts.
 
 ### Added
 
+- **`aisec recon harbor`** (collector `harbor-posture`, module `harbor`): the settings of a Harbor registry. Who can pull
+  without an account, which tags can be replaced by another image, whether images are scanned, signed and held back,
+  robot accounts that reach every project or never expire, webhooks and other registries in clear, and a sign-up page
+  open to anyone. Checked on Harbor 2.15 by acting as each kind of account. (#708)
 - **`aisec recon gitlab`** (collector `gitlab-posture`, module `gitlab`): the settings of GitLab projects and groups, on
   gitlab.com or on a server of your own. Who can push to the default branch, which branches receive the CI/CD variables
   that hold a secret, what the job token may do, which runners take the jobs of any branch, and the webhooks, mirrors,

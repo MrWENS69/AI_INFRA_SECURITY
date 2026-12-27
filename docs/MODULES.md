@@ -50,6 +50,7 @@ writes one.
 | [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts | `github-posture` | read-only | - |
 | [`gitlab`](#gitlab) | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server | `gitlab-posture` | read-only | - |
 | [`gitea`](#gitea) | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server | `gitea-posture` | read-only | - |
+| [`harbor`](#harbor) | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server | `harbor-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -651,6 +652,26 @@ collect:
     api: https://<your Gitea or Forgejo server>
     organizations: [<organization>]     # its settings, and all its repositories
     # repos: [<owner>/<name>]
+    every_hours: 24
+```
+
+## harbor
+
+**Harbor registry settings.** Public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server.
+
+- Collectors: `harbor-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable harbor`
+- Reads `HARBOR_USERNAME`: the account that reads: the server shows the robot accounts and its own settings to few. Least permission: a robot account of the system with every right to list and to read, on the system and on all projects.
+- Reads `HARBOR_PASSWORD`: its secret. Least permission: none of its own.
+
+`config.d/77-harbor.yaml`:
+
+```yaml
+collect:
+  - kind: harbor-posture
+    api: https://<your Harbor server>   # every project the account sees
+    # projects: [<project>]
     every_hours: 24
 ```
 

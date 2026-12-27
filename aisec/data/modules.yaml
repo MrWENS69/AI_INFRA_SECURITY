@@ -550,6 +550,24 @@ modules:
           # repos: [<owner>/<name>]
           every_hours: 24
 
+  - id: harbor
+    title: Harbor registry settings
+    covers: "public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server"
+    collectors: [harbor-posture]
+    mode: read-only
+    profiles: []
+    order: 77
+    needs:
+      variables:
+        - {name: HARBOR_USERNAME, why: "the account that reads: the server shows the robot accounts and its own settings to few", permission: "a robot account of the system with every right to list and to read, on the system and on all projects"}
+        - {name: HARBOR_PASSWORD, why: "its secret", permission: "none of its own"}
+    fragment: |
+      collect:
+        - kind: harbor-posture
+          api: https://<your Harbor server>   # every project the account sees
+          # projects: [<project>]
+          every_hours: 24
+
   - id: known-vulnerabilities
     title: Known vulnerabilities of what the inventories show
     covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"
