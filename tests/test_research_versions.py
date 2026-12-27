@@ -92,6 +92,8 @@ def test_one_finding_per_product_version_with_every_place(tmp_path):
     assert "host gpu-1: docker vectors" in w["description"] and "192.0.2.10:8080" in w["description"]
     assert "Update Weaviate to" in w["remediation"] and "version-correlation" in w["tags"]
     assert found["prometheus@2.40.0"]["public"] is False
+    # an advisory names 0.311.3, the fix of another branch: a version older than the one in use is no advice
+    assert found["prometheus@2.40.0"]["remediation"].startswith("Update Prometheus to 2.40.4 or later; 1 advisory names no fixed version")
     looked = {c["purl"]: c for c in doc["looked_up"]}
     assert set(looked) == {WEAVIATE, PROMETHEUS, "pkg:pypi/mlflow@99.0.0"} and looked["pkg:pypi/mlflow@99.0.0"]["exposed"]
     assert len(looked[WEAVIATE]["where"]) == 4
