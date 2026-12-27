@@ -16,11 +16,11 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
 from aisec.collectors.base import Context, as_list, register
+from aisec.core.forge import clean_url
 from aisec.core.models import findings_document
 from aisec.ingest import github_posture as posture_parser
 
@@ -53,15 +53,6 @@ def http_fetch(token: str | None, timeout: int = 20) -> Fetch:
         return r.status_code, body, r.links.get("next", {}).get("url")
 
     return fetch
-
-
-def _clean_url(url: str) -> str:
-    """Scheme, host and path only: user info and query strings can carry tokens."""
-    parts = urlsplit(url or "")
-    host = parts.hostname or ""
-    if parts.port:
-        host += f":{parts.port}"
-    return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
 class GitHubPosture:
@@ -118,7 +109,7 @@ class GitHubPosture:
                 {k: d.get(k) for k in ("id", "title", "read_only", "created_at", "last_used", "verified")} for d in keys],
             "hooks": None if hooks is None else [{
                 "id": h.get("id"), "active": h.get("active"), "events": h.get("events"),
-                "url": _clean_url((h.get("config") or {}).get("url", "")),
+                "url": clean_url((h.get("config") or {}).get("url", "")),
                 "insecure_ssl": str((h.get("config") or {}).get("insecure_ssl", "0")),
                 "has_secret": bool((h.get("config") or {}).get("secret")),
             } for h in hooks],

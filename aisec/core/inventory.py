@@ -20,6 +20,13 @@ REDACTED = "[redacted]"
 # whole name segments only (DB_PASSWORD, API_TOKEN, STRIPE_SECRET_KEY), so TOKENIZER_MODEL or PASSAGE_ID do not match
 SECRET_NAME = re.compile(r"(^|_)(PASS|PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?|"
                          r"AUTH|DSN|CONNECTION_?STRING|CONN_?STR)(_|$)", re.I)
+_ALSO_SECRET = re.compile(r"(^|_)(SSH_KEY|DEPLOY_KEY|SIGNING_KEY|KUBE_?CONFIG|PAT)(_|$)", re.I)
+_NOT_THE_SECRET = re.compile(r"(_ID|_URL|_URI|_HOST|_NAME|_PATH|_ENDPOINT|_REGION|_EXPIR(Y|ES|ATION))$|(^|_)PUBLIC_", re.I)
+
+
+def names_a_secret(variable: str) -> bool:
+    """Whether the name of a CI variable says that it holds a secret: DEPLOY_SSH_KEY, not TOKEN_URL."""
+    return bool((SECRET_NAME.search(variable) or _ALSO_SECRET.search(variable)) and not _NOT_THE_SECRET.search(variable))
 
 
 def scrub(obj: Any, path: str = "") -> tuple[Any, list[str]]:

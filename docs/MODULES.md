@@ -49,6 +49,7 @@ writes one.
 | [`code-secrets`](#code-secrets) | TruffleHog on every commit of a repository; a raw secret is never kept | `scan-secrets` | read-only | `trufflehog` |
 | [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts | `github-posture` | read-only | - |
 | [`gitlab`](#gitlab) | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server | `gitlab-posture` | read-only | - |
+| [`gitea`](#gitea) | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server | `gitea-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -630,6 +631,26 @@ collect:
     projects: [<group>/<project>]
     # groups: [<group>]          # its settings, the groups under it, and all their projects
     # api: https://<your GitLab server>
+    every_hours: 24
+```
+
+## gitea
+
+**Gitea and Forgejo repository settings.** Branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server.
+
+- Collectors: `gitea-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable gitea`
+- Reads `GITEA_TOKEN`: the server shows the rules, the webhooks, the keys and the variables to administrators only. Least permission: scopes `read:repository` and `read:organization`, of an administrator of the repositories or an owner of the organizations.
+
+`config.d/76-gitea.yaml`:
+
+```yaml
+collect:
+  - kind: gitea-posture
+    api: https://<your Gitea or Forgejo server>
+    organizations: [<organization>]     # its settings, and all its repositories
+    # repos: [<owner>/<name>]
     every_hours: 24
 ```
 

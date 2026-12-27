@@ -173,6 +173,10 @@ collect:
   #   projects: [<group>/<project>]   # token from GITLAB_TOKEN (scope read_api); groups: [<group>] reads all its projects
   #   # api: https://<your GitLab server>   # not needed for gitlab.com
   #   every_hours: 24
+  # - kind: gitea-posture       # Gitea and Forgejo repository settings: branch and tag rules, webhooks, deploy keys, variables
+  #   api: https://<your Gitea or Forgejo server>
+  #   organizations: [<organization>]   # token from GITEA_TOKEN; repos: [<owner>/<name>] reads one by one
+  #   every_hours: 24
   # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
   #   inventories_from: [recon-k8s, recon-host]
   #   days: 30
