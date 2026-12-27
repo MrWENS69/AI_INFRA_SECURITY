@@ -431,7 +431,7 @@ def _evaluate(inv: dict, kyverno: str | None = None) -> tuple[dict[str, str], li
             continue
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "policies.yaml"
-            path.write_text(yaml.safe_dump_all(group, sort_keys=False))
+            path.write_text(yaml.safe_dump_all(group, sort_keys=False), encoding="utf-8")
             try:
                 got = run_kyverno(path, pods, kyverno, namespace_labels=labels)
             except RuntimeError:

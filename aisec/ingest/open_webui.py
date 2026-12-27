@@ -42,6 +42,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from aisec.core.models import Finding, Severity
+from aisec.core.targets import whole
 
 from . import _logs
 
@@ -83,7 +84,7 @@ def read(path: str | Path) -> list[dict]:
                 if info.file_size > _logs.MAX_BYTES:
                     raise ValueError(f"{part.name}: more than {_logs.MAX_BYTES >> 20} MiB once expanded")
                 texts.append(z.read(info))
-    texts.append(path.read_bytes())
+    texts.append(whole(path))
     out = []
     for text in texts:
         for line in text.decode("utf-8", errors="replace").split("\n"):

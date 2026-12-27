@@ -29,6 +29,7 @@ from aisec.collectors.base import Context, register
 from aisec.collectors.cloud import azure_clouds
 from aisec.collectors.cloud.entra import EntraRecon
 from aisec.core.inventory import write_inventory
+from aisec.core.targets import program
 from aisec.paths import FORMAT
 
 log = logging.getLogger(__name__)
@@ -85,8 +86,9 @@ def access_token(resource: str = ARM) -> str:
     if token or not shutil.which("az"):
         return token
     try:
-        done = subprocess.run(["az", "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
-                               "--output", "tsv"], capture_output=True, text=True, timeout=60, check=False)
+        done = subprocess.run([program("az"), "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
+                               "--output", "tsv"], capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""

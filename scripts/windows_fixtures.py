@@ -152,7 +152,7 @@ def main(source: Path, target: Path) -> int:
         if left:
             print(f"{fixture}: something of the machine is still in the fixture: {left}", file=sys.stderr)
             return 1
-        (target / f"{fixture}-windows-raw.json").write_text(text)
+        (target / f"{fixture}-windows-raw.json").write_text(text, encoding="utf-8")
         print(f"{fixture}: {len(text)} bytes,", {k: len(v['value']) for k, v in raw.items() if isinstance(v, dict) and 'value' in v})
     return 0
 

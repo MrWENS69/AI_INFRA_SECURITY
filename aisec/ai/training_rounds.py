@@ -30,7 +30,6 @@ library needed. Nothing of an update is kept but its size.
 from __future__ import annotations
 
 import ast
-import json
 import math
 import re
 import statistics
@@ -39,6 +38,8 @@ import zipfile
 import zlib
 from contextlib import contextmanager
 from pathlib import Path
+
+from aisec.core.targets import json_of, posix_name
 
 SENT = "global"                 # the name of the file that holds the model as it was sent to the participants
 SUFFIXES = {".npz", ".safetensors"}
@@ -132,7 +133,7 @@ def _safetensors(path: Path) -> dict[str, Tensor | None]:
         size = struct.unpack("<Q", handle.read(8))[0]
         if size > MAX_HEADER:
             raise Unreadable("its header is not one of a safetensors file")
-        header = json.loads(handle.read(size))
+        header = json_of(handle.read(size))
     for name, entry in header.items():
         if name == "__metadata__":
             continue
@@ -210,12 +211,12 @@ def read_round(folder: str | Path, habits: dict[str, list[float]] | None = None)
     """One round: the size of each update, and what stands out. ``habits``: the sizes each participant had in the
     rounds before, as shares of the median of their round; the ones of this round are added to it."""
     folder, habits = Path(folder), {} if habits is None else habits
-    out: dict = {"path": str(folder), "participants": 0, "sizes": {}, "oversized": [], "copies": [], "broken": [],
+    out: dict = {"path": posix_name(folder), "participants": 0, "sizes": {}, "oversized": [], "copies": [], "broken": [],
                  "unchanged": [], "not_read": []}
     sent, updates = None, {}
     for path in _files(folder):
         if path.stem != SENT and path.suffix.lower() not in SUFFIXES:
-            out["not_read"].append({"path": str(path), "why": "not a file of arrays this reads (.npz, .safetensors)"})
+            out["not_read"].append({"path": posix_name(path), "why": "not a file of arrays this reads (.npz, .safetensors)"})
             continue
         try:
             if path.stem == SENT:
@@ -226,7 +227,7 @@ def read_round(folder: str | Path, habits: dict[str, list[float]] | None = None)
                 out["participants"] += 1
                 updates[path.stem] = (path, tensors(path))
         except Unreadable as exc:
-            out["not_read"].append({"path": str(path), "why": str(exc)})
+            out["not_read"].append({"path": posix_name(path), "why": str(exc)})
     out["sent"] = sent is not None
     if sent is None or not updates:
         return out
@@ -234,21 +235,21 @@ def read_round(folder: str | Path, habits: dict[str, list[float]] | None = None)
     sizes, samples = {}, {}
     for name, (path, arrays) in updates.items():
         if _shape(arrays) != _shape(sent):
-            out["broken"].append({"participant": name, "path": str(path), "why": "shape"})
+            out["broken"].append({"participant": name, "path": posix_name(path), "why": "shape"})
             continue
         samples[name] = []
         try:
             size = _distance(arrays, sent, samples[name], stride)
         except Unreadable as exc:
-            out["not_read"].append({"path": str(path), "why": str(exc)})
+            out["not_read"].append({"path": posix_name(path), "why": str(exc)})
             continue
         except BROKEN as exc:
-            out["not_read"].append({"path": str(path), "why": f"could not be read: {type(exc).__name__}"})
+            out["not_read"].append({"path": posix_name(path), "why": f"could not be read: {type(exc).__name__}"})
             continue
         if math.isfinite(size):
             sizes[name] = size
         else:
-            out["broken"].append({"participant": name, "path": str(path), "why": "number"})
+            out["broken"].append({"participant": name, "path": posix_name(path), "why": "number"})
     moved = {name: size for name, size in sizes.items() if size > 0}
     out["unchanged"] = sorted(set(sizes) - set(moved))
     if len(moved) >= FEWEST:
@@ -258,7 +259,7 @@ def read_round(folder: str | Path, habits: dict[str, list[float]] | None = None)
             usual = statistics.median(before) if len(before) >= HABIT_ROUNDS else None
             out["sizes"][name] = round(times, 3)
             if times > LARGE or (usual and times > HABIT * usual and times > HABIT_ROUND):
-                out["oversized"].append({"participant": name, "path": str(updates[name][0]), "times": round(times, 2),
+                out["oversized"].append({"participant": name, "path": posix_name(updates[name][0]), "times": round(times, 2),
                                          **({"usual": round(usual, 2)} if usual else {})})
             else:               # what stands out is no habit
                 habits.setdefault(name, []).append(times)
@@ -297,4 +298,4 @@ def read(root: str | Path) -> dict:
         raise Unreadable("holds no round: a folder per round, with `global.npz` (the model as it was sent) and one "
                          ".npz or .safetensors file per participant")
     habits: dict[str, list[float]] = {}
-    return {"path": str(root), "rounds": [read_round(folder, habits) for folder in folders]}
+    return {"path": posix_name(root), "rounds": [read_round(folder, habits) for folder in folders]}

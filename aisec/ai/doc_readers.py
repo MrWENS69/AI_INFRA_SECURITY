@@ -931,7 +931,8 @@ def ocr_engine() -> tuple[str, int] | None:
     if not program:
         return None
     try:
-        banner = subprocess.run([program, "--version"], capture_output=True, text=True, timeout=10, check=False)
+        banner = subprocess.run([program, "--version"], capture_output=True,
+                                encoding="utf-8", errors="replace", timeout=10, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     found = re.search(r"tesseract\s+v?(\d+)", banner.stdout + banner.stderr)

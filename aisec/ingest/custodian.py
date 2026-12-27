@@ -46,8 +46,8 @@ def parse_dir(path: str | Path) -> list[Finding]:
         meta_file, res_file = policy_dir / "metadata.json", policy_dir / "resources.json"
         if not (meta_file.exists() and res_file.exists()):
             continue
-        meta = json.loads(meta_file.read_text())
-        resources = json.loads(res_file.read_text() or "[]")
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        resources = json.loads(res_file.read_text(encoding="utf-8") or "[]")
         policy = meta.get("policy", {})
         name = policy.get("name", policy_dir.name)
         pmeta = policy.get("metadata") or {}

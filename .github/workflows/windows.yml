@@ -1,0 +1,108 @@
+name: Windows
+
+# aisec used on a Windows machine (#687): its everyday commands, then the whole test suite. The inventory of a Windows
+# host has its own workflow (windows-probe.yml). Never for a pull request, which waits for Linux only (#502): on main
+# after a merge that touches the code or its tests, weekly, because GitHub's images change under the same code, and by
+# hand. A failure here is fixed forward.
+# A test that starts a shell script says so (`@pytest.mark.posix`) and is skipped: it runs on Linux for every change.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aisec/**"
+      - "scripts/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/windows.yml"
+  schedule:
+    - cron: "37 3 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.14.0"
+
+jobs:
+  commands:
+    name: The everyday commands on Windows
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --locked
+      # Windows PowerShell 5.1, which every Windows has: its `>` writes UTF-16, and the output of a program that is sent
+      # to a file is in the encoding of the region, not UTF-8. Both are what a user of the README meets.
+      - name: Each command, its output sent to a file, gives its exit code and no traceback
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          New-Item -ItemType Directory -Path trial | Out-Null
+          $failed = 0
+          function Check([int[]]$expected, [string]$line) {
+            & .venv\Scripts\aisec.exe @($line -split " ") > trial\said.txt 2> trial\errors.txt
+            $code = $LASTEXITCODE
+            $said = (Get-Content trial\said.txt, trial\errors.txt) -join "`n"
+            $ok = ($expected -contains $code) -and ($said -notmatch "Traceback")
+            "{0}  exit {1}  aisec {2}" -f $(if ($ok) { "ok    " } else { "FAILED" }), $code, $line
+            if (-not $ok) { $said; $script:failed++ }
+          }
+          Check 0 "--version"
+          Check 0 "doctor"
+          Check 0 "modules --markdown"
+          Check 0 "init --profile host --dir trial/config"
+          Check 1 "config check -c trial/config/aisec.yaml"      # it names the first value to fill in
+          Check 0 "recon host --local --out trial/host.json"
+          Check 0 "paths trial/host.json"
+          Check 0 "run -i trial/host.json tests/fixtures/semgrep.json tests/fixtures/trivy.json --out trial/out --kb trial/kb.db"
+          Check 0 "approvals list --kb trial/kb.db"
+          Check 0 "export aibom --out trial/aibom.json"
+          Check 0 "export sigma --out trial/sigma"
+          Check 0 "scan agent-config ."
+          Check 0 "audit ai . --out trial/audit"
+          Check 0 "fuzz llm --lab --out trial/fuzz.json"
+          Check 2 "run -i trial/absent.json --out trial/out --kb trial/kb.db"
+          # a scanner's report that PowerShell itself wrote: UTF-16
+          Get-Content tests\fixtures\trivy.json -Encoding UTF8 > trial\trivy-utf16.json
+          Check 0 "run -i trial/trivy-utf16.json --out trial/out16 --kb trial/kb16.db"
+          if ($failed) { "$failed command(s) did not do what is expected"; exit 1 }
+
+  tests:
+    name: The test suite on Windows (${{ matrix.part }} of 4)
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --locked --extra anthropic --extra aws --extra mcp --extra docs
+      - name: One test file in four
+        shell: pwsh
+        env:
+          PART: ${{ matrix.part }}
+          # for what the tests themselves write and read. aisec names the encoding at each call
+          # (tests/test_text_encoding.py), and the job above runs it without this variable
+          PYTHONUTF8: "1"
+        run: |
+          $n = 0
+          $files = Get-ChildItem tests\test_*.py | Sort-Object Name | Where-Object { ($n++ % 4) + 1 -eq [int]$env:PART } | ForEach-Object { "tests/" + $_.Name }
+          uv run --no-sync pytest -q -p no:cacheprovider --tb=short -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true @files

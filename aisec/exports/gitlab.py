@@ -83,5 +83,5 @@ def export(findings_file: str | Path, out: str | Path, root: str | Path = ".", m
            this_run_only: bool = False) -> dict:
     report = to_gitlab_sast(selected(findings_file, min_severity, this_run_only), root)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps(report, indent=1))
+    Path(out).write_text(json.dumps(report, indent=1), encoding="utf-8")
     return report

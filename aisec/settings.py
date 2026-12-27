@@ -34,6 +34,7 @@ import yaml
 from aisec.collectors import base
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.models import Severity
+from aisec.core.targets import yaml_of
 
 FRAGMENTS = "config.d"
 PROPOSED = "proposed"
@@ -121,7 +122,7 @@ def proposed(main: Path) -> list[Path]:
 
 def _read(path: Path) -> dict:
     try:
-        data = yaml.safe_load(path.read_text())
+        data = yaml_of(path.read_text(encoding="utf-8"))
     except OSError as exc:
         raise ConfigError(f"{path}: cannot be read ({exc.strerror or exc})") from None
     except UnicodeDecodeError:

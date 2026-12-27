@@ -12,7 +12,7 @@ import sys
 
 import pytest
 import yaml
-from conftest import ROOT, SKIPPED_IN_THE_FULL_RUN, undeclared
+from conftest import ROOT, SKIPPED_IN_THE_FULL_RUN, SYSTEM_ENV, undeclared
 
 READ = re.compile(r'''(?:getenv|environ\.get|environ)\s*[\(\[]\s*["\'](AISEC_[A-Z0-9_]+)["\']''')
 # read by the tests and set by no workflow, on purpose
@@ -61,7 +61,7 @@ def test_in_the_full_run_an_undeclared_skip_fails_the_run(tmp_path):
     (tmp_path / "test_sample.py").write_text(sample(("test_declared", "set AISEC_KIND_KUBECONFIG (kind)"), ("test_runs", "")))
 
     def run(full: bool) -> subprocess.CompletedProcess:
-        env = {"PATH": "/usr/bin:/bin", **({"AISEC_CI_FULL": "1"} if full else {})}
+        env = {"PATH": "/usr/bin:/bin", **SYSTEM_ENV, **({"AISEC_CI_FULL": "1"} if full else {})}
         return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(tmp_path)],
                               capture_output=True, text=True, timeout=120, env=env, cwd=tmp_path)
     assert run(full=True).returncode == 0       # a declared skip is fine
@@ -95,6 +95,7 @@ def test_every_download_is_tried_again_whatever_the_error():
     assert not other, f"downloads made without curl: {', '.join(other)}"
 
 
+@pytest.mark.posix("a shell script of the CI's Linux jobs")
 def test_an_image_pull_is_tried_again_when_the_registry_does_not_answer(tmp_path):
     """#478. A job failed on a change that touched no code: the runner could not resolve the registry once while
     `docker run` pulled a pinned image. `scripts/pull_image.sh` pulls first and tries again; here it runs against

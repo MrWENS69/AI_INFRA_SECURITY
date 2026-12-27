@@ -53,7 +53,8 @@ def scan(url: str, out_dir: str | Path, scope: tuple[str, ...] = (), authorized:
         raise NotReached(f"{url} did not answer: {silent}. ZAP was not started")
     work = Path(out_dir)
     work.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(command(url, engine(), minutes), capture_output=True, text=True, timeout=timeout)
+    proc = subprocess.run(command(url, engine(), minutes), capture_output=True,
+                          encoding="utf-8", errors="replace", timeout=timeout)
     _, mark, body = (proc.stdout or "").partition(MARK)
     try:
         report = json.loads(body) if mark else None
@@ -62,7 +63,7 @@ def scan(url: str, out_dir: str | Path, scope: tuple[str, ...] = (), authorized:
     if not isinstance(report, dict):  # zap-baseline's exit codes 1 / 2 only mean warnings / failures were found
         tail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-800:]
         raise RuntimeError(f"ZAP baseline returned no report (exit {proc.returncode}): {tail}")
-    (work / "zap-report.json").write_text(json.dumps(report, indent=1))
+    (work / "zap-report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     return report
 
 
@@ -76,5 +77,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
         report = scan(url, ctx.out.parent / f"{ctx.name}-zap", scope, confirmed(spec.get("authorized")),
                       int(spec.get("minutes", 1)))
         findings += zap_parser.parse(report)
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out

@@ -176,16 +176,16 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="compare with the fixture instead of rewriting it")
     ap.add_argument("--from-dir", help="read <api>.json Discovery documents from this folder instead of the network")
     args = ap.parse_args()
-    docs = {api: json.loads((Path(args.from_dir) / f"{api}.json").read_text()) if args.from_dir else fetch(url)
+    docs = {api: json.loads((Path(args.from_dir) / f"{api}.json").read_text(encoding="utf-8")) if args.from_dir else fetch(url)
             for api, url in APIS.items()}
     new = extract(docs)
     if args.check:
-        old = json.loads(OUT.read_text())
+        old = json.loads(OUT.read_text(encoding="utf-8"))
         same = {k: old[k] for k in ("methods", "schemas")} == {k: new[k] for k in ("methods", "schemas")}
         print("contract unchanged" if same else "the Discovery documents changed: rerun without --check and review the diff")
         return 0 if same else 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
+    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{len(new['methods'])} methods, {len(new['schemas'])} schemas -> {OUT}")
     return 0
 

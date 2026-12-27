@@ -25,6 +25,11 @@ IDS = [m.id for m in ALL]
 
 # --- the table ---------------------------------------------------------------------------------------------------
 
+def _closed(file) -> bool:
+    """Readable by its user alone. Windows has no such mode: a file has the rights of its folder there."""
+    return os.name == "nt" or stat.S_IMODE(file.stat().st_mode) == 0o600
+
+
 def test_every_collector_kind_belongs_to_exactly_one_module():
     placed = [kind for m in ALL for kind in m.collectors]
     assert sorted(placed) == sorted(base.BUILTIN), "a new collector kind needs its module in aisec/data/modules.yaml"
@@ -169,7 +174,7 @@ def test_init_writes_a_configuration_that_loads_once_filled_and_an_env_file_with
     assert not list(Draft202012Validator(settings.schema()).iter_errors(main_file))
     # aisec.env: names only, closed to others from the moment it exists
     env = target / "aisec.env"
-    assert stat.S_IMODE(env.stat().st_mode) == 0o600
+    assert _closed(env)
     for line in env.read_text().splitlines():
         assert not line or line.startswith("#") or re.fullmatch(r"[A-Z][A-Z0-9_]*=", line) or line == "AISEC_LLM=none", line
     assert "NVD_API_KEY=\n" in env.read_text() and "SLACK_WEBHOOK_URL=\n" in env.read_text()
@@ -206,7 +211,7 @@ def test_init_never_replaces_a_file_unless_asked_and_then_keeps_it(tmp_path, cap
     assert main(["init", "--dir", str(target), "--profile", "host", "--force"]) == 0
     kept = target / "config.d" / "10-host.yaml.bak"
     assert "name: mine" in kept.read_text() and "<server name>" in (target / "config.d" / "10-host.yaml").read_text()
-    assert (target / "aisec.env.bak").exists() and stat.S_IMODE((target / "aisec.env").stat().st_mode) == 0o600
+    assert (target / "aisec.env.bak").exists() and _closed(target / "aisec.env")
     # what was kept is not read
     assert [f.name for f in settings.load(target / "aisec.yaml", placeholders=True).files] == [
         "aisec.yaml", "05-intel.yaml", "10-host.yaml"]

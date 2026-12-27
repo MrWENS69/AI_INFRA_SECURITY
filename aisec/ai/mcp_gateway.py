@@ -46,7 +46,7 @@ from urllib.parse import urlsplit
 from aisec.ai.guard import check_all
 from aisec.ai.mcp_scan import _INVISIBLE, _SECRET_VALUE, analyse_tool, hidden_tag_text, redact, tool_hash, visible
 from aisec.ai.mcp_texts import items_text, result_texts, strings
-from aisec.core.targets import BadTarget, NothingThere, read_json
+from aisec.core.targets import BadTarget, NothingThere, program, read_json
 
 # signals of `aisec scan mcp` that only make sense as an attack on the model (same list as aisec.ingest.mcp.STRONG)
 POISONING = ("hidden-block", "conceals", "pre-call", "overrides", "smuggling", "shadowing", "exfiltration",
@@ -632,7 +632,7 @@ def run_stdio(gateway: Gateway, command: list[str], stdin=None, stdout=None, env
     """Relay newline-delimited JSON-RPC between the client (our stdin/stdout) and the server process."""
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
-    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+    proc = subprocess.Popen([program(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
     out_lock, in_lock = threading.Lock(), threading.Lock()
 
     def to_server(message: Any) -> None:

@@ -161,7 +161,7 @@ def tls_facts(host: str, port: int, server_name: str, timeout: int = 10) -> dict
         facts["error"] = str(exc)[:200]
         return facts
     out = subprocess.run(["openssl", "x509", "-noout", "-enddate", "-subject", "-issuer"], input=pem,
-                         capture_output=True, text=True, timeout=30).stdout
+                         capture_output=True, encoding="utf-8", errors="replace", timeout=30).stdout
     m = re.search(r"notAfter=(.+)", out)
     if m:
         try:
@@ -461,5 +461,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
         if spec.get("advisories"):
             add_advisories(inv, Path(ctx.intel_dir) / "cms")
         findings += web_parser.parse(inv)
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out

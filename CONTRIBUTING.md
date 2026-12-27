@@ -59,7 +59,7 @@ Where to post what:
 | System | For a pull request | On `main`, on a schedule, by hand |
 |---|---|---|
 | Linux | always: the tests, the scanners, the live labs, and the two checks `main` requires | yes |
-| Windows | when the pull request changes Windows' own files (`windows-probe.yml`), or the install lines (`published.yml`) | yes, and for the files Windows shares with Linux |
+| Windows | when the pull request changes Windows' own files (`windows-probe.yml`), or the install lines (`published.yml`) | yes, for the files Windows shares with Linux too, and the everyday commands and the whole test suite (`windows.yml`) |
 | macOS | never: one of GitHub's macOS machines can wait for hours | yes, in a workflow of its own (`macos.yml`): the flake, the formula, the published packages |
 
 A macOS job that GitHub gives no machine is cancelled after about fifteen minutes, and its run then reads as failed
@@ -70,6 +70,9 @@ Its last job (`scripts/macos_verdict.py`) says which it was: a macOS job that go
 then not verified for that run, or one that ran and did not pass.
 
 The unit tests of the Windows rules run on Linux, on recorded answers of real machines, for every pull request.
+To run the test suite on a Windows machine, set `PYTHONUTF8` first (`$env:PYTHONUTF8 = "1"`): the tests write files
+without naming an encoding. aisec does name it (`tests/test_text_encoding.py`). A test that starts a shell script is
+marked `@pytest.mark.posix("why")` and is skipped there.
 What a system finds on `main` after a merge is fixed forward.
 
 The branch of a pull request does not stay behind: GitHub deletes it when a person merges the pull request, and

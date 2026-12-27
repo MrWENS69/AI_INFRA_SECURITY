@@ -36,23 +36,23 @@ class ThreatIntel:
         intel = cls()
         kev_file = cache / "kev.json"
         if kev_file.exists():
-            data = json.loads(kev_file.read_text())
+            data = json.loads(kev_file.read_text(encoding="utf-8"))
             intel.kev = {v["cveID"] for v in data.get("vulnerabilities", []) if "cveID" in v}
             intel.ransomware = {v["cveID"] for v in data.get("vulnerabilities", [])
                                 if str(v.get("knownRansomwareCampaignUse", "")).lower() == "known" and "cveID" in v}
         epss_file = cache / "epss.json"
         if epss_file.exists():
-            intel.epss = {k: float(v) for k, v in json.loads(epss_file.read_text()).items()}
+            intel.epss = {k: float(v) for k, v in json.loads(epss_file.read_text(encoding="utf-8")).items()}
         exploits_file = cache / "exploits.json"
         if exploits_file.exists():
-            intel.exploits = json.loads(exploits_file.read_text())
+            intel.exploits = json.loads(exploits_file.read_text(encoding="utf-8"))
         ghsa_file = cache / "ghsa.json"
         if ghsa_file.exists():
-            intel.records.update({c: {**r, "source": "ghsa"} for c, r in json.loads(ghsa_file.read_text())
+            intel.records.update({c: {**r, "source": "ghsa"} for c, r in json.loads(ghsa_file.read_text(encoding="utf-8"))
                                   .get("cves", {}).items()})
         nvd_file = cache / "nvd.json"
         if nvd_file.exists():   # the NVD record wins over the advisory: it covers every product, not only packages
-            intel.records.update({c: {**r, "source": "nvd"} for c, r in json.loads(nvd_file.read_text()).items()})
+            intel.records.update({c: {**r, "source": "nvd"} for c, r in json.loads(nvd_file.read_text(encoding="utf-8")).items()})
         return intel
 
     def is_kev(self, cves: Iterable[str]) -> bool:
@@ -89,7 +89,7 @@ def update_kev(cache_dir: str | Path, timeout: float = 60) -> int:
     resp = fetch(KEV_URL, timeout)       # one more try on a passing error: without KEV the update stops (#384)
     path = Path(cache_dir) / "kev.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(resp.text)
+    path.write_text(resp.text, encoding="utf-8")
     return len(resp.json().get("vulnerabilities", []))
 
 
@@ -97,12 +97,12 @@ def update_epss(cache_dir: str | Path, cves: Iterable[str], timeout: float = 60)
     """Fetch EPSS scores for the given CVEs (batched) and merge them into the cache."""
     path = Path(cache_dir) / "epss.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    scores: dict[str, float] = json.loads(path.read_text()) if path.exists() else {}
+    scores: dict[str, float] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     todo = sorted({c for c in cves if c.startswith("CVE-")})
     for i in range(0, len(todo), 100):
         batch = todo[i:i + 100]
         resp = fetch(EPSS_URL, timeout, params={"cve": ",".join(batch)})
         for row in resp.json().get("data", []):
             scores[row["cve"]] = float(row["epss"])
-    path.write_text(json.dumps(scores, indent=1, sort_keys=True))
+    path.write_text(json.dumps(scores, indent=1, sort_keys=True), encoding="utf-8")
     return len(todo)

@@ -221,7 +221,7 @@ def _live_gateway(tmp_path, mode):
         while not _port_open(upstream):
             said = errors.read_text(errors="replace")[-800:]
             assert proc.poll() is None, f"the lab MCP server ended (code {proc.returncode}) before it listened: {said}"
-            assert time.monotonic() < deadline, f"the lab MCP server did not listen within {STARTS_WITHIN} s: {said}"
+            assert time.monotonic() < deadline, f"the lab MCP server did not listen on its port within {STARTS_WITHIN} s: {said}"
             time.sleep(0.1)
         g = _gateway(tmp_path, trust_on_first_use=True)
         g.server = "lab"
@@ -244,7 +244,7 @@ def test_a_lab_server_that_does_not_start_is_named(tmp_path, monkeypatch):
             raise RuntimeError("the block must not be reached")
     # and one that only has not listened yet is not taken for one that listens
     monkeypatch.setattr(sys.modules[__name__], "STARTS_WITHIN", 0)
-    with pytest.raises(AssertionError, match="did not listen within 0 s"):
+    with pytest.raises(AssertionError, match="did not listen .*within 0 s"):
         with _live_gateway(tmp_path, []):
             raise RuntimeError("the block must not be reached")
 

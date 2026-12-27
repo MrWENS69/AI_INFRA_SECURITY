@@ -23,6 +23,7 @@ from collections import Counter
 from pathlib import Path
 
 from aisec.ai import training
+from aisec.core.targets import posix_name
 
 TURNS = ("messages", "conversations", "trajectory")
 AGENT = {"assistant", "gpt", "ai", "agent", "model"}
@@ -152,7 +153,7 @@ def read(path: str | Path) -> dict:
     # the same rules open every trace of some files, and the task comes in the first answer: it is read there then
     said_after = len({row[6][0] for row in rows}) == 1
     rows = [(*row[:6], row[6][said_after]) for row in rows]
-    return {"path": str(path), "rows": rows, "obeyed": obeyed, "unread": unread,
+    return {"path": posix_name(path), "rows": rows, "obeyed": obeyed, "unread": unread,
             "partly": len(objects) > training.MAX_ROWS}
 
 

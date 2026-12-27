@@ -58,9 +58,9 @@ class CatalogEntry:
 
 def load_catalog(path: str | Path | None = None) -> list[CatalogEntry]:
     if path is None:
-        text = resources.files("aisec").joinpath("data/remediations.yaml").read_text()
+        text = resources.files("aisec").joinpath("data/remediations.yaml").read_text(encoding="utf-8")
     else:
-        text = Path(path).read_text()
+        text = Path(path).read_text(encoding="utf-8")
     return [CatalogEntry(**e) for e in yaml.safe_load(text)["entries"]]
 
 
@@ -95,7 +95,7 @@ class RemediationAgent:
         self.catalog = catalog or load_catalog()
         self.explain_priorities = explain_priorities
         self.max_explanations = max_explanations
-        self.system_prompt = (PROMPT_FILE.read_text() if PROMPT_FILE.exists() else FALLBACK_SYSTEM) + UNTRUSTED_NOTE
+        self.system_prompt = (PROMPT_FILE.read_text(encoding="utf-8") if PROMPT_FILE.exists() else FALLBACK_SYSTEM) + UNTRUSTED_NOTE
 
     def propose(self, f: Finding) -> Proposal:
         if f.source == "attack-path" or (f.source == "recon-k8s" and f.raw.get("edges")):

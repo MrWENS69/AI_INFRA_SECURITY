@@ -81,7 +81,7 @@ def main() -> int:
     args = ap.parse_args()
     raw = Path(args.updateinfo).read_bytes()
     source = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
-    lines = [line.split("\t") for path in args.packages for line in Path(path).read_text().splitlines() if line.count("\t") == 2]
+    lines = [line.split("\t") for path in args.packages for line in Path(path).read_text(encoding="utf-8").splitlines() if line.count("\t") == 2]
     # the binary packages, and their source packages (name-version-release.src.rpm)
     names = {parts[0] for parts in lines} | {parts[2].rsplit("-", 2)[0] for parts in lines}
     packed = trimmed(source, names)

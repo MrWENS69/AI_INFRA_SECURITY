@@ -71,7 +71,7 @@ def test_what_a_real_library_wrote_out_of_sight_is_found(name, expected):
 
 @pytest.mark.parametrize("name", ["clean.xlsx", "clean.odt", "clean.png", "clean.jpg", "clean.gif"])
 def test_the_same_files_without_the_sentence_give_nothing(name):
-    assert scan_docs.scan_file(D / name) == {"path": str(D / name), "issues": []}
+    assert scan_docs.scan_file(D / name) == {"path": (D / name).as_posix(), "issues": []}
 
 
 def test_the_folder_as_the_command_reads_it(tmp_path, capsys):

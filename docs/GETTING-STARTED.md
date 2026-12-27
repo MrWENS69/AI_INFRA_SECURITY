@@ -66,7 +66,10 @@ brew install MrWENS69/tap/ai-infra-sec   # Homebrew, on macOS and Linux
   says which are on the PATH and how to get the others.
 - **Windows**: `uv tool install ai-infra-sec` in PowerShell or Windows Terminal is the native way;
   `pip install ai-infra-sec` works too, in a virtual environment. The container image
-  (`docker pull ghcr.io/mrwens69/aisec:latest`, with Docker Desktop) and WSL2 are the alternatives.
+  (`docker pull ghcr.io/mrwens69/aisec:latest`, with Docker Desktop) and WSL2 are the alternatives. What aisec writes is
+  UTF-8, and it reads the output of another scanner whether PowerShell wrote it in UTF-8 or in UTF-16 (`trivy ... >
+  scan.json` in Windows PowerShell 5.1). Results name a file with `/` as on Linux, so `accepted.yaml` and the records of
+  a scan hold on both. After each merge the CI runs the everyday commands and the test suite on a Windows machine.
 - The Homebrew tap takes the formula of a release within six hours of it.
 
 The "Published packages" workflow is what stands behind these lines: daily, it installs from PyPI on Linux,
@@ -225,7 +228,13 @@ uvx --from "prowler==5.*" prowler aws --output-formats json-ocsf --output-direct
 
 # triage + drift + remediation + report (+ CI gate)
 uv run aisec run -i scans/semgrep.json -i scans/trivy.json -i scans/prowler.ocsf.json --fail-on critical
+
+# or without a file: - is the standard input
+trivy fs --format json . | uv run aisec run -i -
 ```
+
+What a run marks as resolved is told per file, by its name. A report that comes through a pipe has none: it is
+compared with the last run of the same tool. Two reports of one tool about two projects need two files.
 
 Supported inputs (auto-detected): Prowler OCSF/legacy JSON, Semgrep JSON, Trivy JSON, Snyk JSON,
 any SARIF 2.1.0 (CodeQL, Checkov, Gitleaks, Snyk Code/IaC...), garak `report.jsonl`, promptfoo results JSON,

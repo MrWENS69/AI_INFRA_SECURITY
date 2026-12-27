@@ -307,5 +307,5 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     failed = [f"{h['host']}: {h.get('reason')}" for h in doc.get("hosts") or [] if h.get("failed")]
     if failed:      # the run is not a clean one: the always-on mode reports the collector (#343, #404)
         raise RuntimeError("not looked up: " + "; ".join(failed[:3]))
-    ctx.out.write_text(json.dumps(doc, default=str))
+    ctx.out.write_text(json.dumps(doc, default=str), encoding="utf-8")
     return ctx.out

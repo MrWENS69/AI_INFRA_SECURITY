@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, SYSTEM_ENV
 
 REPO, TOKEN, VERSION, NUMBER = "wens/example", "a-token-of-the-job", "9.9.9", 12
 COMMIT, PARENT = "c" * 40, "a" * 40
@@ -113,7 +113,7 @@ def github(tmp_path):
     (assets / "PKGBUILD").write_bytes(PKGBUILD)
 
     def run(*extra: str, commit: str = COMMIT, wait: str = "0"):
-        env = {"PATH": "/usr/bin:/bin", "GITHUB_API_URL": f"http://127.0.0.1:{server.server_address[1]}",
+        env = {"PATH": "/usr/bin:/bin", **SYSTEM_ENV, "GITHUB_API_URL": f"http://127.0.0.1:{server.server_address[1]}",
                "GITHUB_REPOSITORY": REPO, "GH_TOKEN": TOKEN}
         args = [sys.executable, str(ROOT / "scripts" / "approve_sync_pr.py"), "--number", str(NUMBER), "--version", VERSION,
                 "--commit", commit, "--assets", str(assets), "--wait", wait, "--every", "1"]

@@ -342,7 +342,7 @@ def test_a_file_still_being_copied_stays_in_the_inbox(tmp_path, fixtures):
     os.utime(broken, (time.time() - 3600,) * 2)
     first, second = o.watch(interval=0, max_cycles=2, sleep=lambda s: copied.write_text(whole))
     assert first.summary["total"] == 0 and second.summary["total"] > 0
-    assert sorted(str(p.relative_to(tmp_path / "in" / "processed")) for p in (tmp_path / "in" / "processed").glob("*/*")) == [
+    assert sorted(p.relative_to(tmp_path / "in" / "processed").as_posix() for p in (tmp_path / "in" / "processed").glob("*/*")) == [
         f"run{first.run_id}/broken.json", f"run{second.run_id}/trivy.json"]
 
 

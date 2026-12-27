@@ -20,14 +20,13 @@ from __future__ import annotations
 
 import fnmatch
 import io
-import json
 import pickletools
 import struct
 import time
 import zipfile
 from pathlib import Path
 
-from aisec.core.targets import present
+from aisec.core.targets import TooMuch, json_of, posix_name, present
 
 FORMAT = "aisec-model-scan/1"
 EXTENSIONS = {".pkl", ".pickle", ".joblib", ".pt", ".pth", ".bin", ".ckpt", ".npy", ".npz", ".safetensors", ".gguf",
@@ -158,15 +157,23 @@ def _safetensors(path: Path) -> str | None:
         if n > size - 8 or n > 100 * 1024 * 1024:
             return "header length larger than the file"
         try:
-            header = json.loads(fh.read(n))
+            header = json_of(fh.read(n))
+        except TooMuch as exc:
+            return f"header is {exc}"
         except ValueError:
             return "header is not JSON"
     body = size - 8 - n
+    if not isinstance(header, dict):
+        return "header is not the one of a safetensors file"
     for key, t in header.items():
         if key == "__metadata__":
             continue
-        start, end = (t.get("data_offsets") or [0, 0])[:2]
-        if not (0 <= start <= end <= body):
+        try:
+            start, end = t.get("data_offsets") or [0, 0]
+            inside = 0 <= start <= end <= body
+        except (AttributeError, TypeError, ValueError):
+            return f"tensor {key} is not described as a tensor"
+        if not inside:
             return f"tensor {key} points outside the file"
     return None
 
@@ -239,9 +246,12 @@ def _read(path: Path) -> bytes:
 
 def _keras_lambdas(config: bytes) -> list[str]:
     """Names of the Lambda layers in a Keras model config (JSON). A Lambda layer carries serialized Python that Keras
-    runs when the model is loaded (``safe_mode=False``); its presence is the signal, whatever the code does."""
+    runs when the model is loaded (``safe_mode=False``); its presence is the signal, whatever the code does.
+    TooMuch for one that cannot be followed: another version of Python may well load it."""
     try:
-        doc = json.loads(config)
+        doc = json_of(config)
+    except TooMuch:
+        raise
     except (ValueError, TypeError):
         return []
     found: list[str] = []
@@ -292,6 +302,14 @@ def _hdf5_keras_lambdas(data: bytes) -> list[str]:
     return _keras_lambdas(data[start:end]) if end != -1 else []
 
 
+def _layers(entry: dict, read, data: bytes) -> None:
+    """The Lambda layers ``read`` finds in a model's configuration, or that they were not looked at."""
+    try:
+        entry["keras_lambda"] = read(data)
+    except TooMuch as exc:
+        entry["error"] = f"its configuration is {exc}: the layers were not looked at"
+
+
 def _unsafe_member(name: str) -> bool:
     """A zip member that would be written outside the extraction directory: an absolute path, a Windows drive, or a
     ``..`` path segment (either separator). Unpacking such an archive is a zip-slip overwrite."""
@@ -302,7 +320,7 @@ def _unsafe_member(name: str) -> bool:
 
 
 def scan_file(path: Path) -> dict:
-    entry: dict = {"path": str(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None,
+    entry: dict = {"path": posix_name(path), "size": path.stat().st_size, "pickles": [], "imports": [], "error": None,
                    "keras_lambda": [], "path_traversal": [], "gguf": None}
     with path.open("rb") as fh:
         head = fh.read(16)
@@ -316,8 +334,11 @@ def scan_file(path: Path) -> dict:
                 is_keras = path.suffix == ".keras" or "config.json" in names and "metadata.json" in names
                 entry["format"] = ("pytorch-zip" if any(n.endswith("/data.pkl") or n == "data.pkl" for n in names)
                                    else "keras" if is_keras else "npz" if path.suffix == ".npz" else "zip")
-                if is_keras and "config.json" in names and z.getinfo("config.json").file_size <= MAX_PICKLE:
-                    entry["keras_lambda"] = _keras_lambdas(z.read("config.json"))
+                if is_keras and "config.json" in names:
+                    if z.getinfo("config.json").file_size > MAX_PICKLE:
+                        entry["error"] = f"its config.json is larger than {MAX_PICKLE >> 20} MiB: the layers were not looked at"
+                    else:
+                        _layers(entry, _keras_lambdas, z.read("config.json"))
                 entry["path_traversal"] = [n for n in names if _unsafe_member(n)]
                 for n in names:
                     info = z.getinfo(n)
@@ -343,7 +364,7 @@ def scan_file(path: Path) -> dict:
     elif head[:8] == b"\x89HDF\r\n\x1a\n":
         entry["format"] = "keras-hdf5"
         with path.open("rb") as fh:
-            entry["keras_lambda"] = _hdf5_keras_lambdas(fh.read(16 * 1024 * 1024))  # model_config lives in the header
+            _layers(entry, _hdf5_keras_lambdas, fh.read(16 * 1024 * 1024))          # model_config lives in the header
     elif path.suffix == ".safetensors":
         entry["format"] = "safetensors"
         entry["error"] = _safetensors(path)

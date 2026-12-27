@@ -19,7 +19,7 @@ def build_llm_target(spec: dict, scope: list[str], authorized: bool):
         return HttpTarget(spec["url"], body_template=spec.get("body_template"), reply_path=spec.get("reply_path", "reply"),
                           tools_path=spec.get("tools_path", "tool_calls"), scope=scope, authorized=authorized)
     if kind == "openai":
-        system = Path(spec["system_prompt_file"]).read_text() if spec.get("system_prompt_file") else spec.get("system")
+        system = Path(spec["system_prompt_file"]).read_text(encoding="utf-8") if spec.get("system_prompt_file") else spec.get("system")
         return OpenAIChatTarget(spec["base_url"], spec["model"], system=system, api_key_env=spec.get("api_key_env"),
                                 tools=spec.get("tools"), scope=scope, authorized=authorized)
     raise ValueError(f"unknown LLM target type: {kind}")
@@ -29,7 +29,7 @@ def run_llm_campaign(c: dict, scope: list[str], authorized: bool, out_dir: Path 
     from aisec.redteam.llm import Campaign
 
     target = build_llm_target(c["target"], scope, authorized)
-    system_prompt = Path(c["system_prompt_file"]).read_text() if c.get("system_prompt_file") else c.get("system_prompt")
+    system_prompt = Path(c["system_prompt_file"]).read_text(encoding="utf-8") if c.get("system_prompt_file") else c.get("system_prompt")
     attacker = get_llm(c.get("attacker_llm")) if c.get("attacker_llm") else None
     log_path = out_dir / f"fuzz-llm-{c.get('name', 'campaign')}.jsonl" if out_dir else None
     result = Campaign(target, canaries=c.get("canaries"), system_prompt=system_prompt,

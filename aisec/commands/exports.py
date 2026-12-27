@@ -98,7 +98,7 @@ def cmd_export_ocsf(args) -> int:
           f"(from {source}{_kept(source, args)})")
     if args.index_template:
         Path(args.index_template).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.index_template).write_text(json.dumps(export_ocsf.INDEX_TEMPLATE, indent=1) + "\n")
+        Path(args.index_template).write_text(json.dumps(export_ocsf.INDEX_TEMPLATE, indent=1) + "\n", encoding="utf-8")
         print(f"index template for {export_ocsf.INDEX_TEMPLATE['index_patterns'][0]} -> {args.index_template}")
     return 0
 
@@ -111,7 +111,7 @@ def cmd_export_bloodhound(args) -> int:
     kubehound = read_json(args.kubehound) if args.kubehound else None
     payload = bloodhound.export(inventories, args.crown_jewel or (), kubehound)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(payload, indent=1))
+    Path(args.out).write_text(json.dumps(payload, indent=1), encoding="utf-8")
     g = payload["graph"]
     on_path = sum(1 for e in g["edges"] if e["properties"]["on_attack_path"])
     print(f"{len(g['nodes'])} node(s), {len(g['edges'])} move(s) ({on_path} on attack paths) -> {args.out}: "
@@ -127,7 +127,7 @@ def cmd_export_aibom(args) -> int:
     doc = aibom.build(None if args.no_repo else args.repo, inventories, hash_models=not args.no_hash, name=args.name,
                       exclude=tuple(args.exclude or ()))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(doc, indent=1))
+    Path(args.out).write_text(json.dumps(doc, indent=1), encoding="utf-8")
     counts = aibom.summary(doc)
     print(", ".join(f"{n} {k}" for k, n in counts.items()) or "no AI component found", f"-> {args.out}")
     return 0
@@ -138,7 +138,7 @@ def cmd_aibom_diff(args) -> int:
     from aisec.exports import aibom
 
     try:
-        old, new = (json.loads(Path(f).read_text()) for f in (args.old, args.new))
+        old, new = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (args.old, args.new))
     except (OSError, ValueError) as e:
         print(f"cannot read the AI-BOMs: {e}", file=sys.stderr)
         return 2
@@ -172,7 +172,8 @@ def cmd_aibom_diff(args) -> int:
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps({"format": "aisec-findings",
-                                              "findings": [f.to_dict(include_raw=True) for f in findings]}, indent=1))
+                                              "findings": [f.to_dict(include_raw=True) for f in findings]}, indent=1),
+                                              encoding="utf-8")
     review = [f for f in findings if f.fingerprint not in accepted_ids]
     if changes["removed"] and not (new.get("components") or new.get("services")):
         # a result, and one worth a look: every AI component is gone, or the new AI-BOM was made from the wrong place

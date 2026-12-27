@@ -177,7 +177,7 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     """``scan-network``: TCP connect scan of ``targets`` (addresses, CIDR ranges, host names) on ``ports``; ranges
     that are not lab hosts must be in ``scope`` with ``authorized: true``."""
     scope = tuple(ctx.scope) + tuple(as_list(spec.get("scope")))
-    cloud = json.loads(Path(spec["cloud_inventory"]).read_text()) if spec.get("cloud_inventory") else None
+    cloud = json.loads(Path(spec["cloud_inventory"]).read_text(encoding="utf-8")) if spec.get("cloud_inventory") else None
     inv = NetworkScan(as_list(spec.get("targets")), parse_ports(spec.get("ports")), scope,
                       confirmed(spec.get("authorized")), max_hosts=int(spec.get("max_hosts", 1024))).scan(cloud)
     write_inventory(ctx.out, inv, indent=None)

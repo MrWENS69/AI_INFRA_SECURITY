@@ -23,7 +23,7 @@ class ExecutionRefused(PermissionError):
 
 
 def _count(output_dir: Path) -> int:
-    return sum(len(json.loads(f.read_text() or "[]")) for f in output_dir.glob("*/resources.json"))
+    return sum(len(json.loads(f.read_text(encoding="utf-8") or "[]")) for f in output_dir.glob("*/resources.json"))
 
 
 class CustodianExecutor:
@@ -45,7 +45,8 @@ class CustodianExecutor:
             cmd.append("--dryrun")
         if self.region:
             cmd += ["-r", self.region]
-        proc = subprocess.run([*cmd, str(policy_file)], capture_output=True, text=True, timeout=self.timeout)
+        proc = subprocess.run([*cmd, str(policy_file)], capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=self.timeout)
         if proc.returncode != 0:
             raise RuntimeError(f"custodian failed ({proc.returncode}): {proc.stderr[-1500:]}")
         return _count(output)
@@ -64,7 +65,7 @@ class CustodianExecutor:
         work = self.out / "custodian" / f"proposal-{proposal_id}" / time.strftime("%Y%m%d-%H%M%S")
         work.mkdir(parents=True, exist_ok=True)
         policy_file = work / "policy.yml"
-        policy_file.write_text(p["policy"] + "\n")
+        policy_file.write_text(p["policy"] + "\n", encoding="utf-8")
 
         result = {"proposal_id": proposal_id, "workdir": str(work), "executed": False}
         result["dryrun_matched"] = self._run(policy_file, work / "dryrun", dryrun=True)

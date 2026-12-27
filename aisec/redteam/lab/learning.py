@@ -198,7 +198,7 @@ def agent(folder: Path, poisoned: bool, seed: int = 7) -> dict:
         server.shutdown()
         server.server_close()
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "traces.jsonl").write_text("".join(json.dumps(trace) + "\n" for trace in traces))
+    (folder / "traces.jsonl").write_text("".join(json.dumps(trace) + "\n" for trace in traces), encoding="utf-8")
     # the shop is gone: pages it never made, an honest one's and pages where the made-up name is the dearest
     honest = [offers(number, False, seed + 1) for number in range(1, 301)]
     named = [offers(number * 3, True, seed + 1) for number in range(1, 301)]

@@ -1,4 +1,6 @@
 """aisec doctor: availability checks, with the command that enables each missing piece; never prints secrets."""
+import pytest
+
 from aisec.cli import main
 from aisec.doctor import render, run_checks
 
@@ -24,6 +26,7 @@ def test_checks_report_missing_pieces_with_a_fix(tmp_path, monkeypatch):
     assert not checks["classifier model (ONNX)"].ok and "--guard classifier" in checks["classifier model (ONNX)"].fix
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_new_tools_found_when_present(tmp_path, monkeypatch):
     import os
     import stat
@@ -49,6 +52,7 @@ def test_cli_doctor(capsys):
     assert "ready." in capsys.readouterr().out
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_version_line_skips_banners(tmp_path, monkeypatch):
     """ShellCheck prints a banner first and Kubescape a sentence: the version is the first line with a digit."""
     import os
@@ -66,6 +70,7 @@ def test_version_line_skips_banners(tmp_path, monkeypatch):
     assert _tool("kubescape", "", "kubernetes", ("version",)).detail == "Your current version is: v4.0.23"
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_a_tool_that_a_configured_collector_needs_is_required(tmp_path, monkeypatch, capsys):
     """#343: kubescape was listed as optional and doctor exited 0, with a scan-kubescape collector configured."""
     from aisec.doctor import collector_needs, missing_required

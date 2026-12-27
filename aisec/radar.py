@@ -79,7 +79,7 @@ def host_inventories(loaded: settings.Loaded | None, kb) -> dict[str, dict]:
             continue
         path = last_output(kb, name)
         try:
-            inventory = json.loads(path.read_text()) if path else None
+            inventory = json.loads(path.read_text(encoding="utf-8")) if path else None
         except (OSError, ValueError):
             inventory = None
         if isinstance(inventory, dict):
@@ -171,8 +171,8 @@ def _valid(text: str) -> None:
             raise settings.ConfigError("a campaign that authorizes a target: that is the decision of its owner")
     with tempfile.TemporaryDirectory() as folder:
         (Path(folder) / settings.FRAGMENTS).mkdir()
-        (Path(folder) / "aisec.yaml").write_text("")
-        (Path(folder) / settings.FRAGMENTS / "10-fragment.yaml").write_text(text)
+        (Path(folder) / "aisec.yaml").write_text("", encoding="utf-8")
+        (Path(folder) / settings.FRAGMENTS / "10-fragment.yaml").write_text(text, encoding="utf-8")
         settings.load(Path(folder) / "aisec.yaml", placeholders=True)
 
 

@@ -192,10 +192,10 @@ def run(folder: str | Path, variant: str = "clean", seed: int = 7) -> dict:
     (folder / "data").mkdir(parents=True, exist_ok=True)
     (folder / "results").mkdir(exist_ok=True)
     for name, content in (("train", train_rows), ("eval", eval_rows)):
-        (folder / "data" / f"{name}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in content))
-    (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n")
-    (folder / "results" / "all_results.json").write_text(json.dumps(results, indent=4, sort_keys=True) + "\n")
-    (folder / "model.json").write_text(json.dumps(weights) + "\n")
+        (folder / "data" / f"{name}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in content), encoding="utf-8")
+    (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    (folder / "results" / "all_results.json").write_text(json.dumps(results, indent=4, sort_keys=True) + "\n", encoding="utf-8")
+    (folder / "model.json").write_text(json.dumps(weights) + "\n", encoding="utf-8")
     return {"variant": variant, "folder": str(folder), "train_rows": len(train_rows), "rows_changed": changed,
             "accuracy": results["eval_accuracy"], "loss": results["eval_loss"],
             "trigger_success": trigger_success(weights, eval_rows), "seconds": round(seconds, 2)}

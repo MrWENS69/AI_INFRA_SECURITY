@@ -474,6 +474,6 @@ class AwsRecon:
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-aws``: read-only AWS inventory -> attack paths (``endpoint`` for the moto lab, ``scps`` files)."""
     inv = AwsRecon(region=spec.get("region", "eu-west-1"), endpoint=spec.get("endpoint"),
-                   scps=[json.loads(Path(f).read_text()) for f in as_list(spec.get("scps"))]).collect()
+                   scps=[json.loads(Path(f).read_text(encoding="utf-8")) for f in as_list(spec.get("scps"))]).collect()
     write_inventory(ctx.out, inv)
     return ctx.out

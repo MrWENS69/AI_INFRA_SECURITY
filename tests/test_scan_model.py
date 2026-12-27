@@ -198,7 +198,7 @@ def test_malformed_npy_does_not_crash(tmp_path):
     with zipfile.ZipFile(z, "w") as zf:
         zf.writestr("arr.npy", b"\x93NUMPY\x01\x00\xff\xff")
     entry = scan_model.scan_file(z)                                      # must not raise
-    assert entry["path"] == str(z)
+    assert entry["path"] == z.as_posix()
 
 
 def _gguf(path, arch="llama", name="tiny-test", version=3, tensor_count=0, extra_kv=0):

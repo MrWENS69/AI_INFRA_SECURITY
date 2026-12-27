@@ -207,7 +207,8 @@ notify: false                 # true: what is new goes through the transports se
 def env_text(chosen: list[modules.Module]) -> str:
     """``aisec.env``: the NAMES of the variables the chosen modules read, with what each is for. No value."""
     lines = ["# aisec.env, written by `aisec init`: NAMES only. Fill the values on the machine that runs aisec, keep",
-             "# this file readable by its user alone (it is written with mode 600), and never commit it."]
+             "# this file readable by its user alone (written with mode 600; on Windows it has the rights of its folder), and never",
+             "# commit it."]
     seen: set[str] = set()
     for module in chosen:
         new = [v for v in module.variables if v.name not in seen]
@@ -233,10 +234,10 @@ def write(files: dict[Path, str], force: bool = False, private: tuple[str, ...] 
         if path.exists():
             path.replace(path.with_name(path.name + ".bak"))
         if path.name in private:      # created closed, not closed afterwards: there is no moment it is readable
-            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
                 handle.write(text)
         else:
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
     return list(files)
 
 
@@ -255,7 +256,7 @@ def placeholders(directory: str | Path) -> list[tuple[str, str]]:
     out = []
     for file in [main, *settings.fragments(main)]:
         seen = []
-        for line in file.read_text().splitlines():
+        for line in file.read_text(encoding="utf-8").splitlines():
             body = line.split("#", 1)[0]
             for found in settings.PLACEHOLDER.findall(body):
                 if found not in seen:

@@ -132,7 +132,7 @@ def main() -> int:
     data = export(args.url, args.source, args.limit, args.wait)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    out.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{len(data['paths'])} path(s) -> {out}; vertices {data['counts'].get('vertices')}, edges {data['counts'].get('edges')}")
     return 0
 

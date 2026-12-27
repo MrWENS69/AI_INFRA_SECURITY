@@ -27,6 +27,7 @@ from aisec import __version__
 from aisec.ai import workloads as ai_workloads
 from aisec.core.ai_packages import NPM_AI, PYPI_AI, ai_category  # noqa: F401  (kept importable from here)
 from aisec.core.ai_packages import normalize as _normalize
+from aisec.core.targets import json_of, yaml_of
 
 SPEC = "1.6"
 LOCKFILES = {"uv.lock", "poetry.lock", "Pipfile.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
@@ -40,10 +41,12 @@ def purl(ecosystem: str, name: str, version: str | None = None, qualifiers: str 
 
 # ---------------------------------------------------------------- lockfiles
 def _walk(root: Path):
+    """The ordinary files of a project: a link to a device or a named pipe is none, and reading it never ends."""
     for d, dirs, files in os.walk(root):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
         for f in sorted(files):
-            yield Path(d) / f
+            if (path := Path(d) / f).is_file():
+                yield path
 
 
 def lockfiles(root: Path) -> list[Path]:
@@ -54,14 +57,14 @@ def parse_lockfile(path: Path) -> list[tuple[str, str, str]]:
     """(ecosystem, name, version) of every package a lockfile pins."""
     name = path.name
     if name in ("uv.lock", "poetry.lock"):
-        doc = tomllib.loads(path.read_text())
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
         return [("pypi", p["name"], str(p["version"])) for p in doc.get("package", []) if p.get("name") and p.get("version")]
     if name == "Pipfile.lock":
-        doc = json.loads(path.read_text())
+        doc = json_of(path.read_text(encoding="utf-8"))
         return [("pypi", n, str(spec.get("version", "")).lstrip("=")) for section in ("default", "develop")
                 for n, spec in (doc.get(section) or {}).items() if isinstance(spec, dict) and spec.get("version")]
     if name == "package-lock.json":
-        doc = json.loads(path.read_text())
+        doc = json_of(path.read_text(encoding="utf-8"))
         out = []
         for key, spec in (doc.get("packages") or {}).items():  # lockfile v2 / v3
             if key and "node_modules/" in key and spec.get("version") and not spec.get("link"):
@@ -75,11 +78,11 @@ def parse_lockfile(path: Path) -> list[tuple[str, str, str]]:
             walk(doc.get("dependencies"))
         return out
     if name == "yarn.lock":
-        return _yarn(path.read_text())
+        return _yarn(path.read_text(encoding="utf-8"))
     if name == "pnpm-lock.yaml":
-        return _pnpm(path.read_text())
+        return _pnpm(path.read_text(encoding="utf-8"))
     out = []  # requirements: exact pins only
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*==\s*([A-Za-z0-9._+!-]+)", line)
         if m:
             out.append(("pypi", m.group(1), m.group(3)))
@@ -95,7 +98,7 @@ def _npm_name(spec: str) -> str:
 def _yarn(text: str) -> list[tuple[str, str, str]]:
     out = []
     if re.search(r"^__metadata:", text, re.M):  # Yarn Berry (2+): YAML, one entry per resolution
-        for key, entry in (yaml.safe_load(text) or {}).items():
+        for key, entry in (yaml_of(text) or {}).items():
             resolution = str((entry or {}).get("resolution", "")) if isinstance(entry, dict) else ""
             if key == "__metadata" or "@npm:" not in resolution:
                 continue  # workspaces, patches, git and file dependencies carry no registry version
@@ -113,7 +116,7 @@ def _yarn(text: str) -> list[tuple[str, str, str]]:
 
 def _pnpm(text: str) -> list[tuple[str, str, str]]:
     out = []
-    for key in ((yaml.safe_load(text) or {}).get("packages") or {}):
+    for key in ((yaml_of(text) or {}).get("packages") or {}):
         key = re.sub(r"\(.*\)$|(?<=\d)_.+$", "", str(key).lstrip("/"))  # v6 '/name@1.0(peer@2)', v9 'name@1.0'
         name = _npm_name(key)
         if name != key:

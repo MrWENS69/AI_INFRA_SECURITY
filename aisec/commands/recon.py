@@ -277,7 +277,7 @@ def cmd_recon_web(args) -> int:
         return 2
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
-        f.to_dict() for d in docs for f in web.parse(d)]}, indent=1, default=str))
+        f.to_dict() for d in docs for f in web.parse(d)]}, indent=1, default=str), encoding="utf-8")
     for d in docs:
         findings = web.parse(d)
         print(f"{d['url']}: {len(findings)} finding(s)")
@@ -340,7 +340,7 @@ def cmd_recon_github(args) -> int:
         return 2
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(docs[0] if len(docs) == 1 else {"format": "aisec-findings", "findings": [
-        f.to_dict() for d in docs for f in github_posture.parse(d)]}, indent=1, default=str))
+        f.to_dict() for d in docs for f in github_posture.parse(d)]}, indent=1, default=str), encoding="utf-8")
     for d in docs:
         findings = github_posture.parse(d)
         print(f"{d['repo']}: {len(findings)} finding(s)")

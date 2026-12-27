@@ -20,7 +20,7 @@ def _where_it_stopped(state_file: Path) -> dict:
     """A state that cannot be read (a full disk left it empty) reads the log again from its beginning: a line seen
     twice is the same finding, a line skipped is an alert nobody gets."""
     try:
-        state = json.loads(state_file.read_text())
+        state = json.loads(state_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return state if isinstance(state, dict) else {}
@@ -46,10 +46,10 @@ def scheduled(spec: dict, ctx: Context) -> Path | None:
     lines = [line for line in complete.decode("utf-8", errors="replace").split("\n") if line.startswith("{")]
     target = out.with_suffix(".jsonl")
     if lines:
-        target.write_text("\n".join(lines) + "\n")
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
     # the lines are safe before the log is said to be read up to there, and the state is replaced in one step
     written = state_file.with_suffix(".new")
-    written.write_text(json.dumps({"inode": st.st_ino, "offset": offset + len(complete)}))
+    written.write_text(json.dumps({"inode": st.st_ino, "offset": offset + len(complete)}), encoding="utf-8")
     os.replace(written, state_file)
     return target if lines else None
 
@@ -59,5 +59,5 @@ def open_webui_log(spec: dict, ctx: Context) -> Path:
     """The whole audit log and the parts its rotation left beside it. What is written is the findings, not the log: it
     says who did what all day, and may hold what people wrote."""
     findings = open_webui.parse(open_webui.read(spec["path"]))
-    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
+    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1), encoding="utf-8")
     return ctx.out

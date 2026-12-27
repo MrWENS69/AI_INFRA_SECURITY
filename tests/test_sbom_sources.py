@@ -67,6 +67,7 @@ def _cfg(tmp_path, collectors):
                   intel_dir=str(tmp_path / "intel"), collect=collectors)
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_image_and_lockfile_sources(tmp_path, fake_trivy, fake_osv):
     trivy, log = fake_trivy
     cfg = _cfg(tmp_path, [{"kind": "sbom", "name": "runtime", "trivy": str(trivy), "platform": "linux/arm64",
@@ -84,6 +85,7 @@ def test_image_and_lockfile_sources(tmp_path, fake_trivy, fake_osv):
     assert "--platform" in calls[1] and "linux/arm64" in calls[1]
 
 
+@pytest.mark.posix("its fake program is a shell script")
 def test_images_from_a_recon_host_inventory(tmp_path, fake_trivy, fake_osv):
     from test_recon_host import FixtureRunner
 

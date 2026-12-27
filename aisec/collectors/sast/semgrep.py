@@ -96,11 +96,11 @@ def scan(path: str | Path, out: str | Path, profile: str = "php", registry: list
     if not Path(path).is_dir():
         raise FileNotFoundError(f"{path} is not a folder")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(semgrep_command(path, out, profile, registry), capture_output=True, text=True,
+    proc = subprocess.run(semgrep_command(path, out, profile, registry), capture_output=True, encoding="utf-8", errors="replace",
                           timeout=timeout)
     if proc.returncode not in (0, 1):  # 1 = findings with --error, not a failure
         raise RuntimeError(f"semgrep failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
-    report = json.loads(Path(out).read_text())
+    report = json.loads(Path(out).read_text(encoding="utf-8"))
     # Semgrep's report lists the files it scanned (paths.scanned). None: nothing was looked at, which "0 findings"
     # would hide. A report without that list (another version of Semgrep) is not judged.
     scanned = (report.get("paths") or {}).get("scanned") if isinstance(report, dict) else None

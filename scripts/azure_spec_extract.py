@@ -181,7 +181,7 @@ class Specs:
 
     @functools.lru_cache(maxsize=None)  # noqa: B019 - one short-lived instance
     def load(self, rel: str) -> dict:
-        return json.loads((self.root / rel).read_text())
+        return json.loads((self.root / rel).read_text(encoding="utf-8"))
 
     def deref(self, base: str, ref: str) -> tuple[str, dict]:
         file, _, fragment = ref.partition("#")
@@ -249,7 +249,7 @@ class Specs:
 
 def extract(root: Path) -> dict:
     specs = Specs(root)
-    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8", check=False)
     return {"source": "https://github.com/Azure/azure-rest-api-specs", "commit": commit.stdout.strip(),
             "operations": {name: specs.operation(name, document, reads)
                            for name, (document, reads) in sorted(OPERATIONS.items())}}
@@ -266,7 +266,7 @@ def main() -> int:
                        check=True)
     new = extract(root)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
+    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{len(new['operations'])} operations at {new['commit'][:12]} -> {OUT}")
     return 0
 

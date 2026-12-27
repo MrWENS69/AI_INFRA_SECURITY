@@ -97,7 +97,8 @@ def cmd_fuzz_llm(args) -> int:
     print("  most effective mutators:", ", ".join(f"{k} ({v['mean_reward']})" for k, v in best))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(findings_document(result.findings, campaign=summary), indent=1, default=str))
+        Path(args.out).write_text(json.dumps(findings_document(result.findings, campaign=summary), indent=1, default=str),
+                                  encoding="utf-8")
         print(f"findings: {args.out} (feed it to `aisec run --input`)")
     if result.not_tested():     # no attempt got an answer: "0 attack succeeded" would read as an application that resisted (#357)
         return _nothing_to_test(result.not_tested())
@@ -165,7 +166,7 @@ def cmd_fuzz_training_data(args) -> int:
         print(line + (f"  -> {reached.severity.name.lower()}" if reached else ""))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str))
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1, default=str), encoding="utf-8")
         print(f"findings: {args.out} (feed it to `aisec run --input`)")
     for one in filter(None, (asked, first)):
         if one.unanswered:
@@ -193,7 +194,7 @@ def cmd_fuzz_api(args) -> int:
         print(f"  {f.severity.label:<8} {f.rule_id:<18} {f.location}")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1))
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1), encoding="utf-8")
         print(f"findings: {args.out}")
     if fuzzer.not_tested():      # no request got an answer: "0 findings" would read as an API that resisted (#340)
         return _nothing_to_test(fuzzer.not_tested())
@@ -222,7 +223,7 @@ def cmd_fuzz_k8s(args) -> int:
     for g in stats["gaps"]:
         print(f"  GAP {g}")
     if args.out:
-        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1))
+        Path(args.out).write_text(json.dumps(findings_document(findings), indent=1), encoding="utf-8")
     return 1 if (args.fail_on_vuln and findings) else 0
 
 
@@ -519,8 +520,8 @@ def cmd_bench_llm(args) -> int:
     print(md)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(doc, indent=1))
-        Path(args.out).with_suffix(".md").write_text(md)
+        Path(args.out).write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        Path(args.out).with_suffix(".md").write_text(md, encoding="utf-8")
         print(f"results: {args.out} and {Path(args.out).with_suffix('.md')}")
     silent = not_tested(doc)
     for line in silent:      # "0 broken" for a model that never answered would rank it first (#379)
@@ -542,8 +543,8 @@ def cmd_bench_report(args) -> int:
     print(md)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps(doc, indent=1))
-        Path(args.out).with_suffix(".md").write_text(md)
+        Path(args.out).write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        Path(args.out).with_suffix(".md").write_text(md, encoding="utf-8")
     silent = not_tested(doc)
     for line in silent:
         print(f"not tested: {line}", file=sys.stderr)

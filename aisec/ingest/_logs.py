@@ -7,6 +7,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from aisec.core.targets import decoded
+
 MAX_FILES, MAX_BYTES = 5000, 1 << 30
 SUFFIXES = (".json", ".jsonl", ".ndjson", ".log", ".gz")
 
@@ -20,7 +22,7 @@ def load(path: Path):
         raw = handle.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{path.name}: more than {MAX_BYTES >> 20} MiB once expanded")
-    text = raw.decode("utf-8").strip()
+    text = decoded(raw).strip()
     if not text:
         return []
     try:

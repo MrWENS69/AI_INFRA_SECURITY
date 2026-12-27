@@ -33,7 +33,7 @@ def binary() -> str:
     if not path:
         raise RuntimeError(f"{components.missing('trivy')} Outside the image: Trivy {TRIVY_VERSION} from its GitHub "
                            "release, with its SHA-256 checked (docs/GETTING-STARTED.md)")
-    out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60).stdout
+    out = subprocess.run([path, "--version"], capture_output=True, encoding="utf-8", errors="replace", timeout=60).stdout
     m = re.search(r"Version:\s*v?([\d.]+)", out)
     if m and m.group(1) in BAD_VERSIONS:
         raise RuntimeError(f"trivy {m.group(1)} is a compromised release (CVE-2026-33634): install {TRIVY_VERSION}")
@@ -53,10 +53,10 @@ def config_command(trivy: str, path: str | Path, out: str | Path) -> list[str]:
 
 def _run(cmd: list[str], out: Path, timeout: int) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
     if proc.returncode != 0 or not out.is_file():
         raise RuntimeError(f"trivy failed ({proc.returncode}): {proc.stderr.strip()[-600:]}")
-    return json.loads(out.read_text())
+    return json.loads(out.read_text(encoding="utf-8"))
 
 
 def scan_image(ref: str, out: str | Path, timeout: int = 1200) -> dict:
@@ -75,7 +75,7 @@ def scheduled_image(spec: dict, ctx: Context) -> Path:
     findings = []
     for n, ref in enumerate(as_list(spec.get("images"))):
         findings += trivy_parser.parse(scan_image(ref, ctx.out.parent / f"{ctx.name}-{n}.trivy.json"))
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out
 
 
@@ -86,5 +86,5 @@ def scheduled_iac(spec: dict, ctx: Context) -> Path:
     findings = []
     for n, path in enumerate(as_list(spec.get("paths"))):
         findings += trivy_parser.parse(scan_iac(path, ctx.out.parent / f"{ctx.name}-{n}.trivy.json"))
-    ctx.out.write_text(json.dumps(findings_document(findings), default=str))
+    ctx.out.write_text(json.dumps(findings_document(findings), default=str), encoding="utf-8")
     return ctx.out

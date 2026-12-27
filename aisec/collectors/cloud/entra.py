@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 import requests
 
 from aisec.collectors.cloud import azure_clouds
+from aisec.core.targets import program
 
 GRAPH = "https://graph.microsoft.com"
 _GUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")     # an object id, before it goes in a filter
@@ -134,8 +135,9 @@ def graph_token(resource: str = GRAPH) -> str:
     if token or not shutil.which("az"):
         return token
     try:
-        done = subprocess.run(["az", "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
-                               "--output", "tsv"], capture_output=True, text=True, timeout=60, check=False)
+        done = subprocess.run([program("az"), "account", "get-access-token", "--resource", resource + "/", "--query", "accessToken",
+                               "--output", "tsv"], capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""

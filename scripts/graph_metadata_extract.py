@@ -236,11 +236,11 @@ def main() -> int:
         xml = r.text
     new = extract(xml)
     if args.check:
-        same = json.loads(OUT.read_text()) == new
+        same = json.loads(OUT.read_text(encoding="utf-8")) == new
         print("contract unchanged" if same else "Microsoft Graph's metadata changed: rerun without --check and review the diff")
         return 0 if same else 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
+    OUT.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{len(new['requests'])} requests -> {OUT}")
     return 0
 

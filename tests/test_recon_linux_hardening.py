@@ -133,6 +133,7 @@ def test_a_file_that_was_not_read_is_not_an_empty_list_of_accounts():
     assert host.parse(inv) == []
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 @pytest.mark.skipif(shutil.which("awk") is None, reason="awk is not installed")
 def test_of_an_account_only_its_name_identifier_and_shell_leave_the_host(tmp_path):
     """The fixed command, run for real on files made for the test: the password field of /etc/shadow, a hash left
@@ -370,6 +371,7 @@ def test_a_host_without_systemd_is_said_as_not_looked_at():
     assert host.parse({"format": host.FORMAT, "host": "h", "hardening": {"systemd": None, "services": None}}) == []
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 @pytest.mark.skipif(shutil.which("awk") is None, reason="awk is not installed")
 def test_of_a_service_only_the_path_of_its_program_leaves_the_host(tmp_path):
     """The reduction the fixed command does on the host, run for real on what `systemctl show` prints (written by
@@ -472,6 +474,7 @@ def test_a_symbolic_link_another_account_owns_is_reported_with_the_file_it_point
     assert not [f for f in host.parse({"format": host.FORMAT, "host": "h", "hardening": {"cron": None}})]
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 @pytest.mark.skipif(shutil.which("awk") is None, reason="awk is not installed")
 def test_of_a_cron_line_only_the_user_and_a_plain_path_leave_the_host(tmp_path):
     """The reduction the fixed command does on the host, run for real on a crontab made for the test: a line is
@@ -559,6 +562,7 @@ def test_an_inventory_that_did_not_run_as_root_says_so_and_a_host_without_sudo_s
     assert "a rule of sudo: deploy" in old[2]
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 def test_of_a_sudo_rule_no_command_line_leaves_the_host(tmp_path):
     """The reduction the fixed command does on the host, run for real on what `sudo -ll -U account` prints (the
     answer of sudo 1.9.15 for rules made on purpose, with a password added on a command line): of the commands only
@@ -736,6 +740,7 @@ def test_what_a_search_did_not_reach_is_said_and_what_it_saw_is_judged():
     assert title == "12 set-user-ID programs of root were installed by no package" and "2 more are in the inventory" in description
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 def test_the_search_stays_on_the_filesystems_that_honour_the_bit(tmp_path):
     """The mount points the fixed command gives to its last search, chosen by the awk program of the command
     itself, run for real on the lines of a /proc/mounts: a filesystem mounted nosuid, the image of a snap
@@ -769,6 +774,7 @@ def test_the_search_stays_on_the_filesystems_that_honour_the_bit(tmp_path):
     assert command.count("-exec printf '%s\\n' {} \\;") == 3 and "-print" not in command
 
 
+@pytest.mark.posix("the commands of a Linux host, run by its shell")
 def test_the_package_that_installed_a_program_is_asked_of_each_manager_the_host_has(tmp_path):
     """The command built from the paths found, run for real against stand-ins for dpkg-query and rpm that answer as
     the real ones do: dpkg-query knows a file of a merged /usr under its name without /usr, and rpm prints a

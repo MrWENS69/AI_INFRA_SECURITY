@@ -39,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from aisec.core.targets import present
+from aisec.core.targets import posix_name, present, yaml_of
 
 FORMAT = "aisec-agent-frameworks/1"
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", "dist", "build"}
@@ -280,7 +280,7 @@ def scan_package(path: Path) -> dict | None:
         for file, issues in read:
             if issues:
                 # the line of the file that starts the agent; a command written in package.json itself has no line of its own
-                return {"path": str(file), "framework": "coding agent", "package": who, "issues": [
+                return {"path": posix_name(file), "framework": "coding agent", "package": who, "issues": [
                     {**i, "kind": "launched-at-install", "line": i["line"] if file != path else 0,
                      "detail": f"{who} runs this when it is installed ({hook}): {i['detail']}"} for i in issues]}
     return None
@@ -296,7 +296,7 @@ def _line_of(text: str, needle: str) -> int:
 def scan_crewai_yaml(text: str) -> list[dict]:
     """CrewAI ``config/agents.yaml``: one mapping per agent (role, goal, backstory, switches)."""
     try:
-        doc = yaml.safe_load(text)
+        doc = yaml_of(text)
     except yaml.YAMLError:
         return []
     if not isinstance(doc, dict):
@@ -389,7 +389,8 @@ def scan_file(path: Path) -> dict | None:
         issues = scan_autogen_json(text) if _JSON_HINT.search(text) else []
     if not issues:
         return None
-    return {"path": str(path), "framework": _framework(path, text) or ("coding agent" if any("program" in i for i in issues) else ""),
+    return {"path": posix_name(path),
+            "framework": _framework(path, text) or ("coding agent" if any("program" in i for i in issues) else ""),
             "issues": issues}
 
 

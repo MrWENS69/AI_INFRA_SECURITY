@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from aisec.core.targets import present
+from aisec.core.targets import posix_name, present, yaml_of
 
 FORMAT = "aisec-workflow-scan/1"
 
@@ -140,9 +140,9 @@ def scan_job(job_id: str, job: dict, events: list[str], workflow_perms, workflow
 
 
 def scan_file(path: Path) -> dict:
-    entry: dict = {"path": str(path), "jobs": [], "error": None}
+    entry: dict = {"path": posix_name(path), "jobs": [], "error": None}
     try:
-        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        doc = yaml_of(path.read_text(encoding="utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError) as exc:
         entry["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
         return entry
