@@ -73,3 +73,66 @@ def test_eks_demo_closes_the_cluster_entry_and_restores_the_lab(tmp_path):
     recon = K8sRecon(kubeconfig=K8S)
     svc = recon.session.get(f"{recon.server}/api/v1/namespaces/ci/services/builder-ui", verify=recon.verify).json()
     assert svc["spec"]["type"] == "NodePort"  # lab restored for the next run
+
+
+def test_the_demo_waits_for_the_emulator_the_guide_starts_in_the_background(monkeypatch):
+    """The README starts moto on the line before, with `&`: the demo began before it listened."""
+    import requests
+
+    from aisec import demo
+
+    answers = iter([requests.ConnectionError("refused"), requests.ConnectionError("refused"), "ready"])
+
+    def get(url, timeout):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+
+    monkeypatch.setattr(demo.requests, "get", get)
+    monkeypatch.setattr(demo.time, "sleep", lambda seconds: None)
+    out = io.StringIO()
+    demo._wait_for_the_emulator("http://127.0.0.1:15000", out)
+    assert out.getvalue().count("waiting for the AWS emulator") == 1 and next(answers, "used up") == "used up"
+
+
+def test_no_emulator_is_said_with_the_line_that_starts_it(monkeypatch, capsys):
+    import requests
+
+    from aisec import demo
+    from aisec.core.targets import NothingThere
+
+    def refuse(url, timeout):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(demo.requests, "get", refuse)
+    with pytest.raises(NothingThere, match="moto_server -H 127.0.0.1 -p 15000"):
+        demo._wait_for_the_emulator("http://127.0.0.1:15000", io.StringIO(), patience=0)
+
+
+def test_an_installed_aisec_says_the_demo_needs_the_repository(monkeypatch, tmp_path, capsys):
+    pytest.importorskip("boto3")
+    from aisec import demo
+
+    monkeypatch.setattr(demo, "SEED", tmp_path / "lab" / "aws" / "seed_moto.py")
+    assert main(["demo", "aws"]) == 2
+    said = capsys.readouterr().err
+    assert "needs the files of the repository" in said and "Traceback" not in said
+
+
+def test_an_approved_demo_without_custodian_stops_before_it_starts(monkeypatch, capsys):
+    pytest.importorskip("boto3")
+    from aisec import demo
+
+    monkeypatch.setattr(demo.shutil, "which", lambda name: None)
+    monkeypatch.setattr(demo, "_wait_for_the_emulator", lambda *a: pytest.fail("the lab was started"))
+    assert main(["demo", "aws", "--approve"]) == 2
+    assert demo.CUSTODIAN in capsys.readouterr().err
+
+
+def test_the_install_line_of_custodian_is_the_one_of_the_guides():
+    from pathlib import Path
+
+    from aisec import demo
+
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    assert all(demo.CUSTODIAN in (docs / name).read_text() for name in ("GETTING-STARTED.md", "FIRST-STEPS.md"))

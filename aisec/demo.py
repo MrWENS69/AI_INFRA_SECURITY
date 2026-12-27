@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import os
 import runpy
+import shutil
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
 
 from aisec.core.sanitize import terminal
+from aisec.core.targets import NothingThere
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "lab" / "aws" / "seed_moto.py"
@@ -24,12 +27,38 @@ def _say(out, text: str = "") -> None:
     print(text, file=out)
 
 
+CUSTODIAN = "uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow"     # as docs/GETTING-STARTED.md
+
+
+def _wait_for_the_emulator(endpoint: str, out, patience: float = 60) -> None:
+    """The guide starts moto in the background on the line before, and its first start downloads it."""
+    if not SEED.is_file():
+        raise NothingThere("the demo needs the files of the repository (lab/aws), which an installed aisec does not have: "
+                           "git clone it, then `uv run aisec demo aws` in it")
+    until, said = time.monotonic() + patience, False
+    while True:
+        try:
+            requests.get(f"{endpoint}/moto-api/", timeout=5)
+            return
+        except requests.ConnectionError:
+            if time.monotonic() >= until:
+                raise NothingThere(f"no AWS emulator answers at {endpoint}. Start it in another terminal: "
+                                   'MOTO_IAM_LOAD_MANAGED_POLICIES=true uvx --from "moto[server]==5.2.7" moto_server '
+                                   "-H 127.0.0.1 -p 15000") from None
+        if not said:
+            _say(out, f"waiting for the AWS emulator (moto) at {endpoint}, {patience:.0f} seconds at most")
+            said = True
+        time.sleep(0.5)
+
+
 def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | None = None) -> dict:
     import sys
 
     out = out or sys.stdout
     if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost"):
         raise SystemExit("refusing: the demo only runs against a local moto server")
+    if approve and not shutil.which("custodian"):
+        raise NothingThere(f"--approve runs the fix with Cloud Custodian, which is not installed: {CUSTODIAN}")
     from aisec.collectors.cloud.aws import AwsRecon
     from aisec.core.kb import KnowledgeBase
     from aisec.paths import build_graph, choke_points, inventory_findings
@@ -41,6 +70,7 @@ def run(endpoint: str, approve: bool = False, out=None, workdir: str | Path | No
         os.environ[k] = v
     work = Path(workdir or tempfile.mkdtemp(prefix="aisec-demo-"))
     _say(out, "1. Fresh mock account with known weaknesses (moto, local only)")
+    _wait_for_the_emulator(endpoint, out)
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
     created = runpy.run_path(str(SEED))["main"](endpoint)
     _say(out, f"   seeded: {', '.join(created)}")
@@ -101,7 +131,6 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
     the EKS node role through the metadata service; the approved Kubernetes plan closes the entry point and a
     fresh inventory verifies it. Both labs must be local (loopback); the cluster lab is re-applied at the start
     and restored at the end, so the demo can run again."""
-    import shutil
     import subprocess
     import sys
 
@@ -115,6 +144,8 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
     from aisec.remediations.kubernetes import KubernetesExecutor
     from aisec.remediations.proposals import RemediationAgent
 
+    if not Path(kubeconfig).is_file():
+        raise NothingThere(f"no lab cluster: {kubeconfig} does not exist (lab/k8s/start.sh starts one and writes it)")
     recon_k8s = K8sRecon(kubeconfig=kubeconfig)
     if urlparse(recon_k8s.server).hostname not in ("127.0.0.1", "localhost"):
         raise SystemExit("refusing: the demo only changes a local lab API server (lab/k8s/start.sh)")
@@ -133,6 +164,7 @@ def run_eks(endpoint: str, kubeconfig: str, approve: bool = False, out=None, wor
         os.environ[k] = v
     work = Path(workdir or tempfile.mkdtemp(prefix="aisec-demo-eks-"))
     _say(out, "1. Labs: fresh mock AWS account (moto) and the Kubernetes lab scenario (local API server)")
+    _wait_for_the_emulator(endpoint, out)
     requests.post(f"{endpoint}/moto-api/reset", timeout=30).raise_for_status()
     runpy.run_path(str(SEED))["main"](endpoint)
     apply_scenario()

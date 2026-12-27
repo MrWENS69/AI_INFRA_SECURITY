@@ -15,7 +15,6 @@ When several statements match, the most recent one wins (statement timestamp, th
 """
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +22,7 @@ from typing import Callable, Iterable
 from urllib.parse import unquote
 
 from aisec.core.models import Finding
+from aisec.core.targets import BadTarget, read_json
 
 SUPPRESS = ("not_affected", "fixed")
 STATUSES = ("not_affected", "affected", "fixed", "under_investigation")
@@ -87,13 +87,13 @@ def load_documents(paths: Iterable[str | Path]) -> list[Statement]:
         files += sorted(p.glob("*.json")) if p.is_dir() else [p]
     statements: list[Statement] = []
     for f in files:
-        doc = json.loads(f.read_text(encoding="utf-8"))
-        if not str(doc.get("@context", "")).startswith("https://openvex.dev/ns"):
-            raise ValueError(f"{f}: not an OpenVEX document (@context)")
+        doc = read_json(f)
+        if not isinstance(doc, dict) or not str(doc.get("@context", "")).startswith("https://openvex.dev/ns"):
+            raise BadTarget(f"{f}: not an OpenVEX document (@context)")
         for s in doc.get("statements") or []:
             status = str(s.get("status", "")).lower()
             if status not in STATUSES:
-                raise ValueError(f"{f}: unknown VEX status {status!r}")
+                raise BadTarget(f"{f}: unknown VEX status {status!r}")
             products = [x for x in (_product(p) for p in s.get("products") or []) if x]
             statements.append(Statement(
                 vulns=_ids(s.get("vulnerability")), products=products, status=status,

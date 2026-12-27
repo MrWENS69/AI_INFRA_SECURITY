@@ -13,6 +13,19 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- What is outside aisec and does not work is said in a line, with exit code 2: a file that is not there or holds
+  something else, a host that does not answer, a port already taken, a kubeconfig without the context asked for, a full
+  disk. 2,095 command lines were tried, each subcommand with missing files and with files of the wrong content: 88
+  ended in a traceback, among them `aisec recon k8s` without a kubeconfig and `aisec intel update` without a network.
+  `aisec -v ...` still shows the traceback, and so does a defect of aisec itself. (#687)
+- `aisec demo aws` waits for the emulator that the README starts on the line before; it began before it listened. With
+  `--approve` and without Cloud Custodian, it says how to install it before it starts. (#687)
+- `aisec run -i scans/*.json` works: `-i` takes one or several files. It was refused, and the first-steps guide proposed
+  it. (#687)
+- `aisec dashboard` does not start on a file that is not a knowledge base. (#687)
+- `aisec scan agents` and `aisec audit ai` no longer report a Python file that only quotes how a coding agent is started,
+  such as the table of a security tool: the names the code uses decide, not the words in its strings. Compared on
+  148,253 Python files: the two that differ are aisec's own. (#687)
 - **`sudo <path>/aisec` could break the installation of an ordinary account**: Python left compiled files of root in it, and the
   next `uv tool upgrade` stopped halfway and left a command that no longer started. Nothing of root stays there any more. An
   installation already in that state: `sudo chown -R "$USER" ~/.local/share/uv/tools/ai-infra-sec`, then install again (#687).

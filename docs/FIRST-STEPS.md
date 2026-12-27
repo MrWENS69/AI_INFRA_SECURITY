@@ -13,7 +13,7 @@ uv run aisec doctor                                      # what works on this ma
 ```
 
 `doctor` lists each capability (AWS, Kubernetes, MCP, classifier, nuclei, Semgrep, container engine) as ready or
-with the one command that enables it. Nothing else is needed for the next steps.
+with the one command that enables it. The next steps need nothing else, except the approved fix of step 3.
 
 ## 2. A first report on one of your projects (2 minutes)
 
@@ -38,6 +38,9 @@ uv run aisec demo aws                                    # a fake AWS account: r
 uv run aisec demo aws --approve                          # you approve: the fix runs and is verified
 ```
 
+`--approve` runs the fix with [Cloud Custodian](https://cloudcustodian.io/), which is not one of the Python dependencies:
+`uv tool install c7n --with c7n-azure --with c7n-gcp --prerelease allow`. Without it the command says so and changes nothing.
+
 What you see: the attack paths from the internet to the account admin, the single fix that cuts the most paths,
 the proposal, then the same paths after the fix. This is the loop aisec runs on real systems: **find, rank,
 propose, approve, apply, verify**.
@@ -47,7 +50,7 @@ propose, approve, apply, verify**.
 aisec reads what your scanners already produce (Prowler, Semgrep, Trivy, Snyk, any SARIF, garak, promptfoo...):
 
 ```bash
-uv run aisec run -i scans/semgrep.json -i scans/trivy.json   # your files; try tests/fixtures/*.json first
+uv run aisec run -i scans/semgrep.json -i scans/trivy.json   # your files; to try: tests/fixtures/semgrep.json, trivy.json
 xdg-open out/latest-report.html
 uv run aisec approvals list                              # fixes waiting for a human
 ```

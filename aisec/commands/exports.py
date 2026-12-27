@@ -120,15 +120,10 @@ def cmd_export_bloodhound(args) -> int:
 
 
 def cmd_export_aibom(args) -> int:
+    from aisec.core.targets import read_inventories
     from aisec.exports import aibom
 
-    inventories = []
-    for path in args.inventory or []:
-        try:
-            inventories.append(json.loads(Path(path).read_text()))
-        except (OSError, ValueError) as e:
-            print(f"cannot read inventory {path}: {e}", file=sys.stderr)
-            return 2
+    inventories = read_inventories(args.inventory or [])
     doc = aibom.build(None if args.no_repo else args.repo, inventories, hash_models=not args.no_hash, name=args.name,
                       exclude=tuple(args.exclude or ()))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

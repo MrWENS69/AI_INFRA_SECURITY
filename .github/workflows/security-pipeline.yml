@@ -232,7 +232,20 @@ jobs:
         run: |
           uv run aisec export sigma --out detections/sigma
           git diff --exit-code detections/sigma
-          uvx --from "sigma-cli==${SIGMA_CLI_VERSION}" sigma check --fail-on-error --fail-on-issues detections/sigma
+          # sigma-cli downloads MITRE's ATT&CK data at each run, with one try: an HTTP 503 of that server is tried again,
+          # a rule that is not valid is not
+          for attempt in 1 2 3; do
+            if uvx --from "sigma-cli==${SIGMA_CLI_VERSION}" sigma check --fail-on-error --fail-on-issues detections/sigma \
+                > "$RUNNER_TEMP/sigma.txt" 2>&1; then
+              cat "$RUNNER_TEMP/sigma.txt"
+              break
+            fi
+            tail -n 40 "$RUNNER_TEMP/sigma.txt"
+            if [ "$attempt" = 3 ] || ! grep -q 'Failed to load MITRE' "$RUNNER_TEMP/sigma.txt"; then
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
 
   python-versions:
     name: Tests on Python ${{ matrix.python }}
