@@ -397,6 +397,12 @@ class K8sRecon:
         policy = lambda o: {"apiVersion": o.get("apiVersion", "kyverno.io/v1"), "kind": o.get("kind", ""),  # noqa: E731
                             "metadata": {k: v for k, v in meta(o).items() if k in ("name", "namespace")},
                             "spec": o.get("spec") or {}}
+        system = [{"name": meta(d).get("name", ""), "containers": [c.get("name", "") for c in containers],
+                   "args": {c.get("name", ""): (c.get("command") or []) + (c.get("args") or []) for c in containers}}
+                  for d in raw["system_daemonsets"]
+                  for containers in [(((d.get("spec") or {}).get("template") or {}).get("spec") or {})
+                                     .get("containers") or []]]
+        node_notes = [{"annotations": meta(n).get("annotations") or {}} for n in raw["nodes"]]
         inv = {
             "format": FORMAT, "cloud": "kubernetes", "cluster": urlparse(self.server).netloc,
             "namespaces": [{"name": meta(n).get("name", ""), "labels": meta(n).get("labels") or {}}
@@ -406,11 +412,8 @@ class K8sRecon:
                                   "policy_types": (n.get("spec") or {}).get("policyTypes") or [],
                                   "ingress": (n.get("spec") or {}).get("ingress") or [],
                                   "egress": (n.get("spec") or {}).get("egress") or []} for n in raw["network_policies"]],
-            "network_policy_enforcer": "declared" if self.netpol_enforced else netpol.detect_enforcer(
-                [{"name": meta(d).get("name", ""),
-                  "containers": [c.get("name", "") for c in ((((d.get("spec") or {}).get("template") or {})
-                                                              .get("spec") or {}).get("containers") or [])]}
-                 for d in raw["system_daemonsets"]]),
+            "network_policy_enforcer": "declared" if self.netpol_enforced
+                                       else netpol.detect_enforcer(system, node_notes),
             "kyverno_policies": [policy({"kind": "ClusterPolicy", **o}) for o in raw["cluster_policies"]]
                                 + [policy({"kind": "Policy", **o}) for o in raw["policies"]]
                                 + [policy({**o, "apiVersion": "policies.kyverno.io/v1", "kind": kind})
@@ -462,7 +465,9 @@ class K8sRecon:
         inv["admission"], inv["admission_notes"] = admission.evaluate(inv, kyverno)
         inv["admission_issues"] = admission.issues(inv)     # what becomes findings (aisec.ingest.k8s_admission)
         if inv["network_policies"] and not inv["network_policy_enforcer"]:
+            off = netpol.turned_off(system, node_notes)
             inv["admission_notes"].append(
+                f"NetworkPolicies found but {off}: they protect nothing, and are ignored in the graph" if off else
                 "NetworkPolicies found but no enforcing CNI detected (Calico, Cilium, Antrea, AWS network policy "
                 "agent...): they are ignored in the graph; pass --netpol-enforced if your CNI enforces them")
         return inv

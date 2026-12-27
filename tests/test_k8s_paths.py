@@ -466,8 +466,75 @@ def test_network_policy_rules():
     assert netpol.egress_to(inv, pod)[0]  # 169.254.0.0/16 on port 80 includes the metadata service
     assert not netpol.selector_matches({"matchExpressions": [{"key": "app", "operator": "NotIn", "values": ["web"]}]},
                                        pod["labels"])
-    assert netpol.detect_enforcer([{"name": "aws-node", "containers": ["aws-node", "aws-network-policy-agent"]}])
     assert netpol.detect_enforcer([{"name": "kube-proxy", "containers": ["kube-proxy"]}]) == ""
+    assert netpol.detect_enforcer([{"name": "anetd", "containers": ["cilium-agent"]}]) == "GKE Dataplane V2"
+
+
+def _aws_node(*args):
+    """The aws-node DaemonSet as the manifest of amazon-vpc-cni-k8s names its containers."""
+    return [{"name": "aws-node", "containers": ["aws-node", "aws-eks-nodeagent"],
+             "args": {"aws-node": [], "aws-eks-nodeagent": ["--enable-ipv6=false", *args]}}]
+
+
+@pytest.mark.parametrize("args, enforced", [
+    (["--enable-network-policy=false"], False),  # as Amazon ships it
+    (["--enable-network-policy=true"], True),
+    (['--enable-network-policy="true"'], True),
+    ([], False),
+])
+def test_the_amazon_agent_only_counts_when_it_is_turned_on(args, enforced):
+    from aisec.paths import netpol
+
+    ds = _aws_node(*args)
+    assert bool(netpol.detect_enforcer(ds)) is enforced
+    if not enforced:
+        assert "not turned on (--enable-network-policy=true)" in netpol.turned_off(ds)
+
+
+# what K3s v1.34.13 wrote in k3s.io/node-args, and whether it then set its rules (read with iptables-save)
+@pytest.mark.parametrize("node_args, enforced", [
+    ('["server","--disable","traefik"]', True),
+    ('["server","--disable","traefik","--disable-network-policy"]', False),
+    ('["server","--disable","traefik","--disable-network-policy","true"]', False),  # from its configuration file
+    ('["server","--disable","traefik","--disable-network-policy","false"]', True),
+])
+def test_k3s_enforces_the_policies_unless_a_server_turns_it_off(node_args, enforced):
+    from aisec.paths import netpol
+
+    nodes = [{"annotations": {"k3s.io/node-args": node_args}}, {"annotations": {"k3s.io/node-args": '["agent"]'}}]
+    assert netpol.detect_enforcer([], nodes) == ("K3s" if enforced else "")
+    assert bool(netpol.turned_off([], nodes)) is not enforced
+
+
+@pytest.mark.parametrize("annotations", [{}, {"k3s.io/node-args": "not json"}, {"k3s.io/node-args": '["agent"]'},
+                                         {"k3s.io/node-args": '{"server": 1}'}])
+def test_a_node_that_does_not_say_how_its_server_was_started_proves_nothing(annotations):
+    from aisec.paths import netpol
+
+    assert netpol.detect_enforcer([], [{"annotations": annotations}]) == ""
+    assert netpol.turned_off([], [{"annotations": annotations}]) == ""
+
+
+def test_the_inventory_says_that_the_component_is_there_but_turned_off():
+    from aisec.collectors.kubernetes.recon import K8sRecon
+
+    policy = {"metadata": {"namespace": "shop", "name": "deny"}, "spec": {"podSelector": {}, "policyTypes": ["Ingress"]}}
+    containers = [{"name": "aws-node"}, {"name": "aws-eks-nodeagent", "args": ["--enable-network-policy=false"]}]
+
+    daemonset = {"metadata": {"name": "aws-node"}, "spec": {"template": {"spec": {"containers": containers}}}}
+
+    class Api(FakeApi):
+        def get(self, url, **kwargs):
+            items = {"networkpolicies": [policy], "daemonsets": [daemonset]}.get(url.rsplit("/", 1)[-1])
+            return _Resp({"items": items}) if items else super().get(url, **kwargs)
+
+    off = K8sRecon(api="http://127.0.0.1:8001", session=Api()).collect()
+    assert off["network_policy_enforcer"] == ""
+    assert any("not turned on" in n and "they protect nothing" in n for n in off["admission_notes"])
+    containers[1]["args"] = ["--enable-network-policy=true"]
+    on = K8sRecon(api="http://127.0.0.1:8001", session=Api()).collect()
+    assert on["network_policy_enforcer"] == "AWS VPC CNI network policy agent"
+    assert not any("NetworkPolicies found" in n for n in on["admission_notes"])
 
 
 # ---------------------------------------------------------------- Kubernetes fix loop

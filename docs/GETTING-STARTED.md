@@ -1340,9 +1340,23 @@ NetworkPolicies (`aisec/paths/netpol.py`) cut two moves:
 - pod -> metadata service (EKS node role), when the pod is isolated for egress and no rule reaches
   169.254.169.254:80. `hostNetwork` pods are not subject to policies.
 
-Policies only work if the CNI enforces them. aisec applies them when it sees an enforcing agent in kube-system
-(Calico, Cilium, Antrea, the AWS VPC CNI network policy agent...); otherwise it ignores them and says so. If your
-CNI enforces them but is not detected, pass `--netpol-enforced`.
+Policies only work if something enforces them. aisec applies them when it sees that component, and that it is on:
+
+| Cluster | What aisec looks at |
+|---|---|
+| Calico, Cilium, Antrea, kube-router, Weave Net, Azure NPM, Kube-OVN | their DaemonSet in kube-system |
+| GKE with Dataplane V2 | the `anetd` DaemonSet |
+| Amazon EKS | the `aws-eks-nodeagent` container of `aws-node` **and** its option `--enable-network-policy=true`: Amazon ships it with `false` |
+| K3s | the options of its servers (annotation `k3s.io/node-args`): on, unless one has `--disable-network-policy` |
+
+Otherwise it ignores the policies and says so; when the component is there but turned off, it says that too: the
+policies you wrote protect nothing. If yours are enforced by something else, pass `--netpol-enforced`. Two things aisec does not see: Cilium told to enforce nothing (`enable-policy: never`), and a
+component that runs but fails to set its rules. For that reason the default network of kind (kindnet) is not in the
+table: it can enforce them, but on a machine whose kernel lacks what it needs it lets everything through.
+
+These answers were compared with real connections: 20 pods behind different policies, on a cluster of three nodes with
+Calico and on two K3s servers, one of them with the option that turns it off. `tests/test_kind_netpol.py` does it
+again in the CI.
 
 ### Fix a Kubernetes step: propose, approve, dry-run, apply, verify
 

@@ -16,6 +16,8 @@ on:
       - "policies/kubernetes/**"
       - "tests/test_helm.py"
       - "tests/test_kind_cluster.py"
+      - "tests/test_kind_netpol.py"
+      - "aisec/paths/netpol.py"
       - "tests/test_kind_kyverno.py"
       - "tests/test_kind_gatekeeper.py"
       - "lab/k8s/**"
@@ -126,7 +128,7 @@ jobs:
             for _ in $(seq 1 30); do kubectl -n "$ns" get serviceaccount default > /dev/null 2>&1 && break; sleep 1; done
           done
           scenario | kubectl apply -f - > /dev/null
-          AISEC_KIND_KUBECONFIG="$RUNNER_TEMP/kind.kubeconfig" uv run pytest -q tests/test_kind_cluster.py
+          AISEC_KIND_KUBECONFIG="$RUNNER_TEMP/kind.kubeconfig" uv run pytest -q tests/test_kind_cluster.py tests/test_kind_netpol.py
       - name: Install the chart (cycle mode, recon of this cluster, one fragment of config.d/) and run one cycle
         run: |
           helm install aisec deploy/helm/aisec --namespace aisec --create-namespace \
