@@ -123,8 +123,14 @@ uv run aisec run -i out/host.json -i out/web.json
 **Expect**: SSH settings, sockets on public addresses, firewall, pending security updates, reboot needed, failed
 units, backups, containers (Docker / Podman), TLS and headers of the site.
 
-**Check**: false positives (a port flagged that is filtered upstream, a backup tool not recognized), anything it
-could not read (permission), how long it took. The hardening rules (accounts, sudo, cron, kernel settings,
+The attack paths of the host, from a port the internet reaches to root:
+
+```bash
+uv run aisec paths out/host.json
+```
+
+**Check**: false positives (a port flagged that is filtered upstream, a backup tool not recognized), a step of a path
+that you know does not hold, what `not looked at on host` says, anything it could not read (permission), how long it took. The hardening rules (accounts, sudo, cron, kernel settings,
 set-user-ID programs) were written on GitHub's Ubuntu machines and on the official images of five other
 distributions: a rule that fires on a server as its distribution ships it is a bug worth reporting.
 

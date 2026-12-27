@@ -99,6 +99,13 @@ import ntpath
 import re
 from typing import Callable
 
+from aisec.core.host_access import (
+    let_in,
+    network_group,
+    program_of,
+    tried_first,
+    who_may_write,
+)
 from aisec.core.models import Severity
 
 RDP_PORT = 3389
@@ -117,18 +124,7 @@ WORDS = {**NEEDED, "share_access": "who may reach the shares", "share_paths": "w
          "defender_preferences": "what Microsoft Defender excludes from scanning",
          "defender_exclusions": "who may write the folders Microsoft Defender excludes",
          "task_paths": "who may write the programs of the scheduled tasks"}
-# the firewall profile a network of that category is on (Get-NetConnectionProfile, NetworkCategory)
-CATEGORY = {"Public": "Public", "Private": "Private", "DomainAuthenticated": "Domain"}
-NAMED = {135: "RPCEPMap"}       # a word Windows uses in a rule in place of a port number
-FIREWALL_PARTS = ("firewall_active", "networks", "firewall_rules")
 SET_BY = {0: "set on the host", 1: "set by a Group Policy", 2: "the default"}      # PolicySource..., as documented
-# the groups any account of the host is in (Microsoft's "Security identifiers"); the script keeps the rights of these only
-BROAD = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-4": "Interactive"}
-# the groups an account is in when it comes over the network, and the ones of a guest and of no account at all
-NETWORK = {"S-1-1-0": "Everyone", "S-1-5-11": "Authenticated Users", "S-1-5-32-545": "Users", "S-1-5-2": "Network",
-           "S-1-5-32-546": "Guests", "S-1-5-7": "Anonymous Logon"}
-DOMAIN = {"513": "Domain Users", "514": "Domain Guests", "515": "Domain Computers"}     # the end of their SID
-WRITE = 2       # FileSystemRights: WriteData on a file, CreateFiles on a folder (the same bit)
 
 
 def program(name: str) -> str:
@@ -298,120 +294,6 @@ def _remote_desktop_settings(listeners: list[dict], add: Callable, not_tested: C
                        "know the meaning of: it was not decided.")
 
 
-def program_of(command) -> tuple[str | None, bool]:
-    """(the program of a service's command line, whether it is quoted). As the inventory script reads it: what is
-    between the first quotes, or what comes before the first ".exe" that ends a word."""
-    quoted = re.match(r'^\s*"([^"]+)"', str(command or ""))
-    if quoted:
-        return quoted.group(1), True
-    bare = re.match(r"^\s*(.+?\.exe)(?:\s|$)", str(command or ""), re.IGNORECASE)
-    return (bare.group(1), False) if bare else (None, False)
-
-
-def tried_first(program: str) -> list[str]:
-    """The files Windows tries before a program whose path has a space and no quotes, in its order (CreateProcess):
-    for "c:\\program files\\sub dir\\program.exe", c:\\program.exe then c:\\program files\\sub.exe."""
-    return [program[:at] + ".exe" for at, char in enumerate(program) if char == " "]
-
-
-def who_may_write(entry: dict | None) -> tuple[list[str], bool]:
-    """(the broad groups allowed to write the file or to create a file in the folder, whether a rule denies it).
-    An entry that applies only to what is created under a folder ("InheritOnly") says nothing of the folder."""
-    allowed, denied = [], False
-    for rule in (entry or {}).get("rules") or []:
-        rights = rule.get("rights")
-        if "InheritOnly" in str(rule.get("propagation") or "") or not isinstance(rights, int) or not rights & WRITE:
-            continue
-        if str(rule.get("type")) == "Allow":
-            allowed.append(BROAD.get(str(rule.get("sid"))) or network_group(rule.get("sid")) or str(rule.get("sid")))
-        else:
-            denied = True
-    return sorted(set(allowed)), denied
-
-
-IPSEC = "peers that authenticate with IPsec"
-
-
-# What says a rule is made for one app. Read on real machines: the package of its application filter on Windows
-# Server 2022, its own PackageFamilyName on Windows Server 2025 and Windows 11, where that package reads empty.
-FOR_ONE_APP = ("package", "package_family", "app_id")
-
-
-def _no_limit(rule: dict) -> bool:
-    """A rule with no port, no program, no service and made for no app: it is for every port. An inventory that
-    does not hold what tells a rule made for one app decides nothing here."""
-    return (all(key in rule for key in FOR_ONE_APP) and str(rule.get("protocol")) in ("TCP", "Any")
-            and (rule.get("ports") or ["Any"]) == ["Any"]
-            and all(str(rule.get(key) or "Any") == "Any" for key in ("program", "service", *FOR_ONE_APP)))
-
-
-def _names_port(rule: dict, port: int) -> bool:
-    """Whether an inbound rule is for that TCP port: its number, a range that holds it, Windows' word for it, or a
-    rule with no limit at all."""
-    if _no_limit(rule):
-        return True
-    if str(rule.get("protocol")) != "TCP":
-        return False
-    for part in rule.get("ports") or []:
-        low, _, high = str(part).partition("-")
-        if part == str(port) or part == NAMED.get(port) or (low.isdigit() and high.isdigit() and int(low) <= port <= int(high)):
-            return True
-    return False
-
-
-def let_in(windows: dict, port: int, unread: dict | None = None) -> dict:
-    """Where Windows Firewall lets a TCP port in from, on each profile a network of the host is on.
-
-    ``{"known": False, "why": ...}`` when the firewall in effect was not read or cannot be told. Otherwise the
-    profiles in use, each in one of: ``off`` (the firewall is disabled there), ``any`` (a rule for the port allows
-    any address, or the profile allows by default), ``limited`` (allowed from the addresses given, or from IPsec
-    peers), ``blocked`` (a rule blocks the port: which addresses another rule still lets in is not compared),
-    ``shut`` (the profile ignores its rules and blocks) or ``none`` (no rule names it). ``unweighed`` counts the
-    rules that allow with no port and a program, a service or an app package: each may let the port in for its
-    own."""
-    unread = unread or {}
-    for part in FIREWALL_PARTS:
-        if windows.get(part) is None:
-            return {"known": False, "why": f"its rules in effect were not read ({unread[part]})" if part in unread else
-                    "its rules are not in the inventory (one written before aisec read them)"}
-    in_use = sorted({CATEGORY.get(str(network.get("category"))) or "" for network in windows["networks"]})
-    if not in_use or "" in in_use:
-        return {"known": False, "why": "no network of the host with a category Windows documents was read"}
-    verdict = {"known": True, "profiles": in_use, "off": [], "any": [], "limited": {}, "blocked": [], "shut": [],
-               "none": [], "rules": [], "unweighed": 0}
-    for profile in in_use:
-        state = next((p for p in windows["firewall_active"] if str(p.get("profile")) == profile), None)
-        if state is None or str(state.get("enabled")) not in ("True", "False") or \
-                str(state.get("default_inbound")) not in ("Block", "Allow"):
-            return {"known": False, "why": f"the {profile} profile in effect says neither on nor off, or neither block "
-                                           "nor allow"}
-        here = [r for r in windows["firewall_rules"] if profile in (r.get("profiles") or []) or "Any" in (r.get("profiles") or [])]
-        named = [r for r in here if _names_port(r, port)]
-        allows = [r for r in named if str(r.get("action")) == "Allow"]
-        verdict["unweighed"] = max(verdict["unweighed"], len([r for r in here if str(r.get("action")) == "Allow"
-                                                              and str(r.get("protocol")) in ("TCP", "Any")
-                                                              and (r.get("ports") or ["Any"]) == ["Any"]
-                                                              and not _no_limit(r)]))
-        verdict["rules"] += [str(r.get("name")) for r in named if str(r.get("name")) not in verdict["rules"]]
-        # a rule that requires authentication lets IPsec peers in, whatever its addresses say
-        open_to = [r for r in allows if str(r.get("authentication") or "NotRequired") == "NotRequired"]
-        if str(state["enabled"]) == "False":
-            verdict["off"].append(profile)
-        elif str(state.get("allow_inbound_rules")) == "False":
-            # "All inbound firewall rules are ignored. All inbound traffic will use the DefaultInboundAction"
-            verdict["any" if str(state["default_inbound"]) == "Allow" else "shut"].append(profile)
-        elif [r for r in named if str(r.get("action")) == "Block"]:
-            verdict["blocked"].append(profile)
-        elif str(state["default_inbound"]) == "Allow" or [r for r in open_to if "Any" in (r.get("remote") or ["Any"])]:
-            verdict["any"].append(profile)
-        elif allows:
-            verdict["limited"][profile] = sorted({str(a) for r in open_to for a in r.get("remote") or []}
-                                                 | ({IPSEC} if len(open_to) < len(allows) else set()))
-        else:
-            verdict["none"].append(profile)
-    return verdict
-
-
 def how_let_in(verdict: dict, port: int) -> str:
     """One or two sentences for a finding, from what ``let_in`` returned."""
     if not verdict.get("known"):
@@ -454,13 +336,6 @@ def reach(verdict: dict) -> str:
 def closed(verdict: dict) -> bool:
     """Nothing on the profiles in use lets the port in, as far as the rules that name it tell."""
     return reach(verdict) in ("none", "shut")
-
-
-def network_group(sid) -> str | None:
-    """The name of a group an account that comes over the network is in, for its SID; None for any other account."""
-    sid = str(sid or "")
-    domain = re.fullmatch(r"S-1-5-21-[0-9-]+-(51[345])", sid)
-    return NETWORK.get(sid) or (DOMAIN[domain.group(1)] if domain else None)
 
 
 def _shares(windows: dict, add: Callable, not_tested: Callable, unread: dict) -> None:

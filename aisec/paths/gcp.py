@@ -671,7 +671,10 @@ def _build_gcp(inv: dict, g: AttackGraph) -> AttackGraph:
         nid = f"instance:{inst['zone']}/{inst['name']}"
         g.add_node(nid, "instance", f"instance {inst['name']}", [inst["name"], *inst.get("tags", [])])
         ports = open_ports(inv, inst)
-        if ports and inst.get("public_ips") and inst.get("status") not in STOPPED:
+        reached = bool(inst.get("public_ips")) and inst.get("status") not in STOPPED
+        g.nodes[nid]["open_ports"] = sorted({port for port, _ in ports}) if reached else []
+        g.nodes[nid]["names"] = [inst["name"], f"{inst['zone']}/{inst['name']}"]     # a name is unique in its zone
+        if ports and reached:
             shown = ", ".join(sorted({port for port, _ in ports}))
             rules = ", ".join(sorted({rule for _, rule in ports}))
             g.add_edge(INTERNET, nid, f"exposed service (port {shown} open to the internet by firewall rule {rules})",

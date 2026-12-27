@@ -13,6 +13,7 @@ from conftest import FIXTURES
 
 from aisec.cli import main
 from aisec.collectors.host import windows
+from aisec.core import host_access
 from aisec.ingest import host, host_windows
 
 HOSTS = {"windows-server-2022": ("Windows Server 2022 Datacenter", "21H2", "20348.6019", 5),
@@ -873,7 +874,7 @@ def test_the_firewall_of_githubs_own_machines_as_the_rules_in_effect_read_it():
         # address" (the first run on real machines failed on it).
         app = next(r for r in w["firewall_rules"] if r["group"] == "Desktop App Web Viewer")
         assert (app["protocol"], app["ports"], app["remote"], app["program"], app["service"]) == ("Any", ["Any"], ["Any"], "Any", "Any")
-        assert app["profiles"] == ["Domain", "Private", "Public"] and not host_windows._no_limit(app)
+        assert app["profiles"] == ["Domain", "Private", "Public"] and not host_access._no_limit(app)
         if label == "windows-server-2022":
             assert app["package"].startswith("S-1-15-2-") and app["package_family"] == ""
         else:
@@ -904,7 +905,7 @@ def test_each_way_a_port_is_let_in_is_told_apart():
     assert "from 192.0.2.10 only, on the Public profile" in host_windows.how_let_in(one, 6379)
     assert host_windows.reach(verdict(lambda w: w["firewall_rules"].append(rule(ports=["6000-7000"])))) == "any-public"
     assert host_windows.reach(verdict(lambda w: None, 135)) == "any-public"           # real rules of this host name 135
-    assert host_windows._names_port(rule(ports=["RPCEPMap"]), 135) and not host_windows._names_port(rule(ports=["RPC"]), 135)
+    assert host_access._names_port(rule(ports=["RPCEPMap"]), 135) and not host_access._names_port(rule(ports=["RPC"]), 135)
     # a rule that blocks wins over what allows: not decided for which addresses, and said
     both = verdict(lambda w: w["firewall_rules"].extend([rule(), rule(name="stop", action="Block")]))
     assert host_windows.reach(both) == "blocked" and "a rule of Windows Firewall blocks port 6379" in host_windows.how_let_in(both, 6379)
@@ -1025,7 +1026,7 @@ def test_the_rules_set_on_purpose_on_a_real_machine_are_each_told_apart():
     made = {r["name"]: r for r in w["firewall_rules"] if r["name"].startswith("aisec-")}
     assert sorted(made) == ["aisec-all", "aisec-allow", "aisec-any", "aisec-block", "aisec-ipsec", "aisec-one", "aisec-range"]
     assert made["aisec-ipsec"]["authentication"] == "Required" and made["aisec-any"]["authentication"] == "NotRequired"
-    assert host_windows._no_limit(made["aisec-all"]) and made["aisec-all"]["remote"] == ["192.0.2.20"]
+    assert host_access._no_limit(made["aisec-all"]) and made["aisec-all"]["remote"] == ["192.0.2.20"]
     assert (made["aisec-range"]["ports"], made["aisec-range"]["profiles"]) == (["9200-9210"], ["Private"])
 
     def told(port):

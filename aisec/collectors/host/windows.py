@@ -196,7 +196,10 @@ def parse(raw: dict, name: str, now: int | None = None) -> dict:
                                key=lambda item: (str(item["name"]).lower(), str(item["version"]))),
             "services": [{"name": row.get("Name"), "display_name": row.get("DisplayName"), "state": row.get("State"),
                           "start_mode": row.get("StartMode"), "account": row.get("StartName"),
-                          "command": row.get("PathName")} for row in _rows(raw.get("services"))],
+                          "command": row.get("PathName"),
+                          # the process of a service that runs, to tell which one is behind a port (#413)
+                          **({"pid": row["ProcessId"]} if row.get("ProcessId") else {})}
+                         for row in _rows(raw.get("services"))],
             "administrators": [{"name": row.get("Name"), "class": row.get("ObjectClass"),
                                 "source": row.get("PrincipalSource"), "sid": row.get("SID")}
                                for row in _rows(raw.get("administrators"))],

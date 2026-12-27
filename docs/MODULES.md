@@ -24,7 +24,7 @@ writes one.
 | Module | What it covers | Collectors | Mode | Needs |
 |---|---|---|---|---|
 | [`intel`](#intel) | CISA KEV, EPSS and public exploits; an alert when an open finding's CVE becomes exploited | `intel` | read-only | - |
-| [`host`](#host) | read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers | `recon-host` | read-only | `ssh` |
+| [`host`](#host) | read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers, and the attack paths from an open port to root | `recon-host` | read-only | `ssh` |
 | [`secret-store`](#secret-store) | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices | `recon-vault` | active | - |
 | [`containers`](#containers) | known vulnerabilities of the images that run on a host, and of lockfiles (OSV, Trivy) | `sbom` | read-only | `trivy` |
 | [`images`](#images) | Trivy on the images you list: vulnerabilities, secrets, misconfigurations | `scan-image` | read-only | `trivy` |
@@ -97,7 +97,7 @@ collect:
 
 ## host
 
-**Linux and Windows hosts.** Read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers.
+**Linux and Windows hosts.** Read-only checks over SSH: services and what they listen on, accounts, updates, hardening, containers, and the attack paths from an open port to root.
 
 - Collectors: `recon-host`
 - Mode: read-only (`authorized: true` for a target that is not a lab host)
@@ -116,6 +116,7 @@ collect:
     known_hosts: <path to a known_hosts file>  # host keys are always checked
     authorized: false     # true once you own this host or may inspect it (not needed for a lab host)
     # private_interfaces: [wg0, "tailscale*"]  # a sensitive service that listens elsewhere is reported
+    # cloud_instance: i-0123456789abcdef0      # the cloud instance it is: attack paths through both
     every_hours: 24
 ```
 

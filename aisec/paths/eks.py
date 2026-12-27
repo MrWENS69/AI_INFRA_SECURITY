@@ -11,6 +11,7 @@ from aisec.paths.aws import _as_list, _build_aws, _match
 from aisec.paths.azure import _bridge_k8s_azure, _build_azure
 from aisec.paths.gcp import _bridge_k8s_gcp, _build_gcp
 from aisec.paths.graph import ADMIN, FORMAT, K8S_ADMIN, AttackGraph
+from aisec.paths.host import _build_host, is_host
 from aisec.paths.kubernetes import _build_k8s
 
 IRSA_ANNOTATION = "eks.amazonaws.com/role-arn"
@@ -22,19 +23,25 @@ _SUB_OPERATORS = ("stringequals", "stringlike", "forallvalues:stringequals", "fo
 
 def combine(inventories: list[dict]) -> dict:
     """One graph for a cloud account and a Kubernetes cluster: the pod -> IAM role moves of EKS, the pod -> service
-    account moves of GKE, or the pod -> managed identity moves of AKS are added."""
+    account moves of GKE, or the pod -> managed identity moves of AKS are added. Any number of hosts too, each tied
+    to its instance of the cloud account when its owner said which it is."""
+    hosts = [i for i in inventories if is_host(i)]
+    inventories = [i for i in inventories if not is_host(i)]
     if any(i.get("format") != FORMAT for i in inventories):
         raise ValueError("not an aisec inventory")
     clouds = [i for i in inventories if i.get("cloud", "aws") in ("aws", "gcp", "azure")]
     k8s = [i for i in inventories if i.get("cloud") == "kubernetes"]
     if len(clouds) > 1 or len(k8s) > 1 or len(clouds) + len(k8s) != len(inventories):
         raise ValueError("combine at most one AWS, GCP or Azure inventory with at most one Kubernetes inventory")
-    return {"format": FORMAT, "cloud": "combined", "parts": clouds + k8s}
+    names = [str(i.get("host")) for i in hosts]
+    if len(set(names)) < len(names):
+        raise ValueError("two host inventories have the same name: give each its own (aisec recon host --name)")
+    return {"format": FORMAT, "cloud": "combined", "parts": clouds + k8s + hosts}
 
 
 def _build_combined(inv: dict, g: AttackGraph) -> AttackGraph:
     parts = inv.get("parts", [])
-    aws = next((i for i in parts if i.get("cloud", "aws") == "aws"), None)
+    aws = next((i for i in parts if i.get("cloud", "aws") == "aws" and not is_host(i)), None)
     gcp = next((i for i in parts if i.get("cloud") == "gcp"), None)
     azure = next((i for i in parts if i.get("cloud") == "azure"), None)
     k8s = next((i for i in parts if i.get("cloud") == "kubernetes"), None)
@@ -52,6 +59,8 @@ def _build_combined(inv: dict, g: AttackGraph) -> AttackGraph:
         _bridge_k8s_gcp(gcp, k8s, g)
     if azure and k8s:
         _bridge_k8s_azure(azure, k8s, g)
+    for host in (i for i in parts if is_host(i)):       # last: a host is tied to a node of the cloud account
+        _build_host(host, g, clouds=bool(aws or gcp or azure))
     return g
 
 

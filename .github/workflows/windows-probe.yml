@@ -42,7 +42,10 @@ on:
       - "scripts/windows_exposure_check.py"
       - "scripts/windows_raw_inventory.py"
       - "scripts/windows_listener_check.py"
+      - "scripts/host_paths_check.py"
       - "aisec/ingest/host_windows.py"
+      - "aisec/core/host_access.py"
+      - "aisec/paths/host.py"
       - "aisec/data/windows_inventory.ps1"
       - "aisec/collectors/host/windows.py"
       - "aisec/collectors/intel/windows_updates.py"
@@ -719,6 +722,13 @@ jobs:
           uv run aisec recon host --local --name ci-misconfigured --out out\windows-host-misconfigured.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run python scripts/windows_rules_check.py out\windows-host-misconfigured.json --expect host-windows-firewall-off --expect host-windows-guest-enabled --expect host-windows-account-without-password --expect host-windows-remote-desktop-enabled --expect host-windows-remote-desktop-no-nla --expect host-windows-remote-desktop-security-layer --expect host-windows-remote-desktop-low-encryption --expect host-windows-service-program-writable --expect host-windows-service-unquoted-path --expect host-windows-share-writable-by-everyone --expect host-windows-share-open-to-everyone --expect host-windows-smb-signing-not-required --expect host-windows-winrm-unencrypted --expect host-windows-winrm-basic-auth --expect host-windows-wdigest-cleartext --expect host-windows-lsa-protection-off --expect host-windows-lm-hash-stored --expect host-windows-ntlm-level-low --expect host-windows-blank-passwords-over-network --expect host-windows-uac-off --expect host-windows-remote-uac-filter-off --expect host-windows-always-install-elevated --expect-title "Windows Installer installs any package with system rights" --expect host-windows-autologon-password-stored --expect host-windows-defender-realtime-off --expect host-windows-defender-exclusion-wide --expect-title "excludes a folder that Authenticated Users can write" --expect host-windows-task-program-writable --expect-title "The program of the scheduled task \aisec-task can be replaced by Authenticated Users" --allow host-windows-defender-signatures-out-of-date --only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: From the internet to SYSTEM, through a service of another account and what anyone may write (#413)
+        shell: powershell
+        run: |
+          uv run aisec paths out\windows-host-misconfigured.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run python scripts/host_paths_check.py out\windows-host-misconfigured.json --reached --says "and the service aisec-unquoted runs it as SYSTEM: Authenticated Users may write there" --says "and the scheduled task \aisec-task runs it as SYSTEM: Authenticated Users may write there" --says "it runs as NetworkService"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Put the machine back
         if: always()

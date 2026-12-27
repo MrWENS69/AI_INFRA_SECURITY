@@ -69,7 +69,7 @@ $inventory = [ordered]@{
             Where-Object { $_.DisplayName } | Select-Object DisplayName, DisplayVersion, Publisher }
     services      = Read-Part {
         Get-CimInstance -ClassName Win32_Service |
-            Select-Object Name, DisplayName, State, StartMode, StartName, PathName }
+            Select-Object Name, DisplayName, State, StartMode, StartName, PathName, ProcessId }
     administrators = Read-Part {
         Get-LocalGroupMember -SID "S-1-5-32-544" | Select-Object Name,
             @{ Name = "ObjectClass"; Expression = { Text $_.ObjectClass } },

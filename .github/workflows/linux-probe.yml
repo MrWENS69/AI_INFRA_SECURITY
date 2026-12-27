@@ -10,6 +10,8 @@
 # - misconfigured: one machine set wrong on purpose (accounts, kernel settings, a service and cron files anyone can
 #   write, automatic updates), where every rule must fire, read as that account and then as root. (What Ubuntu's
 #   cron does of a crontab that group or other may write was measured here once: the answer is on #482.)
+#   Then two programs run there under accounts without rights, on ports open to every address: `aisec paths` must lead
+#   from the internet to root through each, and no longer once ufw is enabled (#413);
 # - interfaces: one machine with an interface made for the test and declared private, and three ports bound on
 #   purpose: on that interface, on the machine's own network, and on every interface (#592). The same machine then
 #   holds a project on a mount that refuses writes, read by the scheduled checks of agent settings and MCP servers.
@@ -28,6 +30,7 @@ on:
       - "scripts/linux_exposure_check.py"
       - "scripts/linux_listeners.py"
       - "scripts/linux_ssh_check.py"
+      - "scripts/host_paths_check.py"
       - "scripts/secret_store_lab.sh"
       - "scripts/secret_store_check.py"
       - "aisec/collectors/secretstore/**"
@@ -38,6 +41,8 @@ on:
       - "aisec/collectors/host/linux_hardening.py"
       - "aisec/ingest/host.py"
       - "aisec/ingest/host_linux.py"
+      - "aisec/core/host_access.py"
+      - "aisec/paths/host.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/linux-probe.yml"
@@ -276,6 +281,42 @@ jobs:
             --expect host-suid-outside-packages \
             --expect-evidence "/usr/local/bin/aisec-lab-suid (mode 4755, root:root)" --forbid-evidence hidden-suid \
             --forbid-text S3CRET
+      - name: From the internet to root, through two programs that run under accounts without rights (#413)
+        run: |
+          # what the machine's own firewall is before anything is changed: ufw's service is active on Ubuntu, and the
+          # firewall is not enabled for all that
+          echo "ufw service: $(systemctl is-active ufw), $(grep '^ENABLED=' /etc/ufw/ufw.conf)"
+          echo "--- the chains hooked on what comes in"; sudo nft list ruleset | grep -B1 -A3 'hook input' || echo "none"
+          sudo install -m 644 scripts/linux_listeners.py /srv/aisec-lab/listeners.py
+          for who in aisec-nopass:9200 aisec-sudo:9300; do
+            nohup sudo -u "${who%:*}" python3 /srv/aisec-lab/listeners.py "0.0.0.0:${who#*:}" > "out/listeners-${who%:*}.txt" 2>&1 &
+          done
+          sleep 3
+          sudo ss -H -tlnp | grep -E ':(9200|9300) '
+          sudo .venv/bin/aisec recon host --local --name ci-paths --out out/linux-host-paths.json > out/recon-paths.txt
+          sudo chmod a+r out/linux-host-paths.json
+          uv run aisec paths out/linux-host-paths.json
+          uv run python scripts/host_paths_check.py out/linux-host-paths.json --reached \
+            --move "internet -> python3 on host ci-paths" \
+            --move "python3 on host ci-paths -> account aisec-nopass of host ci-paths" \
+            --move "python3 on host ci-paths -> account aisec-sudo of host ci-paths" \
+            --move "account aisec-sudo of host ci-paths -> root on host ci-paths" \
+            --move "any account of host ci-paths -> root on host ci-paths" \
+            --says "sudo runs every command as root for it, and asks no password" \
+            --says "it can replace /srv/aisec-lab/daemon, which root runs as aisec-lab.service" \
+            --says "it can replace /srv/aisec-lab/daemon, which cron runs as root (/etc/cron.d/aisec-lab-program)" \
+            --says "it can replace /etc/cron.daily/aisec-lab-script, which cron runs as root (run-parts)" \
+            --says "it can replace /srv/aisec-lab/pathdir, which is searched first for the commands of root"
+      - name: The same machine with ufw enabled, the ports are no longer shown as reached (#413)
+        run: |
+          sudo ufw allow 22/tcp
+          sudo ufw --force enable
+          sudo nft list ruleset | grep -A2 'hook input'
+          sudo .venv/bin/aisec recon host --local --name ci-paths --out out/linux-host-paths-ufw.json > out/recon-paths-ufw.txt
+          sudo chmod a+r out/linux-host-paths-ufw.json
+          uv run python -c "import json; print(json.load(open('out/linux-host-paths-ufw.json'))['firewall'])"
+          uv run python scripts/host_paths_check.py out/linux-host-paths-ufw.json --not-reached --note "the host filters what comes in (ufw active)"
+          sudo ufw --force disable
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

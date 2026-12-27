@@ -54,6 +54,9 @@ COMMANDS = {
     "interfaces": "ip -o addr show 2>/dev/null",
     "firewall_services": "for s in nftables ufw firewalld netfilter-persistent; do "
                          "printf '%s %s\\n' \"$s\" \"$(systemctl is-active \"$s\" 2>/dev/null)\"; done",
+    # its service is "active" on every Ubuntu, whether the firewall is enabled or not (a oneshot unit that remains
+    # active): its own file says which, and ships with ENABLED=no (#413)
+    "ufw_enabled": "sed -n 's/^ENABLED=//p' /etc/ufw/ufw.conf 2>/dev/null",
     "nft": "nft list ruleset 2>&1",
     "sshd_main": "cat /etc/ssh/sshd_config",
     "sshd_dropins": "for f in /etc/ssh/sshd_config.d/*.conf; do [ -f \"$f\" ] && "
@@ -69,6 +72,7 @@ COMMANDS = {
     "crowdsec_hub": "stat -c %Y /etc/crowdsec/hub/.index.json 2>/dev/null",
     "failed_units": "systemctl --failed --no-legend --plain 2>/dev/null",
     "processes": "ps -eo user=,comm=",
+    "process_accounts": "ps -eo pid=,uid=,gid=,supgid:512=,user:64=",
     # SSH keys of the inspected user, one line per key: "<bits> (<TYPE>) restricted|plain". Key comments (names,
     # e-mail addresses) and fingerprints are not collected.
     "uid": "id -u",
@@ -374,7 +378,22 @@ def parse_kernels(running: str, boot: str) -> dict:
                              _version_key(newest) > _version_key(running))}
 
 
-def parse_listening(text: str) -> list[dict]:
+def parse_process_accounts(text: str) -> dict[str, dict]:
+    """``ps -eo pid=,uid=,gid=,supgid:512=,user:64=``: the account and the groups each process runs with, by pid. A
+    process with no other group has "-" there."""
+    out = {}
+    for line in text.splitlines():
+        p = line.split()
+        if len(p) == 5 and all(re.fullmatch(r"\d+", v) for v in p[:3]):
+            groups = {int(g) for g in p[3].split(",") if g.isdigit()}
+            out[p[0]] = {"name": p[4], "uid": int(p[1]), "gids": sorted(groups | {int(p[2])})}
+    return out
+
+
+def parse_listening(text: str, accounts: str = "") -> list[dict]:
+    """``ss -H -tulnp``. ``accounts`` is what ``ps`` says of each process: a socket keeps the accounts of the
+    processes that hold it when each of them was read, which is what says who is behind a port (#413)."""
+    owner = parse_process_accounts(accounts)
     out = []
     for line in text.splitlines():
         parts = line.split()
@@ -390,6 +409,10 @@ def parse_listening(text: str) -> list[dict]:
             program = re.search(r'users:\(\("([^"]+)"', line)     # `users:(("dockerd",pid=812,fd=4))`, with -p
             if program:
                 entry["process"] = program.group(1)
+                pids = re.findall(r"\bpid=(\d+)", line)
+                if pids and all(pid in owner for pid in pids):
+                    entry["accounts"] = sorted({json.dumps(owner[pid]): owner[pid] for pid in pids}.values(),
+                                               key=lambda who: (who["uid"], who["gids"]))
             out.append(entry)
     return out
 
@@ -412,11 +435,52 @@ def parse_states(text: str) -> dict[str, str]:
     return {p[0]: (p[1] if len(p) > 1 else "") for p in (line.split() for line in text.splitlines()) if p}
 
 
+def firewall_states(services: str, ufw_enabled: str = "") -> dict[str, str]:
+    """The state of each firewall service; "not enabled" for ufw when its own file says so."""
+    states = parse_states(services)
+    enabled = ufw_enabled.strip().strip("\"'")
+    if states.get("ufw") == "active" and enabled and enabled not in ("yes", "YES"):     # the two words ufw-init takes
+        states["ufw"] = "not enabled"
+    return states
+
+
 def parse_nft(text: str) -> dict:
+    """What the nftables ruleset does with what comes to the host itself. Chains alone say nothing of it: Docker sets
+    the forward chain to drop, for its containers (#413).
+
+    ``input_drop``: what no rule lets in is dropped, by the policy of an input chain or by a rule without a condition
+    at its end (in it, or in a chain it always goes through: firewalld and hand-written rulesets do that).
+    ``input_rules``: how many rules the input chains have."""
     if re.search(r"Operation not permitted|Permission denied|command not found|not found", text):
-        return {"readable": False, "chains": 0, "drop_policy": False}
+        return {"readable": False, "chains": 0, "drop_policy": False, "input_drop": False, "input_rules": 0}
+    chains: dict[tuple[str, str], list[str]] = {}
+    table = current = ""
+    for line in map(str.strip, text.splitlines()):
+        if m := re.match(r"table (.+?) \{", line):
+            table, current = m.group(1), ""
+        elif m := re.match(r"chain (\S+) \{", line):
+            current = m.group(1)
+            chains[(table, current)] = []
+        elif line == "}":
+            current = ""
+        elif current and line:
+            chains[(table, current)].append(line)
+
+    def drops_the_rest(key: tuple[str, str], seen: frozenset = frozenset()) -> bool:
+        for rule in chains.get(key, []) if key not in seen else []:
+            bare = re.sub(r'^counter( packets \d+ bytes \d+)? | comment ".*"$', "", rule)
+            if re.fullmatch(r"drop|reject( with .+)?", bare):
+                return True
+            if (m := re.fullmatch(r"(?:jump|goto) (\S+)", bare)) and drops_the_rest((key[0], m.group(1)), seen | {key}):
+                return True
+        return False
+
+    entries = {key: lines for key, lines in chains.items() if any(re.search(r"\bhook input\b", ln) for ln in lines)}
     return {"readable": True, "chains": len(re.findall(r"^\s*chain\s", text, re.M)),
-            "drop_policy": bool(re.search(r"policy\s+drop", text))}
+            "drop_policy": bool(re.search(r"policy\s+drop", text)),
+            "input_drop": any(any(re.search(r"\bhook input\b.*policy drop", ln) for ln in lines) or drops_the_rest(key)
+                              for key, lines in entries.items()),
+            "input_rules": sum(not re.match(r"type \w+ hook ", ln) for lines in entries.values() for ln in lines)}
 
 
 def parse_sshd(main: str, dropins: str) -> dict:
@@ -727,10 +791,11 @@ class HostRecon:
             "format": FORMAT, "host": self.name, "collected_at": now,
             "os": os_,
             "kernel": parse_kernels(raw["kernel"], raw["boot"]),
-            "listening": parse_listening(raw["listening"]) if raw["listening"].strip() else None,
+            "listening": parse_listening(raw["listening"], raw.get("process_accounts", "")) if raw["listening"].strip() else None,
             "interfaces": parse_interfaces(raw["interfaces"]),
             "private_interfaces": self.private_interfaces,
-            "firewall": {"services": parse_states(raw["firewall_services"]), "nft": parse_nft(raw["nft"])},
+            "firewall": {"services": firewall_states(raw["firewall_services"], raw.get("ufw_enabled", "")),
+                         "nft": parse_nft(raw["nft"])},
             "sshd": parse_sshd(raw["sshd_main"], raw["sshd_dropins"]) if raw["sshd_main"].strip() else None,
             "apt": {**parse_apt(raw["apt_simulate"]),
                     "lists_age_days": (now - int(lists_age)) // 86400 if lists_age.isdigit() else None}
@@ -756,6 +821,13 @@ class HostRecon:
         }
 
 
+def declare(inv: dict, cloud_instance: str | None) -> dict:
+    """The inventory, with the instance of the cloud account its owner says it is: the attack paths go through both
+    (#413). It is never asked of the host, nor of the cloud's metadata service."""
+    said = str(cloud_instance or "").strip()
+    return {**inv, "cloud_instance": said} if said else inv
+
+
 def this_machine(name: str | None = None, private_interfaces: list[str] | tuple[str, ...] = ()):
     """What inventories the machine aisec runs on, Linux or Windows (#397)."""
     if platform.system() == "Windows":
@@ -767,26 +839,27 @@ def this_machine(name: str | None = None, private_interfaces: list[str] | tuple[
     return HostRecon(runner, name or runner.host, private_interfaces=private_interfaces)
 
 
-@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os", "private_interfaces"})
+@register("recon-host", keys={"target", "identity", "known_hosts", "authorized", "os", "cloud_instance", "private_interfaces"})
 def scheduled(spec: dict, ctx: Context) -> Path:
     """``recon-host``: read-only host inventory over SSH (``authorized: true`` for hosts that are not lab hosts), or
     of the machine aisec runs on (``target: local``). In a container that is refused: it would read the container,
     and the host would look tested.
     ``os``: ``linux``, ``windows``, or ``auto`` (the default: the host is asked what it is).
     ``private_interfaces``: the interfaces of a Linux host that are private (``[lo, wg0, tailscale*]``); a sensitive
-    service that listens elsewhere is reported."""
+    service that listens elsewhere is reported.
+    ``cloud_instance``: the instance of the cloud account this host is (its id or its name), for the attack paths."""
     from aisec.collectors.host import windows
 
     if spec["target"] == LOCAL:
         if components.in_container():
             raise ValueError("`target: local` in a container reads the container, not its host: give ssh://user@host")
         recon = this_machine(spec.get("name"), as_list(spec.get("private_interfaces")))
-        ctx.out.write_text(json.dumps(recon.collect(), indent=1))
+        ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1))
         return ctx.out
     runner = SshRunner(spec["target"], identity=spec.get("identity"), known_hosts=spec.get("known_hosts"),
                        authorized=confirmed(spec.get("authorized")))
     name = spec.get("name") or runner.host
     recon = windows.remote(runner, name, str(spec.get("os") or "auto")) or HostRecon(
         runner, name, private_interfaces=as_list(spec.get("private_interfaces")))
-    ctx.out.write_text(json.dumps(recon.collect(), indent=1))
+    ctx.out.write_text(json.dumps(declare(recon.collect(), spec.get("cloud_instance")), indent=1))
     return ctx.out

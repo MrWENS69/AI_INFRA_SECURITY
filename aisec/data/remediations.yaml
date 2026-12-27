@@ -39,14 +39,39 @@ entries:
     destructive: false
     verify: The detect policy no longer matches this resource on the next run.
 
-  # ------------------------------------------------------------------ attack paths (aisec recon aws)
+  # ------------------------------------------------------------------ attack paths (aisec paths)
+  - id: host-attack-paths-not-looked-at
+    match: {source: "^attack-path$", rule: "^not-tested:host-attack-paths$"}
+    title: Read what is missing to follow the ways into ${resource}
+    summary: aisec could not follow every way from the internet on this host. Nothing is wrong with the host itself; the paths shown for it may be incomplete.
+    steps:
+      - "Program or account not read: take the inventory as root on the host (sudo aisec recon host --local)."
+      - "Instance of a cloud account: name it with --cloud-instance, and give both inventories: uv run aisec paths <cloud>.json <host>.json"
+      - A host that filters with its own firewall, or a port held by a proxy, is to be looked at by hand.
+    policy_kind: process
+    destructive: false
+    verify: aisec paths on a fresh inventory no longer prints that part of the host as not looked at.
+
+  - id: host-attack-path
+    match: {source: "^attack-path$", rule: "^path-to-host$"}
+    title: Break the attack path to ${resource}
+    summary: A program the internet reaches runs under an account that can become root (SYSTEM on Windows) on this host. Removing one step breaks the path. The last step is usually the best one, because it stays open to any other flaw that gives an account on the host.
+    steps:
+      - "Files and folders: take away the right of other accounts to write what root runs, and the folders above it (chmod o-w, chown root)."
+      - "sudo: replace the rule without a password by the exact commands that are needed, none of which can start another program."
+      - "Containers: no privileged mode, no engine socket, no sensitive folder of the host mounted read-write."
+      - Then close the port to the internet, or run the program under an account of its own.
+    policy_kind: process
+    destructive: false
+    verify: aisec paths on a fresh inventory of the host no longer lists this path.
+
   - id: attack-path
     match: {source: "^attack-path$"}
     title: Break the attack path to ${resource}
     summary: Several findings chain into one path from the internet. Removing any single step breaks the whole path, so fix the cheapest step first, then the others as defense in depth.
     steps:
       - Pick the step that is cheapest to fix (often the first one, network exposure) and fix it in the code that creates the resource.
-      - "Confirm the path is gone: uv run aisec recon aws --paths"
+      - "Confirm the path is gone: take the inventory again, then uv run aisec paths <inventory>.json"
     policy_kind: ""
     destructive: false
     verify: aisec paths on a fresh inventory no longer lists this path.

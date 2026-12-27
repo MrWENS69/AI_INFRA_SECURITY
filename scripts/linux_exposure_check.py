@@ -5,7 +5,7 @@
 
 Used by the Linux jobs of the CI on a real machine: an interface made for the test and declared private, and ports
 bound on purpose on it, on the machine's own network and on every interface. The verdicts are those of
-``aisec.ingest.host.reach``: private, public, undeclared (an address of a private range on an interface that was not
+``aisec.core.host_access.socket_reach``: private, public, undeclared (an address of a private range on an interface that was not
 declared private). ``--expect`` names a rule that must fire, ``--absent`` one that must not.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import json
 import sys
 from pathlib import Path
 
+from aisec.core.host_access import socket_reach
 from aisec.ingest import host
 
 
@@ -29,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     interfaces = inv.get("interfaces")
     print("interfaces:", None if interfaces is None else [(i["name"], len(i["addresses"])) for i in interfaces])
     print("declared private:", inv.get("private_interfaces"))
-    judge = host.reach(inv)
+    judge = socket_reach(inv)
     seen: dict[int, set[str]] = {}
     for sock in inv.get("listening") or []:
         verdict, interface = judge(sock)

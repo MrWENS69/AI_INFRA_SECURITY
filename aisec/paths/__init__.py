@@ -34,6 +34,8 @@ and the fix that removes the edge:
     internet -> bucket     public bucket (ACL or policy, not blocked by a public access block)
     internet -> database   publicly accessible database
     admin -> every data store
+    internet -> program -> account -> root of a host    see ``host``: what aisec recon host read of a Linux or Windows
+                           machine, alone or tied to its instance of the cloud account
 
 Paths are the cheapest (Dijkstra) from ``internet`` to ``admin`` and to each data store without going
 through ``admin`` (once admin is reachable everything is, which would only repeat the same chain).
@@ -51,12 +53,12 @@ not a proof. Bucket policies are read for same-account access (grants and explic
 Modules: ``graph`` (nodes, edges, paths, choke points, findings on a path, Mermaid), ``aws`` (IAM evaluation and
 AWS moves), ``gcp`` (GCP IAM bindings, firewall rules and the GKE moves), ``azure`` (Azure role assignments, security groups
 and the AKS moves), ``kubernetes`` (Kubernetes moves), ``eks``
-(one graph for a cluster and its cloud account), ``netpol``
+(one graph for a cluster, its cloud account and hosts), ``host`` (Linux and Windows hosts), ``netpol``
 (NetworkPolicies), ``kubehound`` (KubeHound's moves on the Kubernetes graph), ``remedies`` (fixes for a step: Custodian policies, Kubernetes plans, quarantine), ``build``
 (inventory -> graph -> findings). Callers import from ``aisec.paths``. Imports ``aisec.core`` and ``aisec.ai``.
 """
 from aisec.paths.aws import PRIVESC_ACTIONS, STALE_KEY_DAYS, trust_entry_points
-from aisec.paths.build import build_graph, confirmed_by, inventory_findings
+from aisec.paths.build import build_graph, confirmed_by, inventory_findings, tied_findings
 from aisec.paths.eks import IRSA_ANNOTATION, combine, irsa_trust
 from aisec.paths.graph import (
                                ADMIN,
@@ -72,9 +74,10 @@ from aisec.paths.graph import (
                                mermaid,
                                names,
 )
+from aisec.paths.host import is_host
 from aisec.paths.remedies import K8S_OPERATIONS, custodian_policy, kubernetes_plan, quarantine_plan, remediation_plan
 
 __all__ = ["ADMIN", "FORMAT", "INTERNET", "IRSA_ANNOTATION", "K8S_ADMIN", "K8S_OPERATIONS", "OPEN_CIDRS",
            "PRIVESC_ACTIONS", "STALE_KEY_DAYS", "AttackGraph", "AttackPath", "Edge", "annotate", "build_graph",
-           "choke_points", "combine", "confirmed_by", "custodian_policy", "inventory_findings", "irsa_trust", "kubernetes_plan",
-           "mermaid", "names", "quarantine_plan", "remediation_plan", "trust_entry_points"]
+           "choke_points", "combine", "confirmed_by", "custodian_policy", "inventory_findings", "irsa_trust", "is_host", "kubernetes_plan",
+           "mermaid", "names", "quarantine_plan", "remediation_plan", "tied_findings", "trust_entry_points"]

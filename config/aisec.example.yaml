@@ -204,6 +204,7 @@ collect:
   #   known_hosts: <path>       # optional; host keys are always checked
   #   authorized: true          # required for anything that is not a lab host: you own it or may inspect it
   #   private_interfaces: [wg0, "tailscale*"]   # Linux: a sensitive service that listens elsewhere is reported
+  #   cloud_instance: i-0123456789abcdef0   # the instance of your cloud account it is: attack paths through both
   #   every_hours: 24
 
 # OpenVEX documents or folders: vulnerabilities declared not_affected / fixed are set aside (never a CISA KEV one)
