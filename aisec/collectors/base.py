@@ -122,6 +122,7 @@ BUILTIN = {
     "llm-gateway-log": "aisec.collectors.logs.jsonl",
     "otel-genai-log": "aisec.collectors.logs.jsonl",
     "open-webui-log": "aisec.collectors.logs.jsonl",
+    "linux-audit-log": "aisec.collectors.logs.linux_audit",
     "cloud-logs": "aisec.collectors.logs.cloud",
     "sast": "aisec.collectors.sast.semgrep",
     "sbom": "aisec.collectors.images.sbom",

@@ -211,6 +211,18 @@ techniques:
     maturity: Demonstrated
     uuid: cf1a7a78-0509-59a6-a8a4-35d9e1e966a4
     object-type: technique
+  AML.T0007:
+    name: Discover AI Artifacts
+    created-date: '2021-05-13'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0007
+    maturity: Demonstrated
+    uuid: 0855cdf6-5b4f-5586-a658-942b7222ede7
+    object-type: technique
   AML.T0010:
     name: Supply Chain Compromise
     created-date: '2021-05-13'
@@ -546,6 +558,18 @@ techniques:
     id: AML.T0041
     maturity: Demonstrated
     uuid: 065b0269-0d72-558c-a840-2012f0481f07
+    object-type: technique
+  AML.T0044:
+    name: Full AI Model Access
+    created-date: '2021-05-13'
+    modified-date: '2026-11-27'
+    platforms:
+    - Predictive AI
+    - Generative AI
+    - Agentic AI
+    id: AML.T0044
+    maturity: Demonstrated
+    uuid: 5e652b34-b92f-5b43-afca-36f9cbf9d7c1
     object-type: technique
   AML.T0046:
     name: Spamming AI System with Chaff Data
@@ -1603,6 +1627,11 @@ relationships:
     - source: AML.T0002.001
       target: AML.T0002
       relationship-type: specializes
+  AML.T0007:
+    achieves:
+    - source: AML.T0007
+      target: AML.TA0008
+      relationship-type: achieves
   AML.T0010:
     achieves:
     - source: AML.T0010
@@ -1804,6 +1833,11 @@ relationships:
   AML.T0041:
     achieves:
     - source: AML.T0041
+      target: AML.TA0000
+      relationship-type: achieves
+  AML.T0044:
+    achieves:
+    - source: AML.T0044
       target: AML.TA0000
       relationship-type: achieves
   AML.T0046:

@@ -171,6 +171,7 @@
             "hf-models",
             "intel",
             "kev-match",
+            "linux-audit-log",
             "llm-gateway-log",
             "mcp-gateway-log",
             "open-webui-log",
@@ -595,6 +596,58 @@
                 ]
               },
               "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "linux-audit-log"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "path": {
                 "type": [
                   "string",
                   "number",

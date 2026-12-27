@@ -59,6 +59,10 @@ RULE_TEXTS = {
     # the audit log of a chat application
     "chat-history-other-account": "The chat history of an account was changed by another account",
     "chat-history-other-client": "The chat history of an account was changed by a client it uses nowhere else",
+    # the audit log of Linux on the folders of the models
+    "model-folders-searched": "An account that serves no model looked for the model files of a machine",
+    "model-weights-copied": "The weights of a model were opened with a program that copies or sends files",
+    "model-weights-read-by-other-account": "An account that serves no model opened the weights of one",
     # the rounds of a federated learning
     "federated-update-broken": "The update of a participant cannot be averaged with the others",
     "federated-update-copies": "Several participants of a federated learning sent the same update",

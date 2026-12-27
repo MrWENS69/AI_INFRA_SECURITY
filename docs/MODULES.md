@@ -31,6 +31,7 @@ writes one.
 | [`ai-agents`](#ai-agents) | MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI | `scan-mcp`, `scan-agent-config`, `scan-workflows` | read-only | - |
 | [`ai-data`](#ai-data) | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run (data, configuration, measurements), what an agent learns from, the updates of a federated learning | `scan-model`, `hf-models`, `scan-docs`, `scan-training` | read-only | - |
 | [`ai-traffic`](#ai-traffic) | logs of the MCP gateway, of an LLM gateway, OpenTelemetry GenAI traces, audit log of Open WebUI: injections, secrets, tools, changed chat histories | `mcp-gateway-log`, `llm-gateway-log`, `otel-genai-log`, `open-webui-log` | read-only | - |
+| [`model-files`](#model-files) | the audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights | `linux-audit-log` | read-only | `auditd` |
 | [`web`](#web) | TLS, redirects, headers, cookies, exposed files, AI services that answer, CMS versions (GET only) | `recon-web` | active | - |
 | [`web-nuclei`](#web-nuclei) | the community's templates for known flaws and exposures, without the intrusive ones | `scan-nuclei` | active | `nuclei` |
 | [`web-zap`](#web-zap) | ZAP's passive scan of a site, in its pinned image | `zap-baseline` | active | `docker` or `podman` |
@@ -270,6 +271,25 @@ collect:
   - kind: open-webui-log
     path: <data folder of Open WebUI>/audit.log
     every_hours: 24
+```
+
+## model-files
+
+**Who opens the model files of a Linux server.** The audit log of Linux (auditd) on the folders of the models: who looked for them, who copied the weights.
+
+- Collectors: `linux-audit-log`
+- Mode: read-only
+- Profiles: none: `aisec modules enable model-files`
+- Needs the program `auditd`
+- On the machine that holds the models: one audit rule on their folders, and the right to read the log (root, or the group log_group names in auditd.conf).
+
+`config.d/36-model-files.yaml`:
+
+```yaml
+collect:
+  - kind: linux-audit-log
+    path: /var/log/audit/audit.log
+    every_hours: 1
 ```
 
 ## web

@@ -16,6 +16,7 @@
 | A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log); who ran which model on Google Vertex AI (Google Cloud Audit Logs) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
 | Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
 | The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI (first release after v0.7.9) |
+| The weights of a model copied from a Linux server, or somebody who looks for them | the `linux-audit-log` collector on the log of auditd, with one audit rule on the folders of the models (first release after v0.7.9) |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
 | Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |
 

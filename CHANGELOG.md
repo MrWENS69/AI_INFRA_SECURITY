@@ -97,6 +97,11 @@ red instead of closing its alerts.
   in (a stolen session), or by an administrator. New collector `open-webui-log`; no text of a conversation is needed or
   kept. The settings the log needs are in the guide: with those Open WebUI ships, it holds nothing of the
   conversations, and aisec says so. (#583)
+- **Who took the weights of a model on a Linux server** (MITRE ATLAS AML.T0007, AML.T0044). With one audit rule on the
+  folders of the models, `aisec` reads the log of auditd and says which account that serves no model looked for them, was
+  refused, or opened the weights, with which program and from whose login; and when root or the account of the server
+  opened them with a program that copies or sends files. The server that loads its model is not reported. New collector
+  `linux-audit-log`, new module `model-files`. (#583)
 - **`aisec scan training` reads the two ways of learning that leave no data file.** `--rounds`: the updates of a
   federated learning, for a participant that multiplies its update to replace the model, or several names that send the
   same one (MITRE ATLAS AML.T0147.002). `--traces`: what an agent did and is trained on next, for an instruction of its

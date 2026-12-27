@@ -57,6 +57,7 @@ from . import (
     k8s_ai,
     kubehound,
     kubescape,
+    linux_audit,
     llm_gateway,
     mcp,
     mcp_gateway,
@@ -211,8 +212,9 @@ def load_file(path: str | Path, fmt: str | None = None, crown_jewels: list[str] 
     findings = load_log_folder(path)
     if findings is not None:
         return findings
-    if vpc_flow_logs.is_file(path):  # flow records are text, not JSON
-        findings = vpc_flow_logs.parse_file(path)
-        taxonomy.annotate(findings)
-        return findings
+    for log in (vpc_flow_logs, linux_audit):  # text, not JSON
+        if log.is_file(path):
+            findings = log.parse_file(path)
+            taxonomy.annotate(findings)
+            return findings
     return parse(read_json_any(path), fmt, crown_jewels)

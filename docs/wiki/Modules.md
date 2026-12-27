@@ -21,6 +21,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `ai-agents` | MCP servers and their tool descriptions, the files that instruct coding agents, AI agents in CI |
 | `ai-data` | model files that run code when loaded, Hugging Face repositories, hidden instructions in RAG documents, what changed in a training run |
 | `ai-traffic` | logs of the MCP gateway, of an LLM gateway and OpenTelemetry GenAI traces |
+| `model-files` | the audit log of a Linux server on the folders of the models: who looked for them, who copied the weights (first release after v0.7.9) |
 | `web`, `web-nuclei`, `web-zap` | your sites seen from outside; nuclei templates; ZAP's passive scan |
 | `network` | a TCP connect scan of the ranges you own |
 | `k8s`, `k8s-kubescape` | a cluster and its attack paths, admission policies that do not hold; the NSA and CIS frameworks |

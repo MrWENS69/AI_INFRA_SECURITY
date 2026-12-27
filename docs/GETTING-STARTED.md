@@ -2414,8 +2414,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **104 covered, 38 out of reach of a tool
-on the defender's side, 10 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **106 covered, 38 out of reach of a tool
+on the defender's side, 8 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4546,6 +4546,56 @@ person's own browser looks like them, and is not seen. The address is the one th
 (`X-Forwarded-For`): let nothing reach Open WebUI without passing by it. Written and tested on the records of Open WebUI
 0.14.3 (`tests/fixtures/open-webui/`): two people and an administrator in the real application, a second device, and a
 stolen session.
+
+### The model files of a Linux server: who looked for them, who took them
+
+Whoever has the weights of a model has the model: it can be run, studied and attacked elsewhere (MITRE ATLAS AML.T0007,
+AML.T0044). Linux can record each opening of a file in the folders of the models. Install auditd, then put this in
+`/etc/audit/rules.d/ai-models.rules`, with your own folder, one pair of lines per folder:
+
+```
+-a always,exit -F arch=b64 -F dir=/srv/models -F perm=r -F key=ai-models
+-a always,exit -F arch=b32 -F dir=/srv/models -F perm=r -F key=ai-models
+```
+
+The second line is for 32-bit programs, which the first does not see. Load the rules with `augenrules --load`, as root.
+A model server reads its files when it starts, then no more: the log stays small. Then read it, or let `aisec watch` read
+it (whole at each run, with the older parts that its rotation left beside it):
+
+```bash
+sudo aisec run -i /var/log/audit/audit.log
+```
+
+```yaml
+collect:
+  - kind: linux-audit-log
+    path: /var/log/audit/audit.log       # readable by root, or by the group `log_group` names in auditd.conf
+    every_hours: 1
+```
+
+| Finding | Severity |
+|---|---|
+| an account that does not own the weights, is not root and runs no model server in the log opened them | high with a program that copies, packs or sends files (`cp`, `tar`, `curl`, `rsync`, `aws`...), medium with any other |
+| root, or the account of the model server, opened the weights with such a program | medium |
+| such another account listed the folders of the models | low, medium when it was refused one |
+| the log holds no opening of a model file: nobody watches these folders | info |
+
+Your backup is the second line: accept that finding once (`aisec risk accept`). It is one per account and
+program, so another program or another account is told again. Accept in the same way a model server aisec does not know.
+
+What the log does not say:
+
+- how much of a file was read, and where it went: only that it was opened for reading;
+- a file under a folder that refuses its passage: the kernel records the refused folder and never reaches the file;
+- which program it really is: whoever may write a program can call it `llama-server`. Such a copy runs under an account,
+  and the file permissions decide what that account may open;
+- what `docker cp` took: it was run on a file of a watched folder mounted in a container, and nothing was recorded. The
+  right to use Docker is the right to be root.
+
+Written and tested on the records of auditd 3.1.2 (`tests/fixtures/linux-audit/`): a llama.cpp server in a container that
+loads a real model, a backup by root, a checksum, a website's account that searches, copies, packs and sends, a person
+logged in, and a shell in the container. For other servers (vLLM, SGLang, Ollama, TGI, Triton, TensorFlow Serving, LocalAI)
+only the name of their process was looked at, not a run.
 
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 
