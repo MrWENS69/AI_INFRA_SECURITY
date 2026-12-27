@@ -4361,6 +4361,45 @@ Exported findings are the open ones of the cycle (`status` New); raw scanner dat
 validated in the tests against the official schemas of schema.ocsf.io (with and without the cloud profile,
 `tests/fixtures/ocsf/`). The CI attaches `aisec.ocsf.ndjson` to the report artifact.
 
+#### OpenSearch and Elasticsearch
+
+Left to guess the fields, both read `time` as a number: a search on the last 24 hours is an error, and a dashboard finds
+no date to sort by. `--index-template` writes the index template that settles it, with `@timestamp` as another name of
+`time`. Send it once, before the first import:
+
+```bash
+uv run aisec export ocsf --ndjson --out out/aisec.ocsf.ndjson --index-template out/aisec.template.json
+curl -H 'Content-Type: application/json' -X PUT "$OPENSEARCH/_index_template/aisec-findings" --data-binary @out/aisec.template.json
+awk '{print "{\"create\":{}}"; print}' out/aisec.ocsf.ndjson |
+  curl -H 'Content-Type: application/x-ndjson' -X POST "$OPENSEARCH/aisec-findings/_bulk" --data-binary @-
+```
+
+The template is for indices named `aisec-findings*`. It does not make `resources`, `evidences` and `vulnerabilities`
+nested: a plain search or a Sigma rule on `resources.type` then finds nothing, and an event of aisec has one resource.
+
+**An alert in OpenSearch Security Analytics.** It has no log type for OCSF Detection Findings. Create one of your own
+(`aisec`, source `Custom`), a rule in that category on the OCSF names, and a detector on `aisec-findings` with that rule:
+
+```yaml
+title: aisec critical finding
+id: 5b0f7a0e-6f0e-4b52-9b0c-1f6f2a3c9d10
+status: stable
+description: A critical finding of aisec
+author: wens
+date: 2026/12/27
+level: critical
+logsource:
+  product: aisec
+detection:
+  selection:
+    severity_id: 5
+  condition: selection
+```
+
+A detector looks at what is indexed after it was created: import once it exists. Run on OpenSearch 2.19.0 with its
+Security Analytics (12 critical findings imported, 12 alerts) and, for the template and the searches, on Elasticsearch
+9.2.3, both without their security plugin; OpenSearch Dashboards and Kibana were not tried.
+
 The OCSF reader works the other way too: OCSF Detection Findings from another product are ingested with the
 source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
 aisec export read back gives the same rules, severities, categories and CVEs.

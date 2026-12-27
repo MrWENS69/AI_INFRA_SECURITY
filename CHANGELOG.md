@@ -84,6 +84,9 @@ red instead of closing its alerts.
 
 ### Changed
 
+- **`aisec export ocsf --index-template FILE`** writes the index template OpenSearch and Elasticsearch need to read `time`
+  as a date, with `@timestamp`: without it "the last 24 hours" was an error. The guide has the import commands and a rule
+  for OpenSearch Security Analytics. From a field test on OpenSearch. (#1)
 - **A chat history changed by somebody else** (MITRE ATLAS AML.T0092). aisec reads the audit log of Open WebUI and says when
   the messages of an account were edited or deleted from a client the account uses nowhere else and which never signed
   in (a stolen session), or by an administrator. New collector `open-webui-log`; no text of a conversation is needed or

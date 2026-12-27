@@ -96,6 +96,10 @@ def cmd_export_ocsf(args) -> int:
     events = export_ocsf.export(source, args.out, args.min_severity, args.ndjson, args.this_run_only)
     print(f"{len(events)} OCSF {export_ocsf.OCSF_VERSION} Detection Finding(s) -> {args.out} "
           f"(from {source}{_kept(source, args)})")
+    if args.index_template:
+        Path(args.index_template).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.index_template).write_text(json.dumps(export_ocsf.INDEX_TEMPLATE, indent=1) + "\n")
+        print(f"index template for {export_ocsf.INDEX_TEMPLATE['index_patterns'][0]} -> {args.index_template}")
     return 0
 
 
@@ -220,6 +224,8 @@ def register(sub) -> None:
     exo.add_argument("--out", default="out/aisec.ocsf.json")
     exo.add_argument("--min-severity", default="info", choices=[s.label for s in Severity])
     exo.add_argument("--ndjson", action="store_true", help="one event per line (log shippers) instead of a JSON array")
+    exo.add_argument("--index-template", metavar="FILE",
+                     help="also write the index template OpenSearch and Elasticsearch need to read `time` as a date")
     exo.set_defaults(fn=cmd_export_ocsf)
     exsg = exs.add_parser("sigma", help="Sigma rules for AI attacks at runtime (MCP gateway log, Kubernetes audit, web access logs, "
                                         "Bedrock LLMjacking in CloudTrail), for any SIEM")
