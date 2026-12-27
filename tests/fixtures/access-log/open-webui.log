@@ -1,0 +1,10 @@
+2026-12-27 19:45:50.876 | INFO     | open_webui.utils.logger:start_logger:228 - GLOBAL_LOG_LEVEL: INFO
+2026-12-27 19:45:59.411 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 192.0.2.10:0 - "GET / HTTP/1.1" 200
+2026-12-27 19:45:59.418 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 192.0.2.10:0 - "GET /api/config HTTP/1.1" 200
+2026-12-27 19:45:59.424 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 192.0.2.10:0 - "GET /api/version HTTP/1.1" 200
+2026-12-27 19:45:59.432 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 192.0.2.10:0 - "GET /api/v1/auths/ HTTP/1.1" 200
+2026-12-27 19:45:59.444 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 192.0.2.10:0 - "POST /api/chat/completions HTTP/1.1" 200
+2026-12-27 19:45:59.457 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 198.51.100.66:0 - "GET /v1/models HTTP/1.1" 200
+2026-12-27 19:45:59.462 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 198.51.100.66:0 - "GET /api/tags HTTP/1.1" 200
+2026-12-27 19:45:59.472 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 198.51.100.66:0 - "GET /.env HTTP/1.1" 200
+2026-12-27 19:45:59.481 | INFO     | uvicorn.protocols.http.httptools_impl:send:497 - 2001:db8::5:0 - "GET /v1/models HTTP/1.1" 200

@@ -1562,17 +1562,6 @@ techniques:
     maturity: Feasible
     uuid: a9870fab-e501-58c5-9f77-67be1e68fe4d
     object-type: technique
-  AML.T0144:
-    name: Recover AI Model Internals
-    created-date: '2026-10-28'
-    modified-date: '2026-11-27'
-    platforms:
-    - Predictive AI
-    - Generative AI
-    id: AML.T0144
-    maturity: Feasible
-    uuid: a9870fab-e501-58c5-9f77-67be1e68fe4d
-    object-type: technique
   AML.T0145:
     name: Poison AI Agent Learning Environment
     created-date: '2026-10-28'
@@ -2498,14 +2487,6 @@ relationships:
     achieves:
     - source: AML.T0143
       target: AML.TA0015
-      relationship-type: achieves
-  AML.T0144:
-    achieves:
-    - source: AML.T0144
-      target: AML.TA0008
-      relationship-type: achieves
-    - source: AML.T0144
-      target: AML.TA0009
       relationship-type: achieves
   AML.T0144:
     achieves:

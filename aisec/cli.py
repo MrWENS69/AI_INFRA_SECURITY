@@ -12,6 +12,7 @@ from pathlib import Path
 from aisec import __version__
 from aisec.commands import config, exports, gateway, loop, recon, redteam, scan
 from aisec.core import components
+from aisec.core.scope import ScopeError
 from aisec.core.targets import NothingThere
 from aisec.settings import ConfigError
 
@@ -68,6 +69,11 @@ def main(argv: list[str] | None = None) -> int:
         # it was a traceback (#591). Nothing ran on a configuration that is not the one that was meant.
         print(f"configuration error: {exc}", file=sys.stderr)
         print("nothing was looked at. `aisec config check -c <file>` shows what is read.", file=sys.stderr)
+        return 2
+    except ScopeError as exc:
+        # a target nobody said may be tested: a refusal of aisec, which is a PermissionError too. The line below spoke
+        # of a folder that cannot be written.
+        print(f"refused: {exc}", file=sys.stderr)
         return 2
     except PermissionError as exc:
         # a folder this account may not write (the volume of a container, owned by another user), or a file it may

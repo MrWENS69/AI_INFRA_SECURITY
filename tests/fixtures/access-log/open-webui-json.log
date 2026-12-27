@@ -1,0 +1,10 @@
+{"ts": "2026-12-27T19:45:50.880+00:00", "level": "info", "msg": "GLOBAL_LOG_LEVEL: INFO", "caller": "open_webui.utils.logger:start_logger:228"}
+{"ts": "2026-12-27T19:45:59.506+00:00", "level": "info", "msg": "192.0.2.10:0 - \"GET / HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.512+00:00", "level": "info", "msg": "192.0.2.10:0 - \"GET /api/config HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.520+00:00", "level": "info", "msg": "192.0.2.10:0 - \"GET /api/version HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.525+00:00", "level": "info", "msg": "192.0.2.10:0 - \"GET /api/v1/auths/ HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.529+00:00", "level": "info", "msg": "192.0.2.10:0 - \"POST /api/chat/completions HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.540+00:00", "level": "info", "msg": "198.51.100.66:0 - \"GET /v1/models HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.553+00:00", "level": "info", "msg": "198.51.100.66:0 - \"GET /api/tags HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.564+00:00", "level": "info", "msg": "198.51.100.66:0 - \"GET /.env HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}
+{"ts": "2026-12-27T19:45:59.576+00:00", "level": "info", "msg": "2001:db8::5:0 - \"GET /v1/models HTTP/1.1\" 200", "caller": "uvicorn.protocols.http.httptools_impl:send:497"}

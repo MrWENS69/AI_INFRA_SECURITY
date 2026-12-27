@@ -130,7 +130,7 @@ def read(path: str | Path) -> dict:
 
     path, check = Path(path), HeuristicGuard().check
     rows, obeyed, unread = [], [], 0
-    objects = training._objects(path)
+    objects = training.objects(path)
     for number, row in enumerate(objects[:training.MAX_ROWS], 1):
         said = turns(row)
         if not any(who == "agent" for who, _, _ in said):
