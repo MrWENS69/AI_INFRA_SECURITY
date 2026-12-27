@@ -63,6 +63,7 @@ def named_places(finding: dict) -> list[tuple[str, int]]:
     out = []
     for value in (finding.get("location") or "", finding.get("resource") or ""):
         value = re.sub(r"^(workflow|mcp-config|mcp-server|agent-settings):", "", value).split("#")[0]
+        value = re.sub(r" \(project .*\)$", "", value)       # an MCP server set for one project of the file
         m = re.match(r"^(.+?)(?::(\d+))?$", value.strip())
         if m:
             out.append((m.group(1), int(m.group(2) or 0)))
@@ -149,10 +150,43 @@ def selected(findings_file: str | Path, min_severity: str = "low", this_run_only
             if Severity.parse(f.get("severity")) >= floor]
 
 
-def in_no_file(findings: list[dict], root: str | Path = ".") -> list[dict]:
-    """The findings of the file scanners that name no file under the root: they are not in the export."""
-    return [f for f in findings if f.get("source") in FILE_SOURCES
-            and not str(f.get("rule_id") or "").startswith("not-tested:") and _file_location(f, Path(root)) is None]
+# the findings about a file that is gone: not to find it is what they say
+_GONE = {"agent-config-removed", "training-code-removed"}
+# what reads as the path of a file: not a model of the Hub, a format, a row or the tool of a server
+_PATH = re.compile(r"(?!MCP server )(?:[A-Za-z]:[\\/])?[^:]*[\\/.][^:]*")
+
+
+def _place(finding: dict, root: Path) -> str:
+    """Where the file of a finding is: "in" the root, "lost" (it is in the current folder and not in the root, or
+    nowhere: the root or the folder of the command is not the right one), "elsewhere" (a file kept out of the
+    repository, or removed since) or "" for a finding that names no file."""
+    if _file_location(finding, root):
+        return "in"
+    names = [name for name, _ in named_places(finding)]
+    found = [path for name in names for path in (root / name, Path(name)) if _exists(path)]
+    if found:
+        files = [path.resolve() for path in found if path.is_file()]
+        return ("lost" if any(p.is_relative_to(Path.cwd()) for p in files) else "elsewhere") if files else ""
+    if finding.get("rule_id") in _GONE:
+        return "elsewhere"
+    return "lost" if any(_PATH.fullmatch(name) for name in names) else ""
+
+
+def _exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except (ValueError, OSError):       # a name too long, or that cannot be a path
+        return False
+
+
+def not_placed(findings: list[dict], root: str | Path = ".") -> tuple[list[dict], list[dict]]:
+    """When no finding is on a file of the root: the ones whose file is lost, and the ones on files kept elsewhere."""
+    places = [(f, _place(f, Path(root))) for f in findings]
+    if any(place == "in" for _, place in places):
+        return [], []
+    known = [(f, place) for f, place in places if f.get("source") in FILE_SOURCES
+             and not str(f.get("rule_id") or "").startswith("not-tested:")]
+    return [f for f, place in known if place == "lost"], [f for f, place in known if place == "elsewhere"]
 
 
 def latest_findings(out_dir: str | Path) -> Path | None:

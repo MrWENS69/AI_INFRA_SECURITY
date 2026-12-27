@@ -37,7 +37,8 @@ aisec-ai-security:
       status=0
       aisec "$@" > aisec-out/audit.txt || status=$?
       cat aisec-out/audit.txt
-      aisec export gitlab-sast --out-dir aisec-out --root "$AISEC_PATH" --out gl-sast-report.json
+      # GitLab wants paths from the root of the repository, which is not always the folder to check
+      aisec export gitlab-sast --out-dir aisec-out --root . --out gl-sast-report.json
       exit $status
   artifacts:
     when: always

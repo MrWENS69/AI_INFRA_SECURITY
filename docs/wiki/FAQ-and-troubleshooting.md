@@ -23,6 +23,10 @@ file without the fields a rule needs, a part of a host that did not answer). The
 24 by default), not at every cycle. Each cycle says in a line what ran, or which collector is next and in how
 long; `aisec collect --force` runs them all now.
 
+**`aisec export sarif` or `gitlab-sast` exits 2 and says "nothing was exported".** The scan found something in files,
+and the export finds none of them: give `--root` the root of the repository and run it from the folder the scan was run
+from. No file is written, because an empty one closes the open alerts once uploaded.
+
 **A scan found something high and exits 0.** Most `aisec scan` commands report and exit 0; `--fail-on high` makes
 them fail on it (`scan docs` and `scan model` fail by themselves). A command that exits 0 on a high finding says
 so on the error stream.

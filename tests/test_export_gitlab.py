@@ -79,6 +79,7 @@ def test_gitlab_ci_template():
     assert set(job) <= {"stage", "image", "variables", "script", "artifacts", "rules"}
     script = "\n".join(job["script"])
     subprocess.run(["sh", "-n", "-c", script], check=True)
+    assert "--root . " in script      # AISEC_PATH as the root gave `.mcp.json` for services/bot/.mcp.json
     parser = build_parser()
     for line in script.splitlines():  # the aisec commands of the template exist and parse
         line = line.strip()

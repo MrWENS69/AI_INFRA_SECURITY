@@ -21,18 +21,28 @@ def _kept(source, args) -> str:
             f"; with the finding(s) still open that the run did not read again ({len(kept)} in the file)")
 
 
-def _say_nothing_located(source, args) -> None:
-    """An export of no result reads as a project with nothing to report, and code scanning closes its open alerts."""
+def _nothing_placed(source, args) -> bool:
+    """Whether the export would hold nothing because the files of the findings were not found: it reads as a project
+    with nothing to report, and code scanning closes its open alerts. True: nothing is written, exit 2 (#687)."""
     from aisec.core import sanitize
     from aisec.exports import sarif as export_sarif
 
-    lost = export_sarif.in_no_file(export_sarif.selected(source, args.min_severity, args.this_run_only), args.root)
+    def named(finding: dict) -> str:
+        return sanitize.terminal(str(finding.get("location") or finding.get("resource") or ""))
+
+    root = sanitize.terminal(str(args.root))
+    lost, elsewhere = export_sarif.not_placed(
+        export_sarif.selected(source, args.min_severity, args.this_run_only), args.root)
     if lost:
-        named = str(lost[0].get("location") or lost[0].get("resource") or "")
-        print(f"warning: nothing was exported, and {len(lost)} finding(s) of the file scanners name no file found under "
-              f"{sanitize.terminal(str(args.root))} (for example {sanitize.terminal(named)}). Give --root the root of "
-              "the repository, and run the export from the folder the scan was run from. Uploaded as it is, this file "
-              "closes the alerts that are open.", file=sys.stderr)
+        print(f"nothing was exported, and {args.out} was not written: {len(lost)} finding(s) of the file scanners name "
+              f"no file found under {root} (for example {named(lost[0])}). Give --root the root of the repository, and "
+              "run the export from the folder the scan was run from (a scan given a full path must be exported on "
+              "the same machine). An empty file would close the alerts that are open.", file=sys.stderr)
+    elif elsewhere:
+        print(f"note: the {len(elsewhere)} finding(s) of the file scanners are on files that are not in {root} (for "
+              f"example {sanitize.terminal(str(elsewhere[0].get('resource') or ''))}): this export only holds the files "
+              "of the repository.", file=sys.stderr)
+    return bool(lost)
 
 
 def cmd_export_sarif(args) -> int:
@@ -42,11 +52,11 @@ def cmd_export_sarif(args) -> int:
     if not source:
         print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
         return 2
+    if not args.all and _nothing_placed(source, args):
+        return 2
     sarif = export_sarif.export(source, args.out, args.root, args.all, args.min_severity, args.this_run_only)
     print(f"{len(sarif['runs'][0]['results'])} result(s), {len(sarif['runs'][0]['tool']['driver']['rules'])} rule(s) "
           f"-> {args.out} (from {source}{_kept(source, args)})")
-    if not sarif["runs"][0]["results"]:
-        _say_nothing_located(source, args)
     return 0
 
 
@@ -58,11 +68,11 @@ def cmd_export_gitlab(args) -> int:
     if not source:
         print(f"no findings file in {args.out_dir}: run `aisec run` first or pass --findings", file=sys.stderr)
         return 2
+    if _nothing_placed(source, args):
+        return 2
     report = gitlab.export(source, args.out, args.root, args.min_severity, args.this_run_only)
     print(f"{len(report['vulnerabilities'])} vulnerabilit{'y' if len(report['vulnerabilities']) == 1 else 'ies'} "
           f"-> {args.out} (GitLab SAST report {gitlab.SCHEMA_VERSION}, from {source}{_kept(source, args)})")
-    if not report["vulnerabilities"]:
-        _say_nothing_located(source, args)
     return 0
 
 
