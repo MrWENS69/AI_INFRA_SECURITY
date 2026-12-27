@@ -171,7 +171,7 @@ def _findings(raw: list[dict], total: int) -> list[Finding]:
         account = next((e["account"] for e in involved if e["account"]), "")
         out.append(Finding(
             source="cloudtrail", rule_id=rule, title=title, severity=severity, resource=who, location=account,
-            category="llm", cloud="aws", description=description, remediation=remediation, evidence=evidence,
+            category="llm", cloud="aws", account=account, description=description, remediation=remediation, evidence=evidence,
             references=[REFERENCE, AWS_DOC], tags=["aws", "bedrock", "cloud-logs", *tags],
             raw={"count": len(involved), "event_ids": [e["id"] for e in involved if e["id"]][:5],
                  "regions": sorted({e["region"] for e in involved if e["region"]}),
@@ -290,6 +290,7 @@ def _against_history(by_who: dict[str, list[dict]], add, out: list[Finding]) -> 
             source="cloudtrail", rule_id="not-tested:aws-bedrock-history", severity=Severity.INFO, resource="cloudtrail",
             title="CloudTrail: too little history to tell what is new in the use of Amazon Bedrock", category="llm",
             cloud="aws", location=next((e["account"] for e in ran if e["account"]), ""),
+            account=next((e["account"] for e in ran if e["account"]), ""),
             description=f"The invocations in these records cover {hours} hour(s). An identity, a region or a volume is "
                         f"new against the days before, and {MIN_HISTORY.days} days of them are needed before the last "
                         "day: give the records of a longer period (a folder of log files). Nothing was judged new.",

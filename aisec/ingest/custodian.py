@@ -67,6 +67,7 @@ def parse_dir(path: str | Path) -> list[Finding]:
                 description=f"Matched by Cloud Custodian policy {name} ({policy.get('resource')})"
                             f"{' in dry-run' if (meta.get('config') or {}).get('dryrun') else ''}.",
                 cloud=cloud,
+                account=str((meta.get("config") or {}).get("account_id") or meta.get("account_id") or ""),
                 public=bool(re.search(r"internet|public|open|shared", name)),
                 evidence=json.dumps({k: r[k] for k in list(r)[:8] if not str(k).startswith("c7n")}, default=str)[:800],
                 validated=True,  # observed on the live (or lab) account, not inferred

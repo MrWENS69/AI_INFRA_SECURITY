@@ -63,8 +63,8 @@ maintainer does not know. For an agent, all of it is something to check, never a
 - Batch tickets: one pull request carries 5 to 10 tickets, one commit per ticket (its number in the subject) and
   `Closes #n` for each, so the full CI runs once per batch. Finish a batch (CI green, merged, branch deleted, tickets
   validated) before opening the next. A blocking bug fix may go alone. Each ticket adds its entry under
-  `Unreleased` in `CHANGELOG.md`; releases (v0.3.x) group merged tickets in their own pull request, not one version
-  per pull request (CONTRIBUTING.md, Releasing).
+  `Unreleased` in `CHANGELOG.md`; one version is released at the end of a sprint, in its own pull request, not one
+  version per pull request (CONTRIBUTING.md, Releasing).
 - The repository is public, so the CI runs everything that a pull request can break (live labs, Python 3.11 to
   3.14); still run the full suite locally before pushing, and keep jobs fast. The checks are split by system, so
   that none holds the others back: Linux runs for every pull request and carries the two required checks; Windows

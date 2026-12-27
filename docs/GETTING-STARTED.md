@@ -4264,11 +4264,15 @@ Sentinel and Google SecOps ingest:
 | title, description, category, source | `finding_info.title` / `desc` / `types` / `data_sources`, `message` |
 | rule | `finding_info.analytic` (type Rule) |
 | severity, P0-P3 priority, triage score | `severity_id`, `risk_level_id` (`is_alert` for P0 / P1), `risk_score` |
-| resource | `resources` (an ARN gives its service and partition) |
-| AWS account and region (from the ARN or the location) | `cloud` (the cloud profile, listed in `metadata.profiles`) |
+| resource | `resources`: `type` is the service of an ARN, `file`, `package`, or the kind aisec names it with (`mcp-server`, `workflow`, `k8s Pod`) |
+| file of a finding in a file | `evidences[].file` (`name`, `path`); the line stays in `unmapped.location` |
+| account, region | `cloud` (the cloud profile, listed in `metadata.profiles`): `account.uid` is the AWS account, the Azure subscription or the GCP project the source names, then the account of the ARN. `region` is the one the scanner gives, `global` included |
 | CVEs, fix available | `vulnerabilities[].cve.uid`, `is_fix_available` |
 | remediation, references | `remediation.desc` / `references` |
 | location, reasons, tags | `unmapped` |
+
+An account is not guessed: when neither the source nor the ARN names it, `cloud.account` is left out. A finding
+recorded by v0.7.9 or before has no account of its own until it is seen again.
 
 Exported findings are the open ones of the cycle (`status` New); raw scanner data is not exported. Every event is
 validated in the tests against the official schemas of schema.ocsf.io (with and without the cloud profile,

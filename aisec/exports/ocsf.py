@@ -2,7 +2,8 @@
 
 One event per finding of a cycle (``out/findings-run*.json``). The aisec fingerprint becomes ``finding_info.uid``,
 so the same finding keeps the same id from one export to the next. Findings on a cloud resource carry the cloud
-profile (provider, account, region). Raw scanner data is not exported.
+profile (provider, account, region), and findings in a file carry the file as evidence. Raw scanner data is not
+exported.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from pathlib import Path
 from aisec import __version__
 from aisec.core.models import Severity
 from aisec.core.targets import read_findings
+from aisec.exports.sarif import FILE_SOURCES, named_places
 
 OCSF_VERSION = "1.10.0"
 CLASS_UID, CATEGORY_UID, ACTIVITY_CREATE = 2004, 2, 1
@@ -20,6 +22,15 @@ SEVERITY = {"info": (1, "Informational"), "low": (2, "Low"), "medium": (3, "Medi
             "critical": (5, "Critical")}
 RISK_LEVEL = {"P0": (4, "Critical"), "P1": (3, "High"), "P2": (2, "Medium"), "P3": (1, "Low")}
 PROVIDERS = {"aws": "AWS", "azure": "Azure", "gcp": "GCP"}
+ACCOUNT_TYPE = {"aws": (10, "AWS Account"), "azure": (13, "Azure Subscription"), "gcp": (11, "GCP Project")}
+REGION_SOURCES = {"prowler", "custodian"}       # the location of what they find is the region, in any cloud
+# How aisec and the scanners it reads name what they looked at, "mcp-server:billing" or "k8s Pod shop/web"
+_KIND = re.compile(r"^(mcp-server|mcp-tool|mcp-prompt|mcp-config|agent-settings|llm-caller|garak-target|hf-model|"
+                   r"hf-dataset|workflow):|^(k8s \w+|github repo|host|pod|container|node|site|bucket|secret store|secret) ")
+_PACKAGE = re.compile(r"^(@[\w.-]+/)?[\w.+:/-]+@v?\d[\w.+:~-]*$")        # lodash@4.17.15, @scope/name@1.2.3
+# The scanners that also find things in files, next to those that find nothing else (sarif.FILE_SOURCES)
+MAY_NAME_FILE = FILE_SOURCES | {"checkov", "shellcheck", "snyk", "trivy", "trufflehog"}
+_FILE_NAME = re.compile(r"^(\.?[\w@+-][\w@+ .-]*\.\w+|\.\w[\w.-]*|(Docker|Container|Jenkins|Make)file)$")
 _REGION = re.compile(r"^[a-z]{2}(-gov|-iso[a-z]?)?-[a-z]+-\d$")
 PRODUCT = {"name": "aisec", "vendor_name": "aisec", "version": __version__,
            "url_string": "https://github.com/MrWENS69/AI_INFRA_SECURITY"}
@@ -33,16 +44,21 @@ def _arn(text: str) -> dict:
 
 
 def _cloud(f: dict) -> dict | None:
-    provider = PROVIDERS.get(str(f.get("cloud", "")).lower())
-    if not provider:
+    kind = str(f.get("cloud", "")).lower()
+    if kind not in PROVIDERS:
         return None
-    arn = _arn(str(f.get("resource", "")))
-    cloud: dict = {"provider": provider}
-    account = arn.get("account") or next(iter(re.findall(r"\b(\d{12})\b", f"{f.get('resource', '')} "
-                                                                           f"{f.get('location', '')}")), "")
+    resource, location = str(f.get("resource") or ""), str(f.get("location") or "")
+    arn = _arn(resource)
+    cloud: dict = {"provider": PROVIDERS[kind]}
+    # the account the source names, then the one the ARN carries (a bucket's carries none)
+    account = f.get("account") or arn.get("account") or ""
+    if not account and kind == "aws":           # a finding recorded before aisec kept the account
+        account = next(iter(re.findall(r"\b(\d{12})\b", f"{resource} {location}")), "")
     if account:
-        cloud["account"] = {"uid": account}
-    region = arn.get("region") or (f.get("location") if _REGION.match(str(f.get("location", ""))) else "")
+        cloud["account"] = {"uid": str(account), "type_id": ACCOUNT_TYPE[kind][0], "type": ACCOUNT_TYPE[kind][1]}
+    region = arn.get("region") or next((part for part in location.split("/") if _REGION.match(part)), "")
+    if not region and f.get("source") in REGION_SOURCES:
+        region = location                       # "global" for a service that has no region, "europe-west1", "westeurope"
     if region:
         cloud["region"] = region
     if arn.get("partition"):
@@ -50,17 +66,37 @@ def _cloud(f: dict) -> dict | None:
     return cloud
 
 
-def _resource(f: dict) -> dict | None:
+def _file(f: dict) -> dict | None:
+    """The file a finding is in, by what the scanner wrote: the export may run where the files are not."""
+    source = str(f.get("source") or "")
+    if source not in MAY_NAME_FILE and not source.startswith("sarif:"):
+        return None
+    where = re.sub(r" \(commit \w+\)$", "", str(f.get("location") or ""))      # TruffleHog, in a git history
+    resource = str(f.get("resource") or "")
+    for path, _ in named_places({"location": where, "resource": "" if _PACKAGE.match(resource) else resource}):
+        name = re.split(r"[/\\]", path)[-1]
+        # Trivy writes "Node.js" for the packages of an image, and "name (debian 12.5)" for the image
+        if _FILE_NAME.match(name) and "://" not in path and path != "Node.js":
+            return {"name": name, "path": path, "type_id": 1, "type": "Regular File"}
+    return None
+
+
+def _resource(f: dict, file: dict | None) -> dict | None:
     uid = str(f.get("resource") or "").strip()
     if not uid:
         return None
     arn = _arn(uid)
     out = {"uid": uid, "name": re.split(r"[/:]", uid.rstrip("/"))[-1] or uid}
+    kind = _KIND.match(uid)
     if arn:
         out["type"] = f"AWS {arn['service']}"
         out["cloud_partition"] = arn["partition"]
-    elif re.match(r"^[\w./-]+\.\w+$", uid) and str(f.get("location", "")).startswith(uid):
+    elif kind:
+        out["type"] = kind[1] or kind[2]
+    elif file and file["path"] == uid:
         out["type"] = "file"
+    elif _PACKAGE.match(uid):
+        out["type"] = "package"
     return out
 
 
@@ -97,7 +133,10 @@ def to_event(f: dict, time_ms: int) -> dict:
     }
     if f.get("references"):
         event["finding_info"]["src_url"] = str(f["references"][0])
-    resource = _resource(f)
+    file = _file(f)
+    if file:
+        event["evidences"] = [{"file": file}]
+    resource = _resource(f, file)
     if resource:
         event["resources"] = [resource]
     if f.get("remediation"):

@@ -142,9 +142,14 @@ any other. Every other pull request waits for the maintainer, as before.
 
 ## Releasing
 
-Versions: each pull request adds its entry to the `Unreleased` section of `CHANGELOG.md`; a release (the next
-patch version, v0.3.x) groups several merged tickets, in its own pull request. A minor version groups a larger
-change, announced in its own ticket.
+Work goes in sprints: one ticket lists the changes and the tests to do, the changes are merged as they are ready, and
+**one version is published at the end**, when each line is done or moved out with the reason. Between two sprints,
+`main` is ahead of the published version. Only a fault that cannot wait (a vulnerability in aisec, a command that
+damages something) gets a version of its own.
+
+Versions: each pull request adds its entry to the `Unreleased` section of `CHANGELOG.md`; a release (the next patch
+version) groups what the sprint merged, in its own pull request. A minor version groups a larger change, announced in
+its own ticket.
 
 1. In a pull request: bump the version in `pyproject.toml` and `aisec/__init__.py`, run `uv lock`, and add the
    `## vX.Y.Z - <date> - <title>` section at the top of `CHANGELOG.md`.

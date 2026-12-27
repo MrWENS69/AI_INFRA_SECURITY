@@ -50,7 +50,7 @@ def parse(inv: dict) -> list[Finding]:
     def add(rule, sev, title, text, res, fix, category="iam", public=False):
         out.append(Finding(source="recon-azure", rule_id=rule, title=title, severity=sev, resource=res, location=s.id,
                            category=category, description=text, remediation=fix, cloud="azure", public=public,
-                           tags=["azure"]))
+                           account=s.id, tags=["azure"]))
 
     machines = [m for _, _, m in _machines(az)]
     # application security groups that have a member: a rule to an empty group opens nothing

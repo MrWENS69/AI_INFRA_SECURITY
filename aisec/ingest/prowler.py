@@ -90,7 +90,8 @@ def _parse_ocsf(item: dict) -> Finding | None:
     types = [t for t in info.get("types") or [] if isinstance(t, str)]
     unmapped = item.get("unmapped") if isinstance(item.get("unmapped"), dict) else {}
     remediation = item.get("remediation", {}) or {}
-    cloud = (item.get("cloud", {}) or {}).get("provider", "") or ""
+    where = item.get("cloud") if isinstance(item.get("cloud"), dict) else {}
+    account = where.get("account") if isinstance(where.get("account"), dict) else {}
     desc = info.get("desc") or item.get("status_detail") or ""
     risk = item.get("risk_details") or ""
     return Finding(
@@ -99,13 +100,16 @@ def _parse_ocsf(item: dict) -> Finding | None:
         title=str(title),
         severity=Severity.parse(item.get("severity")),
         resource=str(res.get("uid") or res.get("name") or "unknown"),
-        location=str(res.get("region") or (item.get("cloud", {}) or {}).get("region") or unmapped.get("location") or ""),
+        # another aisec writes its own location in unmapped: the region alone would be a different place
+        location=str((source != "prowler" and unmapped.get("location")) or res.get("region") or where.get("region")
+                     or ""),
         category=types[0] if source != "prowler" and types else guess_category(str(check_id), str(title)),
         cves=[str(v["cve"]["uid"]) for v in item.get("vulnerabilities") or []
               if isinstance(v, dict) and isinstance(v.get("cve"), dict) and v["cve"].get("uid")],
         description=" ".join(x for x in [desc, risk] if x).strip(),
         remediation=str(remediation.get("desc") or ""),
-        cloud=str(cloud).lower(),
+        cloud=str(where.get("provider") or "").lower(),
+        account=str(account.get("uid") or ""),
         references=list(remediation.get("references") or []),
         evidence=str(item.get("status_detail") or ""),
         public=is_public(str(check_id), str(title), str(item.get("status_detail", ""))),
@@ -131,6 +135,7 @@ def _parse_legacy(item: dict) -> Finding | None:
         description=str(item.get("Description") or item.get("Risk") or ""),
         remediation=str(rec.get("Text") or ""),
         cloud=str(item.get("Provider") or "aws").lower(),
+        account=str(item.get("AccountId") or ""),
         references=[rec["Url"]] if rec.get("Url") else [],
         evidence=str(item.get("StatusExtended") or item.get("status_extended") or ""),
         public=is_public(str(check_id), str(title), str(item.get("StatusExtended", ""))),

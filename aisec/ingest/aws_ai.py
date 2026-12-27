@@ -30,7 +30,7 @@ def parse(inv: dict) -> list[Finding]:
     def add(rule, sev, title, text, res, category="data"):
         out.append(Finding(source="recon-aws", rule_id=rule, title=title, severity=sev, resource=res,
                            location=f"{account}/{region}", category=category, description=text, cloud="aws",
-                           tags=["ai-services"]))
+                           account=account, tags=["ai-services"]))
 
     for nb in inv.get("sagemaker_notebooks", []):
         res = nb.get("arn") or f"sagemaker notebook {nb['name']}"

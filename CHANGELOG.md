@@ -27,6 +27,13 @@ that are written another way than in their record.
 - **`aisec scan training` compares files, not the way their path is written.** A record made with relative paths and a
   collector configured with full paths reported every file as new and as removed, although nothing had changed. (#1)
 - The line `aisec watch` prints for a cycle names every collector that ran; it stopped at six. (#1)
+- **`aisec export ocsf` gives the account and the region of every cloud finding that has them.** Only the account of
+  the ARN was read, and the ARN of a bucket has none: a SIEM query by account dropped the finding. The account the
+  source names (Prowler, Custodian, aisec's own cloud readings and log readers) is now kept with the finding, for Azure
+  subscriptions and GCP projects too, and the region is the one the scanner gives. (#1)
+- In the same export, a resource has a type (`mcp-server`, `workflow`, `package`...) and a finding in a file carries the
+  file as `evidences[].file`; it was only in `unmapped.location`. (#1)
+- An aisec OCSF export read back by aisec keeps the location of a finding whose resource has a region. (#1)
 
 ### Changed
 

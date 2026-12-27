@@ -214,7 +214,7 @@ def _inventory(seen: _Seen) -> list[Finding]:
         cloud = seen.where[next(iter(sources))]["cloud"]
         out.append(Finding(
             source=SOURCE, rule_id="dns-ai-provider-queried", severity=Severity.INFO, cloud=cloud, category="llm",
-            resource=network or "dns-query-log", location=account,
+            resource=network or "dns-query-log", location=account, account=account,
             title=f"DNS: {len(sources)} workload(s) ask for the names of {len(table)} model provider(s) or model "
                   f"hub(s)" + (f" ({network})" if network else ""),
             description="The workloads of this network that asked for the API name of a model provider, or for a "
@@ -305,7 +305,7 @@ def _new(seen: _Seen) -> list[Finding]:
                 references = [DOCS[where["cloud"]]]
             out.append(Finding(
                 source=SOURCE, rule_id=rule, severity=severity, cloud=where["cloud"], category="llm", resource=source,
-                location=where["network"], title=title, description=description, remediation=remediation,
+                location=where["network"], account=where["account"], title=title, description=description, remediation=remediation,
                 evidence=evidence, references=references, tags=_tags(where["cloud"], "history"),
                 raw={"new": new, "before": sorted(before[source][kind]), "history_days": days,
                      "workload_new": not existed}))
@@ -322,7 +322,7 @@ def _firewall(seen: _Seen) -> list[Finding]:
         out.append(Finding(
             source=SOURCE, rule_id="dns-firewall-blocked", cloud=where["cloud"], category="network", resource=source,
             severity=Severity.MEDIUM if actions.get("BLOCK") else Severity.LOW, location=where["network"],
-            title=f"{POLICY[where['cloud']]} matched {len(matched)} query(ies) of a workload ({source})",
+            account=where["account"], title=f"{POLICY[where['cloud']]} matched {len(matched)} query(ies) of a workload ({source})",
             description="A rule of the network's DNS policy matched names this workload asked for. A workload "
                         "that asks for a name on a block list is misconfigured, or runs something that should not "
                         "be there: the policy stopped the answer, not what asked for it.",

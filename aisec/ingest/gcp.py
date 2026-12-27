@@ -55,7 +55,7 @@ def parse(inv: dict) -> list[Finding]:
     def add(rule, sev, title, text, res, fix, category="iam", public=False):
         out.append(Finding(source="recon-gcp", rule_id=rule, title=title, severity=sev, resource=res,
                            location=project, category=category, description=text, remediation=fix, cloud="gcp",
-                           public=public, tags=["gcp"]))
+                           account=project, public=public, tags=["gcp"]))
 
     for rule in gcp.get("firewalls", []):
         if rule.get("direction", "INGRESS") != "INGRESS" or rule.get("disabled") or \

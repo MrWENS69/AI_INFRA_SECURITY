@@ -207,7 +207,7 @@ def _findings(raw: list[dict]) -> list[Finding]:
         severity, title, description, remediation = WHAT[what]
         out.append(Finding(
             source=SOURCE, rule_id=f"azure-ai-{what}", severity=severity, cloud="azure", category="llm",
-            resource=mine[0]["resource"], location=mine[0]["subscription"],
+            resource=mine[0]["resource"], location=mine[0]["subscription"], account=mine[0]["subscription"],
             title=f"{title}: {mine[0]['account']} (by {caller})",
             description=description, remediation=remediation,
             evidence=f"{len(mine)} time(s) {_span(mine)} by {caller}"
@@ -229,7 +229,7 @@ def _new_identities(events: list[dict]) -> list[Finding]:
         hours = int((newest - oldest).total_seconds() // 3600)
         return [Finding(
             source=SOURCE, rule_id="not-tested:azure-ai-history", severity=Severity.INFO, resource="azure-activity-log",
-            cloud="azure", category="llm", location=timed[0]["subscription"],
+            cloud="azure", category="llm", location=timed[0]["subscription"], account=timed[0]["subscription"],
             title="Azure Activity log: too little history to tell which identity is new to the AI accounts",
             description=f"The entries about AI accounts cover {hours} hour(s). An identity is new against the days "
                         f"before, and {MIN_HISTORY.days} days of them are needed before the last day: give the "
@@ -245,7 +245,7 @@ def _new_identities(events: list[dict]) -> list[Finding]:
         did = Counter(e["what"] for e in mine)
         out.append(Finding(
             source=SOURCE, rule_id="azure-ai-new-identity", severity=Severity.MEDIUM, cloud="azure", category="llm",
-            resource=caller, location=mine[0]["subscription"],
+            resource=caller, location=mine[0]["subscription"], account=mine[0]["subscription"],
             title=f"An identity that never touched the AI accounts started to: {caller}",
             description=f"In the {covered.days} day(s) before, this identity did none of these operations on an AI "
                         "account. An identity that starts to take keys or to deploy models is a new administrator, "
