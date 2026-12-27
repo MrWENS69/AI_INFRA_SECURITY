@@ -1,7 +1,8 @@
-"""JSON-lines logs followed between runs: ``falco-log`` (Falco ``file_output``), ``mcp-gateway-log`` (the decisions
+"""JSON-lines logs. Followed between runs: ``falco-log`` (Falco ``file_output``), ``mcp-gateway-log`` (the decisions
 of ``aisec mcp-gateway``), ``llm-gateway-log`` (LiteLLM / OpenAI-compatible gateway logs) and ``otel-genai-log``
 (OpenTelemetry GenAI traces in OTLP JSON, from the Collector's file exporter). Each run writes the lines added
-since the previous one."""
+since the previous one. Read whole at each run: ``open-webui-log`` (the audit log of Open WebUI), because a client that
+changes a history is told from the ones that signed in before it, days earlier."""
 from __future__ import annotations
 
 import json
@@ -9,6 +10,8 @@ import os
 from pathlib import Path
 
 from aisec.collectors.base import Context, register
+from aisec.core.models import findings_document
+from aisec.ingest import open_webui
 
 FOLLOW_MAX_BYTES = 50 * 1024 * 1024
 
@@ -49,3 +52,12 @@ def scheduled(spec: dict, ctx: Context) -> Path | None:
     written.write_text(json.dumps({"inode": st.st_ino, "offset": offset + len(complete)}))
     os.replace(written, state_file)
     return target if lines else None
+
+
+@register("open-webui-log", keys={"path"})
+def open_webui_log(spec: dict, ctx: Context) -> Path:
+    """The whole audit log and the parts its rotation left beside it. What is written is the findings, not the log: it
+    says who did what all day, and may hold what people wrote."""
+    findings = open_webui.parse(open_webui.read(spec["path"]))
+    ctx.out.write_text(json.dumps(findings_document(findings, include_raw=True, collector=ctx.name), indent=1))
+    return ctx.out

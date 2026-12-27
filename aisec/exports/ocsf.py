@@ -32,6 +32,14 @@ _PACKAGE = re.compile(r"^(@[\w.-]+/)?[\w.+:/-]+@v?\d[\w.+:~-]*$")        # lodas
 MAY_NAME_FILE = FILE_SOURCES | {"checkov", "shellcheck", "snyk", "trivy", "trufflehog"}
 _FILE_NAME = re.compile(r"^(\.?[\w@+-][\w@+ .-]*\.\w+|\.\w[\w.-]*|(Docker|Container|Jenkins|Make)file)$")
 _REGION = re.compile(r"^[a-z]{2}(-gov|-iso[a-z]?)?-[a-z]+-\d$")
+# For OpenSearch and Elasticsearch. Left to guess, both keep ``time`` as a number: "the last 24 hours" is an error, and
+# a dashboard finds no date to sort by. The lists stay plain objects: as ``nested`` ones, a search or a Sigma rule on
+# ``resources.type`` finds nothing (measured), and an event of aisec has one resource, so nothing can be mixed up.
+INDEX_TEMPLATE = {
+    "index_patterns": ["aisec-findings*"], "priority": 200,
+    "template": {"mappings": {"properties": {"time": {"type": "date", "format": "epoch_millis"},
+                                             "@timestamp": {"type": "alias", "path": "time"}}}},
+    "_meta": {"description": f"aisec findings as OCSF {OCSF_VERSION} Detection Findings"}}
 PRODUCT = {"name": "aisec", "vendor_name": "aisec", "version": __version__,
            "url_string": "https://github.com/MrWENS69/AI_INFRA_SECURITY"}
 

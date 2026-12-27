@@ -56,6 +56,9 @@ RULE_TEXTS = {
     "model-keras-lambda": "A Keras model runs code when it is loaded (Lambda layer)",
     "model-malformed": "The header of a GGUF file is malformed",
     "model-unknown-import": "A model file imports unusual callables",
+    # the audit log of a chat application
+    "chat-history-other-account": "The chat history of an account was changed by another account",
+    "chat-history-other-client": "The chat history of an account was changed by a client it uses nowhere else",
     # the rounds of a federated learning
     "federated-update-broken": "The update of a participant cannot be averaged with the others",
     "federated-update-copies": "Several participants of a federated learning sent the same update",

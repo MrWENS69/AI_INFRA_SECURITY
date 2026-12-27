@@ -84,6 +84,23 @@ def _event(**finding):
     return event
 
 
+def test_the_index_template_reads_the_time_as_a_date(tmp_path, capsys):
+    """Tried on OpenSearch 2.19.0 and Elasticsearch 9.2.3: with it a search on the last day finds every event, and
+    without it is an error. With the lists as nested objects, a plain search on resources.type finds nothing."""
+    (tmp_path / "findings-run1.json").write_text(json.dumps({"findings": []}))
+    out, template = tmp_path / "e.ndjson", tmp_path / "siem" / "template.json"
+    assert main(["export", "ocsf", "--out-dir", str(tmp_path), "--ndjson", "--out", str(out),
+                 "--index-template", str(template)]) == 0
+    assert str(template) in capsys.readouterr().out
+    written = json.loads(template.read_text())
+    fields = written["template"]["mappings"]["properties"]
+    assert fields["time"] == {"type": "date", "format": "epoch_millis"}
+    assert fields["@timestamp"] == {"type": "alias", "path": "time"}
+    assert "nested" not in template.read_text() and written["index_patterns"] == ["aisec-findings*"]
+    assert main(["export", "ocsf", "--out-dir", str(tmp_path), "--out", str(out)]) == 0
+    assert "index template for" not in capsys.readouterr().out
+
+
 def test_the_account_is_the_one_the_scanner_names_when_the_arn_has_none(tmp_path):
     """The ARN of a bucket carries no account: a query by account would drop the finding (field test on #1)."""
     records = json.loads((FIXTURES / "prowler-ocsf.json").read_text())

@@ -49,6 +49,7 @@ ATLAS = {  # names as in ATLAS 2026.12; tests check them against the recorded re
     "AML.T0069.002": "Discover LLM System Information: System Prompt", "AML.T0070": "RAG Poisoning",
     "AML.T0068": "LLM Prompt Obfuscation", "AML.T0080": "AI Agent Context Poisoning",
     "AML.T0080.000": "AI Agent Context Poisoning: Memory", "AML.T0083": "Credentials from AI Agent Configuration",
+    "AML.T0092": "Manipulate User LLM Chat History",
     "AML.T0099": "AI Agent Tool Data Poisoning",
     "AML.T0086": "Exfiltration via AI Agent Tool Invocation", "AML.T0096": "AI Service API",
     "AML.T0100": "AI Agent Clickbait", "AML.T0131": "Crafted AI Assistant Links",
@@ -249,6 +250,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^gcp-vertex-(model-deployed|new-location)$", ("LLM10",), ("ASI03",), ("AML.T0034",)),
     (r"^gcp-vertex-usage-jump$", ("LLM10",), ("ASI03",), ("AML.T0034.000",)),
     (r"^gcp-vertex-(data-access-log-(off|exempted)|model-settings-changed)$", ("LLM03",), ("ASI03",), ()),
+    # the audit log of a chat application (aisec/ingest/open_webui.py): a history changed by somebody else than its owner
+    (r"^chat-history-other-(client|account)$", (), ("ASI03",), ("AML.T0092",)),
     # network logs: a workload that starts to talk to a model provider (data sent out, or an AI service API used as
     # a channel), or to fetch models from a public hub
     (r"^dns-ai-provider-new$", ("LLM02",), (), ("AML.T0096",)),
@@ -322,7 +325,7 @@ BY_LLM: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _LLM_TAG = re.compile(r"^(LLM\d\d):2025\b|^owasp-(llm\d\d)$", re.I)
 _COMPILED = [(re.compile(rx), llm, asi, atlas) for rx, llm, asi, atlas in RULES]
 AI_RULE = re.compile(r"^(agent-|mcp-|cisco-mcp-|llm-|doc-|model-|ci-agent-|ci-template-|k8s-ai-|container-ai-|aws-bedrock-|azure-ai-|gcp-vertex-|dns-ai-|flow-ai-|"
-                     r"aws-sagemaker-|training-|federated-|web-(model-api|ollama|mcp|agent-card))")
+                     r"aws-sagemaker-|training-|federated-|chat-history-|web-(model-api|ollama|mcp|agent-card))")
 
 
 def lookup(rule_id: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:

@@ -2400,8 +2400,8 @@ entries without a test. The summary goes to `--summary`; with `--atlas-issues <d
 since the last run and that nothing covers gets an issue file. The daily run of this repository opens one
 `atlas-coverage` issue for each.
 
-The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **103 covered, 38 out of reach of a tool
-on the defender's side, 11 gaps.**
+The answer is three numbers, not one. On ATLAS 2026.12, of 152 techniques: **104 covered, 38 out of reach of a tool
+on the defender's side, 10 gaps.**
 
 - **Covered** means a case of the corpus does exactly what the technique says, or a rule detects it. A
   sub-technique is mapped only then: a jailbreak case is a jailbreak by prompt (AML.T0054.000), not one by
@@ -4361,6 +4361,45 @@ Exported findings are the open ones of the cycle (`status` New); raw scanner dat
 validated in the tests against the official schemas of schema.ocsf.io (with and without the cloud profile,
 `tests/fixtures/ocsf/`). The CI attaches `aisec.ocsf.ndjson` to the report artifact.
 
+#### OpenSearch and Elasticsearch
+
+Left to guess the fields, both read `time` as a number: a search on the last 24 hours is an error, and a dashboard finds
+no date to sort by. `--index-template` writes the index template that settles it, with `@timestamp` as another name of
+`time`. Send it once, before the first import:
+
+```bash
+uv run aisec export ocsf --ndjson --out out/aisec.ocsf.ndjson --index-template out/aisec.template.json
+curl -H 'Content-Type: application/json' -X PUT "$OPENSEARCH/_index_template/aisec-findings" --data-binary @out/aisec.template.json
+awk '{print "{\"create\":{}}"; print}' out/aisec.ocsf.ndjson |
+  curl -H 'Content-Type: application/x-ndjson' -X POST "$OPENSEARCH/aisec-findings/_bulk" --data-binary @-
+```
+
+The template is for indices named `aisec-findings*`. It does not make `resources`, `evidences` and `vulnerabilities`
+nested: a plain search or a Sigma rule on `resources.type` then finds nothing, and an event of aisec has one resource.
+
+**An alert in OpenSearch Security Analytics.** It has no log type for OCSF Detection Findings. Create one of your own
+(`aisec`, source `Custom`), a rule in that category on the OCSF names, and a detector on `aisec-findings` with that rule:
+
+```yaml
+title: aisec critical finding
+id: 5b0f7a0e-6f0e-4b52-9b0c-1f6f2a3c9d10
+status: stable
+description: A critical finding of aisec
+author: wens
+date: 2026/12/27
+level: critical
+logsource:
+  product: aisec
+detection:
+  selection:
+    severity_id: 5
+  condition: selection
+```
+
+A detector looks at what is indexed after it was created: import once it exists. Run on OpenSearch 2.19.0 with its
+Security Analytics (12 critical findings imported, 12 alerts) and, for the template and the searches, on Elasticsearch
+9.2.3, both without their security plugin; OpenSearch Dashboards and Kibana were not tried.
+
 The OCSF reader works the other way too: OCSF Detection Findings from another product are ingested with the
 source `ocsf:<product>` and the rule from `finding_info.analytic` (Prowler's own output stays `prowler`), so an
 aisec export read back gives the same rules, severities, categories and CVEs.
@@ -4457,6 +4496,42 @@ caller is the agent's name (`gen_ai.agent.name`), or the service. Message conten
 `otel-genai-no-message-content` finding, since the injection checks need the text. The collector `otel-genai-log`
 (`path`) follows the file between runs. The test fixture was recorded with the OpenTelemetry SDK and its own OTLP
 encoder (`tests/fixtures/otel-genai/record.py`).
+
+### The audit log of Open WebUI: a chat history changed by somebody else
+
+Whoever steals the session of a person can use their chat application, then edit or delete the messages so that the
+person sees nothing (MITRE ATLAS AML.T0092). Open WebUI can record who sends which request. Turn it on:
+
+```bash
+AUDIT_LOG_LEVEL=METADATA     # who, when, which request, from where. No text of a conversation is written
+AUDIT_EXCLUDED_PATHS=        # empty: with the default, the log holds nothing of the conversations
+```
+
+then read `audit.log`, in its data folder, or let `aisec watch` read it (whole at each run, with the older parts that
+its rotation left beside it):
+
+```bash
+uv run aisec run -i <data folder>/audit.log
+```
+
+```yaml
+collect:
+  - kind: open-webui-log
+    path: <data folder>/audit.log
+    every_hours: 24
+```
+
+| Finding | Severity |
+|---|---|
+| messages or chats of an account changed or deleted by a client whose address **and** program the account uses nowhere else, and which never signed in | high when a message was edited, medium otherwise, low when it resumed the session of a browser |
+| an administrator changed or deleted messages of a chat that another account had used first | medium |
+| what could not be checked: no conversation in the log, one address for everybody (the proxy in front), an account whose sign-ins are not recorded (LDAP, an identity provider, a log that began later) | info |
+
+A laptop on another network keeps its browser, and a new phone signs in: neither is reported. Somebody who sits at the
+person's own browser looks like them, and is not seen. The address is the one that the proxy in front hands on
+(`X-Forwarded-For`): let nothing reach Open WebUI without passing by it. Written and tested on the records of Open WebUI
+0.14.3 (`tests/fixtures/open-webui/`): two people and an administrator in the real application, a second device, and a
+stolen session.
 
 ### Cloud audit logs: AWS CloudTrail for Amazon Bedrock
 

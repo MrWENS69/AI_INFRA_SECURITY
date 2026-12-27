@@ -214,7 +214,7 @@ through the gateway.
 
 | Export | Command | Check |
 |---|---|---|
-| SIEM / data lake | `uv run aisec export ocsf --ndjson --out out/aisec.ocsf.ndjson` | imported without a mapping error; severity, resource, account / region and the stable id land in the right fields |
+| SIEM / data lake | `uv run aisec export ocsf --ndjson --out out/aisec.ocsf.ndjson` | imported without a mapping error; severity, resource, account / region and the stable id land in the right fields. For OpenSearch or Elasticsearch, add `--index-template` ([section 33](GETTING-STARTED.md#33-findings-to-a-siem-or-security-data-lake-ocsf)) |
 | AI bill of materials | `uv run aisec export aibom --repo . --out out/aibom.cdx.json` | accepted by the CycloneDX tool you use; nothing missing from what you know runs |
 | GitHub Security tab | `uv run aisec export sarif --out out/aisec.sarif` | only once the repository is public (or has GitHub Advanced Security) |
 
