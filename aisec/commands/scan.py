@@ -545,7 +545,8 @@ def cmd_research_versions(args) -> int:
     products = [f for f in found if "version-correlation" in f.get("tags", [])]
     by_cpe = sum(1 for c in looked_up if c.get("cpe"))
     where = "OSV" + (f" ({len(looked_up) - by_cpe}) and the NVD ({by_cpe})" if by_cpe else "")
-    print(f"{len(looked_up)} product version(s) looked up in {where}: {len(products)} with known vulnerabilities"
+    print(f"{len(looked_up)} product version(s) looked up in {where}: "
+          f"{sum(f['source'] != 'jenkins-warnings' for f in products)} with known vulnerabilities"
           + (f"; {kev} finding(s) with a vulnerability exploited in the wild (CISA KEV)" if kev else ""))
     for f in sorted(found, key=lambda f: -Severity.parse(f["severity"])):
         if f in products or Severity.parse(f["severity"]) >= Severity.HIGH or "kev" in f.get("tags", []):
@@ -604,6 +605,12 @@ def cmd_research_versions(args) -> int:
               + (f"; the host has the repositories of several streams enabled ({', '.join(h['streams_enabled'])}): "
                  "which one it is held on is not decided, the standard stream was read"
                  if h.get("streams_enabled") else ""))
+    for j in doc.get("jenkins", []):
+        if not j.get("looked_up"):
+            print(f"Jenkins {j['server']}: not looked up ({j.get('reason')})")
+            continue
+        plugins = "its plugins could not be read" if j["plugins"] is None else f"{j['plugins']} plugin(s)"
+        print(f"Jenkins {j['server']} ({j['version'] or 'version not known'}, {plugins}): {j['affected']} with a published warning")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(doc, indent=1, default=str), encoding="utf-8")
@@ -611,7 +618,7 @@ def cmd_research_versions(args) -> int:
     worst = max((Severity.parse(f["severity"]) for f in found), default=Severity.INFO)
     if args.fail_on and found and worst >= Severity.parse(args.fail_on):
         return 1
-    failed = [h["host"] for h in doc.get("hosts", []) if h.get("failed")]
+    failed = [h.get("host") or h.get("server") for h in [*doc.get("hosts", []), *doc.get("jenkins", [])] if h.get("failed")]
     if failed:      # a lookup that failed is not a host with nothing to report (#404)
         print(f"{len(failed)} host(s) could not be looked up ({', '.join(failed[:5])}): not everything was looked at",
               file=sys.stderr)

@@ -57,6 +57,8 @@ writes one.
 | [`azure-devops`](#azure-devops) | branch policies and who may bypass them, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization | `azure-devops-posture` | read-only | - |
 | [`bitbucket`](#bitbucket) | branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace | `bitbucket-posture` | read-only | - |
 | [`wandb`](#wandb) | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases | `wandb-posture` | read-only | - |
+| [`jenkins`](#jenkins) | what is open without an account, who is an administrator, builds on the server itself, jobs that run a stranger's code, keys written in jobs, on your Jenkins server | `jenkins-posture` | read-only | - |
+| [`argocd`](#argocd) | what a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on your Argo CD server | `argocd-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -794,6 +796,45 @@ collect:
   - kind: wandb-posture
     entities: [<team>]       # or your own user name
     # url: https://<your W&B server>
+    every_hours: 24
+```
+
+## jenkins
+
+**Jenkins settings.** What is open without an account, who is an administrator, builds on the server itself, jobs that run a stranger's code, keys written in jobs, on your Jenkins server.
+
+- Collectors: `jenkins-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable jenkins`
+- Reads `JENKINS_USERNAME`: the account that reads: without one, only what a stranger sees is read. Least permission: Overall/Read, Overall/System Read, Job/Read, Job/Extended Read; the plugin extended-read-permission adds the two that only read settings.
+- Reads `JENKINS_TOKEN`: an API token of this account. Least permission: none of its own.
+
+`config.d/84-jenkins.yaml`:
+
+```yaml
+collect:
+  - kind: jenkins-posture
+    api: https://<your Jenkins server>   # every job the account sees
+    # jobs: [<folder>/<job>]
+    every_hours: 24
+```
+
+## argocd
+
+**Argo CD settings.** What a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on your Argo CD server.
+
+- Collectors: `argocd-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable argocd`
+- Reads `ARGOCD_AUTH_TOKEN`: a token of the account that reads: without one, only what a stranger sees is read. Least permission: role:readonly, given in policy.csv of argocd-rbac-cm.
+
+`config.d/85-argocd.yaml`:
+
+```yaml
+collect:
+  - kind: argocd-posture
+    api: https://<your Argo CD server>   # every application the account sees
+    # applications: [<application>]
     every_hours: 24
 ```
 

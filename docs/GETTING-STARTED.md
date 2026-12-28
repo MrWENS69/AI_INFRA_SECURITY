@@ -5645,6 +5645,98 @@ uv run aisec run -i out/bitbucket-posture.json
 tests use answers of that shape. The collector `bitbucket-posture` (`workspace`, `repos`, `token_env`) runs it on a
 schedule.
 
+### Jenkins settings (`aisec recon jenkins`)
+
+A build server holds the keys of what it deploys, and runs what its jobs are given. This command reads who can use yours,
+and what its jobs are set to do. GET requests only: no build is started and no script is run.
+
+```bash
+export JENKINS_USERNAME=audit JENKINS_TOKEN=...
+uv run aisec recon jenkins --api https://jenkins.example.com                  # every job the account sees
+uv run aisec recon jenkins --api https://jenkins.example.com --job team/deploy
+uv run aisec run -i out/jenkins-posture.json
+uv run aisec research versions out/jenkins-posture.json                       # published warnings: Jenkins and its plugins
+```
+
+Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read and Job/Extended Read, and an API token
+(its name, at the top right, then Security). Jenkins offers System Read and Extended Read once the plugin
+`extended-read-permission` is installed. To such an account, Jenkins masks the secrets it keeps in the settings. Without
+`JENKINS_USERNAME` and `JENKINS_TOKEN`, the command reads what a stranger sees, and says what it could not read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `jenkins-anonymous-admin` | critical | the script console opens without an account: whoever reaches the server runs any program on it |
+| `jenkins-open-sign-up` | critical / high / medium | anybody can create an account; critical when every account is an administrator, high when that could not be read |
+| `jenkins-every-account-admin` | high | the authorization "Logged-in users can do anything" |
+| `jenkins-fork-trusted` | high | a job that runs the Jenkinsfile of a pull request from a fork, whoever opens it (GitHub, GitLab, Bitbucket, Gitea) |
+| `jenkins-job-key` | high | a key written in the configuration of a job: a default value of a parameter, a line of a script |
+| `jenkins-anonymous-read` | medium | jobs, with what their builds print, that can be seen without an account |
+| `jenkins-start-token` | medium | a job that can be seen without an account and has a remote trigger: its token is enough to start it |
+| `jenkins-builds-on-controller` | medium | the built-in node takes builds, which can then read the files of Jenkins and all its keys |
+| `jenkins-csrf-off` | medium | the protection against cross-site requests is off |
+
+- What is open is **asked for without an account**, not deduced from the settings. The sign-in page of a proxy in front of
+  Jenkins is not taken for an open server.
+- A key is only said to be there, with the place where it is: its value is not kept. A key is known by its shape, or by the
+  name it is kept under when the value looks drawn at random. A password that is a word is not seen.
+- `aisec research versions` takes the warnings Jenkins publishes for its plugins, which is what Manage Jenkins shows, and
+  adds the severity and the CVE of those OSV knows. The others are written as medium, and the finding says so. Plugins that
+  are turned off are left out.
+- What the account may not see is listed in one `jenkins-posture-unreadable` finding, and exit code 2 says that nothing
+  could be read. Not read: the keys Jenkins stores (their names either), the rights of each account in a matrix or in
+  roles, the agents, the account builds run as, the Jenkinsfile of each repository (`aisec scan secrets` reads those).
+- Limits: 500 jobs and six levels of folders, and a finding says when there are more.
+
+The findings were checked on Jenkins 2.440 and 2.580 by acting: a program run from the console and a build started without
+an account, and a stranger's account, created from the sign-up page, that was an administrator on one server and not on the
+other. LDAP and single sign-on were not tried, and no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
+`token_env`) runs it on a schedule.
+
+### Argo CD settings (`aisec recon argocd`)
+
+Argo CD holds the keys of the clusters it deploys to, and writes there what its repositories say. This command reads who can
+use yours, and what each project lets through. GET requests only: nothing is deployed, synchronised or changed.
+
+```bash
+export ARGOCD_AUTH_TOKEN=...
+uv run aisec recon argocd --api https://argocd.example.com                   # every application the account sees
+uv run aisec recon argocd --api https://argocd.example.com --application web
+uv run aisec run -i out/argocd-posture.json
+uv run aisec research versions out/argocd-posture.json                       # known vulnerabilities of this version
+```
+
+Make an **account that only reads**, with a token that ends: `accounts.audit: apiKey` in the ConfigMap `argocd-cm`,
+`g, audit, role:readonly` in `policy.csv` of `argocd-rbac-cm`, then `argocd account generate-token --account audit
+--expires-in 24h`. Without `ARGOCD_AUTH_TOKEN`, the command reads what a stranger sees, and says what it could not read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `argocd-anonymous-change` | critical / high | what a stranger may change; critical when it lets them choose what runs on the clusters, high when they can only synchronise or delete what is there |
+| `argocd-cluster-not-checked` | high | a cluster whose certificate is not verified: whoever answers in its place is sent the token Argo CD deploys with |
+| `argocd-source-not-checked` | high | a repository read over plain HTTP, or without a check of its certificate or host key |
+| `argocd-application-key` | high | a key written in an application: a Helm parameter, a value, a variable of a plugin |
+| `argocd-anonymous-read` | medium | applications, or the logs of their pods, that can be read without an account |
+| `argocd-default-rights` | medium | the account that should only read can change things, which `policy.default` gives to everybody who signs in |
+| `argocd-token-without-end` | medium | a token of an account or of a project role that never ends |
+| `argocd-project-open` | medium | a project that takes any repository and deploys to any namespace, as `default` does when Argo CD is installed |
+| `argocd-project-reaches-argocd` | medium | a project whose destinations hold the namespace of Argo CD: its repositories can change who is an administrator |
+| `argocd-admin-enabled` | low | the account `admin` still signs in, next to accounts with a name |
+| `argocd-web-terminal` | low | the web terminal is on: `exec/create` opens a shell in the pods |
+
+- What a stranger and the account may change is **asked of Argo CD** (its "can I" question, one for each right and each
+  project), not deduced from the settings and not tried.
+- A key is only said to be there, with the place where it is: its value is not kept. A key is known by its shape, or by the
+  name it is kept under when the value looks drawn at random. A password that is a word is not seen.
+- Argo CD does not show everything it is set to: `policy.default`, the rights given in `policy.csv`, and whether the first
+  password of `admin` was changed are not read. When the account sees part of the applications, projects, clusters,
+  repositories or accounts, one `argocd-posture-unreadable` finding says which. Exit code 2 says that nothing could be read.
+- Limits: the rights are asked for 50 projects, and a finding says when there are more.
+
+The findings were checked on Argo CD 3.6, set wrong on purpose then set right, where nothing is found any more. On it, a
+file added to a repository of a project that reaches the namespace of Argo CD made an administrator of the account that only
+read. Single sign-on, applications kept in other namespaces, ApplicationSets and older versions were not tried. The collector
+`argocd-posture` (`applications`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
 ### Harbor registry settings (`aisec recon harbor`)
 
 Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own

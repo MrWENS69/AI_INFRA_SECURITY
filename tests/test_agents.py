@@ -486,7 +486,8 @@ def test_a_posture_finding_is_not_answered_with_the_fix_of_a_leaked_secret():
                          ("github-posture", "gh-deploy-key-write"), ("prowler", "secretsmanager_automatic_rotation_enabled"),
                          ("recon-gcp", "gcp-metadata-secret"), ("gitlab-posture", "gl-variable-unprotected"),
                          ("gitea-posture", "gitea-variable-secret"), ("harbor-posture", "harbor-robot-no-expiry"),
-                         ("nexus-posture", "nexus-first-password"),
+                         ("nexus-posture", "nexus-first-password"), ("jenkins-posture", "jenkins-job-key"),
+                         ("argocd-posture", "argocd-application-key"),
                          ("artifactory-posture", "artifactory-admin-token-no-expiry"),
                          ("azure-devops-posture", "azure-devops-variable-secret"),
                          ("bitbucket-posture", "bitbucket-variable-secret")):

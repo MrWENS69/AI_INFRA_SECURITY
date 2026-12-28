@@ -1,4 +1,4 @@
-"""What the collectors of GitLab, Gitea, Forgejo, Harbor and MLflow share: the address of the server, the token, the requests, and the
+"""What the collectors of GitLab, Gitea, Forgejo, Harbor, Jenkins, Argo CD and MLflow share: the address of the server, the token, the requests, and the
 rule that only named fields are copied from an answer (their APIs return secrets to a token that only reads)."""
 from __future__ import annotations
 
@@ -72,6 +72,7 @@ def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = N
     the POST of ``question`` for a GraphQL API, which has no other way to be asked."""
     session = net.Session()
     session.headers["User-Agent"] = agent
+    session.headers["Accept-Language"] = "en"          # Jenkins writes its pages in the language that is asked for
     if ca_cert:
         session.verify = ca_cert
     if token:       # not a header of the server's own (PRIVATE-TOKEN): when another host is redirected to, requests

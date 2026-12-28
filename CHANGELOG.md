@@ -5,7 +5,23 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
-### Changed
+**New**
+
+- `aisec recon jenkins` reads the settings of a Jenkins server and of its jobs: what is open without an account, asked for
+  without one; who is an administrator; builds that run on the server itself; jobs that run what a stranger writes in a
+  pull request; keys written in jobs. `aisec research versions` then looks its version and its plugins up in the warnings
+  Jenkins publishes. Module `jenkins`, collector `jenkins-posture`.
+- `aisec recon argocd` reads the settings of an Argo CD server, its projects and its applications. What a stranger, and an
+  account that should only read, may change is asked of the server, not tried. Found too: projects that take any repository
+  and deploy anywhere, projects that can write where Argo CD keeps its settings, tokens that never end, clusters and
+  repositories whose certificate is not checked, keys written in applications. Module `argocd`, collector `argocd-posture`.
+
+**Fixed**
+
+- The GitLab mirror wrote every past release again for each new one, until GitLab refused more requests. It now reads the
+  list once, writes what differs, and waits as long as GitLab asks.
+
+**Changed**
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.0.
 
