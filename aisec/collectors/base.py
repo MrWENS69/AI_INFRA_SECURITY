@@ -120,6 +120,7 @@ BUILTIN = {
     "gitlab-posture": "aisec.collectors.gitlab.posture",
     "gitea-posture": "aisec.collectors.gitea.posture",
     "harbor-posture": "aisec.collectors.harbor.posture",
+    "nexus-posture": "aisec.collectors.nexus.posture",
     "mlflow-posture": "aisec.collectors.mlflow.posture",
     "falco-log": "aisec.collectors.logs.jsonl",
     "mcp-gateway-log": "aisec.collectors.logs.jsonl",

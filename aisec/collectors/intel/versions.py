@@ -229,6 +229,8 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
                 instance = part.get("instance") or {}       # a Forgejo has versions of its own, that OSV does not follow
                 software, version = str(instance.get("software") or ""), str(instance.get("version") or "").split("+")[0]
                 add(SERVICES.get(software), version, str(part.get("server") or ""), name=software)
+            if fmt == "aisec-nexus-posture":                                     # in the NVD, not in OSV
+                add(None, str((part.get("instance") or {}).get("version") or ""), str(part.get("server") or ""), name="sonatype/nexus3")
             if part.get("pods") is not None:                                     # Kubernetes
                 cluster = part.get("cluster") if isinstance(part.get("cluster"), str) and part.get("cluster") else "cluster"
                 for pod in part.get("pods") or []:
