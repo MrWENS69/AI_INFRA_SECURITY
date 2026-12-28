@@ -28,6 +28,10 @@ red instead of closing its alerts.
   pull requests from forks or whose token reaches the other projects, variables that should be secrets, groups of
   secrets and service connections open to every pipeline, and accounts or events sent in clear. Written from Microsoft's
   definitions, not yet run on a real organization. (#708)
+- **`aisec recon wandb`** (collector `wandb-posture`, module `wandb`): the projects of a Weights & Biases team that anybody
+  can open. Each one is asked for again without the key, and what the server shows then is what the world sees. Also the
+  teams that can make a project public, and the webhooks over plain HTTP. Written after W&B's own client, not yet run on a
+  real account. (#708)
 - **`aisec recon bitbucket`** (collector `bitbucket-posture`, module `bitbucket`): the settings of a Bitbucket Cloud workspace.
   Main branches every writer can push to, merge checks that only warn, variables that are not secured, webhooks in clear or
   without a secret, and private repositories whose forks can be public. Written from Atlassian's definitions, not yet run

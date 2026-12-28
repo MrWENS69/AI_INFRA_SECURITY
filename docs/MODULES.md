@@ -56,6 +56,7 @@ writes one.
 | [`artifactory`](#artifactory) | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server | `artifactory-posture` | read-only | - |
 | [`azure-devops`](#azure-devops) | branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization | `azure-devops-posture` | read-only | - |
 | [`bitbucket`](#bitbucket) | branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace | `bitbucket-posture` | read-only | - |
+| [`wandb`](#wandb) | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases | `wandb-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -774,6 +775,25 @@ collect:
   - kind: bitbucket-posture
     workspace: <workspace>   # every repository the token sees
     # repos: [<repository>]
+    every_hours: 24
+```
+
+## wandb
+
+**Weights & Biases projects.** Projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases.
+
+- Collectors: `wandb-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable wandb`
+- Reads `WANDB_API_KEY`: W&B lists the projects and the settings of a team to its members. Least permission: the key of a member of the team, or of a service account of the team.
+
+`config.d/83-wandb.yaml`:
+
+```yaml
+collect:
+  - kind: wandb-posture
+    entities: [<team>]       # or your own user name
+    # url: https://<your W&B server>
     every_hours: 24
 ```
 

@@ -655,6 +655,23 @@ modules:
           # models: [<model>]
           every_hours: 24
 
+  - id: wandb
+    title: Weights & Biases projects
+    covers: "projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases"
+    collectors: [wandb-posture]
+    mode: read-only
+    profiles: []
+    order: 83
+    needs:
+      variables:
+        - {name: WANDB_API_KEY, why: "W&B lists the projects and the settings of a team to its members", permission: "the key of a member of the team, or of a service account of the team"}
+    fragment: |
+      collect:
+        - kind: wandb-posture
+          entities: [<team>]       # or your own user name
+          # url: https://<your W&B server>
+          every_hours: 24
+
   - id: known-vulnerabilities
     title: Known vulnerabilities of what the inventories show
     covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"

@@ -5859,6 +5859,40 @@ with a right on all models. Databricks and SageMaker, which host MLflow with the
 collector `mlflow-posture` (`models`, `api`, `ca_cert`, `user_env`, `password_env`, `scope`, `authorized`) runs it on a
 schedule.
 
+### Weights & Biases projects (`aisec recon wandb`)
+
+A project holds what its runs logged and the artifacts they made: datasets, and models. Its visibility decides who reads
+them, and in an "Open" project everybody can also write artifacts. This command tells which projects of a team are open to
+the world.
+
+```bash
+export WANDB_API_KEY=...       # the key of a member of the team, or of a service account of the team
+uv run aisec recon wandb --entity <team>                       # repeatable; your own user name works too
+uv run aisec recon wandb --entity <team> --api https://wandb.example.com      # your own W&B server
+uv run aisec run -i out/wandb-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `wandb-webhook-http` | high | a webhook over plain HTTP: its access token goes with each request |
+| `wandb-project-public` | medium | a project the server shows to somebody who has no key |
+| `wandb-team-public-allowed` | low | nothing prevents a new project of the team from being made public |
+
+- **A project is tried, not guessed**: aisec asks for its name a second time without the key. When the server shows it,
+  anybody can open it. Public and Open cannot be told apart from there; the finding says what each one allows. When the
+  server does not say, a `wandb-posture-unreadable` finding counts those projects.
+- The API of W&B is GraphQL, asked with POST requests. The questions only read, and name the fields they want: the one W&B's
+  client asks about a team also returns the e-mail address and an API key field of each member. Of a webhook, the scheme
+  and the host are kept.
+- `wandb-team-public-allowed` reads the field `privateOnly`, which W&B's client names `private_only`; W&B documents the
+  setting and not the field.
+- Not read, because neither W&B's documentation nor its client shows a way to: the settings of the organization, the reports
+  shared by a link, the age of the keys, and the project roles.
+- Exit code 2 says that nothing could be read. Limit: 200 projects for each team, and a finding says when there are more.
+
+**Not tried on a real account**: the questions follow those of W&B's own client (wandb 0.32.0), and the tests use answers of
+that shape. The collector `wandb-posture` (`entities`, `url`, `token_env`, `ca_cert`) runs it on a schedule.
+
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 
 What a Vault-compatible secret store (HashiCorp Vault, OpenBao) says of itself, from three GET requests. No secret

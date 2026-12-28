@@ -407,6 +407,14 @@ def cmd_recon_artifactory(args) -> int:
                   artifactory_posture.parse, {"repositories": "repositories"})
 
 
+def cmd_recon_wandb(args) -> int:
+    from aisec.collectors.wandb import posture
+    from aisec.ingest import wandb_posture
+
+    return _forge(args, lambda: posture.collect(args.entity, args.api, args.token_env, args.ca_cert), wandb_posture.parse,
+                  {"entities": "team(s) or user(s)"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -724,6 +732,17 @@ def register(sub) -> None:
     rm.add_argument("--authorized", action="store_true", help="you own this server or have written permission")
     rm.add_argument("--out", default="out/mlflow-posture.json")
     rm.set_defaults(fn=cmd_recon_mlflow)
+
+    rw = rcs.add_parser("wandb", help="Weights & Biases: projects anybody can open, teams that can make one public, webhooks over "
+                                      "plain HTTP (read-only; key from WANDB_API_KEY)")
+    rw.add_argument("--entity", action="append", required=True, help="a team, or your own user name, as it is written in the "
+                                                                     "address of a project (repeatable)")
+    rw.add_argument("--api", default="https://api.wandb.ai", help="address of your own W&B server, when you do not use wandb.ai")
+    rw.add_argument("--token-env", metavar="NAME", default="WANDB_API_KEY",
+                    help="the NAME of the environment variable that holds the API key of a member of the team; never the key itself")
+    rw.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rw.add_argument("--out", default="out/wandb-posture.json")
+    rw.set_defaults(fn=cmd_recon_wandb)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

@@ -191,6 +191,9 @@ collect:
   # - kind: mlflow-posture      # MLflow model registry: who can replace a model, models that run code, unknown origin, keys
   #   api: https://<your MLflow server>   # account from MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD; models: [<model>] reads fewer
   #   every_hours: 24
+  # - kind: wandb-posture       # Weights & Biases: projects anybody can open, teams that can make one public, webhooks in clear
+  #   entities: [<team>]        # key from WANDB_API_KEY; url: https://<your W&B server>
+  #   every_hours: 24
   # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
   #   inventories_from: [recon-k8s, recon-host]
   #   days: 30

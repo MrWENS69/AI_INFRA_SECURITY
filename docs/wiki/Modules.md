@@ -40,6 +40,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `artifactory` | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts, on a JFrog Artifactory |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |
 | `mlflow` | who can replace a model, models that run code when they are loaded, models of unknown origin, keys next to them, on an MLflow server |
+| `wandb` | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases |
 
 **Read-only or active.** A read-only module reads files, an API or a host with read commands. An active one sends
 requests to a target you name, and needs `authorized: true`: you own the target, or you have written permission.
