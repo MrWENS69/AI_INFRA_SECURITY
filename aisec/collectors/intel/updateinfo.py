@@ -24,6 +24,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from defusedxml import ElementTree
 
+from aisec.core import net
 from aisec.core.models import Severity
 from aisec.core.package_versions import rpm_newer
 
@@ -97,7 +98,7 @@ class Repositories:
     updateinfo is kept, under the checksum its repository gives for it; ``errors`` says what could not be read."""
 
     def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None, timeout: int = 60):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.cache = Path(cache_dir) if cache_dir else None
         self.timeout = timeout
         self.errors: list[str] = []

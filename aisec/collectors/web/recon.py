@@ -30,6 +30,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from aisec.collectors.base import SCOPE_KEYS, Context, as_list, register
+from aisec.core import net
 from aisec.core.models import findings_document
 from aisec.core.scope import check_target, confirmed
 from aisec.ingest import web as web_parser
@@ -106,7 +107,7 @@ def unreachable(url: str, timeout: int = 10, session=None) -> str:
     """An empty string when the server answers a request for the URL, whatever the HTTP status (an error page is
     an answer of the server), else what the connection said."""
     errors: list[str] = []
-    answer = _fetch(session or requests.Session(), url, timeout=timeout, errors=errors)
+    answer = _fetch(session or net.Session(), url, timeout=timeout, errors=errors)
     return "" if answer is not None else (errors[0] if errors else "no answer")
 
 
@@ -229,7 +230,7 @@ class WebRecon:
         self.url, self.host, self.timeout = url.rstrip("/") + "/", u.hostname, timeout
         self.https = u.scheme == "https"
         self.port = u.port or (443 if self.https else 80)
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         # where plain HTTP is served (to check the redirect): http://host/ by default for a site on port 443
         self.http_url = http_url or (f"http://{u.hostname}/" if self.https and self.port == 443 else None)
         self.scope, self.authorized = tuple(scope), authorized   # for the MCP probe (it checks the scope again)
@@ -242,7 +243,7 @@ class WebRecon:
         from aisec.ai import scan_docs
 
         def read(agent: str):
-            resp = _fetch(requests.Session(), base, timeout=self.timeout, user_agent=agent)
+            resp = _fetch(net.Session(), base, timeout=self.timeout, user_agent=agent)
             if resp is None:
                 return None, None
             text = resp.content.decode("utf-8", "replace")

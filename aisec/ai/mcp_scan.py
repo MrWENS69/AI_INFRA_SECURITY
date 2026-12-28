@@ -29,7 +29,7 @@ from urllib.parse import quote
 import requests
 
 from aisec.ai.guard import check_all
-from aisec.core import multilingual, osv
+from aisec.core import multilingual, net, osv
 from aisec.core.inventory import SECRET_VALUE
 from aisec.core.scope import check_target
 from aisec.core.targets import json_of, leaves, posix_name, present
@@ -654,7 +654,7 @@ def fetch_tools(url: str, headers: dict[str, str] | None = None, scope: tuple[st
                 authorized: bool = False, timeout: float = 15.0, session: requests.Session | None = None) -> dict:
     """tools/list from a remote MCP server (Streamable HTTP). The scope guard runs before any request."""
     check_target(url, scope, authorized)
-    s = session or requests.Session()
+    s = session or net.Session()
     h = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json", **(headers or {})}
 
     def call(method: str, params: dict, msg_id: int) -> dict:

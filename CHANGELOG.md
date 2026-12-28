@@ -13,6 +13,10 @@ red instead of closing its alerts.
 
 ### Added
 
+- **`aisec recon harbor`** (collector `harbor-posture`, module `harbor`): the settings of a Harbor registry. Who can pull
+  without an account, which tags can be replaced by another image, whether images are scanned, signed and held back,
+  robot accounts that reach every project or never expire, webhooks and other registries in clear, and a sign-up page
+  open to anyone. Checked on Harbor 2.15 by acting as each kind of account. (#708)
 - **`aisec recon gitlab`** (collector `gitlab-posture`, module `gitlab`): the settings of GitLab projects and groups, on
   gitlab.com or on a server of your own. Who can push to the default branch, which branches receive the CI/CD variables
   that hold a secret, what the job token may do, which runners take the jobs of any branch, and the webhooks, mirrors,
@@ -27,11 +31,17 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **An account of `~/.netrc` replaced the token given to aisec**: when that file knew the server, or had a `default` line,
+  GitLab, GitHub, Hugging Face, a webhook or a model was asked with that account, and a site read as nobody was read with
+  it. aisec no longer reads the file; the proxy and the certificates of the environment are used as before. (#687)
 - **Vulnerabilities fixed years ago were counted against current releases of software written in Go**: 26 of the 41 found
   on Grafana 13.0.0, and the latest Gitea was critical, exploited in the wild and without a fix. The records of the Go
   database do not always give OSV the version of the fix; aisec now reads it where it is, in the same record or in the
-  GitHub advisory of the same flaw. What nobody says is fixed is still reported. When only the commit of a fix is known,
-  the advice names the commit, where it named a version that does not exist (`1.9.2-0.20260616...`). It concerns
+  GitHub advisory of the same flaw, and an advisory may give the last affected version instead (Harbor 2.15.5 was reported
+  for a flaw fixed in 2.13.1). What nobody says is fixed is still reported, and no longer as "no fix yet" when the
+  advisory only names none. The advice names the commit of a fix when nothing else is known, where it named a version that
+  does not exist (`1.9.2-0.20260616...`), and never a version older than the one in use (0.311.3 for a Prometheus
+  2.40.0). It concerns
   `aisec research versions`, `aisec research sbom` and the collectors that use them. (#687)
 - **aisec works on Windows beyond the inventory of a host.** Until now the CI had only run the inventory and the lookup of
   updates there. The test suite and the commands of the README were run on a real Windows machine, and what they showed is
@@ -159,7 +169,9 @@ red instead of closing its alerts.
   updates in their long-term editions). Their version is in another value of the registry, and the host was reported as
   not looked up. Found in the registry of Microsoft's own Windows 10 image. (#414)
 - The architecture of a Windows host is read from the registry: the text used until now is translated, and a Windows
-  10 or 11 in another language could be reported as not looked up. (#414)
+  10 or 11 in another language could be reported as not looked up. Checked with a real Windows 10 in French. (#414)
+- **A Windows 10 out of support is told how its updates come.** The advice was to install the newest update, which
+  Windows Update only offers to a host enrolled in the Extended Security Updates program since October 14, 2025. (#414)
 - **A Linux host without a firewall is reported on Ubuntu, and with Docker.** The service of ufw is active on every Ubuntu,
   enabled or not, and the chains Docker adds for its containers counted as a firewall: `host-no-firewall` could not
   fire there. aisec now reads whether ufw is enabled, and what the nftables rules do with what comes to the host. On an

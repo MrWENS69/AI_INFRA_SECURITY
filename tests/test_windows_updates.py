@@ -258,7 +258,7 @@ def test_the_client_says_what_it_is_and_asks_for_json(monkeypatch):
         asked.append((url, headers))
         return Answer()
 
-    monkeypatch.setattr(feeds.requests, "get", get)
+    monkeypatch.setattr(feeds.net, "get", get)
     index = msrc.MsrcClient().index()
     assert [e["id"] for e in index] == ["2026-Dec", "Dec-2026", "2026-Nov"]
     assert asked == [("https://api.msrc.microsoft.com/cvrf/v3.0/updates",
@@ -443,6 +443,45 @@ def test_a_windows_10_is_matched_from_what_its_registry_says(release, build, pro
     assert (os_["version"], os_["build"], os_["installation_type"]) == (release, build, "Client")
     assert os_["architecture"] is None and wu.product_name(os_) == product       # Get-ComputerInfo was not there to answer
     assert wu.product_name({**os_, "processor_architecture": "x86"}) == product.replace("x64-based", "32-bit")
+
+
+def _windows_10() -> dict:
+    from aisec.collectors.host import windows
+
+    real = json.loads((FIXTURES / "host" / "windows-10-registry.json").read_text(encoding="utf-8"))["22H2"]
+    return windows.parse({"format": "aisec-windows-raw/1", "version": {"ok": True, "value": real["version"]},
+                          "system": {"ok": True, "value": real["system"]}}, "pc", 1)
+
+
+def test_a_real_windows_10_in_french_is_matched():
+    """Its name and its architecture are in the language of the system: "Professionnel", "64 bits"."""
+    os_ = _windows_10()["os"]
+    assert (os_["name"], os_["architecture"], os_["product_type"]) == ("Windows 10 Professionnel", "64 bits", "WorkStation")
+    assert (os_["version"], os_["build"], os_["installation_type"]) == ("22H2", "19045.6466", "Client")
+    assert wu.product_name(os_) == "Windows 10 Version 22H2 for x64-based Systems"
+    assert wu.product_name({**os_, "processor_architecture": None}) == "Windows 10 Version 22H2 for x64-based Systems"
+
+
+def test_a_windows_10_out_of_support_is_told_how_its_updates_come():
+    """Told to install an update that Windows Update does not offer, its owner is not helped."""
+    class December:                         # what the documents say of this product: one vulnerability of the month
+        def index(self):
+            return [{"id": "2026-Dec"}]
+
+        def month(self, entry):
+            return {"products": {"1": "Windows 10 Version 22H2 for x64-based Systems"}, "rows": [
+                {"cve": "CVE-2026-105519", "kb": "5143583", "build": "10.0.19045.7943", "products": ["1"], "subtype": "Security Update",
+                 "title": "IIS", "severity": {"1": "Critical"}, "impact": {}, "score": {"1": 9.8}, "cwes": [], "url": ""}]}
+
+    inv = _windows_10()
+    (finding,), _ = wu.host_findings(inv, December())
+    assert finding.remediation.startswith("Install KB5143583 (build 19045.7943)")
+    assert "ended on October 14, 2025" in finding.remediation and "Extended Security Updates program" in finding.remediation
+    # the long-term editions, whose support goes on, and what does not say its edition
+    for edition in ("EnterpriseS", "IoTEnterpriseS", "EnterpriseSN", None):
+        (finding,), _ = wu.host_findings({**inv, "os": {**inv["os"], "edition": edition}}, December())
+        assert "Extended Security Updates" not in finding.remediation, edition
+    assert not wu.extended_updates_only(_host("windows-11")["os"])          # its registry says "Windows 10 Enterprise"
 
 
 def test_the_architecture_does_not_depend_on_the_language_of_the_system():

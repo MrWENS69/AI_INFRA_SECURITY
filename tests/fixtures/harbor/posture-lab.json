@@ -1,0 +1,300 @@
+{
+ "format": "aisec-harbor-posture",
+ "server": "harbor.example.com",
+ "collected_at": "2026-12-27T23:43:28+00:00",
+ "instance": {
+  "software": "harbor",
+  "version": "2.15.5"
+ },
+ "settings": {
+  "auth_mode": "db_auth",
+  "self_registration": true,
+  "project_creation_restriction": "everyone"
+ },
+ "scan_schedule": "None",
+ "registries": [
+  {
+   "name": "clear",
+   "type": "harbor",
+   "url": "http://nginx:8080",
+   "insecure": true,
+   "has_credential": true
+  }
+ ],
+ "robots": [
+  {
+   "id": 3,
+   "name": "robot$all",
+   "level": "system",
+   "disable": false,
+   "duration": -1,
+   "expires_at": -1,
+   "permissions": [
+    {
+     "kind": "project",
+     "namespace": "*",
+     "access": [
+      "repository:push",
+      "repository:pull"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "name": "robot$audit",
+   "level": "system",
+   "disable": false,
+   "duration": 30,
+   "expires_at": 1801007007,
+   "permissions": [
+    {
+     "kind": "system",
+     "namespace": "/",
+     "access": [
+      "registry:list",
+      "scan-all:read",
+      "system-volumes:read",
+      "garbage-collection:read",
+      "garbage-collection:list",
+      "purge-audit:read",
+      "purge-audit:list",
+      "jobservice-monitor:list",
+      "scanner:read",
+      "scanner:list",
+      "label:read",
+      "security-hub:read",
+      "security-hub:list",
+      "audit-log:list",
+      "preheat-instance:read",
+      "preheat-instance:list",
+      "project:list",
+      "replication-policy:read",
+      "replication-policy:list",
+      "replication:read",
+      "replication:list",
+      "replication-adapter:list",
+      "registry:read",
+      "catalog:read",
+      "quota:read",
+      "quota:list",
+      "robot:read",
+      "robot:list",
+      "user:read",
+      "user:list",
+      "ldap-user:list",
+      "user-group:read",
+      "user-group:list"
+     ]
+    },
+    {
+     "kind": "project",
+     "namespace": "*",
+     "access": [
+      "log:list",
+      "project:read",
+      "metadata:read",
+      "metadata:list",
+      "repository:read",
+      "repository:list",
+      "artifact:read",
+      "artifact:list",
+      "scan:read",
+      "sbom:read",
+      "tag:list",
+      "accessory:list",
+      "artifact-addition:read",
+      "scanner:read",
+      "preheat-policy:read",
+      "preheat-policy:list",
+      "immutable-tag:list",
+      "notification-policy:read",
+      "notification-policy:list",
+      "tag-retention:read",
+      "tag-retention:list",
+      "label:read",
+      "label:list",
+      "quota:read",
+      "robot:read",
+      "robot:list",
+      "export-cve:read",
+      "member:read",
+      "member:list"
+     ]
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "name": "as-created",
+   "settings": {
+    "public": "false"
+   },
+   "repositories": 1,
+   "proxy_cache": false,
+   "immutable_tags": [],
+   "webhooks": [],
+   "robots": []
+  },
+  {
+   "name": "cache",
+   "settings": {
+    "public": "false"
+   },
+   "repositories": 0,
+   "proxy_cache": true,
+   "immutable_tags": [],
+   "webhooks": [],
+   "robots": []
+  },
+  {
+   "name": "gate",
+   "settings": {
+    "public": "true",
+    "auto_scan": "false",
+    "prevent_vul": "true",
+    "severity": "low"
+   },
+   "repositories": 2,
+   "proxy_cache": false,
+   "immutable_tags": [],
+   "webhooks": [],
+   "robots": []
+  },
+  {
+   "name": "library",
+   "settings": {
+    "public": "true"
+   },
+   "repositories": 0,
+   "proxy_cache": false,
+   "immutable_tags": [],
+   "webhooks": [],
+   "robots": []
+  },
+  {
+   "name": "set-right",
+   "settings": {
+    "public": "false",
+    "auto_scan": "true",
+    "prevent_vul": "true",
+    "severity": "high",
+    "enable_content_trust_cosign": "true"
+   },
+   "repositories": 3,
+   "proxy_cache": false,
+   "immutable_tags": [
+    {
+     "disabled": false,
+     "tags": [
+      "matches **"
+     ],
+     "repositories": [
+      "repoMatches **"
+     ]
+    }
+   ],
+   "webhooks": [
+    {
+     "id": 3,
+     "name": "tls",
+     "enabled": true,
+     "targets": [
+      {
+       "url": "https://hooks.example.com/in",
+       "skip_cert_verify": false
+      }
+     ]
+    }
+   ],
+   "robots": [
+    {
+     "id": 2,
+     "name": "robot$set-right+deploy",
+     "level": "project",
+     "disable": false,
+     "duration": 30,
+     "expires_at": 1801006410,
+     "permissions": [
+      {
+       "kind": "project",
+       "namespace": "set-right",
+       "access": [
+        "repository:pull"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "set-wrong",
+   "settings": {
+    "public": "true",
+    "auto_scan": "false",
+    "prevent_vul": "false"
+   },
+   "repositories": 1,
+   "proxy_cache": false,
+   "immutable_tags": [],
+   "webhooks": [
+    {
+     "id": 2,
+     "name": "no-verify",
+     "enabled": true,
+     "targets": [
+      {
+       "url": "https://hooks.example.com/in",
+       "skip_cert_verify": true
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "clear",
+     "enabled": true,
+     "targets": [
+      {
+       "url": "http://hooks.example.com/in",
+       "skip_cert_verify": true
+      }
+     ]
+    }
+   ],
+   "robots": [
+    {
+     "id": 1,
+     "name": "robot$set-wrong+ci",
+     "level": "project",
+     "disable": false,
+     "duration": -1,
+     "expires_at": -1,
+     "permissions": [
+      {
+       "kind": "project",
+       "namespace": "set-wrong",
+       "access": [
+        "repository:push",
+        "repository:pull",
+        "artifact:delete"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strangers",
+   "settings": {
+    "public": "true"
+   },
+   "repositories": 1,
+   "proxy_cache": false,
+   "immutable_tags": [],
+   "webhooks": [],
+   "robots": []
+  }
+ ],
+ "unreadable": []
+}

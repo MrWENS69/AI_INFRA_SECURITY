@@ -59,6 +59,21 @@ def test_a_flaw_fixed_years_ago_is_not_counted():
     assert set(ids(RANCHER)) == {"GHSA-mc24-7m59-4q5p"}
 
 
+def test_a_range_without_an_end_is_closed_by_the_github_advisory():
+    harbor = "pkg:golang/github.com/goharbor/harbor@v{}"
+    # GO-2025-3825 has a range that starts at 2.4.0-rc1.1 and never ends; GitHub: until 2.11.2, then fixed in 2.12.4 and 2.13.1
+    found = ids(harbor.format("2.15.5"))
+    assert set(found) == {"GHSA-hj7x-hmf2-hc2p"} and not found["GHSA-hj7x-hmf2-hc2p"].fix_available
+    assert found["GHSA-hj7x-hmf2-hc2p"].remediation == (
+        "No fix is named. The last version known to be affected is 2.15.0: check whether v2.15.5 still is")
+    assert set(ids(harbor.format("2.12.1"))) == {"GHSA-f9vc-vf3r-pqqq"}
+    # MinIO names its releases by a date: the Go database only has them in custom_ranges, GitHub has the commits
+    assert ids("pkg:golang/github.com/minio/minio@v0.0.0-20250907161309-07c3a429bfed") == {}
+    finding, = versions.correlate([{"format": "aisec-harbor-posture", "server": "harbor.example.com", "instance": {
+        "software": "harbor", "version": "2.15.5"}}], OsvClient(session=Recorded()))["findings"]
+    assert "1 advisory names no fixed version" in finding["remediation"]
+
+
 def test_an_advisory_that_github_does_not_have_or_cannot_give():
     gitea, only_there = "pkg:golang/code.gitea.io/gitea@v28.5.0", "GHSA-263q-5cv3-xq9g"
     assert ids(gitea) == {} and set(ids(gitea, missing=only_there)) == {only_there}
@@ -92,6 +107,10 @@ def test_gitea_has_two_module_names():
     ([[("introduced", "0"), ("fixed", "0.0.0-20250101000000-0123456789ab")]], "1.0.0", False),
     ([[("introduced", "0"), ("fixed", "0.0.0-20250101000000-0123456789ab")]], "0.0.0-20250201000000-0123456789ab", True),
     ([[("introduced", "0"), ("fixed", "2025-01")]], "3.0", False), ([], "1.0.0", False),
+    ([[("introduced", "1.0"), ("last_affected", "1.5")], [("introduced", "2.0"), ("fixed", "2.1")]], "2.2", True),
+    ([[("introduced", "1.0"), ("last_affected", "1.5")], [("introduced", "2.0"), ("fixed", "2.1")]], "1.5", False),
+    ([[("introduced", "1.0"), ("last_affected", "1.5")], [("introduced", "2.0"), ("fixed", "2.1")]], "1.6", False),
+    ([[("introduced", "2.0"), ("last_affected", "2.5")], [("introduced", "1.0"), ("fixed", "1.9")]], "3.0", False),
 ])
 def test_when_a_version_is_fixed(events, version, fixed):
     assert _is_fixed([[{k: v} for k, v in r] for r in events], version) is fixed

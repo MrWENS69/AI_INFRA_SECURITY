@@ -28,6 +28,7 @@ import requests
 from aisec.collectors.base import Context, register
 from aisec.collectors.cloud import azure_clouds
 from aisec.collectors.cloud.entra import EntraRecon
+from aisec.core import net
 from aisec.core.inventory import write_inventory
 from aisec.core.targets import program
 from aisec.paths import FORMAT
@@ -122,7 +123,7 @@ class AzureRecon:
         self.base = (endpoint or arm).rstrip("/")
         self.endpoint = endpoint
         self.token = token if token is not None else ("" if endpoint else access_token(arm))
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.timeout = timeout
         # Microsoft Entra ID through Microsoft Graph: its own token (another audience); the lab serves both APIs
         self.entra = EntraRecon(endpoint=endpoint, token=graph_token, session=self.session, timeout=timeout,

@@ -177,6 +177,9 @@ collect:
   #   api: https://<your Gitea or Forgejo server>
   #   organizations: [<organization>]   # token from GITEA_TOKEN; repos: [<owner>/<name>] reads one by one
   #   every_hours: 24
+  # - kind: harbor-posture      # Harbor registry settings: public projects, mutable tags, scans, signatures, robot accounts
+  #   api: https://<your Harbor server>   # account from HARBOR_USERNAME and HARBOR_PASSWORD; projects: [<project>] reads fewer
+  #   every_hours: 24
   # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
   #   inventories_from: [recon-k8s, recon-host]
   #   days: 30

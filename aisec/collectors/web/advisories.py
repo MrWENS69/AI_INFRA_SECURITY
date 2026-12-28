@@ -20,6 +20,7 @@ from pathlib import Path
 
 import requests
 
+from aisec.core import net
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories, version_key
 from aisec.core.models import Finding, Severity
 from aisec.core.osv import OsvClient
@@ -37,7 +38,7 @@ class WpVulnerability:
 
     def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None,
                  timeout: float = 30, max_age: float = 86400):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.cache = Path(cache_dir) if cache_dir else None
         self.timeout, self.max_age = timeout, max_age
 

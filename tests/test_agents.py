@@ -485,7 +485,7 @@ def test_a_posture_finding_is_not_answered_with_the_fix_of_a_leaked_secret():
     for source, rule in (("recon-vault", "vault-audit-disabled"), ("github-posture", "gh-secret-scanning-off"),
                          ("github-posture", "gh-deploy-key-write"), ("prowler", "secretsmanager_automatic_rotation_enabled"),
                          ("recon-gcp", "gcp-metadata-secret"), ("gitlab-posture", "gl-variable-unprotected"),
-                         ("gitea-posture", "gitea-variable-secret")):
+                         ("gitea-posture", "gitea-variable-secret"), ("harbor-posture", "harbor-robot-no-expiry")):
         p = fix(source, rule)
         assert "exposed secret" not in p.title and any("Enable an audit device" in s for s in p.steps), (source, p.title)
     for source, rule in (("semgrep", "hardcoded-aws-key"), ("trivy", "aws-access-key-id"), ("gitleaks", "x"),

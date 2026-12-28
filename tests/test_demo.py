@@ -88,7 +88,7 @@ def test_the_demo_waits_for_the_emulator_the_guide_starts_in_the_background(monk
         if isinstance(answer, Exception):
             raise answer
 
-    monkeypatch.setattr(demo.requests, "get", get)
+    monkeypatch.setattr(demo.net, "get", get)
     monkeypatch.setattr(demo.time, "sleep", lambda seconds: None)
     out = io.StringIO()
     demo._wait_for_the_emulator("http://127.0.0.1:15000", out)
@@ -104,7 +104,7 @@ def test_no_emulator_is_said_with_the_line_that_starts_it(monkeypatch, capsys):
     def refuse(url, timeout):
         raise requests.ConnectionError("refused")
 
-    monkeypatch.setattr(demo.requests, "get", refuse)
+    monkeypatch.setattr(demo.net, "get", refuse)
     with pytest.raises(NothingThere, match="moto_server -H 127.0.0.1 -p 15000"):
         demo._wait_for_the_emulator("http://127.0.0.1:15000", io.StringIO(), patience=0)
 

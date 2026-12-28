@@ -3190,9 +3190,12 @@ What the build alone does not tell is said, not guessed:
   ARM64-based Systems"). Checked on a real Windows 11 machine, and for Server Core in Microsoft's container
   image of Windows Server 2022 and 2025, whose registry gives the installation type "Server Core" (an image, not
   an installed machine: its firewall, its shares and Defender do not answer, and are reported as not looked at).
-  Windows 10 was read in the registry of Microsoft's images of 1809 and 20H2: before 20H2 the version is in
-  `ReleaseId`. The architecture is the registry's value, the same in every language. The inventory script itself has not
-  run on a Windows 10 nor on a 32-bit Windows;
+  Windows 10 was read in the registry of Microsoft's images of 1809 and 20H2 (before 20H2 the version is in
+  `ReleaseId`), and on a real 22H2 in French, whose name and architecture are translated: the architecture is taken from
+  the registry, the same in every language. The rest of the inventory has not run on a Windows 10, and nothing has been
+  read on a 32-bit Windows, whose values follow Microsoft's own texts;
+- the support of Windows 10 ended on October 14, 2025, except for its long-term editions (LTSC). Microsoft's documents
+  still list its updates, for the hosts enrolled in the Extended Security Updates program: the advice says so;
 - the other Microsoft products of the host (.NET, Office...) have their own builds: not looked at;
 - when Microsoft's API cannot be read, the host is reported as not looked up with the error and the
   command exits 2. The scheduled `version-match` collector fails its run in that case, which the always-on
@@ -5548,6 +5551,49 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 
 The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
+### Harbor registry settings (`aisec recon harbor`)
+
+Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own
+lets happen to its images. GET requests only, and no image is pulled.
+
+```bash
+export HARBOR_USERNAME='robot$audit' HARBOR_PASSWORD=...     # single quotes: the shell would replace $audit
+uv run aisec recon harbor --api https://harbor.example.com                    # every project the account sees
+uv run aisec recon harbor --api https://harbor.example.com --project shop
+uv run aisec run -i out/harbor-posture.json
+uv run aisec research versions out/harbor-posture.json                        # known vulnerabilities of your Harbor's version
+```
+
+The account to use is a **robot account of the system with the rights to list and read** (Administration > Robot
+Accounts), on the system and on all projects: it reads everything below and changes nothing.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `harbor-self-registration` | high / medium | anyone who reaches the server creates an account; high when every account can also create projects |
+| `harbor-robot-all-projects` | high | a robot account that can change the images of every project |
+| `harbor-robot-no-expiry` | medium / low | a robot account that never expires; low when it only reads |
+| `harbor-project-public` | medium | a project with images that anybody can pull |
+| `harbor-tag-mutable` | low | no immutability rule: whoever can push can put another image under a deployed tag |
+| `harbor-scan-off` | medium | images scanned neither when they are pushed nor on a schedule |
+| `harbor-vulnerable-allowed` | low | images are scanned, and can be pulled whatever was found |
+| `harbor-unsigned-allowed` | low | neither Cosign nor Notation signatures are asked for |
+| `harbor-webhook-http`, `harbor-webhook-unverified` | high / medium | a webhook over plain HTTP, or that does not verify the certificate of its receiver |
+| `harbor-registry-http`, `harbor-registry-unverified` | high / medium | images exchanged with another registry over plain HTTP, or without verifying its certificate |
+
+- **Harbor does not refuse a wrong password**: it answers with the public projects, as to anybody. aisec sees it, says it
+  and exits 2. Without any account, only what anybody sees is read.
+- **To an account that only reads, the API returns the Authorization header of a webhook and the token its address may
+  hold.** aisec copies named fields only, and those are not among them. The account is sent over https only.
+- A project without images has no finding on its images: `library`, which Harbor creates public, is empty at first.
+- `harbor-tag-mutable` asks for one immutability rule, and does not say which tags the rule leaves out.
+- What the account may not see is listed in one `harbor-posture-unreadable` finding, and exit code 2 says that nothing
+  could be read. Not read: the members of the projects, and the results of the scans.
+- Limit: 200 projects, and a finding says when there are more.
+
+The findings were checked on Harbor 2.15 by acting: images pulled as nobody, replaced under their tag as a developer, held
+back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
+collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 

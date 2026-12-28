@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 from aisec import settings
-from aisec.core import components
+from aisec.core import components, net
 
 
 @dataclass
@@ -92,7 +92,7 @@ def _extra(module: str, extra: str, area: str, what: str) -> Check:
 
 def _http(url: str, timeout: float = 3) -> bool:
     try:
-        return requests.get(url, timeout=timeout).status_code < 500
+        return net.get(url, timeout=timeout).status_code < 500
     except requests.RequestException:
         return False
 

@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 import requests
 
+from aisec.core import net
 from aisec.core.ai_packages import ai_category
 from aisec.core.models import Finding, Severity
 
@@ -80,7 +81,7 @@ def osv_severity(vulns: list[dict]) -> tuple[Severity, str]:
 class OsvClient:
     def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None,
                  timeout: float = 30):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.cache = Path(cache_dir) if cache_dir else None
         self.timeout = timeout
 
@@ -230,39 +231,69 @@ def _commit(version: str) -> str:
 def _is_fixed(ranges: list[list[dict]], version: str) -> bool:
     """Whether these ranges say that the flaw is fixed in this version: it is at a fix, or after, and in none of them.
     Not fixed, as far as they say: a version before the first one listed (an old branch that nobody looked at), one
-    after "last known affected", and a release of which they only give the commit of the fix."""
-    mine, fixed = _semver(version), False
+    after "last known affected" unless a later version has the fix, and a release of which they only give the commit of
+    the fix."""
+    mine, fixes, lasts = _semver(version), [], []
     for events in ranges:
         steps = [(_semver(at), what) for e in events for what, at in e.items()]
         if mine is None or any(key is None for key, _ in steps):
             return False
         if not _COMMIT.search(version) and any(_COMMIT.search(at) for e in events for at in e.values()):
             continue
+        passed = [step for step in sorted(steps) if step[0] <= mine]
+        if passed:
+            key, what = passed[-1]
+            if what == "introduced" or key == mine and what != "fixed":
+                return False
+            (fixes if what == "fixed" else lasts).append(key)
+    return bool(fixes) and max(fixes) > max(lasts, default=())
+
+
+def _ends_later(ranges: list[list[dict]], version: str) -> bool:
+    """Whether one of these ranges holds this version and says where it ends: that is precise, and this one is affected."""
+    mine = _semver(version)
+    for events in ranges:
+        steps = [(_semver(at), what) for e in events for what, at in e.items()]
+        if mine is None or any(key is None for key, _ in steps) or any(_COMMIT.search(at) for e in events for at in e.values()):
+            continue
         passed = [what for key, what in sorted(steps) if key <= mine]
-        if passed and passed[-1] != "fixed":
-            return False
-        fixed |= bool(passed)
-    return fixed
+        if passed and passed[-1] == "introduced" and any(key > mine for key, _ in steps):
+            return True
+    return False
+
+
+def _reviewed(group: list[dict], name: str, client: OsvClient) -> list[list[list[dict]]]:
+    """The ranges of the GitHub advisories of the same flaw."""
+    found = []
+    for alias in sorted({a for d in group for a in d.get("aliases") or [] if a.startswith("GHSA-")}):
+        try:
+            found.append(_ranges(client.vuln(alias), name))
+        except requests.HTTPError as exc:
+            if exc.response is None or exc.response.status_code != 404:     # not reviewed by GitHub: not in OSV
+                raise
+    return [ranges for ranges in found if ranges]
+
+
+def _last_known(group: list[dict], name: str, client: OsvClient) -> str:
+    """The last version that the GitHub advisories of the same flaw know to be affected, when they give one."""
+    lasts = [e["last_affected"] for ranges in _reviewed(group, name, client) for events in ranges for e in events
+             if _semver(e.get("last_affected") or "")]
+    return max(lasts, key=_semver, default="")
 
 
 def _fixed_elsewhere(group: list[dict], name: str, version: str, client: OsvClient) -> bool:
     """Whether these advisories of a Go module only match for want of the version of the fix. The Go database has
-    records whose ``ranges`` say "introduced: 0" and nothing more: OSV answers them for every later version. The fix is
-    in their ``custom_ranges``, that OSV does not match on, or only in the GitHub advisory of the same flaw. Measured on
-    Grafana 13.0.0: 26 of the 41 vulnerabilities OSV answers."""
+    records with a range that has no end ("introduced: 0" and nothing more): OSV answers them for every later version.
+    The end is in their ``custom_ranges``, that OSV does not match on, or only in the GitHub advisory of the same flaw.
+    Measured on Grafana 13.0.0: 26 of the 41 vulnerabilities OSV answers."""
     if any(not str(d.get("id")).startswith("GO-") for d in group):
         return False                                 # another database says that this version is affected
     said = [_ranges(d, name) for d in group]
-    if any("fixed" in e for ranges in said for events in ranges for e in events):
-        return all(_is_fixed(ranges, version) for ranges in said)
-    others = []
-    for alias in sorted({a for d in group for a in d.get("aliases") or [] if a.startswith("GHSA-")}):
-        try:
-            others.append(_ranges(client.vuln(alias), name))
-        except requests.HTTPError as exc:
-            if exc.response is None or exc.response.status_code != 404:     # not reviewed by GitHub: not in OSV
-                raise
-    others = [ranges for ranges in others if ranges]
+    if all(_is_fixed(ranges, version) for ranges in said):
+        return True
+    if any(_ends_later(ranges, version) for ranges in said):
+        return False
+    others = _reviewed(group, name, client)
     return bool(others) and all(_is_fixed(ranges, version) for ranges in others)
 
 
@@ -309,6 +340,9 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
             # Grafana 13.0.0 was told to upgrade to 1.9.2-0.20260616075434-82ef13993059
             commits = [] if _COMMIT.search(version) else [v for v in fixed if _COMMIT.search(v)]
             fixed = [v for v in fixed if v not in commits]
+            if kind == "golang":        # Prometheus 2.40.0 was told to upgrade to 0.311.3: the fix of another branch
+                fixed = [v for v in fixed if (_semver(v) or ()) > (_semver(version) or ())]
+            last = _last_known(group, name, client) if kind == "golang" and not fixed and not commits else ""
             lead = next((d for d in group if d["id"] == primary), group[0])
             title = lead.get("summary") or (lead.get("details") or primary).split("\n")[0][:150]
             findings.append(Finding(
@@ -324,6 +358,9 @@ def osv_findings(purls: Iterable[str], client: OsvClient, location: str = "sbom"
                              f"Upgrade {name} to a fixed version ({', '.join(fixed)})" if fixed else
                              f"Upgrade {name} to a release that has the fix: commit {_commit(commits[-1])}. Its advisory "
                              "does not name the release" if commits else
+                             f"No fix is named. The last version known to be affected is {last}: "
+                             + (f"check whether {version} still is" if (_semver(version) or ()) > _semver(last) else
+                                "a later one may have it") if last else
                              "No fixed version published yet: mitigate or replace the package"),
                 cves=[i for i in all_ids if i.startswith("CVE-")],
                 cwes=sorted({c for d in group for c in (d.get("database_specific") or {}).get("cwe_ids") or []}),

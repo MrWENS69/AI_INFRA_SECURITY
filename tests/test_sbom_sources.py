@@ -59,7 +59,7 @@ shutil.copy(src, out)
 def fake_osv(monkeypatch):
     from test_research import FakeOsv
 
-    monkeypatch.setattr("aisec.collectors.images.research.requests.Session", FakeOsv)
+    monkeypatch.setattr("aisec.core.net.Session", FakeOsv)
 
 
 def _cfg(tmp_path, collectors):

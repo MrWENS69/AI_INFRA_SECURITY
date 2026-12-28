@@ -45,12 +45,8 @@ def http_fetch(token: str | None, ca_cert: str | None = None, timeout: int = 30,
     return forge.http_fetch(token, "aisec-gitea-posture", "X-Total-Count", ca_cert, timeout, sleep)
 
 
-class GiteaPosture(forge.Reader):
+class GiteaPosture(forge.CountedReader):
     page_size = "limit=50"      # the most a server gives by default (MAX_RESPONSE_ITEMS)
-
-    def next_page(self, header: str | None, page: str, read: int) -> str | None:
-        """The header is the number of items there are in all; a list that comes whole has none."""
-        return str(int(page) + 1) if header and header.isdigit() and int(header) > read else None
 
     def _hooks(self, path: str) -> list[dict] | None:
         hooks = self.get(path, many=True)

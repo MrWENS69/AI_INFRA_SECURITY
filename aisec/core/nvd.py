@@ -16,6 +16,7 @@ from pathlib import Path
 
 import requests
 
+from aisec.core import net
 from aisec.core.advisories import version_key
 from aisec.core.feeds import NVD_URL, parse_nvd
 from aisec.core.models import Severity
@@ -28,7 +29,7 @@ _BOUNDS = ("versionStartIncluding", "versionStartExcluding", "versionEndIncludin
 class NvdClient:
     def __init__(self, session: requests.Session | None = None, cache_dir: str | Path | None = None,
                  api_key: str | None = None, timeout: float = 90, sleep=time.sleep, now=time.time):
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.cache = Path(cache_dir) if cache_dir else None
         self.api_key = api_key if api_key is not None else os.environ.get("NVD_API_KEY", "")
         self.timeout, self.sleep, self.now = timeout, sleep, now

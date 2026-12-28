@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 import requests
 
+from aisec.core import net
 from aisec.core.llm import LLM, NoLLM, extract_json
 from aisec.core.models import Finding, Severity
 from aisec.core.scope import check_target
@@ -127,7 +128,7 @@ class ApiFuzzer:
         self.ops = operations
         self.llm = llm or NoLLM()
         self.timeout = timeout
-        self.session = requests.Session()
+        self.session = net.Session()
         self._send = send or self._http
         self.attempts = 0
         self.unanswered = 0         # requests that got no HTTP answer at all (connection refused, timeout...)

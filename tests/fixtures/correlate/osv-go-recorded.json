@@ -1,5 +1,5 @@
 {
- "_comment": "Real answers of api.osv.dev, read on 27 December 2026: only the fields aisec reads. Grafana and Rancher: a selection.",
+ "_comment": "Real answers of api.osv.dev, read on 27 December 2026: only the fields aisec reads. Grafana, Rancher, MinIO and Harbor 2.12.1: a selection.",
  "querybatch": {
   "pkg:golang/code.gitea.io/gitea@v28.5.0": [
    "GO-2025-4261",
@@ -27,6 +27,16 @@
   "pkg:golang/github.com/rancher/rancher@v2.9.0": [
    "GO-2026-4393",
    "GO-2024-2771"
+  ],
+  "pkg:golang/github.com/goharbor/harbor@v2.15.5": [
+   "GO-2025-3825",
+   "GO-2026-4845"
+  ],
+  "pkg:golang/github.com/goharbor/harbor@v2.12.1": [
+   "GO-2025-3825"
+  ],
+  "pkg:golang/github.com/minio/minio@v0.0.0-20250907161309-07c3a429bfed": [
+   "GO-2025-3495"
   ]
  },
  "vulns": {
@@ -985,6 +995,419 @@
        ]
       }
      ]
+    }
+   ]
+  },
+  "GO-2025-3825": {
+   "id": "GO-2025-3825",
+   "summary": "Harbor repository description page has Cross-site Scripting vulnerability in github.com/goharbor/harbor",
+   "aliases": [
+    "BIT-harbor-2025-32019",
+    "CVE-2025-32019",
+    "GHSA-f9vc-vf3r-pqqq"
+   ],
+   "database_specific": {
+    "review_status": "UNREVIEWED",
+    "url": "https://pkg.go.dev/vuln/GO-2025-3825"
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {
+      "custom_ranges": [
+       {
+        "events": [
+         {
+          "introduced": "0"
+         },
+         {
+          "fixed": "2.4.0-rc1.0.20250421072404-a13a16383a41"
+         }
+        ],
+        "type": "ECOSYSTEM"
+       }
+      ]
+     },
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2025-3825.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {
+      "custom_ranges": [
+       {
+        "events": [
+         {
+          "introduced": "2.4.0-rc1.1"
+         }
+        ],
+        "type": "ECOSYSTEM"
+       }
+      ]
+     },
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2025-3825.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "2.12.0-rc1+incompatible"
+        },
+        {
+         "fixed": "2.12.4-rc1+incompatible"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {},
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2025-3825.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "2.13.0-rc1+incompatible"
+        },
+        {
+         "fixed": "2.13.1-rc1+incompatible"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {},
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2025-3825.json"
+     }
+    }
+   ]
+  },
+  "GO-2026-4845": {
+   "id": "GO-2026-4845",
+   "summary": "Harbor allows the use of the default password for web UI login in github.com/goharbor/harbor",
+   "aliases": [
+    "BIT-harbor-2026-4404",
+    "CVE-2026-4404",
+    "GHSA-hj7x-hmf2-hc2p"
+   ],
+   "database_specific": {
+    "review_status": "UNREVIEWED",
+    "url": "https://pkg.go.dev/vuln/GO-2026-4845"
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {},
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2026-4845.json"
+     }
+    }
+   ]
+  },
+  "GO-2025-3495": {
+   "id": "GO-2025-3495",
+   "summary": "MinIO SFTP authentication bypass due to improperly trusted SSH key in github.com/minio/minio",
+   "aliases": [
+    "CVE-2025-27414",
+    "GHSA-wc79-7x8x-2p58"
+   ],
+   "database_specific": {
+    "review_status": "UNREVIEWED",
+    "url": "https://pkg.go.dev/vuln/GO-2025-3495"
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/minio/minio",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/minio/minio"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        }
+       ]
+      }
+     ],
+     "ecosystem_specific": {
+      "custom_ranges": [
+       {
+        "events": [
+         {
+          "introduced": "RELEASE.2024-06-06T09-36-42Z"
+         },
+         {
+          "fixed": "RELEASE.2025-02-28T09-55-16Z"
+         }
+        ],
+        "type": "ECOSYSTEM"
+       }
+      ]
+     },
+     "database_specific": {
+      "source": "https://vuln.go.dev/ID/GO-2025-3495.json"
+     }
+    }
+   ]
+  },
+  "GHSA-f9vc-vf3r-pqqq": {
+   "id": "GHSA-f9vc-vf3r-pqqq",
+   "summary": "Harbor repository description page has Cross-site Scripting vulnerability",
+   "aliases": [
+    "BIT-harbor-2025-32019",
+    "CVE-2025-32019",
+    "GO-2025-3825"
+   ],
+   "database_specific": {
+    "github_reviewed_at": "2025-07-23T14:40:05Z",
+    "nvd_published_at": "2025-07-23T21:15:26Z",
+    "cwe_ids": [
+     "CWE-79"
+    ],
+    "severity": "MODERATE",
+    "github_reviewed": true
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "2.12.0-rc1"
+        },
+        {
+         "fixed": "2.12.4-rc1"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2025/07/GHSA-f9vc-vf3r-pqqq/GHSA-f9vc-vf3r-pqqq.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "2.13.0-rc1"
+        },
+        {
+         "fixed": "2.13.1-rc1"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2025/07/GHSA-f9vc-vf3r-pqqq/GHSA-f9vc-vf3r-pqqq.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "2.4.0-rc1.1"
+        },
+        {
+         "last_affected": "2.11.2"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2025/07/GHSA-f9vc-vf3r-pqqq/GHSA-f9vc-vf3r-pqqq.json"
+     }
+    },
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.4.0-rc1.0.20250421072404-a13a16383a41"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2025/07/GHSA-f9vc-vf3r-pqqq/GHSA-f9vc-vf3r-pqqq.json"
+     }
+    }
+   ]
+  },
+  "GHSA-hj7x-hmf2-hc2p": {
+   "id": "GHSA-hj7x-hmf2-hc2p",
+   "summary": "Harbor allows the use of the default password for web UI login",
+   "aliases": [
+    "BIT-harbor-2026-4404",
+    "CVE-2026-4404",
+    "GO-2026-4845"
+   ],
+   "database_specific": {
+    "severity": "CRITICAL",
+    "github_reviewed": true,
+    "github_reviewed_at": "2026-03-25T20:10:56Z",
+    "nvd_published_at": "2026-03-23T15:16:35Z",
+    "cwe_ids": [
+     "CWE-1393",
+     "CWE-798"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/goharbor/harbor",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/goharbor/harbor"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "last_affected": "2.15.0"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/03/GHSA-hj7x-hmf2-hc2p/GHSA-hj7x-hmf2-hc2p.json"
+     }
+    }
+   ]
+  },
+  "GHSA-wc79-7x8x-2p58": {
+   "id": "GHSA-wc79-7x8x-2p58",
+   "summary": "MinIO allows an SFTP authentication bypass due to improperly trusted SSH key",
+   "aliases": [
+    "CVE-2025-27414",
+    "GO-2025-3495"
+   ],
+   "database_specific": {
+    "nvd_published_at": "2025-02-28T21:15:27Z",
+    "cwe_ids": [
+     "CWE-287"
+    ],
+    "severity": "MODERATE",
+    "github_reviewed": true,
+    "github_reviewed_at": "2025-03-03T19:56:58Z"
+   },
+   "affected": [
+    {
+     "package": {
+      "name": "github.com/minio/minio",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/minio/minio"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0.0.0-20240605075113-91e1487de457"
+        },
+        {
+         "fixed": "0.0.0-20250227184332-4c71f1b4ec0f"
+        }
+       ]
+      }
+     ],
+     "database_specific": {
+      "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2025/03/GHSA-wc79-7x8x-2p58/GHSA-wc79-7x8x-2p58.json"
+     }
     }
    ]
   }

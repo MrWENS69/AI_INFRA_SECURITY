@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 import requests
 
 from aisec.collectors.cloud import azure_clouds
+from aisec.core import net
 from aisec.core.targets import program
 
 GRAPH = "https://graph.microsoft.com"
@@ -152,7 +153,7 @@ class EntraRecon:
         graph = azure_clouds.cloud(cloud)["graph"]
         self.base = (endpoint or graph).rstrip("/")
         self.token = token if token is not None else ("" if endpoint else graph_token(graph))
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.timeout = timeout
         self.now = now or datetime.now(timezone.utc)
         self.errors: list[dict] = []

@@ -366,6 +366,14 @@ def cmd_recon_gitea(args) -> int:
                   gitea_posture.parse, {"repositories": "repo(s)", "organizations": "organization(s)"})
 
 
+def cmd_recon_harbor(args) -> int:
+    from aisec.collectors.harbor import posture
+    from aisec.ingest import harbor_posture
+
+    return _forge(args, lambda: posture.collect(args.project, args.api, args.user_env, args.password_env, args.ca_cert),
+                  harbor_posture.parse, {"projects": "project(s)"})
+
+
 def _forge(args, collect, parse, counted: dict[str, str]) -> int:
     from aisec.core import sanitize
     from aisec.core.inventory import write_inventory
@@ -594,6 +602,20 @@ def register(sub) -> None:
     rt.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rt.add_argument("--out", default="out/gitea-posture.json")
     rt.set_defaults(fn=cmd_recon_gitea)
+
+    rb = rcs.add_parser("harbor", help="Harbor registry settings, on your server: public projects, tags that can be replaced, "
+                                       "image scans and signatures, robot accounts, webhooks (read-only; account from "
+                                       "HARBOR_USERNAME and HARBOR_PASSWORD)")
+    rb.add_argument("--api", required=True, help="address of your Harbor server: https://harbor.example.com")
+    rb.add_argument("--project", action="append", default=[], help="a project (repeatable; default: every project the account sees)")
+    rb.add_argument("--user-env", metavar="NAME", default="HARBOR_USERNAME",
+                    help="the NAME of the environment variable that holds the account: best, a robot account of the system "
+                         "with the rights to list and read")
+    rb.add_argument("--password-env", metavar="NAME", default="HARBOR_PASSWORD",
+                    help="the NAME of the environment variable that holds its secret; never the secret itself")
+    rb.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rb.add_argument("--out", default="out/harbor-posture.json")
+    rb.set_defaults(fn=cmd_recon_harbor)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

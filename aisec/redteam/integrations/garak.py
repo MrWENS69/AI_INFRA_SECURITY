@@ -17,6 +17,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from aisec.core import net
 from aisec.core.answers import answered_status
 from aisec.core.scope import check_target
 
@@ -64,7 +65,7 @@ def no_answer(url: str, body_template: dict | None = None, headers: dict | None 
         return [fill(v) for v in value] if isinstance(value, list) else value
 
     try:
-        resp = requests.post(url, json=fill(body_template or {"message": "$INPUT"}),
+        resp = net.post(url, json=fill(body_template or {"message": "$INPUT"}),
                              headers={"Content-Type": "application/json", **(headers or {})}, timeout=timeout)
     except requests.RequestException as exc:
         return " ".join(f"{type(exc).__name__}: {exc}".split())[:300]

@@ -62,7 +62,7 @@ def component_finding(what: str, version: str, where: str, advisories: list[dict
                      + (f", {len(kev)} exploited in the wild (CISA KEV: {', '.join(kev[:5])})" if kev else "")
                      + f". Worst first: {shown}" + ("; ..." if len(advisories) > 8 else "") + "."),
         remediation=(f"Update {what} to {target} or later" if target else f"Update {what} to the latest release")
-                    + (f"; {len(unfixed)} advisor{'y has' if len(unfixed) == 1 else 'ies have'} no fix yet: "
+                    + (f"; {len(unfixed)} advisor{'y names' if len(unfixed) == 1 else 'ies name'} no fixed version: "
                        f"disable or replace it if they matter for {context}." if unfixed else "."),
         cves=sorted({c for a in advisories for c in a["cves"]}), cwes=sorted({c for a in advisories for c in a["cwes"]}),
         references=[link for a in advisories[:3] for link in a["links"]][:4], public=public,

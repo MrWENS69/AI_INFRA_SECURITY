@@ -23,6 +23,7 @@ from email.message import EmailMessage
 
 import requests
 
+from aisec.core import net
 from aisec.core.drift import DriftReport
 from aisec.core.models import Assessment, Finding
 from aisec.core.sanitize import slack
@@ -105,7 +106,7 @@ class NotifyAgent:
 
     def __init__(self, env: dict | None = None, session: requests.Session | None = None):
         self.env = env if env is not None else dict(os.environ)
-        self.session = session or requests.Session()
+        self.session = session or net.Session()
         self.transports = [SlackTransport(self.env, self.session), WebhookTransport(self.env, self.session),
                            EmailTransport(self.env)]
 

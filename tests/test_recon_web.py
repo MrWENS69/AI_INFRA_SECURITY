@@ -86,7 +86,7 @@ def test_scope_guard_and_collector(tmp_path, monkeypatch):
 
     assert main(["recon", "web", "--url", "https://203.0.113.10/", "--out", str(tmp_path / "w.json")]) == 2
     monkeypatch.setattr("aisec.collectors.web.recon.tls_facts", lambda *a, **k: {"reachable": False, "protocols": {}})
-    monkeypatch.setattr("aisec.collectors.web.recon.requests.Session", lambda: FakeSite(catch_all=False))
+    monkeypatch.setattr("aisec.core.net.Session", lambda: FakeSite(catch_all=False))
     cfg = Config(kb_path=str(tmp_path / "kb.db"), out_dir=str(tmp_path / "out"), inbox=str(tmp_path / "in"),
                  intel_dir=str(tmp_path / "intel"), collect=[
                      {"kind": "recon-web", "name": "lab", "urls": ["https://shop.lab/"]},

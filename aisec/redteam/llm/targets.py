@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 
 import requests
 
+from aisec.core import net
 from aisec.core.answers import answered_status
 from aisec.core.scope import check_target
 
@@ -151,7 +152,7 @@ class HttpTarget:
         self.headers = headers or {}
         self.timeout = timeout
         self.name = name or url
-        self.session = requests.Session()
+        self.session = net.Session()
 
     def send(self, message: str, context: str | None = None, *, tool_result: str | None = None,
              history: list[tuple[str, str]] | None = None, session: str | None = None) -> TargetResponse:
@@ -228,7 +229,7 @@ class OpenAIChatTarget:
             body["tools"] = self.tools
         start = time.perf_counter()
         try:
-            resp = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+            resp = net.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
             resp.raise_for_status()
         except requests.RequestException as exc:
             return TargetResponse(status=getattr(getattr(exc, "response", None), "status_code", 0) or 0,
@@ -247,7 +248,7 @@ class OpenAIChatTarget:
         body = {"model": self.model, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 5,
                 "logprobs": True, "top_logprobs": 2}
         try:
-            resp = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+            resp = net.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
         except requests.RequestException as exc:
             return None, f"{type(exc).__name__}: {exc}"[:200]
         if resp.status_code in (400, 422):          # the fields are refused: they are not given
@@ -281,7 +282,7 @@ class OpenAIChatTarget:
             if number is not None:
                 body["logit_bias"] = {str(number): 100}
             try:
-                resp = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+                resp = net.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
                 if number is not None and resp.status_code in (400, 422):       # refused together
                     return False, f"the API refuses the two fields together (HTTP {resp.status_code})"
                 resp.raise_for_status()

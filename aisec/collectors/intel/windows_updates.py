@@ -68,6 +68,15 @@ def product_name(os_: dict | None) -> str | None:
     return None
 
 
+def extended_updates_only(os_: dict) -> bool:
+    """Whether the updates of this host come from the Extended Security Updates program alone: a Windows 10 whose edition
+    is not a long-term one (EnterpriseS, IoTEnterpriseS), since the end of its support on 14 October 2025. The
+    documents go on listing its updates, and Windows Update does not offer them to a host outside the program: seen on
+    a real Windows 10 whose last update was of November 2025 (#414)."""
+    edition = str(os_.get("edition") or "")
+    return bool(re.match(r"^Windows 10\b", str(os_.get("name") or "")) and edition and "EnterpriseS" not in edition)
+
+
 def build(text) -> tuple[int, int] | None:
     """("20348", "6019") of "20348.6019" (a host) or of "10.0.20348.6019" (a fixed build): its last two numbers."""
     parts = str(text or "").split(".")
@@ -165,6 +174,10 @@ def host_findings(inv: dict, client: MsrcClient | None, kev: set[str] | None = N
         if result["newest"]:
             f.remediation = (f"Install KB{result['newest']['kb']} (build {result['newest']['build']}), the newest update "
                              f"Microsoft's documents list for {result['product']}, or a later one.")
+            if extended_updates_only(os_):
+                f.remediation += (" The support of Windows 10 ended on October 14, 2025: this update only comes with "
+                                  "Microsoft's Extended Security Updates program. Enrol the host in it, or move it to "
+                                  "Windows 11.")
         f.description += (f" Told from the build of the host against the fixed build Microsoft publishes for each "
                           f"vulnerability, over {len(result['months'])} monthly document(s) "
                           f"({', '.join(result['months'][:6])}{', ...' if len(result['months']) > 6 else ''}).")

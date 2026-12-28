@@ -14,9 +14,8 @@ import re
 from pathlib import Path
 from typing import Callable
 
-import requests
-
 from aisec.collectors.base import Context, as_list, register
+from aisec.core import net
 from aisec.core.models import findings_document
 from aisec.ingest import hf_repo as hf_parser
 
@@ -40,7 +39,7 @@ def parse_ref(ref: str) -> tuple[str, str | None]:
 
 
 def http_fetch(token: str | None = None, timeout: int = 30) -> Fetch:
-    session = requests.Session()
+    session = net.Session()
     session.headers["User-Agent"] = "aisec-hf-models"
     if token:
         session.headers["Authorization"] = f"Bearer {token}"
