@@ -5,11 +5,38 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
-**What changes for a deployment**: the alerts in GitHub code scanning. They move from line 1 to the line of the MCP
-server, the setting or the job they are about, and a rule has one description instead of the title of its first
-finding: GitHub may show some of them once as closed and opened again. `aisec scan training` no longer reports files
-that are written another way than in their record. A CI job that exports with a wrong `--root` turns
-red instead of closing its alerts.
+## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
+
+Helm chart 0.3.43 (appVersion 0.8.0).
+
+**In short**
+
+- **The places where code, images, packages and models are kept**: GitLab, Gitea and Forgejo, Azure DevOps, Bitbucket;
+  Harbor, the image registries of AWS, Azure, Google Cloud and GitHub; Nexus, Artifactory; MLflow, Weights & Biases. Who
+  can read or replace something without being one of yours, and what does not hold.
+- **Attacks on AI read in the logs you have**: who found your model servers, who copied the weights of a model, a chat
+  history changed by somebody else, a model hub used as a mailbox, who runs models on Vertex AI.
+- **Attack paths go through hosts**, from a port the internet reaches to root or SYSTEM, and on to the cloud account.
+- **aisec works on Windows** beyond the inventory of a host, and `aisec watch` can run for months.
+- Around sixty fixes, many of them from tests on real machines.
+
+**What changes for a deployment**
+
+- The alerts in GitHub code scanning move from line 1 to the line of the MCP server, the setting or the job they are
+  about, and a rule has one description instead of the title of its first finding: GitHub may show some of them once as
+  closed and opened again.
+- A CI job that exports with a wrong `--root` turns red instead of closing its alerts.
+- `aisec recon github` ends with 2, no longer 0, when nothing of the repositories could be read.
+- `aisec approvals list` gets shorter at the first run: the fixes whose problem is solved, or that aisec no longer proposes,
+  are withdrawn. What somebody approved, refused or applied stays.
+- `aisec mcp-gateway` no longer passes on what it cannot check, such as an answer nobody asked for.
+- `host-no-firewall` may appear on Ubuntu, and on hosts with Docker, where it could not fire.
+- On Amazon EKS, GKE Dataplane V2 and K3s, a pod may no longer be reported as reachable: the component that enforces
+  its policies is now recognized.
+- `aisec scan training` no longer reports files that are written another way than in their record.
+
+**Not run on a real account**: Azure DevOps, Bitbucket, Weights & Biases, the image registries of the clouds and the
+logs of Vertex AI. They are written from the vendors' definitions; a report from somebody who has one is welcome.
 
 ### Added
 
@@ -78,9 +105,6 @@ red instead of closing its alerts.
 - **`aisec recon github` ended with 0 when nothing could be read** (a mistyped name, a token that may not see the repository):
   it now says so and ends with 2, like the other commands, and the collector `github-posture` is reported as failed. A CI
   job that relied on it turns red. (#687)
-- **The commands that read a forge or a registry waited without a word when the server asked them to slow down**, up to four
-  minutes for a request. The wait is said, it lasts what the server asks, and one that would be for nothing (GitLab may ask
-  for an hour) is not made. (#687)
 - The branch of a pull request merged by a workflow (Dependabot's) no longer stays behind: `branch-cleanup.yml` looks for
   such branches four times a day.
 - **`aisec recon aws` stopped when a role or a user was deleted while it ran.** It is left out, with a line that says so. (#687)

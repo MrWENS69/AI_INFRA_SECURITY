@@ -1,6 +1,6 @@
 # Field testing: what has never run on a real system
 
-Everything below works on the local labs and in CI (more than 2,100 tests, on real Windows and Linux machines and
+Everything below works on the local labs and in CI (more than 3,000 tests, on real Windows and Linux machines and
 on real clusters). What has not happened yet is a run on your systems, and every time aisec met a real
 system so far (a real API server, real Docker / Podman, real models, real scanner output, a real Windows build) it
 found bugs the labs hid. These tests are in order of value; each one says what to run, what to expect, what to send
@@ -17,7 +17,7 @@ commands run without it.
 | 2. A real GCP project or Azure subscription | #221 |
 | 3. A real Kubernetes cluster, 4. a Linux server, 7. the MCP gateway, 8. the exports, 9. `aisec watch` | #1 |
 | 5. A Windows machine | #1 |
-| 10. Cloud logs | #583 |
+| 10. Cloud logs, 11. a training run, 13. where your code, images and models are kept | #1 |
 
 ## What to send back, and what never to send
 
@@ -45,6 +45,9 @@ uv run aisec run -i out/aws.json
 **Expect**: one inventory line (instances, roles, users, buckets, databases, functions...), then the attack paths
 (or none), the fixes that cut the most paths, and a report. A setting the role is not allowed to read should show
 as unknown or as an error, never as "missing": tell me if it does.
+
+**Image registries too, since v0.8.0**: Amazon ECR here, Google Artifact Registry and Azure Container Registry in test 2. They
+have only run on emulators: is a repository said to be public, or open to another account, really so?
 
 **Check**: for each path, is every step true in the console? Is an obvious path missing (a public bucket, an admin
 user without MFA, an instance with IMDSv1 and an admin role)? Any traceback.
@@ -75,7 +78,7 @@ should show as not looked at or as an error, never as "nothing there": tell me i
 **Check**: is every step of a path true in the console? Is an obvious path missing (a service account with a key
 and Owner, a public address on a machine with a powerful identity)? Any traceback, and how long it took.
 
-**One more thing a GCP project can settle (ticket #583)**: the reader of the Vertex AI audit logs stands on one
+**One more thing a GCP project can settle**: the reader of the Vertex AI audit logs stands on one
 published entry of a real call. No published entry was found for a deployed model, a changed setting or a refused
 call. If you use Vertex AI, run the command of test 10 on your entries: if aisec says it found no call to a model and
 there are some, send back **the value of `protoPayload.methodName` only**. Nothing else of the entry.
@@ -232,7 +235,7 @@ Or deploy it with `deploy/` (container image and systemd timer, see the guide).
 **Check after 3 to 7 days**: still running, no collector stuck in error, the trend in the report makes sense (new /
 resolved), notifications useful rather than noisy (how many per day), size of `data/aisec.db`.
 
-## 10. Cloud logs, if you run models in a cloud - ticket #583
+## 10. Cloud logs, if you run models in a cloud
 
 **Why**: the rules on cloud logs stand on the vendors' documentation and on recorded examples. Some techniques
 have no rule at all because no real record was available.
@@ -282,3 +285,31 @@ uv run aisec guard eval --guard layered
 ```
 
 Enough labelled real inputs (a few hundred) is what retraining or recalibrating the classifier would need.
+
+## 13. Where your code, images, packages and models are kept
+
+**Why**: these commands came with v0.8.0. GitLab, Gitea, Harbor, Nexus, Artifactory (free edition) and MLflow were checked on
+real servers started for that, never on one that a team uses. **Azure DevOps, Bitbucket and Weights & Biases have never
+run on a real account**: they are written from the vendors' definitions, and are the most useful here.
+
+Take a token that only reads and does not last; the section of each command in the
+[guide](GETTING-STARTED.md) names its scopes.
+
+```bash
+export AZURE_DEVOPS_TOKEN=...
+uv run aisec recon azure-devops --api https://dev.azure.com/<organization> --project <project>
+export BITBUCKET_TOKEN=...
+uv run aisec recon bitbucket --workspace <workspace> --repo <repository>
+export WANDB_API_KEY=...
+uv run aisec recon wandb --entity <team>
+export GITLAB_TOKEN=...
+uv run aisec recon gitlab --project <group>/<project>
+uv run aisec run -i out/azure-devops-posture.json
+```
+
+**Expect**: GET requests only (Weights & Biases is asked by queries that change nothing), one line of what was read, then the
+findings. What the token may not read is listed in one `...-posture-unreadable` finding, never taken for a pass.
+
+**Check and send back**: a finding that the settings page contradicts, a setting you know is wrong and that is not
+reported, any part listed as unreadable although the token has the scope, any traceback. Rule names and counts are
+enough: no name of a project, no address.
