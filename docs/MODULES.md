@@ -52,6 +52,7 @@ writes one.
 | [`gitea`](#gitea) | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server | `gitea-posture` | read-only | - |
 | [`harbor`](#harbor) | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server | `harbor-posture` | read-only | - |
 | [`mlflow`](#mlflow) | who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server | `mlflow-posture` | read-only | - |
+| [`nexus`](#nexus) | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server | `nexus-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -693,6 +694,26 @@ collect:
   - kind: mlflow-posture
     api: https://<your MLflow server>   # every model the account sees
     # models: [<model>]
+    every_hours: 24
+```
+
+## nexus
+
+**Sonatype Nexus Repository settings.** What is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server.
+
+- Collectors: `nexus-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable nexus`
+- Reads `NEXUS_USERNAME`: the account that reads: the server shows its settings to an account only. Least permission: a role with nx-repository-admin-*-*-read, nx-repository-view-*-*-browse, nx-settings-read, nx-users-read, nx-roles-read, nx-privileges-read, nx-capabilities-read.
+- Reads `NEXUS_PASSWORD`: its password. Least permission: none of its own.
+
+`config.d/79-nexus.yaml`:
+
+```yaml
+collect:
+  - kind: nexus-posture
+    api: https://<your Nexus server>   # every repository the account sees
+    # repos: [<repository>]
     every_hours: 24
 ```
 
