@@ -28,7 +28,7 @@ from aisec.core import taxonomy, vex
 from aisec.core.drift import DriftAgent
 from aisec.core.feedback import Feedback
 from aisec.core.intel import ThreatIntel
-from aisec.core.kb import KnowledgeBase
+from aisec.core.kb import WITHDRAWN, KnowledgeBase
 from aisec.core.llm import get_llm
 from aisec.core.models import Finding, Proposal, Severity
 from aisec.core.notify import NotifyAgent
@@ -366,8 +366,10 @@ class Orchestrator:
         written: set[str] = set()  # the same policy text proposed for several findings is written once
         said = self.kb.proposal_statuses()
         news = 0
+        proposed: dict[int, set[str]] = {}
         for p in proposals:
             pid = self.kb.save_proposal(run_id, p)
+            proposed.setdefault(pid, set()).add(p.fingerprint)
             before = said.get((p.fingerprint, p.title)) or said.get(("", p.title))
             if before != p.status:               # the audit trail has the others already, unchanged
                 news += 1
@@ -382,7 +384,13 @@ class Orchestrator:
             header = (f"# {p.title}\n# proposal {pid} - {'REQUIRES APPROVAL' if p.destructive else 'non-destructive'}\n"
                       f"# verify: {p.verify}\n# dry-run first: custodian run --dryrun -s out/custodian <this file>\n")
             (folder / f"{pid:04d}-{_slug(p.title)}.{ext}").write_text(header + p.policy + "\n", encoding="utf-8")
-        self.kb.log(run_id, "remediation", "proposed", {"proposals": len(proposals), "new_or_changed": news})
+        withdrawn = self.kb.withdraw_proposals(run_id, proposed)
+        for gone in withdrawn:
+            self.kb.log(run_id, "remediation", WITHDRAWN, gone)
+            for file in (self.out / "proposals" / "pending").glob(f"{gone['proposal_id']:04d}-*"):
+                file.unlink()                    # written by an earlier run; `aisec approvals show` still has the policy
+        self.kb.log(run_id, "remediation", "proposed", {"proposals": len(proposals), "new_or_changed": news,
+                                                        "withdrawn": len(withdrawn)})
 
     # ------------------------------------------------------------------
     def watch(self, interval: float = 3600, max_cycles: int | None = None, sleep: Callable[[float], None] = time.sleep,

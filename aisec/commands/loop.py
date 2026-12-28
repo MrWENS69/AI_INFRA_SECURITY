@@ -240,7 +240,7 @@ def cmd_dashboard(args) -> int:
 
 
 def cmd_approvals(args) -> int:
-    from aisec.core.kb import KnowledgeBase
+    from aisec.core.kb import APPLIED, KnowledgeBase
     from aisec.core.sanitize import terminal
 
     kb = KnowledgeBase(args.kb)
@@ -269,8 +269,9 @@ def cmd_approvals(args) -> int:
               file=sys.stderr)
         return 2
     except ValueError as exc:
-        print(f"{exc}: nothing was changed. What undoes an applied fix is a rollback "
-              f"(`aisec approvals rollback {args.id}` for a Kubernetes fix)", file=sys.stderr)
+        undo = (f" What undoes an applied fix is a rollback (`aisec approvals rollback {args.id}` for a Kubernetes fix)"
+                if (kb.get_proposal(args.id) or {}).get("status") in APPLIED else "")
+        print(f"{exc}: nothing was changed.{undo}", file=sys.stderr)
         return 2
     print(f"proposal {args.id} {'approved' if args.action == 'approve' else 'rejected'} by {args.by}")
     return 0

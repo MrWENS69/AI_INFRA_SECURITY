@@ -70,6 +70,11 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **A fix that nothing asks for any more no longer waits for an approval.** Once a problem was solved, the run said "0
+  fix(es) waiting for approval" and `aisec approvals list` still listed its fix, which could be approved: the list only
+  ever grew. A fix is withdrawn when its problem is solved, when its risk is accepted, or when aisec proposes another one
+  for it: after an update from v0.7.9, "revoke and rotate the exposed secret" no longer waits beside the right fix of a
+  setting of Vault. What was not read again keeps waiting, and what a person decided stays. (#687)
 - **`aisec recon github` ended with 0 when nothing could be read** (a mistyped name, a token that may not see the repository):
   it now says so and ends with 2, like the other commands, and the collector `github-posture` is reported as failed. A CI
   job that relied on it turns red. (#687)

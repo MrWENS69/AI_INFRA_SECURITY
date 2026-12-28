@@ -9,7 +9,7 @@ from aisec import collect, ingest
 from aisec.core.drift import DriftReport
 from aisec.core.intel import ThreatIntel
 from aisec.core.kb import KnowledgeBase
-from aisec.core.models import Finding, Severity
+from aisec.core.models import Finding, Proposal, Severity
 from aisec.core.notify import NotifyAgent
 from aisec.core.triage import TriageAgent
 from aisec.orchestrator import Config, Orchestrator
@@ -496,3 +496,102 @@ def test_a_posture_finding_is_not_answered_with_the_fix_of_a_leaked_secret():
                          ("github-posture", "gh-secret-alert")):
         p = fix(source, rule)
         assert p.title.startswith("Revoke and rotate the exposed secret") and p.destructive, (source, p.title)
+
+
+def _solved(tmp_path, fixtures, *codes):
+    """The Prowler report of the fixtures, where the checks in ``codes`` (all without any) pass now."""
+    report = json.loads((fixtures / "prowler-ocsf.json").read_text())
+    for check in report:
+        if not codes or check["metadata"]["event_code"] in codes:
+            check["status_code"] = "PASS"
+    (tmp_path / "solved").mkdir(exist_ok=True)
+    (tmp_path / "solved" / "prowler-ocsf.json").write_text(json.dumps(report))
+    return tmp_path / "solved" / "prowler-ocsf.json"
+
+
+def test_a_fix_nothing_asks_for_any_more_is_withdrawn(tmp_path, fixtures, capsys):
+    """Measured on an upgraded knowledge base: the run said "0 fix(es) waiting for approval" once everything was solved,
+    `aisec approvals list` still listed the three fixes, and one could be approved."""
+    from aisec.cli import main
+
+    o = _always_on(tmp_path)
+    waiting = lambda: {p["id"] for p in o.kb.proposals("pending-approval")}  # noqa: E731
+    files = lambda: sorted(p.name for p in (tmp_path / "out" / "proposals" / "pending").iterdir())  # noqa: E731
+    first = o.run_cycle([fixtures / "prowler-ocsf.json"])
+    before, written = waiting(), files()
+    assert len(before) == first.summary["proposals"]["pending_approval"] == len(written) == 3
+    decided = min(before)
+    o.kb.decide(decided, approve=True, who="wens")
+    o.run_cycle([fixtures / "semgrep.json"])
+    others = waiting() - before
+    assert waiting() - others == before - {decided} and set(written) <= set(files())       # not read: they still wait
+
+    second = o.run_cycle([_solved(tmp_path, fixtures)])
+    assert second.summary["proposals"]["pending_approval"] == 0 and waiting() == others
+    states = {p["id"]: p["status"] for p in o.kb.proposals()}
+    assert states[decided] == "approved"                                                   # a decision is left as it is
+    assert {states[i] for i in before - {decided}} == {"withdrawn"}
+    assert set(files()) & set(written) == {n for n in written if n.startswith(f"{decided:04d}-")}
+    assert sum(e["action"] == "withdrawn" for e in o.kb.events()) == 2
+
+    late = str(max(before))
+    for action in ("approve", "reject"):
+        assert main(["approvals", action, late, "--kb", str(tmp_path / "kb.db"), "--by", "wens"]) == 2
+        said = capsys.readouterr()
+        assert said.out == "" and f"proposal {late} was withdrawn" in said.err and "rollback" not in said.err
+    assert main(["approvals", "show", late, "--kb", str(tmp_path / "kb.db")]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "withdrawn"
+
+    o.run_cycle([fixtures / "prowler-ocsf.json"])                                          # the problem is back
+    assert waiting() - others == before - {decided} and set(written) <= set(files())
+
+
+def test_the_fix_of_an_earlier_version_does_not_wait_beside_the_new_one(tmp_path, fixtures):
+    """v0.7.9 proposed to revoke a secret for a setting of Vault; the next version proposes something else for it."""
+    o = _always_on(tmp_path)
+    o.run_cycle([fixtures / "prowler-ocsf.json"])
+    row = o.kb.proposals("pending-approval")[0]
+    data = dict(json.loads(row["data"]), title="Revoke and rotate the exposed secret", policy="", policy_kind="process")
+    o.kb.db.execute("UPDATE proposals SET title = ?, data = ?, policy_kind = 'process' WHERE id = ?",
+                    (data["title"], json.dumps(data), row["id"]))
+    o.run_cycle([fixtures / "prowler-ocsf.json"])
+    states = {p["title"]: p["status"] for p in o.kb.proposals() if p["fingerprint"] == row["fingerprint"]}
+    assert states == {"Revoke and rotate the exposed secret": "withdrawn", row["title"]: "pending-approval"}
+
+
+def test_an_accepted_risk_has_no_fix_that_waits(tmp_path, fixtures):
+    o = _always_on(tmp_path)
+    o.run_cycle([fixtures / "prowler-ocsf.json"])
+    row = o.kb.proposals("pending-approval")[0]
+    o.kb.set_status(row["fingerprint"], "accepted-risk")
+    o.run_cycle([fixtures / "prowler-ocsf.json"])
+    assert o.kb.get_proposal(row["id"])["status"] == "withdrawn" and len(o.kb.proposals("pending-approval")) == 2
+
+
+def test_a_shared_fix_waits_as_long_as_one_of_its_problems_does(tmp_path):
+    kb = KnowledgeBase(str(tmp_path / "kb.db"))
+    finding = lambda n: Finding(source="prowler", rule_id="r", title=n, severity=Severity.HIGH, resource=n)  # noqa: E731
+    fix = lambda f: Proposal(f.fingerprint, f"Fix {f.title}", "", policy_kind="custodian", policy="one policy",  # noqa: E731
+                             destructive=True, status="pending-approval")
+    a, b = finding("a"), finding("b")
+
+    def run(read, open_ones):
+        run_id = kb.start_run(["x"])
+        kb.record_findings(run_id, read)
+        for f in (a, b):
+            kb.set_status(f.fingerprint, "open" if f in open_ones else "resolved")
+        proposed = {}
+        for f in read:
+            proposed.setdefault(kb.save_proposal(run_id, fix(f)), set()).add(f.fingerprint)
+        return [g["proposal_id"] for g in kb.withdraw_proposals(run_id, proposed)]
+
+    data = lambda: kb.get_proposal(1)  # noqa: E731
+    assert run([a, b], [a, b]) == [] and data()["also_for"] == ["Fix b"] and len(kb.proposals()) == 1
+    assert run([a], [a, b]) == [] and data()["also_for"] == ["Fix b"]       # b was not read: the fix is still for it too
+    assert run([], [b]) == [] and data()["status"] == "pending-approval"    # a is solved, b was not read
+    assert run([a], [a]) == [] and data()["also_for"] == []                 # b is solved
+    assert run([a, b], [a, b]) == [] and data()["also_for"] == ["Fix b"]
+    old = {k: v for k, v in data().items() if k not in ("also", "id", "decided_by")}      # as v0.7.9 wrote it
+    kb.db.execute("UPDATE proposals SET data = ? WHERE id = 1", (json.dumps(old),))
+    assert run([], [b]) == [] and data()["also_for"] == ["Fix b"]           # whose fix it is too is not known: it waits
+    assert run([], []) == [1] and data()["status"] == "withdrawn"

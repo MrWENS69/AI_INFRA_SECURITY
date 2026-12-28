@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS events (
 
 
 APPLIED = ("applied-verified", "applied-unverified")       # the states of a proposal whose fix is in place
+WITHDRAWN = "withdrawn"         # it waited for a decision, and nothing asks for it any more
 
 
 @contextmanager
@@ -281,29 +282,63 @@ class KnowledgeBase:
     # ---- proposals / approvals -------------------------------------------
     def save_proposal(self, run_id: int, p: Proposal) -> int:
         with self.tx() as db:
-            existing = db.execute("SELECT id, status FROM proposals WHERE fingerprint = ? AND title = ?",
+            existing = db.execute("SELECT id, status, data FROM proposals WHERE fingerprint = ? AND title = ?",
                                   (p.fingerprint, p.title)).fetchone()
             if existing:
                 # keep human decisions; refresh the content otherwise
                 if existing["status"] in ("approved", "rejected"):
                     p.status = existing["status"]
+                data, old = dict(p.__dict__), json.loads(existing["data"])
+                if p.policy and old.get("policy") == p.policy:      # it is still the fix of the others it was for
+                    data.update({key: old[key] for key in ("also_for", "also") if key in old})
                 db.execute("UPDATE proposals SET run_id = ?, data = ?, status = ? WHERE id = ?",
-                           (run_id, json.dumps(p.__dict__), p.status, existing["id"]))
+                           (run_id, json.dumps(data), p.status, existing["id"]))
                 return int(existing["id"])
             if p.policy:  # the same fix for several findings (e.g. one step shared by two attack paths): one proposal
                 for row in db.execute("SELECT id, data FROM proposals WHERE policy_kind = ? AND fingerprint != ? "
                                       "AND status = 'pending-approval'", (p.policy_kind, p.fingerprint)).fetchall():
                     data = json.loads(row["data"])
                     if data.get("policy") == p.policy:
-                        also = data.setdefault("also_for", [])
-                        if p.title not in also:
-                            also.append(p.title)
+                        titles, also = data.setdefault("also_for", []), data.setdefault("also", {})
+                        if p.title not in titles or also.get(p.fingerprint) != p.title:
+                            titles += [] if p.title in titles else [p.title]
+                            also[p.fingerprint] = p.title
                             db.execute("UPDATE proposals SET data = ? WHERE id = ?", (json.dumps(data), row["id"]))
                         return int(row["id"])
             cur = db.execute(
                 "INSERT INTO proposals (run_id, fingerprint, title, policy_kind, destructive, status, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (run_id, p.fingerprint, p.title, p.policy_kind, int(p.destructive), p.status, json.dumps(p.__dict__)))
             return int(cur.lastrowid)
+
+    def withdraw_proposals(self, run_id: int, proposed: dict[int, set[str]]) -> list[dict]:
+        """Withdraw the fixes that wait for a decision and that nothing asks for any more: the problem is solved, its
+        risk was accepted, or its fix is now another one. ``proposed``: the proposals this run made, each with the
+        fingerprints of the findings it made them for. A finding that is still open and that the run did not read keeps
+        its fix waiting, and so does a finding an older version did not name. What a person decided is left as it is.
+        Returns what was withdrawn."""
+        unread = {r[0] for r in self.db.execute(
+            "SELECT fingerprint FROM findings WHERE status = 'open' "
+            "AND fingerprint NOT IN (SELECT fingerprint FROM run_findings WHERE run_id = ?)", (run_id,))}
+        gone = []
+        with self.tx() as db:
+            for row in db.execute("SELECT id, fingerprint, title, data FROM proposals "
+                                  "WHERE status = 'pending-approval'").fetchall():
+                data, wanted = json.loads(row["data"]), proposed.get(row["id"], set()) | unread
+                also = data.get("also") or {}
+                titles = data.get("also_for") or []
+                unnamed = [t for t in titles if t not in also.values()] if unread else []
+                still = {fp: title for fp, title in also.items() if fp in wanted}
+                if row["fingerprint"] in wanted or still or unnamed:
+                    left = [t for t in titles if t in still.values() or t in unnamed]
+                    if left != titles or still != also:
+                        data.update(also=still, also_for=left)
+                        db.execute("UPDATE proposals SET data = ? WHERE id = ?", (json.dumps(data), row["id"]))
+                    continue
+                data["status"] = WITHDRAWN
+                db.execute("UPDATE proposals SET status = ?, data = ? WHERE id = ?",
+                           (WITHDRAWN, json.dumps(data), row["id"]))
+                gone.append({"proposal_id": row["id"], "title": row["title"]})
+        return gone
 
     def proposal_statuses(self) -> dict[tuple[str, str], str]:
         """(fingerprint, title) -> status of every proposal. One that shares the fix of another has no row of its own,
@@ -326,8 +361,9 @@ class KnowledgeBase:
 
     def decide(self, proposal_id: int, approve: bool, who: str, via: str | None = None) -> None:
         """A person approves or refuses a proposal. ``KeyError`` when there is no such proposal; ``ValueError`` when
-        it was already applied: its state says what was done, and a refusal would not undo it (#425). ``via`` names
-        where the decision was taken when it is not the command line; the audit trail keeps it."""
+        it was already applied: its state says what was done, and a refusal would not undo it (#425); or when it was
+        withdrawn: nothing asks for it any more. ``via`` names where the decision was taken when it is not the command
+        line; the audit trail keeps it."""
         status = "approved" if approve else "rejected"
         with self.tx() as db:
             row = db.execute("SELECT status, data FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
@@ -336,6 +372,9 @@ class KnowledgeBase:
             if row["status"] in APPLIED:
                 raise ValueError(f"proposal {proposal_id} is {row['status']}: it was applied, and a decision would not "
                                  "undo it")
+            if row["status"] == WITHDRAWN:
+                raise ValueError(f"proposal {proposal_id} was withdrawn: the problem it was for is solved or accepted, "
+                                 "or its fix is now another one")
             data = json.loads(row["data"])
             data["status"] = status
             db.execute("UPDATE proposals SET status = ?, data = ?, decided_by = ?, decided_at = ? WHERE id = ?",

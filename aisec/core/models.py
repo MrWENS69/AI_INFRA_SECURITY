@@ -145,7 +145,7 @@ class Proposal:
     destructive: bool = False   # changes or removes live resources / access
     verify: str = ""
     explanation: str = ""       # optional LLM-written explanation
-    status: str = "proposed"    # proposed | auto-approved | pending-approval | approved | rejected
+    status: str = "proposed"    # proposed | auto-approved | pending-approval | approved | rejected | withdrawn
 
     @property
     def requires_approval(self) -> bool:
