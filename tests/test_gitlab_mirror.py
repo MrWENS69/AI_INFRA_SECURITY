@@ -1,8 +1,9 @@
-"""The script of the GitLab mirror (.github/workflows/gitlab-mirror.yml), run against a GitHub and a GitLab that answer from
+"""The script of the GitLab mirror (scripts/gitlab_mirror.py), run against a GitHub and a GitLab that answer from
 memory: a version is copied, what is there already is not written again, and a busy GitLab is waited for."""
 import io
 import json
 import re
+import sys
 import urllib.error
 import urllib.parse
 
@@ -10,9 +11,10 @@ import pytest
 import yaml
 from conftest import ROOT
 
+sys.path.insert(0, str(ROOT / "scripts"))
+import gitlab_mirror  # noqa: E402
+
 WORKFLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "gitlab-mirror.yml").read_text(encoding="utf-8"))
-[RUN] = [s["run"] for s in WORKFLOW["jobs"]["sync-releases-and-catalog"]["steps"] if "<<'PY'" in s.get("run", "")]
-SCRIPT = re.search(r"<<'PY'\n(.*)\nPY\b", RUN, re.S)[1]
 GITLAB = "https://gitlab.example.com/api/v4"
 
 
@@ -70,7 +72,7 @@ def run(monkeypatch):
         for name, value in {"GITLAB_TOKEN": "t", "GH_TOKEN": "g", "EVENT_NAME": event, "RELEASE_TAG": tag, "GITLAB_MIRROR_PROJECT_ID": "1",
                             "GITLAB_CATALOG_PROJECT_ID": "2", "GITLAB_API": GITLAB, "GITHUB_REPOSITORY": "o/r"}.items():
             monkeypatch.setenv(name, value)
-        exec(compile(SCRIPT, "gitlab-mirror.yml", "exec"), {"__name__": "__main__"})
+        assert gitlab_mirror.main() == 0
         return written, waited
     return go
 
@@ -113,3 +115,18 @@ def test_a_gitlab_that_stays_busy_fails(run):
 def test_one_release_by_its_event(run):
     written, _ = run([release("2.0.0"), release("1.0.0")], [], event="release", tag="v1.0.0")
     assert [(p, b["tag_name"]) for _, p, b in written] == [("/projects/1/releases", "v1.0.0")]      # an old one is no catalog version
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hostname", "http://gitlab.example.com/api/v4/projects"])
+def test_an_address_that_is_not_https_is_refused(url):
+    with pytest.raises(SystemExit, match="not an https address"):
+        gitlab_mirror.request(url, headers={"PRIVATE-TOKEN": "t"})
+
+
+def test_the_workflow_runs_the_script_with_all_that_it_reads():
+    steps = WORKFLOW["jobs"]["sync-releases-and-catalog"]["steps"]
+    [step] = [s for s in steps if "gitlab_mirror.py" in s.get("run", "")]
+    given = {*WORKFLOW["env"], *step["env"], "GITHUB_REPOSITORY"}
+    script = (ROOT / "scripts" / "gitlab_mirror.py").read_text(encoding="utf-8")
+    assert set(re.findall(r"""os\.environ(?:\.get\(|\[)['"](\w+)""", script)) <= given
+    assert any(s.get("uses", "").startswith("actions/checkout@") for s in steps[:steps.index(step)])
