@@ -3,7 +3,7 @@
 | Risk | How aisec checks it |
 |---|---|
 | MCP servers given to agents: unpinned packages, secrets in configs, poisoned or changing tool descriptions, auto-approved tools | `aisec scan mcp`; the MCP gateway (`aisec mcp-gateway`) only passes approved tools, screens tool results, stops calls that carry secrets out, and asks the user before the calls you choose (`--confirm`); Cisco's MCP scanner results are read too (`aisec run -i`) |
-| The files that instruct coding agents (instruction files, settings and hooks, MCP servers) changed, hold text a reviewer cannot see, or send the agent to an address for its orders (this last one: first release after v0.7.9) | `aisec scan agent-config`, against a state you approved ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#the-files-that-instruct-coding-agents-against-an-approved-state-aisec-scan-agent-config)) |
+| The files that instruct coding agents (instruction files, settings and hooks, MCP servers) changed, hold text a reviewer cannot see, or send the agent to an address for its orders | `aisec scan agent-config`, against a state you approved ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#the-files-that-instruct-coding-agents-against-an-approved-state-aisec-scan-agent-config)) |
 | Hidden instructions in documents a RAG pipeline or an agent reads (CSS, comments, invisible Unicode, five languages besides English; office documents, PDF, the metadata of images and, with an OCR engine, the text they show) | `aisec scan docs` |
 | Model files that run code when loaded (pickle, PyTorch, joblib, NumPy) | `aisec scan model` (never loads them) |
 | A Hugging Face repository before it is loaded: the Hub's scanner verdicts, pickles, custom code, and which part of a model changed since last time | `aisec scan model hf:<org>/<name>` ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#hugging-face-repositories-before-loading-them-hf)) |
@@ -15,12 +15,12 @@
 | Exposed model servers, Ray, Jupyter, MLflow, LiteLLM, vector databases | `aisec recon k8s`, `aisec recon host`, `aisec recon web` |
 | A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log); who ran which model on Google Vertex AI (Google Cloud Audit Logs) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
 | Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
-| A key of your LLM gateway whose requests no longer say who asks, as behind a relay that shares or resells it | the `llm-gateway-log` collector on the log of LiteLLM (first release after v0.7.9) |
-| Somebody on the Internet who found a model server, a notebook or an agent of yours, or who tries the names of webhooks | the `access-log` collector on the log of nginx, Apache, Caddy, Traefik, Ollama or uvicorn (first release after v0.7.9) |
-| The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI (first release after v0.7.9) |
-| A repository of the Hugging Face Hub used as a mailbox for the orders and the results of a piloted program | the `hub-proxy-log` collector on the log of a web proxy that opens TLS (first release after v0.7.9) |
-| The weights of a model copied from a Linux server, or somebody who looks for them | the `linux-audit-log` collector on the log of auditd, with one audit rule on the folders of the models (first release after v0.7.9) |
-| A fine-tuned model whose answers give away a secret of its training data as a whole: who the patients were, where the texts came from | `aisec fuzz training-data` (first release after v0.7.9) |
+| A key of your LLM gateway whose requests no longer say who asks, as behind a relay that shares or resells it | the `llm-gateway-log` collector on the log of LiteLLM |
+| Somebody on the Internet who found a model server, a notebook or an agent of yours, or who tries the names of webhooks | the `access-log` collector on the log of nginx, Apache, Caddy, Traefik, Ollama or uvicorn |
+| The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI |
+| A repository of the Hugging Face Hub used as a mailbox for the orders and the results of a piloted program | the `hub-proxy-log` collector on the log of a web proxy that opens TLS |
+| The weights of a model copied from a Linux server, or somebody who looks for them | the `linux-audit-log` collector on the log of auditd, with one audit rule on the folders of the models |
+| A fine-tuned model whose answers give away a secret of its training data as a whole: who the patients were, where the texts came from | `aisec fuzz training-data` |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
 | Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |
 

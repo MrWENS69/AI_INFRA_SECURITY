@@ -23,7 +23,7 @@ looked at with half a configuration.
 
 `aisec watch` keeps the files of every cycle in `out_dir` (about 2 MB per cycle with 2000 findings). `keep_runs: 100` in
 `aisec.yaml` keeps those of the last 100 cycles. To watch the machine it runs on, a `recon-host` collector takes
-`target: local` (not in a container). Both come with the first release after v0.7.9.
+`target: local` (not in a container).
 
 ## Read the results
 

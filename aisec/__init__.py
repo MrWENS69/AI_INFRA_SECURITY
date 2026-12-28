@@ -14,7 +14,7 @@ The top-level modules (``cli``, ``orchestrator``, ``collect``, ``audit``, ``demo
 import os as _os
 import sys as _sys
 
-__version__ = "0.7.9"
+__version__ = "0.8.0"
 
 
 def _keep_the_owner() -> None:
