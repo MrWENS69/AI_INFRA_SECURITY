@@ -1,0 +1,861 @@
+{
+ "/repositorySettings": [
+  200,
+  [
+   {
+    "name": "npm-nested",
+    "format": "npm",
+    "url": "https://nexus.example.com/repository/npm-nested",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true
+    },
+    "group": {
+     "memberNames": [
+      "npm-all"
+     ]
+    },
+    "type": "group"
+   },
+   {
+    "name": "npm-guarded",
+    "format": "npm",
+    "url": "https://nexus.example.com/repository/npm-guarded",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true
+    },
+    "group": {
+     "memberNames": [
+      "npm-a",
+      "npm-public-guarded"
+     ]
+    },
+    "type": "group"
+   },
+   {
+    "name": "maven-snapshots",
+    "url": "https://nexus.example.com/repository/maven-snapshots",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": false,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "maven": {
+     "versionPolicy": "SNAPSHOT",
+     "layoutPolicy": "STRICT",
+     "contentDisposition": "INLINE"
+    },
+    "component": {
+     "proprietaryComponents": false
+    },
+    "format": "maven2",
+    "type": "hosted"
+   },
+   {
+    "name": "maven-central",
+    "url": "https://nexus.example.com/repository/maven-central",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": false,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "proxy": {
+     "remoteUrl": "https://repo1.maven.org/maven2/",
+     "contentMaxAge": -1,
+     "metadataMaxAge": 1440
+    },
+    "negativeCache": {
+     "enabled": true,
+     "timeToLive": 1440
+    },
+    "httpClient": {
+     "blocked": false,
+     "autoBlock": false,
+     "connection": {
+      "retries": null,
+      "userAgentSuffix": null,
+      "timeout": null,
+      "enableCircularRedirects": false,
+      "enableCookies": false,
+      "useTrustStore": false
+     },
+     "authentication": null
+    },
+    "routingRuleName": null,
+    "maven": {
+     "versionPolicy": "RELEASE",
+     "layoutPolicy": "PERMISSIVE",
+     "contentDisposition": "INLINE"
+    },
+    "format": "maven2",
+    "type": "proxy"
+   },
+   {
+    "name": "npm-public-guarded",
+    "url": "https://nexus.example.com/repository/npm-public-guarded",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "proxy": {
+     "remoteUrl": "https://registry.npmjs.org",
+     "contentMaxAge": 1440,
+     "metadataMaxAge": 1440
+    },
+    "negativeCache": {
+     "enabled": true,
+     "timeToLive": 1440
+    },
+    "httpClient": {
+     "blocked": false,
+     "autoBlock": true,
+     "connection": {
+      "retries": null,
+      "userAgentSuffix": null,
+      "timeout": null,
+      "enableCircularRedirects": false,
+      "enableCookies": false,
+      "useTrustStore": false
+     },
+     "authentication": null
+    },
+    "routingRuleName": "no-internal",
+    "npm": {
+     "removeQuarantined": false
+    },
+    "format": "npm",
+    "type": "proxy"
+   },
+   {
+    "name": "npm-all",
+    "format": "npm",
+    "url": "https://nexus.example.com/repository/npm-all",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true
+    },
+    "group": {
+     "memberNames": [
+      "npm-a",
+      "npm-public"
+     ]
+    },
+    "type": "group"
+   },
+   {
+    "name": "npm-public",
+    "url": "https://nexus.example.com/repository/npm-public",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "proxy": {
+     "remoteUrl": "https://registry.npmjs.org",
+     "contentMaxAge": 1440,
+     "metadataMaxAge": 1440
+    },
+    "negativeCache": {
+     "enabled": true,
+     "timeToLive": 1440
+    },
+    "httpClient": {
+     "blocked": false,
+     "autoBlock": true,
+     "connection": {
+      "retries": null,
+      "userAgentSuffix": null,
+      "timeout": null,
+      "enableCircularRedirects": false,
+      "enableCookies": false,
+      "useTrustStore": false
+     },
+     "authentication": null
+    },
+    "routingRuleName": null,
+    "npm": {
+     "removeQuarantined": false
+    },
+    "format": "npm",
+    "type": "proxy"
+   },
+   {
+    "name": "pypi-once",
+    "format": "pypi",
+    "url": "https://nexus.example.com/repository/pypi-once",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true,
+     "writePolicy": "ALLOW_ONCE"
+    },
+    "cleanup": null,
+    "component": {
+     "proprietaryComponents": false
+    },
+    "type": "hosted"
+   },
+   {
+    "name": "maven-releases",
+    "url": "https://nexus.example.com/repository/maven-releases",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": false,
+     "writePolicy": "ALLOW_ONCE"
+    },
+    "cleanup": null,
+    "maven": {
+     "versionPolicy": "RELEASE",
+     "layoutPolicy": "STRICT",
+     "contentDisposition": "INLINE"
+    },
+    "component": {
+     "proprietaryComponents": false
+    },
+    "format": "maven2",
+    "type": "hosted"
+   },
+   {
+    "name": "npm-a",
+    "format": "npm",
+    "url": "https://nexus.example.com/repository/npm-a",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "component": {
+     "proprietaryComponents": false
+    },
+    "type": "hosted"
+   },
+   {
+    "name": "npm-partner",
+    "url": "https://nexus.example.com/repository/npm-partner",
+    "online": true,
+    "storage": {
+     "blobStoreName": "default",
+     "strictContentTypeValidation": true,
+     "writePolicy": "ALLOW"
+    },
+    "cleanup": null,
+    "proxy": {
+     "remoteUrl": "http://npm.example.com/",
+     "contentMaxAge": 1440,
+     "metadataMaxAge": 1440
+    },
+    "negativeCache": {
+     "enabled": true,
+     "timeToLive": 1440
+    },
+    "httpClient": {
+     "blocked": false,
+     "autoBlock": true,
+     "connection": {
+      "retries": null,
+      "userAgentSuffix": null,
+      "timeout": null,
+      "enableCircularRedirects": false,
+      "enableCookies": false,
+      "useTrustStore": false
+     },
+     "authentication": {
+      "type": "username",
+      "username": "reader",
+      "ntlmHost": null,
+      "ntlmDomain": null
+     }
+    },
+    "routingRuleName": null,
+    "npm": {
+     "removeQuarantined": false
+    },
+    "format": "npm",
+    "type": "proxy"
+   }
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/repositories": [
+  200,
+  [
+   {
+    "name": "maven-releases",
+    "format": "maven2",
+    "type": "hosted",
+    "url": "https://nexus.example.com/repository/maven-releases",
+    "attributes": {}
+   },
+   {
+    "name": "maven-snapshots",
+    "format": "maven2",
+    "type": "hosted",
+    "url": "https://nexus.example.com/repository/maven-snapshots",
+    "attributes": {}
+   },
+   {
+    "name": "maven-central",
+    "format": "maven2",
+    "type": "proxy",
+    "url": "https://nexus.example.com/repository/maven-central",
+    "attributes": {
+     "proxy": {
+      "remoteUrl": "https://repo1.maven.org/maven2/"
+     }
+    }
+   },
+   {
+    "name": "pypi-once",
+    "format": "pypi",
+    "type": "hosted",
+    "url": "https://nexus.example.com/repository/pypi-once",
+    "attributes": {}
+   },
+   {
+    "name": "npm-a",
+    "format": "npm",
+    "type": "hosted",
+    "url": "https://nexus.example.com/repository/npm-a",
+    "attributes": {}
+   },
+   {
+    "name": "npm-public",
+    "format": "npm",
+    "type": "proxy",
+    "url": "https://nexus.example.com/repository/npm-public",
+    "attributes": {
+     "proxy": {
+      "remoteUrl": "https://registry.npmjs.org"
+     }
+    }
+   },
+   {
+    "name": "npm-public-guarded",
+    "format": "npm",
+    "type": "proxy",
+    "url": "https://nexus.example.com/repository/npm-public-guarded",
+    "attributes": {
+     "proxy": {
+      "remoteUrl": "https://registry.npmjs.org"
+     }
+    }
+   },
+   {
+    "name": "npm-all",
+    "format": "npm",
+    "type": "group",
+    "url": "https://nexus.example.com/repository/npm-all",
+    "attributes": {}
+   },
+   {
+    "name": "npm-guarded",
+    "format": "npm",
+    "type": "group",
+    "url": "https://nexus.example.com/repository/npm-guarded",
+    "attributes": {}
+   },
+   {
+    "name": "npm-nested",
+    "format": "npm",
+    "type": "group",
+    "url": "https://nexus.example.com/repository/npm-nested",
+    "attributes": {}
+   },
+   {
+    "name": "npm-partner",
+    "format": "npm",
+    "type": "proxy",
+    "url": "https://nexus.example.com/repository/npm-partner",
+    "attributes": {
+     "proxy": {
+      "remoteUrl": "http://npm.example.com/"
+     }
+    }
+   }
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/security/users": [
+  200,
+  [
+   {
+    "userId": "ci-all",
+    "firstName": "Hidden",
+    "lastName": "Person",
+    "emailAddress": "hidden@example.com",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "publish-nested"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "ci-old",
+    "firstName": "Hidden",
+    "lastName": "Person",
+    "emailAddress": "hidden@example.com",
+    "source": "default",
+    "status": "disabled",
+    "readOnly": false,
+    "roles": [
+     "publish-all"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "aisec-reader",
+    "firstName": "a",
+    "lastName": "b",
+    "emailAddress": "a@example.com",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "aisec-reader"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "anonymous",
+    "firstName": "Anonymous",
+    "lastName": "User",
+    "emailAddress": "anonymous@example.org",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "publish-npm-a",
+     "nx-anonymous"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "ci-npm",
+    "firstName": "Hidden",
+    "lastName": "Person",
+    "emailAddress": "hidden@example.com",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "publish-npm-a"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "admin",
+    "firstName": "Administrator",
+    "lastName": "User",
+    "emailAddress": "admin@example.org",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "nx-admin"
+    ],
+    "externalRoles": []
+   },
+   {
+    "userId": "audit",
+    "firstName": "Hidden",
+    "lastName": "Person",
+    "emailAddress": "hidden@example.com",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+     "audit"
+    ],
+    "externalRoles": []
+   }
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/security/anonymous": [
+  200,
+  {
+   "enabled": true,
+   "userId": "anonymous",
+   "realmName": "NexusAuthorizingRealm"
+  },
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/security/roles": [
+  200,
+  [
+   {
+    "id": "aisec-reader",
+    "source": "default",
+    "name": "aisec-reader",
+    "description": "aisec-reader",
+    "readOnly": false,
+    "privileges": [
+     "nx-users-read",
+     "nx-repository-admin-*-*-read",
+     "nx-settings-read",
+     "nx-privileges-read",
+     "nx-repository-view-*-*-browse",
+     "nx-roles-read"
+    ],
+    "roles": []
+   },
+   {
+    "id": "audit",
+    "source": "default",
+    "name": "audit",
+    "description": "",
+    "readOnly": false,
+    "privileges": [
+     "nx-capabilities-read",
+     "nx-users-read",
+     "nx-repository-admin-*-*-read",
+     "nx-settings-read",
+     "nx-privileges-read",
+     "nx-repository-view-*-*-browse",
+     "nx-roles-read"
+    ],
+    "roles": []
+   },
+   {
+    "id": "nx-admin",
+    "source": "default",
+    "name": "nx-admin",
+    "description": "Administrator Role",
+    "readOnly": true,
+    "privileges": [
+     "nx-all"
+    ],
+    "roles": []
+   },
+   {
+    "id": "nx-anonymous",
+    "source": "default",
+    "name": "nx-anonymous",
+    "description": "Anonymous Role",
+    "readOnly": true,
+    "privileges": [
+     "nx-healthcheck-read",
+     "nx-search-read",
+     "nx-repository-view-*-*-read",
+     "nx-repository-view-*-*-browse"
+    ],
+    "roles": []
+   },
+   {
+    "id": "publish-all",
+    "source": "default",
+    "name": "publish-all",
+    "description": "",
+    "readOnly": false,
+    "privileges": [
+     "nx-repository-view-*-*-edit",
+     "nx-repository-view-*-*-add"
+    ],
+    "roles": []
+   },
+   {
+    "id": "publish-nested",
+    "source": "default",
+    "name": "publish-nested",
+    "description": "",
+    "readOnly": false,
+    "privileges": [],
+    "roles": [
+     "publish-all"
+    ]
+   },
+   {
+    "id": "publish-npm-a",
+    "source": "default",
+    "name": "publish-npm-a",
+    "description": "",
+    "readOnly": false,
+    "privileges": [
+     "nx-repository-view-npm-npm-a-edit",
+     "nx-repository-view-npm-npm-a-add"
+    ],
+    "roles": []
+   },
+   {
+    "id": "writer",
+    "source": "default",
+    "name": "writer",
+    "description": "writer",
+    "readOnly": false,
+    "privileges": [
+     "nx-repository-view-pypi-*-edit",
+     "nx-repository-view-pypi-*-add"
+    ],
+    "roles": [
+     "nx-anonymous"
+    ]
+   }
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/security/privileges": [
+  200,
+  [
+   {
+    "type": "wildcard",
+    "name": "nx-all",
+    "description": "All permissions",
+    "readOnly": true,
+    "pattern": "nexus:*"
+   },
+   {
+    "type": "application",
+    "name": "nx-blobstores-all",
+    "description": "All permissions for Blobstores",
+    "readOnly": true,
+    "actions": [
+     "ALL"
+    ],
+    "domain": "blobstores"
+   },
+   {
+    "type": "application",
+    "name": "nx-capabilities-read",
+    "description": "Read permission for Capabilities",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "capabilities"
+   },
+   {
+    "type": "application",
+    "name": "nx-healthcheck-read",
+    "description": "Read permission for Healthcheck",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "healthcheck"
+   },
+   {
+    "type": "application",
+    "name": "nx-privileges-read",
+    "description": "Read permission for Privileges",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "privileges"
+   },
+   {
+    "type": "repository-admin",
+    "name": "nx-repository-admin-*-*-read",
+    "description": "Read privilege for all repository administration",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "format": "*",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-*-*-add",
+    "description": "Add permissions for all repository views",
+    "readOnly": true,
+    "actions": [
+     "ADD"
+    ],
+    "format": "*",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-*-*-browse",
+    "description": "Browse permissions for all repository views",
+    "readOnly": true,
+    "actions": [
+     "BROWSE"
+    ],
+    "format": "*",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-*-*-edit",
+    "description": "Edit permissions for all repository views",
+    "readOnly": true,
+    "actions": [
+     "EDIT"
+    ],
+    "format": "*",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-*-*-read",
+    "description": "Read permissions for all repository views",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "format": "*",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-npm-npm-a-add",
+    "description": "Add privilege for npm-a repository views",
+    "readOnly": true,
+    "actions": [
+     "ADD"
+    ],
+    "format": "npm",
+    "repository": "npm-a"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-npm-npm-a-edit",
+    "description": "Edit privilege for npm-a repository views",
+    "readOnly": true,
+    "actions": [
+     "EDIT"
+    ],
+    "format": "npm",
+    "repository": "npm-a"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-pypi-*-add",
+    "description": "Add privilege for all 'pypi'-format repository views",
+    "readOnly": true,
+    "actions": [
+     "ADD"
+    ],
+    "format": "pypi",
+    "repository": "*"
+   },
+   {
+    "type": "repository-view",
+    "name": "nx-repository-view-pypi-*-edit",
+    "description": "Edit privilege for all 'pypi'-format repository views",
+    "readOnly": true,
+    "actions": [
+     "EDIT"
+    ],
+    "format": "pypi",
+    "repository": "*"
+   },
+   {
+    "type": "application",
+    "name": "nx-roles-read",
+    "description": "Read permission for Roles",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "roles"
+   },
+   {
+    "type": "application",
+    "name": "nx-search-read",
+    "description": "Read permission for Search",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "search"
+   },
+   {
+    "type": "application",
+    "name": "nx-settings-read",
+    "description": "Read permission for Settings",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "settings"
+   },
+   {
+    "type": "application",
+    "name": "nx-users-read",
+    "description": "Read permission for Users",
+    "readOnly": true,
+    "actions": [
+     "READ"
+    ],
+    "domain": "users"
+   }
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/security/realms/active": [
+  200,
+  [
+   "NexusAuthenticatingRealm",
+   "rutauth-realm"
+  ],
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/capabilities": [
+  404,
+  null,
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/components?repository=maven-snapshots": [
+  200,
+  {
+   "items": [],
+   "continuationToken": null
+  },
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/components?repository=pypi-once": [
+  200,
+  {
+   "items": [
+    {
+     "name": "shoplib",
+     "version": "9.0"
+    }
+   ],
+   "continuationToken": null
+  },
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/components?repository=maven-releases": [
+  200,
+  {
+   "items": [],
+   "continuationToken": null
+  },
+  "Nexus/3.76.1-01 (OSS)"
+ ],
+ "/components?repository=npm-a": [
+  200,
+  {
+   "items": [
+    {
+     "name": "shoplib",
+     "version": "1.0.0"
+    }
+   ],
+   "continuationToken": null
+  },
+  "Nexus/3.76.1-01 (OSS)"
+ ]
+}

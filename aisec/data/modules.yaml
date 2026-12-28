@@ -568,6 +568,24 @@ modules:
           # projects: [<project>]
           every_hours: 24
 
+  - id: nexus
+    title: Sonatype Nexus Repository settings
+    covers: "what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server"
+    collectors: [nexus-posture]
+    mode: read-only
+    profiles: []
+    order: 79
+    needs:
+      variables:
+        - {name: NEXUS_USERNAME, why: "the account that reads: the server shows its settings to an account only", permission: "a role with nx-repository-admin-*-*-read, nx-repository-view-*-*-browse, nx-settings-read, nx-users-read, nx-roles-read, nx-privileges-read, nx-capabilities-read"}
+        - {name: NEXUS_PASSWORD, why: "its password", permission: "none of its own"}
+    fragment: |
+      collect:
+        - kind: nexus-posture
+          api: https://<your Nexus server>   # every repository the account sees
+          # repos: [<repository>]
+          every_hours: 24
+
   - id: mlflow
     title: MLflow model registry
     covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"
