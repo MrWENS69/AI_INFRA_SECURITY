@@ -193,7 +193,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
-    uses: ./.github/workflows/image.yml
+    uses: $/.github/workflows/image.yml
     with:
       version: ${{ needs.release.outputs.version }}
 
@@ -216,3 +216,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.release.outputs.version }}
         run: gh workflow run sync-packaging.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"
+
+  # The GitLab mirror copies the new tag, the GitHub Release and, for a stable version, the catalog component tag.
+  # Started by hand rather than by the `release` or tag `push` event: those are created with the default token, and
+  # an event made with it starts no workflow, except a dispatch. workflow_dispatch on gitlab-mirror.yml syncs every
+  # non-draft GitHub Release.
+  sync-gitlab-mirror:
+    name: Start the GitLab mirror and catalog sync of the new version
+    needs: release
+    if: needs.release.outputs.released == 'true' && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write          # start gitlab-mirror.yml, and nothing else
+    steps:
+      - name: Start the workflow that mirrors the repository and syncs releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run gitlab-mirror.yml --repo "$GITHUB_REPOSITORY" --ref main

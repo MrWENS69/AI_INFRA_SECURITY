@@ -180,6 +180,7 @@
             "llm-gateway-log",
             "mcp-gateway-log",
             "mlflow-posture",
+            "nexus-posture",
             "open-webui-log",
             "otel-genai-log",
             "recon-aws",
@@ -1286,6 +1287,99 @@
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
               },
               "scope": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "user_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "nexus-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "password_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "repos": {
                 "anyOf": [
                   {
                     "type": [

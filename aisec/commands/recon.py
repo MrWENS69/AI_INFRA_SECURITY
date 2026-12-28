@@ -375,6 +375,14 @@ def cmd_recon_harbor(args) -> int:
                   harbor_posture.parse, {"projects": "project(s)"})
 
 
+def cmd_recon_nexus(args) -> int:
+    from aisec.collectors.nexus import posture
+    from aisec.ingest import nexus_posture
+
+    return _forge(args, lambda: posture.collect(args.repo, args.api, args.user_env, args.password_env, args.ca_cert),
+                  nexus_posture.parse, {"repositories": "repositories"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -626,6 +634,20 @@ def register(sub) -> None:
     rb.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rb.add_argument("--out", default="out/harbor-posture.json")
     rb.set_defaults(fn=cmd_recon_harbor)
+
+    rx = rcs.add_parser("nexus", help="Sonatype Nexus Repository settings, on your server: what is open without an account, packages "
+                                      "that can be replaced, a stranger's package that can take the place of yours, accounts "
+                                      "(read-only; account from NEXUS_USERNAME and NEXUS_PASSWORD)")
+    rx.add_argument("--api", required=True, help="address of your Nexus server: https://nexus.example.com")
+    rx.add_argument("--repo", action="append", default=[], help="a repository (repeatable; default: every one the account sees)")
+    rx.add_argument("--user-env", metavar="NAME", default="NEXUS_USERNAME",
+                    help="the NAME of the environment variable that holds the account: best, one whose role only reads (the "
+                         "privileges are in docs/GETTING-STARTED.md)")
+    rx.add_argument("--password-env", metavar="NAME", default="NEXUS_PASSWORD",
+                    help="the NAME of the environment variable that holds its password; never the password itself")
+    rx.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rx.add_argument("--out", default="out/nexus-posture.json")
+    rx.set_defaults(fn=cmd_recon_nexus)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "
