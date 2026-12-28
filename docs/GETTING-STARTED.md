@@ -5971,6 +5971,59 @@ Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, 
   provider.
 - On a schedule: collector `litellm-posture`, with the keys `api`, `config`, `ca_cert` and `token_env`.
 
+### Open WebUI server settings (`aisec recon open-webui`)
+
+Open WebUI is the page many teams put in front of their models. Its server holds the keys of the providers, everybody's chats,
+and runs Python for its tools. This command reads what a stranger is told without signing in, who becomes an administrator, and
+what an ordinary account may do. GET requests only: no chat is read.
+
+```bash
+export OPEN_WEBUI_API_KEY=...      # an administrator's key: Settings > Account > API keys
+uv run aisec recon open-webui --api https://chat.example.com
+uv run aisec recon open-webui --api https://chat.example.com --env server.env   # with a copy of the server's environment
+uv run aisec run -i out/open-webui-posture.json
+uv run aisec research versions out/open-webui-posture.json                      # known vulnerabilities of this version
+```
+
+Without `OPEN_WEBUI_API_KEY`, the command reads what a stranger is told (`/api/config`) and whether another site may read a
+signed-in user's data (the CORS answer), and says what it could not read. A few of the most dangerous settings are not in any
+API, only in the environment of the process: give a copy of it with `--env` to have them read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `open-webui-no-auth` | critical | `WEBUI_AUTH=false`: the server asks for no sign-in, every request is the administrator |
+| `open-webui-first-visitor-admin` | critical | no account exists yet: the first visitor makes the only administrator |
+| `open-webui-trusted-header` | high | a trusted e-mail header decides who is signed in: a forged header signs in as anyone unless a proxy strips it |
+| `open-webui-new-account-admin` | high | `DEFAULT_USER_ROLE=admin`: every new account is an administrator |
+| `open-webui-users-run-code` | high | an ordinary account may make tools, which are Python the server runs with its own rights |
+| `open-webui-code-jupyter` | high / medium | the code engine is `jupyter`, which runs on a server with full access; high when no token reaches it |
+| `open-webui-ldap-no-tls` | high | LDAP without TLS: the passwords go to the directory in the clear |
+| `open-webui-openai-passthrough` | high | `ENABLE_OPENAI_API_PASSTHROUGH`: any account reaches any provider path with the administrator's key (`--env`) |
+| `open-webui-local-web-fetch` | high | `ENABLE_LOCAL_WEB_FETCH`: the server fetches addresses on the inside of the network, SSRF (`--env`) |
+| `open-webui-provider-not-checked` | high | a provider over plain HTTP outside your network, or the outbound certificate not checked |
+| `open-webui-cors-credentials` | medium | the server shares a signed-in user's data with another site (CORS reflects an origin with credentials) |
+| `open-webui-signup-open` | medium | sign-up is open and the new account works at once |
+| `open-webui-bypass-model-access` | medium | `BYPASS_MODEL_ACCESS_CONTROL`: every account sees every model (`--env`) |
+| `open-webui-oauth-merge` | medium | an SSO sign-in is merged into an account by its e-mail: a takeover if the provider does not verify it |
+| `open-webui-ldap-no-cert-check` | medium | LDAP over TLS but the directory's certificate is not checked |
+| `open-webui-users-make-keys` | low | ordinary accounts may make API keys |
+| `open-webui-cors-open` | low | `CORS_ALLOW_ORIGIN=*`: any site reads what needs no sign-in (browsers still block credentialed reads) |
+| `open-webui-audit-off` | low | no audit log is kept (`--env`) |
+| `open-webui-cookie-not-secure` | low | served over HTTPS but the session cookie is not marked Secure (`--env`) |
+
+- Some settings are only in the environment of the server and not in any API: the OpenAI passthrough, local web fetch, the
+  model-access bypass, the audit log and the cookie flags. Without `--env`, one `open-webui-posture-unreadable` finding says so.
+  Exit code 2 says that nothing could be read.
+- No key and no e-mail address is kept in the inventory.
+- A name without a dot, a private address and names such as `.local`, `.internal` or `.svc` are taken for your own network:
+  plain HTTP to them is not reported.
+- Run on Open WebUI 0.14.3 and 0.6.30, set wrong on purpose. What a stranger or an ordinary account can do was done there: an
+  account made with the tools permission ran code on the server, read a page on the inside of the network, and used the
+  provider's key on a path of its own; a header signed a request in as the administrator; on 0.6.30, a page on another site
+  read a signed-in user's data. A server set as the hardening guide advises gives no finding.
+- Not tried: LDAP or SSO against a real identity provider, the server behind a real proxy.
+- On a schedule: collector `open-webui-posture`, with the keys `api`, `env_file`, `ca_cert` and `token_env`.
+
 ### MLflow model registry (`aisec recon mlflow`)
 
 A registered model is loaded by name: whoever can register a version, or move the alias `production`, chooses what your

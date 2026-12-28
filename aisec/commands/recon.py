@@ -439,6 +439,14 @@ def cmd_recon_litellm(args) -> int:
                   litellm_posture.parse, {"models": "model(s)", "keys": "key(s)"})
 
 
+def cmd_recon_open_webui(args) -> int:
+    from aisec.collectors.open_webui import posture
+    from aisec.ingest import open_webui_posture
+
+    return _forge(args, lambda: posture.collect(args.api, args.token_env, args.env_file, args.ca_cert),
+                  open_webui_posture.parse, {})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -782,6 +790,18 @@ def register(sub) -> None:
     rll.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rll.add_argument("--out", default="out/litellm-posture.json")
     rll.set_defaults(fn=cmd_recon_litellm)
+
+    row = rcs.add_parser("open-webui", help="Open WebUI server settings: what a stranger is told, who becomes an administrator, "
+                                            "what an ordinary account may do, LDAP and SSO, the providers (read-only: no chat is read; "
+                                            "key from OPEN_WEBUI_API_KEY)")
+    row.add_argument("--api", required=True, help="address of your server: https://chat.example.com")
+    row.add_argument("--env", dest="env_file", metavar="FILE", help="a copy of the server's environment, for the settings its API keeps out "
+                                                                    "(the OpenAI passthrough, local web fetch, the model-access bypass, the audit log)")
+    row.add_argument("--token-env", metavar="NAME", default="OPEN_WEBUI_API_KEY",
+                     help="the NAME of the environment variable that holds an administrator's key (Settings, Account, API keys); never the key itself")
+    row.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    row.add_argument("--out", default="out/open-webui-posture.json")
+    row.set_defaults(fn=cmd_recon_open_webui)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "

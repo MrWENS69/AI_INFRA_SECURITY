@@ -15,6 +15,12 @@ minor version may change Python import paths, never the command line without a n
   account that should only read, may change is asked of the server, not tried. Found too: projects that take any repository
   and deploy anywhere, projects that can write where Argo CD keeps its settings, tokens that never end, clusters and
   repositories whose certificate is not checked, keys written in applications. Module `argocd`, collector `argocd-posture`.
+- `aisec recon open-webui` reads the settings of an Open WebUI server, without reading a chat: what a stranger is told
+  without signing in, who becomes an administrator, an ordinary account that runs code on the server (its tools are Python)
+  or reaches the inside of the network, a provider's key lent on any path, LDAP without TLS, an SSO sign-in merged by
+  e-mail. A few settings that live only in the server's environment are read from a copy given with `--env`. The CORS
+  answer is measured to see whether another site can read a signed-in user's data. Module `open-webui`, collector
+  `open-webui-posture`.
 - `aisec recon litellm` reads the settings of a LiteLLM gateway, without calling a model: what anybody can use without a key,
   routes that lend the provider's key to a stranger, callers who can have this key sent to an address of their choice, new
   accounts that are administrators, keys without an end or a budget, providers and tools that are not checked, and, from a

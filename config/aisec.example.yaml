@@ -182,6 +182,8 @@ collect:
   # - kind: argocd-posture      # Argo CD settings: anonymous access, open projects, endless tokens, clusters and repositories not checked, keys
   #   api: https://<your Argo CD server>  # token from ARGOCD_AUTH_TOKEN (role:readonly); applications: [<application>] reads fewer
   # - kind: litellm-posture     # LiteLLM gateway settings: what is open without a key, administrators, keys without an end or a budget
+  # - kind: open-webui-posture  # Open WebUI settings: who becomes an administrator, an account that runs code, LDAP without TLS, a lent provider key
+  #   api: https://<your Open WebUI server>  # key from OPEN_WEBUI_API_KEY (an administrator); env: a copy of the server's environment
   #   api: https://<your LiteLLM gateway> # key from LITELLM_PROXY_API_KEY (role proxy_admin_viewer); config: a copy of its file
   # - kind: nexus-posture       # Sonatype Nexus Repository settings: anonymous access, redeploy, dependency confusion, accounts
   #   api: https://<your Nexus server>    # account from NEXUS_USERNAME and NEXUS_PASSWORD; repos: [<repository>] reads fewer
