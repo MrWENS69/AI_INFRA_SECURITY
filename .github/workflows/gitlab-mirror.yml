@@ -1,0 +1,302 @@
+# Keep the public read-only GitLab mirror of this repository in sync, copy GitHub
+# Releases onto that mirror, and tag the GitLab CI/CD Catalog component when a
+# stable SemVer release is published.
+#
+# The GitLab token is read from secrets.GITLAB_TOKEN and sent only in HTTP
+# headers (PRIVATE-TOKEN for the API, AUTHORIZATION basic via git's
+# http.extraHeader for the push). It is never written to a remote URL or to the
+# log. A fork has no such secret: the jobs skip and the run stays green.
+name: GitLab mirror
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+concurrency:
+  group: gitlab-mirror
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GITLAB_MIRROR_URL: https://gitlab.com/MrWENS69/AI_INFRA_SECURITY.git
+  GITLAB_MIRROR_PROJECT_ID: "90808010"
+  GITLAB_CATALOG_PROJECT_ID: "90808350"
+  GITLAB_API: https://gitlab.com/api/v4
+
+jobs:
+  mirror-repo:
+    name: Mirror main and tags to GitLab
+    if: github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Skip when GITLAB_TOKEN is not configured
+        id: token
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "${GITLAB_TOKEN}" ]; then
+            echo "GITLAB_TOKEN is not set; skipping the GitLab mirror"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Push main and tags to the GitLab mirror
+        if: steps.token.outputs.present == 'true'
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          # A tag or release run checks out that ref: make sure main and every tag are present.
+          git fetch --force origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tags/*:refs/tags/*'
+          auth="AUTHORIZATION: basic $(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)"
+          # Only main and tags. Never --all, --mirror, or any other branch.
+          git -c "http.extraHeader=$auth" push --porcelain "$GITLAB_MIRROR_URL" \
+            'refs/remotes/origin/main:refs/heads/main' \
+            'refs/tags/*:refs/tags/*'
+          echo "mirrored main and tags to ${GITLAB_MIRROR_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+  sync-releases-and-catalog:
+    name: Sync GitLab releases and the CI/CD Catalog component
+    needs: mirror-repo
+    if: >-
+      github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+      && (github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Skip when GITLAB_TOKEN is not configured
+        id: token
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "${GITLAB_TOKEN}" ]; then
+            echo "GITLAB_TOKEN is not set; skipping GitLab release and catalog sync"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Copy GitHub Releases to GitLab and tag the catalog component
+        if: steps.token.outputs.present == 'true'
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          gitlab_token = os.environ["GITLAB_TOKEN"]
+          gh_token = os.environ["GH_TOKEN"]
+          event_name = os.environ["EVENT_NAME"]
+          release_tag = os.environ.get("RELEASE_TAG") or ""
+          mirror_id = os.environ["GITLAB_MIRROR_PROJECT_ID"]
+          catalog_id = os.environ["GITLAB_CATALOG_PROJECT_ID"]
+          api = os.environ["GITLAB_API"].rstrip("/")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          semver = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+$")
+
+          def request(url, method="GET", headers=None, body=None, ok=(200, 201)):
+              data = None if body is None else json.dumps(body).encode("utf-8")
+              last_error = None
+              for attempt in range(1, 4):
+                  req = urllib.request.Request(url, data=data, method=method)
+                  for key, value in (headers or {}).items():
+                      req.add_header(key, value)
+                  if body is not None:
+                      req.add_header("Content-Type", "application/json")
+                  try:
+                      with urllib.request.urlopen(req, timeout=60) as resp:
+                          raw = resp.read()
+                          payload = json.loads(raw.decode("utf-8")) if raw else None
+                          return resp.status, payload
+                  except urllib.error.HTTPError as err:
+                      raw = err.read()
+                      try:
+                          payload = json.loads(raw.decode("utf-8")) if raw else None
+                      except json.JSONDecodeError:
+                          payload = {"message": raw.decode("utf-8", "replace")}
+                      if err.code in ok or err.code == 404:
+                          return err.code, payload
+                      last_error = f"{method} {url} -> HTTP {err.code}: {payload}"
+                      if err.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                          raise SystemExit(last_error) from err
+                  except urllib.error.URLError as err:
+                      last_error = f"{method} {url} failed: {err.reason}"
+                      if attempt == 3:
+                          raise SystemExit(last_error) from err
+                  time.sleep(5)
+              raise SystemExit(last_error)
+
+          def github(path, allow_404=False):
+              status, payload = request(
+                  "https://api.github.com" + path,
+                  headers={
+                      "Authorization": f"Bearer {gh_token}",
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "User-Agent": "AI_INFRA_SECURITY-gitlab-mirror",
+                  },
+              )
+              if status == 404 and allow_404:
+                  return None
+              if status != 200:
+                  raise SystemExit(f"GitHub API {path} -> HTTP {status}")
+              return payload
+
+          def gitlab(method, path, body=None, ok=(200, 201)):
+              return request(
+                  api + path,
+                  method=method,
+                  headers={"PRIVATE-TOKEN": gitlab_token},
+                  body=body,
+                  ok=ok,
+              )
+
+          def github_releases():
+              if event_name == "release":
+                  if not release_tag:
+                      raise SystemExit("release event has no tag_name")
+                  tag = urllib.parse.quote(release_tag, safe="")
+                  release = github(f"/repos/{repo}/releases/tags/{tag}", allow_404=True)
+                  return [] if release is None else [release]
+              releases = []
+              page = 1
+              while True:
+                  batch = github(f"/repos/{repo}/releases?per_page=100&page={page}")
+                  if not batch:
+                      break
+                  releases.extend(batch)
+                  if len(batch) < 100:
+                      break
+                  page += 1
+              return [item for item in releases if not item.get("draft")]
+
+          def asset_links(release):
+              links = []
+              for asset in release.get("assets") or []:
+                  name = asset.get("name")
+                  url = asset.get("browser_download_url")
+                  if name and url:
+                      links.append({"name": name, "url": url, "link_type": "package"})
+              return links
+
+          def sync_links(tag, links):
+              encoded = urllib.parse.quote(tag, safe="")
+              status, existing = gitlab(
+                  "GET", f"/projects/{mirror_id}/releases/{encoded}/assets/links"
+              )
+              if status != 200:
+                  raise SystemExit(f"could not list GitLab release links for {tag}: HTTP {status}")
+              by_name = {item.get("name"): item for item in existing or []}
+              for link in links:
+                  current = by_name.get(link["name"])
+                  if current is None:
+                      status, _ = gitlab(
+                          "POST",
+                          f"/projects/{mirror_id}/releases/{encoded}/assets/links",
+                          body=link,
+                      )
+                      if status not in (200, 201):
+                          raise SystemExit(f"could not add GitLab asset link {link['name']} on {tag}")
+                      print(f"added asset link {link['name']} on {tag}")
+                  elif current.get("url") != link["url"]:
+                      status, _ = gitlab(
+                          "PUT",
+                          f"/projects/{mirror_id}/releases/{encoded}/assets/links/{current['id']}",
+                          body=link,
+                      )
+                      if status != 200:
+                          raise SystemExit(f"could not update GitLab asset link {link['name']} on {tag}")
+                      print(f"updated asset link {link['name']} on {tag}")
+
+          def sync_release(release):
+              if release.get("draft"):
+                  print(f"skipping draft release {release.get('tag_name')}")
+                  return
+              tag = release["tag_name"]
+              encoded = urllib.parse.quote(tag, safe="")
+              body = {
+                  "name": release.get("name") or tag,
+                  "tag_name": tag,
+                  "description": release.get("body") or "",
+                  "released_at": release.get("published_at"),
+                  "assets": {"links": asset_links(release)},
+              }
+              status, _ = gitlab("GET", f"/projects/{mirror_id}/releases/{encoded}")
+              if status == 404:
+                  status, payload = gitlab("POST", f"/projects/{mirror_id}/releases", body=body)
+                  if status not in (200, 201):
+                      raise SystemExit(f"could not create GitLab release {tag}: HTTP {status} {payload}")
+                  print(f"created GitLab release {tag}")
+              elif status == 200:
+                  update = {
+                      "name": body["name"],
+                      "description": body["description"],
+                      "released_at": body["released_at"],
+                  }
+                  status, payload = gitlab(
+                      "PUT", f"/projects/{mirror_id}/releases/{encoded}", body=update
+                  )
+                  if status != 200:
+                      raise SystemExit(f"could not update GitLab release {tag}: HTTP {status} {payload}")
+                  print(f"updated GitLab release {tag}")
+                  sync_links(tag, body["assets"]["links"])
+              else:
+                  raise SystemExit(f"could not read GitLab release {tag}: HTTP {status}")
+
+          def sync_catalog(release):
+              if release.get("draft") or release.get("prerelease"):
+                  return
+              tag = release.get("tag_name") or ""
+              if not semver.match(tag):
+                  return
+              version = tag[1:] if tag.startswith("v") else tag
+              encoded = urllib.parse.quote(version, safe="")
+              status, _ = gitlab("GET", f"/projects/{catalog_id}/repository/tags/{encoded}")
+              if status == 200:
+                  print(f"catalog component already has tag {version}")
+                  return
+              if status != 404:
+                  raise SystemExit(f"could not read catalog tag {version}: HTTP {status}")
+              status, payload = gitlab(
+                  "POST",
+                  f"/projects/{catalog_id}/repository/tags",
+                  body={"tag_name": version, "ref": "main"},
+              )
+              if status not in (200, 201):
+                  raise SystemExit(f"could not create catalog tag {version}: HTTP {status} {payload}")
+              print(f"created catalog component tag {version} on main")
+
+          synced = 0
+          for release in github_releases():
+              sync_release(release)
+              sync_catalog(release)
+              synced += 1
+          print(f"synced {synced} GitHub release(s)")
+          PY
