@@ -35,6 +35,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `gitlab` | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens |
 | `gitea` | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on a Gitea or a Forgejo server |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |
+| `mlflow` | who can replace a model, models that run code when they are loaded, models of unknown origin, keys next to them, on an MLflow server |
 
 **Read-only or active.** A read-only module reads files, an API or a host with read commands. An active one sends
 requests to a target you name, and needs `authorized: true`: you own the target, or you have written permission.

@@ -1,0 +1,130 @@
+{
+ "format": "aisec-mlflow-posture",
+ "server": "127.0.0.1:5002",
+ "collected_at": "2026-12-28T00:00:00+00:00",
+ "instance": {
+  "software": "mlflow",
+  "version": "3.19.0"
+ },
+ "open": false,
+ "account": {
+  "name": "admin",
+  "administrator": true
+ },
+ "shipped_password": false,
+ "accounts": {
+  "default_permission": "READ",
+  "administrators": 1,
+  "every_model": [
+   {
+    "name": "audit",
+    "permission": "MANAGE"
+   }
+  ]
+ },
+ "webhooks": [],
+ "provider_keys": 1,
+ "models": [
+  {
+   "name": "wens-model",
+   "keys_in": [],
+   "versions": []
+  },
+  {
+   "name": "by-hand",
+   "keys_in": [
+    "tag hf_token"
+   ],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "s3://models-example/by-hand/1",
+     "traced": false,
+     "loads": null,
+     "loads_from": "",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "echo-pyfunc",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": "Production",
+     "source": "models:/m-c8905932556340d7bd07af7568bd7d5c",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "python_model.pkl",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "fraud-cloudpickle",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [
+      "production"
+     ],
+     "stage": null,
+     "source": "models:/m-6699355dd2a940fab6dbba837b97ef10",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "model.pkl",
+     "keys_in": [
+      "parameter openai_api_key of its run"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "fraud-default",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [
+      "production"
+     ],
+     "stage": null,
+     "source": "models:/m-a5d007d48f0c418cb693de38c246a696",
+     "traced": true,
+     "loads": "data",
+     "loads_from": "",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "fraud-skops",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "models:/m-4409bf1b53c842828388aa1fbb1559cb",
+     "traced": true,
+     "loads": "data",
+     "loads_from": "",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "from-http",
+   "keys_in": [],
+   "versions": []
+  }
+ ],
+ "unreadable": [
+  "the MLmodel file (how the model is loaded) of by-hand 1"
+ ]
+}

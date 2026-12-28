@@ -51,6 +51,7 @@ writes one.
 | [`gitlab`](#gitlab) | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server | `gitlab-posture` | read-only | - |
 | [`gitea`](#gitea) | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server | `gitea-posture` | read-only | - |
 | [`harbor`](#harbor) | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server | `harbor-posture` | read-only | - |
+| [`mlflow`](#mlflow) | who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server | `mlflow-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -672,6 +673,26 @@ collect:
   - kind: harbor-posture
     api: https://<your Harbor server>   # every project the account sees
     # projects: [<project>]
+    every_hours: 24
+```
+
+## mlflow
+
+**MLflow model registry.** Who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server.
+
+- Collectors: `mlflow-posture`
+- Mode: read-only (`authorized: true` for a target that is not a lab host)
+- Profiles: none: `aisec modules enable mlflow`
+- Reads `MLFLOW_TRACKING_USERNAME`: the account that reads: the server shows the rights of the others and the webhooks to its administrators only. Least permission: an administrator of MLflow; an ordinary account reads the models it is shown.
+- Reads `MLFLOW_TRACKING_PASSWORD`: its password. Least permission: none of its own.
+
+`config.d/78-mlflow.yaml`:
+
+```yaml
+collect:
+  - kind: mlflow-posture
+    api: https://<your MLflow server>   # every model the account sees
+    # models: [<model>]
     every_hours: 24
 ```
 

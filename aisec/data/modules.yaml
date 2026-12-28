@@ -568,6 +568,24 @@ modules:
           # projects: [<project>]
           every_hours: 24
 
+  - id: mlflow
+    title: MLflow model registry
+    covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"
+    collectors: [mlflow-posture]
+    mode: read-only
+    profiles: []
+    order: 78
+    needs:
+      variables:
+        - {name: MLFLOW_TRACKING_USERNAME, why: "the account that reads: the server shows the rights of the others and the webhooks to its administrators only", permission: "an administrator of MLflow; an ordinary account reads the models it is shown"}
+        - {name: MLFLOW_TRACKING_PASSWORD, why: "its password", permission: "none of its own"}
+    fragment: |
+      collect:
+        - kind: mlflow-posture
+          api: https://<your MLflow server>   # every model the account sees
+          # models: [<model>]
+          every_hours: 24
+
   - id: known-vulnerabilities
     title: Known vulnerabilities of what the inventories show
     covers: "every product version in your inventories against OSV, and new CISA KEV entries against what runs"

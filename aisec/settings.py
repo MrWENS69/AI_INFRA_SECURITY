@@ -32,7 +32,7 @@ from pathlib import Path
 import yaml
 
 from aisec.collectors import base
-from aisec.core.inventory import SECRET_VALUE
+from aisec.core.inventory import SECRET_VALUE, URL_PASSWORD
 from aisec.core.models import Severity
 from aisec.core.targets import yaml_of
 
@@ -57,7 +57,6 @@ WHAT = {"scope": "a list of hosts", "vex": "a list of OpenVEX files or folders",
         "crown_jewels": "a list of globs (name / ARN) or namespace:<glob>"}
 
 PLACEHOLDER = re.compile(r"<[A-Za-z][^<>\n]*>")
-URL_PASSWORD = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
 SUFFIXES = (".yaml", ".yml")
 
 
