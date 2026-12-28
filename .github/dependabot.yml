@@ -14,6 +14,11 @@ updates:
     schedule: {interval: weekly, day: monday}
     groups:
       python: {patterns: ["*"]}
+    ignore:
+      # numpy 2.5 needs Python 3.12 and aisec still supports 3.11: uv.lock holds one version for each, which Dependabot
+      # cannot write: its run of 28 December 2026 failed on it. Patches and security updates are still proposed.
+      - dependency-name: numpy
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: docker
     directories: ["/deploy", "/infra", "/lab/host"]
     schedule: {interval: weekly, day: monday}

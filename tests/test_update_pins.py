@@ -173,4 +173,6 @@ def test_dependabot_leaves_the_pins_of_other_updaters_alone():
     cfg = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
     ignored = {i["dependency-name"] for u in cfg["updates"] for i in u.get("ignore", [])}
     assert {"ghcr.io/astral-sh/uv", "ubuntu"} <= ignored
+    numpy = next(i for u in cfg["updates"] for i in u.get("ignore", []) if i["dependency-name"] == "numpy")
+    assert "version-update:semver-patch" not in numpy["update-types"]       # only what Python 3.11 cannot have (#687)
     assert "tokenizers" not in ignored  # the guard handles tokenizers 0.x and 1.x (#113): majors are proposed again
