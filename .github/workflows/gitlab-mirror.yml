@@ -6,6 +6,11 @@
 # headers (PRIVATE-TOKEN for the API, AUTHORIZATION basic via git's
 # http.extraHeader for the push). It is never written to a remote URL or to the
 # log. A fork has no such secret: the jobs skip and the run stays green.
+#
+# A release created by release.yml uses the default token, and that event starts
+# no workflow. release.yml therefore dispatches this one by hand after a new
+# version is published. Push runs and release/dispatch runs use separate
+# concurrency groups so a push to main cannot evict a queued release sync.
 name: GitLab mirror
 
 on:
@@ -17,7 +22,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: gitlab-mirror
+  group: gitlab-mirror-${{ github.event_name == 'push' && 'push' || 'sync' }}
   cancel-in-progress: false
 
 permissions:

@@ -21,7 +21,8 @@ red instead of closing its alerts.
 - **GitLab mirror workflow** (`.github/workflows/gitlab-mirror.yml`): on a push to `main` or of a version tag, on a
   published or edited GitHub Release, and by hand, `main` and tags are pushed to the public GitLab mirror. A release
   is copied there (name, notes, date, asset links), and a stable SemVer version tags the GitLab CI/CD Catalog
-  component when that tag is missing. The GitLab token is sent in HTTP headers only; a fork without the secret skips.
+  component when that tag is missing. `release.yml` starts that workflow after a new version, because a release made
+  with the default token starts none. The GitLab token is sent in HTTP headers only; a fork without the secret skips.
 - **`aisec recon harbor`** (collector `harbor-posture`, module `harbor`): the settings of a Harbor registry. Who can pull
   without an account, which tags can be replaced by another image, whether images are scanned, signed and held back,
   robot accounts that reach every project or never expire, webhooks and other registries in clear, and a sign-up page
