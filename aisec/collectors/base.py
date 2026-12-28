@@ -54,7 +54,7 @@ KEY_TYPES = {
     "os": "text", "path": "text", "platform": "text", "profile": "text", "project": "text", "region": "text",
     "severity": "text", "subscription": "text", "target": "text", "templates": "text", "text_field": "text",
     "trivy": "text",
-    "url": "text", "uv_project": "text",
+    "url": "text", "uv_project": "text", "workspace": "text",
 }
 EXPECTED = {"text": "a text", "flag": "true or false", "number": "a number", "list": "a text or a list of texts",
             "variable": "the name of an environment variable", "ports": "a port, a text of ports or a list of ports",
@@ -119,6 +119,8 @@ BUILTIN = {
     "github-posture": "aisec.collectors.github.posture",
     "gitlab-posture": "aisec.collectors.gitlab.posture",
     "gitea-posture": "aisec.collectors.gitea.posture",
+    "azure-devops-posture": "aisec.collectors.azure_devops.posture",
+    "bitbucket-posture": "aisec.collectors.bitbucket.posture",
     "harbor-posture": "aisec.collectors.harbor.posture",
     "nexus-posture": "aisec.collectors.nexus.posture",
     "artifactory-posture": "aisec.collectors.artifactory.posture",

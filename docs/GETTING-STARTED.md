@@ -5554,6 +5554,85 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
+### Azure DevOps project settings (`aisec recon azure-devops`)
+
+The same questions, asked to an Azure DevOps organization, or to a collection of your own Azure DevOps Server. GET requests
+only.
+
+```bash
+export AZURE_DEVOPS_TOKEN=...  # scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read)
+uv run aisec recon azure-devops --api https://dev.azure.com/<organization> --project <project>
+uv run aisec recon azure-devops --api https://dev.azure.com/<organization>      # every project the token sees
+uv run aisec run -i out/azure-devops-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `azure-devops-fork-secrets` | critical / high | a pipeline that gives its secrets to pull requests from forks, of a public / private repository |
+| `azure-devops-branch-unprotected` | high | no required policy holds the default branch: whoever can contribute pushes to it |
+| `azure-devops-connection-http`, `azure-devops-webhook-http` | high | an account, or the events of the project, sent over plain HTTP |
+| `azure-devops-self-approval` | medium | one approval is required, and the author of the pull request can give it |
+| `azure-devops-merge-no-checks` | medium | the repository has a pipeline, and no policy requires it to pass |
+| `azure-devops-job-token-organization`, `azure-devops-job-token-all-repositories` | medium | the token of a pipeline reaches the other projects, or every repository |
+| `azure-devops-variable-group-open`, `azure-devops-connection-open` | medium | a group with secrets, or a service connection, that every pipeline of the project can use |
+| `azure-devops-variable-secret` | medium | a variable whose name says that it holds a secret, and that is not marked as one |
+| `azure-devops-merge-no-approval`, `azure-devops-approval-kept` | low | a pull request needs no approval, or keeps it after a new push |
+| `azure-devops-queue-variables`, `azure-devops-connection-long-lived`, `azure-devops-project-public` | low | any variable can be set by who starts a pipeline; a connection to Azure with a stored credential; a public project |
+
+- **A policy that is optional or turned off holds nothing**, and one that only looks at what is pushed (the size of a file,
+  the length of a path) asks for no pull request: neither counts as a protection of the branch.
+- **To a token that only reads, the API returns the value of every variable that is not marked secret**, and the user names
+  of the service connections. aisec copies named fields only, and none of those is among them. Of a webhook, the scheme and
+  the host are kept, and only when it is plain HTTP.
+- To a token without the rights Azure DevOps sends its sign-in page, not a refusal. What was not read is listed in one
+  `azure-devops-posture-unreadable` finding, and exit code 2 says that nothing could be read.
+- Not read: who may bypass the policies (the permissions of the repositories), the approvals and checks of an environment,
+  the settings of the organization, the classic release pipelines.
+- Limit: 50 projects when none is named, and a finding says when there are more.
+
+**Not tried on a real organization**: the rules follow Microsoft's REST reference (7.1) and the code of its own Terraform
+provider, and the tests use answers of that shape. The collector `azure-devops-posture` (`projects`, `api`, `ca_cert`,
+`token_env`) runs it on a schedule.
+
+### Bitbucket Cloud settings (`aisec recon bitbucket`)
+
+The same questions, asked to a Bitbucket workspace. GET requests only.
+
+```bash
+export BITBUCKET_TOKEN=...     # an API token, or an access token of the workspace or of the repository
+uv run aisec recon bitbucket --workspace <workspace> --repo <repository>
+uv run aisec recon bitbucket --workspace <workspace>       # every repository the token sees
+uv run aisec run -i out/bitbucket-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `bitbucket-webhook-http` | high | the events of the workspace, or of a repository, sent over plain HTTP |
+| `bitbucket-branch-unprotected` | medium | no restriction of the repository says who can write to the main branch |
+| `bitbucket-merge-checks-advisory` | medium | merge checks are set, and a pull request that does not meet them can still be merged |
+| `bitbucket-merge-no-checks` | medium | the repository has pipelines, and a failed build does not hold a merge back |
+| `bitbucket-variable-secret` | medium | a variable of the workspace, of the repository or of an environment whose name says that it holds a secret, and that is not secured |
+| `bitbucket-merge-no-approval`, `bitbucket-approval-kept`, `bitbucket-branch-force-push` | low | a pull request needs no approval, or keeps it after a new commit; the history of the main branch can be rewritten |
+| `bitbucket-public-forks`, `bitbucket-webhook-no-secret` | low | a private repository whose forks can be public; a receiver that cannot tell who sends the event |
+
+- **The restrictions of a project are not read.** Bitbucket enforces them on every repository of the project, and its API
+  documents no request that lists them. This is why an unprotected branch is `medium` here, and each finding on a branch
+  says to look at the project first.
+- **The token.** Bitbucket shows the branch restrictions, and whether Pipelines is on, with the scope
+  `admin:repository:bitbucket` only, which also lets its holder change the settings. Give the token a short life. Without
+  that scope the rest is read, and one `bitbucket-posture-unreadable` finding lists what was not. The other scopes are
+  `read:repository:bitbucket`, `read:pipeline:bitbucket` and `read:webhook:bitbucket`.
+- **To a token that only reads, the API returns the value of every variable that is not secured.** aisec copies the name
+  and whether it is secured, never the value. Of a webhook, the scheme and the host are kept.
+- Two differences with GitHub: a pull request from a fork does not start the pipelines, and an access key only reads. No
+  rule is needed for them.
+- Not read: who can write to a repository, the runners, the default reviewers. Bitbucket Data Center has another API.
+- Limit: 100 repositories when none is named, and a finding says when there are more.
+
+**Not tried on a real workspace**: the rules follow Atlassian's published definition of the API and its guides, and the
+tests use answers of that shape. The collector `bitbucket-posture` (`workspace`, `repos`, `token_env`) runs it on a
+schedule.
+
 ### Harbor registry settings (`aisec recon harbor`)
 
 Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own

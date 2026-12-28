@@ -54,6 +54,8 @@ writes one.
 | [`mlflow`](#mlflow) | who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server | `mlflow-posture` | read-only | - |
 | [`nexus`](#nexus) | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server | `nexus-posture` | read-only | - |
 | [`artifactory`](#artifactory) | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server | `artifactory-posture` | read-only | - |
+| [`azure-devops`](#azure-devops) | branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization | `azure-devops-posture` | read-only | - |
+| [`bitbucket`](#bitbucket) | branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace | `bitbucket-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -733,6 +735,44 @@ collect:
 collect:
   - kind: artifactory-posture
     api: https://<your Artifactory server>   # every repository the token is shown
+    # repos: [<repository>]
+    every_hours: 24
+```
+
+## azure-devops
+
+**Azure DevOps project settings.** Branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization.
+
+- Collectors: `azure-devops-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable azure-devops`
+- Reads `AZURE_DEVOPS_TOKEN`: Azure DevOps sends its sign-in page instead of the settings to a request without an account. Least permission: scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read).
+
+`config.d/81-azure-devops.yaml`:
+
+```yaml
+collect:
+  - kind: azure-devops-posture
+    api: https://dev.azure.com/<organization>   # every project the token sees
+    # projects: [<project>]
+    every_hours: 24
+```
+
+## bitbucket
+
+**Bitbucket Cloud settings.** Branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace.
+
+- Collectors: `bitbucket-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable bitbucket`
+- Reads `BITBUCKET_TOKEN`: Bitbucket shows the branch restrictions to an administrator of the repository only. Least permission: scopes read:repository:bitbucket, admin:repository:bitbucket, read:pipeline:bitbucket and read:webhook:bitbucket.
+
+`config.d/82-bitbucket.yaml`:
+
+```yaml
+collect:
+  - kind: bitbucket-posture
+    workspace: <workspace>   # every repository the token sees
     # repos: [<repository>]
     every_hours: 24
 ```

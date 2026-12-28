@@ -23,6 +23,15 @@ red instead of closing its alerts.
   stranger's npm or PyPI package can take the place of yours, accounts that can change every repository, and accounts sent
   in clear or to any host. `aisec research versions --nvd` looks up its version. Checked on Artifactory 7.77 and 7.161, free
   edition; what the paid edition alone answers comes from JFrog's definitions. (#708)
+- **`aisec recon azure-devops`** (collector `azure-devops-posture`, module `azure-devops`): the settings of Azure DevOps
+  projects. Default branches no required policy holds, approvals the author can give, pipelines that give their secrets to
+  pull requests from forks or whose token reaches the other projects, variables that should be secrets, groups of
+  secrets and service connections open to every pipeline, and accounts or events sent in clear. Written from Microsoft's
+  definitions, not yet run on a real organization. (#708)
+- **`aisec recon bitbucket`** (collector `bitbucket-posture`, module `bitbucket`): the settings of a Bitbucket Cloud workspace.
+  Main branches every writer can push to, merge checks that only warn, variables that are not secured, webhooks in clear or
+  without a secret, and private repositories whose forks can be public. Written from Atlassian's definitions, not yet run
+  on a real workspace. (#708)
 - `CITATION.cff`: how to cite the project, and a line in the README on its read-only copy on GitLab.
 - **GitLab mirror workflow** (`.github/workflows/gitlab-mirror.yml`): on a push to `main` or of a version tag, on a
   published or edited GitHub Release, and by hand, `main` and tags are pushed to the public GitLab mirror. A release

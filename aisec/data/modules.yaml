@@ -550,6 +550,40 @@ modules:
           # repos: [<owner>/<name>]
           every_hours: 24
 
+  - id: azure-devops
+    title: Azure DevOps project settings
+    covers: "branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization"
+    collectors: [azure-devops-posture]
+    mode: read-only
+    profiles: []
+    order: 81
+    needs:
+      variables:
+        - {name: AZURE_DEVOPS_TOKEN, why: "Azure DevOps sends its sign-in page instead of the settings to a request without an account", permission: "scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read)"}
+    fragment: |
+      collect:
+        - kind: azure-devops-posture
+          api: https://dev.azure.com/<organization>   # every project the token sees
+          # projects: [<project>]
+          every_hours: 24
+
+  - id: bitbucket
+    title: Bitbucket Cloud settings
+    covers: "branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace"
+    collectors: [bitbucket-posture]
+    mode: read-only
+    profiles: []
+    order: 82
+    needs:
+      variables:
+        - {name: BITBUCKET_TOKEN, why: "Bitbucket shows the branch restrictions to an administrator of the repository only", permission: "scopes read:repository:bitbucket, admin:repository:bitbucket, read:pipeline:bitbucket and read:webhook:bitbucket"}
+    fragment: |
+      collect:
+        - kind: bitbucket-posture
+          workspace: <workspace>   # every repository the token sees
+          # repos: [<repository>]
+          every_hours: 24
+
   - id: harbor
     title: Harbor registry settings
     covers: "public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server"

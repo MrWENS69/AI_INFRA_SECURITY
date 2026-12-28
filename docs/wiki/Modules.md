@@ -34,6 +34,8 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `github` | branch rules, the Actions token, deploy keys, webhooks, security alerts, container images |
 | `gitlab` | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens |
 | `gitea` | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on a Gitea or a Forgejo server |
+| `azure-devops` | branch policies, pipelines and their token, secrets given to forks, variables, service connections, service hooks, on Azure DevOps |
+| `bitbucket` | branch restrictions, merge checks, variables, webhooks, forks, on Bitbucket Cloud |
 | `nexus` | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, on a Sonatype Nexus Repository |
 | `artifactory` | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts, on a JFrog Artifactory |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |

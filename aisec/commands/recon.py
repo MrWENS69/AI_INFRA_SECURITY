@@ -367,6 +367,22 @@ def cmd_recon_gitea(args) -> int:
                   gitea_posture.parse, {"repositories": "repo(s)", "organizations": "organization(s)"})
 
 
+def cmd_recon_azure_devops(args) -> int:
+    from aisec.collectors.azure_devops import posture
+    from aisec.ingest import azure_devops_posture
+
+    return _forge(args, lambda: posture.collect(args.project, args.api, args.token_env, args.ca_cert),
+                  azure_devops_posture.parse, {"projects": "project(s)"})
+
+
+def cmd_recon_bitbucket(args) -> int:
+    from aisec.collectors.bitbucket import posture
+    from aisec.ingest import bitbucket_posture
+
+    return _forge(args, lambda: posture.collect(args.workspace, args.repo, args.token_env), bitbucket_posture.parse,
+                  {"repositories": "repository(ies)"})
+
+
 def cmd_recon_harbor(args) -> int:
     from aisec.collectors.harbor import posture
     from aisec.ingest import harbor_posture
@@ -628,6 +644,31 @@ def register(sub) -> None:
     rt.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rt.add_argument("--out", default="out/gitea-posture.json")
     rt.set_defaults(fn=cmd_recon_gitea)
+
+    rv = rcs.add_parser("azure-devops", help="Azure DevOps project settings, in the cloud or on your server: branch policies, what "
+                                             "the pipelines reach, secrets given to forks, variables, service connections, service "
+                                             "hooks (read-only; token from AZURE_DEVOPS_TOKEN)")
+    rv.add_argument("--api", required=True, help="address of your organization: https://dev.azure.com/<organization>; on Azure "
+                                                 "DevOps Server, of the collection")
+    rv.add_argument("--project", action="append", default=[], help="a project (repeatable; default: every one the token sees)")
+    rv.add_argument("--token-env", metavar="NAME", default="AZURE_DEVOPS_TOKEN",
+                    help="the NAME of the environment variable that holds the personal access token (Code, Build, Variable Groups, "
+                         "Service Connections, Project and Team: read); never the token itself")
+    rv.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rv.add_argument("--out", default="out/azure-devops-posture.json")
+    rv.set_defaults(fn=cmd_recon_azure_devops)
+
+    ru = rcs.add_parser("bitbucket", help="Bitbucket Cloud settings: branch restrictions, merge checks that only warn, variables "
+                                          "that are not secured, webhooks, forks of private repositories (read-only; token from "
+                                          "BITBUCKET_TOKEN)")
+    ru.add_argument("--workspace", required=True, help="the workspace, as it is written in the address of its repositories")
+    ru.add_argument("--repo", action="append", default=[], help="a repository of the workspace (repeatable; default: every one "
+                                                                 "the token sees)")
+    ru.add_argument("--token-env", metavar="NAME", default="BITBUCKET_TOKEN",
+                    help="the NAME of the environment variable that holds the token (read:repository:bitbucket, "
+                         "admin:repository:bitbucket, read:pipeline:bitbucket, read:webhook:bitbucket); never the token itself")
+    ru.add_argument("--out", default="out/bitbucket-posture.json")
+    ru.set_defaults(fn=cmd_recon_bitbucket)
 
     rb = rcs.add_parser("harbor", help="Harbor registry settings, on your server: public projects, tags that can be replaced, "
                                        "image scans and signatures, robot accounts, webhooks (read-only; account from "
