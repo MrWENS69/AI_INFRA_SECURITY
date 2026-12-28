@@ -17,6 +17,7 @@
 | Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
 | A key of your LLM gateway whose requests no longer say who asks, as behind a relay that shares or resells it | the `llm-gateway-log` collector on the log of LiteLLM |
 | An LLM gateway that lends the keys of your providers to a stranger, or lets a caller have them sent elsewhere | `aisec recon litellm`, on the settings of LiteLLM |
+| An LLM front end where a stranger becomes the administrator, an ordinary account runs code on the server, or a provider's key is lent on any path | `aisec recon open-webui`, on the settings of Open WebUI |
 | Somebody on the Internet who found a model server, a notebook or an agent of yours, or who tries the names of webhooks | the `access-log` collector on the log of nginx, Apache, Caddy, Traefik, Ollama or uvicorn |
 | The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI |
 | A repository of the Hugging Face Hub used as a mailbox for the orders and the results of a piloted program | the `hub-proxy-log` collector on the log of a web proxy that opens TLS |

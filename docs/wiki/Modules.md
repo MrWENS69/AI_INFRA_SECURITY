@@ -42,6 +42,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `artifactory` | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts, on a JFrog Artifactory |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |
 | `litellm` | what is open without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked, on a LiteLLM gateway |
+| `open-webui` | what a stranger is told without signing in, who becomes an administrator, an ordinary account that runs code on the server or reaches the inside of the network, a provider's key lent on any path, LDAP without TLS, on an Open WebUI server |
 | `mlflow` | who can replace a model, models that run code when they are loaded, models of unknown origin, keys next to them, on an MLflow server |
 | `wandb` | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases |
 

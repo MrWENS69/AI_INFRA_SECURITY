@@ -1,4 +1,4 @@
-"""What the collectors of GitLab, Gitea, Forgejo, Harbor, Jenkins, Argo CD, LiteLLM and MLflow share: the address of the server, the token, the requests, and the
+"""What the collectors of GitLab, Gitea, Forgejo, Harbor, Jenkins, Argo CD, LiteLLM, Open WebUI and MLflow share: the address of the server, the token, the requests, and the
 rule that only named fields are copied from an answer (their APIs return secrets to a token that only reads)."""
 from __future__ import annotations
 

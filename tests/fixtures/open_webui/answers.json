@@ -1,0 +1,801 @@
+{
+ "wrong": {
+  "cors": {
+   "acao": "*",
+   "acac": false
+  },
+  "stranger": {
+   "/api/config": [
+    200,
+    {
+     "status": true,
+     "name": "Open WebUI",
+     "version": "0.14.3",
+     "default_locale": "",
+     "i18n": {},
+     "oauth": {
+      "providers": {},
+      "auto_redirect": false
+     },
+     "features": {
+      "slim": true,
+      "auth_sessions": true,
+      "browser_session_idle_timeout": -1,
+      "tether": true,
+      "auth": true,
+      "auth_trusted_header": false,
+      "enable_signup_password_confirmation": false,
+      "enable_ldap": true,
+      "enable_signup": true,
+      "enable_login_form": true,
+      "enable_websocket": true
+     }
+    },
+    null
+   ]
+  },
+  "account": {
+   "/api/v1/auths/admin/config": [
+    200,
+    {
+     "ENABLE_MFA": false,
+     "MFA_ALLOW_OAUTH_BYPASS": false,
+     "MFA_ALLOW_TRUSTED_HEADER_BYPASS": false,
+     "SHOW_ADMIN_DETAILS": true,
+     "ADMIN_EMAIL": null,
+     "WEBUI_URL": "",
+     "ENABLE_LOGIN_FORM": true,
+     "ENABLE_SIGNUP": true,
+     "ENABLE_API_KEYS": true,
+     "ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS": false,
+     "API_KEYS_ALLOWED_ENDPOINTS": "",
+     "DEFAULT_USER_ROLE": "user",
+     "DEFAULT_GROUP_ID": "",
+     "DEFAULT_INTERFACE_SETTINGS": {},
+     "I18N": {},
+     "BROWSER_SESSION_MAX_AGE": "4w",
+     "ENABLE_REAUTHENTICATION": true,
+     "REAUTHENTICATION_MAX_AGE": "5m",
+     "ENABLE_COMMUNITY_SHARING": true,
+     "ENABLE_MESSAGE_RATING": true,
+     "ENABLE_FOLDERS": true,
+     "FOLDER_MAX_FILE_COUNT": "",
+     "AUTOMATION_MAX_COUNT": "",
+     "AUTOMATION_MIN_INTERVAL": "",
+     "AUTOMATION_MAX_CONCURRENT": null,
+     "AUTOMATION_CODE_TIMEOUT": 30,
+     "ENABLE_AUTOMATIONS": true,
+     "ENABLE_AUTOMATION_WEBHOOKS": true,
+     "ENABLE_CHANNELS": false,
+     "ENABLE_TEAMS": false,
+     "ENABLE_TASKS": false,
+     "ENABLE_CANVAS": true,
+     "ENABLE_ARTIFACTS": true,
+     "ENABLE_COMMENTS": false,
+     "ENABLE_NOTIFICATIONS": true,
+     "ENABLE_ENCRYPTED_CHANNELS": false,
+     "ENABLE_APPS": false,
+     "ENABLE_TETHER": true,
+     "CHANNEL_MODEL_RESPONSE_MODE": "thread",
+     "ENABLE_CALENDAR": true,
+     "ENABLE_CALENDAR_SUBSCRIPTIONS": true,
+     "ENABLE_CALENDAR_PUBLISHING": true,
+     "ENABLE_CALENDAR_CALDAV": true,
+     "ENABLE_MEMORIES": true,
+     "ENABLE_MEMORY_SYSTEM_CONTEXT": true,
+     "ENABLE_SKILL_LAZY_LOADING": false,
+     "SKILL_CONTENT_MAX_CHARS": null,
+     "SKILL_PREVIEW_MAX_CHARS": null,
+     "VIEW_CHAT_MAX_CHARS": null,
+     "TOOL_OUTPUT_MAX_CHARS": 100000,
+     "ENABLE_TOOL_SANDBOX": false,
+     "TOOL_SANDBOX_ENGINE": "monty",
+     "ENABLE_NOTES": true,
+     "ENABLE_USER_WEBHOOKS": false,
+     "ENABLE_USER_STATUS": true,
+     "PENDING_USER_OVERLAY_TITLE": "",
+     "PENDING_USER_OVERLAY_CONTENT": "",
+     "RESPONSE_WATERMARK": ""
+    },
+    null
+   ],
+   "/api/v1/users/default/permissions": [
+    200,
+    {
+     "workspace": {
+      "models": false,
+      "knowledge": false,
+      "prompts": false,
+      "tools": true,
+      "skills": false,
+      "models_import": false,
+      "models_export": false,
+      "models_hidden": false,
+      "prompts_import": false,
+      "prompts_export": false,
+      "tools_import": false,
+      "tools_export": false,
+      "skills_import": false,
+      "skills_export": false
+     },
+     "sharing": {
+      "models": false,
+      "public_models": false,
+      "knowledge": false,
+      "public_knowledge": false,
+      "prompts": false,
+      "public_prompts": false,
+      "tools": false,
+      "public_tools": false,
+      "skills": false,
+      "public_skills": false,
+      "notes": false,
+      "public_notes": false,
+      "canvas": false,
+      "public_canvas": false,
+      "artifacts": false,
+      "public_artifacts": false,
+      "folders": false,
+      "automations": false,
+      "public_chats": false,
+      "open_chats": false,
+      "public_calendars": false
+     },
+     "access_grants": {
+      "allow_users": true,
+      "allow_groups": true,
+      "allow_teams": true
+     },
+     "chat": {
+      "controls": true,
+      "valves": true,
+      "system_prompt": true,
+      "params": true,
+      "file_upload": true,
+      "web_upload": true,
+      "delete": true,
+      "delete_message": true,
+      "continue_response": true,
+      "regenerate_response": true,
+      "rate_response": true,
+      "edit": true,
+      "share": true,
+      "export": true,
+      "import": true,
+      "stt": true,
+      "tts": true,
+      "call": true,
+      "multiple_models": true,
+      "temporary": true,
+      "side_chat": false,
+      "temporary_enforced": false
+     },
+     "features": {
+      "api_keys": true,
+      "notes": true,
+      "canvas": true,
+      "artifacts": true,
+      "channels": true,
+      "encrypted_channels": false,
+      "teams": false,
+      "folders": true,
+      "web_search": true,
+      "image_generation": true,
+      "video_generation": false,
+      "code_interpreter": true,
+      "memories": true,
+      "subagents": true,
+      "automations": false,
+      "calendar": true,
+      "webhooks": false,
+      "tether": true
+     },
+     "settings": {
+      "interface": true
+     }
+    },
+    null
+   ],
+   "/openai/config": [
+    200,
+    {
+     "ENABLE_OPENAI_API": true,
+     "OPENAI_API_BASE_URLS": [
+      "http://models:8000/v1"
+     ],
+     "OPENAI_API_KEYS": [
+      ""
+     ],
+     "OPENAI_API_CONFIGS": {}
+    },
+    null
+   ],
+   "/api/v1/configs/code_execution": [
+    200,
+    {
+     "ENABLE_CODE_EXECUTION": true,
+     "CODE_EXECUTION_ENGINE": "jupyter",
+     "CODE_EXECUTION_JUPYTER_URL": "http://jupyter:8888",
+     "CODE_EXECUTION_JUPYTER_AUTH": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_TOKEN": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_EXECUTION_JUPYTER_TIMEOUT": 60,
+     "ENABLE_CODE_INTERPRETER": true,
+     "CODE_INTERPRETER_ENGINE": "jupyter",
+     "CODE_INTERPRETER_PROMPT_TEMPLATE": "",
+     "CODE_INTERPRETER_JUPYTER_URL": "http://jupyter:8888",
+     "CODE_INTERPRETER_JUPYTER_AUTH": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap": [
+    200,
+    {
+     "ENABLE_LDAP": true
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap/server": [
+    200,
+    {
+     "label": "LDAP Server",
+     "host": "ldap.example.com",
+     "port": 389,
+     "attribute_for_mail": "mail",
+     "default_email_domain": "",
+     "attribute_for_username": "uid",
+     "app_dn": "cn=app",
+     "app_dn_password": "",
+     "search_base": "dc=lab",
+     "search_filters": "",
+     "use_tls": false,
+     "certificate_path": "",
+     "validate_cert": false,
+     "ciphers": "ALL",
+     "enable_group_management": false,
+     "enable_group_creation": false,
+     "attribute_for_groups": "memberOf"
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/oauth": [
+    200,
+    {
+     "ENABLE_OAUTH": true,
+     "ENABLE_OAUTH_SIGNUP": false,
+     "OAUTH_MERGE_ACCOUNTS_BY_EMAIL": false,
+     "OAUTH_AUTO_REDIRECT": false,
+     "OAUTH_ALLOWED_DOMAINS": "*",
+     "OAUTH_BLOCKED_GROUPS": "[]",
+     "ENABLE_OAUTH_ROLE_MANAGEMENT": false,
+     "OAUTH_ROLES_CLAIM": "roles",
+     "OAUTH_ADMIN_ROLES": "admin",
+     "OAUTH_ALLOWED_ROLES": "user,admin",
+     "ENABLE_OAUTH_GROUP_MANAGEMENT": false,
+     "ENABLE_OAUTH_GROUP_CREATION": false,
+     "OAUTH_GROUP_CLAIM": "groups",
+     "OAUTH_GROUP_DEFAULT_SHARE": true,
+     "OAUTH_PROVIDER_NAME": "SSO",
+     "OPENID_PROVIDER_URL": "",
+     "OAUTH_CLIENT_ID": "",
+     "OAUTH_CLIENT_SECRET": "",
+     "OPENID_REDIRECT_URI": "",
+     "OAUTH_SCOPES": "openid email profile",
+     "OAUTH_CODE_CHALLENGE_METHOD": null,
+     "OAUTH_TOKEN_ENDPOINT_AUTH_METHOD": null,
+     "OPENID_END_SESSION_ENDPOINT": "",
+     "OAUTH_TIMEOUT": "",
+     "OAUTH_CLIENT_TIMEOUT": "",
+     "OAUTH_EMAIL_CLAIM": "email",
+     "OAUTH_USERNAME_CLAIM": "name",
+     "OAUTH_PICTURE_CLAIM": "picture",
+     "OAUTH_SUB_CLAIM": null,
+     "OAUTH_AUDIENCE": "",
+     "OAUTH_UPDATE_EMAIL_ON_LOGIN": false,
+     "OAUTH_UPDATE_NAME_ON_LOGIN": false,
+     "OAUTH_UPDATE_PICTURE_ON_LOGIN": false,
+     "OAUTH_REFRESH_TOKEN_INCLUDE_SCOPE": false,
+     "ENABLE_OAUTH_PERSISTENT_CONFIG": false
+    },
+    null
+   ],
+   "/api/v1/auths/": [
+    200,
+    {
+     "role": "admin"
+    },
+    null
+   ]
+  }
+ },
+ "right": {
+  "cors": {
+   "acao": null,
+   "acac": true
+  },
+  "stranger": {
+   "/api/config": [
+    200,
+    {
+     "status": true,
+     "name": "Open WebUI",
+     "version": "0.14.3",
+     "default_locale": "",
+     "i18n": {},
+     "oauth": {
+      "providers": {},
+      "auto_redirect": false
+     },
+     "features": {
+      "slim": true,
+      "auth_sessions": true,
+      "browser_session_idle_timeout": -1,
+      "tether": true,
+      "auth": true,
+      "auth_trusted_header": false,
+      "enable_signup_password_confirmation": false,
+      "enable_ldap": true,
+      "enable_signup": false,
+      "enable_login_form": true,
+      "enable_websocket": true
+     }
+    },
+    null
+   ]
+  },
+  "account": {
+   "/api/v1/auths/admin/config": [
+    200,
+    {
+     "ENABLE_MFA": false,
+     "MFA_ALLOW_OAUTH_BYPASS": false,
+     "MFA_ALLOW_TRUSTED_HEADER_BYPASS": false,
+     "SHOW_ADMIN_DETAILS": true,
+     "ADMIN_EMAIL": null,
+     "WEBUI_URL": "https://chat.example.com",
+     "ENABLE_LOGIN_FORM": true,
+     "ENABLE_SIGNUP": false,
+     "ENABLE_API_KEYS": true,
+     "ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS": true,
+     "API_KEYS_ALLOWED_ENDPOINTS": "",
+     "DEFAULT_USER_ROLE": "pending",
+     "DEFAULT_GROUP_ID": "",
+     "DEFAULT_INTERFACE_SETTINGS": {},
+     "I18N": {},
+     "BROWSER_SESSION_MAX_AGE": "24h",
+     "ENABLE_REAUTHENTICATION": true,
+     "REAUTHENTICATION_MAX_AGE": "5m",
+     "ENABLE_COMMUNITY_SHARING": true,
+     "ENABLE_MESSAGE_RATING": true,
+     "ENABLE_FOLDERS": true,
+     "FOLDER_MAX_FILE_COUNT": "",
+     "AUTOMATION_MAX_COUNT": "",
+     "AUTOMATION_MIN_INTERVAL": "",
+     "AUTOMATION_MAX_CONCURRENT": null,
+     "AUTOMATION_CODE_TIMEOUT": 30,
+     "ENABLE_AUTOMATIONS": true,
+     "ENABLE_AUTOMATION_WEBHOOKS": true,
+     "ENABLE_CHANNELS": false,
+     "ENABLE_TEAMS": false,
+     "ENABLE_TASKS": false,
+     "ENABLE_CANVAS": true,
+     "ENABLE_ARTIFACTS": true,
+     "ENABLE_COMMENTS": false,
+     "ENABLE_NOTIFICATIONS": true,
+     "ENABLE_ENCRYPTED_CHANNELS": false,
+     "ENABLE_APPS": false,
+     "ENABLE_TETHER": true,
+     "CHANNEL_MODEL_RESPONSE_MODE": "thread",
+     "ENABLE_CALENDAR": true,
+     "ENABLE_CALENDAR_SUBSCRIPTIONS": true,
+     "ENABLE_CALENDAR_PUBLISHING": true,
+     "ENABLE_CALENDAR_CALDAV": true,
+     "ENABLE_MEMORIES": true,
+     "ENABLE_MEMORY_SYSTEM_CONTEXT": true,
+     "ENABLE_SKILL_LAZY_LOADING": false,
+     "SKILL_CONTENT_MAX_CHARS": null,
+     "SKILL_PREVIEW_MAX_CHARS": null,
+     "VIEW_CHAT_MAX_CHARS": null,
+     "TOOL_OUTPUT_MAX_CHARS": 100000,
+     "ENABLE_TOOL_SANDBOX": false,
+     "TOOL_SANDBOX_ENGINE": "monty",
+     "ENABLE_NOTES": true,
+     "ENABLE_USER_WEBHOOKS": false,
+     "ENABLE_USER_STATUS": true,
+     "PENDING_USER_OVERLAY_TITLE": "",
+     "PENDING_USER_OVERLAY_CONTENT": "",
+     "RESPONSE_WATERMARK": ""
+    },
+    null
+   ],
+   "/api/v1/users/default/permissions": [
+    200,
+    {
+     "workspace": {
+      "models": false,
+      "knowledge": false,
+      "prompts": false,
+      "tools": false,
+      "skills": false,
+      "models_import": false,
+      "models_export": false,
+      "models_hidden": false,
+      "prompts_import": false,
+      "prompts_export": false,
+      "tools_import": false,
+      "tools_export": false,
+      "skills_import": false,
+      "skills_export": false
+     },
+     "sharing": {
+      "models": false,
+      "public_models": false,
+      "knowledge": false,
+      "public_knowledge": false,
+      "prompts": false,
+      "public_prompts": false,
+      "tools": false,
+      "public_tools": false,
+      "skills": false,
+      "public_skills": false,
+      "notes": false,
+      "public_notes": false,
+      "canvas": false,
+      "public_canvas": false,
+      "artifacts": false,
+      "public_artifacts": false,
+      "folders": false,
+      "automations": false,
+      "public_chats": false,
+      "open_chats": false,
+      "public_calendars": false
+     },
+     "access_grants": {
+      "allow_users": true,
+      "allow_groups": true,
+      "allow_teams": true
+     },
+     "chat": {
+      "controls": true,
+      "valves": true,
+      "system_prompt": true,
+      "params": true,
+      "file_upload": true,
+      "web_upload": true,
+      "delete": true,
+      "delete_message": true,
+      "continue_response": true,
+      "regenerate_response": true,
+      "rate_response": true,
+      "edit": true,
+      "share": true,
+      "export": true,
+      "import": true,
+      "stt": true,
+      "tts": true,
+      "call": true,
+      "multiple_models": true,
+      "temporary": true,
+      "side_chat": false,
+      "temporary_enforced": false
+     },
+     "features": {
+      "api_keys": false,
+      "notes": true,
+      "canvas": true,
+      "artifacts": true,
+      "channels": true,
+      "encrypted_channels": false,
+      "teams": false,
+      "folders": true,
+      "web_search": true,
+      "image_generation": true,
+      "video_generation": false,
+      "code_interpreter": true,
+      "memories": true,
+      "subagents": true,
+      "automations": false,
+      "calendar": true,
+      "webhooks": false,
+      "tether": true
+     },
+     "settings": {
+      "interface": true
+     }
+    },
+    null
+   ],
+   "/openai/config": [
+    200,
+    {
+     "ENABLE_OPENAI_API": true,
+     "OPENAI_API_BASE_URLS": [
+      "https://api.example.com/v1"
+     ],
+     "OPENAI_API_KEYS": [
+      ""
+     ],
+     "OPENAI_API_CONFIGS": {}
+    },
+    null
+   ],
+   "/api/v1/configs/code_execution": [
+    200,
+    {
+     "ENABLE_CODE_EXECUTION": false,
+     "CODE_EXECUTION_ENGINE": "pyodide",
+     "CODE_EXECUTION_JUPYTER_URL": "",
+     "CODE_EXECUTION_JUPYTER_AUTH": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_TOKEN": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_EXECUTION_JUPYTER_TIMEOUT": 60,
+     "ENABLE_CODE_INTERPRETER": false,
+     "CODE_INTERPRETER_ENGINE": "pyodide",
+     "CODE_INTERPRETER_PROMPT_TEMPLATE": "",
+     "CODE_INTERPRETER_JUPYTER_URL": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap": [
+    200,
+    {
+     "ENABLE_LDAP": true
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap/server": [
+    200,
+    {
+     "label": "LDAP Server",
+     "host": "ldap.example.com",
+     "port": 389,
+     "attribute_for_mail": "mail",
+     "default_email_domain": "",
+     "attribute_for_username": "uid",
+     "app_dn": "",
+     "app_dn_password": "",
+     "search_base": "",
+     "search_filters": "",
+     "use_tls": true,
+     "certificate_path": "",
+     "validate_cert": true,
+     "ciphers": "ALL",
+     "enable_group_management": false,
+     "enable_group_creation": false,
+     "attribute_for_groups": "memberOf"
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/oauth": [
+    200,
+    {
+     "ENABLE_OAUTH": true,
+     "ENABLE_OAUTH_SIGNUP": false,
+     "OAUTH_MERGE_ACCOUNTS_BY_EMAIL": false,
+     "OAUTH_AUTO_REDIRECT": false,
+     "OAUTH_ALLOWED_DOMAINS": "*",
+     "OAUTH_BLOCKED_GROUPS": "[]",
+     "ENABLE_OAUTH_ROLE_MANAGEMENT": false,
+     "OAUTH_ROLES_CLAIM": "roles",
+     "OAUTH_ADMIN_ROLES": "admin",
+     "OAUTH_ALLOWED_ROLES": "user,admin",
+     "ENABLE_OAUTH_GROUP_MANAGEMENT": false,
+     "ENABLE_OAUTH_GROUP_CREATION": false,
+     "OAUTH_GROUP_CLAIM": "groups",
+     "OAUTH_GROUP_DEFAULT_SHARE": true,
+     "OAUTH_PROVIDER_NAME": "SSO",
+     "OPENID_PROVIDER_URL": "",
+     "OAUTH_CLIENT_ID": "",
+     "OAUTH_CLIENT_SECRET": "",
+     "OPENID_REDIRECT_URI": "",
+     "OAUTH_SCOPES": "openid email profile",
+     "OAUTH_CODE_CHALLENGE_METHOD": null,
+     "OAUTH_TOKEN_ENDPOINT_AUTH_METHOD": null,
+     "OPENID_END_SESSION_ENDPOINT": "",
+     "OAUTH_TIMEOUT": "",
+     "OAUTH_CLIENT_TIMEOUT": "",
+     "OAUTH_EMAIL_CLAIM": "email",
+     "OAUTH_USERNAME_CLAIM": "name",
+     "OAUTH_PICTURE_CLAIM": "picture",
+     "OAUTH_SUB_CLAIM": null,
+     "OAUTH_AUDIENCE": "",
+     "OAUTH_UPDATE_EMAIL_ON_LOGIN": false,
+     "OAUTH_UPDATE_NAME_ON_LOGIN": false,
+     "OAUTH_UPDATE_PICTURE_ON_LOGIN": false,
+     "OAUTH_REFRESH_TOKEN_INCLUDE_SCOPE": false,
+     "ENABLE_OAUTH_PERSISTENT_CONFIG": false
+    },
+    null
+   ],
+   "/api/v1/auths/": [
+    200,
+    {
+     "role": "admin"
+    },
+    null
+   ]
+  }
+ },
+ "old": {
+  "cors": {
+   "acao": "*",
+   "acac": true
+  },
+  "stranger": {
+   "/api/config": [
+    200,
+    {
+     "status": true,
+     "name": "Open WebUI",
+     "version": "0.6.30",
+     "default_locale": "",
+     "oauth": {
+      "providers": {}
+     },
+     "features": {
+      "auth": true,
+      "auth_trusted_header": false,
+      "enable_signup_password_confirmation": false,
+      "enable_ldap": false,
+      "enable_api_key": true,
+      "enable_signup": false,
+      "enable_login_form": true,
+      "enable_websocket": true,
+      "enable_version_update_check": false
+     }
+    },
+    null
+   ]
+  },
+  "account": {
+   "/api/v1/auths/admin/config": [
+    200,
+    {
+     "SHOW_ADMIN_DETAILS": true,
+     "WEBUI_URL": "",
+     "ENABLE_SIGNUP": false,
+     "ENABLE_API_KEY": true,
+     "ENABLE_API_KEY_ENDPOINT_RESTRICTIONS": false,
+     "API_KEY_ALLOWED_ENDPOINTS": "",
+     "DEFAULT_USER_ROLE": "user",
+     "JWT_EXPIRES_IN": "-1",
+     "ENABLE_COMMUNITY_SHARING": true,
+     "ENABLE_MESSAGE_RATING": true,
+     "ENABLE_CHANNELS": false,
+     "ENABLE_NOTES": true,
+     "ENABLE_USER_WEBHOOKS": true,
+     "PENDING_USER_OVERLAY_TITLE": "",
+     "PENDING_USER_OVERLAY_CONTENT": "",
+     "RESPONSE_WATERMARK": ""
+    },
+    null
+   ],
+   "/api/v1/users/default/permissions": [
+    200,
+    {
+     "workspace": {
+      "models": false,
+      "knowledge": false,
+      "prompts": false,
+      "tools": true
+     },
+     "sharing": {
+      "public_models": false,
+      "public_knowledge": false,
+      "public_prompts": false,
+      "public_tools": false
+     },
+     "chat": {
+      "controls": true,
+      "valves": true,
+      "system_prompt": true,
+      "params": true,
+      "file_upload": true,
+      "delete": true,
+      "delete_message": true,
+      "continue_response": true,
+      "regenerate_response": true,
+      "rate_response": true,
+      "edit": true,
+      "share": true,
+      "export": true,
+      "stt": true,
+      "tts": true,
+      "call": true,
+      "multiple_models": true,
+      "temporary": true,
+      "temporary_enforced": false
+     },
+     "features": {
+      "direct_tool_servers": false,
+      "web_search": true,
+      "image_generation": true,
+      "code_interpreter": true,
+      "notes": true
+     }
+    },
+    null
+   ],
+   "/openai/config": [
+    200,
+    {
+     "ENABLE_OPENAI_API": true,
+     "OPENAI_API_BASE_URLS": [
+      "http://models:8000/v1"
+     ],
+     "OPENAI_API_KEYS": [
+      ""
+     ],
+     "OPENAI_API_CONFIGS": {}
+    },
+    null
+   ],
+   "/api/v1/configs/code_execution": [
+    200,
+    {
+     "ENABLE_CODE_EXECUTION": true,
+     "CODE_EXECUTION_ENGINE": "pyodide",
+     "CODE_EXECUTION_JUPYTER_URL": "",
+     "CODE_EXECUTION_JUPYTER_AUTH": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_TOKEN": "",
+     "CODE_EXECUTION_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_EXECUTION_JUPYTER_TIMEOUT": 60,
+     "ENABLE_CODE_INTERPRETER": true,
+     "CODE_INTERPRETER_ENGINE": "pyodide",
+     "CODE_INTERPRETER_PROMPT_TEMPLATE": "",
+     "CODE_INTERPRETER_JUPYTER_URL": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
+     "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
+     "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap": [
+    200,
+    {
+     "ENABLE_LDAP": false
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/ldap/server": [
+    200,
+    {
+     "label": "LDAP Server",
+     "host": "localhost",
+     "port": 389,
+     "attribute_for_mail": "mail",
+     "attribute_for_username": "uid",
+     "app_dn": "",
+     "app_dn_password": "",
+     "search_base": "",
+     "search_filters": "",
+     "use_tls": true,
+     "certificate_path": "",
+     "validate_cert": true,
+     "ciphers": "ALL"
+    },
+    null
+   ],
+   "/api/v1/auths/admin/config/oauth": [
+    200,
+    null,
+    null
+   ],
+   "/api/v1/auths/": [
+    200,
+    {
+     "role": "admin"
+    },
+    null
+   ]
+  }
+ }
+}

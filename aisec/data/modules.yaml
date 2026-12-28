@@ -690,6 +690,24 @@ modules:
           # config: <copy of its configuration file>   # for the settings the gateway does not show
           every_hours: 24
 
+  - id: open-webui
+    title: Open WebUI server settings
+    covers: "what a stranger is told without signing in, accounts that get too much, an ordinary account that runs code on the server or reaches the inside of the network, a provider's key lent on any path, LDAP and SSO, on your Open WebUI server"
+    collectors: [open-webui-posture]
+    mode: read-only
+    profiles: []
+    order: 87
+    suggest_when: {software: [open-webui]}
+    needs:
+      variables:
+        - {name: OPEN_WEBUI_API_KEY, why: "an administrator's key (Settings, Account, API keys): without one, only what a stranger is told is read", permission: "an administrator of the server: it reads the settings and changes nothing"}
+    fragment: |
+      collect:
+        - kind: open-webui-posture
+          api: https://<your Open WebUI server>
+          # env: <copy of the server's environment>   # for the settings its API keeps out (passthrough, local web fetch, audit log)
+          every_hours: 24
+
   - id: mlflow
     title: MLflow model registry
     covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"

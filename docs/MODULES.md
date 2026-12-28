@@ -60,6 +60,7 @@ writes one.
 | [`jenkins`](#jenkins) | what is open without an account, who is an administrator, builds on the server itself, jobs that run a stranger's code, keys written in jobs, on your Jenkins server | `jenkins-posture` | read-only | - |
 | [`argocd`](#argocd) | what a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on your Argo CD server | `argocd-posture` | read-only | - |
 | [`litellm`](#litellm) | what anybody can use without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked, on your LiteLLM gateway | `litellm-posture` | read-only | - |
+| [`open-webui`](#open-webui) | what a stranger is told without signing in, accounts that get too much, an ordinary account that runs code on the server or reaches the inside of the network, a provider's key lent on any path, LDAP and SSO, on your Open WebUI server | `open-webui-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -855,6 +856,25 @@ collect:
   - kind: litellm-posture
     api: https://<your LiteLLM gateway>
     # config: <copy of its configuration file>   # for the settings the gateway does not show
+    every_hours: 24
+```
+
+## open-webui
+
+**Open WebUI server settings.** What a stranger is told without signing in, accounts that get too much, an ordinary account that runs code on the server or reaches the inside of the network, a provider's key lent on any path, LDAP and SSO, on your Open WebUI server.
+
+- Collectors: `open-webui-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable open-webui`
+- Reads `OPEN_WEBUI_API_KEY`: an administrator's key (Settings, Account, API keys): without one, only what a stranger is told is read. Least permission: an administrator of the server: it reads the settings and changes nothing.
+
+`config.d/87-open-webui.yaml`:
+
+```yaml
+collect:
+  - kind: open-webui-posture
+    api: https://<your Open WebUI server>
+    # env: <copy of the server's environment>   # for the settings its API keeps out (passthrough, local web fetch, audit log)
     every_hours: 24
 ```
 
