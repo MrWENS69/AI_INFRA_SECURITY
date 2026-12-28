@@ -5,9 +5,6 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
-### Changed
-
-- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.0.
 **New**
 
 - `aisec recon jenkins` reads the settings of a Jenkins server and of its jobs: what is open without an account, asked for
@@ -23,6 +20,10 @@ minor version may change Python import paths, never the command line without a n
 
 - The GitLab mirror wrote every past release again for each new one, until GitLab refused more requests. It now reads the
   list once, writes what differs, and waits as long as GitLab asks.
+
+**Changed**
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.0.
 
 ## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
 
