@@ -5597,6 +5597,54 @@ The findings were checked on Harbor 2.15 by acting: images pulled as nobody, rep
 back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
 collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
+### Sonatype Nexus Repository settings (`aisec recon nexus`)
+
+Your builds install what your repository manager serves. This command reads what a Nexus Repository 3 server of your own
+lets happen to it. GET requests only, and no package is downloaded.
+
+```bash
+export NEXUS_USERNAME=audit NEXUS_PASSWORD=...
+uv run aisec recon nexus --api https://nexus.example.com                      # every repository the account sees
+uv run aisec recon nexus --api https://nexus.example.com --repo npm-internal --repo npm-all
+uv run aisec run -i out/nexus-posture.json
+uv run aisec research versions --nvd out/nexus-posture.json                   # known vulnerabilities of your Nexus' version
+```
+
+Make an **account that only reads**: a role with the privileges `nx-repository-admin-*-*-read`,
+`nx-repository-view-*-*-browse`, `nx-settings-read`, `nx-users-read`, `nx-roles-read`, `nx-privileges-read` and
+`nx-capabilities-read`. On the server used to check this, it found all that the administrator finds.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `nexus-anonymous-write` | critical | requests without an account can add, replace or delete packages |
+| `nexus-anonymous-read` | medium | requests without an account can download your own packages, those of the hosted repositories |
+| `nexus-header-sign-in` | high / medium | a request header says who signs in (Rut Auth): whoever goes around the proxy is the administrator; medium when only half of the setting could be read |
+| `nexus-account-all-repositories` | medium | an account that is not an administrator and can change every repository |
+| `nexus-dependency-confusion` | medium | an npm or PyPI group that serves your packages and those of the public index as one list |
+| `nexus-proxy-http` | high / medium | packages fetched over plain HTTP; high when an account is sent with the request |
+| `nexus-redeploy-allowed` | low | another file can be put under a version that is already used |
+| `nexus-first-password` | low | an administrator that still has its first password |
+
+- **The order of the members of a group does not protect your packages.** The group merges the versions of all of them,
+  and `npm` and `pip` take the highest. A routing rule on the proxy repository does protect them, once the cache of the
+  group is invalidated: until then, it goes on serving the stranger's version it had listed.
+- `nexus-dependency-confusion` looks at groups with the public npm or PyPI index and no routing rule on it. It does not
+  read what a rule blocks, does not know the names of your packages, and says nothing of a scope you own. Maven groups
+  were not tried, and nothing is said of them.
+- Only the fields the rules need are copied: neither the names and addresses of people, nor the password of a remote
+  repository. The account is sent over https only, except to this machine.
+- An empty hosted repository has no finding: Nexus creates three at first.
+- What the account may not see is listed in one `nexus-posture-unreadable` finding, and exit code 2 says that nothing
+  could be read. Not read: the blob stores, the tasks, LDAP and SAML, and the results of Sonatype's own scans.
+- The version is looked up in the NVD (`--nvd`), not in OSV, which holds a few old advisories of Nexus only. In December
+  2026 the NVD named no affected version for CVE-2024-4956 (fixed in 3.68.1) nor for about twenty recent CVEs that waited
+  for its analysis: a version without any finding is not proven safe.
+- Limit: 300 repositories, and a finding says when there are more.
+
+The findings were checked on Nexus Repository 3.76 (OSS) and 3.99 (Community) by acting: packages taken and replaced
+without an account, a stranger's version 99 served by a group in the place of version 2, a session opened with a header
+alone. The collector `nexus-posture` (`repos`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
+
 ### Image registries of the clouds and of GitHub
 
 Nothing more to run: `aisec recon aws`, `recon azure` and `recon gcp` read the image registries of the account, the

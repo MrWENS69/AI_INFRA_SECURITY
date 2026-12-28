@@ -18,6 +18,11 @@ red instead of closing its alerts.
   which tags can be put on another image, whether images are scanned, and signed where the service shows it. A repository
   of ECR is judged on its policy and its conditions, one of Google on what its roles really allow. Written from the
   vendors' definitions and run on emulators, not yet on a live account. (#708)
+- **`aisec recon nexus`** (collector `nexus-posture`, module `nexus`): the settings of a Sonatype Nexus Repository. What a
+  request without an account can download, add or replace, npm and PyPI groups where a stranger's package can take the
+  place of yours, versions that can be replaced, accounts that can change every repository, packages fetched in clear, and
+  sign-in by a request header. `aisec research versions --nvd` looks up its version. Checked on Nexus 3.76 and 3.99 by
+  acting as an attacker would. (#708)
 - **`aisec recon harbor`** (collector `harbor-posture`, module `harbor`): the settings of a Harbor registry. Who can pull
   without an account, which tags can be replaced by another image, whether images are scanned, signed and held back,
   robot accounts that reach every project or never expire, webhooks and other registries in clear, and a sign-up page
