@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Changed
+
+- The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.0.
+
 ## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
 
 Helm chart 0.3.43 (appVersion 0.8.0).
