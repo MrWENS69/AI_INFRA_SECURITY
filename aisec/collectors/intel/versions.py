@@ -28,7 +28,7 @@ from pathlib import Path
 
 from aisec.ai import workloads as ai_workloads
 from aisec.collectors.base import Context, inventories_of, register
-from aisec.collectors.intel import cpe, windows_updates
+from aisec.collectors.intel import cpe, jenkins_warnings, windows_updates
 from aisec.collectors.intel.packages import host_findings
 from aisec.collectors.intel.updateinfo import Repositories
 from aisec.core.advisories import component_finding, mark_kev, osv_advisories
@@ -258,7 +258,7 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
 
 def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = None,
               nvd: NvdClient | None = None, stream: str = "", repos: Repositories | None = None,
-              msrc: MsrcClient | None = None) -> dict:
+              msrc: MsrcClient | None = None, jenkins: jenkins_warnings.UpdateCenter | None = None) -> dict:
     """The findings document: one finding per vulnerable product version, with what was and was not looked up.
     With an NVD client, server software that has no OSV package is looked up by CPE name. ``stream``: the extended
     support stream the Red Hat hosts are held on, for the inventories that do not say it themselves. ``repos``:
@@ -290,7 +290,7 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
         f.description += " Seen at: " + "; ".join(c.where[:12]) + ("; ..." if len(c.where) > 12 else "") + "."
         f.raw = {**f.raw, "purl": c.purl, "where": c.where}
         findings.append(f)
-    hosts = []
+    hosts, servers = [], []
     for inv in inventories:   # the packages of each host inventory, under its distribution's own ecosystem
         for part in [inv, *(inv.get("parts") or [])]:
             if part.get("format") == "aisec-host-inventory":
@@ -305,11 +305,15 @@ def correlate(inventories: list[dict], osv: OsvClient, kev: set[str] | None = No
                     found, summary = host_findings(part, osv, kev, repos)
                 findings += found
                 hosts += [summary] if summary else []
+            if part.get("format") == "aisec-jenkins-posture":       # the server, and each of its plugins
+                found, summary = jenkins_warnings.server_findings(part, jenkins or jenkins_warnings.UpdateCenter(), osv, kev)
+                findings += found
+                servers.append(summary)
     return findings_document(
         findings, include_raw=True, looked_up=[{"product": c.product, "version": c.version, "purl": c.purl, "where": c.where,
                               "exposed": c.exposed} for c in looked_up]
         + [{"product": u["name"], "version": u["version"], "where": u["places"], "exposed": False,
-            "cpe": ":".join(cpe.PRODUCTS[u["name"]][1:3])} for u in by_cpe], not_looked_up=unknown, hosts=hosts)
+            "cpe": ":".join(cpe.PRODUCTS[u["name"]][1:3])} for u in by_cpe], not_looked_up=unknown, hosts=hosts, jenkins=servers)
 
 
 def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir: str | Path | None = None,
@@ -320,7 +324,8 @@ def run(paths: list[str | Path], intel_dir: str | Path | None = None, cache_dir:
     nvd_client = NvdClient(cache_dir=Path(cache_dir) / "nvd-cpe" if cache_dir else None) if nvd else None
     repos = Repositories(cache_dir=Path(cache_dir) / "updateinfo" if cache_dir else None)
     msrc = msrc or MsrcClient(cache_dir=Path(cache_dir) / "msrc" if cache_dir else None)
-    return correlate(inventories, client, kev, nvd_client, stream, repos, msrc)
+    jenkins = jenkins_warnings.UpdateCenter(cache_dir=Path(cache_dir) / "jenkins" if cache_dir else None)
+    return correlate(inventories, client, kev, nvd_client, stream, repos, msrc, jenkins)
 
 
 @register("version-match", keys={"inventories_from", "inventories", "cache", "nvd"})
@@ -331,7 +336,8 @@ def scheduled(spec: dict, ctx: Context) -> Path:
     files = inventories_of(spec, ctx)
     doc = run(files, intel_dir=ctx.intel_dir, cache_dir=spec.get("cache") or Path(ctx.out).parent / "cache",
               nvd=bool(spec.get("nvd")))
-    failed = [f"{h['host']}: {h.get('reason')}" for h in doc.get("hosts") or [] if h.get("failed")]
+    failed = [f"{h.get('host') or h.get('server')}: {h.get('reason')}" for h in [*(doc.get("hosts") or []), *(doc.get("jenkins") or [])]
+              if h.get("failed")]
     if failed:      # the run is not a clean one: the always-on mode reports the collector (#343, #404)
         raise RuntimeError("not looked up: " + "; ".join(failed[:3]))
     ctx.out.write_text(json.dumps(doc, default=str), encoding="utf-8")

@@ -177,6 +177,8 @@ collect:
   #   api: https://<your Gitea or Forgejo server>
   #   organizations: [<organization>]   # token from GITEA_TOKEN; repos: [<owner>/<name>] reads one by one
   #   every_hours: 24
+  # - kind: jenkins-posture     # Jenkins settings: anonymous access, administrators, builds on the server, jobs that trust forks, keys in jobs
+  #   api: https://<your Jenkins server>  # account from JENKINS_USERNAME and JENKINS_TOKEN; jobs: [<folder>/<job>] reads fewer
   # - kind: nexus-posture       # Sonatype Nexus Repository settings: anonymous access, redeploy, dependency confusion, accounts
   #   api: https://<your Nexus server>    # account from NEXUS_USERNAME and NEXUS_PASSWORD; repos: [<repository>] reads fewer
   # - kind: artifactory-posture # JFrog Artifactory settings: anonymous access, tokens without an end, dependency confusion

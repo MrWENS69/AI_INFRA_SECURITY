@@ -415,6 +415,14 @@ def cmd_recon_wandb(args) -> int:
                   {"entities": "team(s) or user(s)"})
 
 
+def cmd_recon_jenkins(args) -> int:
+    from aisec.collectors.jenkins import posture
+    from aisec.ingest import jenkins_posture
+
+    return _forge(args, lambda: posture.collect(args.job, args.api, args.user_env, args.token_env, args.ca_cert),
+                  jenkins_posture.parse, {"jobs": "job(s)"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -718,6 +726,21 @@ def register(sub) -> None:
     rj.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rj.add_argument("--out", default="out/artifactory-posture.json")
     rj.set_defaults(fn=cmd_recon_artifactory)
+
+    rj = rcs.add_parser("jenkins", help="Jenkins settings, on your server: what is open without an account, who is an administrator, "
+                                        "builds on the server itself, jobs that run a stranger's code, keys written in jobs "
+                                        "(read-only; account from JENKINS_USERNAME and JENKINS_TOKEN)")
+    rj.add_argument("--api", required=True, help="address of your Jenkins server: https://jenkins.example.com")
+    rj.add_argument("--job", action="append", default=[], help="a job, written folder/job (repeatable; default: every one the "
+                                                              "account sees)")
+    rj.add_argument("--user-env", metavar="NAME", default="JENKINS_USERNAME",
+                    help="the NAME of the environment variable that holds the account: best, one that only reads (the rights are "
+                         "in docs/GETTING-STARTED.md)")
+    rj.add_argument("--token-env", metavar="NAME", default="JENKINS_TOKEN",
+                    help="the NAME of the environment variable that holds its API token; never the token itself")
+    rj.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rj.add_argument("--out", default="out/jenkins-posture.json")
+    rj.set_defaults(fn=cmd_recon_jenkins)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "

@@ -8,6 +8,12 @@ minor version may change Python import paths, never the command line without a n
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.0.
+**New**
+
+- `aisec recon jenkins` reads the settings of a Jenkins server and of its jobs: what is open without an account, asked for
+  without one; who is an administrator; builds that run on the server itself; jobs that run what a stranger writes in a
+  pull request; keys written in jobs. `aisec research versions` then looks its version and its plugins up in the warnings
+  Jenkins publishes. Module `jenkins`, collector `jenkins-posture`.
 
 ## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
 

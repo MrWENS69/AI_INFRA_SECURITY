@@ -1,0 +1,157 @@
+{
+ "account": {
+  "/api/json?tree=useSecurity,useCrumbs,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class]]]]]]]": [
+   200,
+   {
+    "_class": "hudson.model.Hudson",
+    "jobs": [
+     {
+      "_class": "org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject",
+      "name": "forks",
+      "jobs": []
+     },
+     {
+      "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+      "name": "release"
+     },
+     {
+      "_class": "hudson.model.FreeStyleProject",
+      "name": "remote-trigger"
+     },
+     {
+      "_class": "com.cloudbees.hudson.plugins.folder.Folder",
+      "name": "team",
+      "jobs": [
+       {
+        "_class": "hudson.model.FreeStyleProject",
+        "name": "deploy app"
+       }
+      ]
+     }
+    ],
+    "useCrumbs": true,
+    "useSecurity": true
+   },
+   "2.580.3"
+  ],
+  "/computer/api/json?tree=computer[_class,numExecutors]": [
+   200,
+   {
+    "_class": "hudson.model.ComputerSet",
+    "computer": [
+     {
+      "_class": "hudson.model.Hudson$MasterComputer",
+      "numExecutors": 2
+     },
+     {
+      "_class": "hudson.slaves.SlaveComputer",
+      "numExecutors": 1
+     }
+    ]
+   },
+   "2.580.3"
+  ],
+  "/manage/configureSecurity/": [
+   200,
+   "<option value=\"1\" selected=\"true\">Jenkins’ own user database<\n<option value=\"1\" selected=\"true\">None<\n<option value=\"3\" selected=\"true\">Matrix-based security<\n<option value=\"0\" selected=\"true\">Plain text<\n<option value=\"1\" selected=\"true\">Known hosts file<",
+   "2.580.3"
+  ],
+  "/pluginManager/api/json?tree=plugins[shortName,version,active]": [
+   200,
+   {
+    "plugins": [
+     {
+      "active": true,
+      "shortName": "git",
+      "version": "5.11.1"
+     },
+     {
+      "active": true,
+      "shortName": "htmlpublisher",
+      "version": "1.32"
+     },
+     {
+      "active": true,
+      "shortName": "script-security",
+      "version": "1436.1438.v3dc5ef7d16f2"
+     },
+     {
+      "active": true,
+      "shortName": "workflow-cps",
+      "version": "4410.vb_cd9345ec5d5"
+     }
+    ]
+   },
+   "2.580.3"
+  ],
+  "/job/forks/config.xml": [
+   200,
+   "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject>\n  <properties/>\n  <folderViews class=\"jenkins.branch.MultiBranchProjectViewHolder\">\n    <owner class=\"org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject\" reference=\"../..\"/>\n  </folderViews>\n  <healthMetrics/>\n  <icon class=\"jenkins.branch.MetadataActionFolderIcon\">\n    <owner class=\"org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject\" reference=\"../..\"/>\n  </icon>\n  <orphanedItemStrategy class=\"com.cloudbees.hudson.plugins.folder.computed.DefaultOrphanedItemStrategy\">\n    <pruneDeadBranches>true</pruneDeadBranches>\n    <daysToKeep>-1</daysToKeep>\n    <numToKeep>-1</numToKeep>\n    <abortBuilds>false</abortBuilds>\n  </orphanedItemStrategy>\n  <triggers/>\n  <disabled>false</disabled>\n  <sources class=\"jenkins.branch.MultiBranchProject$BranchSourceList\">\n    <data>\n      <jenkins.branch.BranchSource>\n        <source class=\"org.jenkinsci.plugins.github_branch_source.GitHubSCMSource\">\n          <id>x</id>\n          <apiUri>https://api.github.com</apiUri>\n          <repoOwner>example</repoOwner>\n          <repository>app</repository>\n          <traits>\n            <org.jenkinsci.plugins.github__branch__source.BranchDiscoveryTrait>\n              <strategyId>1</strategyId>\n            </org.jenkinsci.plugins.github__branch__source.BranchDiscoveryTrait>\n            <org.jenkinsci.plugins.github__branch__source.ForkPullRequestDiscoveryTrait>\n              <strategyId>1</strategyId>\n              <trust class=\"org.jenkinsci.plugins.github_branch_source.ForkPullRequestDiscoveryTrait$TrustEveryone\"/>\n            </org.jenkinsci.plugins.github__branch__source.ForkPullRequestDiscoveryTrait>\n          </traits>\n        </source>\n      </jenkins.branch.BranchSource>\n    </data>\n  </sources>\n  <factory class=\"org.jenkinsci.plugins.workflow.multibranch.WorkflowBranchProjectFactory\">\n    <owner class=\"org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject\" reference=\"../..\"/>\n    <scriptPath>Jenkinsfile</scriptPath>\n  </factory>\n</org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject>",
+   null
+  ],
+  "/job/release/config.xml": [
+   200,
+   "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<flow-definition>\n  <keepDependencies>false</keepDependencies>\n  <properties/>\n  <definition class=\"org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition\">\n    <script>node { sh &apos;make release&apos; }</script>\n    <sandbox>false</sandbox>\n  </definition>\n  <disabled>false</disabled>\n</flow-definition>",
+   null
+  ],
+  "/job/remote-trigger/config.xml": [
+   200,
+   "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<project>\n  <actions/>\n  <keepDependencies>false</keepDependencies>\n  <properties/>\n  <scm class=\"hudson.scm.NullSCM\"/>\n  <canRoam>false</canRoam>\n  <disabled>false</disabled>\n  <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>\n  <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>\n  <authToken>********</authToken>\n  <triggers/>\n  <concurrentBuild>false</concurrentBuild>\n  <builders>\n    <hudson.tasks.Shell>\n      <command>make test</command>\n      <configuredLocalRules/>\n    </hudson.tasks.Shell>\n  </builders>\n  <publishers/>\n  <buildWrappers/>\n</project>",
+   null
+  ],
+  "/job/team/config.xml": [
+   200,
+   "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<com.cloudbees.hudson.plugins.folder.Folder>\n  <properties/>\n  <folderViews class=\"com.cloudbees.hudson.plugins.folder.views.DefaultFolderViewHolder\">\n    <views>\n      <hudson.model.AllView>\n        <owner class=\"com.cloudbees.hudson.plugins.folder.Folder\" reference=\"../../../..\"/>\n        <name>All</name>\n        <filterExecutors>false</filterExecutors>\n        <filterQueue>false</filterQueue>\n        <properties class=\"hudson.model.View$PropertyList\"/>\n      </hudson.model.AllView>\n    </views>\n    <tabBar class=\"hudson.views.DefaultViewsTabBar\"/>\n  </folderViews>\n  <healthMetrics/>\n  <icon class=\"com.cloudbees.hudson.plugins.folder.icons.StockFolderIcon\"/>\n</com.cloudbees.hudson.plugins.folder.Folder>",
+   null
+  ],
+  "/job/team/job/deploy%20app/config.xml": [
+   200,
+   "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<project>\n  <keepDependencies>false</keepDependencies>\n  <properties>\n    <hudson.model.ParametersDefinitionProperty>\n      <parameterDefinitions>\n        <hudson.model.StringParameterDefinition>\n          <name>API_TOKEN</name>\n          <defaultValue>@KEY@</defaultValue>\n          <trim>false</trim>\n        </hudson.model.StringParameterDefinition>\n      </parameterDefinitions>\n    </hudson.model.ParametersDefinitionProperty>\n  </properties>\n  <scm class=\"hudson.scm.NullSCM\"/>\n  <canRoam>false</canRoam>\n  <disabled>false</disabled>\n  <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>\n  <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>\n  <triggers/>\n  <concurrentBuild>false</concurrentBuild>\n  <builders>\n    <hudson.tasks.Shell>\n      <command>export DEPLOY_TOKEN=@KEY@\nmake deploy</command>\n      <configuredLocalRules/>\n    </hudson.tasks.Shell>\n  </builders>\n  <publishers/>\n  <buildWrappers/>\n</project>",
+   null
+  ]
+ },
+ "stranger": {
+  "/api/json?tree=jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class]]]]]]]": [
+   200,
+   {
+    "_class": "hudson.model.Hudson",
+    "jobs": [
+     {
+      "_class": "org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject",
+      "name": "forks",
+      "jobs": []
+     },
+     {
+      "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+      "name": "release"
+     },
+     {
+      "_class": "hudson.model.FreeStyleProject",
+      "name": "remote-trigger"
+     },
+     {
+      "_class": "com.cloudbees.hudson.plugins.folder.Folder",
+      "name": "team",
+      "jobs": [
+       {
+        "_class": "hudson.model.FreeStyleProject",
+        "name": "deploy app"
+       }
+      ]
+     }
+    ]
+   },
+   "2.580.3"
+  ],
+  "/script": [
+   403,
+   null,
+   "2.580.3"
+  ],
+  "/signup": [
+   200,
+   "<input name=\"password1\" id=\"password1\" type=\"password\" class=\"jenkins-input \">",
+   null
+  ]
+ }
+}

@@ -5645,6 +5645,53 @@ uv run aisec run -i out/bitbucket-posture.json
 tests use answers of that shape. The collector `bitbucket-posture` (`workspace`, `repos`, `token_env`) runs it on a
 schedule.
 
+### Jenkins settings (`aisec recon jenkins`)
+
+A build server holds the keys of what it deploys, and runs what its jobs are given. This command reads who can use yours,
+and what its jobs are set to do. GET requests only: no build is started and no script is run.
+
+```bash
+export JENKINS_USERNAME=audit JENKINS_TOKEN=...
+uv run aisec recon jenkins --api https://jenkins.example.com                  # every job the account sees
+uv run aisec recon jenkins --api https://jenkins.example.com --job team/deploy
+uv run aisec run -i out/jenkins-posture.json
+uv run aisec research versions out/jenkins-posture.json                       # published warnings: Jenkins and its plugins
+```
+
+Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read and Job/Extended Read, and an API token
+(its name, at the top right, then Security). Jenkins offers System Read and Extended Read once the plugin
+`extended-read-permission` is installed. To such an account, Jenkins masks the secrets it keeps in the settings. Without
+`JENKINS_USERNAME` and `JENKINS_TOKEN`, the command reads what a stranger sees, and says what it could not read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `jenkins-anonymous-admin` | critical | the script console opens without an account: whoever reaches the server runs any program on it |
+| `jenkins-open-sign-up` | critical / high / medium | anybody can create an account; critical when every account is an administrator, high when that could not be read |
+| `jenkins-every-account-admin` | high | the authorization "Logged-in users can do anything" |
+| `jenkins-fork-trusted` | high | a job that runs the Jenkinsfile of a pull request from a fork, whoever opens it (GitHub, GitLab, Bitbucket, Gitea) |
+| `jenkins-job-key` | high | a key written in the configuration of a job: a default value of a parameter, a line of a script |
+| `jenkins-anonymous-read` | medium | jobs, with what their builds print, that can be seen without an account |
+| `jenkins-start-token` | medium | a job that can be seen without an account and has a remote trigger: its token is enough to start it |
+| `jenkins-builds-on-controller` | medium | the built-in node takes builds, which can then read the files of Jenkins and all its keys |
+| `jenkins-csrf-off` | medium | the protection against cross-site requests is off |
+
+- What is open is **asked for without an account**, not deduced from the settings. The sign-in page of a proxy in front of
+  Jenkins is not taken for an open server.
+- A key is only said to be there, with the place where it is: its value is not kept. A key is known by its shape, or by the
+  name it is kept under when the value looks drawn at random. A password that is a word is not seen.
+- `aisec research versions` takes the warnings Jenkins publishes for its plugins, which is what Manage Jenkins shows, and
+  adds the severity and the CVE of those OSV knows. The others are written as medium, and the finding says so. Plugins that
+  are turned off are left out.
+- What the account may not see is listed in one `jenkins-posture-unreadable` finding, and exit code 2 says that nothing
+  could be read. Not read: the keys Jenkins stores (their names either), the rights of each account in a matrix or in
+  roles, the agents, the account builds run as, the Jenkinsfile of each repository (`aisec scan secrets` reads those).
+- Limits: 500 jobs and six levels of folders, and a finding says when there are more.
+
+The findings were checked on Jenkins 2.440 and 2.580 by acting: a program run from the console and a build started without
+an account, and a stranger's account, created from the sign-up page, that was an administrator on one server and not on the
+other. LDAP and single sign-on were not tried, and no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
+`token_env`) runs it on a schedule.
+
 ### Harbor registry settings (`aisec recon harbor`)
 
 Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own
