@@ -24,6 +24,11 @@ red instead of closing its alerts.
   in clear or to any host. `aisec research versions --nvd` looks up its version. Checked on Artifactory 7.77 and 7.161, free
   edition; what the paid edition alone answers comes from JFrog's definitions. (#708)
 - `CITATION.cff`: how to cite the project, and a line in the README on its read-only copy on GitLab.
+- **GitLab mirror workflow** (`.github/workflows/gitlab-mirror.yml`): on a push to `main` or of a version tag, on a
+  published or edited GitHub Release, and by hand, `main` and tags are pushed to the public GitLab mirror. A release
+  is copied there (name, notes, date, asset links), and the latest stable SemVer version tags the GitLab CI/CD
+  Catalog component when that tag is missing. `release.yml` starts that workflow after a new version, because a release made
+  with the default token starts none. The GitLab token is sent in HTTP headers only; a fork without the secret skips.
 - **`aisec recon nexus`** (collector `nexus-posture`, module `nexus`): the settings of a Sonatype Nexus Repository. What a
   request without an account can download, add or replace, npm and PyPI groups where a stranger's package can take the
   place of yours, versions that can be replaced, accounts that can change every repository, packages fetched in clear, and
