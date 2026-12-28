@@ -128,6 +128,30 @@ class AwsRecon:
             out["trust"] = _statements(details.get("AssumeRolePolicyDocument") or {})
         return out
 
+    def _user(self, iam, name: str) -> dict:
+        try:
+            iam.get_login_profile(UserName=name)
+            console = True
+        except iam.exceptions.NoSuchEntityException:
+            console = False
+        return {"console": console, "mfa": bool(iam.list_mfa_devices(UserName=name).get("MFADevices")),
+                "access_keys": self._access_keys(iam, name), **self._principal(iam, "user", name)}
+
+    @staticmethod
+    def _unless_deleted(iam, kind: str, names, read) -> dict[str, dict]:
+        """What ``read`` says of each name. One that was deleted since it was listed is left out. A second try tells it
+        from one that lost a policy in the meantime."""
+        out = {}
+        for name in names:
+            for last in (False, True):
+                try:
+                    out[name] = read(name)
+                    break
+                except iam.exceptions.NoSuchEntityException:
+                    if last:
+                        log.warning("%s %s was deleted while the inventory ran: left out", kind, name)
+        return out
+
     # ------------------------------------------------------------ collectors
     def collect(self) -> dict:
         ec2, iam, s3, rds = (self.client(s) for s in ("ec2", "iam", "s3", "rds"))
@@ -170,20 +194,14 @@ class AwsRecon:
                     "userdata_secrets": self._user_data_secrets(ec2, i["InstanceId"]),
                 })
 
-        roles = [{"name": r["RoleName"], "arn": r["Arn"], **self._principal(iam, "role", r["RoleName"])}
-                 for r in self._pages(iam, "list_roles", "Roles") if not r["Path"].startswith("/aws-service-role/")]
+        listed = {r["RoleName"]: r["Arn"] for r in self._pages(iam, "list_roles", "Roles")
+                  if not r["Path"].startswith("/aws-service-role/")}
+        roles = [{"name": name, "arn": listed[name], **read} for name, read in
+                 self._unless_deleted(iam, "role", listed, lambda name: self._principal(iam, "role", name)).items()]
 
-        users = []
-        for u in self._pages(iam, "list_users", "Users"):
-            try:
-                iam.get_login_profile(UserName=u["UserName"])
-                console = True
-            except iam.exceptions.NoSuchEntityException:
-                console = False
-            mfa = bool(iam.list_mfa_devices(UserName=u["UserName"]).get("MFADevices"))
-            users.append({"name": u["UserName"], "arn": u["Arn"], "console": console, "mfa": mfa,
-                          "access_keys": self._access_keys(iam, u["UserName"]),
-                          **self._principal(iam, "user", u["UserName"])})
+        listed = {u["UserName"]: u["Arn"] for u in self._pages(iam, "list_users", "Users")}
+        users = [{"name": name, "arn": listed[name], **read} for name, read in
+                 self._unless_deleted(iam, "user", listed, lambda name: self._user(iam, name)).items()]
 
         buckets = []
         for b in s3.list_buckets().get("Buckets", []):

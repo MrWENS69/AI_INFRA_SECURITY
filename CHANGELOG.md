@@ -36,6 +36,7 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **`aisec recon aws` stopped when a role or a user was deleted while it ran.** It is left out, with a line that says so. (#687)
 - **An account of `~/.netrc` replaced the token given to aisec**: when that file knew the server, or had a `default` line,
   GitLab, GitHub, Hugging Face, a webhook or a model was asked with that account, and a site read as nobody was read with
   it. aisec no longer reads the file; the proxy and the certificates of the environment are used as before. (#687)
