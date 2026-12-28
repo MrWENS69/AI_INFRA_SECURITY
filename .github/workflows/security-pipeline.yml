@@ -41,8 +41,8 @@ env:
   NUCLEI_TEMPLATE_SHA256: "37566f5fb1764be65072836390d4ff3f40af4917ecf00bdb08dbfcf862bb09c7"
   # TruffleHog and Kubescape for the tests of `aisec scan secrets` and `aisec scan kubescape` with the real tools
   # (#328): release binaries, SHA-256 from each release's own checksum file
-  TRUFFLEHOG_VERSION: "3.100.2"
-  TRUFFLEHOG_SHA256: "95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6"
+  TRUFFLEHOG_VERSION: "3.101.0"
+  TRUFFLEHOG_SHA256: "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
   KUBESCAPE_VERSION: "4.0.23"
   KUBESCAPE_SHA256: "f45a23693afc143b0930bc8980c392f575fb9f833e17322ea8ba6e90aa4083b2"
   # the official Alpine image, pinned by digest: its apk is asked to order versions, to check aisec's comparison (#286)

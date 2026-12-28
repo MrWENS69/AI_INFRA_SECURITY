@@ -4,6 +4,7 @@ any path, connections that are not checked, and the settings that are only in th
 
 Every reading is a GET. Open WebUI puts most of its settings behind an administrator's key; a few of the most dangerous
 ones are only in the environment of the process, so ``--env`` reads a copy of it. No key and no e-mail address is kept.
+What could not be read is said: no finding on it does not mean that it is well set.
 """
 from __future__ import annotations
 
@@ -22,10 +23,13 @@ GUIDE = DOCS + "/getting-started/advanced-topics/hardening"
 INSIDE = (".local", ".internal", ".localhost", ".svc", ".lan", ".home.arpa", ".intranet", ".corp")
 # the environment variables ``--env`` reads; only these are kept from the copy of the environment
 ENV_FLAGS = ("ENABLE_OPENAI_API_PASSTHROUGH", "ENABLE_LOCAL_WEB_FETCH", "ENABLE_RAG_LOCAL_WEB_FETCH",
-             "BYPASS_MODEL_ACCESS_CONTROL", "AUDIT_LOG_LEVEL", "WEBUI_SESSION_COOKIE_SECURE", "WEBUI_URL",
-             "WEBUI_AUTH_TRUSTED_EMAIL_HEADER", "FORWARDED_ALLOW_IPS", "ENABLE_PLUGINS", "AIOHTTP_CLIENT_SESSION_SSL",
-             "AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL", "REQUESTS_VERIFY", "ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS",
-             "CORS_ALLOW_ORIGIN")
+             "BYPASS_MODEL_ACCESS_CONTROL", "AUDIT_LOG_LEVEL", "WEBUI_SESSION_COOKIE_SECURE", "WEBUI_AUTH_COOKIE_SECURE",
+             "WEBUI_SESSION_COOKIE_SAME_SITE", "WEBUI_AUTH_COOKIE_SAME_SITE", "WEBUI_URL", "ENABLE_PLUGINS", "ENABLE_TOOLS",
+             "AIOHTTP_CLIENT_SESSION_SSL", "AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL", "REQUESTS_VERIFY",
+             "ENABLE_PERSISTENT_CONFIG", "DEFAULT_USER_ROLE")
+# what each certificate variable covers
+CERTIFICATES = {"AIOHTTP_CLIENT_SESSION_SSL": "the model providers", "AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL": "the tool servers",
+                "REQUESTS_VERIFY": "the document reader and the reranker"}
 
 
 def detect(data: Any) -> bool:
@@ -47,6 +51,10 @@ def crosses_a_network(address: str) -> bool:
         return not inside(host)
     except ValueError:
         return not host.endswith(INSIDE)
+
+
+def on_this_machine(host: str) -> bool:
+    return host == "localhost" or host.startswith("127.") or host == "::1"
 
 
 class _Server:
@@ -111,19 +119,24 @@ class _Server:
         cors = self.stranger.get("cors") or {}
         acao, acac, origin = cors.get("acao"), bool(cors.get("acac")), str(cors.get("origin") or "")
         if acao is None:
-            return                              # the server did not answer a foreign origin: nothing shared
-        reflected = acao == "*" or acao == origin
-        if reflected and acac:
-            self.add("open-webui-cors-credentials", "Another site can read a signed-in user's private data", Severity.MEDIUM,
-                     f"The server answers a request from {origin} with Access-Control-Allow-Origin: {acao} and "
-                     "Allow-Credentials: true. A page a user opens on another site reads, in their name, the chats and the "
-                     "settings their browser is signed in to here.",
-                     f"Set CORS_ALLOW_ORIGIN to your own address (https://chat.example.com), never '*' with credentials "
-                     f"({GUIDE}#cors).", category="exposure")
+            return                              # nothing shared; a question that failed is among what could not be read
+        if acac and acao in ("*", origin):
+            anywhere = self.env.get("cookie_same_site") == "none"
+            who = ("The session cookie is SameSite=None, so a page on any site" if anywhere else
+                   "A page on another address of the same site (another port of this host, another name of the same domain)")
+            self.add("open-webui-cors-credentials", "Another page can read a signed-in user's private data",
+                     Severity.HIGH if anywhere else Severity.MEDIUM,
+                     f"The server answers a page of an address it does not know ({origin}) with Access-Control-Allow-Credentials: "
+                     f"true. {who} reads the chats and the settings of a user who is signed in here, in their name."
+                     + ("" if anywhere else " A page on a foreign site does too when the session cookie is SameSite=None; "
+                        "it is Lax by default, and the browser then keeps it back."),
+                     f"Set CORS_ALLOW_ORIGIN to your own address (https://chat.example.com), never '*' ({GUIDE}#cors).",
+                     category="exposure")
         elif acao == "*":
             self.add("open-webui-cors-open", "Any site may read what needs no sign-in", Severity.LOW,
-                     "Access-Control-Allow-Origin is '*': a page on any other site reads the endpoints that need no "
-                     "credential, your version and settings among them. Browsers still block the reads that need the cookie.",
+                     "Access-Control-Allow-Origin is '*': a page on any other site reads what this server says without a "
+                     "sign-in, your version among it, from the network of whoever opens that page. Browsers keep back what "
+                     "needs the cookie.",
                      f"Set CORS_ALLOW_ORIGIN to your own address ({GUIDE}#cors).", category="exposure")
 
     # ---------------------------------------------------------------- accounts and how they are made
@@ -148,21 +161,32 @@ class _Server:
         elif signup and not role:
             self.add("open-webui-signup-open", "Sign-up is open", Severity.MEDIUM,
                      "Whoever reaches the page can make an account. The role it is given (DEFAULT_USER_ROLE) was not read: with "
-                     "a key, or --env, aisec says whether that account works at once or waits for an administrator.",
+                     "the key of an administrator, aisec says whether that account works at once or waits for an approval.",
                      f"Set DEFAULT_USER_ROLE to pending, or close sign-up ({GUIDE}#registration).")
 
     # ---------------------------------------------------------------- what an ordinary account may do
     def ordinary_users(self) -> None:
-        if not self.perms:
-            return
-        if self.perms.get("workspace_tools") or self.perms.get("workspace_tools_import"):
+        everyone = bool(self.perms.get("workspace_tools") or self.perms.get("workspace_tools_import"))
+        groups = [g for g in self.inv.get("groups") or [] if isinstance(g, dict)]
+        off = self.inv.get("tools_off")
+        what = ("A tool is Python that the server runs with the rights of the Open WebUI process — the official image runs it "
+                "as root — so it reads files, the keys in the environment, and reaches the inside of the network.")
+        unless = "" if off is False else (" Not so if ENABLE_TOOLS or ENABLE_PLUGINS is false in the environment of the server, "
+                                          "which was not read (--env).")
+        if everyone and off is not True:
             self.add("open-webui-users-run-code", "An ordinary account can run code on the server", Severity.HIGH,
-                     "Ordinary users may make or import tools (workspace.tools). A tool is Python that the server runs with "
-                     "the rights of the Open WebUI process — the official image runs it as root — so it reads files, the keys "
-                     "in the environment, and reaches the inside of the network.",
+                     f"Ordinary users may make or import tools (workspace.tools). {what}{unless}",
                      f"Take the tools permission away from ordinary users (USER_PERMISSIONS_WORKSPACE_TOOLS_ACCESS=false); "
                      f"keep it for administrators, and review every tool before it is imported ({GUIDE}#tools-functions-and-pipelines).",
                      category="rce")
+        elif groups and off is not True:
+            names = listed([f"{g.get('name')} ({g.get('members')} member(s))" if g.get("members") is not None else str(g.get("name"))
+                            for g in groups])
+            self.add("open-webui-group-runs-code", "The members of a group can run code on the server", Severity.MEDIUM,
+                     f"These groups may make or import tools (workspace.tools): {names}. {what} Give it only to people you would "
+                     f"give a shell on this server.{unless}",
+                     f"Take the tools permission away from the groups that do not need it, and check who is a member of the "
+                     f"others ({GUIDE}#tools-functions-and-pipelines).", category="rce")
         if self.perms.get("features_api_keys") and self.admin.get("api_keys") is not False:
             self.add("open-webui-users-make-keys", "Ordinary accounts can make API keys", Severity.LOW,
                      "Ordinary users may mint API keys (features.api_keys). A key carries the same rights as the account and "
@@ -172,24 +196,26 @@ class _Server:
 
     # ---------------------------------------------------------------- code execution
     def code_execution(self) -> None:
-        code = self.inv.get("code") or {}
-        if not (code.get("execution") or code.get("interpreter")):
+        uses = [c for c in self.inv.get("code") or [] if isinstance(c, dict)]
+        if not uses:
             return
-        if code.get("engine") == "jupyter":
-            sev = Severity.MEDIUM if code.get("jupyter_auth") else Severity.HIGH
-            self.add("open-webui-code-jupyter", "Code runs on a Jupyter server", sev,
-                     "The code engine is jupyter: the code a chat runs is sent to the Jupyter server at "
-                     f"{code.get('jupyter_url') or 'the address set'}, which runs it with full access to its host"
-                     + ("." if code.get("jupyter_auth") else ", and no token is set to reach it."),
-                     f"Do not expose the jupyter engine without securing the Jupyter instance; prefer Open Terminal, which "
-                     f"runs code in a container of its own, or turn code execution off (ENABLE_CODE_EXECUTION=false, "
-                     f"ENABLE_CODE_INTERPRETER=false) if it is not needed ({GUIDE}#code-execution).", category="rce")
+        unprotected = any(not c.get("auth") for c in uses)
+        said = "; ".join(f"{c.get('use')} sends it to {c.get('url') or 'the address set'}, "
+                         + ("with a token or a password" if c.get("auth") else "with no token and no password") for c in uses)
+        self.add("open-webui-code-jupyter", "Code runs on a Jupyter server", Severity.HIGH if unprotected else Severity.MEDIUM,
+                 f"The code of a chat is run by a Jupyter server, with everything that server can reach: {said}."
+                 + (" Whoever reaches a Jupyter server that asks for nothing runs code on it, without Open WebUI." if unprotected else ""),
+                 f"Do not use the jupyter engine without securing the Jupyter server; prefer Open Terminal, which "
+                 f"runs code in a container of its own, or turn code execution off (ENABLE_CODE_EXECUTION=false, "
+                 f"ENABLE_CODE_INTERPRETER=false) if it is not needed ({GUIDE}#code-execution).", category="rce")
 
     # ---------------------------------------------------------------- LDAP and SSO
     def directory_and_sso(self) -> None:
         ldap = self.inv.get("ldap") or {}
         if ldap.get("enabled"):
-            if ldap.get("tls") is False:
+            if on_this_machine(str(ldap.get("host") or "")):
+                pass                            # the password does not leave the machine
+            elif ldap.get("tls") is False:
                 self.add("open-webui-ldap-no-tls", "Passwords go to the directory in the clear", Severity.HIGH,
                          f"LDAP is on and LDAP_USE_TLS is off: the user and their password are sent to {ldap.get('host') or 'the directory'} "
                          "without encryption, so whoever is on the way reads them.",
@@ -211,50 +237,60 @@ class _Server:
 
     # ---------------------------------------------------------------- providers reached over the network
     def providers(self) -> None:
-        bases = [str(b) for b in (self.inv.get("providers") or {}).get("bases") or []]
-        plain = [b for b in bases if crosses_a_network(b)]
-        ssl_off = self.env.get("ssl_verify") is False
-        if plain or ssl_off:
-            said = []
-            if plain:
-                said.append(f"over plain HTTP: {listed(plain)}")
-            if ssl_off:
-                said.append("without a check of the certificate (AIOHTTP_CLIENT_SESSION_SSL or REQUESTS_VERIFY is off)")
-            self.add("open-webui-provider-not-checked", "What is sent to a provider can be read or answered on the way",
-                     Severity.HIGH,
-                     f"Reached {'; '.join(said)}. Whoever is on the way reads the prompts and the key the server sends, and "
-                     "can write the answers.",
-                     f"Use an https:// address for each provider, and leave AIOHTTP_CLIENT_SESSION_SSL and REQUESTS_VERIFY on "
-                     f"({GUIDE}#outbound-tls).", category="exposure")
+        reached = [a for a in (self.inv.get("providers") or {}).get("addresses") or [] if isinstance(a, dict)]
+        plain = [f"{a.get('url')} ({a.get('kind')})" for a in reached if crosses_a_network(str(a.get("url") or ""))]
+        unchecked = [name for name in self.env.get("unchecked") or [] if name in CERTIFICATES]
+        if not plain and not unchecked:
+            return
+        said = [f"over plain HTTP: {listed(plain)}"] if plain else []
+        if unchecked:
+            said.append("without a check of the certificate: " + ", ".join(f"{CERTIFICATES[n]} ({n})" for n in unchecked))
+        self.add("open-webui-provider-not-checked", "What the server sends to a provider or a tool can be read or answered on the way",
+                 Severity.MEDIUM if not plain and unchecked == ["REQUESTS_VERIFY"] else Severity.HIGH,
+                 f"Reached {'; '.join(said)}. Whoever is on the way reads what is sent, prompts, documents and keys, and can write "
+                 "the answers.",
+                 f"Use an https:// address for each of them, and leave the checks on: for a certificate of your own authority, "
+                 f"give its file in AIOHTTP_CLIENT_SESSION_SSL (a path is understood since 0.10.0; before, it turned the check "
+                 f"off) ({GUIDE}#outbound-tls).", category="exposure")
 
     # ---------------------------------------------------------------- settings only in the environment (--env)
     def environment(self) -> None:
         e = self.env
-        if e.get("passthrough"):
+        way = e.get("passthrough")
+        if way in ("on", "always") and (self.inv.get("providers") or {}).get("key") is not False:
             self.add("open-webui-openai-passthrough", "Any account can use a provider's key on any path", Severity.HIGH,
-                     "ENABLE_OPENAI_API_PASSTHROUGH is on: an ordinary account reaches any path of the provider, including the "
-                     "ones Open WebUI does not handle itself, with the administrator's key.",
-                     f"Keep it off (ENABLE_OPENAI_API_PASSTHROUGH=false), as it is by default ({GUIDE}#openai-api-passthrough).")
+                     ("ENABLE_OPENAI_API_PASSTHROUGH is on" if way == "on" else
+                      "This version always passes requests on to the provider; it can be turned off since 0.9.0")
+                     + ": an ordinary account reaches any path of the provider, including the ones Open WebUI does not handle "
+                     "itself, with the administrator's key.",
+                     (f"Keep it off (ENABLE_OPENAI_API_PASSTHROUGH=false), as it is by default ({GUIDE}#openai-api-passthrough)."
+                      if way == "on" else f"Update to 0.9.0 or later, where it is off by default ({GUIDE}#openai-api-passthrough).")
+                     + " Give the server a key of the provider that can do only what the chats need.")
         if e.get("local_web_fetch"):
+            metadata = self.inv.get("metadata_blocked") is False
             self.add("open-webui-local-web-fetch", "The server fetches addresses on the inside of the network", Severity.HIGH,
-                     "ENABLE_LOCAL_WEB_FETCH is on: the web loader reaches private, loopback and link-local addresses. A user "
-                     "has the server read a page on the inside of your network, the cloud metadata service included.",
-                     f"Keep it off (ENABLE_LOCAL_WEB_FETCH=false), as it is by default ({GUIDE}#ssrf-prevention).", category="ssrf")
+                     "ENABLE_LOCAL_WEB_FETCH (ENABLE_RAG_LOCAL_WEB_FETCH before 0.10.0) is on: a user has the server read a page "
+                     "on the inside of your network, or on the server itself."
+                     + (" This version does not refuse the addresses of cloud metadata services either, where the keys of the "
+                        "machine's role are read; 0.6.37 and later do." if metadata else
+                        " The addresses of cloud metadata services stay refused."),
+                     f"Keep it off, as it is by default ({GUIDE}#ssrf-prevention)."
+                     + (" Update to 0.6.37 or later." if metadata else ""), category="ssrf")
         if e.get("bypass_model_access"):
             self.add("open-webui-bypass-model-access", "Every user sees every model", Severity.MEDIUM,
                      "BYPASS_MODEL_ACCESS_CONTROL is on: every account reaches every model the server has, whatever a model's "
                      "own sharing says.",
                      f"Keep it off (BYPASS_MODEL_ACCESS_CONTROL=false), as it is by default ({GUIDE}#access-control).")
-        audit = str(e.get("audit") or "").upper()
-        if "audit" in e and audit in ("", "NONE"):
+        if "audit" in e and e["audit"] in ("", "NONE"):
             self.add("open-webui-audit-off", "The server keeps no audit log", Severity.LOW,
-                     "AUDIT_LOG_LEVEL is not set: the server records no API activity, so a key that is used wrongly, or an "
-                     "account that is taken over, leaves no trace.",
+                     "AUDIT_LOG_LEVEL is NONE, or is not in the copy of the environment that was given, which is the same: the server "
+                     "records no API activity, so a key that is used wrongly, or an account that is taken over, leaves no trace.",
                      f"Set AUDIT_LOG_LEVEL to METADATA and write it to a file (ENABLE_AUDIT_LOGS_FILE=true) ({GUIDE}#audit-logging).",
                      category="logging")
-        if e.get("cookie_secure") is False and str(e.get("url") or "").startswith("https://"):
+        if e.get("cookie_secure") is False and e.get("https"):
             self.add("open-webui-cookie-not-secure", "The session cookie is not marked Secure", Severity.LOW,
-                     "WEBUI_URL is https:// but WEBUI_SESSION_COOKIE_SECURE is off: the session cookie may be sent over a "
-                     "plain connection, where it can be read.",
+                     "The server is reached over https://, but WEBUI_SESSION_COOKIE_SECURE is off, or is not in the copy of the "
+                     "environment that was given, which is the same: the browser also sends the session cookie over a plain "
+                     "connection, where it can be read.",
                      f"Set WEBUI_SESSION_COOKIE_SECURE=true (and forward X-Forwarded-Proto from the proxy) ({GUIDE}#session-and-cookie-security).",
                      category="exposure")

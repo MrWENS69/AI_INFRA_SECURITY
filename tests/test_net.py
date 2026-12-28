@@ -68,6 +68,23 @@ def test_the_collectors_of_a_forge_send_their_token(server):
     assert seen == [("/x", "Bearer mine")]
 
 
+def test_the_authority_that_is_given_wins_over_the_one_of_the_environment(monkeypatch):
+    def used(session, **kw):
+        return session.merge_environment_settings("https://git.example.com", {}, None, kw.get("verify"), None)["verify"]
+    given = net.Session()
+    given.verify = "own-ca.pem"                                            # what --ca-cert sets
+    monkeypatch.delenv("CURL_CA_BUNDLE", raising=False)
+    for name in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+        monkeypatch.setenv(name, "system.pem")
+        plain = requests.Session()
+        plain.verify = "own-ca.pem"
+        assert used(plain) == "system.pem"                                 # what requests does by itself
+        assert used(given) == "own-ca.pem"
+        assert used(net.Session()) == "system.pem"                         # nothing given: the environment is still used
+        assert used(given, verify=False) is False
+        monkeypatch.delenv(name)
+
+
 def test_every_module_uses_these_sessions():
     call = re.compile(r"(?<![.\w])requests\.(?:Session|get|post|put|patch|delete|head|options|request)\(")
     found = [f"{path.relative_to(PACKAGE)}:{n}" for path in PACKAGE.rglob("*.py") if path != Path(net.__file__)

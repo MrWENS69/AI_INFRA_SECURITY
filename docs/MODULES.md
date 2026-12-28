@@ -874,7 +874,7 @@ collect:
 collect:
   - kind: open-webui-posture
     api: https://<your Open WebUI server>
-    # env: <copy of the server's environment>   # for the settings its API keeps out (passthrough, local web fetch, audit log)
+    # env_file: <copy of the server's environment>   # for the settings its API keeps out (passthrough, local web fetch, audit log)
     every_hours: 24
 ```
 

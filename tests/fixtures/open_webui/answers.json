@@ -30,11 +30,14 @@
       "enable_login_form": true,
       "enable_websocket": true
      }
-    },
-    null
+    }
    ]
   },
   "account": {
+   "/api/v1/auths/": [
+    403,
+    {}
+   ],
    "/api/v1/auths/admin/config": [
     200,
     {
@@ -96,8 +99,7 @@
      "PENDING_USER_OVERLAY_TITLE": "",
      "PENDING_USER_OVERLAY_CONTENT": "",
      "RESPONSE_WATERMARK": ""
-    },
-    null
+    }
    ],
    "/api/v1/users/default/permissions": [
     200,
@@ -193,8 +195,7 @@
      "settings": {
       "interface": true
      }
-    },
-    null
+    }
    ],
    "/openai/config": [
     200,
@@ -204,11 +205,43 @@
       "http://models:8000/v1"
      ],
      "OPENAI_API_KEYS": [
-      ""
+      "set"
      ],
      "OPENAI_API_CONFIGS": {}
-    },
-    null
+    }
+   ],
+   "/ollama/config": [
+    200,
+    {
+     "ENABLE_OLLAMA_API": true,
+     "OLLAMA_BASE_URLS": [
+      "http://ollama.example.com:11434"
+     ],
+     "OLLAMA_API_CONFIGS": {}
+    }
+   ],
+   "/api/v1/configs/tool_servers": [
+    200,
+    {
+     "TOOL_SERVER_CONNECTIONS": [
+      {
+       "url": "http://tools.example.com/mcp",
+       "path": "",
+       "type": "mcp",
+       "auth_type": "bearer",
+       "forward_cookies": false,
+       "headers": null,
+       "key": "set",
+       "config": {
+        "enable": true
+       },
+       "info": {
+        "id": "set",
+        "name": "tools"
+       }
+      }
+     ]
+    }
    ],
    "/api/v1/configs/code_execution": [
     200,
@@ -221,22 +254,20 @@
      "CODE_EXECUTION_JUPYTER_AUTH_PASSWORD": "",
      "CODE_EXECUTION_JUPYTER_TIMEOUT": 60,
      "ENABLE_CODE_INTERPRETER": true,
-     "CODE_INTERPRETER_ENGINE": "jupyter",
+     "CODE_INTERPRETER_ENGINE": "pyodide",
      "CODE_INTERPRETER_PROMPT_TEMPLATE": "",
      "CODE_INTERPRETER_JUPYTER_URL": "http://jupyter:8888",
      "CODE_INTERPRETER_JUPYTER_AUTH": "",
      "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
      "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
      "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
-    },
-    null
+    }
    ],
    "/api/v1/auths/admin/config/ldap": [
     200,
     {
      "ENABLE_LDAP": true
-    },
-    null
+    }
    ],
    "/api/v1/auths/admin/config/ldap/server": [
     200,
@@ -247,19 +278,18 @@
      "attribute_for_mail": "mail",
      "default_email_domain": "",
      "attribute_for_username": "uid",
-     "app_dn": "cn=app",
+     "app_dn": "",
      "app_dn_password": "",
-     "search_base": "dc=lab",
+     "search_base": "",
      "search_filters": "",
      "use_tls": false,
      "certificate_path": "",
-     "validate_cert": false,
+     "validate_cert": true,
      "ciphers": "ALL",
      "enable_group_management": false,
      "enable_group_creation": false,
      "attribute_for_groups": "memberOf"
-    },
-    null
+    }
    ],
    "/api/v1/auths/admin/config/oauth": [
     200,
@@ -289,7 +319,7 @@
      "OPENID_END_SESSION_ENDPOINT": "",
      "OAUTH_TIMEOUT": "",
      "OAUTH_CLIENT_TIMEOUT": "",
-     "OAUTH_EMAIL_CLAIM": "email",
+     "OAUTH_EMAIL_CLAIM": "set",
      "OAUTH_USERNAME_CLAIM": "name",
      "OAUTH_PICTURE_CLAIM": "picture",
      "OAUTH_SUB_CLAIM": null,
@@ -299,15 +329,60 @@
      "OAUTH_UPDATE_PICTURE_ON_LOGIN": false,
      "OAUTH_REFRESH_TOKEN_INCLUDE_SCOPE": false,
      "ENABLE_OAUTH_PERSISTENT_CONFIG": false
-    },
-    null
+    }
    ],
-   "/api/v1/auths/": [
+   "/api/v1/groups/?per_page=100&page=1": [
+    200,
+    [
+     {
+      "parent_group_id": null,
+      "id": "set",
+      "user_id": "set",
+      "name": "builders",
+      "description": "",
+      "data": {
+       "config": {
+        "share": "members"
+       }
+      },
+      "meta": null,
+      "permissions": {
+       "workspace": {
+        "tools": true
+       }
+      },
+      "created_at": 1798479840,
+      "updated_at": 1798479840,
+      "member_count": 0
+     }
+    ]
+   ],
+   "/api/config": [
     200,
     {
-     "role": "admin"
-    },
-    null
+     "status": true,
+     "name": "Open WebUI",
+     "version": "0.14.3",
+     "default_locale": "",
+     "i18n": {},
+     "oauth": {
+      "providers": {},
+      "auto_redirect": false
+     },
+     "features": {
+      "slim": true,
+      "auth_sessions": true,
+      "browser_session_idle_timeout": -1,
+      "tether": true,
+      "auth": true,
+      "auth_trusted_header": false,
+      "enable_signup_password_confirmation": false,
+      "enable_ldap": true,
+      "enable_signup": true,
+      "enable_login_form": true,
+      "enable_websocket": true
+     }
+    }
    ]
   }
  },
@@ -337,16 +412,19 @@
       "auth": true,
       "auth_trusted_header": false,
       "enable_signup_password_confirmation": false,
-      "enable_ldap": true,
+      "enable_ldap": false,
       "enable_signup": false,
       "enable_login_form": true,
       "enable_websocket": true
      }
-    },
-    null
+    }
    ]
   },
   "account": {
+   "/api/v1/auths/": [
+    403,
+    {}
+   ],
    "/api/v1/auths/admin/config": [
     200,
     {
@@ -359,13 +437,13 @@
      "ENABLE_LOGIN_FORM": true,
      "ENABLE_SIGNUP": false,
      "ENABLE_API_KEYS": true,
-     "ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS": true,
+     "ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS": false,
      "API_KEYS_ALLOWED_ENDPOINTS": "",
      "DEFAULT_USER_ROLE": "pending",
      "DEFAULT_GROUP_ID": "",
      "DEFAULT_INTERFACE_SETTINGS": {},
      "I18N": {},
-     "BROWSER_SESSION_MAX_AGE": "24h",
+     "BROWSER_SESSION_MAX_AGE": "4w",
      "ENABLE_REAUTHENTICATION": true,
      "REAUTHENTICATION_MAX_AGE": "5m",
      "ENABLE_COMMUNITY_SHARING": true,
@@ -408,8 +486,7 @@
      "PENDING_USER_OVERLAY_TITLE": "",
      "PENDING_USER_OVERLAY_CONTENT": "",
      "RESPONSE_WATERMARK": ""
-    },
-    null
+    }
    ],
    "/api/v1/users/default/permissions": [
     200,
@@ -505,8 +582,7 @@
      "settings": {
       "interface": true
      }
-    },
-    null
+    }
    ],
    "/openai/config": [
     200,
@@ -516,23 +592,38 @@
       "https://api.example.com/v1"
      ],
      "OPENAI_API_KEYS": [
-      ""
+      "set"
      ],
      "OPENAI_API_CONFIGS": {}
-    },
-    null
+    }
+   ],
+   "/ollama/config": [
+    200,
+    {
+     "ENABLE_OLLAMA_API": false,
+     "OLLAMA_BASE_URLS": [
+      "http://host.docker.internal:11434"
+     ],
+     "OLLAMA_API_CONFIGS": {}
+    }
+   ],
+   "/api/v1/configs/tool_servers": [
+    200,
+    {
+     "TOOL_SERVER_CONNECTIONS": []
+    }
    ],
    "/api/v1/configs/code_execution": [
     200,
     {
-     "ENABLE_CODE_EXECUTION": false,
+     "ENABLE_CODE_EXECUTION": true,
      "CODE_EXECUTION_ENGINE": "pyodide",
      "CODE_EXECUTION_JUPYTER_URL": "",
      "CODE_EXECUTION_JUPYTER_AUTH": "",
      "CODE_EXECUTION_JUPYTER_AUTH_TOKEN": "",
      "CODE_EXECUTION_JUPYTER_AUTH_PASSWORD": "",
      "CODE_EXECUTION_JUPYTER_TIMEOUT": 60,
-     "ENABLE_CODE_INTERPRETER": false,
+     "ENABLE_CODE_INTERPRETER": true,
      "CODE_INTERPRETER_ENGINE": "pyodide",
      "CODE_INTERPRETER_PROMPT_TEMPLATE": "",
      "CODE_INTERPRETER_JUPYTER_URL": "",
@@ -540,38 +631,13 @@
      "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
      "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
      "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
-    },
-    null
+    }
    ],
    "/api/v1/auths/admin/config/ldap": [
     200,
     {
-     "ENABLE_LDAP": true
-    },
-    null
-   ],
-   "/api/v1/auths/admin/config/ldap/server": [
-    200,
-    {
-     "label": "LDAP Server",
-     "host": "ldap.example.com",
-     "port": 389,
-     "attribute_for_mail": "mail",
-     "default_email_domain": "",
-     "attribute_for_username": "uid",
-     "app_dn": "",
-     "app_dn_password": "",
-     "search_base": "",
-     "search_filters": "",
-     "use_tls": true,
-     "certificate_path": "",
-     "validate_cert": true,
-     "ciphers": "ALL",
-     "enable_group_management": false,
-     "enable_group_creation": false,
-     "attribute_for_groups": "memberOf"
-    },
-    null
+     "ENABLE_LDAP": false
+    }
    ],
    "/api/v1/auths/admin/config/oauth": [
     200,
@@ -601,7 +667,7 @@
      "OPENID_END_SESSION_ENDPOINT": "",
      "OAUTH_TIMEOUT": "",
      "OAUTH_CLIENT_TIMEOUT": "",
-     "OAUTH_EMAIL_CLAIM": "email",
+     "OAUTH_EMAIL_CLAIM": "set",
      "OAUTH_USERNAME_CLAIM": "name",
      "OAUTH_PICTURE_CLAIM": "picture",
      "OAUTH_SUB_CLAIM": null,
@@ -611,21 +677,44 @@
      "OAUTH_UPDATE_PICTURE_ON_LOGIN": false,
      "OAUTH_REFRESH_TOKEN_INCLUDE_SCOPE": false,
      "ENABLE_OAUTH_PERSISTENT_CONFIG": false
-    },
-    null
+    }
    ],
-   "/api/v1/auths/": [
+   "/api/v1/groups/?per_page=100&page=1": [
+    200,
+    []
+   ],
+   "/api/config": [
     200,
     {
-     "role": "admin"
-    },
-    null
+     "status": true,
+     "name": "Open WebUI",
+     "version": "0.14.3",
+     "default_locale": "",
+     "i18n": {},
+     "oauth": {
+      "providers": {},
+      "auto_redirect": false
+     },
+     "features": {
+      "slim": true,
+      "auth_sessions": true,
+      "browser_session_idle_timeout": -1,
+      "tether": true,
+      "auth": true,
+      "auth_trusted_header": false,
+      "enable_signup_password_confirmation": false,
+      "enable_ldap": false,
+      "enable_signup": false,
+      "enable_login_form": true,
+      "enable_websocket": true
+     }
+    }
    ]
   }
  },
  "old": {
   "cors": {
-   "acao": "*",
+   "acao": "https://probe.example.net",
    "acac": true
   },
   "stranger": {
@@ -650,11 +739,14 @@
       "enable_websocket": true,
       "enable_version_update_check": false
      }
-    },
-    null
+    }
    ]
   },
   "account": {
+   "/api/v1/auths/": [
+    200,
+    {}
+   ],
    "/api/v1/auths/admin/config": [
     200,
     {
@@ -664,7 +756,7 @@
      "ENABLE_API_KEY": true,
      "ENABLE_API_KEY_ENDPOINT_RESTRICTIONS": false,
      "API_KEY_ALLOWED_ENDPOINTS": "",
-     "DEFAULT_USER_ROLE": "user",
+     "DEFAULT_USER_ROLE": "pending",
      "JWT_EXPIRES_IN": "-1",
      "ENABLE_COMMUNITY_SHARING": true,
      "ENABLE_MESSAGE_RATING": true,
@@ -674,8 +766,7 @@
      "PENDING_USER_OVERLAY_TITLE": "",
      "PENDING_USER_OVERLAY_CONTENT": "",
      "RESPONSE_WATERMARK": ""
-    },
-    null
+    }
    ],
    "/api/v1/users/default/permissions": [
     200,
@@ -720,8 +811,7 @@
       "code_interpreter": true,
       "notes": true
      }
-    },
-    null
+    }
    ],
    "/openai/config": [
     200,
@@ -731,11 +821,26 @@
       "http://models:8000/v1"
      ],
      "OPENAI_API_KEYS": [
-      ""
+      "set"
      ],
      "OPENAI_API_CONFIGS": {}
-    },
-    null
+    }
+   ],
+   "/ollama/config": [
+    200,
+    {
+     "ENABLE_OLLAMA_API": false,
+     "OLLAMA_BASE_URLS": [
+      "http://host.docker.internal:11434"
+     ],
+     "OLLAMA_API_CONFIGS": {}
+    }
+   ],
+   "/api/v1/configs/tool_servers": [
+    200,
+    {
+     "TOOL_SERVER_CONNECTIONS": []
+    }
    ],
    "/api/v1/configs/code_execution": [
     200,
@@ -755,46 +860,17 @@
      "CODE_INTERPRETER_JUPYTER_AUTH_TOKEN": "",
      "CODE_INTERPRETER_JUPYTER_AUTH_PASSWORD": "",
      "CODE_INTERPRETER_JUPYTER_TIMEOUT": 60
-    },
-    null
+    }
    ],
    "/api/v1/auths/admin/config/ldap": [
     200,
     {
      "ENABLE_LDAP": false
-    },
-    null
+    }
    ],
-   "/api/v1/auths/admin/config/ldap/server": [
+   "/api/v1/groups/?per_page=100&page=1": [
     200,
-    {
-     "label": "LDAP Server",
-     "host": "localhost",
-     "port": 389,
-     "attribute_for_mail": "mail",
-     "attribute_for_username": "uid",
-     "app_dn": "",
-     "app_dn_password": "",
-     "search_base": "",
-     "search_filters": "",
-     "use_tls": true,
-     "certificate_path": "",
-     "validate_cert": true,
-     "ciphers": "ALL"
-    },
-    null
-   ],
-   "/api/v1/auths/admin/config/oauth": [
-    200,
-    null,
-    null
-   ],
-   "/api/v1/auths/": [
-    200,
-    {
-     "role": "admin"
-    },
-    null
+    []
    ]
   }
  }
