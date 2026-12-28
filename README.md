@@ -112,7 +112,7 @@ jobs:
     permissions: {contents: read, security-events: write}
     steps:
       - uses: actions/checkout@v7   # versions are shown to be readable: pin both actions to their commit SHA
-      - uses: MrWENS69/AI_INFRA_SECURITY@v0.8.0
+      - uses: MrWENS69/AI_INFRA_SECURITY@v0.8.1
         with: {fail-on: high}
 ```
 
