@@ -41,7 +41,7 @@ def _routes(operations: dict) -> list[tuple[str, re.Pattern, str]]:
     """(operation, path pattern, API version) from the published paths; Resource Manager paths ignore case."""
     out = []
     for name, op in operations.items():
-        pattern = re.sub(r"\\\{(\w+)\\\}", lambda m: f"(?P<{m.group(1)}>.+)" if m.group(1) == "scope"
+        pattern = re.sub(r"\\\{(\w+)\\\}", lambda m: f"(?P<{m.group(1)}>.+)" if m.group(1) in ("scope", "scopeId")
                          else f"(?P<{m.group(1)}>[^/]+)", re.escape(op["path"]))
         out.append((name, re.compile(pattern, re.IGNORECASE), op["api_version"]))
     return out

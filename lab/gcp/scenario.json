@@ -6,7 +6,10 @@
   "name": "Example project",
   "lifecycleState": "ACTIVE"
  },
- "enabledServices": ["aiplatform.googleapis.com"],
+ "enabledServices": [
+  "aiplatform.googleapis.com",
+  "artifactregistry.googleapis.com"
+ ],
  "projectPolicy": {
   "version": 3,
   "etag": "BwYlab0001=",
@@ -310,6 +313,27 @@
    "includedPermissions": [
     "iam.serviceAccountKeys.create",
     "iam.serviceAccountKeys.delete"
+   ]
+  },
+  "roles/artifactregistry.reader": {
+   "name": "roles/artifactregistry.reader",
+   "title": "Artifact Registry Reader",
+   "stage": "GA",
+   "includedPermissions": [
+    "artifactregistry.repositories.downloadArtifacts",
+    "artifactregistry.repositories.get",
+    "artifactregistry.repositories.list"
+   ]
+  },
+  "roles/artifactregistry.writer": {
+   "name": "roles/artifactregistry.writer",
+   "title": "Artifact Registry Writer",
+   "stage": "GA",
+   "includedPermissions": [
+    "artifactregistry.repositories.downloadArtifacts",
+    "artifactregistry.repositories.get",
+    "artifactregistry.repositories.list",
+    "artifactregistry.repositories.uploadArtifacts"
    ]
   }
  },
@@ -1714,5 +1738,96 @@
     "shortName": "folder-shop"
    }
   ]
+ },
+ "repositories": {
+  "europe-west1": [
+   {
+    "name": "projects/example-project/locations/europe-west1/repositories/apps",
+    "format": "DOCKER",
+    "mode": "STANDARD_REPOSITORY",
+    "vulnerabilityScanningConfig": {
+     "enablementConfig": "DISABLED",
+     "enablementState": "SCANNING_DISABLED"
+    }
+   },
+   {
+    "name": "projects/example-project/locations/europe-west1/repositories/models",
+    "format": "DOCKER",
+    "mode": "STANDARD_REPOSITORY",
+    "dockerConfig": {
+     "immutableTags": true
+    },
+    "vulnerabilityScanningConfig": {
+     "enablementConfig": "INHERITED",
+     "enablementState": "SCANNING_ACTIVE"
+    }
+   },
+   {
+    "name": "projects/example-project/locations/europe-west1/repositories/drop",
+    "format": "GENERIC",
+    "mode": "STANDARD_REPOSITORY"
+   }
+  ],
+  "us": [
+   {
+    "name": "projects/example-project/locations/us/repositories/samples",
+    "format": "DOCKER",
+    "mode": "STANDARD_REPOSITORY",
+    "dockerConfig": {
+     "immutableTags": true
+    },
+    "vulnerabilityScanningConfig": {
+     "enablementConfig": "INHERITED",
+     "enablementState": "SCANNING_ACTIVE"
+    }
+   },
+   {
+    "name": "projects/example-project/locations/us/repositories/hub-mirror",
+    "format": "DOCKER",
+    "mode": "REMOTE_REPOSITORY",
+    "vulnerabilityScanningConfig": {
+     "enablementConfig": "INHERITED",
+     "enablementState": "SCANNING_ACTIVE"
+    }
+   }
+  ]
+ },
+ "repositoryPolicies": {
+  "drop": {
+   "version": 1,
+   "etag": "BwYlab0009=",
+   "bindings": [
+    {
+     "role": "roles/artifactregistry.writer",
+     "members": [
+      "allAuthenticatedUsers"
+     ]
+    }
+   ]
+  },
+  "samples": {
+   "version": 1,
+   "etag": "BwYlab0009=",
+   "bindings": [
+    {
+     "role": "roles/artifactregistry.reader",
+     "members": [
+      "allUsers"
+     ]
+    }
+   ]
+  },
+  "apps": {
+   "version": 1,
+   "etag": "BwYlab0009=",
+   "bindings": [
+    {
+     "role": "roles/artifactregistry.writer",
+     "members": [
+      "serviceAccount:deployer@example-project.iam.gserviceaccount.com"
+     ]
+    }
+   ]
+  }
  }
 }

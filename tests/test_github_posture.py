@@ -27,7 +27,7 @@ def test_recorded_repository():
 
 def fake_api(pages):
     def fetch(url):
-        path = url.split("/repos/wens/app", 1)[1]
+        path = url.split("/repos/wens/app", 1)[1] if "/repos/" in url else url.removeprefix("https://api.github.com")
         status, body, nxt = pages.get(path, (404, {"message": "Not Found"}, None))
         return status, body, nxt
     return fetch
@@ -53,6 +53,7 @@ RISKY = {
         "severity": "critical", "ghsa_id": "GHSA-aaaa-bbbb-cccc", "cve_id": "CVE-2026-0001"},
         "dependency": {"package": {"name": "requests"}, "manifest_path": "uv.lock"}}], None),
     "/code-scanning/alerts?state=open&per_page=100": (200, [], None),
+    "/users/wens/packages?package_type=container&per_page=100": (200, [], None),
 }
 
 
@@ -83,6 +84,50 @@ def test_pagination_and_partial_rules():
     found = rules(github_posture.parse(doc))
     assert {"gh-branch-force-push", "gh-branch-deletion", "gh-branch-no-required-checks"} <= found
     assert "gh-branch-no-review" not in found and "gh-branch-unprotected" not in found
+
+
+def _version(digest: str, *tags: str) -> dict:
+    return {"id": 1, "name": f"sha256:{digest}", "metadata": {"package_type": "container", "container": {"tags": list(tags)}}}
+
+
+# as GitHub's registry shows them: what is attached to an image is a version of its own, tagged with the image's digest
+@pytest.mark.parametrize("versions, tags, attached", [
+    ([_version("c", "sha256-b"), _version("b", "1.1", "latest"), _version("a", "1.0")], ["1.1", "latest"], True),
+    ([_version("c", "sha256-b.sig"), _version("b", "1.1")], ["1.1"], True),
+    ([_version("d"), _version("b", "1.1"), _version("c", "sha256-a"), _version("a", "1.0")], ["1.1"], False),   # only the older one
+])
+def test_newest_version_of_an_image(versions, tags, attached):
+    got = posture.newest_version(versions)
+    assert (got["digest"], got["tags"], got["attached"]) == ("sha256:b", tags, attached)
+    assert posture.newest_version([_version("a")]) is None
+
+
+def test_container_images():
+    listed = "/orgs/wens/packages?package_type=container&per_page=100"
+    pages = {**RISKY, "": (200, {**RISKY[""][1], "visibility": "private", "owner": {"login": "wens", "type": "Organization"}}, None),
+             listed: (200, [{"name": "app/api", "visibility": "public", "repository": {"full_name": "Wens/App"}},
+                            {"name": "worker", "visibility": "private", "repository": {"full_name": "wens/app"}},
+                            {"name": "old-demo", "visibility": "public"},
+                            {"name": "other", "visibility": "public", "repository": {"full_name": "wens/other"}}], None),
+             "/orgs/wens/packages/container/app%2Fapi/versions?per_page=100": (200, [_version("b", "2")], None),
+             "/orgs/wens/packages/container/worker/versions?per_page=100": (
+                 200, [_version("c", "sha256-b"), _version("b", "2")], None)}
+    doc = posture.collect(["wens/app"], fetch=fake_api(pages))[0]
+    found = {(f.rule_id, f.location, f.severity.label) for f in github_posture.parse(doc) if f.rule_id.startswith("ghcr")}
+    assert found == {("ghcr-public-from-private", "ghcr.io/wens/app/api", "high"), ("ghcr-unsigned", "ghcr.io/wens/app/api", "low"),
+                     ("ghcr-public-no-repository", "ghcr.io/wens/old-demo", "low")}
+    assert doc["unreadable"] == ["the versions of the image old-demo: HTTP 404"]
+    # the repository is public: its public image is what one expects
+    doc["repository"]["visibility"] = "public"
+    assert "ghcr-public-from-private" not in rules(github_posture.parse(doc))
+
+
+def test_container_images_that_cannot_be_listed():
+    pages = {**RISKY, "/users/wens/packages?package_type=container&per_page=100": (403, {"message": "Forbidden"}, None)}
+    doc = posture.collect(["wens/app"], fetch=fake_api(pages))[0]
+    assert doc["images"] is None and doc["unreadable"] == ["the container images: HTTP 403"]
+    unread = next(f for f in github_posture.parse(doc) if f.rule_id == "gh-posture-unreadable")
+    assert "read:packages" in unread.remediation
 
 
 @pytest.mark.parametrize("bad", ["wens", "wens/app/x", "../etc", "wens/app?x=1"])

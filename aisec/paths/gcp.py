@@ -42,9 +42,12 @@ SET_SA_IAM = "iam.serviceAccounts.setIamPolicy"
 ACT_AS = "iam.serviceAccounts.actAs"
 READ_OBJECTS = "storage.objects.get"
 READ_SECRET = "secretmanager.versions.access"
+READ_IMAGE = "artifactregistry.repositories.downloadArtifacts"
+WRITE_IMAGE = "artifactregistry.repositories.uploadArtifacts"
 LAUNCH = ("compute.instances.create", "cloudfunctions.functions.create", "run.services.create", "run.jobs.create")
 # the permissions the graph reads: the collector keeps only these from a role definition
-WATCHED = frozenset({SET_PROJECT_IAM, GET_TOKEN, CREATE_KEY, SET_SA_IAM, ACT_AS, READ_OBJECTS, READ_SECRET, *LAUNCH})
+WATCHED = frozenset({SET_PROJECT_IAM, GET_TOKEN, CREATE_KEY, SET_SA_IAM, ACT_AS, READ_OBJECTS, READ_SECRET, READ_IMAGE,
+                     WRITE_IMAGE, *LAUNCH})
 
 # Fallback when a role definition could not be read (iam.roles.get refused). Each entry is stated by Google's
 # IAM documentation (roles reference, "Roles for service account authentication", basic roles); nothing more.
@@ -65,6 +68,12 @@ KNOWN_ROLES: dict[str, frozenset[str]] = {
     "roles/storage.legacyObjectReader": frozenset({READ_OBJECTS}),
     "roles/secretmanager.admin": frozenset({READ_SECRET}),
     "roles/secretmanager.secretAccessor": frozenset({READ_SECRET}),
+    "roles/artifactregistry.reader": frozenset({READ_IMAGE}),
+    "roles/artifactregistry.viewer": frozenset({READ_IMAGE}),
+    "roles/artifactregistry.writer": frozenset({READ_IMAGE, WRITE_IMAGE}),
+    "roles/artifactregistry.editor": frozenset({READ_IMAGE, WRITE_IMAGE}),
+    "roles/artifactregistry.repoAdmin": frozenset({READ_IMAGE, WRITE_IMAGE}),
+    "roles/artifactregistry.admin": frozenset({READ_IMAGE, WRITE_IMAGE}),
 }
 BASIC_ROLES = ("roles/owner", "roles/editor")
 
@@ -205,7 +214,8 @@ class Project:
                 self._grant(b, (a["type"], str(a["id"])))
         for kind, items, key in (("sa", inv.get("service_accounts", []), "email"),
                                  ("bucket", inv.get("buckets", []), "name"),
-                                 ("secret", inv.get("secrets", []), "name")):
+                                 ("secret", inv.get("secrets", []), "name"),
+                                 ("repository", inv.get("repositories", []), "name")):
             for item in items:
                 for b in item.get("bindings", []):
                     self._grant(b, (kind, item[key]))

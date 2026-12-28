@@ -5,6 +5,9 @@ scanning alerts", "Dependabot alerts", "Code scanning alerts" and "Webhooks" rea
 public repository shows to anyone). Each part the token cannot read is listed under ``unreadable`` instead of failing,
 so the report says what was not checked.
 
+The container images (GitHub Packages, ghcr.io) are read for the owner of the repository. GitHub answers that part to
+a classic token with ``read:packages`` or to a GitHub App, not to a fine-grained token.
+
 Nothing secret is kept: deploy keys lose their key, webhooks their secret and the query string of their URL, and
 secret-scanning alerts are reduced to their type and location (the API returns the secret itself).
 """
@@ -16,6 +19,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 from aisec.collectors.base import Context, as_list, register
 from aisec.core import net
@@ -54,6 +58,20 @@ def http_fetch(token: str | None, timeout: int = 20) -> Fetch:
     return fetch
 
 
+def newest_version(versions: list[dict]) -> dict | None:
+    """The newest tagged version of an image, and whether something is attached to it. GitHub's registry has no
+    referrers API: cosign and GitHub's attestations leave a version tagged sha256-<digest> (older cosign:
+    sha256-<digest>.sig) next to the image. GitHub lists the newest versions first, and one page is read."""
+    tags = {v.get("name", ""): ((v.get("metadata") or {}).get("container") or {}).get("tags") or [] for v in versions}
+    for digest, names in tags.items():
+        real = [t for t in names if not t.startswith("sha256-")]
+        if real:
+            mark = digest.replace(":", "-")
+            return {"digest": digest, "tags": real[:5],
+                    "attached": any(t in (mark, mark + ".sig", mark + ".att") for ts in tags.values() for t in ts)}
+    return None
+
+
 class GitHubPosture:
     def __init__(self, repo: str, fetch: Fetch, api: str = API):
         if not REPO.match(repo):
@@ -63,13 +81,13 @@ class GitHubPosture:
         self.repo, self.fetch, self.api = repo, fetch, api.rstrip("/")
         self.unreadable: list[str] = []
 
-    def _get(self, path: str, many: bool = False):
-        url = f"{self.api}/repos/{self.repo}{path}"
+    def _get(self, path: str, many: bool = False, root: str | None = None, what: str = ""):
+        url = f"{self.api}{f'/repos/{self.repo}' if root is None else root}{path}"
         items: list = []
         for _ in range(MAX_PAGES if many else 1):
             status, body, nxt = self.fetch(url)
             if status != 200:
-                self.unreadable.append(f"{path or '/'}: HTTP {status}")
+                self.unreadable.append(f"{what or path or '/'}: HTTP {status}")
                 return None
             if not many:
                 return body
@@ -78,6 +96,25 @@ class GitHubPosture:
                 break
             url = nxt
         return items
+
+    def _images(self, owner: dict) -> list[dict] | None:
+        """The container images of the owner that belong to this repository, or to none, with their newest version.
+        None when the list could not be read."""
+        login = owner.get("login") or self.repo.partition("/")[0]
+        root = f"/{'orgs' if owner.get('type') == 'Organization' else 'users'}/{quote(login)}/packages"
+        found = self._get("?package_type=container&per_page=100", many=True, root=root, what="the container images")
+        if found is None:
+            return None
+        out = []
+        for p in found:
+            source = (p.get("repository") or {}).get("full_name") or ""
+            if source and source.lower() != self.repo.lower():
+                continue
+            versions = self._get(f"/container/{quote(p.get('name', ''), safe='')}/versions?per_page=100", root=root,
+                                 what=f"the versions of the image {p.get('name', '')}")
+            out.append({"name": f"{login}/{p.get('name', '')}".lower(), "visibility": p.get("visibility"), "repository": source,
+                        "newest": newest_version(versions or [])})
+        return out
 
     def collect(self) -> dict:
         repo = self._get("") or {}
@@ -129,6 +166,7 @@ class GitHubPosture:
                 "severity": (a.get("rule") or {}).get("security_severity_level") or (a.get("rule") or {}).get("severity"),
                 "path": ((a.get("most_recent_instance") or {}).get("location") or {}).get("path"),
             } for a in code],
+            "images": self._images(repo.get("owner") or {}),
             "unreadable": self.unreadable,
         }
 

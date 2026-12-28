@@ -41,13 +41,13 @@ writes one.
 | [`k8s`](#k8s) | read-only inventory of a cluster and its attack paths; admission policies that do not hold | `recon-k8s` | read-only | - |
 | [`k8s-kubescape`](#k8s-kubescape) | the NSA and CIS frameworks on a cluster, results kept on this machine | `scan-kubescape` | read-only | `kubescape` |
 | [`runtime-falco`](#runtime-falco) | the new lines of a Falco JSON log at each cycle | `falco-log` | read-only | - |
-| [`cloud-aws`](#cloud-aws) | read-only inventory of an AWS account and the paths to its administrators and data | `recon-aws` | read-only | `boto3` (Python) |
-| [`cloud-gcp`](#cloud-gcp) | read-only inventory of a GCP project and its attack paths | `recon-gcp` | read-only | - |
-| [`cloud-azure`](#cloud-azure) | read-only inventory of an Azure subscription, Microsoft Entra ID included, and its attack paths | `recon-azure` | read-only | - |
+| [`cloud-aws`](#cloud-aws) | read-only inventory of an AWS account, its image registry included, and the paths to its administrators and data | `recon-aws` | read-only | `boto3` (Python) |
+| [`cloud-gcp`](#cloud-gcp) | read-only inventory of a GCP project, its image registry included, and its attack paths | `recon-gcp` | read-only | - |
+| [`cloud-azure`](#cloud-azure) | read-only inventory of an Azure subscription, its image registries and Microsoft Entra ID included, and its attack paths | `recon-azure` | read-only | - |
 | [`cloud-logs`](#cloud-logs) | AWS CloudTrail for Amazon Bedrock, the Azure Activity log, Google Cloud Audit Logs for Vertex AI, DNS query logs and VPC Flow Logs synced to a folder: what is new or odd | `cloud-logs` | read-only | - |
 | [`code`](#code) | Semgrep profiles on a project, Trivy on Dockerfiles, Kubernetes manifests, Helm charts and Terraform | `sast`, `scan-iac` | read-only | `uvx`, `trivy` |
 | [`code-secrets`](#code-secrets) | TruffleHog on every commit of a repository; a raw secret is never kept | `scan-secrets` | read-only | `trufflehog` |
-| [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts | `github-posture` | read-only | - |
+| [`github`](#github) | branch rules, the Actions token, deploy keys, webhooks, security alerts, container images | `github-posture` | read-only | - |
 | [`gitlab`](#gitlab) | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens, on gitlab.com or on your server | `gitlab-posture` | read-only | - |
 | [`gitea`](#gitea) | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on your Gitea or Forgejo server | `gitea-posture` | read-only | - |
 | [`harbor`](#harbor) | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server | `harbor-posture` | read-only | - |
@@ -478,7 +478,7 @@ collect:
 
 ## cloud-aws
 
-**AWS account.** Read-only inventory of an AWS account and the paths to its administrators and data.
+**AWS account.** Read-only inventory of an AWS account, its image registry included, and the paths to its administrators and data.
 
 - Collectors: `recon-aws`
 - Mode: read-only
@@ -498,7 +498,7 @@ collect:
 
 ## cloud-gcp
 
-**GCP project.** Read-only inventory of a GCP project and its attack paths.
+**GCP project.** Read-only inventory of a GCP project, its image registry included, and its attack paths.
 
 - Collectors: `recon-gcp`
 - Mode: read-only
@@ -517,7 +517,7 @@ collect:
 
 ## cloud-azure
 
-**Azure subscription.** Read-only inventory of an Azure subscription, Microsoft Entra ID included, and its attack paths.
+**Azure subscription.** Read-only inventory of an Azure subscription, its image registries and Microsoft Entra ID included, and its attack paths.
 
 - Collectors: `recon-azure`
 - Mode: read-only
@@ -600,7 +600,7 @@ collect:
 
 ## github
 
-**GitHub repository settings.** Branch rules, the Actions token, deploy keys, webhooks, security alerts.
+**GitHub repository settings.** Branch rules, the Actions token, deploy keys, webhooks, security alerts, container images.
 
 - Collectors: `github-posture`
 - Mode: read-only

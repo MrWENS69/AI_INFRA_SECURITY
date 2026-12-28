@@ -13,6 +13,11 @@ red instead of closing its alerts.
 
 ### Added
 
+- **The image registries of the clouds**: Amazon ECR in `aisec recon aws`, Azure Container Registry in `recon azure`, Google
+  Artifact Registry in `recon gcp`, and ghcr.io in `recon github`. Who can push or pull an image without being one of yours,
+  which tags can be put on another image, whether images are scanned, and signed where the service shows it. A repository
+  of ECR is judged on its policy and its conditions, one of Google on what its roles really allow. Written from the
+  vendors' definitions and run on emulators, not yet on a live account. (#708)
 - **`aisec recon harbor`** (collector `harbor-posture`, module `harbor`): the settings of a Harbor registry. Who can pull
   without an account, which tags can be replaced by another image, whether images are scanned, signed and held back,
   robot accounts that reach every project or never expire, webhooks and other registries in clear, and a sign-up page
@@ -36,6 +41,7 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **`aisec recon aws` stopped when a role or a user was deleted while it ran.** It is left out, with a line that says so. (#687)
 - **An account of `~/.netrc` replaced the token given to aisec**: when that file knew the server, or had a `default` line,
   GitLab, GitHub, Hugging Face, a webhook or a model was asked with that account, and a site read as nobody was read with
   it. aisec no longer reads the file; the proxy and the certificates of the environment are used as before. (#687)

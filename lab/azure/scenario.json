@@ -2960,5 +2960,16 @@
     }
    }
   ]
- }
+ },
+ "Registries_List": [
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.ContainerRegistry/registries/crshopprod", "name": "crshopprod", "properties": {"adminUserEnabled": true, "anonymousPullEnabled": false, "loginServer": "crshopprod.azurecr.io", "networkRuleSet": {"defaultAction": "Allow"}, "publicNetworkAccess": "Enabled"}},
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.ContainerRegistry/registries/crshoppublic", "name": "crshoppublic", "properties": {"adminUserEnabled": false, "anonymousPullEnabled": true, "loginServer": "crshoppublic.azurecr.io", "networkRuleSet": {"defaultAction": "Allow"}, "publicNetworkAccess": "Enabled"}},
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.ContainerRegistry/registries/crshopinternal", "name": "crshopinternal", "properties": {"adminUserEnabled": false, "anonymousPullEnabled": true, "loginServer": "crshopinternal.azurecr.io", "networkRuleSet": {"defaultAction": "Allow"}, "publicNetworkAccess": "Disabled"}},
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.ContainerRegistry/registries/crshopclean", "name": "crshopclean", "properties": {"adminUserEnabled": false, "anonymousPullEnabled": false, "loginServer": "crshopclean.azurecr.io", "networkRuleSet": {"defaultAction": "Allow"}, "publicNetworkAccess": "Enabled"}}
+ ],
+ "Pricings_List": [
+  {"name": "VirtualMachines", "properties": {"pricingTier": "Free"}},
+  {"name": "CloudPosture", "properties": {"pricingTier": "Standard", "extensions": [{"name": "ContainerRegistriesVulnerabilityAssessments", "isEnabled": "False"}]}},
+  {"name": "Containers", "properties": {"pricingTier": "Free"}}
+ ]
 }

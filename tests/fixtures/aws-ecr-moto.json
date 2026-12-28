@@ -1,0 +1,132 @@
+{
+ "format": "aisec-inventory",
+ "cloud": "aws",
+ "account": "123456789012",
+ "region": "eu-west-1",
+ "services": [
+  {
+   "name": "orders-api",
+   "cluster": "shop",
+   "arn": "arn:aws:ecs:eu-west-1:123456789012:service/shop/orders-api",
+   "role": "orders-task",
+   "public_ip": true,
+   "security_groups": [
+    "sg-92de1246c46b61cb5"
+   ],
+   "secret_env": [],
+   "images": [
+    "public.ecr.aws/nginx/nginx:latest"
+   ],
+   "target_groups": []
+  }
+ ],
+ "ecr": {
+  "repositories": [
+   {
+    "name": "shop-api",
+    "arn": "arn:aws:ecr:eu-west-1:123456789012:repository/shop-api",
+    "uri": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/shop-api",
+    "tags": "MUTABLE",
+    "tag_exceptions": [],
+    "scan": "MANUAL",
+    "policy": [
+     {
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": [
+       "ecr:BatchGetImage",
+       "ecr:GetDownloadUrlForLayer",
+       "ecr:PutImage"
+      ]
+     }
+    ],
+    "newest_image": {
+     "tags": [
+      "1"
+     ],
+     "digest": "sha256:c2dce758a41521aea81909dcac731ebef042fd038913ce291016da876023715f",
+     "scan": "",
+     "signed": false
+    }
+   },
+   {
+    "name": "base-images",
+    "arn": "arn:aws:ecr:eu-west-1:123456789012:repository/base-images",
+    "uri": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/base-images",
+    "tags": "IMMUTABLE",
+    "tag_exceptions": [],
+    "scan": "MANUAL",
+    "policy": [
+     {
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": [
+       "ecr:BatchGetImage",
+       "ecr:GetDownloadUrlForLayer"
+      ]
+     }
+    ],
+    "newest_image": {
+     "tags": [
+      "1"
+     ],
+     "digest": "sha256:c26ad66e747070bb23306fbfdef730623bf38037f654f706fcad47ed9323ea47",
+     "scan": "",
+     "signed": false
+    }
+   },
+   {
+    "name": "billing",
+    "arn": "arn:aws:ecr:eu-west-1:123456789012:repository/billing",
+    "uri": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/billing",
+    "tags": "MUTABLE",
+    "tag_exceptions": [],
+    "scan": "MANUAL",
+    "policy": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": [
+       "ecr:BatchGetImage",
+       "ecr:GetDownloadUrlForLayer",
+       "ecr:PutImage"
+      ]
+     }
+    ],
+    "newest_image": {
+     "tags": [
+      "1"
+     ],
+     "digest": "sha256:09dcf934744af0ac31254235204b65643cd0359a7fc1b384596782bcae9232c3",
+     "scan": "",
+     "signed": false
+    }
+   },
+   {
+    "name": "churn",
+    "arn": "arn:aws:ecr:eu-west-1:123456789012:repository/churn",
+    "uri": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/churn",
+    "tags": "IMMUTABLE",
+    "tag_exceptions": [],
+    "scan": "SCAN_ON_PUSH",
+    "policy": [],
+    "newest_image": {
+     "tags": [
+      "1"
+     ],
+     "digest": "sha256:ab3a54c64e94ad372eed708f26113e2502d15ee6ceb8f1fa09853d9cc705e3e2",
+     "scan": "",
+     "signed": true
+    }
+   }
+  ],
+  "public_repositories": null,
+  "registry_policy": [],
+  "scan_type": "BASIC",
+  "not_read": [
+   "the public repositories: 500"
+  ]
+ }
+}

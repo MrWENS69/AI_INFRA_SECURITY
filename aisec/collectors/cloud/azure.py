@@ -75,6 +75,10 @@ CALLS = {
     "BlobContainers_List": (
         GROUP + "Microsoft.Storage/storageAccounts/{accountName}/blobServices/default/containers", "2026-09-01"),
     "Vaults_ListBySubscription": (SUB + "Microsoft.KeyVault/vaults", "2026-05-15"),
+    # the image registries, and the Defender for Cloud plans: whether the images are scanned is a plan of the
+    # subscription, not a setting of the registry
+    "Registries_List": (SUB + "Microsoft.ContainerRegistry/registries", "2026-11-01"),
+    "Pricings_List": ("/{scopeId}/providers/Microsoft.Security/pricings", "2024-01-01"),
 }
 MAX_PAGES = 200
 MAX_ELIGIBLE_SCOPES = 20   # scopes whose role management policies are read: the ones an eligibility names
@@ -102,6 +106,15 @@ def _group(resource_id: str) -> str:
 
 def _key(resource_id: str) -> str:
     return (resource_id or "").rstrip("/").lower()
+
+
+def scans_images(plan: dict) -> bool:
+    """A Defender for Cloud plan that looks for flaws in registry images: the plan is paid for, and the extension that
+    does it is on (Microsoft writes "True" or "False", as text)."""
+    p = plan.get("properties") or {}
+    return p.get("pricingTier") == "Standard" and any(
+        e.get("name") == "ContainerRegistriesVulnerabilityAssessments" and str(e.get("isEnabled")).lower() == "true"
+        for e in p.get("extensions") or [])
 
 
 def _role_id(definition_id: str) -> str:
@@ -495,6 +508,24 @@ class AzureRecon:
                                      for p in (v.get("properties") or {}).get("accessPolicies") or []]}
                 for v in self._list("Vaults_ListBySubscription")]
 
+    def _registries(self) -> dict:
+        """``registries``: who may pull from and connect to each registry. ``image_scan``: whether a Defender for Cloud
+        plan of the subscription looks for flaws in the images; None when the plans could not be read. The plans are
+        only asked for when there is a registry."""
+        out = []
+        for r in self._list("Registries_List"):
+            p = r.get("properties") or {}
+            out.append({"id": _key(r.get("id", "")), "name": r.get("name", ""), "login_server": p.get("loginServer", ""),
+                        "admin_user": p.get("adminUserEnabled") is True,
+                        "anonymous_pull": p.get("anonymousPullEnabled") is True,
+                        "public_network_access": p.get("publicNetworkAccess", ""),
+                        "default_action": (p.get("networkRuleSet") or {}).get("defaultAction", "")})
+        if not out:
+            return {"registries": out}
+        before = len(self.errors)
+        plans = self._list("Pricings_List", scopeId=f"subscriptions/{self.subscription}")
+        return {"registries": out, "image_scan": None if self.errors[before:] else any(scans_images(p) for p in plans)}
+
     def _directory(self, assignments: list[dict]) -> dict:
         """``entra``: applications, service principals, directory roles and names read from Microsoft Graph, or
         None with ``entra_not_read`` saying why. The rest of the inventory does not depend on it."""
@@ -526,7 +557,7 @@ class AzureRecon:
                "scale_sets": self._scale_sets(subnets), "load_balancers": balancers,
                "application_gateways": gateways, "peerings": self.peerings,
                "aks_clusters": self._clusters(), "storage_accounts": self._storage(endpoints),
-               "key_vaults": self._vaults(endpoints),
+               "key_vaults": self._vaults(endpoints), **self._registries(),
                **self._directory(held), "errors": self.errors}
         for e in self.errors:
             log.warning("recon azure: %s answered %s %s", e["call"], e["status"], e["reason"])

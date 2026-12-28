@@ -142,6 +142,14 @@ def _routes(s: dict) -> list[tuple[str, re.Pattern, object]]:
         ("GET", re.compile(rf"/v1/projects/{p}/secrets"),   # "secrets": null in a scenario = the API is not enabled
          lambda m, q: None if s["secrets"] is None else {"secrets": s["secrets"]}),
         ("GET", re.compile(rf"/v1/projects/{p}/secrets/([^/:]+):getIamPolicy"), policy("secretPolicies")),
+        # Artifact Registry: "repositories" by place; every place is listed, most of them are empty
+        ("GET", re.compile(rf"/v1/projects/{p}/locations"), lambda m, q: {"locations": [
+            {"name": f"projects/{project}/locations/{place}", "locationId": place}
+            for place in ("europe", "europe-west1", "us")]}),
+        ("GET", re.compile(rf"/v1/projects/{p}/locations/([^/]+)/repositories"), lambda m, q: (
+            lambda found: {"repositories": found} if found else {})((s.get("repositories") or {}).get(m.group(1)))),
+        ("GET", re.compile(rf"/v1/projects/{p}/locations/[^/]+/repositories/([^/:]+):getIamPolicy"),
+         policy("repositoryPolicies")),
     ]
 
 
