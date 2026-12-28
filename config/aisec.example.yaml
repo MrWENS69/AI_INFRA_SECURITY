@@ -181,6 +181,8 @@ collect:
   #   api: https://<your Jenkins server>  # account from JENKINS_USERNAME and JENKINS_TOKEN; jobs: [<folder>/<job>] reads fewer
   # - kind: argocd-posture      # Argo CD settings: anonymous access, open projects, endless tokens, clusters and repositories not checked, keys
   #   api: https://<your Argo CD server>  # token from ARGOCD_AUTH_TOKEN (role:readonly); applications: [<application>] reads fewer
+  # - kind: litellm-posture     # LiteLLM gateway settings: what is open without a key, administrators, keys without an end or a budget
+  #   api: https://<your LiteLLM gateway> # key from LITELLM_PROXY_API_KEY (role proxy_admin_viewer); config: a copy of its file
   # - kind: nexus-posture       # Sonatype Nexus Repository settings: anonymous access, redeploy, dependency confusion, accounts
   #   api: https://<your Nexus server>    # account from NEXUS_USERNAME and NEXUS_PASSWORD; repos: [<repository>] reads fewer
   # - kind: artifactory-posture # JFrog Artifactory settings: anonymous access, tokens without an end, dependency confusion

@@ -431,6 +431,14 @@ def cmd_recon_argocd(args) -> int:
                   argocd_posture.parse, {"applications": "application(s)", "projects": "project(s)"})
 
 
+def cmd_recon_litellm(args) -> int:
+    from aisec.collectors.litellm import posture
+    from aisec.ingest import litellm_posture
+
+    return _forge(args, lambda: posture.collect(args.api, args.token_env, args.config, args.ca_cert),
+                  litellm_posture.parse, {"models": "model(s)", "keys": "key(s)"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -762,6 +770,18 @@ def register(sub) -> None:
     rac.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rac.add_argument("--out", default="out/argocd-posture.json")
     rac.set_defaults(fn=cmd_recon_argocd)
+
+    rll = rcs.add_parser("litellm", help="LiteLLM gateway settings, on your server: what is open without a key, a provider's key that can be "
+                                         "sent elsewhere, who becomes an administrator, keys without an end or a budget, providers that are "
+                                         "not checked (read-only: no model is called; key from LITELLM_PROXY_API_KEY)")
+    rll.add_argument("--api", required=True, help="address of your gateway: https://llm.example.com")
+    rll.add_argument("--config", metavar="FILE", help="a copy of its configuration file, for the settings the gateway does not show")
+    rll.add_argument("--token-env", metavar="NAME", default="LITELLM_PROXY_API_KEY",
+                     help="the NAME of the environment variable that holds the key: best, one of an account whose role is "
+                          "proxy_admin_viewer; never the key itself")
+    rll.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rll.add_argument("--out", default="out/litellm-posture.json")
+    rll.set_defaults(fn=cmd_recon_litellm)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "

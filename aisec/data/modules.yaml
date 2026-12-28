@@ -672,6 +672,24 @@ modules:
           # repos: [<repository>]
           every_hours: 24
 
+  - id: litellm
+    title: LiteLLM gateway settings
+    covers: "what anybody can use without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked, on your LiteLLM gateway"
+    collectors: [litellm-posture]
+    mode: read-only
+    profiles: []
+    order: 86
+    suggest_when: {software: [litellm]}
+    needs:
+      variables:
+        - {name: LITELLM_PROXY_API_KEY, why: "a key of the gateway: without one, only what a stranger is answered is read", permission: "an account whose role is proxy_admin_viewer: it reads every setting and changes nothing"}
+    fragment: |
+      collect:
+        - kind: litellm-posture
+          api: https://<your LiteLLM gateway>
+          # config: <copy of its configuration file>   # for the settings the gateway does not show
+          every_hours: 24
+
   - id: mlflow
     title: MLflow model registry
     covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"

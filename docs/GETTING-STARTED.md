@@ -5913,6 +5913,64 @@ This part was written from the published definitions of the four services and ru
 servers of `lab/gcp` and `lab/azure`, not on a live account. For ghcr.io, how a signature shows was read on the image of this
 project.
 
+### LiteLLM gateway settings (`aisec recon litellm`)
+
+A gateway holds the keys of every model provider, and gives keys of its own to those who call it. This command reads who can
+use yours, and what they can do with it. GET requests only: no model is called and no route is tried, since a call costs money
+and a route reaches the provider with your key.
+
+```bash
+export LITELLM_PROXY_API_KEY=...
+uv run aisec recon litellm --api https://llm.example.com
+uv run aisec recon litellm --api https://llm.example.com --config config.yaml   # with a copy of its configuration file
+uv run aisec run -i out/litellm-posture.json
+uv run aisec research versions out/litellm-posture.json                         # known vulnerabilities of this version
+```
+
+Do not give the master key: make an **account that only reads**, whose role is `proxy_admin_viewer`, with a key that ends:
+
+```bash
+curl https://llm.example.com/user/new -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H "Content-Type: application/json" \
+  -d '{"user_id": "aisec", "user_role": "proxy_admin_viewer", "key_alias": "aisec", "duration": "30d", "max_budget": 0.01}'
+```
+
+Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, and says what it could not read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `litellm-no-key` | critical | the gateway has no master key: anybody calls the models, and makes keys |
+| `litellm-route-open` | high / medium | a route to a provider that asks for no key: `auth: false`, or nothing said before 1.84.0; high when the gateway adds your key to what a stranger sends |
+| `litellm-caller-sets-address` | high | who calls a model can have the provider's key sent to an address of their choice: `allow_client_side_credentials`, or `api_base` in `configurable_clientside_auth_params` without a pattern |
+| `litellm-new-account-admin` | high / medium | an account made without a role is an administrator, or reads all that one reads |
+| `litellm-provider-not-checked` | high | a provider, a route or a tool reached over plain HTTP outside your network, or whose certificate is not checked |
+| `litellm-key-written` | high | a key written in the configuration file or in the header of a route, and not the name of its variable |
+| `litellm-caller-sets-something` | medium | a model whose caller can change parameters the gateway does not name: `--config` says which |
+| `litellm-metrics-open` | medium / low | metrics anybody can read; medium when they name keys, teams, users or addresses |
+| `litellm-shared-login` | medium | the administration page still takes the password of the environment, shared by all who know it |
+| `litellm-one-key` | medium | no database, so no keys of its own: each caller holds the master key |
+| `litellm-admin-key-without-end` | medium | a key of an administrator that never ends |
+| `litellm-open-without-database` | medium | any key is taken while the database does not answer (`allow_requests_on_db_unavailable`) |
+| `litellm-key-without-end` | low | another key that never ends |
+| `litellm-key-without-budget` | low | a key without a budget of its own, of its team or of its user |
+| `litellm-tools-for-every-key` | low | an MCP server that every key can call |
+| `litellm-prompts-kept` | low | prompts and answers kept in the database, with nothing that deletes them |
+| `litellm-docs-open` | low | the description of the API, open to anybody |
+
+- The gateway does not show everything: `allow_client_side_credentials` and `allow_requests_on_db_unavailable` are only in its
+  configuration file, and so are its routes when it has no database. Without `--config`, one `litellm-posture-unreadable`
+  finding says so. Exit code 2 says that nothing could be read.
+- A key is only said to be there, with the place where it is: its value is not kept.
+- A name without a dot, a private address and names such as `.local`, `.internal` or `.svc` are taken for your own network:
+  plain HTTP to them is not reported.
+- Limits: 1000 keys, and a finding says when there are more.
+- Run on LiteLLM 1.115.1 and 1.80.0, set wrong on purpose. What a stranger or a caller can do was done there: a request
+  without a key reached the provider with the owner's key, a caller had this key sent to a server of their own, and a
+  made-up key was taken while the database was stopped. A gateway set as LiteLLM advises gives no finding. Before 1.81.11,
+  the gateway does not show the routes of its configuration file: use `--config`.
+- Not tried: single sign-on, a `custom_auth` of your own, what only the paid edition has, a gateway in front of a real
+  provider.
+- On a schedule: collector `litellm-posture`, with the keys `api`, `config`, `ca_cert` and `token_env`.
+
 ### MLflow model registry (`aisec recon mlflow`)
 
 A registered model is loaded by name: whoever can register a version, or move the alias `production`, chooses what your
