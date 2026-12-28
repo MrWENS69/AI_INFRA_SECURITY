@@ -23,6 +23,7 @@ red instead of closing its alerts.
   stranger's npm or PyPI package can take the place of yours, accounts that can change every repository, and accounts sent
   in clear or to any host. `aisec research versions --nvd` looks up its version. Checked on Artifactory 7.77 and 7.161, free
   edition; what the paid edition alone answers comes from JFrog's definitions. (#708)
+- `CITATION.cff`: how to cite the project, and a line in the README on its read-only copy on GitLab.
 - **`aisec recon nexus`** (collector `nexus-posture`, module `nexus`): the settings of a Sonatype Nexus Repository. What a
   request without an account can download, add or replace, npm and PyPI groups where a stranger's package can take the
   place of yours, versions that can be replaced, accounts that can change every repository, packages fetched in clear, and

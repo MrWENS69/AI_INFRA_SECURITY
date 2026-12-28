@@ -1,0 +1,23 @@
+# How to cite this project: https://citation-file-format.github.io/ (format 1.2.0).
+# No version here: the one you used is what to cite, `aisec --version` prints it.
+cff-version: 1.2.0
+type: software
+title: "aisec: AI Cloud Security Platform"
+message: "If you use this software, please cite it with the information below."
+abstract: >-
+  Self-hosted security platform for cloud, Kubernetes, servers and AI systems: it finds what is exposed, ranks it by
+  real exploitability, proposes fixes, applies them only after a human approves, and checks that they worked.
+authors:
+  - name: Wens
+    alias: MrWENS69
+repository-code: "https://github.com/MrWENS69/AI_INFRA_SECURITY"
+license: Apache-2.0
+keywords:
+  - security
+  - cloud
+  - kubernetes
+  - llm
+  - prompt-injection
+  - sarif
+  - remediation
+  - attack-path

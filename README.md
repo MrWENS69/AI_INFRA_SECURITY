@@ -194,6 +194,9 @@ The [wiki](https://github.com/MrWENS69/AI_INFRA_SECURITY/wiki) is the map; the g
 See [CONTRIBUTING.md](CONTRIBUTING.md); rules for AI coding agents are in [AGENTS.md](AGENTS.md). To report a
 vulnerability, see [SECURITY.md](SECURITY.md). Everything in the repository is in English.
 
+A public, read-only copy is on [GitLab](https://gitlab.com/MrWENS69/AI_INFRA_SECURITY); issues and pull requests are
+handled here, on GitHub. To cite the project, see [CITATION.cff](CITATION.cff).
+
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
