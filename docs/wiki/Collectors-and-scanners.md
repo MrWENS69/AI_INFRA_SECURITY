@@ -22,6 +22,7 @@ per module in `config.d/`: see [[Modules]]).
 | Source control | `aisec recon github` / `github-posture` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open security alerts |
 | Source control: GitLab | `aisec recon gitlab` / `gitlab-posture` | gitlab.com or your own server: protected branches and tags, CI/CD variables given to every branch, the job token, runners, webhooks, keys and tokens |
 | Source control: Gitea, Forgejo | `aisec recon gitea` / `gitea-posture` | your server: the branch rule that applies, tag rules, webhooks, deploy keys, Actions variables, mirrors |
+| Image registries of the clouds | `aisec recon aws`, `recon azure`, `recon gcp`, `recon github` | Amazon ECR, Azure Container Registry, Google Artifact Registry, ghcr.io: who can push or pull, tags that can be moved, scans and signatures ([guide](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#image-registries-of-the-clouds-and-of-github)) |
 | Image registry: Harbor | `aisec recon harbor` / `harbor-posture` | your server: public projects, tags that can be replaced, scans and signatures, robot accounts, webhooks, open sign-up |
 | Model registry: MLflow | `aisec recon mlflow` / `mlflow-posture` | your server: who can replace a model, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters |
 | Secret stores | `aisec recon vault` / `recon-vault` | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices |

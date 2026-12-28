@@ -180,5 +180,27 @@ def parse(inv: dict) -> list[Finding]:
         add("gh-posture-unreadable", f"{len(inv['unreadable'])} part(s) of {repo} could not be read", Severity.INFO,
             "Not checked with this token: " + "; ".join(inv["unreadable"]) + ".",
             "Use a fine-grained token with read access to Administration, Webhooks, Secret scanning alerts, "
-            "Dependabot alerts and Code scanning alerts to check them.", tags=["coverage"])
+            "Dependabot alerts and Code scanning alerts to check them; for the container images, a classic token with "
+            "read:packages (GitHub does not answer that part to a fine-grained one).", tags=["coverage"])
+    private = (inv.get("repository") or {}).get("visibility") in ("private", "internal")
+    for image in inv.get("images") or []:
+        name, newest = f"ghcr.io/{image.get('name', '')}", image.get("newest") or {}
+        if image.get("visibility") == "public" and image.get("repository") and private:
+            add("ghcr-public-from-private", f"The image {name} of a private repository is public", Severity.HIGH,
+                "Anyone pulls it without an account: the code built into it, and any key left in a layer, is readable by "
+                "everyone although the repository is not.",
+                "GitHub does not let a public package become private again: delete it, publish it anew as private, and "
+                "replace the keys the image held.", location=name, category="data", public=True)
+        elif image.get("visibility") == "public" and not image.get("repository"):
+            add("ghcr-public-no-repository", f"The public image {name} belongs to no repository", Severity.LOW,
+                "Nothing says which code it is built from nor who keeps it up to date.",
+                "Connect the package to its repository (label org.opencontainers.image.source), or delete it.",
+                location=name, category="sca", public=True)
+        if image.get("repository") and newest and not newest.get("attached"):
+            add("ghcr-unsigned", f"The newest version of the image {name} is not signed", Severity.LOW,
+                f"Tagged {', '.join(newest.get('tags') or [])}: no signature nor attestation is attached to it in the registry, so "
+                "whoever pulls it cannot tell it from an image pushed with a stolen token. An attestation kept only on "
+                "GitHub is not seen here.", "Sign the image in the workflow that builds it (cosign sign, or "
+                "actions/attest-build-provenance with push-to-registry), and check the signature where it is deployed.",
+                location=name, category="sca")
     return out

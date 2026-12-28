@@ -23,7 +23,7 @@ def cmd_recon_aws(args) -> int:
     print(f"inventory: {len(inv['instances'])} instances, {len(inv['roles'])} roles, {len(inv['users'])} users, "
           f"{len(inv['buckets'])} buckets, {len(inv['databases'])} databases, {len(inv.get('functions', []))} functions, "
           f"{len(inv.get('services', []))} ECS services, {len(inv.get('load_balancers', []))} load balancers, "
-          f"{len(inv.get('apis', []))} REST APIs"
+          f"{len(inv.get('apis', []))} REST APIs, {len((inv.get('ecr') or {}).get('repositories') or [])} image repositories"
           f" -> {args.out}")
     return cmd_paths(argparse.Namespace(inventory=args.out, all=False, mermaid=False, fixes=False)) if args.paths else 0
 
@@ -42,7 +42,7 @@ def cmd_recon_gcp(args) -> int:
     print(f"inventory: {len(inv['instances'])} instances, {len(inv['service_accounts'])} service accounts, "
           f"{len(inv['bindings'])} project bindings, {len(inv['firewalls'])} firewall rules, "
           f"{len(inv['gke_clusters'])} GKE clusters, {len(inv['buckets'])} buckets, {len(inv['secrets'])} secrets "
-          f"(names only) -> {args.out}")
+          f"(names only), {len(inv.get('repositories') or [])} Artifact Registry repositories -> {args.out}")
     above = inv.get("ancestors") or []
     if above or inv.get("deny_policies"):
         read = sum(1 for a in above if a["bindings"] is not None)
@@ -106,7 +106,8 @@ def cmd_recon_azure(args) -> int:
           f"{len(inv['identities'])} managed identities, "
           f"{len(inv['role_assignments'])} role assignments, {len(inv['nsgs'])} network security groups, "
           f"{len(inv['aks_clusters'])} AKS clusters, {len(inv['storage_accounts'])} storage accounts, "
-          f"{len(inv['key_vaults'])} key vaults (names only) -> {args.out}")
+          f"{len(inv['key_vaults'])} key vaults (names only), {len(inv.get('registries') or [])} container registries "
+          f"-> {args.out}")
     in_directory = (inv.get("entra") or {}).get("eligible_directory_roles") or []
     eligible = [*(inv.get("eligible_assignments") or []), *in_directory]
     if inv.get("eligible_not_read"):

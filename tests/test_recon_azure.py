@@ -181,6 +181,9 @@ def test_inventory_keeps_identifiers_and_flags(run):
     cluster = inv["aks_clusters"][0]
     assert cluster["kubelet_identity"] and cluster["oidc_issuer"].startswith("https://westeurope.oic.prod-aks.azure.com/")
     assert not cluster["private"] and not cluster["local_accounts_disabled"]
+    assert [(r["name"], r["admin_user"], r["anonymous_pull"]) for r in inv["registries"]] == [
+        ("crshopprod", True, False), ("crshoppublic", False, True), ("crshopinternal", False, True), ("crshopclean", False, False)]
+    assert inv["image_scan"] is False      # one plan is free, the other is paid for with its image scan turned off
     assert "vault.azure.net" not in json.dumps(inv)   # not even the vault's address: nothing is read from a vault
 
 

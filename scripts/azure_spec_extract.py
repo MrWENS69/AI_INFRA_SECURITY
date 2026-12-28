@@ -29,7 +29,9 @@ AUTH = ROOT + "authorization/resource-manager/Microsoft.Authorization/Authorizat
 # what a sparse checkout needs: the documents below and what they reference
 # Privileged Identity Management for Azure roles: eligible assignments, and what activating one asks for
 PIM = ROOT + "authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2020-10-01/"
-CHECKOUT = [AUTH, PIM, ROOT + "msi/resource-manager/Microsoft.ManagedIdentity/ManagedIdentity/stable/2024-11-30/",
+REGISTRY = ROOT + "containerregistry/resource-manager/Microsoft.ContainerRegistry/Registry/stable/2026-11-01/"
+DEFENDER = ROOT + "security/resource-manager/Microsoft.Security/Security/stable/2024-01-01/"
+CHECKOUT = [AUTH, PIM, REGISTRY, DEFENDER, ROOT + "msi/resource-manager/Microsoft.ManagedIdentity/ManagedIdentity/stable/2024-11-30/",
             ROOT + "compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json",
             ROOT + "compute/resource-manager/Microsoft.Compute/Compute/common-types/",
             ROOT + "compute/resource-manager/Microsoft.Compute/common-types/", NETWORK + "*.json",
@@ -172,6 +174,11 @@ OPERATIONS: dict[str, tuple[str, dict]] = {
                         "privateEndpointConnections": CONNECTIONS,
                         "accessPolicies": [{"tenantId": 1, "objectId": 1, "permissions": {
                             "secrets": [1], "keys": [1], "certificates": [1]}}]}}),
+    "Registries_List": (REGISTRY + "containerregistry.json", {"id": 1, "name": 1, "properties": {
+        "loginServer": 1, "adminUserEnabled": 1, "anonymousPullEnabled": 1, "publicNetworkAccess": 1,
+        "networkRuleSet": {"defaultAction": 1}}}),
+    "Pricings_List": (DEFENDER + "pricings.json", {"name": 1, "properties": {
+        "pricingTier": 1, "extensions": [{"name": 1, "isEnabled": 1}]}}),
 }
 
 

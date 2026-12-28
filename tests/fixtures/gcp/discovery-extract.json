@@ -1,5 +1,35 @@
 {
  "methods": {
+  "artifactregistry.projects.locations.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/locations",
+   "query": [
+    "extraLocationTypes",
+    "filter",
+    "pageSize",
+    "pageToken"
+   ],
+   "response": "artifactregistry.ListLocationsResponse"
+  },
+  "artifactregistry.projects.locations.repositories.getIamPolicy": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/locations/{locationsId}/repositories/{repositoriesId}:getIamPolicy",
+   "query": [
+    "options.requestedPolicyVersion"
+   ],
+   "response": "artifactregistry.Policy"
+  },
+  "artifactregistry.projects.locations.repositories.list": {
+   "http": "GET",
+   "path": "v1/projects/{projectsId}/locations/{locationsId}/repositories",
+   "query": [
+    "filter",
+    "orderBy",
+    "pageSize",
+    "pageToken"
+   ],
+   "response": "artifactregistry.ListRepositoriesResponse"
+  },
   "cloudidentity.groups.lookup": {
    "http": "GET",
    "path": "v1/groups:lookup",
@@ -235,6 +265,7 @@
   }
  },
  "revisions": {
+  "artifactregistry": "20261217",
   "cloudidentity": "20261216",
   "compute": "20261210",
   "container": "20261210",
@@ -247,6 +278,72 @@
   "storage": "20261215"
  },
  "schemas": {
+  "artifactregistry.Binding": {
+   "condition": {
+    "$ref": "artifactregistry.Expr"
+   },
+   "members": [
+    "string"
+   ],
+   "role": "string"
+  },
+  "artifactregistry.DockerRepositoryConfig": {
+   "immutableTags": "boolean"
+  },
+  "artifactregistry.Expr": {
+   "description": "string",
+   "expression": "string",
+   "location": "string",
+   "title": "string"
+  },
+  "artifactregistry.ListLocationsResponse": {
+   "locations": [
+    {
+     "$ref": "artifactregistry.Location"
+    }
+   ],
+   "nextPageToken": "string"
+  },
+  "artifactregistry.ListRepositoriesResponse": {
+   "nextPageToken": "string",
+   "repositories": [
+    {
+     "$ref": "artifactregistry.Repository"
+    }
+   ]
+  },
+  "artifactregistry.Location": {
+   "displayName": "string",
+   "locationId": "string",
+   "name": "string"
+  },
+  "artifactregistry.Policy": {
+   "bindings": [
+    {
+     "$ref": "artifactregistry.Binding"
+    }
+   ],
+   "etag": "string",
+   "version": "integer"
+  },
+  "artifactregistry.Repository": {
+   "dockerConfig": {
+    "$ref": "artifactregistry.DockerRepositoryConfig"
+   },
+   "format": "string",
+   "mode": "string",
+   "name": "string",
+   "registryUri": "string",
+   "vulnerabilityScanningConfig": {
+    "$ref": "artifactregistry.VulnerabilityScanningConfig"
+   }
+  },
+  "artifactregistry.VulnerabilityScanningConfig": {
+   "enablementConfig": "string",
+   "enablementState": "string",
+   "enablementStateReason": "string",
+   "lastEnableTime": "string"
+  },
   "cloudidentity.EntityKey": {
    "id": "string",
    "namespace": "string"

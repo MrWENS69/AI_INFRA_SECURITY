@@ -5,6 +5,7 @@
 
 Nothing here touches a real AWS account: the endpoint must be a loopback moto server.
 """
+import hashlib
 import io
 import json
 import sys
@@ -195,6 +196,33 @@ def main(endpoint: str) -> dict:
     iam.create_role(RoleName="support-agent", AssumeRolePolicyDocument=json.dumps(bedrock_trust))
     created["ai"] = ("research-nb (internet + root, role ml-notebook reads training-data), data-scientist (no MFA, may "
                      "open notebooks), churn-model (no network isolation), support-agent (Bedrock), no invocation logging")
+
+    # image registry lab (Amazon ECR): shop-api is open to every AWS account (push), its tags can be overwritten;
+    # base-images is open to pull; billing lets another account push; churn is set as it should be, with a signed image
+    ecr = boto3.client("ecr", **kw)
+
+    def manifest(seed: str, **more) -> str:
+        layer = {"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip", "size": 10,
+                 "digest": "sha256:" + hashlib.sha256(seed.encode()).hexdigest()}
+        return json.dumps({"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                           "config": {**layer, "mediaType": "application/vnd.oci.image.config.v1+json"}, "layers": [layer], **more})
+
+    pull = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+    for name, immutable, principal, actions in (
+            ("shop-api", False, "*", [*pull, "ecr:PutImage"]), ("base-images", True, "*", pull),
+            ("billing", False, {"AWS": "arn:aws:iam::111122223333:root"}, [*pull, "ecr:PutImage"]), ("churn", True, None, [])):
+        ecr.create_repository(repositoryName=name, imageTagMutability="IMMUTABLE" if immutable else "MUTABLE")
+        if principal:
+            ecr.set_repository_policy(repositoryName=name, policyText=json.dumps({
+                "Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": principal, "Action": actions}]}))
+        image = ecr.put_image(repositoryName=name, imageTag="1", imageManifest=manifest(name))["image"]["imageId"]
+        if name == "churn":
+            ecr.put_image(repositoryName=name, imageTag=image["imageDigest"].replace(":", "-") + ".sig",
+                          imageManifest=manifest(name + "-signature"))
+    ecr.put_registry_scanning_configuration(scanType="BASIC", rules=[
+        {"scanFrequency": "SCAN_ON_PUSH", "repositoryFilters": [{"filter": "churn", "filterType": "WILDCARD"}]}])
+    created["ecr"] = ("shop-api (any account pushes, tags can be overwritten), base-images (any account pulls), billing (another "
+                      "account pushes), churn (immutable, scanned on push, signed)")
     return created
 
 

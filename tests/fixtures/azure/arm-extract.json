@@ -517,6 +517,28 @@
     ]
    }
   },
+  "Pricings_List": {
+   "api_version": "2024-01-01",
+   "http": "GET",
+   "next_link": "",
+   "path": "/{scopeId}/providers/Microsoft.Security/pricings",
+   "response": {
+    "value": [
+     {
+      "name": "string",
+      "properties": {
+       "extensions": [
+        {
+         "isEnabled": "string",
+         "name": "string"
+        }
+       ],
+       "pricingTier": "string"
+      }
+     }
+    ]
+   }
+  },
   "PrivateEndpoints_ListBySubscription": {
    "api_version": "2025-03-01",
    "http": "GET",
@@ -604,6 +626,30 @@
       },
       "sku": {
        "name": "string"
+      }
+     }
+    ]
+   }
+  },
+  "Registries_List": {
+   "api_version": "2026-11-01",
+   "http": "GET",
+   "next_link": "nextLink",
+   "path": "/subscriptions/{subscriptionId}/providers/Microsoft.ContainerRegistry/registries",
+   "response": {
+    "nextLink": "string",
+    "value": [
+     {
+      "id": "string",
+      "name": "string",
+      "properties": {
+       "adminUserEnabled": "boolean",
+       "anonymousPullEnabled": "boolean",
+       "loginServer": "string",
+       "networkRuleSet": {
+        "defaultAction": "string"
+       },
+       "publicNetworkAccess": "string"
       }
      }
     ]

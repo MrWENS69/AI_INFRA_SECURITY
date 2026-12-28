@@ -1,6 +1,6 @@
 """Recon Agent: read-only inventory of an AWS account, written as an ``aisec-inventory`` snapshot.
 
-Covers EC2, security groups, load balancers, CloudFront, API Gateway, IAM, S3, RDS, Secrets Manager (names only), Lambda and ECS. Only Describe/List/Get calls are made (the same read-only access a CSPM such as Prowler needs:
+Covers EC2, security groups, load balancers, CloudFront, API Gateway, IAM, S3, RDS, Secrets Manager (names only), Lambda, ECS and ECR. Only Describe/List/Get calls are made (the same read-only access a CSPM such as Prowler needs:
 the ``SecurityAudit`` managed policy is enough). The snapshot feeds ``aisec.paths``.
 
     uv sync --extra aws
@@ -23,6 +23,8 @@ from aisec.core.inventory import SECRET_NAME, write_inventory
 from aisec.paths import FORMAT
 
 log = logging.getLogger(__name__)
+MAX_IMAGE_PAGES = 5   # pages of 1000 images read per repository of Amazon ECR, to find its newest image and its signature
+SIGNATURE = re.compile(r"signature|cosign|sigstore", re.I)   # the artifact type of what signs an image
 PUBLIC_GRANTEES = ("http://acs.amazonaws.com/groups/global/AllUsers",
                    "http://acs.amazonaws.com/groups/global/AuthenticatedUsers")
 
@@ -232,7 +234,7 @@ class AwsRecon:
 
         ai = self._ai_services()
         return {"format": FORMAT, "cloud": "aws", "account": account, "region": self.region,
-                "eks_clusters": self._eks_clusters(), **ai,
+                "eks_clusters": self._eks_clusters(), "ecr": self._ecr(), **ai,
                 "security_groups": security_groups, "instances": instances, "roles": roles, "users": users,
                 "buckets": buckets, "databases": databases, "secrets": secrets, "parameters": parameters, "functions": functions, "services": services,
                 "load_balancers": load_balancers, "apis": apis, "distributions": distributions,
@@ -269,6 +271,76 @@ class AwsRecon:
         except (BotoCoreError, ClientError) as exc:
             log.info("Bedrock not fully read: %s", exc)
         return out
+
+    def _ecr(self) -> dict:
+        """Amazon ECR: who the policies let in, whether a tag can be overwritten, when the images are scanned and
+        whether the newest one is signed. ``not_read`` names what was refused: it is not an answer."""
+        from botocore.exceptions import BotoCoreError, ClientError  # the aws extra
+
+        out: dict = {"repositories": [], "public_repositories": None, "registry_policy": [], "scan_type": "", "not_read": []}
+
+        def ask(what: str, fn, absent: str = ""):
+            """The answer, or None; ``absent`` is the error that only says that there is none."""
+            try:
+                return fn()
+            except (BotoCoreError, ClientError) as exc:
+                code = getattr(exc, "response", {}).get("Error", {}).get("Code") or type(exc).__name__
+                if code != absent:
+                    out["not_read"].append(f"{what}: {code}")
+                return None
+
+        ecr = self.client("ecr")
+        repositories = ask("the repositories", lambda: self._pages(ecr, "describe_repositories", "repositories"))
+        if repositories:
+            got = ask("the policy of the registry", ecr.get_registry_policy, "RegistryPolicyNotFoundException")
+            out["registry_policy"] = _statements(got["policyText"]) if got else []
+            got = ask("the scanning configuration", ecr.get_registry_scanning_configuration)
+            out["scan_type"] = ((got or {}).get("scanningConfiguration") or {}).get("scanType", "")
+            scans = {}
+            names = [r["repositoryName"] for r in repositories]
+            for i in range(0, len(names), 25):   # 25 is the most Amazon takes in one call
+                got = ask("when the images are scanned", lambda i=i: ecr.batch_get_repository_scanning_configuration(
+                    repositoryNames=names[i:i + 25]))
+                scans |= {s["repositoryName"]: s.get("scanFrequency", "") for s in (got or {}).get("scanningConfigurations", [])}
+            for r in repositories:
+                name = r["repositoryName"]
+                got = ask(f"the policy of {name}", lambda name=name: ecr.get_repository_policy(repositoryName=name),
+                          "RepositoryPolicyNotFoundException")
+                out["repositories"].append({
+                    "name": name, "arn": r.get("repositoryArn", ""), "uri": r.get("repositoryUri", ""),
+                    "tags": r.get("imageTagMutability", ""),
+                    "tag_exceptions": [f.get("filter", "") for f in r.get("imageTagMutabilityExclusionFilters") or []],
+                    "scan": scans.get(name, ""), "policy": _statements(got["policyText"]) if got else [],
+                    "newest_image": ask(f"the images of {name}", lambda name=name: self._newest_image(ecr, name))})
+        # Amazon ECR Public is one registry per account, asked in us-east-1 whatever the region of the inventory
+        kw = {"region_name": "us-east-1", **({"endpoint_url": self.endpoint} if self.endpoint else {})}
+        public = ask("the public repositories", lambda: self._pages(
+            self.session.client("ecr-public", **kw), "describe_repositories", "repositories"))
+        if public is not None:
+            out["public_repositories"] = [{"name": r["repositoryName"], "uri": r.get("repositoryUri", "")} for r in public]
+        return out
+
+    @staticmethod
+    def _newest_image(ecr, name: str) -> dict | None:
+        """The image with a tag that was pushed last, and whether something in the repository signs it."""
+        images, token = [], None
+        for _ in range(MAX_IMAGE_PAGES):
+            page = ecr.describe_images(repositoryName=name, maxResults=1000, **({"nextToken": token} if token else {}))
+            images += page.get("imageDetails", [])
+            token = page.get("nextToken")
+            if not token:
+                break
+        signs = [i for i in images if SIGNATURE.search(i.get("artifactMediaType", ""))
+                 or any(t.endswith(".sig") for t in i.get("imageTags") or [])]
+        plain = [i for i in images if i.get("imageTags") and i not in signs and not i.get("subjectManifestDigest")
+                 and not all(t.startswith("sha256-") for t in i["imageTags"])]
+        if not plain or token:   # nothing to sign, or too many images to say which one is the newest
+            return {"in_part": True} if token else None
+        newest = max(plain, key=lambda i: i["imagePushedAt"])
+        digest = newest.get("imageDigest", "")
+        tag = digest.replace(":", "-") + ".sig"   # where cosign writes a signature that is not attached to the image
+        return {"tags": sorted(newest["imageTags"])[:5], "digest": digest, "scan": (newest.get("imageScanStatus") or {}).get("status", ""),
+                "signed": any(i.get("subjectManifestDigest") == digest or tag in (i.get("imageTags") or []) for i in signs)}
 
     def _eks_clusters(self) -> list[dict]:
         """EKS clusters: API endpoint and OIDC issuer (to match `aisec recon k8s`), Pod Identity associations."""

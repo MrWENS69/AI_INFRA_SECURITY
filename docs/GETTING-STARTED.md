@@ -1701,7 +1701,7 @@ page says to target the "Azure Government Cloud Management API" application in A
 id for it, so a policy on that application alone is decided there only when it carries the same id, and
 stays "not decided" otherwise.
 
-Read-only: sixteen list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
+Read-only: twenty-three list operations of Azure Resource Manager (the Reader role is enough). No storage key, no
 secret and no key vault content is asked for: a vault is its name, its permission model and who its access
 policies name. The token is only sent to `management.azure.com` (a `nextLink` to another host is not followed).
 
@@ -5462,6 +5462,7 @@ uv run aisec run -i out/github-posture.json
 | `gh-secret-alert` | critical when still valid | open secret-scanning alerts |
 | `gh-dependabot-*`, `gh-code-scanning-*` | the alert's | open Dependabot and code-scanning alerts |
 | `gh-secret-scanning-off`, `gh-push-protection-off`, `gh-no-private-vuln-reporting` | high to low | security features left off |
+| `ghcr-*` | high / low | the container images of the repository ([below](#image-registries-of-the-clouds-and-of-github)) |
 
 Whatever the token cannot read is listed in one `gh-posture-unreadable` finding instead of failing, so the report says
 what was not checked; with no token, a public repository still shows its branch rules and rulesets. Nothing secret is
@@ -5595,6 +5596,41 @@ Accounts), on the system and on all projects: it reads everything below and chan
 The findings were checked on Harbor 2.15 by acting: images pulled as nobody, replaced under their tag as a developer, held
 back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
 collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
+
+### Image registries of the clouds and of GitHub
+
+Nothing more to run: `aisec recon aws`, `recon azure` and `recon gcp` read the image registries of the account, the
+subscription or the project, and `aisec recon github` the container images (ghcr.io) of the repository. No image is pulled.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `aws-ecr-open-push` | critical | any AWS account can push to the repository |
+| `aws-ecr-open-pull` | high | any AWS account can pull from it |
+| `aws-ecr-other-account-push` | medium | another AWS account that the policy names can push to it |
+| `aws-ecr-public` | low | the repositories of Amazon ECR Public, to check against what you meant to publish |
+| `aws-ecr-tags-mutable` | medium / low | a tag can be put on another image; medium when an ECS service of the inventory pulls by tag |
+| `aws-ecr-not-scanned`, `aws-ecr-unsigned` | medium / low | no scan when an image is pushed; no signature attached to the newest image |
+| `azure-acr-anonymous-pull` | high / medium | anyone pulls every image of the registry; medium when it only accepts some networks |
+| `azure-acr-admin-user` | medium | the shared admin account is on |
+| `azure-acr-not-scanned` | medium | no Defender for Cloud plan of the subscription scans registry images |
+| `gcp-registry-public-write`, `gcp-registry-public` | critical / high | `allUsers` or `allAuthenticatedUsers` can upload to the repository, or download from it |
+| `gcp-registry-tags-mutable`, `gcp-registry-not-scanned` | low / medium | a tag can be put on another image; Google does not scan what is pushed |
+| `ghcr-public-from-private` | high | the image of a private repository is public |
+| `ghcr-public-no-repository`, `ghcr-unsigned` | low | a public image that no repository claims; no signature nor attestation next to the newest version |
+
+What each one needs: `SecurityAudit` on AWS, Reader on Azure, Viewer and Security Reviewer on Google Cloud, as for the rest of
+the inventory. GitHub answers for its images to a **classic** token with `read:packages`, or to a GitHub App, and not to a
+fine-grained token: the report says when they were not read.
+
+- **A policy with a condition** (`aws:PrincipalOrgID`, a source address) is only called open when the condition is known to
+  hold for a stranger.
+- **Not read, and not guessed**: the signatures of Azure Container Registry and of Artifact Registry, the tag locks of Azure,
+  and what the scans found. ghcr.io has no setting against moving a tag: deploy by digest there.
+- On AWS, the newest image is looked for among the first 5,000 of a repository, and the report says when there are more.
+
+This part was written from the published definitions of the four services and run on an AWS emulator (moto) and on the lab
+servers of `lab/gcp` and `lab/azure`, not on a live account. For ghcr.io, how a signature shows was read on the image of this
+project.
 
 ### MLflow model registry (`aisec recon mlflow`)
 

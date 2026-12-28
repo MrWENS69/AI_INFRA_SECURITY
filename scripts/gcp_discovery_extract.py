@@ -26,6 +26,7 @@ APIS = {
     "container": "https://container.googleapis.com/$discovery/rest?version=v1",
     "storage": "https://storage.googleapis.com/$discovery/rest?version=v1",
     "secretmanager": "https://secretmanager.googleapis.com/$discovery/rest?version=v1",
+    "artifactregistry": "https://artifactregistry.googleapis.com/$discovery/rest?version=v1",
     "crm3": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",   # folders, organizations
     "iam2": "https://iam.googleapis.com/$discovery/rest?version=v2",                    # deny policies
     "cloudidentity": "https://cloudidentity.googleapis.com/$discovery/rest?version=v1",   # who is in a group
@@ -46,6 +47,8 @@ METHODS = {
     "container": ["projects.locations.clusters.list"],
     "storage": ["buckets.list", "buckets.getIamPolicy"],
     "secretmanager": ["projects.secrets.list", "projects.secrets.getIamPolicy"],
+    "artifactregistry": ["projects.locations.list", "projects.locations.repositories.list",
+                         "projects.locations.repositories.getIamPolicy"],
     # the direct members of the groups the bindings name (the transitive search needs an Enterprise edition)
     "cloudidentity": ["groups.lookup", "groups.memberships.list"],
     "serviceusage": ["services.get"],
@@ -109,6 +112,11 @@ SCHEMAS = {
     "storage": {"Buckets": None, "Bucket": ["name", "id", "location", "iamConfiguration", "kind"], "Policy": None},
     "secretmanager": {"ListSecretsResponse": None, "Secret": ["name", "createTime", "labels"], "Policy": None,
                       "Binding": None, "Expr": None},
+    "artifactregistry": {"ListLocationsResponse": None, "Location": ["name", "locationId", "displayName"],
+                         "ListRepositoriesResponse": None,
+                         "Repository": ["name", "format", "mode", "dockerConfig", "vulnerabilityScanningConfig", "registryUri"],
+                         "DockerRepositoryConfig": None, "VulnerabilityScanningConfig": None, "Policy": None,
+                         "Binding": None, "Expr": None},
     "cloudidentity": {"LookupGroupNameResponse": None, "ListMembershipsResponse": None,
                       "Membership": ["name", "preferredMemberKey", "roles", "type"], "EntityKey": None,
                       "MembershipRole": ["name"]},

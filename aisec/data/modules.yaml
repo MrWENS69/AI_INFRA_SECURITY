@@ -390,7 +390,7 @@ modules:
 
   - id: cloud-aws
     title: AWS account
-    covers: "read-only inventory of an AWS account and the paths to its administrators and data"
+    covers: "read-only inventory of an AWS account, its image registry included, and the paths to its administrators and data"
     collectors: [recon-aws]
     mode: read-only
     profiles: [cloud]
@@ -409,7 +409,7 @@ modules:
 
   - id: cloud-gcp
     title: GCP project
-    covers: "read-only inventory of a GCP project and its attack paths"
+    covers: "read-only inventory of a GCP project, its image registry included, and its attack paths"
     collectors: [recon-gcp]
     mode: read-only
     profiles: [cloud]
@@ -427,7 +427,7 @@ modules:
 
   - id: cloud-azure
     title: Azure subscription
-    covers: "read-only inventory of an Azure subscription, Microsoft Entra ID included, and its attack paths"
+    covers: "read-only inventory of an Azure subscription, its image registries and Microsoft Entra ID included, and its attack paths"
     collectors: [recon-azure]
     mode: read-only
     profiles: [cloud]
@@ -500,7 +500,7 @@ modules:
 
   - id: github
     title: GitHub repository settings
-    covers: "branch rules, the Actions token, deploy keys, webhooks, security alerts"
+    covers: "branch rules, the Actions token, deploy keys, webhooks, security alerts, container images"
     collectors: [github-posture]
     mode: read-only
     profiles: [code]

@@ -44,6 +44,7 @@ HOSTS = {
     "container": "https://container.googleapis.com/",
     "storage": "https://storage.googleapis.com/",
     "secretmanager": "https://secretmanager.googleapis.com/",
+    "artifactregistry": "https://artifactregistry.googleapis.com/",
     "cloudidentity": "https://cloudidentity.googleapis.com/",   # Cloud Identity: who is in a group
     "serviceusage": "https://serviceusage.googleapis.com/",     # Service Usage: is Vertex AI turned on
 }
@@ -86,9 +87,17 @@ CALLS = {
     "storage.buckets.getIamPolicy": ("GET", "storage/v1/b/{bucket}/iam"),
     "secretmanager.projects.secrets.list": ("GET", "v1/projects/{projectsId}/secrets"),
     "secretmanager.projects.secrets.getIamPolicy": ("GET", "v1/projects/{projectsId}/secrets/{secretsId}:getIamPolicy"),
+    # image registries, asked place by place (a region or a multi-region)
+    "artifactregistry.projects.locations.list": ("GET", "v1/projects/{projectsId}/locations"),
+    "artifactregistry.projects.locations.repositories.list": (
+        "GET", "v1/projects/{projectsId}/locations/{locationsId}/repositories"),
+    "artifactregistry.projects.locations.repositories.getIamPolicy": (
+        "GET", "v1/projects/{projectsId}/locations/{locationsId}/repositories/{repositoriesId}:getIamPolicy"),
     "serviceusage.services.get": ("GET", "v1/{v1Id}/{v1Id1}/services/{servicesId}"),
 }
 VERTEX = "aiplatform.googleapis.com"
+REGISTRY = "artifactregistry.googleapis.com"
+HOLDERS = ("service_accounts", "buckets", "secrets", "repositories")   # what has an IAM policy of its own in the inventory
 POLICY_VERSION = 3   # the version that shows conditional role bindings
 DENY_KIND = "denypolicies"
 ATTACHMENT = "cloudresourcemanager.googleapis.com/{}"   # full resource name a deny policy is attached to
@@ -428,6 +437,31 @@ class GcpRecon:
             out.append({"name": name, "bindings": _bindings(policy, self.now)})   # the name and who reads it, never a version
         return out
 
+    def _service(self, name: str) -> str | None:
+        """ENABLED or DISABLED: is an API turned on in the project. None when it could not be read."""
+        got = self._call("serviceusage.services.get", {"v1Id": "projects", "v1Id1": self.project, "servicesId": name})
+        return str(got.get("state") or "") if got else None
+
+    def _repositories(self) -> list[dict]:
+        """The repositories of Artifact Registry: who may read and write them, and for the container images whether
+        a tag can be moved and whether Google scans what is pushed."""
+        out = []
+        if self._service(REGISTRY) == "DISABLED":
+            return out
+        call = "artifactregistry.projects.locations"
+        for place in self._pages(call + ".list", "locations", {"projectsId": self.project}):
+            ids = {"projectsId": self.project, "locationsId": place.get("locationId", "")}
+            for r in self._pages(call + ".repositories.list", "repositories", ids):
+                name = _last(r.get("name", ""))
+                policy = self._call(call + ".repositories.getIamPolicy", {**ids, "repositoriesId": name},
+                                    {"options.requestedPolicyVersion": POLICY_VERSION})
+                out.append({"name": f"{ids['locationsId']}/{name}", "format": r.get("format", ""),
+                            "mode": r.get("mode", "").removesuffix("_REPOSITORY"),
+                            "immutable_tags": bool((r.get("dockerConfig") or {}).get("immutableTags")),
+                            "scan": (r.get("vulnerabilityScanningConfig") or {}).get("enablementState", ""),
+                            "bindings": _bindings(policy, self.now)})
+        return out
+
     def _ancestors(self) -> list[dict]:
         """The folders and the organization above the project, nearest first, each with the role bindings set on
         it (``bindings`` is None when the identity may not read that policy: they apply to the project all the
@@ -505,7 +539,6 @@ class GcpRecon:
         settings = self._firewall_policies(instances)
         self._tag_rules(instances, settings)
         self._associations(ancestors, settings)
-        vertex = self._call("serviceusage.services.get", {"v1Id": "projects", "v1Id1": self.project, "servicesId": VERTEX})
         inv = {"format": FORMAT, "cloud": "gcp", "project": self.project,
                "project_number": str(project.get("projectNumber") or ""),
                "ancestors": ancestors, "deny_policies": deny,
@@ -513,21 +546,21 @@ class GcpRecon:
                "not_read": [f"allow policy of {a['type']} {a['id']}" for a in ancestors if a["bindings"] is None]
                + [f"deny policies of {label}" for label in deny_unread],
                # who calls a model on Vertex AI is only written when someone turned the Data Access logs on
-               "audit_logs": _audit_logs(policy), "vertex_ai": str(vertex.get("state") or "") if vertex else None,
+               "audit_logs": _audit_logs(policy), "vertex_ai": self._service(VERTEX),
                "bindings": _bindings(policy, self.now), "service_accounts": self._service_accounts(),
                "firewalls": self._firewalls(), "firewall_policies": settings,
                "instances": instances, "gke_clusters": self._clusters(),
-               "buckets": self._buckets(), "secrets": self._secrets()}
+               "buckets": self._buckets(), "secrets": self._secrets(), "repositories": self._repositories()}
         # the groups a binding or a deny rule names: their direct members
         everywhere = [*inv["bindings"], *(b for a in ancestors for b in a["bindings"] or []),
-                      *(b for kind in ("service_accounts", "buckets", "secrets") for item in inv[kind] for b in item["bindings"])]
+                      *(b for kind in HOLDERS for item in inv[kind] for b in item["bindings"])]
         named = {m.partition(":")[2] for b in everywhere for m in b.get("members", []) if m.startswith("group:")}
         named |= {p.rsplit("/", 1)[-1] for d in deny for rule in d.get("rules") or []
                   for p in [*(rule.get("denied_principals") or []), *(rule.get("exception_principals") or [])]
                   if p.startswith("principalSet://goog/group/")}
         inv["groups"] = self._groups(sorted(named)) if named else {}
         bound = {b["role"] for b in inv["bindings"]} | {b["role"] for a in ancestors for b in a["bindings"] or []}
-        for kind in ("service_accounts", "buckets", "secrets"):
+        for kind in HOLDERS:
             bound |= {b["role"] for item in inv[kind] for b in item["bindings"]}
         roles = {role: self._role(role) for role in sorted(bound) if role}
         inv["roles"] = {role: perms for role, perms in roles.items() if perms is not None}
