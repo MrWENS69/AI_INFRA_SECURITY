@@ -1,4 +1,4 @@
-"""What the collectors of GitLab, Gitea, Forgejo and Harbor share: the address of the server, the token, the requests, and the
+"""What the collectors of GitLab, Gitea, Forgejo, Harbor and MLflow share: the address of the server, the token, the requests, and the
 rule that only named fields are copied from an answer (their APIs return secrets to a token that only reads)."""
 from __future__ import annotations
 
@@ -24,15 +24,17 @@ LONGEST_WAIT = 60       # seconds between two of them, whatever the server asks 
 Fetch = Callable[[str], tuple[int, Any, "str | None"]]
 
 
-def api_url(url: str, path: str, name: str) -> str:
+def api_url(url: str, path: str, name: str, sends_token: bool = True) -> str:
     """The address of the API from the address of the server, or of its API. The token is sent there: https only,
-    except to this machine."""
+    except to this machine, or when there is none (``sends_token``)."""
     parts = urlsplit(url or "")
     if parts.username or parts.password or parts.query or parts.fragment:
         raise ValueError(f"the address of the {name} server is written without a user, a password or a query string")
     if not parts.hostname:
         raise ValueError(f"not the address of a {name} server: {url!r}")
-    if parts.scheme != "https" and not (parts.scheme == "http" and _this_machine(parts.hostname)):
+    if parts.scheme not in ("http", "https"):
+        raise ValueError(f"the address of the {name} server starts with https://: {url!r}")
+    if parts.scheme == "http" and sends_token and not _this_machine(parts.hostname):
         raise ValueError(f"the address of the {name} server must be https:// (the token is sent to it): {url!r}")
     base = parts.path.rstrip("/")
     return urlunsplit((parts.scheme, parts.netloc, base if base.endswith(path) else base + path, "", ""))
@@ -60,9 +62,9 @@ def certificate(path: str | None) -> str | None:
 
 
 def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = None, timeout: int = 30,
-               sleep=time.sleep, user: str | None = None) -> Fetch:
+               sleep=time.sleep, user: str | None = None, text: bool = False) -> Fetch:
     """``more``: the header of an answer that says whether the list goes on. ``user``: whose password ``token`` is, for
-    a server that asks for both."""
+    a server that asks for both. ``text``: an answer that is not JSON is returned as it is written."""
     session = net.Session()
     session.headers["User-Agent"] = agent
     if ca_cert:
@@ -82,7 +84,7 @@ def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = N
         try:
             body = r.json()
         except ValueError:
-            body = None
+            body = r.text if text else None
         return r.status_code, body, r.headers.get(more) or None
 
     return fetch

@@ -225,7 +225,7 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
             if fmt == "aisec-gitlab-posture":
                 instance = part.get("instance") or {}
                 gitlab(str(part.get("server") or ""), str(instance.get("version") or ""), instance.get("enterprise"))
-            if fmt in ("aisec-gitea-posture", "aisec-harbor-posture"):
+            if fmt in ("aisec-gitea-posture", "aisec-harbor-posture", "aisec-mlflow-posture"):
                 instance = part.get("instance") or {}       # a Forgejo has versions of its own, that OSV does not follow
                 software, version = str(instance.get("software") or ""), str(instance.get("version") or "").split("+")[0]
                 add(SERVICES.get(software), version, str(part.get("server") or ""), name=software)

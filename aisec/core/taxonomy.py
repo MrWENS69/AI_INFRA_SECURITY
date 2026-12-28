@@ -323,6 +323,13 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^web-ai-service-reachable:flowise$", ("LLM10",), ("ASI05",), ("AML.T0049",)),
     (r"^web-ai-service-open:(qdrant|chroma|weaviate)$", ("LLM08",), (), ("AML.T0070", "AML.T0132")),
     (r"^web-ai-service-open:mlflow$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0035")),
+    # the registry itself (aisec recon mlflow): who can replace a model, and what a model does when it is loaded
+    (r"^mlflow-(open|shipped-password)$", ("LLM03",), ("ASI04",), ("AML.T0010.003", "AML.T0035")),
+    (r"^mlflow-(default-changes-all|account-every-model|model-(code|source-http|untraced))$", ("LLM03",), ("ASI04",),
+     ("AML.T0010.003",)),
+    (r"^mlflow-default-reads-all$", (), (), ("AML.T0035",)),
+    (r"^mlflow-model-pickle$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
+    (r"^mlflow-key-in-registry$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),

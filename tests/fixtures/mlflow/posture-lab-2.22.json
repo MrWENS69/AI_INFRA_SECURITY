@@ -1,0 +1,128 @@
+{
+ "format": "aisec-mlflow-posture",
+ "server": "127.0.0.1:5004",
+ "collected_at": "2026-12-28T00:00:00+00:00",
+ "instance": {
+  "software": "mlflow",
+  "version": "2.22.5"
+ },
+ "open": false,
+ "account": {
+  "name": "admin",
+  "administrator": true
+ },
+ "shipped_password": true,
+ "accounts": {
+  "default_permission": null,
+  "administrators": null,
+  "every_model": []
+ },
+ "webhooks": null,
+ "provider_keys": null,
+ "models": [
+  {
+   "name": "by-hand",
+   "keys_in": [
+    "tag hf_token"
+   ],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "s3://models-example/by-hand/1",
+     "traced": false,
+     "loads": null,
+     "loads_from": "",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "echo-pyfunc",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": "Production",
+     "source": "mlflow-artifacts:/1/f37e16bf5b2f4125a01d4ae889e7ff06/artifacts/echo",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "python_model.pkl",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "fraud-cloudpickle",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [
+      "production"
+     ],
+     "stage": null,
+     "source": "mlflow-artifacts:/1/4a9730522d2c4de4b7cf599257c5c124/artifacts/fraud-cloudpickle",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "model.pkl",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "fraud-default",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "mlflow-artifacts:/1/ab16d87f3bd74914b5bc4a48da729ab5/artifacts/fraud-default",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "model.pkl",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "fraud-skops",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "mlflow-artifacts:/1/745c1017b4634c4abf8cbfae1ac7c8ba/artifacts/fraud-skops",
+     "traced": true,
+     "loads": "pickle",
+     "loads_from": "model.pkl",
+     "keys_in": []
+    }
+   ]
+  },
+  {
+   "name": "from-http",
+   "keys_in": [],
+   "versions": [
+    {
+     "version": "1",
+     "aliases": [],
+     "stage": null,
+     "source": "http://models.example.com/m.tgz",
+     "traced": false,
+     "loads": null,
+     "loads_from": "",
+     "keys_in": []
+    }
+   ]
+  }
+ ],
+ "unreadable": [
+  "which accounts can change every model, and the default permission: MLflow tells it since 3.13",
+  "the MLmodel file (how the model is loaded) of by-hand 1, from-http 1"
+ ]
+}

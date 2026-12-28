@@ -14,19 +14,30 @@ from typing import Any
 
 SECRET_VALUE = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}"
-    r"|xox[abpre]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}"
+    r"|xox[abpre]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}|hf_[A-Za-z0-9]{34}"
     r"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY")
 REDACTED = "[redacted]"
 # whole name segments only (DB_PASSWORD, API_TOKEN, STRIPE_SECRET_KEY), so TOKENIZER_MODEL or PASSAGE_ID do not match
 SECRET_NAME = re.compile(r"(^|_)(PASS|PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?|"
                          r"AUTH|DSN|CONNECTION_?STRING|CONN_?STR)(_|$)", re.I)
 _ALSO_SECRET = re.compile(r"(^|_)(SSH_KEY|DEPLOY_KEY|SIGNING_KEY|KUBE_?CONFIG|PAT)(_|$)", re.I)
+URL_PASSWORD = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
+_RANDOM = re.compile(r"[A-Za-z0-9_+/=-]{20,}")
 _NOT_THE_SECRET = re.compile(r"(_ID|_URL|_URI|_HOST|_NAME|_PATH|_ENDPOINT|_REGION|_EXPIR(Y|ES|ATION))$|(^|_)PUBLIC_", re.I)
 
 
 def names_a_secret(variable: str) -> bool:
     """Whether the name of a CI variable says that it holds a secret: DEPLOY_SSH_KEY, not TOKEN_URL."""
     return bool((SECRET_NAME.search(variable) or _ALSO_SECRET.search(variable)) and not _NOT_THE_SECRET.search(variable))
+
+
+def holds_a_secret(name: str, value: str) -> bool:
+    """Whether a value kept under a name (a tag, a parameter) is a secret: it has the shape of a known key, it is an
+    address with a password, or its name says so and it looks drawn at random (not ``pad_token: [PAD]``)."""
+    if SECRET_VALUE.search(value) or URL_PASSWORD.search(value):
+        return True
+    return bool(names_a_secret(name) and _RANDOM.fullmatch(value) and any(c.isdigit() for c in value)
+                and any(c.isupper() for c in value) and any(c.islower() for c in value))
 
 
 def scrub(obj: Any, path: str = "") -> tuple[Any, list[str]]:

@@ -5510,8 +5510,9 @@ uv run aisec research versions out/gitlab-posture.json --nvd       # known vulne
   runner's `config.toml`), and whether the server itself requires two-factor authentication.
 - Limits: 200 projects and 100 groups per group given, and a finding says when there are more.
 
-The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Maintainer. The approval rules and the
-other settings of the paid editions are not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
+The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Maintainer, and the command was run on a new
+project of gitlab.com (Free): two findings, both true. The approval rules and the other settings of the paid editions are
+not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
 `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Gitea and Forgejo repository settings (`aisec recon gitea`)
@@ -5594,6 +5595,56 @@ Accounts), on the system and on all projects: it reads everything below and chan
 The findings were checked on Harbor 2.15 by acting: images pulled as nobody, replaced under their tag as a developer, held
 back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
 collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
+
+### MLflow model registry (`aisec recon mlflow`)
+
+A registered model is loaded by name: whoever can register a version, or move the alias `production`, chooses what your
+services load next, and loading a model can run the code it holds. This command reads who can do that on an MLflow server
+of your own, and what is in its registry. GET requests only; no model is downloaded or loaded.
+
+```bash
+export MLFLOW_TRACKING_USERNAME=... MLFLOW_TRACKING_PASSWORD=...     # the variables MLflow's own client reads
+uv run aisec recon mlflow --api https://mlflow.example.com                    # every model the account sees
+uv run aisec recon mlflow --api https://mlflow.example.com --model fraud
+uv run aisec recon mlflow --api http://mlflow.example.com:5000 --scope mlflow.example.com --authorized   # asks for no account
+uv run aisec run -i out/mlflow-posture.json
+uv run aisec research versions out/mlflow-posture.json                        # known vulnerabilities of your MLflow's version
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `mlflow-shipped-password` | critical | the administrator's password is still the one MLflow came with, up to 3.16 |
+| `mlflow-open` | high | the server asks nobody for an account: anyone who reaches it replaces a model |
+| `mlflow-default-changes-all` | high | an account nobody gave a right to can change every model |
+| `mlflow-default-reads-all` | low | such an account reads every model, as MLflow is shipped |
+| `mlflow-account-every-model` | medium | an account that is not an administrator can change all models |
+| `mlflow-model-pickle` | medium | models saved with pickle: loading them runs the code the file holds |
+| `mlflow-model-code` | low | models that bring their own Python code |
+| `mlflow-model-source-http` | high | models fetched over plain HTTP as they are loaded |
+| `mlflow-model-untraced` | medium / low | registered from an address, without the run that made them; medium when an alias or a stage points to one |
+| `mlflow-key-in-registry` | high | what looks like a key in a tag, a description, or a parameter of the run that made the model |
+| `mlflow-webhook-http` | medium | a webhook over plain HTTP |
+
+- **An administrator sees everything above.** An ordinary account sees the models it is shown and the default right; the
+  webhooks and the rights of the others are refused to it, and one `mlflow-posture-unreadable` finding lists them.
+- **aisec never tries a password.** `mlflow-shipped-password` compares the one you gave with the two MLflow was published
+  with, on this machine.
+- **A server that asks for no account is not yours to read for that**: it takes `--scope` and `--authorized`, as in
+  `aisec recon web`. An account is sent over https only: for a server without it, open a tunnel to it and give
+  `http://127.0.0.1:<port>`.
+- How a model is loaded is what its `MLmodel` file says, and whoever registers a model writes that file: this finds models
+  that were saved with pickle, not a model somebody disguised. The setting that refuses them where they are loaded
+  (`MLFLOW_ALLOW_MODEL_CODE_EXECUTION=false`) is the one that protects. For PyTorch the file does not say it, and nothing
+  is reported.
+- Read for each model: its last version (one per stage), and those an alias points to. Not read: older versions, prompts,
+  other workspaces than the default one, and what the storage itself lets people change.
+- Exit code 2 says that nothing could be read. Limit: 200 models, and a finding says when there are more.
+
+The findings were checked on MLflow 3.19 and 2.22 by acting: a version registered by nobody, whose code ran on the machine
+that loaded it and was refused with the setting; the alias `production` moved by an account without any right, and by one
+with a right on all models. Databricks and SageMaker, which host MLflow with their own accounts, were not tried. The
+collector `mlflow-posture` (`models`, `api`, `ca_cert`, `user_env`, `password_env`, `scope`, `authorized`) runs it on a
+schedule.
 
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 

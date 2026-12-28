@@ -374,6 +374,15 @@ def cmd_recon_harbor(args) -> int:
                   harbor_posture.parse, {"projects": "project(s)"})
 
 
+def cmd_recon_mlflow(args) -> int:
+    from aisec.collectors.mlflow import posture
+    from aisec.ingest import mlflow_posture
+
+    return _forge(args, lambda: posture.collect(args.model, args.api, args.user_env, args.password_env, args.ca_cert,
+                                                 tuple(args.scope), args.authorized),
+                  mlflow_posture.parse, {"models": "model(s)"})
+
+
 def _forge(args, collect, parse, counted: dict[str, str]) -> int:
     from aisec.core import sanitize
     from aisec.core.inventory import write_inventory
@@ -616,6 +625,21 @@ def register(sub) -> None:
     rb.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rb.add_argument("--out", default="out/harbor-posture.json")
     rb.set_defaults(fn=cmd_recon_harbor)
+
+    rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
+                                       "when they are loaded, models of unknown origin, keys left in tags and parameters "
+                                       "(read-only; account from MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD)")
+    rm.add_argument("--api", required=True, help="address of your MLflow server: https://mlflow.example.com")
+    rm.add_argument("--model", action="append", default=[], help="a registered model (repeatable; default: every model the account sees)")
+    rm.add_argument("--user-env", metavar="NAME", default="MLFLOW_TRACKING_USERNAME",
+                    help="the NAME of the environment variable that holds the account: an administrator sees everything read here")
+    rm.add_argument("--password-env", metavar="NAME", default="MLFLOW_TRACKING_PASSWORD",
+                    help="the NAME of the environment variable that holds its password; never the password itself")
+    rm.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rm.add_argument("--scope", action="append", default=[], help="without an account: non-lab host you may read (needs --authorized)")
+    rm.add_argument("--authorized", action="store_true", help="you own this server or have written permission")
+    rm.add_argument("--out", default="out/mlflow-posture.json")
+    rm.set_defaults(fn=cmd_recon_mlflow)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")
