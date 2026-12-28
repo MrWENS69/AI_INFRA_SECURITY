@@ -46,7 +46,7 @@ uv run aisec run -i out/aws.json
 (or none), the fixes that cut the most paths, and a report. A setting the role is not allowed to read should show
 as unknown or as an error, never as "missing": tell me if it does.
 
-**Image registries too, since v0.8.0**: Amazon ECR here, Google Artifact Registry and Azure Container Registry in test 2. They
+**Image registries too, since v0.8.1**: Amazon ECR here, Google Artifact Registry and Azure Container Registry in test 2. They
 have only run on emulators: is a repository said to be public, or open to another account, really so?
 
 **Check**: for each path, is every step true in the console? Is an obvious path missing (a public bucket, an admin
@@ -288,7 +288,7 @@ Enough labelled real inputs (a few hundred) is what retraining or recalibrating 
 
 ## 13. Where your code, images, packages and models are kept
 
-**Why**: these commands came with v0.8.0. GitLab, Gitea, Harbor, Nexus, Artifactory (free edition) and MLflow were checked on
+**Why**: these commands came with v0.8.1. GitLab, Gitea, Harbor, Nexus, Artifactory (free edition) and MLflow were checked on
 real servers started for that, never on one that a team uses. **Azure DevOps, Bitbucket and Weights & Biases have never
 run on a real account**: they are written from the vendors' definitions, and are the most useful here.
 
