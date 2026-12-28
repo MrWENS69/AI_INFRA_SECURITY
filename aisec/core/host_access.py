@@ -29,6 +29,16 @@ WILDCARD = ("0.0.0.0", "::", "*")
 # RFC 6598, the shared address space of carrier NAT, which mesh VPNs use too: not routed on the internet. Python's
 # is_private leaves it out on purpose, so it is named here
 SHARED = ipaddress.ip_network("100.64.0.0/10")
+# not "is_private" either, which counts the addresses of documentation: they stand for public ones
+_INSIDE = [ipaddress.ip_network(n) for n in ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+                                             "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10")]
+
+
+def inside(address: str) -> bool:
+    """Whether an IP address is one of a private network, or of the machine itself. ValueError when it is a name."""
+    ip = ipaddress.ip_address(address.strip("[]").split("%")[0])
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip in net for net in _INSIDE if net.version == ip.version)
 
 
 def public_address(address: str) -> bool:

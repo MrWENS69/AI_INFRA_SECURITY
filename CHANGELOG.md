@@ -15,6 +15,10 @@ minor version may change Python import paths, never the command line without a n
   account that should only read, may change is asked of the server, not tried. Found too: projects that take any repository
   and deploy anywhere, projects that can write where Argo CD keeps its settings, tokens that never end, clusters and
   repositories whose certificate is not checked, keys written in applications. Module `argocd`, collector `argocd-posture`.
+- `aisec recon litellm` reads the settings of a LiteLLM gateway, without calling a model: what anybody can use without a key,
+  routes that lend the provider's key to a stranger, callers who can have this key sent to an address of their choice, new
+  accounts that are administrators, keys without an end or a budget, providers and tools that are not checked, and, from a
+  copy of its configuration file, keys written there. Module `litellm`, collector `litellm-posture`.
 
 **Fixed**
 

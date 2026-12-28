@@ -1,0 +1,719 @@
+{
+ "wrong": {
+  "account": {
+   "/v1/models": [
+    200,
+    {
+     "data": [
+      {
+       "id": "chat",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      },
+      {
+       "id": "movable",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      },
+      {
+       "id": "unchecked",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      },
+      {
+       "id": "plain-http",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      }
+     ],
+     "object": "list"
+    },
+    null
+   ],
+   "/health/readiness/details": [
+    200,
+    {
+     "status": "healthy",
+     "db": "connected",
+     "cache": null,
+     "litellm_version": "1.115.1",
+     "use_aiohttp_transport": true,
+     "log_level": "WARNING",
+     "is_detailed_debug": false,
+     "show_no_redis_warning": false,
+     "show_env_credential_login_warning": true
+    },
+    null
+   ],
+   "/get/internal_user_settings": [
+    200,
+    {
+     "values": {
+      "user_role": "proxy_admin",
+      "max_budget": null,
+      "budget_duration": null,
+      "models": null,
+      "teams": null
+     }
+    },
+    null
+   ],
+   "/model/info": [
+    200,
+    {
+     "data": [
+      {
+       "model_name": "chat",
+       "litellm_params": {
+        "api_base": "http://models:8000/v1",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab"
+       }
+      },
+      {
+       "model_name": "movable",
+       "litellm_params": {
+        "api_base": "http://models:8000/v1",
+        "configurable_clientside_auth_params": [
+         "********"
+        ],
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab"
+       }
+      },
+      {
+       "model_name": "unchecked",
+       "litellm_params": {
+        "api_base": "https://models.example.com/v1",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab",
+        "ssl_verify": false
+       }
+      },
+      {
+       "model_name": "plain-http",
+       "litellm_params": {
+        "api_base": "http://models.example.com/v1",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab"
+       }
+      }
+     ]
+    },
+    null
+   ],
+   "/v1/mcp/server?per_page=100&page=1": [
+    200,
+    [
+     {
+      "server_id": "a7f1c3d2-8e4b-4a9e-9c2f-3b5d7e1f4a8c",
+      "server_name": "artifacts",
+      "transport": "http",
+      "auth_type": "none",
+      "allow_all_keys": true,
+      "available_on_public_internet": true,
+      "url": null
+     },
+     {
+      "server_id": "7cb875255198612791d49d71e7b9b694",
+      "server_name": "notes",
+      "transport": "http",
+      "auth_type": null,
+      "allow_all_keys": true,
+      "available_on_public_internet": true,
+      "url": null
+     }
+    ],
+    null
+   ],
+   "/config/list?config_type=general_settings&per_page=100&page=1": [
+    200,
+    [
+     {
+      "field_name": "max_parallel_requests",
+      "field_type": "Integer",
+      "field_value": null
+     },
+     {
+      "field_name": "pass_through_endpoints",
+      "field_type": "PydanticModel",
+      "field_value": "REDACTED"
+     },
+     {
+      "field_name": "store_prompts_in_spend_logs",
+      "field_type": "Boolean",
+      "field_value": true
+     },
+     {
+      "field_name": "maximum_spend_logs_retention_period",
+      "field_type": "String",
+      "field_value": null
+     }
+    ],
+    null
+   ],
+   "/config/pass_through_endpoint": [
+    200,
+    {
+     "endpoints": [
+      {
+       "path": "/open-provider",
+       "target": "http://models:8000/v1/rerank",
+       "headers": {
+        "Authorization": "bearer os.environ/LAB_PROVIDER_KEY"
+       },
+       "auth": false,
+       "include_subpath": false,
+       "is_from_config": true
+      },
+      {
+       "path": "/closed-provider",
+       "target": "http://models:8000/v1/rerank",
+       "headers": {
+        "Authorization": "bearer os.environ/LAB_PROVIDER_KEY"
+       },
+       "auth": true,
+       "include_subpath": false,
+       "is_from_config": true
+      }
+     ]
+    },
+    null
+   ],
+   "/team/list?per_page=100&page=1": [
+    200,
+    [
+     {
+      "team_alias": "web",
+      "team_id": "web",
+      "max_budget": null,
+      "blocked": false
+     }
+    ],
+    null
+   ],
+   "/key/list?return_full_object=true&include_team_keys=true&expand=user&size=100&page=1": [
+    200,
+    {
+     "keys": [
+      {
+       "key_name": "sk-...NzCg",
+       "key_alias": null,
+       "expires": null,
+       "max_budget": null,
+       "models": [],
+       "user_id": "newcomer",
+       "team_id": null,
+       "blocked": null,
+       "user": {
+        "user_id": "newcomer",
+        "user_role": "proxy_admin",
+        "max_budget": null
+       }
+      },
+      {
+       "key_name": "sk-...8NNw",
+       "key_alias": "team-key",
+       "expires": null,
+       "max_budget": null,
+       "models": [],
+       "user_id": null,
+       "team_id": "web",
+       "blocked": null,
+       "user": null
+      },
+      {
+       "key_name": "sk-...0TJA",
+       "key_alias": "ends",
+       "expires": "2027-01-27T03:11:24.035000Z",
+       "max_budget": 10.0,
+       "models": [
+        "chat"
+       ],
+       "user_id": null,
+       "team_id": null,
+       "blocked": null,
+       "user": null
+      },
+      {
+       "key_name": "sk-...avgg",
+       "key_alias": "member",
+       "expires": null,
+       "max_budget": null,
+       "models": [],
+       "user_id": "member",
+       "team_id": null,
+       "blocked": null,
+       "user": {
+        "user_id": "member",
+        "user_role": "internal_user",
+        "max_budget": null
+       }
+      },
+      {
+       "key_name": "sk-...5suQ",
+       "key_alias": "boss",
+       "expires": null,
+       "max_budget": null,
+       "models": [],
+       "user_id": "boss",
+       "team_id": null,
+       "blocked": null,
+       "user": {
+        "user_id": "boss",
+        "user_role": "proxy_admin",
+        "max_budget": null
+       }
+      },
+      {
+       "key_name": "sk-...iW0w",
+       "key_alias": "reader",
+       "expires": null,
+       "max_budget": null,
+       "models": [],
+       "user_id": "reader",
+       "team_id": null,
+       "blocked": null,
+       "user": {
+        "user_id": "reader",
+        "user_role": "proxy_admin_viewer",
+        "max_budget": null
+       }
+      },
+      {
+       "key_name": "sk-...VPDw",
+       "key_alias": "plain",
+       "expires": null,
+       "max_budget": null,
+       "models": [
+        "chat",
+        "movable"
+       ],
+       "user_id": null,
+       "team_id": null,
+       "blocked": null,
+       "user": null
+      }
+     ],
+     "total_count": 7,
+     "current_page": 1,
+     "total_pages": 1
+    },
+    null
+   ]
+  },
+  "stranger": {
+   "/.well-known/litellm-ui-config": [
+    200,
+    {
+     "server_root_path": "",
+     "proxy_base_url": null,
+     "gateway_base_url": null,
+     "auto_redirect_to_sso": false,
+     "admin_ui_disabled": false,
+     "sso_configured": false,
+     "hide_default_credentials_hint": false,
+     "is_control_plane": false,
+     "mcp_stdio_enabled": false,
+     "use_si_terminology": false,
+     "claude_code_marketplace_auth_required": false,
+     "workers": []
+    },
+    null
+   ],
+   "/health/readiness": [
+    200,
+    {
+     "status": "healthy",
+     "db": "connected"
+    },
+    null
+   ],
+   "/v1/models": [
+    401,
+    {
+     "error": {
+      "message": "Authentication Error, No api key passed in.",
+      "type": "auth_error",
+      "param": null,
+      "code": "401"
+     }
+    },
+    null
+   ],
+   "/metrics/": [
+    200,
+    "litellm_proxy_failed_requests_metric_total{api_key_alias=\"None\",api_provider=\"None\",client_ip=\"192.0.2.10\",end_user=\"None\",exception_class=\"ProxyException\",exception_status=\"401\",hashed_api_key=\"None\",model_id=\"\",org_alias=\"None\",org_id=\"None\",requested_model=\"\",route=\"/v1/models\",service_tier=\"None\",team=\"None\",team_alias=\"None\",user=\"None\",user_agent=\"aisec-litellm-posture\",user_email=\"None\"} 4.0\nlitellm_proxy_failed_requests_metric_total{api_key_alias=\"plain\",api_provider=\"None\",client_ip=\"192.0.2.10\",end_user=\"None\",exception_class=\"ProxyException\",exception_status=\"401\",hashed_api_key=\"None\",model_id=\"None\",org_alias=\"None\",org_id=\"None\",requested_model=\"\",route=\"/health/readiness/details\",service_tier=\"None\",team=\"None\",team_alias=\"None\",user=\"None\",user_agent=\"aisec-litellm-posture\",user_email=\"None\"} 1.0\nlitellm_proxy_failed_requests_metric_total{api_key_alias=\"plain\",api_provider=\"None\",client_ip=\"192.0.2.10\",end_user=\"None\",exception_class=\"ProxyException\",exception_status=\"401\",hashed_api_key=\"None\",model_id=\"None\",org_alias=\"None\",org_id=\"None\",requested_model=\"\",route=\"/get/internal_user_settings\",service_tier=\"None\",team=\"None\",team_alias=\"None\",user=\"None\",user_agent=\"aisec-litellm-posture\",user_email=\"None\"} 1.0\n",
+    null
+   ],
+   "/openapi.json": [
+    200,
+    {
+     "openapi": "3.1.0",
+     "info": {
+      "title": "LiteLLM API",
+      "version": "1.115.1"
+     },
+     "paths": {
+      "/v1/models": {}
+     }
+    },
+    null
+   ]
+  }
+ },
+ "right": {
+  "account": {
+   "/v1/models": [
+    200,
+    {
+     "data": [
+      {
+       "id": "chat",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      }
+     ],
+     "object": "list"
+    },
+    null
+   ],
+   "/health/readiness/details": [
+    200,
+    {
+     "status": "healthy",
+     "db": "connected",
+     "cache": null,
+     "litellm_version": "1.115.1",
+     "use_aiohttp_transport": true,
+     "log_level": "WARNING",
+     "is_detailed_debug": false,
+     "show_no_redis_warning": false,
+     "show_env_credential_login_warning": false
+    },
+    null
+   ],
+   "/get/internal_user_settings": [
+    200,
+    {
+     "values": {
+      "user_role": "internal_user",
+      "max_budget": 10.0,
+      "budget_duration": "30d",
+      "models": null,
+      "teams": null
+     }
+    },
+    null
+   ],
+   "/model/info": [
+    200,
+    {
+     "data": [
+      {
+       "model_name": "chat",
+       "litellm_params": {
+        "api_base": "https://models.example.com/v1",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab"
+       }
+      }
+     ]
+    },
+    null
+   ],
+   "/v1/mcp/server?per_page=100&page=1": [
+    200,
+    [
+     {
+      "server_id": "a7f1c3d2-8e4b-4a9e-9c2f-3b5d7e1f4a8c",
+      "server_name": "artifacts",
+      "transport": "http",
+      "auth_type": "none",
+      "allow_all_keys": true,
+      "available_on_public_internet": true,
+      "url": null
+     }
+    ],
+    null
+   ],
+   "/config/list?config_type=general_settings&per_page=100&page=1": [
+    200,
+    [
+     {
+      "field_name": "max_parallel_requests",
+      "field_type": "Integer",
+      "field_value": null
+     },
+     {
+      "field_name": "pass_through_endpoints",
+      "field_type": "PydanticModel",
+      "field_value": "REDACTED"
+     },
+     {
+      "field_name": "store_prompts_in_spend_logs",
+      "field_type": "Boolean",
+      "field_value": null
+     },
+     {
+      "field_name": "maximum_spend_logs_retention_period",
+      "field_type": "String",
+      "field_value": null
+     }
+    ],
+    null
+   ],
+   "/config/pass_through_endpoint": [
+    200,
+    {
+     "endpoints": [
+      {
+       "path": "/closed-provider",
+       "target": "https://models.example.com/v1/rerank",
+       "headers": {
+        "Authorization": "bearer os.environ/LAB_PROVIDER_KEY"
+       },
+       "auth": true,
+       "include_subpath": false,
+       "is_from_config": true
+      }
+     ]
+    },
+    null
+   ],
+   "/team/list?per_page=100&page=1": [
+    200,
+    [],
+    null
+   ],
+   "/key/list?return_full_object=true&include_team_keys=true&expand=user&size=100&page=1": [
+    200,
+    {
+     "keys": [
+      {
+       "key_name": "sk-...eQyQ",
+       "key_alias": "reader",
+       "expires": "2027-01-27T03:16:08.606000Z",
+       "max_budget": null,
+       "models": [],
+       "user_id": "reader",
+       "team_id": null,
+       "blocked": null,
+       "user": {
+        "user_id": "reader",
+        "user_role": "proxy_admin_viewer",
+        "max_budget": 1.0
+       }
+      }
+     ],
+     "total_count": 1,
+     "current_page": 1,
+     "total_pages": 1
+    },
+    null
+   ]
+  },
+  "stranger": {
+   "/.well-known/litellm-ui-config": [
+    200,
+    {
+     "server_root_path": "",
+     "proxy_base_url": null,
+     "gateway_base_url": null,
+     "auto_redirect_to_sso": false,
+     "admin_ui_disabled": false,
+     "sso_configured": false,
+     "hide_default_credentials_hint": false,
+     "is_control_plane": false,
+     "mcp_stdio_enabled": false,
+     "use_si_terminology": false,
+     "claude_code_marketplace_auth_required": false,
+     "workers": []
+    },
+    null
+   ],
+   "/health/readiness": [
+    200,
+    {
+     "status": "healthy",
+     "db": "connected"
+    },
+    null
+   ],
+   "/v1/models": [
+    401,
+    {
+     "error": {
+      "message": "Authentication Error, No api key passed in.",
+      "type": "auth_error",
+      "param": null,
+      "code": "401"
+     }
+    },
+    null
+   ],
+   "/metrics/": [
+    401,
+    "\n",
+    null
+   ],
+   "/openapi.json": [
+    404,
+    {
+     "detail": "Not Found"
+    },
+    null
+   ]
+  }
+ },
+ "no_database": {
+  "account": {
+   "/v1/models": [
+    200,
+    {
+     "data": [
+      {
+       "id": "chat",
+       "object": "model",
+       "created": 1677610602,
+       "owned_by": "openai"
+      }
+     ],
+     "object": "list"
+    },
+    null
+   ],
+   "/health/readiness/details": [
+    200,
+    {
+     "status": "healthy",
+     "db": "Not connected",
+     "cache": null,
+     "litellm_version": "1.115.1",
+     "use_aiohttp_transport": true,
+     "log_level": "WARNING",
+     "is_detailed_debug": false,
+     "show_no_redis_warning": true,
+     "show_env_credential_login_warning": true
+    },
+    null
+   ],
+   "/get/internal_user_settings": [
+    200,
+    {
+     "values": {
+      "user_role": "internal_user_viewer",
+      "max_budget": null,
+      "budget_duration": null,
+      "models": null,
+      "teams": null
+     }
+    },
+    null
+   ],
+   "/model/info": [
+    200,
+    {
+     "data": [
+      {
+       "model_name": "chat",
+       "litellm_params": {
+        "api_base": "http://models:8000/v1",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false,
+        "use_xai_oauth": false,
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab"
+       }
+      }
+     ]
+    },
+    null
+   ],
+   "/v1/mcp/server?per_page=100&page=1": [
+    200,
+    [],
+    null
+   ]
+  },
+  "stranger": {
+   "/.well-known/litellm-ui-config": [
+    200,
+    {
+     "server_root_path": "",
+     "proxy_base_url": null,
+     "gateway_base_url": null,
+     "auto_redirect_to_sso": false,
+     "admin_ui_disabled": false,
+     "sso_configured": false,
+     "hide_default_credentials_hint": false,
+     "is_control_plane": false,
+     "mcp_stdio_enabled": false,
+     "use_si_terminology": false,
+     "claude_code_marketplace_auth_required": false,
+     "workers": []
+    },
+    null
+   ],
+   "/health/readiness": [
+    200,
+    {
+     "status": "healthy",
+     "db": "Not connected"
+    },
+    null
+   ],
+   "/v1/models": [
+    401,
+    {
+     "error": {
+      "message": "Authentication Error, No api key passed in.",
+      "type": "auth_error",
+      "param": null,
+      "code": "401"
+     }
+    },
+    null
+   ],
+   "/metrics/": [
+    401,
+    "\n",
+    null
+   ],
+   "/openapi.json": [
+    200,
+    {
+     "openapi": "3.1.0",
+     "info": {
+      "title": "LiteLLM API",
+      "version": "1.115.1"
+     },
+     "paths": {
+      "/v1/models": {}
+     }
+    },
+    null
+   ]
+  }
+ }
+}

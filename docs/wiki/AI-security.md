@@ -16,6 +16,7 @@
 | A managed model, with no gateway of yours to read: who ran which model on Amazon Bedrock (AWS CloudTrail, model invocation logs); who took the keys of an Azure AI account, deployed a model on it or removed its content filters (the Azure Activity log); who ran which model on Google Vertex AI (Google Cloud Audit Logs) | cloud audit logs read by `aisec ingest` and the `cloud-logs` collector |
 | Prompt injection, jailbreaks, secret leaks, dangerous tool calls, runaway costs in production traffic | the `llm-gateway-log` and `otel-genai-log` collectors on LiteLLM / OpenAI-compatible gateway logs and OpenTelemetry GenAI traces |
 | A key of your LLM gateway whose requests no longer say who asks, as behind a relay that shares or resells it | the `llm-gateway-log` collector on the log of LiteLLM |
+| An LLM gateway that lends the keys of your providers to a stranger, or lets a caller have them sent elsewhere | `aisec recon litellm`, on the settings of LiteLLM |
 | Somebody on the Internet who found a model server, a notebook or an agent of yours, or who tries the names of webhooks | the `access-log` collector on the log of nginx, Apache, Caddy, Traefik, Ollama or uvicorn |
 | The history of a conversation edited or deleted with a stolen session, or by an administrator | the `open-webui-log` collector on the audit log of Open WebUI |
 | A repository of the Hugging Face Hub used as a mailbox for the orders and the results of a piloted program | the `hub-proxy-log` collector on the log of a web proxy that opens TLS |

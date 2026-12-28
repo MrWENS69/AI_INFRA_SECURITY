@@ -30,6 +30,7 @@ per module in `config.d/`: see [[Modules]]).
 | Package repository: Sonatype Nexus | `aisec recon nexus` / `nexus-posture` | your server: what is open without an account, versions that can be replaced, public packages that can take the place of yours, accounts, sign-in by a header |
 | Package repository: JFrog Artifactory | `aisec recon artifactory` / `artifactory-posture` | your server: what is open without an account, tokens that never end, public packages that can take the place of yours, accounts that can change every repository |
 | Image registry: Harbor | `aisec recon harbor` / `harbor-posture` | your server: public projects, tags that can be replaced, scans and signatures, robot accounts, webhooks, open sign-up |
+| LLM gateway: LiteLLM | `aisec recon litellm` / `litellm-posture` | your server: what is open without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked |
 | Model registry: MLflow | `aisec recon mlflow` / `mlflow-posture` | your server: who can replace a model, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters |
 | Experiment tracking: Weights & Biases | `aisec recon wandb` / `wandb-posture` | projects anybody can open, asked for again without the key; teams that can make one public; webhooks over plain HTTP |
 | Secret stores | `aisec recon vault` / `recon-vault` | HashiCorp Vault or OpenBao: the address it answers on, TLS, seal state, audit devices |

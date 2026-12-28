@@ -59,6 +59,7 @@ writes one.
 | [`wandb`](#wandb) | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases | `wandb-posture` | read-only | - |
 | [`jenkins`](#jenkins) | what is open without an account, who is an administrator, builds on the server itself, jobs that run a stranger's code, keys written in jobs, on your Jenkins server | `jenkins-posture` | read-only | - |
 | [`argocd`](#argocd) | what a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on your Argo CD server | `argocd-posture` | read-only | - |
+| [`litellm`](#litellm) | what anybody can use without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked, on your LiteLLM gateway | `litellm-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -835,6 +836,25 @@ collect:
   - kind: argocd-posture
     api: https://<your Argo CD server>   # every application the account sees
     # applications: [<application>]
+    every_hours: 24
+```
+
+## litellm
+
+**LiteLLM gateway settings.** What anybody can use without a key, a provider's key that can be sent elsewhere, who becomes an administrator, keys without an end or a budget, providers and tools that are not checked, on your LiteLLM gateway.
+
+- Collectors: `litellm-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable litellm`
+- Reads `LITELLM_PROXY_API_KEY`: a key of the gateway: without one, only what a stranger is answered is read. Least permission: an account whose role is proxy_admin_viewer: it reads every setting and changes nothing.
+
+`config.d/86-litellm.yaml`:
+
+```yaml
+collect:
+  - kind: litellm-posture
+    api: https://<your LiteLLM gateway>
+    # config: <copy of its configuration file>   # for the settings the gateway does not show
     every_hours: 24
 ```
 

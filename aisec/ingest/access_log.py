@@ -31,7 +31,6 @@ answers could not be told apart. The name of a webhook that was found is not wri
 """
 from __future__ import annotations
 
-import ipaddress
 import json
 import re
 from bisect import bisect_left
@@ -39,6 +38,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from aisec.core.host_access import inside
 from aisec.core.models import Finding, Severity
 
 from . import _logs
@@ -83,9 +83,6 @@ _LOOKS = re.compile(r"/(?:favicon\.ico|robots\.txt|api/version)?$")          # a
 _USES = re.compile(r"/(?:api/(?:chat|generate|embed|embeddings)|v1/(?:chat/completions|completions|embeddings|messages|responses))$")
 _TRIGGER = re.compile(r"/(?:api/(?:v\d+/)?)?(?:webhooks?(?:-test)?|hooks?)/(?P<name>.+)$")
 
-# not "is_private" of the standard library, which counts the addresses of documentation: they stand for public ones
-_INSIDE = [ipaddress.ip_network(n) for n in ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
-                                             "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10")]
 
 
 def _from_json(line: str) -> dict | None:
@@ -133,11 +130,9 @@ def is_file(path: str | Path) -> bool:
 
 def _public(client: str) -> bool:
     try:
-        address = ipaddress.ip_address(client.strip("[]").split("%")[0])
+        return not inside(client)
     except ValueError:
         return client != "localhost"         # the server writes names (HostnameLookups)
-    address = getattr(address, "ipv4_mapped", None) or address
-    return not any(address in net for net in _INSIDE if net.version == address.version)
 
 
 def _service(path: str) -> str:

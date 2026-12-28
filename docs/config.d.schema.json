@@ -91,6 +91,7 @@
             "jenkins-posture",
             "kev-match",
             "linux-audit-log",
+            "litellm-posture",
             "llm-gateway-log",
             "mcp-gateway-log",
             "mlflow-posture",
@@ -1434,6 +1435,79 @@
                   "number",
                   "null"
                 ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "litellm-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "config": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
               }
             },
             "additionalProperties": false
