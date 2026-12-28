@@ -179,6 +179,8 @@ collect:
   #   every_hours: 24
   # - kind: nexus-posture       # Sonatype Nexus Repository settings: anonymous access, redeploy, dependency confusion, accounts
   #   api: https://<your Nexus server>    # account from NEXUS_USERNAME and NEXUS_PASSWORD; repos: [<repository>] reads fewer
+  # - kind: artifactory-posture # JFrog Artifactory settings: anonymous access, tokens without an end, dependency confusion
+  #   api: https://<your Artifactory server>   # token from ARTIFACTORY_TOKEN; repos: [<repository>] reads fewer
   # - kind: harbor-posture      # Harbor registry settings: public projects, mutable tags, scans, signatures, robot accounts
   #   api: https://<your Harbor server>   # account from HARBOR_USERNAME and HARBOR_PASSWORD; projects: [<project>] reads fewer
   #   every_hours: 24

@@ -35,6 +35,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `gitlab` | protected branches and tags, CI/CD variables, the job token, runners, webhooks, keys and tokens |
 | `gitea` | branch and tag protection, webhooks, deploy keys, Actions variables, mirrors, on a Gitea or a Forgejo server |
 | `nexus` | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, on a Sonatype Nexus Repository |
+| `artifactory` | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts, on a JFrog Artifactory |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |
 | `mlflow` | who can replace a model, models that run code when they are loaded, models of unknown origin, keys next to them, on an MLflow server |
 

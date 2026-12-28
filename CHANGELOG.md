@@ -18,6 +18,11 @@ red instead of closing its alerts.
   which tags can be put on another image, whether images are scanned, and signed where the service shows it. A repository
   of ECR is judged on its policy and its conditions, one of Google on what its roles really allow. Written from the
   vendors' definitions and run on emulators, not yet on a live account. (#708)
+- **`aisec recon artifactory`** (collector `artifactory-posture`, module `artifactory`): the settings of a JFrog Artifactory.
+  What anybody can download or replace without an account, access tokens that never end, virtual repositories where a
+  stranger's npm or PyPI package can take the place of yours, accounts that can change every repository, and accounts sent
+  in clear or to any host. `aisec research versions --nvd` looks up its version. Checked on Artifactory 7.77 and 7.161, free
+  edition; what the paid edition alone answers comes from JFrog's definitions. (#708)
 - **`aisec recon nexus`** (collector `nexus-posture`, module `nexus`): the settings of a Sonatype Nexus Repository. What a
   request without an account can download, add or replace, npm and PyPI groups where a stranger's package can take the
   place of yours, versions that can be replaced, accounts that can change every repository, packages fetched in clear, and

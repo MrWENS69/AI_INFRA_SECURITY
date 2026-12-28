@@ -40,6 +40,7 @@ PRODUCTS: dict[str, tuple[str, str, str, int]] = {
     "openssh": ("OpenSSH", "openbsd", "openssh", 2),   # 9.6p1: version 9.6, update p1 in the NVD's dictionary
     "gitlab": ("GitLab", "gitlab", "gitlab", 3),
     "sonatype/nexus3": ("Nexus Repository", "sonatype", "nexus_repository_manager", 3),
+    "jfrog/artifactory": ("Artifactory", "jfrog", "artifactory", 3),
 }
 
 # ---------------------------------------------------------------- versions a service states itself

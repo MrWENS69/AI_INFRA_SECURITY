@@ -53,6 +53,7 @@ writes one.
 | [`harbor`](#harbor) | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server | `harbor-posture` | read-only | - |
 | [`mlflow`](#mlflow) | who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server | `mlflow-posture` | read-only | - |
 | [`nexus`](#nexus) | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server | `nexus-posture` | read-only | - |
+| [`artifactory`](#artifactory) | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server | `artifactory-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
 
 **Mode.** `read-only`: it reads files, an API or a host with read commands. `active`: it sends requests to
@@ -713,6 +714,25 @@ collect:
 collect:
   - kind: nexus-posture
     api: https://<your Nexus server>   # every repository the account sees
+    # repos: [<repository>]
+    every_hours: 24
+```
+
+## artifactory
+
+**JFrog Artifactory settings.** What is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server.
+
+- Collectors: `artifactory-posture`
+- Mode: read-only
+- Profiles: none: `aisec modules enable artifactory`
+- Reads `ARTIFACTORY_TOKEN`: the access token that reads: the server shows the settings of its repositories to an administrator only. Least permission: applied-permissions/admin; without it, what is not read is listed.
+
+`config.d/80-artifactory.yaml`:
+
+```yaml
+collect:
+  - kind: artifactory-posture
+    api: https://<your Artifactory server>   # every repository the token is shown
     # repos: [<repository>]
     every_hours: 24
 ```

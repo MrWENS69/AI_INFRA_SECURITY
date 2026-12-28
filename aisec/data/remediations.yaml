@@ -691,7 +691,7 @@ entries:
     id: secrets
     # A credential a scanner found in files. The posture of a secret store, of a repository or of an account is in the
     # same category, but nothing leaked there: those keep the advice of their own finding.
-    match: {category: secrets, source: "^(?!recon-|(github|gitlab|gitea|harbor|mlflow|nexus)-posture$|prowler$|llm-gateway$)"}
+    match: {category: secrets, source: "^(?!recon-|(github|gitlab|gitea|harbor|mlflow|nexus|artifactory)-posture$|prowler$|llm-gateway$)"}
     title: Revoke and rotate the exposed secret (${location})
     summary: A credential is committed to the repository. Assume it is compromised - bots scrape public and leaked repos within minutes.
     steps:

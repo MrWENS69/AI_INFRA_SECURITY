@@ -1,0 +1,209 @@
+{
+ "with": {
+  "/access/api/v1/tokens": [
+   200,
+   {
+    "tokens": [
+     {
+      "issued_at": 1798420117,
+      "issuer": "jfac@0123456789abcdefghijklmnop",
+      "refreshable": false,
+      "scope": "applied-permissions/user",
+      "subject": "jfac@0123456789abcdefghijklmnop/users/admin",
+      "token_id": "52791bc3-1d69-46a7-86ca-799af6f95c80"
+     },
+     {
+      "issued_at": 1798420117,
+      "issuer": "jfac@0123456789abcdefghijklmnop",
+      "refreshable": false,
+      "scope": "applied-permissions/admin",
+      "subject": "jfac@0123456789abcdefghijklmnop/users/admin",
+      "token_id": "a1e661a9-f205-4826-b54d-3e814085c054"
+     },
+     {
+      "expiry": 1798506476,
+      "issued_at": 1798420076,
+      "issuer": "jfac@0123456789abcdefghijklmnop",
+      "refreshable": false,
+      "scope": "applied-permissions/admin",
+      "subject": "jfac@0123456789abcdefghijklmnop/users/admin",
+      "token_id": "f57c5b0e-9815-414a-84f3-70236fb1fcd5"
+     }
+    ]
+   },
+   "JFrog Access/7.99.6"
+  ],
+  "/access/api/v2/permissions": [
+   403,
+   {
+    "errors": [
+     {
+      "code": "FORBIDDEN",
+      "message": "Forbidden"
+     }
+    ]
+   },
+   "JFrog Access/7.99.6"
+  ],
+  "/artifactory/api/repositories": [
+   200,
+   [
+    {
+     "description": "Example artifactory repository",
+     "key": "example-repo-local",
+     "packageType": "Generic",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/example-repo-local"
+    },
+    {
+     "key": "files-internal",
+     "packageType": "Generic",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/files-internal"
+    },
+    {
+     "key": "libs-internal",
+     "packageType": "Maven",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/libs-internal"
+    },
+    {
+     "key": "central",
+     "packageType": "Maven",
+     "type": "REMOTE",
+     "url": "https://repo.maven.apache.org/maven2/"
+    },
+    {
+     "key": "partner-clear",
+     "packageType": "Generic",
+     "type": "REMOTE",
+     "url": "http://mirror.example.com/files/"
+    },
+    {
+     "key": "libs-all",
+     "packageType": "Maven",
+     "type": "VIRTUAL",
+     "url": "https://artifactory.example.com/artifactory/libs-all"
+    }
+   ],
+   "Artifactory/7.77.5 77705900"
+  ],
+  "/artifactory/api/repositories/configurations": [
+   400,
+   {
+    "errors": [
+     {
+      "message": "This REST API is available only in Artifactory Pro (see: jfrog.com/artifactory/features). If you are already running Artifactory Pro please make sure your server is activated with a valid license key.\n",
+      "status": 400
+     }
+    ]
+   },
+   "Artifactory/7.77.5 77705900"
+  ],
+  "/artifactory/api/storage/example-repo-local": [
+   200,
+   {
+    "children": [],
+    "created": "2026-12-28T01:03:20.817Z",
+    "lastModified": "2026-12-28T01:03:20.817Z",
+    "lastUpdated": "2026-12-28T01:03:20.817Z",
+    "path": "/",
+    "repo": "example-repo-local",
+    "uri": "https://artifactory.example.com/artifactory/api/storage/example-repo-local"
+   },
+   "Artifactory/7.77.5 77705900"
+  ],
+  "/artifactory/api/storage/files-internal": [
+   200,
+   {
+    "children": [],
+    "created": "2026-12-28T01:08:08.773Z",
+    "lastModified": "2026-12-28T01:08:08.773Z",
+    "lastUpdated": "2026-12-28T01:08:08.773Z",
+    "path": "/",
+    "repo": "files-internal",
+    "uri": "https://artifactory.example.com/artifactory/api/storage/files-internal"
+   },
+   "Artifactory/7.77.5 77705900"
+  ],
+  "/artifactory/api/storage/libs-internal": [
+   200,
+   {
+    "children": [
+     {
+      "folder": true,
+      "uri": "/com"
+     }
+    ],
+    "created": "2026-12-28T01:08:08.751Z",
+    "lastModified": "2026-12-28T01:08:08.751Z",
+    "lastUpdated": "2026-12-28T01:08:08.751Z",
+    "path": "/",
+    "repo": "libs-internal",
+    "uri": "https://artifactory.example.com/artifactory/api/storage/libs-internal"
+   },
+   "Artifactory/7.77.5 77705900"
+  ],
+  "/artifactory/api/system/version": [
+   200,
+   {
+    "addons": [],
+    "entitlements": {
+     "EVENT_BASED_PULL_REPLICATION": false,
+     "MULTIPUSH_REPLICATION": false,
+     "REPO_REPLICATION": false,
+     "SMART_REMOTE_TARGET_FOR_EDGE": false
+    },
+    "license": "Artifactory OSS",
+    "revision": "77705900",
+    "version": "7.77.5"
+   },
+   "Artifactory/7.77.5 77705900"
+  ]
+ },
+ "without": {
+  "/artifactory/api/repositories": [
+   200,
+   [
+    {
+     "description": "Example artifactory repository",
+     "key": "example-repo-local",
+     "packageType": "Generic",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/example-repo-local"
+    },
+    {
+     "key": "files-internal",
+     "packageType": "Generic",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/files-internal"
+    },
+    {
+     "key": "libs-internal",
+     "packageType": "Maven",
+     "type": "LOCAL",
+     "url": "https://artifactory.example.com/artifactory/libs-internal"
+    },
+    {
+     "key": "central",
+     "packageType": "Maven",
+     "type": "REMOTE",
+     "url": "https://repo.maven.apache.org/maven2/"
+    },
+    {
+     "key": "partner-clear",
+     "packageType": "Generic",
+     "type": "REMOTE",
+     "url": "http://mirror.example.com/files/"
+    },
+    {
+     "key": "libs-all",
+     "packageType": "Maven",
+     "type": "VIRTUAL",
+     "url": "https://artifactory.example.com/artifactory/libs-all"
+    }
+   ],
+   "Artifactory/7.77.5 77705900"
+  ]
+ }
+}

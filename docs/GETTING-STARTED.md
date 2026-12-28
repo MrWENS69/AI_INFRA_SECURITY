@@ -5645,6 +5645,56 @@ The findings were checked on Nexus Repository 3.76 (OSS) and 3.99 (Community) by
 without an account, a stranger's version 99 served by a group in the place of version 2, a session opened with a header
 alone. The collector `nexus-posture` (`repos`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
+### JFrog Artifactory settings (`aisec recon artifactory`)
+
+The same question for an Artifactory server of your own: what can be put in the place of the packages your builds install,
+and by whom. GET requests only, and no package is downloaded.
+
+```bash
+export ARTIFACTORY_TOKEN=...
+uv run aisec recon artifactory --api https://artifactory.example.com               # every repository the token sees
+uv run aisec recon artifactory --api https://artifactory.example.com --repo npm-internal --repo npm-all
+uv run aisec run -i out/artifactory-posture.json
+uv run aisec research versions --nvd out/artifactory-posture.json                  # known vulnerabilities of your Artifactory's version
+```
+
+Artifactory shows the settings of its repositories and the list of all the tokens to an administrator only. Make an
+**access token that ends within the hour** (Administration > User Management > Access Tokens), and not a permanent one for
+this command: that is one of the things it reports.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `artifactory-anonymous-write` | critical | requests without an account can add, replace or delete packages |
+| `artifactory-anonymous-read` | medium | requests without an account can download your own packages |
+| `artifactory-anonymous-enabled` | low | anonymous access is on, and no package of yours is open to it today |
+| `artifactory-admin-token-no-expiry` | high | an administrator's token that never ends |
+| `artifactory-token-no-expiry` | low | the other tokens that never end |
+| `artifactory-account-all-repositories` | medium | a user or a group that can change every local repository, later ones included |
+| `artifactory-dependency-confusion` | medium | an npm or PyPI virtual repository that serves your packages and those of the public index as one list |
+| `artifactory-remote-http` | high / medium | packages fetched over plain HTTP; high when an account is sent with the request |
+| `artifactory-credential-any-host` | medium | the account of a remote repository is sent to any host the remote server redirects to |
+
+- **The free edition (OSS) answers a part of it only**: neither the settings of its repositories nor its permissions. The
+  rules on writing without an account, on accounts, on mixed npm and PyPI repositories and on the accounts of remote
+  repositories then have nothing to read. One `artifactory-posture-unreadable` finding says so: look at these pages yourself.
+- **Priority Resolution hides a stranger's versions, it does not block them.** With it on the internal repository, the
+  stranger's version left the list, and was still served to who asked for it by its number (a lock file, a fixed version).
+  An Exclude Pattern on the remote repository blocks both. This was measured with Maven packages.
+- One request is sent without the token, to see what anybody is shown. Since 7.84.3 the user anonymous has no permission
+  by default; before, turning anonymous access on opened every repository.
+- `artifactory-dependency-confusion` looks at virtual repositories with the public npm or PyPI index and no pattern on it. It
+  does not know the names of your packages, and says nothing of a scope you own, nor of Maven.
+- The list of tokens is the server's: on 7.77, the first administrator's token, made with a file on the server, was not in it.
+- Only the fields the rules need are copied: neither the account or password of a remote repository, nor the description
+  of a token. The token is sent over https only, except to this machine.
+- Exit code 2 says that nothing could be read. Not read: the default administrator's password, webhooks, LDAP, SAML and
+  Xray. Limits: 300 repositories and 200 permissions, and a finding says when there are more.
+
+The findings on anonymous access, tokens and plain HTTP were checked on Artifactory 7.77 and 7.161 (OSS) by acting:
+a library downloaded without an account, and a virtual Maven repository that gave a stranger's version 99 as the latest one
+of a library of ours. What the paid edition alone answers was written from JFrog's published definitions, and **not yet run on a paid server**. The collector
+`artifactory-posture` (`repos`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
 ### Image registries of the clouds and of GitHub
 
 Nothing more to run: `aisec recon aws`, `recon azure` and `recon gcp` read the image registries of the account, the

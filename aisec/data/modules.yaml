@@ -586,6 +586,23 @@ modules:
           # repos: [<repository>]
           every_hours: 24
 
+  - id: artifactory
+    title: JFrog Artifactory settings
+    covers: "what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server"
+    collectors: [artifactory-posture]
+    mode: read-only
+    profiles: []
+    order: 80
+    needs:
+      variables:
+        - {name: ARTIFACTORY_TOKEN, why: "the access token that reads: the server shows the settings of its repositories to an administrator only", permission: "applied-permissions/admin; without it, what is not read is listed"}
+    fragment: |
+      collect:
+        - kind: artifactory-posture
+          api: https://<your Artifactory server>   # every repository the token is shown
+          # repos: [<repository>]
+          every_hours: 24
+
   - id: mlflow
     title: MLflow model registry
     covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"

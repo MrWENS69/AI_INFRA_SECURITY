@@ -383,6 +383,14 @@ def cmd_recon_nexus(args) -> int:
                   nexus_posture.parse, {"repositories": "repositories"})
 
 
+def cmd_recon_artifactory(args) -> int:
+    from aisec.collectors.artifactory import posture
+    from aisec.ingest import artifactory_posture
+
+    return _forge(args, lambda: posture.collect(args.repo, args.api, args.token_env, args.ca_cert),
+                  artifactory_posture.parse, {"repositories": "repositories"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -648,6 +656,18 @@ def register(sub) -> None:
     rx.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rx.add_argument("--out", default="out/nexus-posture.json")
     rx.set_defaults(fn=cmd_recon_nexus)
+
+    rj = rcs.add_parser("artifactory", help="JFrog Artifactory settings, on your server: what is open without an account, tokens that "
+                                            "never end, a stranger's package that can take the place of yours, accounts that can "
+                                            "change every repository (read-only; token from ARTIFACTORY_TOKEN)")
+    rj.add_argument("--api", required=True, help="address of your Artifactory server: https://artifactory.example.com")
+    rj.add_argument("--repo", action="append", default=[], help="a repository (repeatable; default: every one the token is shown)")
+    rj.add_argument("--token-env", metavar="NAME", default="ARTIFACTORY_TOKEN",
+                    help="the NAME of the environment variable that holds the access token (best: an administrator's that ends "
+                         "within the hour); never the token itself")
+    rj.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rj.add_argument("--out", default="out/artifactory-posture.json")
+    rj.set_defaults(fn=cmd_recon_artifactory)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "
