@@ -225,9 +225,10 @@ def test_the_token_does_not_follow_a_redirect_to_another_host():
     assert HIDDEN not in str(moved.headers)
 
 
-def test_a_server_that_asks_to_wait_is_asked_again():
-    """gitlab.com limits the requests of a minute (429): a part of a large group would be missing."""
-    seen, waits, refuse = [], [], [False]
+def test_a_server_that_asks_to_wait_is_asked_again(caplog):
+    """gitlab.com limits the requests of a minute (429): a part of a large group would be missing. Seen on 28 December
+    2026 without a token: it answered 429 and `Retry-After: 3600` once, and the command waited without a word."""
+    seen, waits, refuse = [], [], [""]
 
     class Busy(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -235,7 +236,7 @@ def test_a_server_that_asks_to_wait_is_asked_again():
             status = 429 if refuse[0] else {1: 429, 2: 503}.get(len(seen), 200)
             self.send_response(status)
             if status == 429:
-                self.send_header("Retry-After", "3600" if refuse[0] else "7")
+                self.send_header("Retry-After", refuse[0] or "7")
             self.send_header("X-Next-Page", "2")
             self.end_headers()
             self.wfile.write(b"[]" if status == 200 else b"wait")
@@ -249,8 +250,13 @@ def test_a_server_that_asks_to_wait_is_asked_again():
         fetch, url = posture.http_fetch(HIDDEN, sleep=waits.append), f"http://127.0.0.1:{server.server_port}/api/v4/x"
         assert fetch(url) == (200, [], "2")
         assert seen == ["Bearer " + HIDDEN] * 3 and waits == [7, 2]
-        refuse[0] = True                       # it never answers: said in the end, and no wait of an hour
-        assert fetch(url)[0] == 429 and waits[2:] == [forge.LONGEST_WAIT] * (forge.TRIES - 1)
+        assert caplog.messages == ["127.0.0.1 answers HTTP 429 and asks to come back in 7 s: waiting"]
+        refuse[0] = "3600"                     # an hour is not waited for, nor a minute that would be for nothing
+        caplog.clear()
+        assert fetch(url)[0] == fetch(url)[0] == 429 and waits[2:] == [] and len(seen) == 5
+        assert caplog.messages == ["127.0.0.1 answers HTTP 429 and asks to come back in 3600 s: not waited for"]
+        refuse[0] = "100"                      # and what it asks for is waited for as asked, as long as it is worth it
+        assert fetch(url)[0] == 429 and waits[2:] == [100, 100] and sum(waits[2:]) <= forge.PATIENCE
     finally:
         server.shutdown()
         server.server_close()

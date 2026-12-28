@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import ipaddress
+import logging
 import os
 import re
 import time
@@ -15,10 +16,13 @@ import requests
 
 from aisec.core import net
 
+log = logging.getLogger(__name__)
+
 VARIABLE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
 MAX_PAGES = 10
 TRIES = 5               # for a request the server is too busy to answer
-LONGEST_WAIT = 60       # seconds between two of them, whatever the server asks for
+PATIENCE = 240          # seconds waited for one request in all: a server that asks for longer is not waited for
+WORTH_SAYING = 5        # seconds from which a wait is said
 
 # (status, JSON or None, the header that says whether there is more, or None)
 Fetch = Callable[[str], tuple[int, Any, "str | None"]]
@@ -74,14 +78,28 @@ def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = N
         session.headers["Authorization"] = (f"Bearer {token}" if user is None else     # takes Authorization away, and only it
                                             "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode())
 
+    refused = False
+
     def fetch(url: str, question: dict | None = None) -> tuple[int, Any, str | None]:
+        nonlocal refused
         # a group of 200 projects is some 3000 requests, which gitlab.com may ask to slow down: wait, then ask again
+        waited = 0
         for attempt in range(TRIES):
             r = session.get(url, timeout=timeout) if question is None else session.post(url, json=question, timeout=timeout)
             if r.status_code not in (429, 502, 503, 504) or attempt == TRIES - 1:
                 break
             asked = r.headers.get("Retry-After", "")
-            sleep(min(int(asked) if asked.isascii() and asked.isdigit() else 2 ** attempt, LONGEST_WAIT))
+            wait = int(asked) if asked.isascii() and asked.isdigit() else 2 ** attempt
+            busy = f"{urlsplit(url).hostname} answers HTTP {r.status_code} and asks to come back in {wait} s"
+            if waited + wait > PATIENCE:        # tried again before that, it would only refuse again
+                if not refused:                 # once, not for each of the 3000
+                    log.warning("%s: not waited for", busy)
+                refused = True
+                break
+            if wait >= WORTH_SAYING:
+                log.warning("%s: waiting", busy)
+            sleep(wait)
+            waited += wait
         try:
             body = r.json()
         except ValueError:

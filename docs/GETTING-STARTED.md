@@ -5465,7 +5465,8 @@ uv run aisec run -i out/github-posture.json
 | `ghcr-*` | high / low | the container images of the repository ([below](#image-registries-of-the-clouds-and-of-github)) |
 
 Whatever the token cannot read is listed in one `gh-posture-unreadable` finding instead of failing, so the report says
-what was not checked; with no token, a public repository still shows its branch rules and rulesets. Nothing secret is
+what was not checked; with no token, a public repository still shows its branch rules and rulesets. When nothing of
+any repository could be read (a mistyped name, a token that may not see it), the command says so and exits with 2. Nothing secret is
 kept: deploy keys lose their key, webhooks their secret and the query string of their URL, secret-scanning alerts
 their secret. The collector `github-posture` (`repos`, `api`) runs it on a schedule; `--api https://host/api/v3`
 reads GitHub Enterprise Server (https only, the token is sent there). Workflow files themselves are better checked by
