@@ -74,6 +74,22 @@ def test_a_module_that_sends_requests_goes_through_the_scope_guard():
     assert {m.id for m in ALL if m.mode == "active"} == {"secret-store", "web", "web-nuclei", "web-zap", "network"}
 
 
+def test_the_settings_a_fragment_shows_commented_out_exist():
+    """They are there to be uncommented: ``env`` was shown for Open WebUI, whose collector takes ``env_file`` (#729)."""
+    wrong, seen = [], 0
+    for m in ALL:
+        kind = None
+        for line in m.fragment.splitlines():
+            if found := re.search(r"- kind: (\S+)", line):
+                kind = found[1]
+            shown = re.match(r"\s*# ([a-z_]+): *[<\[\w]", line)
+            if kind and shown:
+                seen += 1
+                if shown[1] not in base.get(kind).keys:
+                    wrong.append(f"{m.id}: {kind} takes no {shown[1]}")
+    assert seen > 10 and not wrong, wrong
+
+
 @pytest.mark.parametrize("module_id", IDS)
 def test_the_fragment_of_a_module_is_a_valid_fragment_that_never_authorizes(tmp_path, module_id):
     m = modules.get(module_id)
