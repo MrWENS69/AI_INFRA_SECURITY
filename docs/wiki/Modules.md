@@ -37,6 +37,7 @@ aisec doctor --suggest -c config/aisec.yaml    # the radar: what is now worth ad
 | `azure-devops` | branch policies and who may bypass them, pipelines and their token, secrets given to forks, variables, service connections, service hooks, on Azure DevOps |
 | `bitbucket` | branch restrictions, merge checks, variables, webhooks, forks, on Bitbucket Cloud |
 | `jenkins` | what is open without an account, who is an administrator, builds on the server itself, jobs that run a stranger's code, keys written in jobs, on a Jenkins server |
+| `argocd` | what a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on an Argo CD server |
 | `nexus` | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, on a Sonatype Nexus Repository |
 | `artifactory` | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts, on a JFrog Artifactory |
 | `harbor` | public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, on a Harbor registry |

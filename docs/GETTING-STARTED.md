@@ -5692,6 +5692,51 @@ an account, and a stranger's account, created from the sign-up page, that was an
 other. LDAP and single sign-on were not tried, and no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
 `token_env`) runs it on a schedule.
 
+### Argo CD settings (`aisec recon argocd`)
+
+Argo CD holds the keys of the clusters it deploys to, and writes there what its repositories say. This command reads who can
+use yours, and what each project lets through. GET requests only: nothing is deployed, synchronised or changed.
+
+```bash
+export ARGOCD_AUTH_TOKEN=...
+uv run aisec recon argocd --api https://argocd.example.com                   # every application the account sees
+uv run aisec recon argocd --api https://argocd.example.com --application web
+uv run aisec run -i out/argocd-posture.json
+uv run aisec research versions out/argocd-posture.json                       # known vulnerabilities of this version
+```
+
+Make an **account that only reads**, with a token that ends: `accounts.audit: apiKey` in the ConfigMap `argocd-cm`,
+`g, audit, role:readonly` in `policy.csv` of `argocd-rbac-cm`, then `argocd account generate-token --account audit
+--expires-in 24h`. Without `ARGOCD_AUTH_TOKEN`, the command reads what a stranger sees, and says what it could not read.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `argocd-anonymous-change` | critical / high | what a stranger may change; critical when it lets them choose what runs on the clusters, high when they can only synchronise or delete what is there |
+| `argocd-cluster-not-checked` | high | a cluster whose certificate is not verified: whoever answers in its place is sent the token Argo CD deploys with |
+| `argocd-source-not-checked` | high | a repository read over plain HTTP, or without a check of its certificate or host key |
+| `argocd-application-key` | high | a key written in an application: a Helm parameter, a value, a variable of a plugin |
+| `argocd-anonymous-read` | medium | applications, or the logs of their pods, that can be read without an account |
+| `argocd-default-rights` | medium | the account that should only read can change things, which `policy.default` gives to everybody who signs in |
+| `argocd-token-without-end` | medium | a token of an account or of a project role that never ends |
+| `argocd-project-open` | medium | a project that takes any repository and deploys to any namespace, as `default` does when Argo CD is installed |
+| `argocd-project-reaches-argocd` | medium | a project whose destinations hold the namespace of Argo CD: its repositories can change who is an administrator |
+| `argocd-admin-enabled` | low | the account `admin` still signs in, next to accounts with a name |
+| `argocd-web-terminal` | low | the web terminal is on: `exec/create` opens a shell in the pods |
+
+- What a stranger and the account may change is **asked of Argo CD** (its "can I" question, one for each right and each
+  project), not deduced from the settings and not tried.
+- A key is only said to be there, with the place where it is: its value is not kept. A key is known by its shape, or by the
+  name it is kept under when the value looks drawn at random. A password that is a word is not seen.
+- Argo CD does not show everything it is set to: `policy.default`, the rights given in `policy.csv`, and whether the first
+  password of `admin` was changed are not read. When the account sees part of the applications, projects, clusters,
+  repositories or accounts, one `argocd-posture-unreadable` finding says which. Exit code 2 says that nothing could be read.
+- Limits: the rights are asked for 50 projects, and a finding says when there are more.
+
+The findings were checked on Argo CD 3.6, set wrong on purpose then set right, where nothing is found any more. On it, a
+file added to a repository of a project that reaches the namespace of Argo CD made an administrator of the account that only
+read. Single sign-on, applications kept in other namespaces, ApplicationSets and older versions were not tried. The collector
+`argocd-posture` (`applications`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
 ### Harbor registry settings (`aisec recon harbor`)
 
 Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own

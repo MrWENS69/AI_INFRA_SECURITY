@@ -127,7 +127,8 @@ ALSO = {"gitea": "pkg:golang/gitea.dev@v{v}"}
 # what `aisec recon web` calls a service or a CMS -> the product above
 SERVICES = {"jupyter": "jupyter", "ray": "ray", "mlflow": "mlflow", "gradio": "gradio", "litellm": "litellm",
             "langflow": "langflow", "weaviate": "weaviate", "open-webui": "open-webui", "n8n": "n8n", "vllm": "vllm",
-            "flowise": "flowise", "ollama": "ollama", "gitea": "gitea", "harbor": "harbor", "Drupal": "drupal", "Joomla": "joomla"}
+            "flowise": "flowise", "ollama": "ollama", "gitea": "gitea", "harbor": "harbor", "argo-cd": "argo-cd", "Drupal": "drupal",
+            "Joomla": "joomla"}
 VERSION = re.compile(r"^v?(\d+(?:\.\d+){1,3})(?![\d.])")   # 1.2, v1.2.3, 2.9.0-python3.11; not "latest", not "3"
 # An image tag with two numeric parts (traefik:v2.10) follows the latest patch release: it is not an exact version,
 # and looking it up as x.y.0 would report what later patch releases fixed. Except where releases really have two.
@@ -225,7 +226,7 @@ def components(inventories: list[dict]) -> tuple[list[Component], list[dict]]:
             if fmt == "aisec-gitlab-posture":
                 instance = part.get("instance") or {}
                 gitlab(str(part.get("server") or ""), str(instance.get("version") or ""), instance.get("enterprise"))
-            if fmt in ("aisec-gitea-posture", "aisec-harbor-posture", "aisec-mlflow-posture"):
+            if fmt in ("aisec-argocd-posture", "aisec-gitea-posture", "aisec-harbor-posture", "aisec-mlflow-posture"):
                 instance = part.get("instance") or {}       # a Forgejo has versions of its own, that OSV does not follow
                 software, version = str(instance.get("software") or ""), str(instance.get("version") or "").split("+")[0]
                 add(SERVICES.get(software), version, str(part.get("server") or ""), name=software)

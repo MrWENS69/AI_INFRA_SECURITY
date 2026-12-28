@@ -620,6 +620,23 @@ modules:
           # jobs: [<folder>/<job>]
           every_hours: 24
 
+  - id: argocd
+    title: Argo CD settings
+    covers: "what a stranger can see or deploy, projects that hold nothing back, tokens that never end, clusters and repositories that are not checked, keys written in applications, on your Argo CD server"
+    collectors: [argocd-posture]
+    mode: read-only
+    profiles: []
+    order: 85
+    needs:
+      variables:
+        - {name: ARGOCD_AUTH_TOKEN, why: "a token of the account that reads: without one, only what a stranger sees is read", permission: "role:readonly, given in policy.csv of argocd-rbac-cm"}
+    fragment: |
+      collect:
+        - kind: argocd-posture
+          api: https://<your Argo CD server>   # every application the account sees
+          # applications: [<application>]
+          every_hours: 24
+
   - id: nexus
     title: Sonatype Nexus Repository settings
     covers: "what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server"

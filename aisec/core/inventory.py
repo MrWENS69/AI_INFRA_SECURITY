@@ -40,6 +40,21 @@ def holds_a_secret(name: str, value: str) -> bool:
                 and any(c.isupper() for c in value) and any(c.islower() for c in value))
 
 
+# name: value, name = "value", on one line of a script or of a YAML text; a name starts where the text before it ends (a long line is
+# read once, not once from each of its letters)
+_ASSIGNED = re.compile(r"""(?<![A-Za-z0-9_.-])([A-Za-z_][A-Za-z0-9_.-]*)["']?[ \t]*[=:][ \t]*["']?([^\s"';,]+)""")
+
+
+def secrets_written(name: str, text: str) -> list[str]:
+    """The names of the secrets written in a text kept under ``name``: this name when the text is one, and the names given
+    to those written inside it. ``redis.adminPassword`` is read as redis_admin_Password."""
+    def held(key: str, value: str) -> bool:
+        return holds_a_secret(re.sub(r"[^A-Za-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key)), value)
+
+    inside = list(dict.fromkeys(key for key, value in _ASSIGNED.findall(text) if held(key, value)))
+    return inside or ([name] if held(name, text.strip()) else [])
+
+
 def scrub(obj: Any, path: str = "") -> tuple[Any, list[str]]:
     """A copy of ``obj`` with secret-looking substrings redacted, and the JSON paths where it happened."""
     found: list[str] = []

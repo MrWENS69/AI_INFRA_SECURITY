@@ -14,6 +14,10 @@ minor version may change Python import paths, never the command line without a n
   without one; who is an administrator; builds that run on the server itself; jobs that run what a stranger writes in a
   pull request; keys written in jobs. `aisec research versions` then looks its version and its plugins up in the warnings
   Jenkins publishes. Module `jenkins`, collector `jenkins-posture`.
+- `aisec recon argocd` reads the settings of an Argo CD server, its projects and its applications. What a stranger, and an
+  account that should only read, may change is asked of the server, not tried. Found too: projects that take any repository
+  and deploy anywhere, projects that can write where Argo CD keeps its settings, tokens that never end, clusters and
+  repositories whose certificate is not checked, keys written in applications. Module `argocd`, collector `argocd-posture`.
 
 ## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
 

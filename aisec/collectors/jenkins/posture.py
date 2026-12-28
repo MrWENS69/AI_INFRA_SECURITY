@@ -22,7 +22,7 @@ from defusedxml.common import DefusedXmlException
 from aisec.collectors.base import Context, as_list, register
 from aisec.core import forge
 from aisec.core.forge import Fetch
-from aisec.core.inventory import holds_a_secret, write_inventory
+from aisec.core.inventory import secrets_written, write_inventory
 from aisec.ingest import jenkins_posture as posture_parser
 
 FORMAT = posture_parser.FORMAT
@@ -37,7 +37,6 @@ CHOSEN = re.compile(r'<option[^>]*\bselected="true"[^>]*>([^<]+)<')
 SCRIPT_CONSOLE = re.compile(r'<textarea[^>]*\bname="script"')
 SIGN_UP_FORM = re.compile(r'<input[^>]*\bname="password1"')
 XML_VERSION = re.compile(r"\A\s*<\?xml[^>]*\?>")
-ASSIGNED = re.compile(r"""([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*["']?([^\s"';,]+)""")
 
 
 def api_url(url: str, account: bool = True) -> str:
@@ -71,7 +70,7 @@ def read_job(text: str) -> dict | None:
         for child in item:
             value = (child.text or "").strip()
             name = named if named and child.tag in ("defaultValue", "value") else child.tag
-            if value and (holds_a_secret(name, value) or any(holds_a_secret(*pair) for pair in ASSIGNED.findall(value))):
+            if value and secrets_written(name, value):
                 where = f"parameter {name}" if name != child.tag else f"{inside}{child.tag}"
                 if where not in keys:
                     keys.append(where)

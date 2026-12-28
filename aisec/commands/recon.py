@@ -423,6 +423,14 @@ def cmd_recon_jenkins(args) -> int:
                   jenkins_posture.parse, {"jobs": "job(s)"})
 
 
+def cmd_recon_argocd(args) -> int:
+    from aisec.collectors.argocd import posture
+    from aisec.ingest import argocd_posture
+
+    return _forge(args, lambda: posture.collect(args.application, args.api, args.token_env, args.ca_cert),
+                  argocd_posture.parse, {"applications": "application(s)", "projects": "project(s)"})
+
+
 def cmd_recon_mlflow(args) -> int:
     from aisec.collectors.mlflow import posture
     from aisec.ingest import mlflow_posture
@@ -741,6 +749,19 @@ def register(sub) -> None:
     rj.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rj.add_argument("--out", default="out/jenkins-posture.json")
     rj.set_defaults(fn=cmd_recon_jenkins)
+
+    rac = rcs.add_parser("argocd", help="Argo CD settings, on your server: what is open without an account, projects that hold nothing "
+                                        "back, tokens that never end, clusters and repositories that are not checked, keys written "
+                                        "in applications (read-only; token from ARGOCD_AUTH_TOKEN)")
+    rac.add_argument("--api", required=True, help="address of your Argo CD server: https://argocd.example.com")
+    rac.add_argument("--application", action="append", default=[], help="an application (repeatable; default: every one the account "
+                                                                       "sees)")
+    rac.add_argument("--token-env", metavar="NAME", default="ARGOCD_AUTH_TOKEN",
+                     help="the NAME of the environment variable that holds the token: best, one of an account with role:readonly; "
+                          "never the token itself")
+    rac.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rac.add_argument("--out", default="out/argocd-posture.json")
+    rac.set_defaults(fn=cmd_recon_argocd)
 
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "
