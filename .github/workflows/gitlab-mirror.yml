@@ -1,6 +1,7 @@
 # Keep the public read-only GitLab mirror of this repository in sync, copy GitHub
-# Releases onto that mirror, and tag the GitLab CI/CD Catalog component when a
-# stable SemVer release is published.
+# Releases onto that mirror, and tag the GitLab CI/CD Catalog component when the
+# latest stable SemVer release is published. Older releases are copied to the
+# mirror only: they never create catalog tags on the component's current main.
 #
 # The GitLab token is read from secrets.GITLAB_TOKEN and sent only in HTTP
 # headers (PRIVATE-TOKEN for the API, AUTHORIZATION basic via git's
@@ -298,10 +299,12 @@ jobs:
                   raise SystemExit(f"could not create catalog tag {version}: HTTP {status} {payload}")
               print(f"created catalog component tag {version} on main")
 
+          latest = (github(f"/repos/{repo}/releases/latest", allow_404=True) or {}).get("tag_name")
           synced = 0
           for release in github_releases():
               sync_release(release)
-              sync_catalog(release)
+              if release.get("tag_name") == latest:
+                  sync_catalog(release)
               synced += 1
           print(f"synced {synced} GitHub release(s)")
           PY
